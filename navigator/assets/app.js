@@ -15,7 +15,10 @@ const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for', versjon: 'navigator-versjon', sektor: 'navigator-sektor',
   alleData: 'navigator-alle-data', a2: 'navigator-a2', // a2 er den gamle nøkkelen; leses bare for å flytte valget
 };
-const VERSJONER = { 3: 'Altinn 3', 2: 'Altinn 2', begge: 'Altinn 2 og 3' };
+// Altinn 2 vises bare når brukeren eksplisitt ber om det (Innstillinger, eller versjon=2|begge / a2=1 i lenken).
+// I standardtilstanden (versjon 3) skal ingenting i grensesnittet nevne Altinn 2 eller Altinn-versjoner.
+const VERSJONER = { 3: 'Altinn 3', 2: 'Bare Altinn 2', begge: 'Altinn 2 og 3' };
+const A2_CHIP = { 2: 'Bare Altinn 2 vises', begge: 'Altinn 2 vises' };
 const SEKTORER = { offentlig: 'Offentlig', privat: 'Privat', begge: 'Offentlig og privat' };
 const GJELDER = { alle: 'Alle', person: 'Person', virksomhet: 'Virksomhet' };
 const GJELDER_FOR = {
@@ -84,7 +87,25 @@ const ikon = {
 };
 
 /* ---------- tilstand ---------- */
+/** versjon=2|begge (eller a2=1) i lenken er et eksplisitt valg og lagres som om det var gjort i Innstillinger. */
+function versjonFraLenke() {
+  const q = new URLSearchParams(location.search);
+  const v = String(q.get('versjon') || '').toLowerCase();
+  const tolket = { 2: '2', altinn2: '2', begge: 'begge', alle: 'begge', 3: '3', altinn3: '3' }[v]
+    || (['1', 'true', 'ja'].includes(String(q.get('a2') || '').toLowerCase()) ? 'begge' : null);
+  if (tolket) lagre(NOKLER.versjon, tolket);
+  // Fjern parameterne fra adressen når valget er lagret, så det kan slås av igjen og ikke kommer tilbake ved omlasting.
+  if (q.has('versjon') || q.has('a2')) {
+    q.delete('versjon');
+    q.delete('a2');
+    const rest = q.toString();
+    try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) { /* ignorer */ }
+  }
+  return tolket;
+}
 function startVersjon() {
+  const fraLenke = versjonFraLenke();
+  if (fraLenke) return fraLenke;
   const v = les(NOKLER.versjon, null);
   if (['3', '2', 'begge'].includes(v)) return v;
   return les(NOKLER.a2, '0') === '1' ? 'begge' : '3'; // flytt det gamle «Vis Altinn 2»-valget
@@ -138,10 +159,14 @@ async function api(sti, valg) {
 }
 
 /* ---------- melding til skjermlesere ---------- */
+let meldTimer = 0;
 function meld(tekst) {
   const m = $('#melding');
   m.textContent = '';
+  clearTimeout(meldTimer);
   setTimeout(() => { m.textContent = tekst; }, 30);
+  // Tøm etter en stund, så gamle meldinger (f.eks. om Altinn 2) ikke blir liggende i siden.
+  meldTimer = setTimeout(() => { m.textContent = ''; }, 5000);
 }
 
 /* ---------- handlinger ---------- */
@@ -162,9 +187,12 @@ function hlBrikkerEl(liste, liten = false) {
   return boks;
 }
 const forklaring = '<span class="forklaring" aria-hidden="true"><span><i class="f-les"></i>Les</span><span><i class="f-skriv"></i>Skriv</span><span><i class="f-ovr"></i>Øvrige</span></span>';
-const a2Merke = (x) => (x ? ' <span class="merkelapp" title="Altinn 2">Altinn 2</span>' : '');
-const a2MerkeEl = (x) => (x ? h('span', { class: 'merkelapp', title: 'Altinn 2' }, 'Altinn 2') : null);
-const tipsFiltre = () => 'Endre Altinn-versjon, sektor eller «Gjelder for» under Innstillinger for å se flere.';
+const a2Merke = (x) => (x && visA2() ? ' <span class="merkelapp" title="Altinn 2">Altinn 2</span>' : '');
+const a2MerkeEl = (x) => (x && visA2() ? h('span', { class: 'merkelapp', title: 'Altinn 2' }, 'Altinn 2') : null);
+const tipsFiltre = () => (visA2() ? 'Endre Altinn 2-valget, sektor eller «Gjelder for» under Innstillinger for å se flere.'
+  : 'Endre sektor eller «Gjelder for» under Innstillinger for å se flere.');
+/** « (Bare Altinn 2)» o.l. når Altinn 2 er slått på, ellers ingenting. */
+const versjonParentes = () => (visA2() ? ` (${VERSJONER[tilstand.versjon]})` : '');
 
 /* ---------- ruting ---------- */
 function lesRute() {
@@ -207,12 +235,12 @@ function byggInnstillinger() {
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
 <p class="innst-ingress">Endringer gjelder straks og lagres i denne nettleseren.</p>
-<fieldset class="innst-gruppe" id="ig-versjon"><legend>Altinn-versjon</legend>
-${radioer('versjon', [['3', 'Altinn 3'], ['2', 'Altinn 2'], ['begge', 'Begge']], {
-    3: 'Altinn 3-tjenester og roller fra Altinn 3, Enhetsregisteret og Sivilrettsforvaltningen.',
-    2: 'Bare migrerte Altinn 2-tjenester og Altinn 2-roller. Pakker uten slike tjenester skjules.',
-    begge: 'Alle tjenester og roller.',
-  })}</fieldset>
+<div class="innst-gruppe bryter-gruppe" id="ig-versjon">
+<label class="bryter"><input type="checkbox" role="switch" id="a2-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
+<span class="radio-tekst"><span class="radio-tittel">Vis Altinn 2 (utfases)</span><span class="radio-hjelp">Tar med migrerte Altinn 2-tjenester og Altinn 2-roller, merket «Altinn 2».</span></span></label>
+<fieldset class="innst-under" id="a2-valg" hidden><legend class="skjult">Hva som vises</legend>
+<div class="radio-rad">${radioer('versjon', [['begge', 'Sammen med resten'], ['2', 'Bare Altinn 2']])}</div></fieldset>
+</div>
 <fieldset class="innst-gruppe" id="ig-sektor"><legend>Sektor</legend>
 ${radioer('sektor', [['offentlig', 'Offentlig'], ['privat', 'Privat'], ['begge', 'Begge']], {
     offentlig: 'Kommune, fylkeskommune og statlig virksomhet.',
@@ -245,6 +273,10 @@ function tegnInnstillinger() {
   if (bg) bg.hidden = !tema.startsWith('petrol');
   const b = $('#alle-data-bryter');
   if (b) b.checked = tilstand.alleData;
+  const a2 = $('#a2-bryter');
+  if (a2) a2.checked = visA2();
+  const a2v = $('#a2-valg');
+  if (a2v) a2v.hidden = !visA2();
 }
 function apneInnstillinger(fokusGruppe = null) {
   innstPanel.hidden = false;
@@ -287,7 +319,10 @@ function initInnstillinger() {
     const el = e.target;
     if (el.name === 'versjon' || el.name === 'sektor' || el.name === 'for') endreFilter(el.name, el.value);
     else if (el.name === 'tema' || el.name === 'bakgrunn') { settTema(el.value); meld(`Fargetema: ${temaNavn(el.value)}.`); }
-    else if (el.id === 'alle-data-bryter') {
+    else if (el.id === 'a2-bryter') {
+      endreFilter('versjon', el.checked ? 'begge' : '3');
+      meld(el.checked ? 'Altinn 2 vises.' : 'Altinn 2 er skjult.');
+    } else if (el.id === 'alle-data-bryter') {
       tilstand.alleData = el.checked;
       lagre(NOKLER.alleData, el.checked ? '1' : '0');
       vis({ filterEndring: true });
@@ -347,7 +382,10 @@ function initForstegangsvalg() {
 function tegnFiltre() {
   document.querySelectorAll('#gjelder-for button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.for === tilstand.for)));
   const chip = (gruppe, tittel, verdi) => `<button type="button" class="statuschip" data-apne-innst="${gruppe}"><span class="skjult">${tittel}: </span>${esc(verdi)}<span class="skjult">. Endre i innstillingene</span></button>`;
-  $('#statuschips').innerHTML = chip('ig-versjon', 'Altinn-versjon', VERSJONER[tilstand.versjon]) + chip('ig-sektor', 'Sektor', SEKTORER[tilstand.sektor]);
+  // Ingen versjonschip i standardtilstanden: den skulle antyde at det finnes noe mer.
+  const a2chip = visA2()
+    ? `<button type="button" class="statuschip a2-chip" data-a2-av title="Slå av Altinn 2">${esc(A2_CHIP[tilstand.versjon])}<span class="skjult">. Slå av</span><span class="chip-x" aria-hidden="true">×</span></button>` : '';
+  $('#statuschips').innerHTML = a2chip + chip('ig-sektor', 'Sektor', SEKTORER[tilstand.sektor]);
   tegnInnstillinger();
 }
 function initFiltre() {
@@ -356,6 +394,13 @@ function initFiltre() {
     if (b) endreFilter('for', b.dataset.for);
   });
   $('#statuschips').addEventListener('click', (e) => {
+    if (e.target.closest('[data-a2-av]')) {
+      endreFilter('versjon', '3');
+      meld('Altinn 2 er skjult.');
+      const s = $('#statuschips .statuschip');
+      if (s) s.focus();
+      return;
+    }
     const b = e.target.closest('[data-apne-innst]');
     if (b) apneInnstillinger(b.dataset.apneInnst);
   });
@@ -369,14 +414,14 @@ function tegnNokkeltall() {
   // tjenestene i pakkene som vises; ellers alle tjenester med valgt Altinn-versjon.
   const iPakker = tilstand.sektor !== 'begge' || tilstand.for !== 'alle';
   const tall = [['Områder', u.omrader], ['Pakker', u.pakker],
-    iPakker ? ['Tjenester i pakkene', u.tjenesterIPakker, 'Tjenester som gis av pakkene som vises med innstillingene dine'] : ['Tjenester', u.tjenester, 'Alle tjenester med valgt Altinn-versjon'],
+    iPakker ? ['Tjenester i pakkene', u.tjenesterIPakker, 'Tjenester som gis av pakkene som vises med innstillingene dine'] : ['Tjenester', u.tjenester, visA2() ? 'Alle tjenester med Altinn 2-valget ditt' : 'Alle tjenester'],
     ['Roller', u.roller]];
   $('#nokkeltall').innerHTML = tall.map(([l, v, forkl]) => `<div${forkl ? ` title="${esc(forkl)}"` : ''}><dt>${l}</dt><dd>${fmt(v)}</dd></div>`).join('');
 }
 
 /* ---------- venstre: områder ---------- */
 function filterTekst() {
-  const deler = [VERSJONER[tilstand.versjon], SEKTORER[tilstand.sektor].toLowerCase() + ' sektor'];
+  const deler = [...(visA2() ? [VERSJONER[tilstand.versjon]] : []), SEKTORER[tilstand.sektor].toLowerCase() + ' sektor'];
   if (tilstand.for !== 'alle') deler.push('gjelder for ' + GJELDER[tilstand.for].toLowerCase());
   return deler.join(', ');
 }
@@ -550,7 +595,7 @@ ${roller ? `<ul class="brikker">${roller}</ul>` : '<p class="tomt">Ingen roller 
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('pakke', pk.id, t.tjeneste.id)}"${t.tjeneste.id === tjId ? ' aria-current="true"' : ''}>
 <span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}${a2Merke(t.tjeneste.altinn2)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}</span></span>
 <span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
-    : `<p class="mer">Ingen tjenester med Altinn-versjonen du har valgt (${esc(VERSJONER[tilstand.versjon])}). ${esc(tipsFiltre())}</p>`}
+    : `<p class="mer">Ingen tjenester med innstillingene du har valgt${esc(versjonParentes())}. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, omrade: d.omrade.id }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel }] : [])]);
   const pos = tjId ? d.tilganger.findIndex((t) => t.tjeneste.id === tjId) : -1;
@@ -566,7 +611,7 @@ ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" hr
     if (pos < 0) smuler(t.tjeneste.tittel);
     // Tjenesten i adressen er ikke blant tilgangene som vises: enten skjult av Altinn-versjonen, eller ikke i pakken.
     const utenfor = pos >= 0 ? null : (pk.tjenester || []).includes(tjId)
-      ? `Tjenesten er med i ${pk.navn}, men er skjult med Altinn-versjonen du har valgt (${VERSJONER[tilstand.versjon]}).`
+      ? `Tjenesten er med i ${pk.navn}, men er skjult med innstillingene du har valgt${versjonParentes()}.`
       : `Tjenesten er ikke med i tilgangspakken ${pk.navn}.`;
     $('#hoyre').replaceChildren(tjenestePanel(t, { pakke: pk, handlinger: pos >= 0 ? d.tilganger[pos].handlinger : null, pos, antall: d.tilganger.length, utenfor }));
   } catch (f) {
@@ -847,12 +892,12 @@ ${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="r
 </section>
 <section class="kort" aria-labelledby="rd-t"><div class="kort-hode"><h2 id="rd-t">Direkte tilganger</h2><span class="sum">${pl(d.antall.direkteTilganger, 'tjeneste', 'tjenester')}</span>${forklaring}</div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.tjeneste.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}</span></span><span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.direkteTilganger.length)}${d.antall.direkteTilganger > d.antall.vist ? `<p class="mer">Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.</p>` : ''}`
-    : `<p class="mer">Rollen gir ingen tjenester direkte med Altinn-versjonen du har valgt (${esc(VERSJONER[tilstand.versjon])}).</p>`}
+    : `<p class="mer">Rollen gir ingen tjenester direkte med innstillingene du har valgt${esc(versjonParentes())}.</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om rollen</span></p><div class="panel">
 <p class="panel-tittel panel-tittel-liten">${esc(r.navn)}</p><div class="panel-id mono">${esc(r.urn || r.id)}</div>
 <dl class="egenskaper"><div class="felt-rad"><dt>Kilde</dt><dd>${esc(r.kilde || 'Ukjent')}</dd></div>
-<div class="felt-rad"><dt>Altinn-versjon</dt><dd>${r.altinn2 ? 'Altinn 2' : 'Altinn 3'}</dd></div></dl></div></div>`;
+${visA2() ? `<div class="felt-rad"><dt>Altinn-versjon</dt><dd>${r.altinn2 ? 'Altinn 2' : 'Altinn 3'}</dd></div>` : ''}</dl></div></div>`;
   tegnSmuler([{ tekst: 'Roller' }, { tekst: r.navn }]);
 }
 
@@ -861,12 +906,14 @@ async function visEier(rute, nr) {
   if (nr !== tilstand.teller) return;
   const e = d.eier;
   const { rader, rest } = begrens(d.tjenester);
-  const skjulte = d.antall.skjulte ?? d.antall.skjulteAltinn2 ?? 0;
+  // Tellere av skjulte tjenester finnes bare når Altinn 2 er slått på.
+  const medSkjulte = visA2() && d.antall.skjulte !== undefined;
+  const skjulte = medSkjulte ? d.antall.skjulte : 0;
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Tjenesteeier</span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
 ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.orgnr)}</span></p>` : ''}
-${fakta([[d.antall.tjenester, 'Tjenester vist'], [e.antallTjenester, 'Tjenester i alt'], [skjulte, 'Skjult av innstillingene']])}
+${fakta(medSkjulte ? [[d.antall.tjenester, 'Tjenester vist'], [e.antallTjenester, 'Tjenester i alt'], [skjulte, 'Skjult av innstillingene']] : [[d.antall.tjenester, 'Tjenester']])}
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}${skjulte ? ` · ${fmt(skjulte)} skjult` : ''}</span></div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${a2Merke(t.altinn2)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
@@ -911,7 +958,8 @@ const OM_DELER = [
 ];
 async function visOm(rute) {
   // Om-siden bruker tall for hele datasettet, uten filtre.
-  const m = await api('meta', { filtre: false });
+  // Altinn 2-tallene og -avsnittene kommer bare med når Altinn 2 er slått på.
+  const m = await api('meta', { filtre: false, ekstra: visA2() ? { versjon: 'begge' } : {} });
   const a = m.antall;
   const km = m.kjenteMangler || {};
   const sek = m.sektor || {};
@@ -919,8 +967,9 @@ async function visOm(rute) {
   const ukjente = km.rollekoderUtenTreff || [];
   const tall = [
     [a.omrader, 'Fullmaktsområder'], [a.pakker, 'Tilgangspakker'],
-    [a.roller, `Roller (${fmt(a.altinn2Roller)} Altinn 2${ukjente.length ? `, ${fmt(ukjente.length)} ukjente koder` : ''})`],
-    [a.tjenester, `Tjenester (${fmt(a.altinn2Tjenester)} Altinn 2)`], [a.eiere, 'Tjenesteeiere'], [a.tilganger, 'Tilganger (tjeneste og handling)'],
+    visA2() ? [a.roller, `Roller (${fmt(a.altinn2Roller)} Altinn 2${ukjente.length ? `, ${fmt(ukjente.length)} ukjente koder` : ''})`]
+      : [a.roller, `Roller${ukjente.length ? ` (${fmt(ukjente.length)} ukjente koder)` : ''}`],
+    visA2() ? [a.tjenester, `Tjenester (${fmt(a.altinn2Tjenester)} Altinn 2)`] : [a.tjenester, 'Tjenester'], [a.eiere, 'Tjenesteeiere'], [a.tilganger, 'Tilganger (tjeneste og handling)'],
   ];
   const seksjon = (id, nr, tittel, innhold) => `<section id="om-${id}" class="om-seksjon" aria-labelledby="h-${id}"><h2 id="h-${id}" tabindex="-1">${nr}. ${tittel}</h2>${innhold}</section>`;
   const kjede = ['Fullmaktsområde', 'Tilgangspakke', 'Tilgang', 'Tjeneste', 'Tjenesteeier'];
@@ -930,12 +979,12 @@ async function visOm(rute) {
     km.tjenesterUtenRegisterpost ? `${fmt(km.tjenesterUtenRegisterpost)} tjenester finnes bare i pakke-API-et og ikke i tjenesteregisterets ressursliste. For dem viser vi bare feltene pakke-API-et har.` : null,
     km.ukjentePakkerIRegler && km.ukjentePakkerIRegler.length ? `${pl(km.ukjentePakkerIRegler.length, 'pakke', 'pakker')} i reglene finnes ikke i pakkeeksporten: ${km.ukjentePakkerIRegler.map((k) => `<code class="mono">${esc(k)}</code>`).join(', ')}.` : null,
     km.tjenesterUtenEier ? `${fmt(km.tjenesterUtenEier)} tjenester mangler tjenesteeier.` : null,
-    'Altinn 2-tjenester som ikke er migrert til Altinn 3, finnes ikke i kildene og vises ikke.',
+    visA2() ? 'Altinn 2-tjenester som ikke er migrert til Altinn 3, finnes ikke i kildene og vises ikke.' : null,
     'Tilgangspakker per rolle er hentet med én variant. Svaret var likt for alle varianter vi har testet.',
   ].filter(Boolean);
   const nokler = [
     [NOKLER.tema, 'Valgt fargetema'], [NOKLER.sektor, 'Sektor: offentlig, privat eller begge'],
-    [NOKLER.versjon, 'Altinn-versjon: Altinn 3, Altinn 2 eller begge'], [NOKLER.for, 'Gjelder for: alle, person eller virksomhet'],
+    ...(visA2() ? [[NOKLER.versjon, 'Vis Altinn 2: av (3), sammen med resten (begge) eller bare Altinn 2 (2)']] : []), [NOKLER.for, 'Gjelder for: alle, person eller virksomhet'],
     [NOKLER.alleData, 'Vis alle data om tjenesten'],
   ];
   const ruter = [
@@ -950,8 +999,11 @@ async function visOm(rute) {
   const tittelFor = (url) => (KILDETITLER.find(([re]) => re.test(url)) || [null, 'Kilde'])[1];
   const behandling = [
     ['Sammenslåing', 'Pakkene kobles til fullmaktsområder, roller og tjenester. Handlingene per tjeneste (Les, Skriv, Signer …) kommer fra policy-reglene. Alle felt fra tjenesteregisteret tas med, med bokmålsverdien der feltet finnes på flere språk.'],
-    ['Altinn 2-roller', 'Gjenkjennes på feltet provider i rollelisten. Dette er den offisielle merkingen i kilden.'],
-    ['Altinn 2-tjenester', 'Dette er vår tolkning: tjenester av typen MigratedApp, tjenester med «migratedcorrespondence» i id-en, og tjenester med «migrert fra Altinn 2» i tittelen.'],
+    ...(visA2() ? [
+      ['Altinn 2-roller', 'Gjenkjennes på feltet provider i rollelisten. Dette er den offisielle merkingen i kilden.'],
+      ['Altinn 2-tjenester', 'Dette er vår tolkning: tjenester av typen MigratedApp, tjenester med «migratedcorrespondence» i id-en, og tjenester med «migrert fra Altinn 2» i tittelen.'],
+      ['Altinn 2-referanser', 'Referanser fra Altinn 2 i tjenesteregisteret (tjenestekode, utgavekode o.l.) og regler for Altinn 2-roller vises bare når Altinn 2 er slått på.'],
+    ] : []),
     ['Rollekoder i regler', 'Rollekodene i policy-reglene kobles mot rollelisten på kode eller eldre kode, uten å skille mellom store og små bokstaver. Koder uten treff tas med som roller med kilde «Ukjent».'],
     ['Offentlig og privat', `${esc(sek.forklaring || 'Inndelingen i offentlig og privat er vår egen forslagsliste, ikke Altinns.')} ${sek.offentlig != null ? `${fmt(sek.offentlig)} pakker regnes som offentlige og ${fmt(sek.privat)} som private (mange er begge deler). ${fmt(sek.utenSektor)} pakker for personer har ingen sektor og vises alltid.` : ''}`],
     ['Gjelder for', 'Person eller virksomhet kommer fra gruppen fullmaktsområdet tilhører i kilden (Organisasjon eller Person).'],
@@ -967,7 +1019,8 @@ async function visOm(rute) {
 <dl class="om-tall">${tall.map(([v, l]) => `<div><dt>${l}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl>
 ${seksjon('hva', 1, 'Hva navigatoren er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. Navigatoren følger denne kjeden:</p>
 <ol class="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span>${k}</span></li>`).join('')}</ol>
-<p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene og rollene som gir tilgang til den («Gis også av»).</p>`)}
+<p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene og rollene som gir tilgang til den («Gis også av»).</p>
+${visA2() ? `<h3 class="om-under">Altinn 2</h3><p>Du har slått på Altinn 2 under Innstillinger. Altinn 2 utfases: migrerte Altinn 2-tjenester og Altinn 2-roller er merket «Altinn 2», og tallene over tar dem med (${fmt(a.altinn2Tjenester)} tjenester og ${fmt(a.altinn2Roller)} roller). Slå det av med valget «Vis Altinn 2» i Innstillinger eller knappen «${esc(A2_CHIP[tilstand.versjon])}» i filterlinjen.</p>` : ''}`)}
 ${seksjon('kilder', 2, 'Kilder', `<p>Alt hentes fra Altinns åpne API-er under <code class="mono">https://platform.altinn.no</code>. Dataene ble hentet ${esc(norskDato(m.hentet))}.</p>
 <div class="om-kilder">${kilder.map((k) => `<div><div class="om-kilde-tittel">${esc(tittelFor(k.url))}</div><code class="mono om-url">${esc(k.url)}</code>${k.beskrivelse ? `<div class="om-kilde-tekst">${esc(k.beskrivelse)}</div>` : ''}</div>`).join('')}</div>`)}
 ${seksjon('behandling', 3, 'Behandling', `<p>Skriptet <code class="mono kodeord">verktoy/bygg-data.py</code> slår sammen kildene til flate JSON-filer i <code class="mono kodeord">data/</code>.</p>
@@ -983,7 +1036,7 @@ ${seksjon('oppdatering', 6, 'Oppdatering', `<p>Dataene hentes på nytt ved å kj
 <p>API-et henter aldri noe fra kilden selv. Det leser bare de ferdige filene.</p>`)}
 ${seksjon('teknisk', 7, 'Teknisk', `<p>Løsningen kjører på LAP (Linux, Apache og PHP) uten database: dataene ligger i flate JSON-filer, og et lite PHP-API svarer på disse rutene (kun GET):</p>
 <ul class="om-ruter">${ruter.map(([p, x]) => `<li><code class="mono">${esc(p)}</code><span>${esc(x)}</span></li>`).join('')}</ul>
-<p>Alle ruter tar parametrene <code class="mono kodeord">versjon=3|2|begge</code>, <code class="mono kodeord">sektor=offentlig|privat|begge</code> og <code class="mono kodeord">for=person|virksomhet</code>.</p>`)}
+<p>Alle ruter tar parametrene ${visA2() ? '<code class="mono kodeord">versjon=3|2|begge</code> (Altinn 2 tas bare med når det bes om), ' : ''}<code class="mono kodeord">sektor=offentlig|privat|begge</code> og <code class="mono kodeord">for=person|virksomhet</code>.</p>`)}
 ${seksjon('lisenser', 8, 'Lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til navigatoren</a></p>
 </article></div>`;

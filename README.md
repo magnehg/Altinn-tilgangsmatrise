@@ -7,7 +7,7 @@ Oversikt over tilgangspakker, roller og tjenester i Altinn 3, bygd på Altinns �
 - **Tilgangspakker:** alle fullmaktsområder i alfabetisk rekkefølge med ikoner, slik Altinn viser dem. Hvert område kan åpnes og viser pakkene sine i samme rekkefølge som i Altinn. For hver pakke ser du beskrivelse, URN, om den kan delegeres, hvilke roller som gir den og alle tjenestene den gir tilgang til. Du kan søke og filtrere på tjenesteeier.
 - **Roller:** alle roller fra Enhetsregisteret, Altinn 3 og Sivilrettsforvaltningen, og hvilke pakker hver rolle gir.
 - **Gjelder for:** filter for person, privat virksomhet, kommune, fylkeskommune og statlig virksomhet. Altinn skiller bare mellom person og organisasjon. Inndelingen av virksomhetstyper er en egen vurdering ut fra pakkenavnene, og den kan justeres per pakke.
-- **Altinn 2:** Altinn 2-roller og tilganger som er migrert fra Altinn 2, er skjult som standard. De kan vises med avkryssingsboksene «Vis Altinn 2-roller» og «Vis Altinn 2-tilganger».
+- **Altinn 2:** Altinn 2-roller og tilganger som er migrert fra Altinn 2, er skjult som standard, og ingenting annet på siden (tellere, merknader, eksport) nevner Altinn 2 før du krysser av i «Vis Altinn 2-roller» eller «Vis Altinn 2-tilganger».
 - **Mine tilgangspakker:** bygg egne pakker av offisielle pakker og enkelttjenester. Egne pakker lagres i nettleseren (localStorage). De kan sikkerhetskopieres og importeres som JSON.
 - **Eksport:** til PDF, Word (.docx), tekst og Markdown, enten én pakke, rolle eller egen pakke, eller hele lista slik den er filtrert.
 
@@ -29,7 +29,9 @@ Skriptet bruker bare Pythons standardbibliotek og skriver `altinn-data.js` på n
 
 ## Datanavigatoren (navigator/)
 
-En egen nettapplikasjon i `navigator/` der du kan bla i hele kjeden fra fullmaktsområde til tilgangspakke, tilgang, tjeneste og tjenesteeier, i begge retninger. Den har søk, rolle- og eiervisning, filtre for Altinn-versjon, sektor og «Gjelder for», og 11 fargetemaer. Siden «Om tjenesten og dataene» (`#/om`) forklarer kildene og behandlingen. Altinn er bare datakilden. Navigatoren er ikke laget av Altinn og ligner ikke Altinns grensesnitt.
+En egen nettapplikasjon i `navigator/` der du kan bla i hele kjeden fra fullmaktsområde til tilgangspakke, tilgang, tjeneste og tjenesteeier, i begge retninger. Den har søk, rolle- og eiervisning, filtre for sektor og «Gjelder for», og 11 fargetemaer. Siden «Om tjenesten og dataene» (`#/om`) forklarer kildene og behandlingen. Altinn er bare datakilden. Navigatoren er ikke laget av Altinn og ligner ikke Altinns grensesnitt.
+
+**Altinn 2 vises bare når det bes om.** I standardtilstanden finnes det ingen spor av Altinn 2, verken i API-svar eller i grensesnittet: ingen Altinn 2-tjenester, -roller eller -tilganger, ingen tellere av skjulte elementer, ingen felt som heter `altinn2`, og ingen Altinn 2-referanser i tjenestedetaljene. Med `?alle=1` er `raa` da posten uten Altinn 2-referanser. Det eneste stedet Altinn 2 nevnes, er valget «Vis Altinn 2 (utfases)» i Innstillinger. Når det er slått på (eller lenken har `versjon=2`/`versjon=begge`), vises alt som før, med chipen «Altinn 2 vises» for å slå det av igjen. I API-et er `versjon=3` standard; `versjon=2|begge` eller `a2=1` tar Altinn 2 med. Definisjonen er den samme overalt: en rolle er Altinn 2 når kilden (provider) er «Altinn 2»; en tjeneste er Altinn 2 når typen er MigratedApp, id-en inneholder «migratedcorrespondence» eller tittelen inneholder «migrert fra Altinn 2»; en referanse er Altinn 2 når kilden er Altinn2 eller typen er ServiceCode, ServiceEditionCode eller ServiceEditionVersion. I standardtilstanden skjules også ukjente rollekoder (kilde «Ukjent») som bare finnes fordi Altinn 2-tjenester har regler for dem (i dag «sens»). Lenker som er lagt inn av tjenesteeieren (f.eks. en skjemalenke med `serviceCode=` i adressen) er kildedata og vises uendret. En `versjon`- eller `a2`-parameter i lenken lagres som valg og fjernes deretter fra adressen, så valget kan slås av igjen.
 
 **Krav:** Apache 2.4 med `mod_rewrite` (`mod_headers` og `mod_deflate` er valgfrie) og PHP 8.1 eller nyere (mod_php eller PHP-FPM). Det trengs ingen database: API-et (`api/index.php`) leser flate JSON-filer i `navigator/data/`. APCu brukes hvis det er installert.
 
@@ -58,7 +60,7 @@ Skriptet bruker bare Pythons standardbibliotek (3.10 eller nyere). Det skriver `
 php navigator/verktoy/test-api.php [basis-URL]
 ```
 
-Skriptet sjekker status, svarformat, kjente fakta, validering, 405 og 304 i API-et. Det avslutter med kode 0 når alt er grønt.
+Skriptet sjekker status, svarformat, kjente fakta, validering, 405 og 304 i API-et, og at standardsvarene fra alle ruter (alle pakker, roller, eiere og Altinn 3-tjenester med `alle=1`, meta, områder og søk) ikke inneholder «Altinn 2» eller Altinn 2-id-er, mens de samme rutene med `versjon=begge` gir Altinn 2-innhold. Eneste kjente unntak er én Altinn 3-tjeneste (`altinn-broker-test-resource-2`) der tjenesteeierens egen beskrivelse nevner Altinn 2. Ukjente rollekoder som bare finnes på grunn av Altinn 2 (som «sens») skal gi 404 i standardmodus. Det avslutter med kode 0 når alt er grønt.
 
 ## Kilder
 

@@ -13,10 +13,27 @@
  *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
  * Felles parametre:
  *   versjon=3|2|begge  Altinn 3 (standard), bare Altinn 2, eller begge. a2=1 er alias for versjon=begge.
+ *     Altinn 2 vises bare når det eksplisitt bes om (versjon=2|begge eller a2=1). I standardmodus (versjon=3)
+ *     finnes det ingen spor av Altinn 2 i noe svar: ingen Altinn 2-tjenester, -roller eller -tilganger, ingen
+ *     tellere av skjulte elementer, ingen felt som heter altinn2, ingen Altinn 2-referanser i detaljer eller raa,
+ *     og /api/tjeneste/{id} og /api/rolle/{id} gir 404 for Altinn 2-tjenester og -roller.
+ *     Definisjonen av Altinn 2 er den samme som i verktoy/bygg-data.py (feltet altinn2 i datafilene):
+ *       - rolle: provider (kilde) er «Altinn 2» i rollelisten (den offisielle merkingen i kilden);
+ *         i standardmodus skjules også ukjente rollekoder (kilde «Ukjent») som bare finnes på grunn av
+ *         Altinn 2-tjenester (ingen pakker, og alle direkte tilganger gjelder Altinn 2-tjenester, f.eks. «sens»);
+ *       - tjeneste: ressurstypen er MigratedApp, id-en inneholder «migratedcorrespondence», eller tittelen
+ *         inneholder «migrert fra Altinn 2» (vår tolkning);
+ *       - tilgang: en regel fra en Altinn 2-rolle, eller en regel for en Altinn 2-tjeneste;
+ *       - referanse i tjenesteregisteret: referenceSource Altinn2, eller referenceType ServiceCode,
+ *         ServiceEditionCode eller ServiceEditionVersion (Altinn 2-kodene).
+ *     Unntak: fritekst og lenker som tjenesteeieren selv har lagt inn på en Altinn 3-tjeneste, vises uendret
+ *     (f.eks. en skjemalenke med serviceCode=… i URL-en). Det er kildedata, ikke Altinn 2-data.
  *   sektor=offentlig|privat|begge  filtrerer virksomhetspakker etter vår egen forslagsliste (Person-pakker berøres ikke).
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
  * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter);
- * med alle=1 i tillegg «raa» (hele rådataposten og alle regler).
+ * med alle=1 i tillegg «raa» (hele rådataposten og alle regler). I standardmodus er raa posten uten
+ * Altinn 2-referanser (resourceReferences fra Altinn 2 og regler for Altinn 2-roller er fjernet);
+ * med versjon=2|begge er raa posten uendret.
  */
 declare(strict_types=1);
 
@@ -25,6 +42,8 @@ const DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 
 // \z (ikke $) så et avsluttende linjeskift ikke slipper gjennom.
 const ID_RE = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\z/';
 const DETALJFIL = 'tjenester-detaljer';
+// Økes når strukturen i de bufrede indeksene endres (f.eks. meta3), så gamle cachefiler ikke brukes.
+const INDEKSVERSJON = 4;
 // Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -41,6 +60,11 @@ const TEMAER = [
     ['id' => 'kartotek', 'navn' => 'Kartotek'],
 ];
 const ROLLE_TILGANG_GRENSE = 500;
+// Altinn 2-referanser i tjenesteregisteret (se definisjonen øverst). Etikettene er de samme som i bygg-data.py.
+const A2_REFERANSEKILDE = 'Altinn2';
+const A2_REFERANSETYPER = ['ServiceCode', 'ServiceEditionCode', 'ServiceEditionVersion'];
+const A2_KILDEETIKETT = 'Altinn 2';
+const A2_TYPEETIKETTER = ['Altinn 2 tjenestekode', 'Altinn 2 utgavekode', 'Altinn 2 utgaveversjon'];
 
 final class ApiFeil extends Exception
 {
@@ -51,7 +75,7 @@ final class ApiFeil extends Exception
 /** Nøkkel som endres når datafilene skrives på nytt. */
 function dataversjon(): string
 {
-    $v = '';
+    $v = 'indeks:' . INDEKSVERSJON . ';';
     foreach (DATAFILER as $f) {
         $sti = DATAMAPPE . "/$f.json";
         $v .= $f . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0) . ';';
@@ -99,11 +123,172 @@ function bygg_indekser(): array
             }
         }
     }
+    $a2roller = [];
+    foreach ($d['roller'] as $r) {
+        if ($r['altinn2']) {
+            $a2roller[$r['id']] = true;
+        }
+    }
+    // Ukjente rollekoder (kilde «Ukjent», laget av bygg-data.py fra regler) som bare finnes fordi Altinn 2-tjenester
+    // har regler for dem: ingen pakker, og alle direkte tilganger gjelder Altinn 2-tjenester (f.eks. «sens»).
+    // Roller fra rolleregisteret (Altinn 3, Enhetsregisteret osv.) vises alltid, også om de gir 0 tilganger.
+    // De skjules i standardmodus på samme måte som Altinn 2-roller.
+    $a2avledet = [];
+    foreach ($d['roller'] as $r) {
+        $tids = array_keys($perRolle[$r['id']] ?? []);
+        if (!$r['altinn2'] && $r['kilde'] === 'Ukjent' && ($r['pakker'] ?? []) === [] && $tids !== []
+            && array_filter($tids, fn($tid) => !($d['tjenester'][$tid]['altinn2'] ?? false)) === []) {
+            $a2avledet[$r['id']] = true;
+        }
+    }
     return [
-        'meta' => $d['meta'], 'omradeliste' => $d['omrader'], 'omrader' => $omr, 'pakker' => $pak,
+        'meta' => $d['meta'], 'meta3' => meta_altinn3($d, $a2roller, $a2avledet), 'a2roller' => $a2roller, 'a2avledet' => $a2avledet, 'omradeliste' => $d['omrader'], 'omrader' => $omr, 'pakker' => $pak,
         'roller' => $rol, 'tjenester' => $d['tjenester'], 'eiere' => $eie, 'tilganger' => $d['tilganger'],
         'perPakke' => $perPakke, 'perRolle' => $perRolle,
     ];
+}
+
+/**
+ * Meta for standardmodus (bare Altinn 3): samme struktur som meta.json, men tall, kjente mangler og
+ * handlingsnavn er regnet bare over det som ikke er Altinn 2, og altinn2-tellerne er fjernet.
+ * Bygges én gang sammen med indeksene (leser tjenester-detaljer.json for reglene).
+ */
+function meta_altinn3(array $d, array $a2roller, array $a2avledet): array
+{
+    $m = $d['meta'];
+    $tekst = @file_get_contents(DATAMAPPE . '/' . DETALJFIL . '.json');
+    $det = $tekst === false ? [] : json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
+    $tjenester = 0;
+    $utenRegler = 0;
+    $utenRegisterpost = 0;
+    $bareIPakkeApi = 0;
+    $utenEier = 0;
+    $par = 0;
+    $brukteHandlinger = [];
+    $brukteRoller = [];
+    foreach ($d['tjenester'] as $tid => $t) {
+        if ($t['altinn2']) {
+            continue;
+        }
+        $tjenester++;
+        $x = $det[$tid] ?? null;
+        $kilde = $x['kilde'] ?? 'ingen';
+        $utenRegisterpost += $kilde !== 'tjenesteregisteret' ? 1 : 0;
+        $bareIPakkeApi += $kilde === 'pakke-API' ? 1 : 0;
+        $utenEier += $t['eier'] ? 0 : 1;
+        $regler = $x['regler'] ?? null;
+        if ($regler === null) {
+            $utenRegler++;
+        } else {
+            $h = [];
+            foreach (a3_regler($regler, $a2roller) as $akt) {
+                foreach ($akt as $a) {
+                    if (is_string($a) && trim($a) !== '') {
+                        $h[trim($a)] = true;
+                    }
+                }
+            }
+            $par += count($h);
+        }
+        foreach ($d['tilganger'][$tid] ?? [] as $nokkel => $akt) {
+            [$typ, $id] = explode(':', $nokkel, 2);
+            if ($typ === 'rolle' && isset($a2roller[$id])) {
+                continue;
+            }
+            if ($typ === 'rolle') {
+                $brukteRoller[$id] = true;
+            }
+            foreach ($akt as $a) {
+                $brukteHandlinger[$a] = true;
+            }
+        }
+    }
+    $roller = 0;
+    foreach ($d['roller'] as $r) {
+        $roller += $r['altinn2'] || isset($a2avledet[$r['id']]) ? 0 : 1;
+    }
+    $eiere = 0;
+    foreach ($d['eiere'] as $e) {
+        foreach ($e['tjenester'] as $tid) {
+            if (isset($d['tjenester'][$tid]) && !$d['tjenester'][$tid]['altinn2']) {
+                $eiere++;
+                break;
+            }
+        }
+    }
+    $antall = $m['antall'];
+    unset($antall['altinn2Roller'], $antall['altinn2Tjenester']);
+    $m['antall'] = ['roller' => $roller, 'tilganger' => $par, 'tjenester' => $tjenester, 'eiere' => $eiere] + $antall;
+    $m['handlinger'] = array_intersect_key($m['handlinger'] ?? [], $brukteHandlinger);
+    $km = $m['kjenteMangler'] ?? [];
+    $km['tjenesterUtenRegler'] = $utenRegler;
+    $km['tjenesterUtenRegisterpost'] = $utenRegisterpost;
+    $km['tjenesterBareIPakkeApi'] = $bareIPakkeApi;
+    $km['tjenesterUtenEier'] = $utenEier;
+    // Ukjente rollekoder blir roller med kilde «Ukjent»; ta bare med dem som brukes av tjenester som vises.
+    $km['rollekoderUtenTreff'] = array_values(array_filter($km['rollekoderUtenTreff'] ?? [],
+        fn($k) => isset($brukteRoller[strtolower((string) $k)])));
+    $m['kjenteMangler'] = $km;
+    return $m;
+}
+
+/** Regler uten subjekter som er Altinn 2-roller (rolecode:<kode> der koden er id-en til en Altinn 2-rolle). */
+function a3_regler(array $regler, array $a2roller): array
+{
+    $ut = [];
+    foreach ($regler as $subj => $akt) {
+        if (str_starts_with((string) $subj, 'rolecode:') && isset($a2roller[strtolower(substr((string) $subj, 9))])) {
+            continue;
+        }
+        $ut[$subj] = $akt;
+    }
+    return $ut;
+}
+
+/** Fjerner Altinn 2-referanser fra en rå tjenesteregisterpost (resourceReferences). */
+function a3_post(mixed $post): mixed
+{
+    if (!is_array($post) || !isset($post['resourceReferences']) || !is_array($post['resourceReferences'])) {
+        return $post;
+    }
+    $post['resourceReferences'] = array_values(array_filter($post['resourceReferences'], fn($r) => !is_array($r)
+        || (($r['referenceSource'] ?? '') !== A2_REFERANSEKILDE && !in_array($r['referenceType'] ?? '', A2_REFERANSETYPER, true))));
+    if ($post['resourceReferences'] === []) {
+        unset($post['resourceReferences']);
+    }
+    return $post;
+}
+
+/** Fjerner Altinn 2-referanser fra den ferdige feltlisten (tabellen «Referanser»). */
+function a3_detaljer(array $detaljer): array
+{
+    $ut = [];
+    foreach ($detaljer as $f) {
+        if (($f['felt'] ?? '') === 'resourceReferences' && isset($f['verdi']['rader'])) {
+            $f['verdi']['rader'] = array_values(array_filter($f['verdi']['rader'],
+                fn($r) => ($r[0] ?? '') !== A2_KILDEETIKETT && !in_array($r[1] ?? '', A2_TYPEETIKETTER, true)));
+            if ($f['verdi']['rader'] === []) {
+                continue;
+            }
+        }
+        $ut[] = $f;
+    }
+    return $ut;
+}
+
+/** Fjerner feltet altinn2 overalt i et svar (standardmodus: flagget i seg selv er et spor av Altinn 2). */
+function uten_altinn2_felt(mixed $v): mixed
+{
+    if (!is_array($v)) {
+        return $v;
+    }
+    unset($v['altinn2']);
+    foreach ($v as $k => $x) {
+        if (is_array($x)) {
+            $v[$k] = uten_altinn2_felt($x);
+        }
+    }
+    return $v;
 }
 
 /** meta.generert, lest fra den lille meta.json, slik at 304-svar ikke krever at alle data lastes. */
@@ -341,8 +526,11 @@ function tjeneste_synlig(array $D, string $tid, string $versjon): bool
     return isset($D['tjenester'][$tid]) && versjon_passer((bool) $D['tjenester'][$tid]['altinn2'], $versjon);
 }
 
-function rolle_synlig(array $r, string $versjon): bool
+function rolle_synlig(array $D, array $r, string $versjon): bool
 {
+    if ($versjon === '3' && isset($D['a2avledet'][$r['id']])) {
+        return false; // rollen finnes bare på grunn av Altinn 2-tjenester
+    }
     return versjon_passer((bool) $r['altinn2'], $versjon);
 }
 
@@ -386,7 +574,8 @@ function norm(string $t): string
 function rute_meta(array $D): array
 {
     $f = filtre();
-    return $D['meta'] + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f)];
+    $meta = $f['versjon'] === '3' ? $D['meta3'] : $D['meta'];
+    return $meta + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f)];
 }
 
 /** Nøkkeltall for valgte filtre (versjon, sektor, for), slik at toppfeltet kan følge innstillingene. */
@@ -421,7 +610,7 @@ function utvalg(array $D, array $f): array
     }
     $roller = 0;
     foreach ($D['roller'] as $r) {
-        $roller += rolle_synlig($r, $f['versjon']) ? 1 : 0;
+        $roller += rolle_synlig($D, $r, $f['versjon']) ? 1 : 0;
     }
     return [
         'versjon' => $f['versjon'], 'sektor' => $f['sektor'] ?? 'begge',
@@ -469,7 +658,7 @@ function rute_pakke(array $D, string $id): array
     $roller = [];
     foreach ($p['roller'] as $rid) {
         $r = $D['roller'][$rid];
-        if (rolle_synlig($r, $f['versjon'])) {
+        if (rolle_synlig($D, $r, $f['versjon'])) {
             $roller[] = ['id' => $rid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'altinn2' => $r['altinn2']];
         }
     }
@@ -480,6 +669,11 @@ function rute_pakke(array $D, string $id): array
         $antall += count($h);
     }
     $o = $D['omrader'][$p['omrade']];
+    if ($f['versjon'] === '3') {
+        // Pakkens egne lister skal ikke avsløre Altinn 2-tjenester eller -roller.
+        $p['tjenester'] = array_values(array_filter($p['tjenester'], fn($tid) => tjeneste_synlig($D, (string) $tid, '3')));
+        $p['roller'] = array_values(array_filter($p['roller'], fn($rid) => rolle_synlig($D, $D['roller'][$rid], '3')));
+    }
     return [
         'pakke' => $p,
         'omrade' => ['id' => $o['id'], 'navn' => $o['navn'], 'gruppetype' => $o['gruppetype']],
@@ -507,6 +701,9 @@ function rute_tjeneste(array $D, string $id): array
         throw new ApiFeil('Fant ikke tjenesten.', 404);
     }
     $f = filtre();
+    if ($f['versjon'] === '3' && $t['altinn2']) {
+        throw new ApiFeil('Fant ikke tjenesten.', 404); // Altinn 2 vises bare når det bes om
+    }
     $alle = bryter('alle');
     // gisAv.pakker filtreres på for= og sektor (ikke versjon: tjenesten er allerede valgt).
     $fp = ['versjon' => 'begge'] + $f;
@@ -523,7 +720,7 @@ function rute_tjeneste(array $D, string $id): array
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
-            if (rolle_synlig($r, $f['versjon'])) {
+            if (rolle_synlig($D, $r, $f['versjon'])) {
                 $roller[] = ['id' => $sid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'altinn2' => $r['altinn2'], 'handlinger' => $h];
             }
         }
@@ -538,13 +735,18 @@ function rute_tjeneste(array $D, string $id): array
     usort($roller, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
     $eier = $t['eierId'] !== null ? ['id' => $t['eierId'], 'navn' => $t['eier']] : null;
     $det = tjenestedetaljer($id);
+    $a3 = $f['versjon'] === '3';
     $ut = [
         'tjeneste' => ['id' => $id] + $t, 'eier' => $eier, 'gisAv' => ['pakker' => $pakker, 'roller' => $roller],
-        'detaljer' => $det['detaljer'] ?? [],
+        'detaljer' => $a3 ? a3_detaljer($det['detaljer'] ?? []) : ($det['detaljer'] ?? []),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
     if ($alle) {
-        $ut['raa'] = ['kilde' => $det['kilde'] ?? 'ingen', 'post' => $det['raa'] ?? null, 'regler' => $det['regler'] ?? null];
+        // Standardmodus: raa er posten uten Altinn 2-referanser. Med versjon=2|begge: posten uendret.
+        $regler = $det['regler'] ?? null;
+        $ut['raa'] = ['kilde' => $det['kilde'] ?? 'ingen',
+            'post' => $a3 ? a3_post($det['raa'] ?? null) : ($det['raa'] ?? null),
+            'regler' => $a3 && is_array($regler) ? a3_regler($regler, $D['a2roller']) : $regler];
     }
     return $ut;
 }
@@ -553,6 +755,9 @@ function rute_rolle(array $D, string $id): array
 {
     $r = $D['roller'][strtolower(sjekk_id($id))] ?? throw new ApiFeil('Fant ikke rollen.', 404);
     $f = filtre();
+    if ($f['versjon'] === '3' && !rolle_synlig($D, $r, '3')) {
+        throw new ApiFeil('Fant ikke rollen.', 404); // Altinn 2 vises bare når det bes om
+    }
     $pakker = [];
     foreach ($r['pakker'] as $pid) {
         $p = $D['pakker'][$pid];
@@ -581,6 +786,11 @@ function rute_eier(array $D, string $id): array
 {
     $e = $D['eiere'][strtolower(sjekk_id($id))] ?? throw new ApiFeil('Fant ikke tjenesteeieren.', 404);
     $f = filtre();
+    $a3 = $f['versjon'] === '3';
+    $egne = $a3 ? eier_tjenester_a3($D, $e) : $e['tjenester'];
+    if ($a3 && $egne === []) {
+        throw new ApiFeil('Fant ikke tjenesteeieren.', 404); // eier med bare Altinn 2-tjenester
+    }
     $tjenester = [];
     $skjult = 0;
     $skjultA2 = 0;
@@ -600,9 +810,17 @@ function rute_eier(array $D, string $id): array
     usort($tjenester, fn($a, $b) => sammenlign_norsk($a['tittel'], $b['tittel']));
     $eier = $e;
     unset($eier['tjenester']);
-    $eier['antallTjenester'] = count($e['tjenester']);
-    return ['eier' => $eier, 'tjenester' => $tjenester,
-        'antall' => ['tjenester' => count($tjenester), 'skjulte' => $skjult, 'skjulteAltinn2' => $skjultA2]];
+    $eier['antallTjenester'] = count($egne);
+    // Tellere av skjulte tjenester gis bare når Altinn 2 er slått på (ellers ville de avsløre Altinn 2).
+    $antall = $a3 ? ['tjenester' => count($tjenester)]
+        : ['tjenester' => count($tjenester), 'skjulte' => $skjult, 'skjulteAltinn2' => $skjultA2];
+    return ['eier' => $eier, 'tjenester' => $tjenester, 'antall' => $antall];
+}
+
+/** Eierens tjenester som ikke er Altinn 2. */
+function eier_tjenester_a3(array $D, array $e): array
+{
+    return array_values(array_filter($e['tjenester'], fn($tid) => tjeneste_synlig($D, (string) $tid, '3')));
 }
 
 function rute_sok(array $D): array
@@ -662,14 +880,18 @@ function rute_sok(array $D): array
     }
     if ($type === 'alle' || $type === 'rolle') {
         foreach ($D['roller'] as $r) {
-            if (rolle_synlig($r, $f['versjon'])) {
+            if (rolle_synlig($D, $r, $f['versjon'])) {
                 $legg('rolle', $r['id'], $r['navn'], $r['kilde'] ?: 'Rolle', $rang($r['navn'], $r['id']));
             }
         }
     }
     if ($type === 'alle' || $type === 'eier') {
         foreach ($D['eiere'] as $e) {
-            $legg('eier', $e['id'], $e['navn'], count($e['tjenester']) . ' tjenester' . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
+            $egne = $f['versjon'] === '3' ? eier_tjenester_a3($D, $e) : $e['tjenester'];
+            if ($egne === []) {
+                continue;
+            }
+            $legg('eier', $e['id'], $e['navn'], count($egne) . ' tjenester' . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
         }
     }
     if ($type === 'alle' || $type === 'tjeneste') {
@@ -766,7 +988,7 @@ function kjor(): void
         if (in_array($navn, ['meta', 'omrader', 'sok'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
-        $etag = '"' . md5(generert() . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)) . '"';
+        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)) . '"';
         if (etag_treffer($etag, (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) {
             http_response_code(304);
             header('ETag: ' . $etag);
@@ -790,6 +1012,9 @@ function kjor(): void
             header('ETag: ' . $etag);
             header('Cache-Control: public, max-age=300');
             return;
+        }
+        if (versjon() === '3') {
+            $svar = uten_altinn2_felt($svar);
         }
         send_json(200, $svar, $hode, $etag);
     } catch (ApiFeil $e) {

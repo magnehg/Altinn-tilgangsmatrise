@@ -74,16 +74,22 @@ sjekk('Cache-Control', ($r['hoder']['cache-control'] ?? '') === 'public, max-age
 sjekk('ETag finnes', isset($r['hoder']['etag']));
 $m = $r['json'];
 sjekk('form', har_nokler($m, ['hentet', 'generert', 'kilder', 'antall', 'handlinger', 'temaer']));
-sjekk('46 områder, 223 pakker, 3 364 tjenester', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223 && ($m['antall']['tjenester'] ?? 0) === 3364);
-sjekk('41 Altinn 2-roller og 1 378 Altinn 2-tjenester', ($m['antall']['altinn2Roller'] ?? 0) === 41 && ($m['antall']['altinn2Tjenester'] ?? 0) === 1378);
+sjekk('standard: 46 områder, 223 pakker, 1 986 tjenester, 128 roller (uten Altinn 2 og den ukjente koden sens)', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223
+    && ($m['antall']['tjenester'] ?? 0) === 3364 - 1378 && ($m['antall']['roller'] ?? 0) === 170 - 41 - 1);
+sjekk('standard: ingen altinn2-tellere i meta', !isset($m['antall']['altinn2Roller']) && !isset($m['antall']['altinn2Tjenester']));
+$mb = hent('GET', '/api/meta?versjon=begge')['json'];
+sjekk('versjon=begge: 3 364 tjenester, 41 Altinn 2-roller og 1 378 Altinn 2-tjenester', ($mb['antall']['tjenester'] ?? 0) === 3364
+    && ($mb['antall']['altinn2Roller'] ?? 0) === 41 && ($mb['antall']['altinn2Tjenester'] ?? 0) === 1378);
 sjekk('11 temaer med petrol først', count($m['temaer'] ?? []) === 11 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
     && ($m['temaer'][1]['id'] ?? '') === 'petrol-graa' && in_array('skog', array_column($m['temaer'], 'id'), true)
     && in_array('fjord', array_column($m['temaer'], 'id'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
 sjekk('kjente mangler: 126 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 126 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
+sjekk('standard: kjente mangler uten Altinn 2 (ingen tjenester bare i pakke-API-et)', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0
+    && ($mb['kjenteMangler']['tjenesterBareIPakkeApi'] ?? 0) === 1105);
 sjekk('utvalg (standard: versjon 3, begge sektorer)', har_nokler($m['utvalg'] ?? null, ['versjon', 'sektor', 'for', 'omrader', 'pakker', 'tjenester', 'tjenesterIPakker', 'pakketilganger', 'roller'])
-    && $m['utvalg']['versjon'] === '3' && $m['utvalg']['pakker'] === 223 && $m['utvalg']['tjenester'] === 3364 - 1378 && $m['utvalg']['roller'] === 170 - 41);
+    && $m['utvalg']['versjon'] === '3' && $m['utvalg']['pakker'] === 223 && $m['utvalg']['tjenester'] === 3364 - 1378 && $m['utvalg']['roller'] === 170 - 41 - 1);
 $mv = hent('GET', '/api/meta?versjon=begge')['json']['utvalg'] ?? [];
 sjekk('utvalg versjon=begge teller alt', ($mv['tjenester'] ?? 0) === 3364 && ($mv['roller'] ?? 0) === 170);
 $mv = hent('GET', '/api/meta?sektor=offentlig')['json']['utvalg'] ?? [];
@@ -132,7 +138,9 @@ $p = $r['json'];
 sjekk('status 200', $r['status'] === 200);
 sjekk('form', har_nokler($p, ['pakke', 'omrade', 'roller', 'tilganger', 'antall'])
     && har_nokler($p['tilganger'][0] ?? null, ['tjeneste', 'handlinger'])
-    && har_nokler($p['tilganger'][0]['tjeneste'] ?? null, ['id', 'tittel', 'eier', 'eierId', 'altinn2']));
+    && har_nokler($p['tilganger'][0]['tjeneste'] ?? null, ['id', 'tittel', 'eier', 'eierId'])
+    && !array_key_exists('altinn2', $p['tilganger'][0]['tjeneste']));
+sjekk('versjon=begge: tjenestene har feltet altinn2', har_nokler(hent('GET', '/api/pakke/a-ordning?versjon=begge')['json']['tilganger'][0]['tjeneste'] ?? null, ['altinn2']));
 sjekk('a-ordning har 8 tjenester uten a2', ($p['antall']['tjenester'] ?? 0) === 8 && count($p['tilganger'] ?? []) === 8);
 sjekk('a-ordning: 11 roller, 21 tilganger', ($p['antall']['roller'] ?? 0) === 11 && ($p['antall']['tilganger'] ?? 0) === 21);
 sjekk('daglig-leder gir a-ordning', in_array('daglig-leder', array_column($p['roller'] ?? [], 'id'), true));
@@ -151,11 +159,11 @@ echo "tjeneste\n";
 $r = hent('GET', '/api/tjeneste/ske-innrapportering-amelding');
 $t = $r['json'];
 sjekk('status 200', $r['status'] === 200);
-sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tjeneste'], ['id', 'tittel', 'beskrivelse', 'eier', 'eierId', 'type', 'altinn2', 'lenke', 'altinnApp', 'gjelderFor']));
+sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tjeneste'], ['id', 'tittel', 'beskrivelse', 'eier', 'eierId', 'type', 'lenke', 'altinnApp', 'gjelderFor']));
 sjekk('gis av 7 pakker', count($t['gisAv']['pakker'] ?? []) === 7, (string) count($t['gisAv']['pakker'] ?? []));
 sjekk('pakkene har handlinger og område', har_nokler($t['gisAv']['pakker'][0] ?? null, ['id', 'navn', 'omrade', 'handlinger']));
 sjekk('eier Skatteetaten', ($t['eier']['id'] ?? '') === 'skatteetaten');
-sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'altinn2', 'handlinger']));
+sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'handlinger']));
 $tv = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=virksomhet')['json'];
 $tp = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=person')['json'];
 sjekk('for= filtrerer gisAv.pakker (6 virksomhet + 1 person)', count($tv['gisAv']['pakker']) === 6 && count($tp['gisAv']['pakker']) === 1);
@@ -165,7 +173,7 @@ echo "Altinn 2\n";
 $a2id = null;
 $alle = hent('GET', '/api/sok?q=altinn&type=tjeneste&a2=1&grense=200')['json'];
 foreach ($alle as $x) {
-    $d = hent('GET', '/api/tjeneste/' . rawurlencode($x['id']))['json'];
+    $d = hent('GET', '/api/tjeneste/' . rawurlencode($x['id']) . '?a2=1')['json'];
     if ($d['tjeneste']['altinn2'] ?? false) {
         $a2id = $x['id'];
         break;
@@ -174,8 +182,12 @@ foreach ($alle as $x) {
 sjekk('fant en Altinn 2-tjeneste via søk med a2=1', $a2id !== null);
 $utenA2 = hent('GET', '/api/sok?q=' . rawurlencode((string) $a2id) . '&type=tjeneste')['json'];
 sjekk('Altinn 2-tjenesten skjules i søk uten a2', !in_array($a2id, array_column($utenA2, 'id'), true));
-$r = hent('GET', '/api/rolle/a0212');
-sjekk('Altinn 2-rolle kan slås opp direkte', $r['status'] === 200 && ($r['json']['rolle']['altinn2'] ?? false) === true);
+$r = hent('GET', '/api/rolle/a0212?versjon=begge');
+sjekk('Altinn 2-rolle kan slås opp direkte med versjon=begge', $r['status'] === 200 && ($r['json']['rolle']['altinn2'] ?? false) === true);
+sjekk('Altinn 2-rolle gir 404 uten versjon', hent('GET', '/api/rolle/a0212')['status'] === 404);
+sjekk('Altinn 2-tjeneste gir 404 uten versjon, 200 med a2=1 og versjon=2', hent('GET', '/api/tjeneste/' . rawurlencode((string) $a2id))['status'] === 404
+    && hent('GET', '/api/tjeneste/' . rawurlencode((string) $a2id) . '?a2=1')['status'] === 200
+    && hent('GET', '/api/tjeneste/' . rawurlencode((string) $a2id) . '?versjon=2')['status'] === 200);
 
 echo "rolle\n";
 $r = hent('GET', '/api/rolle/daglig-leder');
@@ -192,9 +204,11 @@ echo "eier\n";
 $r = hent('GET', '/api/eier/skatteetaten');
 $e = $r['json'];
 sjekk('status 200', $r['status'] === 200);
-sjekk('form', har_nokler($e, ['eier', 'tjenester']) && har_nokler($e['tjenester'][0] ?? null, ['id', 'tittel', 'altinn2', 'antallPakker']));
+sjekk('form', har_nokler($e, ['eier', 'tjenester']) && har_nokler($e['tjenester'][0] ?? null, ['id', 'tittel', 'antallPakker']));
+sjekk('standard: ingen tellere av skjulte tjenester', !isset($e['antall']['skjulte']) && !isset($e['antall']['skjulteAltinn2'])
+    && $e['eier']['antallTjenester'] === $e['antall']['tjenester']);
 sjekk('Skatteetaten har org.nr.', ($e['eier']['orgnr'] ?? '') === '974761076', (string) ($e['eier']['orgnr'] ?? ''));
-sjekk('A-melding i eierlisten med 7 pakker', in_array(['id' => 'ske-innrapportering-amelding', 'tittel' => 'Innrapportering A-melding', 'altinn2' => false, 'antallPakker' => 7], $e['tjenester'], true));
+sjekk('A-melding i eierlisten med 7 pakker', in_array(['id' => 'ske-innrapportering-amelding', 'tittel' => 'Innrapportering A-melding', 'antallPakker' => 7], $e['tjenester'], true));
 sjekk('ukjent eier gir 404', hent('GET', '/api/eier/ingen-slik-eier')['status'] === 404);
 
 echo "sok\n";
@@ -240,7 +254,7 @@ sjekk('versjon 2 + 3 = begge (tjenester i pakke)', $pk['antall']['tjenester'] + 
 $s2 = hent('GET', '/api/sok?q=altinn&type=tjeneste&versjon=2&grense=200')['json'];
 $alleA2 = true;
 foreach (array_slice($s2, 0, 5) as $x) {
-    $alleA2 = $alleA2 && (hent('GET', '/api/tjeneste/' . rawurlencode($x['id']))['json']['tjeneste']['altinn2'] ?? false);
+    $alleA2 = $alleA2 && (hent('GET', '/api/tjeneste/' . rawurlencode($x['id']) . '?versjon=2')['json']['tjeneste']['altinn2'] ?? false);
 }
 sjekk('versjon=2 i søk gir bare Altinn 2-tjenester', count($s2) > 0 && $alleA2);
 sjekk('versjon=2 finner Altinn 2-rolle i søk, versjon=3 ikke',
@@ -302,7 +316,7 @@ sjekk('alle=1 gir raa med hele posten (språkobjekter beholdt)', ($ra['post']['i
     && ($ra['post']['title']['nb'] ?? '') === 'Innrapportering A-melding' && ($ra['post']['title']['en'] ?? '') === 'Reporting for A-melding'
     && ($ra['post']['versionId'] ?? 0) === 5004 && ($ra['kilde'] ?? '') === 'tjenesteregisteret');
 sjekk('alle=1 gir alle regler', ($ra['regler']['accesspackage:a-ordning'] ?? []) === ['read', 'subscribe', 'write'] && isset($ra['regler']['rolecode:knuf']));
-$r = hent('GET', '/api/tjeneste/app_brg_a2-2705-201511?alle=1')['json'];
+$r = hent('GET', '/api/tjeneste/app_brg_a2-2705-201511?alle=1&versjon=begge')['json'];
 $fd = array_column($r['detaljer'] ?? [], null, 'felt');
 sjekk('tjeneste bare i pakke-API-et: detaljer derfra', ($r['detaljkilde'] ?? '') === 'pakke-API' && ($fd['resourceType']['tekst'] ?? '') === 'Migrert Altinn 2-tjeneste'
     && ($fd['hasCompetentAuthority']['verdi']['orgnr'] ?? '') === '974760673' && ($r['raa']['post']['refId'] ?? '') === 'app_brg_a2-2705-201511');
@@ -311,8 +325,166 @@ $fd = array_column(hent('GET', '/api/tjeneste/digdir-restanser-skatteetaten')['j
 sjekk('andre subjekter: tilgangsliste', in_array(['Tilgangsliste', 'digdir:ebevis-samtykke-tilgang', 'Be om samtykke'], $fd['regler']['verdi']['rader'] ?? [], true), json_encode($fd['regler'] ?? null, JSON_UNESCAPED_UNICODE));
 $fd = array_column(hent('GET', '/api/tjeneste/asf_5299_1')['json']['detaljer'] ?? [], null, 'felt');
 sjekk('samtykketekst som lesbar tekst uten HTML', str_contains($fd['consentText']['verdi'] ?? '', '• Skatt') && !str_contains($fd['consentText']['verdi'] ?? '<', '<'));
-sjekk('referanser som tabell (Altinn 2 tjenestekode)', in_array(['Altinn 2', 'Altinn 2 tjenestekode', '5299'], $fd['resourceReferences']['verdi']['rader'] ?? [], true));
+sjekk('standard: ingen Altinn 2-referanser i tabellen', !isset($fd['resourceReferences']) || count(array_filter($fd['resourceReferences']['verdi']['rader'], fn($r) => $r[0] === 'Altinn 2')) === 0);
+$fd = array_column(hent('GET', '/api/tjeneste/asf_5299_1?versjon=begge')['json']['detaljer'] ?? [], null, 'felt');
+sjekk('versjon=begge: referanser som tabell (Altinn 2 tjenestekode)', in_array(['Altinn 2', 'Altinn 2 tjenestekode', '5299'], $fd['resourceReferences']['verdi']['rader'] ?? [], true));
 sjekk('alle=1 gir ulik ETag', hent('GET', '/api/tjeneste/asf_5299_1')['hoder']['etag'] !== hent('GET', '/api/tjeneste/asf_5299_1?alle=1')['hoder']['etag']);
+
+echo "ingen spor av Altinn 2 i standardsvar\n";
+// Samme definisjon som API-et: feltet altinn2 i datafilene (se toppen av api/index.php).
+$DATA = __DIR__ . '/../data';
+$tj = json_decode((string) file_get_contents("$DATA/tjenester.json"), true);
+$ro = json_decode((string) file_get_contents("$DATA/roller.json"), true);
+$pa = json_decode((string) file_get_contents("$DATA/pakker.json"), true);
+$ei = json_decode((string) file_get_contents("$DATA/eiere.json"), true);
+$a2ider = [];
+foreach ($tj as $id => $x) {
+    if ($x['altinn2']) {
+        $a2ider[(string) $id] = true;
+    }
+}
+foreach ($ro as $x) {
+    if ($x['altinn2']) {
+        $a2ider[$x['id']] = true;
+    }
+}
+// Ukjente rollekoder (kilde «Ukjent») som bare finnes på grunn av Altinn 2-tjenester (ingen pakker, alle direkte regler gjelder Altinn 2-tjenester),
+// f.eks. den ukjente koden «sens». API-et skjuler dem i standardmodus; de regnes her som Altinn 2-id-er.
+$tg = json_decode((string) file_get_contents("$DATA/tilganger.json"), true);
+$rolleTj = [];
+foreach ($tg as $tid => $m) {
+    foreach (array_keys($m) as $k) {
+        if (str_starts_with($k, 'rolle:')) {
+            $rolleTj[substr($k, 6)][] = (string) $tid;
+        }
+    }
+}
+$a2avledet = [];
+foreach ($ro as $x) {
+    $tids = $rolleTj[$x['id']] ?? [];
+    if (!$x['altinn2'] && $x['kilde'] === 'Ukjent' && ($x['pakker'] ?? []) === [] && $tids !== []
+        && array_filter($tids, fn($t) => !($tj[$t]['altinn2'] ?? false)) === []) {
+        $a2avledet[$x['id']] = true;
+        $a2ider[$x['id']] = true;
+    }
+}
+// Kjent unntak: fritekst som tjenesteeieren selv har skrevet om en Altinn 3-tjeneste (ikke Altinn 2-data).
+$UNNTAK = ['altinn-broker-test-resource-2' => 'Test-ressurs for Broker overgangsløsning mellom Altinn 2 og Altinn 3'];
+/** Returnerer en beskrivelse av første spor av Altinn 2 i svaret, eller '' når det er rent. */
+function a2_spor(array $r, array $a2ider, string $tillatt = ''): string
+{
+    $kropp = (string) $r['kropp'];
+    if ($tillatt !== '') {
+        $kropp = str_replace($tillatt, '', $kropp);
+    }
+    if (preg_match('/.{0,40}altinn\s?-?2.{0,40}/iu', $kropp, $m)) {
+        return 'tekst: ' . $m[0];
+    }
+    $funnet = '';
+    $gaa = function ($v) use (&$gaa, &$funnet, $a2ider) {
+        if ($funnet !== '') {
+            return;
+        }
+        if (is_string($v) && isset($a2ider[$v])) {
+            $funnet = 'id: ' . $v;
+        } elseif (is_array($v)) {
+            foreach ($v as $k => $x) {
+                if (is_string($k) && str_starts_with($k, 'rolecode:') && isset($a2ider[strtolower(substr($k, 9))])) {
+                    $funnet = 'regel: ' . $k;
+                    return;
+                }
+                $gaa($x);
+            }
+        }
+    };
+    $gaa($r['json']);
+    return $funnet;
+}
+$skitne = [];
+$sjekkRen = function (string $sti, string $tillatt = '') use (&$skitne, $a2ider): void {
+    $r = hent('GET', $sti);
+    $spor = $r['status'] === 200 ? a2_spor($r, $a2ider, $tillatt) : 'status ' . $r['status'];
+    if ($spor !== '') {
+        $skitne[] = "$sti ($spor)";
+    }
+};
+$sjekkRen('/api/meta');
+$sjekkRen('/api/omrader');
+foreach (['sektor=offentlig', 'sektor=privat', 'for=person', 'for=virksomhet'] as $q) {
+    $sjekkRen("/api/meta?$q");
+    $sjekkRen("/api/omrader?$q");
+}
+sjekk('meta og omrader', $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+$skitne = [];
+foreach ($pa as $x) {
+    $sjekkRen('/api/pakke/' . rawurlencode($x['id']));
+}
+sjekk('alle ' . count($pa) . ' pakker', $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+$skitne = [];
+$n = 0;
+foreach ($tj as $id => $x) {
+    if (!$x['altinn2']) {
+        $n++;
+        $sjekkRen('/api/tjeneste/' . rawurlencode((string) $id) . '?alle=1', $UNNTAK[$id] ?? '');
+    }
+}
+sjekk("alle $n tjenester med alle=1 (Altinn 2-referanser fjernet fra raa)", $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+$skitne = [];
+foreach (array_slice(array_keys($UNNTAK), 0, 1) as $id) {
+    $sjekkRen('/api/tjeneste/' . rawurlencode($id), $UNNTAK[$id]);
+}
+sjekk('kjent unntak: bare tjenesteeierens egen beskrivelse nevner Altinn 2', $skitne === [] && str_contains((string) hent('GET', '/api/tjeneste/altinn-broker-test-resource-2')['kropp'], 'Altinn 2'));
+$skitne = [];
+$n = 0;
+foreach ($ro as $x) {
+    if (!$x['altinn2'] && !isset($a2avledet[$x['id']])) {
+        $n++;
+        $sjekkRen('/api/rolle/' . rawurlencode($x['id']));
+    }
+}
+sjekk("alle $n roller", $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+$avOk = $a2avledet !== [];
+foreach (array_keys($a2avledet) as $rid) {
+    $avOk = $avOk && hent('GET', '/api/rolle/' . rawurlencode($rid))['status'] === 404
+        && hent('GET', '/api/rolle/' . rawurlencode($rid) . '?versjon=begge')['status'] === 200;
+}
+sjekk('roller som bare finnes på grunn av Altinn 2 (' . implode(', ', array_keys($a2avledet)) . ') gir 404 i standardmodus, 200 med versjon=begge', $avOk);
+sjekk('meta: rolletallet er antall roller som vises', (hent('GET', '/api/meta')['json']['antall']['roller'] ?? -1) === $n);
+$skitne = [];
+$borte = 0;
+foreach ($ei as $x) {
+    $harA3 = count(array_filter($x['tjenester'], fn($t) => !$tj[$t]['altinn2'])) > 0;
+    if ($harA3) {
+        $sjekkRen('/api/eier/' . rawurlencode($x['id']));
+    } else {
+        $borte += hent('GET', '/api/eier/' . rawurlencode($x['id']))['status'] === 404 ? 1 : 0;
+        $skitne = hent('GET', '/api/eier/' . rawurlencode($x['id']) . '?versjon=begge')['status'] === 200 ? $skitne : [...$skitne, $x['id'] . ' med versjon=begge'];
+    }
+}
+sjekk('alle eiere; eiere med bare Altinn 2-tjenester gir 404 (' . $borte . ')', $skitne === [] && $borte > 0, implode('; ', array_slice($skitne, 0, 5)));
+$skitne = [];
+foreach (['altinn', 'altinn 2', 'altinn2', 'migrert', 'migrert fra altinn', 'a2', 'brg', 'skatt', 'regnskap', 'a0212', 'regna', 'revisor', 'mva', 'lønn', 'app_', 'sens'] as $q) {
+    $sjekkRen('/api/sok?q=' . rawurlencode($q) . '&grense=200');
+    foreach (['tjeneste', 'rolle', 'eier'] as $type) {
+        $sjekkRen('/api/sok?q=' . rawurlencode($q) . "&type=$type&grense=200");
+    }
+}
+sjekk('søk med ord som treffer Altinn 2-tjenester og -roller', $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+sjekk('Altinn 2-id-er gir 404 i standardmodus', hent('GET', '/api/tjeneste/app_brg_a2-2705-201511')['status'] === 404 && hent('GET', '/api/rolle/regna')['status'] === 404);
+
+echo "Altinn 2-innhold når det bes om (versjon=begge)\n";
+$har = fn(string $sti) => a2_spor(hent('GET', $sti), $a2ider) !== '';
+sjekk('meta', $har('/api/meta?versjon=begge'));
+sjekk('pakke', $har('/api/pakke/regnskapsforer-lonn?versjon=begge'));
+sjekk('tjeneste (Altinn 2-tjeneste og Altinn 3-tjeneste med Altinn 2-referanser i raa)', $har('/api/tjeneste/app_brg_a2-2705-201511?versjon=begge')
+    && $har('/api/tjeneste/skd-maskinportenschemaid-18?versjon=begge&alle=1'));
+sjekk('rolle', $har('/api/rolle/a0212?versjon=begge') && $har('/api/rolle/daglig-leder?versjon=begge'));
+sjekk('eier', $har('/api/eier/skatteetaten?versjon=begge'));
+sjekk('søk', $har('/api/sok?q=altinn&versjon=begge&grense=200') && $har('/api/sok?q=a0212&versjon=begge'));
+$rb = hent('GET', '/api/tjeneste/skd-maskinportenschemaid-18?versjon=begge&alle=1')['json']['raa']['post'] ?? [];
+$r3 = hent('GET', '/api/tjeneste/skd-maskinportenschemaid-18?alle=1')['json']['raa']['post'] ?? [];
+sjekk('raa: uendret med versjon=begge, uten Altinn 2-referanser i standardmodus', count($rb['resourceReferences'] ?? []) === 4 && !isset($r3['resourceReferences'])
+    && array_diff_key($rb, ['resourceReferences' => 1]) === $r3);
 
 echo "ruting og metoder\n";
 $r = hent('POST', '/api/meta');

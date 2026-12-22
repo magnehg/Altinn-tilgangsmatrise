@@ -131,7 +131,7 @@ mark{background:none;color:var(--pink);font-weight:700}
 
 <section id="v-roller" hidden>
 <div class="tools">
-<div class="f"><label for="rq">Søk i roller</label><input id="rq" type="search" placeholder="Navn eller kode, for eksempel regna"></div>
+<div class="f"><label for="rq">Søk i roller</label><input id="rq" type="search" placeholder="Navn eller kode, for eksempel innehaver"></div>
 <div class="f"><label for="rp">Kilde</label><select id="rp"></select></div>
 <button type="button" id="xr">Eksporter</button>
 </div>
@@ -162,7 +162,10 @@ const API={pk:'https://platform.altinn.no/accessmanagement/api/v1/meta/info/acce
 // ---------- data
 const D=window.ALTINN_DATA||{areas:[],packages:[],roles:[],resources:{},fetched:'',variant:'KOMM'};
 let PK=[],ROLES=[],AREA=new Map(),RES=D.resources||{},PKBY=new Map(),GIVEN=new Map();
-// Altinn 2 fases ut: roller og tilganger fra Altinn 2 er skjult til brukeren krysser av for dem.
+// Altinn 2 fases ut: roller og tilganger fra Altinn 2 er skjult til brukeren krysser av for dem. Avkrysningene er det
+// eksplisitte valget; før det er gjort, skal ingenting annet på siden (tellere, merknader, eksport) nevne Altinn 2.
+// Samme definisjon som navigator/verktoy/bygg-data.py: tjeneste = MigratedApp, «migratedcorrespondence» i id-en eller
+// «migrert fra Altinn 2» i tittelen; rolle = provider «Altinn 2».
 const A2RES=new Set(Object.entries(RES).filter(([id,r])=>r[2]==='MigratedApp'||/migratedcorrespondence/i.test(id)||/migrert fra altinn ?2/i.test(r[0]||'')).map(([id])=>id));
 const isA2Role=r=>r.provider==='Altinn 2';
 let SHOWA2R=false,SHOWA2T=false;
@@ -175,7 +178,8 @@ function setData(areas,packages,roles){
  PKBY=new Map(PK.map(p=>[p.urn,p]));
  GIVEN=new Map();for(const r of ROLES)for(const u of r.pk||[])(GIVEN.get(u)||GIVEN.set(u,[]).get(u)).push(r);
  for(const p of PK){const b=[p.name,p.urn,p.desc,AREA.get(p.area)?.name].join(' ');p.h3=norm([b,...(p.res||[]).filter(id=>!A2RES.has(id)).map(id=>(RES[id]||[id])[0])].join(' '));p.hA=norm([b,...(p.res||[]).map(id=>(RES[id]||[id])[0])].join(' '))}
- for(const r of ROLES)r.h=norm([r.name,r.code,r.urn,r.legacy,r.desc,r.provider].join(' '));
+ // Den eldre rollekoden (legacy, Altinn 2) er bare søkbar når Altinn 2-roller er slått på.
+ for(const r of ROLES){r.h3=norm([r.name,r.code,r.urn,r.desc,r.provider].join(' '));r.hA=norm([r.h3,r.legacy].join(' '))}
 }
 // Metadata hentet live eller fra fil legges over uttrekket: navn og beskrivelser oppdateres, nye pakker og roller legges til.
 function mergeMeta(m){
@@ -319,7 +323,7 @@ let selR=null;
 function rView(){
  fillSel($('rp'),uniq(ROLES.filter(visRole).map(r=>r.provider)).sort().map(p=>[p,p]),'Alle kilder');
  const t=norm($('rq').value).split(/\s+/).filter(Boolean),pv=$('rp').value;
- const v=ROLES.filter(r=>visRole(r)&&matchR(r)&&(!pv||r.provider===pv)&&t.every(x=>r.h.includes(x))).sort((a,b)=>a.provider.localeCompare(b.provider,'nb')||a.name.localeCompare(b.name,'nb'));lastR=v;
+ const v=ROLES.filter(r=>visRole(r)&&matchR(r)&&(!pv||r.provider===pv)&&t.every(x=>(SHOWA2R?r.hA:r.h3).includes(x))).sort((a,b)=>a.provider.localeCompare(b.provider,'nb')||a.name.localeCompare(b.name,'nb'));lastR=v;
  $('rcnt').textContent=v.length+' av '+ROLES.filter(visRole).length+' roller';
  let h='',last=null;
  for(const r of v){if(r.provider!==last){last=r.provider;h+='<h3>'+esc(r.provider)+'</h3>'}
@@ -354,7 +358,7 @@ function addToCustom(pks,res){
 }
 function cView(){
  const v=[...CUSTOM.items].sort((a,b)=>a.name.localeCompare(b.name,'nb'));
- $('clist').innerHTML=v.length?v.map(c=>'<button class="item" role="option" type="button" data-c="'+esc(c.id)+'" aria-selected="'+(c.id===selC)+'">'+esc(c.name)+'<small>'+(c.pk||[]).length+' pakker · '+(c.res||[]).length+' enkelttjenester · '+cres(c).length+' tjenester i alt</small></button>').join(''):'<p class="empty">Du har ingen egne tilgangspakker ennå. Trykk «Ny tilgangspakke», eller bruk «Legg til i egen pakke» på en offisiell pakke.</p>';
+ $('clist').innerHTML=v.length?v.map(c=>'<button class="item" role="option" type="button" data-c="'+esc(c.id)+'" aria-selected="'+(c.id===selC)+'">'+esc(c.name)+'<small>'+(c.pk||[]).length+' pakker · '+(c.res||[]).filter(visRes).length+' enkelttjenester · '+cres(c).length+' tjenester i alt</small></button>').join(''):'<p class="empty">Du har ingen egne tilgangspakker ennå. Trykk «Ny tilgangspakke», eller bruk «Legg til i egen pakke» på en offisiell pakke.</p>';
  if(!CUSTOM.items.some(c=>c.id===selC))selC=v[0]?.id||null;cDet();saveC();
 }
 let pkFilter='',resFilter='';
@@ -366,8 +370,8 @@ function cDet(){
   +'<div class="f" style="margin-top:10px"><label for="cd">Beskrivelse</label><textarea id="cd">'+esc(c.desc)+'</textarea></div>'
   +'<p class="note">Kode: <code>egen:'+esc(slug(c.name))+'</code> · endret '+esc(new Date(c.updated).toLocaleString('nb-NO'))+'</p>'
   +'<div class="grid2"><div><h4>Offisielle tilgangspakker ('+c.pk.length+')</h4><div class="f"><label for="cpq">Søk etter pakke</label><input id="cpq" type="search" value="'+esc(pkFilter)+'"></div><div class="picker" id="cpk"></div></div>'
-  +'<div><h4>Enkelttjenester ('+c.res.length+')</h4><div class="f"><label for="crq">Søk etter tjeneste</label><input id="crq" type="search" value="'+esc(resFilter)+'" placeholder="Minst 2 tegn"></div><div class="picker" id="crs"></div></div></div>'
-  +'<h4>Tjenester pakken gir ('+all.length+')</h4>'+(c.ex.length?'<p class="note">'+c.ex.length+(c.ex.length===1?' tjeneste er':' tjenester er')+' tatt bort. <a id="cexr" style="cursor:pointer">Ta dem med igjen</a></p>':'')
+  +'<div><h4>Enkelttjenester ('+c.res.filter(visRes).length+')</h4><div class="f"><label for="crq">Søk etter tjeneste</label><input id="crq" type="search" value="'+esc(resFilter)+'" placeholder="Minst 2 tegn"></div><div class="picker" id="crs"></div></div></div>'
+  +'<h4>Tjenester pakken gir ('+all.length+')</h4>'+(c.ex.filter(visRes).length?'<p class="note">'+c.ex.filter(visRes).length+(c.ex.filter(visRes).length===1?' tjeneste er':' tjenester er')+' tatt bort. <a id="cexr" style="cursor:pointer">Ta dem med igjen</a></p>':'')
   +(all.length?'<ul class="rows" id="call">'+[...all].sort((a,b)=>(RES[a]||[a])[0].localeCompare((RES[b]||[b])[0],'nb')).slice(0,500).map(id=>{const r=RES[id]||[id,'',''];return '<li style="display:flex;gap:8px;justify-content:space-between;align-items:center"><span>'+esc(r[0])+'<small>'+esc([r[1],id].filter(Boolean).join(' · '))+'</small></span><button class="sm ghost" type="button" data-x="'+esc(id)+'" aria-label="Ta bort '+esc(r[0])+'">Ta bort</button></li>'}).join('')+'</ul>'+(all.length>500?'<p class="note">Viser 500 av '+all.length+'.</p>':''):'<p class="note">Velg pakker eller enkelttjenester over.</p>')
   +'<div class="bar"><button class="sm" type="button" id="cdup">Lag kopi</button><button class="sm" type="button" id="cjson">Vis som JSON</button><button class="sm ghost" type="button" id="cdel">Slett</button></div>';
  const touch=()=>{c.updated=new Date().toISOString();saveC()};
@@ -393,10 +397,10 @@ function cDet(){
  $('cdel').onclick=()=>modal('Slette «'+c.name+'»?','<p>Pakken fjernes fra denne nettleseren. Det kan ikke angres, med mindre du har eksportert den.</p>',[['Slett','pink',()=>{CUSTOM.items=CUSTOM.items.filter(x=>x!==c);selC=null;cView();toast('Slettet')}],['Avbryt','ghost']]);
 }
 function refresh(focusId){const y=$('cdet').scrollTop;cDet();cListOnly();$('cdet').scrollTop=y;if(focusId){const f=$(focusId);f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
-function cListOnly(){const c=CUSTOM.items.find(x=>x.id===selC);const it=c&&$('clist').querySelector('[data-c="'+CSS.escape(c.id)+'"] small');if(it)it.textContent=c.pk.length+' pakker · '+c.res.length+' enkelttjenester · '+cres(c).length+' tjenester i alt'}
+function cListOnly(){const c=CUSTOM.items.find(x=>x.id===selC);const it=c&&$('clist').querySelector('[data-c="'+CSS.escape(c.id)+'"] small');if(it)it.textContent=c.pk.length+' pakker · '+c.res.filter(visRes).length+' enkelttjenester · '+cres(c).length+' tjenester i alt'}
 $('clist').onclick=e=>{const b=e.target.closest('.item');if(!b)return;selC=b.dataset.c;$('clist').querySelectorAll('.item').forEach(x=>x.setAttribute('aria-selected',x===b));pkFilter='';resFilter='';cDet()};
 $('cnew').onclick=()=>{const c=mkCustom('Ny tilgangspakke');selC=c.id;cView();$('cn').select();$('cn').focus()};
-function exportObj(items){return {format:'egne-tilgangspakker',versjon:1,eksportert:new Date().toISOString(),pakker:items.map(c=>({id:c.id,kode:'egen:'+slug(c.name),navn:c.name,beskrivelse:c.desc,tilgangspakker:c.pk,enkelttjenester:c.res,unntatt:c.ex,tjenester:cresAll(c),opprettet:c.created,endret:c.updated}))}}
+function exportObj(items){return {format:'egne-tilgangspakker',versjon:1,eksportert:new Date().toISOString(),pakker:items.map(c=>({id:c.id,kode:'egen:'+slug(c.name),navn:c.name,beskrivelse:c.desc,tilgangspakker:c.pk,enkelttjenester:c.res,unntatt:c.ex,tjenester:cres(c),opprettet:c.created,endret:c.updated}))}}
 function showJson(items){
  const txt=JSON.stringify(exportObj(items),null,1);
  modal('Sikkerhetskopi','<p class="note">Sikkerhetskopi som kan importeres igjen. Kopier teksten, eller last den ned som fil.</p><textarea id="jt" readonly aria-label="JSON">'+esc(txt)+'</textarea>',[['Kopier','pri',()=>{copy(txt);return false}],['Last ned','',()=>{saveFile('egne-tilgangspakker.json',txt);return false}],['Lukk','ghost']]);
@@ -506,9 +510,10 @@ function bCustom(c,L,withRes,B){
  if(c.desc)B.push({k:'p',t:c.desc});
  B.push({k:'h'+(L+1),t:'Offisielle tilgangspakker ('+c.pk.length+')'});
  if(c.pk.length)for(const u of c.pk){const p=PKBY.get(u);B.push({k:'li',t:p?p.name:u,s:u})}else B.push({k:'p',t:'Ingen.'});
- B.push({k:'h'+(L+1),t:'Enkelttjenester ('+c.res.length+')'});
- if(c.res.length)for(const id of sortRes(c.res))B.push(resLi(id));else B.push({k:'p',t:'Ingen.'});
- if(c.ex.length){B.push({k:'h'+(L+1),t:'Tatt bort ('+c.ex.length+')'});for(const id of sortRes(c.ex))B.push(resLi(id))}
+ const res=c.res.filter(visRes),ex=c.ex.filter(visRes);
+ B.push({k:'h'+(L+1),t:'Enkelttjenester ('+res.length+')'});
+ if(res.length)for(const id of sortRes(res))B.push(resLi(id));else B.push({k:'p',t:'Ingen.'});
+ if(ex.length){B.push({k:'h'+(L+1),t:'Tatt bort ('+ex.length+')'});for(const id of sortRes(ex))B.push(resLi(id))}
  if(withRes){const ids=cres(c);B.push({k:'h'+(L+1),t:'Alle tjenester pakken gir ('+ids.length+')'});for(const id of sortRes(ids))B.push(resLi(id))}
 }
 function buildDoc(kind,items,withRes,filter){
@@ -611,6 +616,7 @@ let lastFmt=store.get('altinn-eksportformat');if(!FORMATER.some(f=>f[0]===lastFm
 let lastP=[],lastR=[];
 function filterText(kind){
  const f=[];if(AKT)f.push('gjelder for '+AKTNAVN[AKT].toLowerCase());
+ if(kind!=='c'&&(SHOWA2R||SHOWA2T))f.push('med Altinn 2-'+[SHOWA2R?'roller':'',SHOWA2T?'tilganger':''].filter(Boolean).join(' og '));
  if(kind==='p'){if($('pq').value.trim())f.push('søk «'+$('pq').value.trim()+'»');if(OW)f.push('tjenesteeier '+OW)}
  if(kind==='r'){if($('rq').value.trim())f.push('søk «'+$('rq').value.trim()+'»');if($('rp').value)f.push('kilde '+$('rp').value)}
  return f.join(', ');
@@ -647,11 +653,13 @@ $('xr').onclick=()=>exportDlg('r');
 $('xc').onclick=()=>exportDlg('c');
 
 // ---------- Altinn 2 av/på
+const nf=n=>n.toLocaleString('nb');
 function a2Bar(){
  $('a2r').checked=SHOWA2R;$('a2t').checked=SHOWA2T;
- const nr=ROLES.filter(isA2Role).length,nt=Object.keys(RES).filter(id=>A2RES.has(id)).length,h=[];
- if(!SHOWA2R)h.push(nr+' roller');if(!SHOWA2T)h.push(nt.toLocaleString('nb')+' tilganger');
- $('a2note').textContent='Altinn 2 fases ut.'+(h.length?' Skjult nå: '+h.join(' og ')+' fra Altinn 2.':' Altinn 2 vises.');
+ // Ingen merknad eller tellere før brukeren selv har krysset av for Altinn 2.
+ const v=[SHOWA2R?nf(ROLES.filter(isA2Role).length)+' roller':'',SHOWA2T?nf(Object.keys(RES).filter(id=>A2RES.has(id)).length)+' tilganger':''].filter(Boolean);
+ $('rq').placeholder='Navn eller kode, for eksempel '+(SHOWA2R?'regna':'innehaver');
+ $('a2note').textContent=v.length?'Altinn 2 fases ut. Viser '+v.join(' og ')+' fra Altinn 2.':'';
 }
 $('a2r').onchange=e=>{SHOWA2R=e.target.checked;try{localStorage.setItem('altinn-vis-a2-roller',SHOWA2R?'1':'0')}catch(x){}a2Bar();srcInfo();route()};
 $('a2t').onchange=e=>{SHOWA2T=e.target.checked;try{localStorage.setItem('altinn-vis-a2-tilganger',SHOWA2T?'1':'0')}catch(x){}a2Bar();srcInfo();route()};

@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tilgangspakker og roller i Altinn</title>
+<meta name="claude:search" content="Oppslagsverk over alle tilgangspakker, roller og tjenester i Altinn 3, hentet fra Altinns åpne API-er. Du søker og filtrerer på person, privat virksomhet, kommune, fylkeskommune eller stat, ser hvilke tjenester en pakke gir og hvilke roller som gir den, bygger egne tilgangspakker som lagres i nettleseren, og eksporterer til PDF, Word, tekst eller Markdown. Mørkeblå flate med lyseblå og rosa markeringer, lister til venstre og detaljer til høyre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2f50;--panel2:#13385e;--line:#24496f;--ink:#fff;--muted:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7be0a8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+code{overflow-wrap:anywhere;font-size:13px;color:var(--sky)}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+input,select,textarea{font-size:16px}
+textarea{width:100%;min-height:80px;resize:vertical}
+button{cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.pri{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:700}
+button.pink{background:var(--pink);color:#fff;border-color:var(--pink);font-weight:700}
+button.ghost{background:none}
+button.sm{min-height:34px;padding:4px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+header{padding:28px clamp(16px,4vw,40px) 0;max-width:1320px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10px}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.src{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:16px 0 0;color:var(--muted);font-size:14px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 36px;margin:22px 0 0}
+.figs b{display:block;font-size:40px;font-weight:300;line-height:1;color:var(--sky)}
+.figs span{font-size:14px;color:var(--muted)}
+nav{display:flex;gap:4px;margin:26px 0 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav a{padding:12px 16px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;font-weight:600}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--pink)}
+main{max-width:1320px;margin:0 auto;padding:20px clamp(16px,4vw,40px) 60px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:13px;color:var(--muted)}
+.f input[type=search]{width:min(340px,100%)}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:72vh;overflow:auto}
+.list h3{position:sticky;top:0;background:var(--panel);margin:0;padding:10px 14px 6px;font-size:13px;font-weight:600;color:var(--sky);border-bottom:1px solid var(--line);z-index:1}
+.item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 14px;min-height:44px}
+.item:hover{background:var(--panel2)}
+.item[aria-selected=true]{background:var(--panel2);box-shadow:inset 4px 0 var(--pink)}
+.item small{display:block;color:var(--muted);font-size:13px}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media(max-width:860px){.detail{position:static;max-height:none}}
+.detail h2{font-size:28px;font-weight:300;line-height:1.1;margin:0 0 8px}
+.detail h4{margin:20px 0 6px;font-size:14px;color:var(--sky)}
+.detail p{margin:6px 0;color:#dbe8f4;max-width:70ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pill{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--muted)}
+.pill.y{border-color:var(--ok);color:var(--ok)}
+.pill.c{border-color:var(--pink);color:var(--pink)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rows li small{color:var(--muted);display:block;font-size:13px}
+.rows a{cursor:pointer}
+.empty{color:var(--muted);padding:24px 14px}
+.cnt{color:var(--muted);font-size:14px;margin:0 0 8px}
+.panel{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.panel p{margin:4px 0}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{min-height:0;width:20px;height:20px;margin-top:3px;flex:none}
+.chk small{display:block;color:var(--muted);font-size:13px}
+.picker{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.note{color:var(--muted);font-size:14px}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 12px;padding:6px 12px 8px}
+legend{font-size:13px;color:var(--muted);padding:0 4px}
+.chk input[type=radio]{accent-color:var(--pink)}
+.akt{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 16px}
+.a2 .chk{border:0;padding:4px 8px 4px 0;align-items:center}
+.a2 .chk input{margin-top:0}
+.akt [aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:700}
+.modal>div{max-height:calc(100vh - 32px);overflow:auto}
+.acc{background:none;border:0;max-height:none;overflow:visible;display:flex;flex-direction:column;gap:8px}
+.area{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ah{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:14px 16px;min-height:64px;font-size:17px;font-weight:600}
+.ah:hover{background:var(--panel2)}
+.ah .ic{flex:none;width:30px;height:30px;background:var(--sky);-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.ah .ic.none{-webkit-mask:none;mask:none;background:none;border:2px solid var(--line);border-radius:8px}
+.ah .nm{flex:1}
+.ah .nm small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.ah .ch{flex:none;width:12px;height:12px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);margin:-6px 6px 0}
+.ah[aria-expanded=true] .ch{transform:rotate(225deg);margin-top:6px}
+.ab{border-top:1px solid var(--line)}
+.ab .item:last-child{border-bottom:0}
+.ab .item{padding-left:60px}
+.gh{margin:10px 0 0;font-size:14px;color:var(--sky);font-weight:600}
+mark{background:none;color:var(--pink);font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--sky);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;z-index:9}
+.modal{position:fixed;inset:0;background:rgba(0,10,25,.7);display:grid;place-items:center;padding:16px;z-index:8}
+.modal>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:520px;width:100%}
+.modal textarea{min-height:220px;font:13px/1.4 ui-monospace,monospace}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.item{transition:background .1s}}
+</style>
+</head>
+<body>
+<header>
+<h1>Tilgangspakker og roller i Altinn</h1>
+<p class="sub">Alle tilgangspakker, roller og tjenestene de gir, hentet fra Altinns åpne API-er. Filtrer på hvem pakkene gjelder for, bygg egne tilgangspakker av offisielle pakker og enkelttjenester, og eksporter til PDF, Word, tekst eller Markdown. Egne pakker lagres bare i denne nettleseren.</p>
+<div class="figs" id="figs"></div>
+<div class="src"><span id="srcinfo"></span><button class="sm" id="live" type="button">Hent på nytt fra Altinn</button><button class="sm ghost" id="impmeta" type="button">Last inn API-fil</button><input type="file" id="metafile" accept=".json,application/json" hidden></div>
+<div class="panel" id="livemsg" hidden></div>
+<nav aria-label="Visninger">
+<a href="#pakker" data-v="pakker">Tilgangspakker</a>
+<a href="#roller" data-v="roller">Roller</a>
+<a href="#mine" data-v="mine">Mine tilgangspakker</a>
+</nav>
+</header>
+<main>
+<div class="akt" id="akt" role="group" aria-label="Gjelder for"></div>
+<div class="akt a2" id="a2bar"><label class="chk"><input type="checkbox" id="a2r"><span>Vis Altinn 2-roller</span></label><label class="chk"><input type="checkbox" id="a2t"><span>Vis Altinn 2-tilganger</span></label><span class="note" id="a2note"></span></div>
+<section id="v-pakker">
+<div class="tools">
+<div class="f"><label for="pq">Søk i pakker og tjenester</label><input id="pq" type="search" placeholder="For eksempel lønn, sykefravær, skole"></div>
+<div class="f"><label for="po">Tjenesteeier</label><select id="po"></select></div>
+<button type="button" class="ghost" id="pexp">Åpne alle</button>
+<button type="button" id="xp">Eksporter</button>
+</div>
+<p class="cnt" id="pcnt"></p>
+<div class="split"><div class="list acc" id="plist" aria-label="Fullmaktsområder og tilgangspakker"></div><div class="detail" id="pdet"></div></div>
+</section>
+
+<section id="v-roller" hidden>
+<div class="tools">
+<div class="f"><label for="rq">Søk i roller</label><input id="rq" type="search" placeholder="Navn eller kode, for eksempel regna"></div>
+<div class="f"><label for="rp">Kilde</label><select id="rp"></select></div>
+<button type="button" id="xr">Eksporter</button>
+</div>
+<p class="cnt" id="rcnt"></p>
+<div class="split"><div class="list" id="rlist" role="listbox" aria-label="Roller"></div><div class="detail" id="rdet"></div></div>
+</section>
+
+<section id="v-mine" hidden>
+<div class="bar"><button class="pink" id="cnew" type="button">Ny tilgangspakke</button><button id="xc" type="button">Eksporter</button><button id="cexp" type="button">Sikkerhetskopi (JSON)</button><button id="cimp" type="button">Importer</button><input type="file" id="cfile" accept=".json,application/json" hidden></div>
+<p class="note" id="cstore"></p>
+<div class="split"><div class="list" id="clist" role="listbox" aria-label="Mine tilgangspakker"></div><div class="detail" id="cdet"></div></div>
+</section>
+</main>
+<div class="modal" id="modal" hidden><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0 0 8px;font-weight:300"></h2><div id="mb"></div><div class="bar" id="mf"></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="altinn-data.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const uniq=a=>[...new Set(a)];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
+const API={pk:'https://platform.altinn.no/accessmanagement/api/v1/meta/info/accesspackages/export',roles:'https://platform.altinn.no/accessmanagement/api/v1/meta/info/roles'};
+
+// ---------- data
+const D=window.ALTINN_DATA||{areas:[],packages:[],roles:[],resources:{},fetched:'',variant:'KOMM'};
+let PK=[],ROLES=[],AREA=new Map(),RES=D.resources||{},PKBY=new Map(),GIVEN=new Map();
+// Altinn 2 fases ut: roller og tilganger fra Altinn 2 er skjult til brukeren krysser av for dem.
+const A2RES=new Set(Object.entries(RES).filter(([id,r])=>r[2]==='MigratedApp'||/migratedcorrespondence/i.test(id)||/migrert fra altinn ?2/i.test(r[0]||'')).map(([id])=>id));
+const isA2Role=r=>r.provider==='Altinn 2';
+let SHOWA2R=false,SHOWA2T=false;
+try{SHOWA2R=localStorage.getItem('altinn-vis-a2-roller')==='1';SHOWA2T=localStorage.getItem('altinn-vis-a2-tilganger')==='1'}catch(e){}
+const visRes=id=>SHOWA2T||!A2RES.has(id);
+const vr=p=>(p.res||[]).filter(visRes);
+const visRole=r=>SHOWA2R||!isA2Role(r);
+function setData(areas,packages,roles){
+ AREA=new Map(areas.map(a=>[a.k,a]));PK=packages;ROLES=roles;
+ PKBY=new Map(PK.map(p=>[p.urn,p]));
+ GIVEN=new Map();for(const r of ROLES)for(const u of r.pk||[])(GIVEN.get(u)||GIVEN.set(u,[]).get(u)).push(r);
+ for(const p of PK){const b=[p.name,p.urn,p.desc,AREA.get(p.area)?.name].join(' ');p.h3=norm([b,...(p.res||[]).filter(id=>!A2RES.has(id)).map(id=>(RES[id]||[id])[0])].join(' '));p.hA=norm([b,...(p.res||[]).map(id=>(RES[id]||[id])[0])].join(' '))}
+ for(const r of ROLES)r.h=norm([r.name,r.code,r.urn,r.legacy,r.desc,r.provider].join(' '));
+}
+// Metadata hentet live eller fra fil legges over uttrekket: navn og beskrivelser oppdateres, nye pakker og roller legges til.
+function mergeMeta(m){
+ const areas=[...D.areas],pk=D.packages.map(p=>({...p})),roles=D.roles.map(r=>({...r}));
+ if(m&&m.export){
+  const byId=new Map(pk.map(p=>[p.id,p]));
+  for(const g of m.export)for(const a of g.areas||[]){
+   const k=g.name+'|'+a.name;if(!areas.some(x=>x.k===k))areas.push({k,group:g.name,gtype:g.type||'',name:a.name,desc:a.description||''});
+   for(const p of a.packages||[]){const o=byId.get(p.id);const v={id:p.id,urn:p.urn,name:p.name,desc:p.description||'',area:k,deleg:!!p.isDelegable,assign:!!p.isAssignable};if(o)Object.assign(o,v);else{v.res=[];pk.push(v);byId.set(v.id,v)}}
+  }
+ }
+ if(m&&m.roles){
+  const byId=new Map(roles.map(r=>[r.id,r]));
+  for(const r of m.roles){const v={id:r.id,name:r.name,code:r.code||'',urn:r.urn||'',desc:r.description||'',legacy:r.legacyRoleCode||'',provider:(r.provider||{}).name||''};const o=byId.get(r.id);if(o)Object.assign(o,v);else roles.push({...v,pk:[]})}
+ }
+ setData(areas,pk,roles);
+}
+let META=store.get('altinn-meta');
+mergeMeta(META);
+
+function srcInfo(){
+ const parts=['Uttrekk fra API-ene '+(D.fetched||'ukjent dato')];
+ if(META&&META.at)parts.push('navn og beskrivelser oppdatert '+META.at+' ('+META.how+')');
+ $('srcinfo').textContent=parts.join(' · ')+'.';
+ const own=CUSTOM.items.length;
+ $('figs').innerHTML=[[PK.length,'tilgangspakker'],[ROLES.filter(visRole).length,'roller'],[Object.keys(RES).filter(visRes).length,'tjenester'],[own,'egne pakker']].map(([n,l])=>'<div><b>'+n.toLocaleString('nb')+'</b><span>'+l+'</span></div>').join('');
+}
+
+// ---------- live / import
+function liveHelp(err){
+ const m=$('livemsg');m.hidden=false;
+ m.innerHTML='<p><b>Nettleseren fikk ikke hente direkte fra Altinn.</b> '+esc(err)+'</p><p>Altinn tillater ikke at andre nettsider henter fra API-ene. Gjør slik i stedet: åpne lenkene under i en ny fane, lagre svaret som en .json-fil og last den inn med «Last inn API-fil». For full oppdatering, også av hvilke tjenester og roller som hører til pakkene, kjør <code>oppdater-data.py</code> som ligger sammen med denne siden.</p><ul class="rows"><li><a href="'+API.pk+'" target="_blank" rel="noopener">Alle tilgangspakker</a><small>'+esc(API.pk)+'</small></li><li><a href="'+API.roles+'" target="_blank" rel="noopener">Alle roller</a><small>'+esc(API.roles)+'</small></li></ul><button class="sm" type="button" id="lmclose">Lukk</button>';
+ $('lmclose').onclick=()=>m.hidden=true;
+}
+function saveMeta(part,how){
+ META=Object.assign({},META,part,{at:new Date().toLocaleDateString('nb-NO'),how});
+ if(!store.set('altinn-meta',META))toast('Kunne ikke lagre i nettleseren');
+ mergeMeta(META);srcInfo();route();
+}
+$('live').onclick=async()=>{
+ const b=$('live');b.disabled=true;b.textContent='Henter …';
+ try{
+  const [e,r]=await Promise.all([API.pk,API.roles].map(u=>fetch(u).then(x=>{if(!x.ok)throw new Error('Svar '+x.status);return x.json()})));
+  saveMeta({export:e,roles:r},'hentet fra Altinn');$('livemsg').hidden=true;toast('Oppdatert fra Altinn');
+ }catch(x){liveHelp(x.message||'')}
+ b.disabled=false;b.textContent='Hent på nytt fra Altinn';
+};
+$('impmeta').onclick=()=>$('metafile').click();
+$('metafile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  const j=JSON.parse(await f.text());
+  if(Array.isArray(j)&&j[0]&&Array.isArray(j[0].areas))saveMeta({export:j},'fra fil');
+  else if(Array.isArray(j)&&j[0]&&'code' in j[0]&&'provider' in j[0])saveMeta({roles:j},'fra fil');
+  else throw 0;
+  toast('Filen er lest inn');
+ }catch(x){toast('Filen ser ikke ut som svar fra pakke- eller rolle-API-et')}
+};
+
+// ---------- custom packages
+const CK='altinn-egne-pakker';
+let CUSTOM=store.get(CK);
+if(!CUSTOM||!Array.isArray(CUSTOM.items))CUSTOM={v:1,items:[]};
+function saveC(){const ok=store.set(CK,CUSTOM);$('cstore').textContent=ok?'Lagret i denne nettleseren. Eksporter for å ta vare på dem eller dele dem.':'Nettleseren tillater ikke lagring her. Eksporter før du lukker siden.';srcInfo()}
+const cresAll=c=>uniq([...(c.pk||[]).flatMap(u=>PKBY.get(u)?.res||[]),...(c.res||[])]).filter(id=>!(c.ex||[]).includes(id));
+const cres=c=>cresAll(c).filter(visRes);
+const newId=()=>'egen-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const slug=s=>norm(s).replace(/æ/g,'ae').replace(/ø/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'pakke';
+
+// ---------- helpers
+const resRow=id=>{const r=RES[id]||[id,'',''];return '<li>'+esc(r[0])+'<small>'+esc([r[1],r[2],id].filter(Boolean).join(' · '))+'</small></li>'};
+function resList(ids,max=400){if(!ids.length)return '<p class="note">Ingen tjenester er registrert.</p>';const s=[...ids].sort((a,b)=>(RES[a]||[a])[0].localeCompare((RES[b]||[b])[0],'nb'));return '<ul class="rows">'+s.slice(0,max).map(resRow).join('')+'</ul>'+(s.length>max?'<p class="note">Viser '+max+' av '+s.length+'.</p>':'')}
+function fillSel(sel,vals,all){const cur=sel.value;sel.innerHTML='<option value="">'+all+'</option>'+vals.map(v=>'<option value="'+esc(v[0])+'">'+esc(v[1])+'</option>').join('');sel.value=vals.some(v=>v[0]===cur)?cur:''}
+function modal(title,body,buttons){
+ $('mt').textContent=title;$('mb').innerHTML=body;$('mf').innerHTML='';
+ const back=document.activeElement;
+ const close=()=>{$('modal').hidden=true;back&&back.focus&&back.focus()};
+ for(const [label,cls,fn] of buttons){const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=()=>{if(fn&&fn()===false)return;close()};$('mf').appendChild(b)}
+ $('modal').hidden=false;($('mb').querySelector('textarea,input,select')||$('mf').querySelector('button')).focus();
+ $('modal').onkeydown=e=>{if(e.key==='Escape')close()};
+}
+
+// ---------- packages view
+let selP=null;
+let OW='',OPEN=new Set(),EXPALL=false,SHOWALL=false;
+const ownerOf=id=>(RES[id]||[])[1]||'';
+const matchOW=p=>!OW||vr(p).some(id=>ownerOf(id)===OW);
+function pFilters(){
+ const cnt=new Map();for(const p of PK)for(const o of uniq(vr(p).map(ownerOf).filter(Boolean)))cnt.set(o,(cnt.get(o)||0)+1);
+ const os=[...cnt.keys()].sort((a,b)=>a.localeCompare(b,'nb'));
+ fillSel($('po'),os.map(o=>[o,o+' ('+cnt.get(o)+' pakker)']),'Alle tjenesteeiere');OW=$('po').value;
+}
+function pView(){
+ const t=norm($('pq').value).split(/\s+/).filter(Boolean);
+ const v=PK.filter(p=>matchP(p)&&matchOW(p)&&t.every(x=>(SHOWA2T?p.hA:p.h3).includes(x)));
+ const by=new Map();for(const p of v)(by.get(p.area)||by.set(p.area,[]).get(p.area)).push(p);
+ const areas=[...by.keys()].map(k=>AREA.get(k)||{k,name:k,group:''}).sort((a,b)=>((a.gtype==='Person')-(b.gtype==='Person'))||a.name.localeCompare(b.name,'nb')||a.group.localeCompare(b.group,'nb'));
+ lastP=areas.flatMap(a=>by.get(a.k));
+ const auto=t.length>0||!!OW;
+ $('pcnt').textContent=v.length+' av '+PK.length+' tilgangspakker i '+areas.length+' fullmaktsområder';
+ const dup=new Set(areas.map(a=>a.name).filter((n,i,arr)=>arr.indexOf(n)!==i));
+ const both=areas.some(a=>a.gtype==='Person')&&areas.some(a=>a.gtype!=='Person');let lastT=null;
+ $('plist').innerHTML=areas.map(a=>{
+  const T=a.gtype==='Person'?'Person (innbygger og vergemål)':'Virksomhet (organisasjon)',head=both&&T!==lastT?'<h3 class="gh">'+T+'</h3>':'';lastT=T;
+  const ps=by.get(a.k),open=EXPALL||auto||OPEN.has(a.k)||ps.some(p=>p.urn===selP&&OPEN.size===0&&false);
+  const id='ab-'+slug(a.k);
+  return head+'<div class="area"><button type="button" class="ah" data-k="'+esc(a.k)+'" aria-expanded="'+open+'" aria-controls="'+id+'">'
+   +'<span class="ic'+(a.icon?'':' none')+'"'+(a.icon?' style="--i:url(&quot;'+esc(a.icon)+'&quot;)"':'')+' aria-hidden="true"></span>'
+   +'<span class="nm">'+esc(a.name)+'<small>'+ps.length+(ps.length===1?' tilgangspakke':' tilgangspakker')+(dup.has(a.name)?' · '+esc(a.group):'')+'</small></span><span class="ch" aria-hidden="true"></span></button>'
+   +'<div class="ab" id="'+id+'" role="listbox" aria-label="'+esc(a.name)+'"'+(open?'':' hidden')+'>'
+   +ps.map(p=>'<button class="item" role="option" type="button" data-u="'+esc(p.urn)+'" aria-selected="'+(p.urn===selP)+'">'+esc(p.name)+'<small>'+(OW?vr(p).filter(id=>ownerOf(id)===OW).length+' av ':'')+vr(p).length+(vr(p).length===1?' tjeneste':' tjenester')+(GIVEN.get(p.urn)?' · gis av '+GIVEN.get(p.urn).length+(GIVEN.get(p.urn).length===1?' rolle':' roller'):'')+'</small></button>').join('')
+   +'</div></div>';
+ }).join('')||'<p class="empty">Ingen pakker passer søket.</p>';
+ $('pexp').textContent=EXPALL?'Lukk alle':'Åpne alle';$('pexp').hidden=auto;
+ if(!v.some(p=>p.urn===selP))selP=lastP[0]?.urn||null;pDet();
+}
+function pDet(){
+ const p=PKBY.get(selP);if(!p){$('pdet').innerHTML='<p class="empty">Velg en tilgangspakke.</p>';return}
+ const A=AREA.get(p.area)||{},g=(GIVEN.get(p.urn)||[]).filter(visRole);
+ const inC=CUSTOM.items.filter(c=>(c.pk||[]).includes(p.urn));
+ $('pdet').innerHTML='<h2>'+esc(p.name)+'</h2><code>'+esc(p.urn)+'</code>'
+  +'<div class="pills"><span class="pill">'+esc(A.group)+'</span><span class="pill">'+esc(A.name)+'</span><span class="pill'+(p.deleg?' y':'')+'">'+(p.deleg?'Kan delegeres':'Kan ikke delegeres')+'</span><span class="pill'+(p.assign?' y':'')+'">'+(p.assign?'Kan tildeles':'Kan ikke tildeles')+'</span>'+inC.map(c=>'<span class="pill c">I «'+esc(c.name)+'»</span>').join('')+'</div>'
+  +'<div class="pills"><span class="note">Gjelder for:</span>'+typePills(p)+'<button class="sm ghost" type="button" id="padj">Juster</button></div>'
+  +'<p>'+esc(p.desc)+'</p>'
+  +'<div class="bar"><button class="sm" type="button" id="padd">Legg til i egen pakke</button><button class="sm ghost" type="button" id="pcopy">Kopier URN</button></div>'
+  +'<h4>Roller som gir pakken ('+g.length+')</h4>'+(g.length?'<ul class="rows">'+g.map(r=>'<li><a data-r="'+esc(r.id)+'">'+esc(r.name)+'</a><small>'+esc(r.provider+' · '+r.code)+'</small></li>').join('')+'</ul>':'<p class="note">Ingen rolle gir denne pakken automatisk. Den må delegeres.</p>')
+  +'<h4>Tjenester i pakken ('+vr(p).length+')</h4>'+(OW&&!SHOWALL?(()=>{const f=vr(p).filter(id=>ownerOf(id)===OW);return '<p class="note">Viser '+f.length+' fra '+esc(OW)+'. <a id="pall" style="cursor:pointer">Vis alle</a></p>'+resList(f)})():resList(vr(p)));
+ const pa_=$('pall');if(pa_)pa_.onclick=()=>{SHOWALL=true;pDet()};SHOWALL=false;
+ $('padd').onclick=()=>addToCustom([p.urn],[]);
+ $('pcopy').onclick=()=>copy(p.urn);
+ $('padj').onclick=()=>adjustTypes(p);
+}
+$('plist').onclick=e=>{const h=e.target.closest('.ah');if(h){const k=h.dataset.k,o=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',o);h.nextElementSibling.hidden=!o;if(o)OPEN.add(k);else{OPEN.delete(k);EXPALL=false}return}
+ const b=e.target.closest('.item');if(!b)return;selP=b.dataset.u;$('plist').querySelectorAll('.item').forEach(x=>x.setAttribute('aria-selected',x===b));pDet();if(innerWidth<860)$('pdet').scrollIntoView()};
+$('pdet').onclick=e=>{const a=e.target.closest('a[data-r]');if(a){selR=a.dataset.r;location.hash='roller'}};
+$('pq').oninput=pView;$('po').onchange=()=>{OW=$('po').value;pView()};
+$('pexp').onclick=()=>{EXPALL=!EXPALL;if(!EXPALL)OPEN.clear();pView()};
+
+// ---------- roles view
+let selR=null;
+function rView(){
+ fillSel($('rp'),uniq(ROLES.filter(visRole).map(r=>r.provider)).sort().map(p=>[p,p]),'Alle kilder');
+ const t=norm($('rq').value).split(/\s+/).filter(Boolean),pv=$('rp').value;
+ const v=ROLES.filter(r=>visRole(r)&&matchR(r)&&(!pv||r.provider===pv)&&t.every(x=>r.h.includes(x))).sort((a,b)=>a.provider.localeCompare(b.provider,'nb')||a.name.localeCompare(b.name,'nb'));lastR=v;
+ $('rcnt').textContent=v.length+' av '+ROLES.filter(visRole).length+' roller';
+ let h='',last=null;
+ for(const r of v){if(r.provider!==last){last=r.provider;h+='<h3>'+esc(r.provider)+'</h3>'}
+  h+='<button class="item" role="option" type="button" data-r="'+esc(r.id)+'" aria-selected="'+(r.id===selR)+'">'+esc(r.name)+'<small>'+esc(r.code)+(r.legacy&&SHOWA2R?' · Altinn 2-kode '+esc(r.legacy):'')+' · '+(r.pk||[]).length+' pakker</small></button>'}
+ $('rlist').innerHTML=h||'<p class="empty">Ingen roller passer søket.</p>';
+ if(!v.some(r=>r.id===selR))selR=v[0]?.id||null;rDet();
+}
+function rDet(){
+ const r=ROLES.find(x=>x.id===selR);if(!r){$('rdet').innerHTML='<p class="empty">Velg en rolle.</p>';return}
+ const ps=(r.pk||[]).map(u=>PKBY.get(u)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'nb'));
+ const nres=uniq(ps.flatMap(vr)).length;
+ $('rdet').innerHTML='<h2>'+esc(r.name)+'</h2><code>'+esc(r.urn)+'</code>'
+  +'<div class="pills"><span class="pill">'+esc(r.provider)+'</span><span class="pill">Kode: '+esc(r.code)+'</span>'+(r.legacy&&SHOWA2R?'<span class="pill">Altinn 2-kode: '+esc(r.legacy)+'</span>':'')+'</div>'
+  +'<p>'+esc(r.desc)+'</p>'
+  +(ps.length?'<div class="bar"><button class="sm" type="button" id="radd">Lag egen pakke fra rollens pakker</button></div>':'')
+  +'<h4>Tilgangspakker rollen gir ('+ps.length+')</h4>'
+  +(ps.length?'<p class="note">Til sammen '+nres+' tjenester.</p><ul class="rows">'+ps.map(p=>'<li><a data-u="'+esc(p.urn)+'">'+esc(p.name)+'</a><small>'+vr(p).length+' tjenester</small></li>').join('')+'</ul>'
+   :'<p class="note">'+(r.provider==='Altinn 2'?'Altinn har ingen offisiell kobling fra denne Altinn 2-rollen til tilgangspakker. Den må dere bestemme selv, for eksempel ved å bygge en egen pakke.':'Rollen gir ingen tilgangspakker for denne organisasjonsformen.')+'</p>');
+ const b=$('radd');if(b)b.onclick=()=>{const c=mkCustom(r.name+' (fra rolle)','Bygget fra pakkene rollen '+r.name+' ('+r.code+') gir.');c.pk=ps.map(p=>p.urn);saveC();selC=c.id;location.hash='mine';toast('Egen pakke laget')};
+}
+$('rlist').onclick=e=>{const b=e.target.closest('.item');if(!b)return;selR=b.dataset.r;$('rlist').querySelectorAll('.item').forEach(x=>x.setAttribute('aria-selected',x===b));rDet();if(innerWidth<860)$('rdet').scrollIntoView()};
+$('rdet').onclick=e=>{const a=e.target.closest('a[data-u]');if(a){selP=a.dataset.u;$('pq').value='';$('po').value='';OW='';const P=PKBY.get(selP);if(P)OPEN.add(P.area);location.hash='pakker'}};
+$('rq').oninput=rView;$('rp').onchange=rView;
+
+// ---------- custom view
+let selC=null;
+function mkCustom(name,desc){const c={id:newId(),name,desc:desc||'',pk:[],res:[],ex:[],created:new Date().toISOString(),updated:new Date().toISOString()};CUSTOM.items.push(c);return c}
+function addToCustom(pks,res){
+ const opts=CUSTOM.items.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ modal('Legg til i egen pakke','<div class="f"><label for="mc">Velg pakke</label><select id="mc">'+opts+'<option value="">+ Ny tilgangspakke</option></select></div>',[
+  ['Legg til','pri',()=>{let c=CUSTOM.items.find(x=>x.id===$('mc').value);if(!c)c=mkCustom('Ny tilgangspakke');c.pk=uniq([...c.pk,...pks]);c.res=uniq([...c.res,...res]);c.updated=new Date().toISOString();saveC();toast('Lagt til i «'+c.name+'»');pDet()}],['Avbryt','ghost']]);
+}
+function cView(){
+ const v=[...CUSTOM.items].sort((a,b)=>a.name.localeCompare(b.name,'nb'));
+ $('clist').innerHTML=v.length?v.map(c=>'<button class="item" role="option" type="button" data-c="'+esc(c.id)+'" aria-selected="'+(c.id===selC)+'">'+esc(c.name)+'<small>'+(c.pk||[]).length+' pakker · '+(c.res||[]).length+' enkelttjenester · '+cres(c).length+' tjenester i alt</small></button>').join(''):'<p class="empty">Du har ingen egne tilgangspakker ennå. Trykk «Ny tilgangspakke», eller bruk «Legg til i egen pakke» på en offisiell pakke.</p>';
+ if(!CUSTOM.items.some(c=>c.id===selC))selC=v[0]?.id||null;cDet();saveC();
+}
+let pkFilter='',resFilter='';
+function cDet(){
+ const c=CUSTOM.items.find(x=>x.id===selC);
+ if(!c){$('cdet').innerHTML='<p class="empty">Velg eller lag en tilgangspakke.</p>';return}
+ const all=cres(c);
+ $('cdet').innerHTML='<div class="f"><label for="cn">Navn</label><input id="cn" value="'+esc(c.name)+'"></div>'
+  +'<div class="f" style="margin-top:10px"><label for="cd">Beskrivelse</label><textarea id="cd">'+esc(c.desc)+'</textarea></div>'
+  +'<p class="note">Kode: <code>egen:'+esc(slug(c.name))+'</code> · endret '+esc(new Date(c.updated).toLocaleString('nb-NO'))+'</p>'
+  +'<div class="grid2"><div><h4>Offisielle tilgangspakker ('+c.pk.length+')</h4><div class="f"><label for="cpq">Søk etter pakke</label><input id="cpq" type="search" value="'+esc(pkFilter)+'"></div><div class="picker" id="cpk"></div></div>'
+  +'<div><h4>Enkelttjenester ('+c.res.length+')</h4><div class="f"><label for="crq">Søk etter tjeneste</label><input id="crq" type="search" value="'+esc(resFilter)+'" placeholder="Minst 2 tegn"></div><div class="picker" id="crs"></div></div></div>'
+  +'<h4>Tjenester pakken gir ('+all.length+')</h4>'+(c.ex.length?'<p class="note">'+c.ex.length+(c.ex.length===1?' tjeneste er':' tjenester er')+' tatt bort. <a id="cexr" style="cursor:pointer">Ta dem med igjen</a></p>':'')
+  +(all.length?'<ul class="rows" id="call">'+[...all].sort((a,b)=>(RES[a]||[a])[0].localeCompare((RES[b]||[b])[0],'nb')).slice(0,500).map(id=>{const r=RES[id]||[id,'',''];return '<li style="display:flex;gap:8px;justify-content:space-between;align-items:center"><span>'+esc(r[0])+'<small>'+esc([r[1],id].filter(Boolean).join(' · '))+'</small></span><button class="sm ghost" type="button" data-x="'+esc(id)+'" aria-label="Ta bort '+esc(r[0])+'">Ta bort</button></li>'}).join('')+'</ul>'+(all.length>500?'<p class="note">Viser 500 av '+all.length+'.</p>':''):'<p class="note">Velg pakker eller enkelttjenester over.</p>')
+  +'<div class="bar"><button class="sm" type="button" id="cdup">Lag kopi</button><button class="sm" type="button" id="cjson">Vis som JSON</button><button class="sm ghost" type="button" id="cdel">Slett</button></div>';
+ const touch=()=>{c.updated=new Date().toISOString();saveC()};
+ $('cn').oninput=e=>{c.name=e.target.value||'Uten navn';touch();const it=$('clist').querySelector('[data-c="'+CSS.escape(c.id)+'"]');if(it)it.firstChild.textContent=c.name};
+ $('cn').onchange=cView;
+ $('cd').oninput=e=>{c.desc=e.target.value;touch()};
+ const pkList=()=>{const t=norm(pkFilter).split(/\s+/).filter(Boolean);const l=PK.filter(p=>(c.pk.includes(p.urn)||matchP(p))&&t.every(x=>norm(p.name+' '+p.urn+' '+AREA.get(p.area)?.name).includes(x))).sort((a,b)=>(c.pk.includes(b.urn)-c.pk.includes(a.urn))||a.name.localeCompare(b.name,'nb'));
+  $('cpk').innerHTML=l.map(p=>'<label class="chk"><input type="checkbox" data-pk="'+esc(p.urn)+'"'+(c.pk.includes(p.urn)?' checked':'')+'><span>'+esc(p.name)+'<small>'+esc(AREA.get(p.area)?.name)+' · '+vr(p).length+' tjenester</small></span></label>').join('')||'<p class="note">Ingen treff.</p>'};
+ const resListPick=()=>{const t=norm(resFilter).split(/\s+/).filter(Boolean);let l;
+  if(norm(resFilter).length<2)l=c.res.filter(visRes).map(id=>[id,RES[id]||[id,'','']]);
+  else l=Object.entries(RES).filter(([id,r])=>visRes(id)&&t.every(x=>norm(r[0]+' '+r[1]+' '+id).includes(x))).slice(0,150);
+  l.sort((a,b)=>(c.res.includes(b[0])-c.res.includes(a[0]))||a[1][0].localeCompare(b[1][0],'nb'));
+  $('crs').innerHTML=l.map(([id,r])=>'<label class="chk"><input type="checkbox" data-rs="'+esc(id)+'"'+(c.res.includes(id)?' checked':'')+'><span>'+esc(r[0])+'<small>'+esc([r[1],r[2]].filter(Boolean).join(' · '))+'</small></span></label>').join('')||'<p class="note">'+(resFilter?'Ingen treff.':'Søk for å finne tjenester.')+'</p>'};
+ pkList();resListPick();
+ $('cpq').oninput=e=>{pkFilter=e.target.value;pkList()};
+ $('crq').oninput=e=>{resFilter=e.target.value;resListPick()};
+ $('cpk').onchange=e=>{const u=e.target.dataset.pk;if(!u)return;c.pk=e.target.checked?uniq([...c.pk,u]):c.pk.filter(x=>x!==u);touch();refresh('cpq')};
+ $('crs').onchange=e=>{const id=e.target.dataset.rs;if(!id)return;c.res=e.target.checked?uniq([...c.res,id]):c.res.filter(x=>x!==id);touch();refresh('crq')};
+ const cl=$('call');if(cl)cl.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const id=b.dataset.x;if(c.res.includes(id))c.res=c.res.filter(x=>x!==id);if(cres(c).includes(id))c.ex=uniq([...c.ex,id]);touch();refresh()};
+ const er=$('cexr');if(er)er.onclick=()=>{c.ex=[];touch();refresh()};
+ $('cdup').onclick=()=>{const d=JSON.parse(JSON.stringify(c));Object.assign(d,{id:newId(),name:c.name+' (kopi)',created:new Date().toISOString(),updated:new Date().toISOString()});CUSTOM.items.push(d);selC=d.id;cView();toast('Kopi laget')};
+ $('cjson').onclick=()=>showJson([c]);
+ $('cdel').onclick=()=>modal('Slette «'+c.name+'»?','<p>Pakken fjernes fra denne nettleseren. Det kan ikke angres, med mindre du har eksportert den.</p>',[['Slett','pink',()=>{CUSTOM.items=CUSTOM.items.filter(x=>x!==c);selC=null;cView();toast('Slettet')}],['Avbryt','ghost']]);
+}
+function refresh(focusId){const y=$('cdet').scrollTop;cDet();cListOnly();$('cdet').scrollTop=y;if(focusId){const f=$(focusId);f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
+function cListOnly(){const c=CUSTOM.items.find(x=>x.id===selC);const it=c&&$('clist').querySelector('[data-c="'+CSS.escape(c.id)+'"] small');if(it)it.textContent=c.pk.length+' pakker · '+c.res.length+' enkelttjenester · '+cres(c).length+' tjenester i alt'}
+$('clist').onclick=e=>{const b=e.target.closest('.item');if(!b)return;selC=b.dataset.c;$('clist').querySelectorAll('.item').forEach(x=>x.setAttribute('aria-selected',x===b));pkFilter='';resFilter='';cDet()};
+$('cnew').onclick=()=>{const c=mkCustom('Ny tilgangspakke');selC=c.id;cView();$('cn').select();$('cn').focus()};
+function exportObj(items){return {format:'egne-tilgangspakker',versjon:1,eksportert:new Date().toISOString(),pakker:items.map(c=>({id:c.id,kode:'egen:'+slug(c.name),navn:c.name,beskrivelse:c.desc,tilgangspakker:c.pk,enkelttjenester:c.res,unntatt:c.ex,tjenester:cresAll(c),opprettet:c.created,endret:c.updated}))}}
+function showJson(items){
+ const txt=JSON.stringify(exportObj(items),null,1);
+ modal('Sikkerhetskopi','<p class="note">Sikkerhetskopi som kan importeres igjen. Kopier teksten, eller last den ned som fil.</p><textarea id="jt" readonly aria-label="JSON">'+esc(txt)+'</textarea>',[['Kopier','pri',()=>{copy(txt);return false}],['Last ned','',()=>{saveFile('egne-tilgangspakker.json',txt);return false}],['Lukk','ghost']]);
+}
+$('cexp').onclick=()=>{if(!CUSTOM.items.length){toast('Ingen egne pakker å eksportere');return}showJson(CUSTOM.items)};
+$('cimp').onclick=()=>modal('Importer egne pakker','<p class="note">Velg en fil eller lim inn JSON fra en eksport. Pakker med samme id blir erstattet.</p><div class="bar"><button type="button" class="sm" id="cpickf">Velg fil</button></div><textarea id="it" aria-label="JSON å importere"></textarea>',[['Importer','pri',()=>importTxt($('it').value)],['Avbryt','ghost']]);
+document.addEventListener('click',e=>{if(e.target.id==='cpickf')$('cfile').click()});
+$('cfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)$('it').value=await f.text()};
+function importTxt(t){
+ try{
+  const j=JSON.parse(t);const arr=j&&j.format==='egne-tilgangspakker'&&Array.isArray(j.pakker)?j.pakker:null;if(!arr)throw 0;
+  const S=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];let n=0;
+  for(const p of arr){if(!p||typeof p.navn!=='string')continue;const c={id:typeof p.id==='string'?p.id:newId(),name:p.navn,desc:typeof p.beskrivelse==='string'?p.beskrivelse:'',pk:S(p.tilgangspakker),res:S(p.enkelttjenester),ex:S(p.unntatt),created:p.opprettet||new Date().toISOString(),updated:new Date().toISOString()};
+   const i=CUSTOM.items.findIndex(x=>x.id===c.id);if(i>=0)CUSTOM.items[i]=c;else CUSTOM.items.push(c);n++}
+  cView();toast(n+' pakker importert');
+ }catch(x){toast('Teksten er ikke en gyldig eksport');return false}
+}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){toast('Kunne ikke kopiere. Marker og kopier selv.')}}
+
+// ---------- hvem pakkene gjelder for (egen vurdering, Altinn skiller bare person og organisasjon)
+const AKTORER=[['person','Person'],['privat','Privat virksomhet'],['kommune','Kommune'],['fylke','Fylkeskommune'],['stat','Statlig virksomhet']];
+const AKTNAVN=Object.fromEntries(AKTORER);
+const ORG=['privat','kommune','fylke','stat'];
+const P_=['privat'],PK_=['privat','kommune'],PKF=['privat','kommune','fylke'];
+const FORSLAG={
+ 'skatt-naering':P_,
+ 'kommuneoverlege':['kommune'],'barnehagemyndighet':['kommune'],
+ 'sfo-leder':PK_,'skoleeier':PKF,'skoleleder':ORG,'ppt-leder':['kommune','fylke'],'opplaeringskontorleder':P_,
+ 'statsforvalter-barnehage':['stat'],'statsforvalter-skole-og-opplearing':['stat'],
+ 'barnehageeier':PK_,'barnehageleder':PK_,'godkjenning-av-personell':ORG,
+ 'godkjenning-av-utdanningsvirksomhet':['privat','fylke','stat'],'hoyere-utdanning-og-hoyere-yrkesfaglig-utdanning':['privat','fylke','stat'],
+ 'helsetjenester':ORG,'helsetjenester-personopplysninger-saerlig-kategori':ORG,
+ 'pleie-omsorgstjenester-i-institusjon':PK_,'sosiale-omsorgstjenester-uten-botilbud-og-flyktningemottak':PK_,
+ 'barnevern':['privat','kommune','stat'],'familievern':['privat','stat'],
+ 'maskinporten-scopes-nuf':P_,'ffor-tilgangsstyrer-nuf':P_,'tjenester-nuf':P_,
+ 'reindrift':P_,'akvakultur':P_,'dyrehold':P_,'fiske':P_,'jordbruk':P_,'skogbruk':P_,
+ 'eiendomsmegler':P_,'oppforing-bygg-anlegg':P_,
+ 'veitransport':P_,'lufttransport':P_,'sjofart':P_,'transport-i-ror':P_,'jernbanetransport':['privat','stat'],'lagring-og-andre-tjenester-tilknyttet-transport':P_,
+ 'damp-varmtvann':PK_,'utvinning-raaolje-naturgass-kull':P_,'avfall-behandle-gjenvinne':PK_,'miljorydding-rensing':PK_,
+ 'vann-kilde-rense-distrubere':PK_,'elektrisitet-produsere-overfore-distrubere':PK_,'samle-behandle-avlopsvann':PK_,
+ 'kunst-og-underholdning':P_,'fornoyelser':P_,'lotteri-og-spill':P_,'sport-og-fritid':P_,'politikk':P_,
+ 'servering':P_,'overnatting':P_,'varehandel':P_,
+ 'elektronisk-kommunikasjon':P_,'informasjon-og-kommunikasjon':P_,'finansiering-og-forsikring':P_,'posttjenester':P_,'annen-tjenesteyting':P_
+};
+for(const k of ['mobler-og-annen-industri','metallvarer-elektrisk-utstyr-og-maskiner','gummi-plast-og-ikkemetallholdige-mineralprodukter','naeringsmidler-drikkevarer-og-tobakk','oljeraffinering-kjemisk-farmasoytisk-industri','metaller-og-mineraler','bergverk','trykkerier-reproduksjon-opptak','verft-og-andre-transportmidler','tekstiler-klaer-laervarer','trelast-trevarer-papirvarer','reparasjon-og-installasjon-av-maskiner-og-utstyr'])FORSLAG[k]=P_;
+const OK_='altinn-aktortyper';
+let OVR=store.get(OK_);if(!OVR||typeof OVR!=='object'||Array.isArray(OVR))OVR={};
+let AKT=store.get('altinn-aktor');if(!AKTNAVN[AKT])AKT='';
+function forslag(p){if(AREA.get(p.area)?.gtype==='Person')return ['person'];return FORSLAG[p.urn.split(':').pop()]||ORG}
+const typesOf=p=>Array.isArray(OVR[p.urn])?OVR[p.urn]:forslag(p);
+const matchP=p=>!AKT||typesOf(p).includes(AKT);
+const matchR=r=>{if(!AKT)return true;const ps=(r.pk||[]).map(u=>PKBY.get(u)).filter(Boolean);if(ps.length)return ps.some(matchP);return AKT==='person'?r.provider==='Sivilrettsforvaltningen':r.provider!=='Sivilrettsforvaltningen'};
+function aktBar(){
+ $('akt').innerHTML='<span class="note">Gjelder for:</span>'+[['','Alle'],...AKTORER].map(([k,n])=>'<button type="button" class="sm" data-a="'+k+'" aria-pressed="'+(AKT===k)+'">'+esc(n)+'</button>').join('')
+  +'<span class="note">Altinn skiller bare mellom person og virksomhet. Skillet mellom privat, kommune, fylkeskommune og stat er vår egen vurdering ut fra pakkenavnene.</span>';
+}
+$('akt').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;AKT=b.dataset.a;store.set('altinn-aktor',AKT);aktBar();route()};
+function typePills(p){const own=Array.isArray(OVR[p.urn]);return typesOf(p).map(t=>'<span class="pill y">'+esc(AKTNAVN[t])+'</span>').join('')+(own?'<span class="pill c">Justert av deg</span>':'')}
+function adjustTypes(p){
+ const cur=typesOf(p);
+ modal('Hvem gjelder «'+p.name+'» for?','<p class="note">Altinn merker pakken som '+esc(AREA.get(p.area)?.gtype==='Person'?'person':'organisasjon')+'. Valget brukes bare til filtrering her, og lagres i nettleseren.</p>'+AKTORER.map(([k,n])=>'<label class="chk"><input type="checkbox" value="'+k+'"'+(cur.includes(k)?' checked':'')+'><span>'+esc(n)+'</span></label>').join(''),[
+  ['Lagre','pri',()=>{const v=[...$('mb').querySelectorAll('input:checked')].map(i=>i.value);if(!v.length){toast('Velg minst én');return false}OVR[p.urn]=v;store.set(OK_,OVR);route()}],
+  ['Bruk forslaget','',()=>{delete OVR[p.urn];store.set(OK_,OVR);route()}],['Avbryt','ghost']]);
+}
+
+// ---------- lagring av filer
+let DL=null;
+try{window.claude?.use?.('downloads')?.then(d=>DL=d,()=>{})}catch(e){}
+const MIME={pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',txt:'text/plain;charset=utf-8',md:'text/markdown;charset=utf-8',json:'application/json'};
+async function saveFile(name,data){
+ if(DL){
+  try{await DL.save({filename:name,data});toast('Filen er lagret')}
+  catch(e){const c=e&&e.code;toast(c==='declined'?'Lagring avbrutt':c==='rate_limited'?'Vent litt og prøv igjen':'Kunne ikke lagre filen her'+(e&&e.message?': '+e.message:''))}
+  return;
+ }
+ try{const ext=name.split('.').pop();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:MIME[ext]||'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Nedlasting startet')}
+ catch(e){toast('Nedlasting virker ikke her')}
+}
+const libs={};
+function lib(src,check){return libs[src]||(libs[src]=new Promise((ok,no)=>{if(check())return ok();const s=document.createElement('script');s.src=src;s.onload=()=>check()?ok():no(new Error('lastet ikke'));s.onerror=()=>{delete libs[src];no(new Error('Fant ikke '+src))};document.head.appendChild(s)}))}
+
+// ---------- dokumentinnhold: en flat liste av blokker
+// {k:'h1'|'h2'|'h3',t} {k:'p',t} {k:'kv',a,b} {k:'li',t,s}
+const yes=b=>b?'Ja':'Nei';
+const resName=id=>(RES[id]||[id])[0];
+const sortRes=ids=>[...ids].sort((a,b)=>resName(a).localeCompare(resName(b),'nb'));
+const resLi=id=>{const r=RES[id]||[id,'',''];return {k:'li',t:r[0],s:[r[1],id].filter(Boolean).join(' · ')}};
+function bPkg(p,L,withRes,B){
+ const A=AREA.get(p.area)||{},g=(GIVEN.get(p.urn)||[]).filter(visRole);
+ B.push({k:'h'+L,t:p.name},{k:'kv',a:'URN',b:p.urn},{k:'kv',a:'Gruppe og område',b:A.group+' / '+A.name},{k:'kv',a:'Gjelder for',b:typesOf(p).map(t=>AKTNAVN[t]).join(', ')+(Array.isArray(OVR[p.urn])?' (justert)':'')},{k:'kv',a:'Kan delegeres',b:yes(p.deleg)},{k:'kv',a:'Kan tildeles',b:yes(p.assign)});
+ if(p.desc)B.push({k:'p',t:p.desc});
+ B.push({k:'h'+(L+1),t:'Roller som gir pakken ('+g.length+')'});
+ if(g.length)for(const r of g)B.push({k:'li',t:r.name,s:r.provider+' · '+r.code});else B.push({k:'p',t:'Ingen rolle gir pakken automatisk.'});
+ if(withRes){B.push({k:'h'+(L+1),t:'Tjenester ('+vr(p).length+')'});for(const id of sortRes(vr(p)))B.push(resLi(id))}
+}
+function bRole(r,L,withRes,B){
+ const ps=(r.pk||[]).map(u=>PKBY.get(u)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'nb'));
+ B.push({k:'h'+L,t:r.name},{k:'kv',a:'URN',b:r.urn},{k:'kv',a:'Kode',b:r.code},{k:'kv',a:'Kilde',b:r.provider});
+ if(r.legacy&&SHOWA2R)B.push({k:'kv',a:'Altinn 2-kode',b:r.legacy});
+ if(r.desc)B.push({k:'p',t:r.desc});
+ B.push({k:'h'+(L+1),t:'Tilgangspakker rollen gir ('+ps.length+')'});
+ if(ps.length)for(const p of ps)B.push({k:'li',t:p.name,s:p.urn});else B.push({k:'p',t:r.provider==='Altinn 2'?'Altinn har ingen offisiell kobling fra denne Altinn 2-rollen til tilgangspakker.':'Rollen gir ingen tilgangspakker.'});
+ if(withRes&&ps.length){const ids=uniq(ps.flatMap(vr));B.push({k:'h'+(L+1),t:'Tjenester rollen gir ('+ids.length+')'});for(const id of sortRes(ids))B.push(resLi(id))}
+}
+function bCustom(c,L,withRes,B){
+ B.push({k:'h'+L,t:c.name},{k:'kv',a:'Kode',b:'egen:'+slug(c.name)},{k:'kv',a:'Sist endret',b:new Date(c.updated).toLocaleString('nb-NO')});
+ if(c.desc)B.push({k:'p',t:c.desc});
+ B.push({k:'h'+(L+1),t:'Offisielle tilgangspakker ('+c.pk.length+')'});
+ if(c.pk.length)for(const u of c.pk){const p=PKBY.get(u);B.push({k:'li',t:p?p.name:u,s:u})}else B.push({k:'p',t:'Ingen.'});
+ B.push({k:'h'+(L+1),t:'Enkelttjenester ('+c.res.length+')'});
+ if(c.res.length)for(const id of sortRes(c.res))B.push(resLi(id));else B.push({k:'p',t:'Ingen.'});
+ if(c.ex.length){B.push({k:'h'+(L+1),t:'Tatt bort ('+c.ex.length+')'});for(const id of sortRes(c.ex))B.push(resLi(id))}
+ if(withRes){const ids=cres(c);B.push({k:'h'+(L+1),t:'Alle tjenester pakken gir ('+ids.length+')'});for(const id of sortRes(ids))B.push(resLi(id))}
+}
+function buildDoc(kind,items,withRes,filter){
+ const B=[],one=items.length===1,fn={p:bPkg,r:bRole,c:bCustom}[kind];
+ const title=one?items[0].name:{p:'Tilgangspakker i Altinn',r:'Roller i Altinn',c:'Egne tilgangspakker'}[kind];
+ const today=new Date().toLocaleDateString('nb-NO');
+ if(!one)B.push({k:'h1',t:title});
+ const info={k:'p',t:(kind==='c'?'Egne tilgangspakker bygget i nettleseren. ':'')+'Data fra Altinns åpne API-er, uttrekk '+(D.fetched||'ukjent dato')+'. Eksportert '+today+'.'+(one?'':' Antall: '+items.length+'.')+(filter?' Utvalg: '+filter+'.':'')};
+ for(const [i,it] of items.entries()){fn(it,one?1:2,withRes,B);if(one&&i===0)B.splice(1,0,info)}
+ if(!one)B.splice(1,0,info);
+ return {title,B};
+}
+
+// ---------- formater
+function toTxt({B}){
+ const o=[];
+ for(const b of B){
+  if(b.k==='h1')o.push(b.t,'='.repeat(Math.min(b.t.length,72)),'');
+  else if(b.k==='h2')o.push('',b.t,'-'.repeat(Math.min(b.t.length,72)));
+  else if(b.k==='h3')o.push('',b.t+':');
+  else if(b.k==='p')o.push(b.t,'');
+  else if(b.k==='kv')o.push(b.a+': '+b.b);
+  else if(b.k==='li')o.push('  - '+b.t+(b.s?' ('+b.s+')':''));
+ }
+ return (o.join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n').replace(/\n/g,'\r\n');
+}
+const mde=s=>String(s).replace(/([\\`*_\[\]<>#|])/g,'\\$1');
+function toMd({B}){
+ const o=[];let prev='';
+ for(const b of B){
+  if(b.k!=='li'&&b.k!=='kv'&&(prev==='li'||prev==='kv'))o.push('');
+  if(b.k[0]==='h')o.push('#'.repeat(+b.k[1])+' '+mde(b.t),'');
+  else if(b.k==='p')o.push(mde(b.t),'');
+  else if(b.k==='kv')o.push('- **'+mde(b.a)+':** '+mde(b.b));
+  else if(b.k==='li')o.push('- '+mde(b.t)+(b.s?' — '+mde(b.s):''));
+  prev=b.k;
+ }
+ return o.join('\n').replace(/\n{3,}/g,'\n\n')+'\n';
+}
+const PDFMAP={'\u2013':'-','\u2014':'-','\u2212':'-','\u2018':"'",'\u2019':"'",'\u201c':'"','\u201d':'"','\u201e':'"','\u2026':'...','\u2022':'·','\u00a0':' ','\u202f':' '};
+const pdfTxt=s=>String(s??'').normalize('NFC').replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff]/g,c=>PDFMAP[c]??'?');
+async function toPdf(doc){
+ await lib('lib/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF);
+ const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+ const M=18,W=210-2*M,H=297,BOT=H-16;let y=M+2;
+ pdf.setProperties({title:pdfTxt(doc.title),creator:'Tilgangspakker og roller i Altinn'});
+ const S={h1:[18,'bold',[10,37,64],7,3],h2:[14,'bold',[10,37,64],6,2],h3:[11,'bold',[30,80,130],4,1.5],p:[10,'normal',[20,20,20],1,2],kv:[9.5,'normal',[20,20,20],0,0.6],li:[9.5,'normal',[20,20,20],0,0.3]};
+ const put=(text,size,style,color,x,width,before,after)=>{
+  pdf.setFont('helvetica',style);pdf.setFontSize(size);pdf.setTextColor(...color);
+  const lines=pdf.splitTextToSize(pdfTxt(text),width),lh=size*0.3528*1.3;
+  y+=before;if(y+lh>BOT){pdf.addPage();y=M+2}
+  for(const l of lines){if(y+lh>BOT){pdf.addPage();y=M+2}pdf.text(l,x,y+lh*0.75);y+=lh}
+  y+=after;
+ };
+ for(const b of doc.B){
+  const [sz,st,col,bf,af]=S[b.k];
+  if(b.k[0]==='h'){if(y+20>BOT){pdf.addPage();y=M+2}put(b.t,sz,st,col,M,W,y<=M+2?0:bf,af)}
+  else if(b.k==='p')put(b.t,sz,st,col,M,W,bf,af);
+  else if(b.k==='kv'){pdf.setFont('helvetica','bold');pdf.setFontSize(sz);const lab=pdfTxt(b.a)+': ';const lw=Math.min(pdf.getTextWidth(lab),60);const y0=y;if(y+5>BOT){pdf.addPage();y=M+2}pdf.setTextColor(...col);pdf.text(lab,M,y+sz*0.3528);put(b.b,sz,'normal',col,M+lw,W-lw,0,af)}
+  else if(b.k==='li'){if(y+8>BOT){pdf.addPage();y=M+2}pdf.setFont('helvetica','normal');pdf.setFontSize(sz);pdf.setTextColor(...col);pdf.text('·',M+1.5,y+sz*0.3528*1.0);put(b.t,sz,'normal',col,M+5,W-5,0,0);if(b.s)put(b.s,7.8,'normal',[100,110,125],M+5,W-5,0,af+0.6);else y+=af}
+ }
+ const n=pdf.getNumberOfPages();
+ for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(110,120,135);pdf.text(pdfTxt(doc.title),M,H-9,{maxWidth:W-30});pdf.text('Side '+i+' av '+n,210-M,H-9,{align:'right'})}
+ return pdf.output('arraybuffer');
+}
+const xe=s=>String(s??'').replace(/[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function toDocx(doc){
+ await lib('lib/jszip.min.js',()=>window.JSZip);
+ const R=(t,o={})=>'<w:r>'+(o.b||o.c||o.sz?'<w:rPr>'+(o.b?'<w:b/>':'')+(o.c?'<w:color w:val="'+o.c+'"/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/>':'')+'</w:rPr>':'')+'<w:t xml:space="preserve">'+xe(t)+'</w:t></w:r>';
+ const P=(st,runs)=>'<w:p>'+(st?'<w:pPr><w:pStyle w:val="'+st+'"/></w:pPr>':'')+runs+'</w:p>';
+ const body=doc.B.map(b=>{
+  if(b.k==='h1')return P('Title',R(b.t));
+  if(b.k==='h2')return P('Heading1',R(b.t));
+  if(b.k==='h3')return P('Heading2',R(b.t));
+  if(b.k==='p')return P('',R(b.t));
+  if(b.k==='kv')return P('Meta',R(b.a+': ',{b:1})+R(b.b));
+  return P('Liste',R('•\t')+R(b.t)+(b.s?'<w:r><w:br/></w:r>'+R(b.s,{c:'5F6B7A',sz:16}):''));
+ }).join('');
+ const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const st=(id,name,ppr,rpr,extra='')=>'<w:style w:type="paragraph" w:styleId="'+id+'"><w:name w:val="'+name+'"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'+extra+'<w:qFormat/><w:pPr>'+ppr+'</w:pPr><w:rPr>'+rpr+'</w:rPr></w:style>';
+ const styles=X+'<w:styles '+W+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="21"/><w:lang w:val="nb-NO"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+  +'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
+  +st('Title','Title','<w:spacing w:after="200"/>','<w:sz w:val="44"/><w:color w:val="0A2540"/>')
+  +st('Heading1','heading 1','<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/>','<w:b/><w:sz w:val="32"/><w:color w:val="0A2540"/>')
+  +st('Heading2','heading 2','<w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/>','<w:b/><w:sz w:val="24"/><w:color w:val="1E5082"/>')
+  +st('Meta','Meta','<w:spacing w:after="20"/>','')
+  +st('Liste','Liste','<w:spacing w:after="40"/><w:ind w:left="360" w:hanging="240"/><w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs>','')
+  +'</w:styles>';
+ const z=new window.JSZip();
+ z.file('[Content_Types].xml',X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+ z.file('_rels/.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+ z.file('word/_rels/document.xml.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+ z.file('docProps/core.xml',X+'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+xe(doc.title)+'</dc:title><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">'+new Date().toISOString().slice(0,19)+'Z</dcterms:created></cp:coreProperties>');
+ z.file('word/styles.xml',styles);
+ z.file('word/document.xml',X+'<w:document '+W+'><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>');
+ return z.generateAsync({type:'uint8array',compression:'DEFLATE'});
+}
+const FORMATER=[['pdf','PDF','For lesing og utskrift'],['docx','Word (.docx)','Kan redigeres i Word, Google Dokumenter og LibreOffice'],['txt','Tekst (.txt)','Ren tekst'],['md','Markdown (.md)','Tekst med overskrifter, for wiki og Teams']];
+let lastFmt=store.get('altinn-eksportformat');if(!FORMATER.some(f=>f[0]===lastFmt))lastFmt='pdf';
+let lastP=[],lastR=[];
+function filterText(kind){
+ const f=[];if(AKT)f.push('gjelder for '+AKTNAVN[AKT].toLowerCase());
+ if(kind==='p'){if($('pq').value.trim())f.push('søk «'+$('pq').value.trim()+'»');if(OW)f.push('tjenesteeier '+OW)}
+ if(kind==='r'){if($('rq').value.trim())f.push('søk «'+$('rq').value.trim()+'»');if($('rp').value)f.push('kilde '+$('rp').value)}
+ return f.join(', ');
+}
+function exportDlg(kind){
+ const sel={p:()=>PKBY.get(selP),r:()=>ROLES.find(x=>x.id===selR),c:()=>CUSTOM.items.find(x=>x.id===selC)}[kind]();
+ const all={p:lastP,r:lastR,c:[...CUSTOM.items].sort((a,b)=>a.name.localeCompare(b.name,'nb'))}[kind];
+ if(!sel&&!all.length){toast('Ingenting å eksportere');return}
+ const what={p:'pakker',r:'roller',c:'egne pakker'}[kind];
+ const filt=kind==='c'?'':filterText(kind);
+ const radios=(name,opts,cur)=>opts.map(([v,l,s])=>'<label class="chk"><input type="radio" name="'+name+'" value="'+v+'"'+(v===cur?' checked':'')+'><span>'+esc(l)+(s?'<small>'+esc(s)+'</small>':'')+'</span></label>').join('');
+ const content=[];if(sel)content.push(['one','Valgt: '+sel.name,'']);
+ content.push(['all',(kind==='c'?'Alle egne pakker':'Alle '+what+' i lista')+' ('+all.length+')',filt?'Utvalg: '+filt:'']);
+ modal('Eksporter',
+  '<fieldset><legend>Innhold</legend>'+radios('xw',content,sel?'one':'all')+'<label class="chk"><input type="checkbox" id="xres" checked><span>Ta med tjenestelister<small>Lister opp hver tjeneste. Gir mye lengre dokumenter.</small></span></label></fieldset>'
+  +'<fieldset><legend>Format</legend>'+radios('xf',FORMATER,lastFmt)+'</fieldset>',
+  [['Eksporter','pri',()=>{
+    const w=$('mb').querySelector('[name=xw]:checked').value,f=$('mb').querySelector('[name=xf]:checked').value,res=$('xres').checked;
+    lastFmt=f;store.set('altinn-eksportformat',f);
+    const items=w==='one'?[sel]:all;
+    runExport(kind,items,res,w==='one'?'':filt,f);
+   }],['Avbryt','ghost']]);
+}
+async function runExport(kind,items,res,filt,f){
+ const doc=buildDoc(kind,items,res,filt);
+ toast('Lager '+f.toUpperCase()+' …');
+ try{
+  const data=f==='pdf'?await toPdf(doc):f==='docx'?await toDocx(doc):f==='txt'?toTxt(doc):toMd(doc);
+  await saveFile(slug(doc.title)+'.'+f,data);
+ }catch(e){toast('Eksporten feilet: '+(e.message||e))}
+}
+$('xp').onclick=()=>exportDlg('p');
+$('xr').onclick=()=>exportDlg('r');
+$('xc').onclick=()=>exportDlg('c');
+
+// ---------- Altinn 2 av/på
+function a2Bar(){
+ $('a2r').checked=SHOWA2R;$('a2t').checked=SHOWA2T;
+ const nr=ROLES.filter(isA2Role).length,nt=Object.keys(RES).filter(id=>A2RES.has(id)).length,h=[];
+ if(!SHOWA2R)h.push(nr+' roller');if(!SHOWA2T)h.push(nt.toLocaleString('nb')+' tilganger');
+ $('a2note').textContent='Altinn 2 fases ut.'+(h.length?' Skjult nå: '+h.join(' og ')+' fra Altinn 2.':' Altinn 2 vises.');
+}
+$('a2r').onchange=e=>{SHOWA2R=e.target.checked;try{localStorage.setItem('altinn-vis-a2-roller',SHOWA2R?'1':'0')}catch(x){}a2Bar();srcInfo();route()};
+$('a2t').onchange=e=>{SHOWA2T=e.target.checked;try{localStorage.setItem('altinn-vis-a2-tilganger',SHOWA2T?'1':'0')}catch(x){}a2Bar();srcInfo();route()};
+// ---------- routing
+function route(){
+ const v=['pakker','roller','mine'].includes(location.hash.slice(1))?location.hash.slice(1):'pakker';
+ for(const s of ['pakker','roller','mine'])$('v-'+s).hidden=s!==v;
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v)||a.dataset.v===v&&a.setAttribute('aria-current','page'));
+ if(v==='pakker'){pFilters();const P0=PKBY.get(selP);if(P0&&!OPEN.size)OPEN.add(P0.area);pView();const s=$('plist').querySelector('[aria-selected=true]');if(s)s.scrollIntoView({block:'nearest'})}
+ if(v==='roller'){rView();const s=$('rlist').querySelector('[aria-selected=true]');if(s)s.scrollIntoView({block:'nearest'})}
+ if(v==='mine')cView();
+}
+addEventListener('hashchange',route);
+addEventListener('claude:export',e=>e.detail.setRows('#plist',PK.map(p=>({Tilgangspakke:p.name,URN:p.urn,Gruppe:AREA.get(p.area)?.group,Område:AREA.get(p.area)?.name,Beskrivelse:p.desc,Tjenester:vr(p).length,'Roller som gir den':(GIVEN.get(p.urn)||[]).map(r=>r.name).join(', ')}))));
+if(!window.ALTINN_DATA)liveHelp('Datafila altinn-data.js ble ikke funnet. Legg den i samme mappe som denne siden.');
+aktBar();a2Bar();saveC();srcInfo();route();
+}
+</script>
+</body>
+</html>

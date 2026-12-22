@@ -1,0 +1,28 @@
+# Datanavigator – Apache-oppsett (krever mod_rewrite; mod_headers er valgfritt).
+# Virker både i webroten og i en undermappe.
+DirectoryIndex index.html
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Verktøy og rådata skal ikke kunne hentes fra web (API-et leser data/ direkte fra disk).
+    RewriteRule ^(verktoy|data)(/|$) - [F,L]
+    # Skjulte filer (.git o.l.)
+    RewriteRule (^|/)\. - [F,L]
+    # /api/* → api/index.php (api/.htaccess tar over når forespørselen treffer api-mappen)
+    RewriteRule ^api/?$ api/index.php [L,QSA]
+</IfModule>
+
+<FilesMatch "\.(py|md|ser|tmp|eksempel)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "same-origin"
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/javascript .js .mjs
+    AddCharset utf-8 .html .js .css .json
+</IfModule>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="nb" data-tema="petrol">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datanavigator – tilganger fra fullmakt til tjenesteeier</title>
+<meta name="description" content="Bla i tilgangspakker, roller, tjenester og tjenesteeiere.">
+<script>
+  // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
+  // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
+    var gyldige = ['petrol', 'petrol-graa', 'skog', 'fjord', 'kontrollrom', 'avis', 'raster', 'terminal', 'lune', 'bento', 'kartotek'];
+    if (gyldige.indexOf(t) < 0) {
+      t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
+    }
+    document.documentElement.setAttribute('data-tema', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/temaer.css">
+<link rel="stylesheet" href="assets/app.css">
+<script type="module" src="assets/app.js"></script>
+</head>
+<body>
+<a class="hopp" href="#innhold">Hopp til innholdet</a>
+
+<header class="topp">
+  <div class="topp-indre">
+    <a class="merke" href="#/" aria-label="Datanavigator, til forsiden">
+      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="0.7" y="0.7" width="38.6" height="38.6" rx="8" class="merke-ramme"></rect><path d="M7 26 L14 13 L19 21 L24 11 L33 26" class="merke-fjell"></path><path d="M7 30 C12 28 15 32 20 30 C25 28 28 32 33 30" class="merke-sjo"></path></svg>
+      <span>
+        <span class="merke-navn">Datanavigator</span>
+        <span class="merke-under">Tilganger, fra fullmakt til tjenesteeier</span>
+      </span>
+    </a>
+
+    <div class="sok" role="search">
+      <label for="sok-felt" class="skjult">Søk i pakker, tjenester, roller og eiere</label>
+      <div class="sok-boks">
+        <svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg>
+        <input id="sok-felt" class="felt" type="search" autocomplete="off" spellcheck="false"
+          placeholder="Søk i pakker, tjenester, roller og eiere"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-liste">
+        <div id="sok-panel" class="sok-panel" hidden>
+          <div id="sok-liste" role="listbox" aria-label="Søkeresultater"></div>
+          <div class="sok-fot" id="sok-fot"></div>
+        </div>
+      </div>
+      <div id="sok-status" class="skjult" role="status" aria-live="polite"></div>
+    </div>
+
+    <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
+
+    <div class="verktoy">
+      <a class="om-lenke" href="#/om">Om dataene</a>
+      <div class="innst">
+        <button type="button" class="innst-knapp" id="innst-knapp" aria-haspopup="dialog" aria-expanded="false" aria-controls="innst-panel">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Innstillinger</span>
+        </button>
+        <div class="innst-panel" id="innst-panel" role="dialog" aria-labelledby="innst-tittel" hidden></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="side">
+  <div class="filterlinje">
+    <nav aria-label="Brødsmuler" class="smuler" id="smuler"></nav>
+    <div class="filtre">
+      <div role="group" aria-labelledby="gf-etikett" class="filter-gruppe">
+        <span id="gf-etikett" class="filter-etikett">Gjelder for</span>
+        <div class="segment" id="gjelder-for">
+          <button type="button" data-for="alle" aria-pressed="true">Alle</button>
+          <button type="button" data-for="person" aria-pressed="false">Person</button>
+          <button type="button" data-for="virksomhet" aria-pressed="false">Virksomhet</button>
+        </div>
+      </div>
+      <div class="statuschips" id="statuschips" aria-label="Valgte innstillinger" role="group"></div>
+    </div>
+  </div>
+
+  <div class="kolonner">
+    <nav class="omrader" id="omrader" aria-label="Fullmaktsområder">
+      <button type="button" class="omrader-bryter" id="omrader-bryter" aria-expanded="true" aria-controls="omrader-innhold">
+        <span>Fullmaktsområder</span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M5 9 L12 16 L19 9"></path></svg>
+      </button>
+      <div id="omrader-innhold" aria-busy="true"><p class="henter">Henter fullmaktsområder …</p></div>
+    </nav>
+    <main id="innhold" class="midt" tabindex="-1" aria-busy="true"><p class="henter">Henter …</p></main>
+    <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
+  </div>
+
+  <footer class="bunn" id="bunn"></footer>
+</div>
+
+<dialog class="forste" id="forste" aria-labelledby="forste-tittel" aria-describedby="forste-tekst">
+  <form method="dialog" class="forste-indre">
+    <p class="etikett"><span>Velkommen til Datanavigator</span></p>
+    <h2 id="forste-tittel" class="forste-tittel">Hvilke virksomheter jobber du med?</h2>
+    <p id="forste-tekst" class="forste-tekst">Vi viser de tilgangspakkene som passer for valget ditt. Du kan endre det når som helst under Innstillinger. Inndelingen i offentlig og privat er laget av oss, ikke av Altinn.</p>
+    <div class="forste-valg">
+      <button type="submit" value="offentlig" class="stort-valg"><span class="sv-tittel">Offentlig virksomhet</span><span class="sv-under">Kommune, fylkeskommune eller statlig virksomhet</span></button>
+      <button type="submit" value="privat" class="stort-valg"><span class="sv-tittel">Privat virksomhet</span><span class="sv-under">Bedrifter, foreninger og andre private</span></button>
+      <button type="submit" value="begge" class="stort-valg"><span class="sv-tittel">Begge deler</span><span class="sv-under">Vis alle tilgangspakker</span></button>
+    </div>
+    <p class="forste-fot">Esc gir «Begge deler». Pakker for personer vises uansett valg.</p>
+  </form>
+</dialog>
+<noscript><p class="noscript">Datanavigatoren trenger JavaScript.</p></noscript>
+</body>
+</html>

@@ -27,6 +27,39 @@ python3 oppdater-data.py
 
 Skriptet bruker bare Pythons standardbibliotek og skriver `altinn-data.js` på nytt i mappa det kjøres fra.
 
+## Datanavigatoren (navigator/)
+
+En egen nettapplikasjon i `navigator/` der du kan bla i hele kjeden fra fullmaktsområde til tilgangspakke, tilgang, tjeneste og tjenesteeier, i begge retninger. Den har søk, rolle- og eiervisning, filtre for Altinn-versjon, sektor og «Gjelder for», og 11 fargetemaer. Siden «Om tjenesten og dataene» (`#/om`) forklarer kildene og behandlingen. Altinn er bare datakilden. Navigatoren er ikke laget av Altinn og ligner ikke Altinns grensesnitt.
+
+**Krav:** Apache 2.4 med `mod_rewrite` (`mod_headers` og `mod_deflate` er valgfrie) og PHP 8.1 eller nyere (mod_php eller PHP-FPM). Det trengs ingen database: API-et (`api/index.php`) leser flate JSON-filer i `navigator/data/`. APCu brukes hvis det er installert.
+
+**Oppsett:** Pek en virtuell vert eller en undermappe mot `navigator/`. Se `navigator/apache-vhost.conf.eksempel` og kjør `a2enmod rewrite headers`. `navigator/.htaccess` sender `/api/*` til `api/index.php` og stenger `verktoy/` og `data/` for nettet. Derfor må `AllowOverride All` være på.
+
+**Utvikling:** Kjør dette fra roten av repoet:
+
+```bash
+php -S 127.0.0.1:8765 -t navigator navigator/router.php
+```
+
+Åpne deretter http://127.0.0.1:8765/. `router.php` gjør det samme som `.htaccess` og skal bare brukes til utvikling.
+
+**Oppdatere dataene:**
+
+```bash
+python3 navigator/verktoy/bygg-data.py                                  # hent alt på nytt fra platform.altinn.no
+python3 navigator/verktoy/bygg-data.py --fra-mappe <mappe> --altinn-data altinn-data.js   # bygg fra lagrede filer
+```
+
+Skriptet bruker bare Pythons standardbibliotek (3.10 eller nyere). Det skriver `navigator/data/*.json` og sjekker at alle id-er som det vises til, finnes. Policy-reglene hentes per tjeneste, så en full henting tar noen minutter. Ingenting skrives tilbake til Altinn, og API-et leser bare filer.
+
+**Tester:** Start utviklingsserveren og kjør:
+
+```bash
+php navigator/verktoy/test-api.php [basis-URL]
+```
+
+Skriptet sjekker status, svarformat, kjente fakta, validering, 405 og 304 i API-et. Det avslutter med kode 0 når alt er grønt.
+
 ## Kilder
 
 Alle endepunktene under er åpne og krever ingen innlogging.

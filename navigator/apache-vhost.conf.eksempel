@@ -1,0 +1,34 @@
+# Eksempel på virtuell vert for Datanavigatoren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM).
+# Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
+#   a2enmod rewrite headers && a2ensite datanavigator && systemctl reload apache2
+<VirtualHost *:80>
+    ServerName datanavigator.example.no
+    DocumentRoot /var/www/altinn-tilgangsmatrise/navigator
+
+    <Directory /var/www/altinn-tilgangsmatrise/navigator>
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    # Ekstra sikring i tillegg til .htaccess
+    <Directory /var/www/altinn-tilgangsmatrise/navigator/verktoy>
+        Require all denied
+    </Directory>
+    <Directory /var/www/altinn-tilgangsmatrise/navigator/data>
+        Require all denied
+    </Directory>
+
+    # Med PHP-FPM i stedet for mod_php:
+    # <FilesMatch "\.php$">
+    #     SetHandler "proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost"
+    # </FilesMatch>
+
+    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu caches data i temp-mappen.
+
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE application/json text/html text/css application/javascript
+    </IfModule>
+
+    ErrorLog ${APACHE_LOG_DIR}/datanavigator-error.log
+    CustomLog ${APACHE_LOG_DIR}/datanavigator-access.log combined
+</VirtualHost>

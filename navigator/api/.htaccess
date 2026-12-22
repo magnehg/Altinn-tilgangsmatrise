@@ -1,0 +1,9 @@
+# Sender /api/<rute> til index.php?r=<rute>. Relative regler, så det virker også i en undermappe.
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(.*)$ index.php?r=$1 [L,QSA]
+</IfModule>

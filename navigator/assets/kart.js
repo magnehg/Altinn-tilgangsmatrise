@@ -990,6 +990,8 @@ export class Kart {
       klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
       klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
       dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
+      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Gjelder for» og Altinn 2-valg)
+      oyer: !sel && drawMap ? D.reg.map((g, k) => this.valid('t:' + k, S.a2)) : null,
       empty: !sel, emptyStyle: 'position: absolute; top: 38%; left: ' + (S.lp ? 344 : 0) + 'px; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 4',
       zoomHint: svcBtns.length || !nDrawn ? '' : 'Zoom inn for å klikke enkelttjenester i kartet.', hasZoomHint: !svcBtns.length && nDrawn > 0,
       visBtns: visBtns,
@@ -1012,7 +1014,7 @@ export class Kart {
       sh: S.sh, shareToggle: () => self.setState({ sh: !self.state.sh, cp: 0 }), shareUrl: shareUrl, shareHash: '#' + this.hashStr(),
       shareCopy: () => { let ok = false; try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(self.shareUrl()); ok = true; } } catch (e) { ok = false; } self.setState({ cp: ok ? 1 : 2 }); },
       cpTxt: S.cp === 1 ? 'Kopiert.' : (S.cp === 2 ? 'Kunne ikke kopiere automatisk; merk lenken og kopier den.' : 'Lenken gjenoppretter valget, synlige typer og zoom.'),
-      status: (sel ? selText + '. ' : '') + (sel ? this.tj(nDrawn).replace(/^\d+/, this.fmt(nDrawn)) + ' tegnet på faste plasser' + (R.B.length ? ', ' + this.fmt(R.B.reduce((a, b) => a + b.n, 0)) + ' samlet i ' + R.B.length + ' bobler per tema' : '') + ', resten av kartet er tomt.' + (selOff ? ' ' + this.VL[st] + ' er slått av i Vis.' : '') + (nHid ? ' ' + nHid + (nHid === 1 ? ' node' : ' noder') + ' uten plass til navn står bare i skuffen.' : '') + (under1 ? ' ' + under1.aria + '.' : '') : 'Ingen tjenester tegnet ennå.')
+      status: (sel ? selText + '. ' : '') + (sel ? this.tj(nDrawn).replace(/^\d+/, this.fmt(nDrawn)) + ' tegnet på faste plasser' + (R.B.length ? ', ' + this.fmt(R.B.reduce((a, b) => a + b.n, 0)) + ' samlet i ' + R.B.length + ' bobler per tema' : '') + ', resten av kartet er tomt.' + (selOff ? ' ' + this.VL[st] + ' er slått av i Vis.' : '') + (nHid ? ' ' + nHid + (nHid === 1 ? ' node' : ' noder') + ' uten plass til navn står bare i skuffen.' : '') + (under1 ? ' ' + under1.aria + '.' : '') : 'Ingen tjenester tegnet ennå. Klikk på et tema i kartet, eller bruk «Velg klynge» eller pakkelisten.')
     };
   }
 }
@@ -1099,7 +1101,8 @@ export class Datakart {
     this.sokBoks = this.opt.sokBoks || null;
     this.H = [];
     this.maaling = { prep: performance.now() - t0, forste: 0, siste: 0, maks: 0, antall: 0 };
-    this.regSvg = '<g style="stroke: var(--surface)" stroke-width="3" stroke-linejoin="round">' + data.regd.map((d, k) => `<path d="${d}" class="kart-tone-${data.regt[k] || 0}"></path>`).join('') + '</g>';
+    this.regd = data.regd; this.regt = data.regt;
+    this.oyPek = null;   // temaøya under pekeren når ingenting er valgt: { k, x, y } (x, y i px i kartflaten)
     this.K.etterSett = () => this.planlegg();
     // grafen i «Velg klynge» måler tekst med sidens skrift: tegn på nytt når skriften er lastet
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.rot.isConnected) this.planlegg(); });
@@ -1168,6 +1171,7 @@ export class Datakart {
     this.skuffInn = behold ? '<aside class="kart-panel kart-skuff" data-key="skuff" data-behold></aside>' : skuff;
     morfInn(this.rot, this.html(v));
     this.markerRad();
+    this.oyVis();
     if (this.sokBoks) morfInn(this.sokBoks, this.treffHtml(v));
     const sel = this.rot.querySelector('#kart-klynge'); if (sel && sel.value !== (v.klVal || '')) sel.value = v.klVal || '';
     const f = this.opt.sokFelt;
@@ -1204,6 +1208,29 @@ export class Datakart {
       rot.addEventListener('change', (e) => { const el = e.target.closest('[data-endre]'); if (el) { const f = this.handler(el.getAttribute('data-endre')); if (f) f({ target: el }); } });
     };
     deleger(this.rot);
+    // temaøyene: klikk (eller trykk) på en øy når ingenting er valgt åpner temaet som i «Velg klynge».
+    // Et klikk der pekeren har flyttet seg mer enn noen få px siden den ble trykket ned, regnes som dra og gjør ingenting.
+    const oyAv = (e) => { const el = e.target && e.target.closest ? e.target.closest('path[data-oy]') : null; return el && this.rot.contains(el) && !this.K.state.sel ? el : null; };
+    this.rot.addEventListener('pointerdown', (e) => { this.trykk = { x: e.clientX, y: e.clientY }; });
+    const pek = (e) => {
+      const el = oyAv(e), fl = el && el.closest('.kart-flate');
+      if (!el || !fl) { if (this.oyPek) { this.oyPek = null; this.oyVis(); } return; }
+      const r = fl.getBoundingClientRect();
+      this.oyPek = { k: Number(el.getAttribute('data-oy')), x: e.clientX - r.left - fl.clientLeft, y: e.clientY - r.top - fl.clientTop };
+      this.oyVis();
+    };
+    this.rot.addEventListener('pointermove', pek);
+    this.rot.addEventListener('pointerover', pek);
+    this.rot.addEventListener('pointerleave', () => { if (this.oyPek) { this.oyPek = null; this.oyVis(); } });
+    this.rot.addEventListener('click', (e) => {
+      const el = oyAv(e); if (!el) return;
+      const t = this.trykk; this.trykk = null;
+      if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) return;   // dra, ikke klikk
+      const k = Number(el.getAttribute('data-oy'));
+      if (!this.K.valid('t:' + k, this.K.state.a2)) return;
+      this.oyPek = null;
+      this.K.pick('t:' + k);
+    });
     if (this.sokBoks) {
       deleger(this.sokBoks);
       // piltaster mellom treffene; pil opp fra det første går tilbake til søkefeltet
@@ -1225,6 +1252,24 @@ export class Datakart {
     let s = '';
     for (const k in o) { const f = o[k]; if (typeof f !== 'function') continue; H.push(f); s += ` data-${k}="${pre}${H.length - 1}"`; }
     return s;
+  }
+  /** Temafeltene i bakgrunnen. oyer (bare når ingenting er valgt): hvilke øyer som kan klikkes. */
+  regSvg(oyer) {
+    return '<g style="stroke: var(--surface)" stroke-width="3" stroke-linejoin="round">' + this.regd.map((d, k) => `<path d="${d}" class="kart-tone-${this.regt[k] || 0}${oyer && oyer[k] ? ' kart-oy' : ''}"${oyer && oyer[k] ? ` data-oy="${k}"` : ''}></path>`).join('') + '</g>';
+  }
+  /** Viser (eller skjuler) omrisset og merkelappen for temaøya under pekeren. Kalles også etter hver tegning. */
+  oyVis() {
+    const lag = this.rot.querySelector('.kart-oy-lag'), tip = this.rot.querySelector('.kart-oy-tip'), p = this.oyPek, K = this.K;
+    if (!lag || !tip) { this.oyPek = null; return; }
+    const omr = lag.querySelector('path'), oy = p && this.rot.querySelector('.kart-svg path[data-oy="' + p.k + '"]');
+    if (!p || !oy || K.state.sel) { omr.setAttribute('d', ''); tip.hidden = true; return; }
+    omr.setAttribute('d', this.regd[p.k]);
+    const fl = this.rot.querySelector('.kart-flate'), W = fl.clientWidth, H = fl.clientHeight;
+    tip.querySelector('.kart-tip-tittel').textContent = K.D.th[p.k][0] + ' · ' + K.tj(K.areaN(p.k, K.state.a2)).replace(/^\d+/, (n) => K.fmt(Number(n)));
+    tip.querySelector('.kart-tip-hint').textContent = 'Klikk for å vise alle tjenestene i temaet';
+    tip.hidden = false;
+    tip.style.left = p.x + 'px'; tip.style.top = p.y + 'px';
+    tip.style.transform = 'translate(' + (p.x > W / 2 ? 'calc(-100% - 14px)' : '16px') + ', ' + (p.y > H * 0.55 ? 'calc(-100% - 12px)' : '16px') + ')';
   }
   handler(a) { a = String(a || ''); return a[0] === 'd' ? this.HD[Number(a.slice(1))] : this.H[Number(a)]; }
 
@@ -1309,12 +1354,14 @@ export class Datakart {
     // kartflaten
     ut.push(`<div class="kart-flate" style="${esc(v.mapStyle)}">`);
     if (v.a2) ut.push(`<div aria-hidden="true" class="kart-band" style="${esc(v.band)}"><span>Altinn 2 · egen kantsone, ordnet etter tema fra venstre mot høyre</span></div>`);
-    ut.push(`<svg class="kart-svg" viewBox="${v.vb}" preserveAspectRatio="none" aria-hidden="true"><g style="opacity: ${v.regOp}">${this.regSvg}</g>`);
+    ut.push(`<svg class="kart-svg" viewBox="${v.vb}" preserveAspectRatio="none" aria-hidden="true"><g style="opacity: ${v.regOp}">${this.regSvg(v.oyer)}</g>`);
     for (const e of v.edges) ut.push(`<path d="${e.d}" fill="none" style="stroke: ${e.stroke}" stroke-width="${e.w}" stroke-opacity="${e.op}" stroke-dasharray="${e.dash}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);
     for (const d of v.dots) ut.push(`<path d="${d.d}" fill="none" style="stroke: ${d.stroke}" stroke-width="${d.w}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);
     ut.push(`</svg><svg class="kart-svg kart-svg-lenker" viewBox="${v.vb}" preserveAspectRatio="none">`);
     for (const l of v.links) ut.push(`<path class="kart-l" data-key="L${esc(l.id)}" d="${l.d}" role="button" tabindex="0" aria-label="${esc(l.label)}"${o({ klikk: l.pick, tast: l.key, inn: l.enter, ut: l.leave, fokus: l.focus, blur: l.blur })} fill="none" stroke-opacity="0" stroke-width="16" vector-effect="non-scaling-stroke" pointer-events="stroke"></path>`);
     ut.push('</svg>');
+    // omriss og merkelapp for temaøya under pekeren (fylles i oyVis, så pekeren ikke tegner hele kartet på nytt)
+    if (v.oyer) ut.push(`<svg class="kart-svg kart-oy-lag" data-key="oylag" viewBox="${v.vb}" preserveAspectRatio="none" aria-hidden="true"><path class="kart-oy-omriss" d="" vector-effect="non-scaling-stroke"></path></svg><div class="kart-tip kart-oy-tip" data-key="oytip" aria-hidden="true" hidden><span class="kart-tip-tittel"></span><span class="kart-tip-hint"></span></div>`);
     for (const t of v.themeLabs) ut.push(`<div aria-hidden="true" class="kart-tema" style="${esc(t.style)}">${esc(t.l1)}${t.has2 ? '<br>' + esc(t.l2) : ''}${t.has3 ? '<br>' + esc(t.l3) : ''}</div>`);
     for (const b of v.svcBtns) ut.push(`<button type="button" class="kart-s" data-key="${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
     for (const b of v.perlBtns) ut.push(`<button type="button" class="kart-s" data-key="P${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
@@ -1326,7 +1373,7 @@ export class Datakart {
     if (v.hasTip) {
       ut.push(`<div aria-hidden="true" class="kart-tip" style="${esc(v.tipStyle)}"><span class="kart-tip-tittel">${esc(v.tipText)}</span>${v.tipHasActs ? `<span class="kart-tip-hl">${esc(v.tipActs)}</span>` : ''}${v.tipExt.map((x) => `<span class="kart-tip-ext">${IKON.globus}${esc(x.text)}</span>`).join('')}<span class="kart-tip-hint">${esc(v.tipHint)}</span></div>`);
     }
-    if (v.empty) ut.push(`<div class="kart-tom" style="${esc(v.emptyStyle)}"><div><p class="kart-tom-tittel">Ingen tjenester tegnet ennå</p><p>Velg en pakke, et søketreff eller en klynge; temafeltene ligger klare som bakgrunn.</p></div></div>`);
+    if (v.empty) ut.push(`<div class="kart-tom" style="${esc(v.emptyStyle)}"><div><p class="kart-tom-tittel">Ingen tjenester tegnet ennå</p><p>Klikk på et tema i kartet for å se alle tjenestene i det, eller velg en pakke i pakkelisten, et søketreff i søket eller en klynge i «Velg klynge».</p></div></div>`);
     if (v.lp) ut.push(this.pakkelisteHtml(v));
     if (v.klOpen) ut.push(this.klyngeHtml(v));
     if (v.drOpen && !K.smal) ut.push(this.skuffInn);

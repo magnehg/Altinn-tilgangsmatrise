@@ -122,6 +122,18 @@
 .kart-tone-2 { fill: var(--l2); }
 .kart-tone-3 { fill: var(--bg); }
 .kart-tone-4 { fill: var(--l3); }
+/* temaøyene kan klikkes når ingenting er valgt */
+.kart-oy { cursor: pointer; }
+.kart-oy:hover { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.kart-oy-lag { pointer-events: none; z-index: 2; }
+.kart-oy-omriss { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.kart-oy-tip {
+  position: absolute; z-index: 20; pointer-events: none; width: max-content; max-width: min(360px, calc(50% - 28px));
+  padding: 7px 11px 8px; box-sizing: border-box; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 8px;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; line-height: 1.3; color: var(--ink);
+}
+.kart-oy-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .kart-oy { transition: fill .12s ease-out; } }
 .kart-band > span { position: absolute; left: 14px; top: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--okInk); }
 .kart-s:hover { background: color-mix(in srgb, var(--accent) 25%, transparent) !important; }
 .kart-n { color: var(--ink); }

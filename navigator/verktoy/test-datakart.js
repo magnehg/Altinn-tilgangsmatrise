@@ -11,6 +11,7 @@
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for»,
  * navn «Navigatøren», kompasslogo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
+ * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
  * ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
@@ -728,6 +729,117 @@ const grafen = (side) => side.evaluate(() => {
   });
   sjekk('maksimer: Esc går tilbake til vanlig visning med samme bredde som før', !mt.maks && mt.pos !== 'fixed' && mt.mw === mwFor && mt.trykket === 'false' && mt.aria === 'Maksimer kartet' && !mt.html, JSON.stringify(mt));
   await mxs.close();
+  // ---------- temaøyene: klikk på et tema i tomt kart åpner temaet med alle tjenestene ----------
+  /** Punkter (i vinduet) der en temaøy ligger øverst, per tema: { k: [antall, [x, y]] }. */
+  const oyPunkter = (pg, alle) => pg.evaluate((alle) => {
+    const fl = document.querySelector('.kart-flate').getBoundingClientRect(), ut = {};
+    for (let y = Math.max(fl.top, 0) + 5; y < Math.min(fl.bottom, innerHeight); y += 10) for (let x = fl.left + 5; x < fl.right; x += 10) {
+      const e = document.elementFromPoint(x, y); if (!e || !e.closest('.kart-svg')) continue;
+      const k = alle ? [...e.parentNode.children].indexOf(e) : e.getAttribute('data-oy');
+      if (e.tagName === 'path' && e.parentNode.closest('.kart-svg') && k != null && k >= 0 && (alle ? e.parentNode.parentNode.parentNode.classList.contains('kart-svg') : true)) (ut[k] = ut[k] || []).push([x, y]);
+    }
+    return Object.fromEntries(Object.entries(ut).map(([k, v]) => [k, [v.length, v[Math.floor(v.length / 2)]]]));
+  }, !!alle);
+  const oy = await kontekst.newPage();
+  oy.on('pageerror', (e) => konsoll.push('pageerror (øy): ' + e.message));
+  oy.on('console', (m) => { if (m.type() === 'error') konsoll.push('øy: ' + m.text()); });
+  await oy.goto(BASIS + '/#/datakart');
+  await oy.waitForFunction(() => window.__datakart && document.querySelector('.kart-flate'));
+  await oy.click('#gjelder-for button[data-for="alle"]');
+  await rolig(oy);
+  await oy.evaluate(() => { const f = document.querySelector('.kart-flate'); window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 10); });
+  await rolig(oy);
+  const oyInfo = await oy.evaluate(() => { const K = window.__datakart.K; return { pers: K.D.th.findIndex((t) => t[0] === 'Personale'), uten: K.D.th.findIndex((t) => t[0] === 'Uten tema'),
+    n: document.querySelectorAll('.kart-svg path[data-oy]').length, reg: K.D.reg.length, gyldige: K.D.reg.filter((g, k) => K.valid('t:' + k, K.state.a2)).length };
+  });
+  sjekk('temaøy: i tomt kart kan alle temaøyer med tjenester klikkes, og ingen øy er et fokusstopp', oyInfo.n === oyInfo.gyldige && oyInfo.n > 20
+    && await oy.evaluate(() => !document.querySelector('.kart-svg [tabindex], .kart-oy-lag [tabindex]') && document.querySelector('.kart-svg').getAttribute('aria-hidden') === 'true'), JSON.stringify(oyInfo));
+  sjekk('temaøy: tomtilstanden og statusen sier at man kan klikke på et tema i kartet', await oy.evaluate(() => /Klikk på et tema i kartet/.test(document.querySelector('.kart-tom').textContent)
+    && /Klikk på et tema i kartet, eller bruk «Velg klynge»/.test(document.querySelector('.kart-status').textContent)));
+  let op = await oyPunkter(oy);
+  const pPers = op[oyInfo.pers] && op[oyInfo.pers][1];
+  sjekk('temaøy: Personale er synlig i kartet', !!pPers, Object.keys(op).join(','));
+  // pekeren over øya: håndpeker, omriss og merkelapp med navn og antall
+  await oy.mouse.move(pPers[0], pPers[1]);
+  await oy.waitForTimeout(80);
+  const oyHv = await oy.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), tip = document.querySelector('.kart-oy-tip'), K = window.__datakart.K;
+    return { cursor: getComputedStyle(e).cursor, omriss: (document.querySelector('.kart-oy-omriss').getAttribute('d') || '').length, tip: tip && !tip.hidden && tip.checkVisibility() ? tip.innerText : '',
+      n: K.areaN(K.D.th.findIndex((t) => t[0] === 'Personale'), K.state.a2), farge: getComputedStyle(document.querySelector('.kart-oy-omriss')).stroke };
+  }, pPers);
+  sjekk('temaøy: pekeren over øya gir håndpeker, omriss og merkelapp med temanavn og antall tjenester',
+    oyHv.cursor === 'pointer' && oyHv.omriss > 10 && oyHv.tip.indexOf('Personale · ' + oyHv.n + ' tjenester') === 0 && /Klikk for å vise alle tjenestene/.test(oyHv.tip) && oyHv.farge && oyHv.farge !== 'none', JSON.stringify(oyHv));
+  await bilde(oy, '23-temaoy-peker');
+  // dra over kartet: ikke et klikk
+  await oy.mouse.down();
+  await oy.mouse.move(pPers[0] + 25, pPers[1] + 12, { steps: 4 });
+  await oy.mouse.move(pPers[0], pPers[1], { steps: 4 });
+  await oy.mouse.move(pPers[0] + 30, pPers[1], { steps: 4 });
+  await oy.mouse.up();
+  await rolig(oy);
+  sjekk('temaøy: dra over øya endrer ikke valget', (await tilstand(oy)).sel === '');
+  // pekeren ut av kartet: merkelappen forsvinner
+  await oy.mouse.move(5, 5);
+  sjekk('temaøy: merkelappen og omrisset forsvinner når pekeren forlater øya', await oy.evaluate(() => document.querySelector('.kart-oy-tip').hidden && !document.querySelector('.kart-oy-omriss').getAttribute('d')));
+  // klikk: temaet åpnes som i «Velg klynge»
+  await oy.mouse.click(pPers[0], pPers[1]);
+  await rolig(oy);
+  t = await tilstand(oy);
+  const etter = await grafen(oy);
+  sjekk('temaøy: klikk på Personale i tomt kart velger temaet (valgt=omrade:personale) og tegner tjenestene', t.sel === 't:' + oyInfo.pers && /valgt=omrade:personale(&|$)/.test(t.hash)
+    && t.tittel === 'Personale' && etter && etter.tjenester > 0 && (await oy.inputValue('#kart-klynge')) === 't:' + oyInfo.pers, JSON.stringify({ sel: t.sel, hash: t.hash, tittel: t.tittel, tj: etter && etter.tjenester }));
+  sjekk('temaøy: detaljskuffen lister tjenestene i temaet', await oy.evaluate(() => document.querySelectorAll('.kart-skuff .kart-rad').length > 0 && /tjeneste/i.test(document.querySelector('.kart-skuff').innerText)));
+  sjekk('temaøy: øyene kan ikke klikkes og merkelappen er borte når noe er valgt', await oy.evaluate(() => !document.querySelector('[data-oy]') && !document.querySelector('.kart-oy-tip')));
+  await bilde(oy, '24-temaoy-etter-klikk');
+  // noe er valgt (en pakke): klikk på en temaøy endrer ikke valget
+  await oy.evaluate(() => { location.hash = '#/datakart?valgt=pakke:regnskapsforer-lonn'; });
+  await oy.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'pakke');
+  await rolig(oy);
+  const opAlle = await oyPunkter(oy, true), fri = Object.values(opAlle).sort((a, b) => b[0] - a[0])[0];
+  if (fri) { await oy.mouse.move(fri[1][0], fri[1][1]); await oy.mouse.click(fri[1][0], fri[1][1]); await rolig(oy); }
+  t = await tilstand(oy);
+  sjekk('temaøy: klikk på en øy når en pakke er valgt endrer ikke valget, og ingen håndpeker', !!fri && t.valgt && t.valgt.id === 'regnskapsforer-lonn'
+    && await oy.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor !== 'pointer', fri[1]), JSON.stringify({ fri: fri && fri[1], valgt: t.valgt }));
+  // «Uten tema» virker også
+  await oy.click('.kart-verktoy button:has-text("Fjern valg")');
+  await rolig(oy);
+  op = await oyPunkter(oy);
+  const pUten = op[oyInfo.uten] && op[oyInfo.uten][1];
+  if (pUten) { await oy.mouse.click(pUten[0], pUten[1]); await rolig(oy); }
+  t = await tilstand(oy);
+  sjekk('temaøy: klikk på «Uten tema» velger det temaet', !!pUten && t.sel === 't:' + oyInfo.uten && t.tittel === 'Uten tema', JSON.stringify({ sel: t.sel, tittel: t.tittel }));
+  // øy uten tjenester (Privatperson: Personale har ingen): ingen håndpeker, klikk gjør ingenting
+  await oy.click('.kart-verktoy button:has-text("Fjern valg")');
+  await oy.click('#gjelder-for button[data-for="person"]');
+  await rolig(oy);
+  const tom = await oy.evaluate(() => { const K = window.__datakart.K, k = K.D.th.findIndex((t) => t[0] === 'Personale'); return { k, gyldig: K.valid('t:' + k, K.state.a2), n: K.areaN(k, K.state.a2), oy: !!document.querySelector('path[data-oy="' + k + '"]'), sel: K.state.sel }; });
+  const pTom = (await oyPunkter(oy, true))[tom.k];
+  if (pTom) { await oy.mouse.move(pTom[1][0], pTom[1][1]); await oy.waitForTimeout(80); }
+  const tomHv = pTom ? await oy.evaluate(([x, y]) => ({ cursor: getComputedStyle(document.elementFromPoint(x, y)).cursor, tip: !document.querySelector('.kart-oy-tip').hidden }), pTom[1]) : null;
+  if (pTom) { await oy.mouse.click(pTom[1][0], pTom[1][1]); await rolig(oy); }
+  t = await tilstand(oy);
+  sjekk('temaøy: øy uten tjenester (Personale for Privatperson) har ingen håndpeker og klikk gjør ingenting', !tom.gyldig && !tom.oy && !tom.sel && !!pTom && tomHv && tomHv.cursor !== 'pointer' && !tomHv.tip && t.sel === '',
+    JSON.stringify({ tom, tomHv, sel: t.sel }));
+  await oy.click('#gjelder-for button[data-for="alle"]');
+  await oy.close();
+  // smal skjerm og berøring: et trykk på en øy fungerer likt
+  const oyM = await nettleser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const mob = await oyM.newPage();
+  mob.on('pageerror', (e) => konsoll.push('pageerror (øy mobil): ' + e.message));
+  mob.on('console', (m) => { if (m.type() === 'error') konsoll.push('øy mobil: ' + m.text()); });
+  await mob.goto(BASIS + '/#/datakart');
+  await mob.waitForFunction(() => window.__datakart && document.querySelector('.kart-flate'));
+  await rolig(mob);
+  await mob.evaluate(() => { const lp = document.querySelector('.kart-lp .kart-ikonknapp'); if (lp) lp.click(); });
+  await rolig(mob);
+  await mob.evaluate(() => { const f = document.querySelector('.kart-flate'); window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 10); });
+  await rolig(mob);
+  const mop = await oyPunkter(mob), mbest = Object.entries(mop).sort((a, b) => b[1][0] - a[1][0])[0];
+  if (mbest) { await mob.touchscreen.tap(mbest[1][1][0], mbest[1][1][1]); await rolig(mob); }
+  t = await tilstand(mob);
+  sjekk('temaøy: smal skjerm (390 px), et trykk på en øy velger temaet og viser tjenestene', !!mbest && t.sel === 't:' + mbest[0] && /valgt=omrade:/.test(t.hash) && !!t.tittel
+    && await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth), JSON.stringify({ k: mbest && mbest[0], sel: t.sel, hash: t.hash }));
+  await bilde(mob, '25-temaoy-smal');
+  await oyM.close();
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));
 
   await nettleser.close();

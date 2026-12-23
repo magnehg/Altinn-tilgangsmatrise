@@ -89,8 +89,7 @@ const avsnitt = (tekst, klasse = '') => h('p', { class: klasse }, tekst);
 const punkter = (liste, klasse = 'r-punkter') => h('ul', { class: klasse }, liste.map((p) => h('li', {}, p)));
 const overlinje = (tekst, klasse = '') => h('div', { class: 'r-overlinje ' + klasse }, tekst);
 function chip(type, tekst, ekstra = {}) {
-  return h('span', { class: `r-chip r-${type}${ekstra.skjult ? ' r-skjult' : ''}`, title: ekstra.title || null }, tekst,
-    ekstra.skjult ? h('span', { class: 'r-chip-note' }, ` (${T.skjultA2})`) : null,
+  return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null }, tekst,
     ekstra.finnesIkke ? h('span', { class: 'r-chip-note' }, ` (${T.finnesIkke})`) : null);
 }
 function felt({ id, etikett, verdi = '', hjelp = '', plass = '', type = 'text', flerlinje = false, maks = 80, oninput = null, autocomplete = 'off' }) {
@@ -110,6 +109,10 @@ const gyldig = () => C.gyldig();
 
 /* ---------- API ---------- */
 function versjonParam() { return C.tilstand.versjon !== '3' ? { versjon: C.tilstand.versjon } : {}; }
+/* Altinn 2 vises bare når det er slått på. Serveren sender ikke lagrede Altinn 2-valg når det er av, og beholder dem
+ * ved lagring. Et ulagret utkast kan likevel ha Altinn 2-valg fra før Altinn 2 ble slått av: de vises ikke og sendes ikke. */
+const a2Av = () => C.tilstand.versjon === '3';
+const erA2 = (info) => a2Av() && !!(info && (info.altinn2 || info.skjult));
 /** Offentlige data (pakker, tjenester, roller) med valgt Altinn-versjon, men uten «Gjelder for». */
 const data = (sti, ekstra = {}) => C.api(sti, { filtre: false, ekstra: { ...versjonParam(), ...ekstra } });
 async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = false } = {}) {
@@ -270,6 +273,7 @@ async function visStart() {
     h('div', { class: 'r-forside-hoved' },
       overlinje(T.forsideOverlinje),
       h('h1', { class: 'h1', tabindex: '-1' }, T.forsideTittel),
+      avsnitt(T.slagord, 'slagord'),
       avsnitt(T.forsideIngress, 'ingress r-ingress'),
       avsnitt(T.forsideSkreddersydd, 'ingress r-ingress'),
       h('div', { class: 'r-knapperad' },
@@ -556,8 +560,9 @@ function visRolle(ws, rid) {
   const lagre = async () => {
     visFeil(feil, null);
     if (!u.navn.trim()) { visFeil(feil, T.navnPaakrevd); midt().querySelector('#r-rolle-navn').focus(); return; }
-    const kropp = { navn: u.navn.trim(), ansvarlig: u.ansvarlig.trim(), behov: u.behov.trim(), pakker: u.pakker, altinnRoller: u.altinnRoller, skreddersydde: u.skreddersydde,
-      enkelttilganger: u.enkelttilganger };
+    const kropp = { navn: u.navn.trim(), ansvarlig: u.ansvarlig.trim(), behov: u.behov.trim(), pakker: u.pakker,
+      altinnRoller: u.altinnRoller.filter((id) => !erA2(u.info.roller[id])), skreddersydde: u.skreddersydde,
+      enkelttilganger: u.enkelttilganger.filter((e) => !erA2(u.info.tjenester[e.tjeneste])) };
     const btn = midt().querySelector('#r-lagre-rolle');
     btn.disabled = true;
     try {
@@ -647,17 +652,17 @@ function visRolle(ws, rid) {
   const rolleSeksjon = h('section', { class: 'r-kort r-seksjon', id: 'r-sek-roller', 'aria-labelledby': 'r-sek-roller-t' });
   let rolleNr = 0;
   const tegnRoller = () => {
-    const valgt = h('ul', { class: 'r-valgte' }, u.altinnRoller.map((id) => {
+    const synlige = u.altinnRoller.filter((id) => !erA2(u.info.roller[id]));
+    const valgt = h('ul', { class: 'r-valgte' }, synlige.map((id) => {
       const r = u.info.roller[id] || { navn: id };
-      return h('li', { class: 'r-chip r-arolle r-valgt-chip' + (r.skjult ? ' r-skjult' : '') }, h('span', {}, r.navn + (r.kilde ? ` · ${r.kilde}` : '')),
-        r.skjult ? h('span', { class: 'r-chip-note' }, ` (${T.skjultA2})`) : null,
+      return h('li', { class: 'r-chip r-arolle r-valgt-chip' }, h('span', {}, r.navn + (r.kilde ? ` · ${r.kilde}` : '')),
         h('button', { type: 'button', class: 'r-chip-x', 'aria-label': T.fjernFraRollen(r.navn), html: ikon.kryss, onclick: () => { u.altinnRoller = u.altinnRoller.filter((x) => x !== id); endre(); tegnRoller(); } }));
     }));
-    const deler = [h('div', { class: 'r-seksjon-hode' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-sek-roller-t' }, T.seksjonRoller(u.altinnRoller.length)),
+    const deler = [h('div', { class: 'r-seksjon-hode' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-sek-roller-t' }, T.seksjonRoller(synlige.length)),
       u.rolleSok === null ? knapp(T.leggTilRolle, { ikon: 'pluss', klasse: 'sekundar liten', id: 'r-legg-til-rolle', onclick: () => {
         u.rolleSok = ''; tegnRoller(); rolleSeksjon.querySelector('#r-rollesok-felt').focus();
       } }) : null), valgt];
-    if (!u.altinnRoller.length) deler.push(avsnitt(T.ingenRollerValgt + (C.tilstand.versjon === '3' ? T.ingenRollerA2Av : ''), 'r-liten r-dempet'));
+    if (!synlige.length) deler.push(avsnitt(T.ingenRollerValgt + (C.tilstand.versjon === '3' ? T.ingenRollerA2Av : ''), 'r-liten r-dempet'));
     if (u.rolleSok !== null) {
       const sok = h('input', { id: 'r-rollesok-felt', class: 'felt r-felt r-sokfelt', type: 'search', placeholder: T.sokRollePlass, autocomplete: 'off' });
       sok.value = u.rolleSok;
@@ -671,7 +676,7 @@ function visRolle(ws, rid) {
         if (nr !== rolleNr) return;
         treffEl.replaceChildren(...treff.map((t) => h('li', { class: 'r-treff' }, h('span', {}, h('strong', {}, t.navn), ` · ${t.undertekst}`),
           u.altinnRoller.includes(t.id) ? h('span', { class: 'r-valgt-tekst' }, T.valgt) : knapp(T.leggTil, { ikon: 'pluss', klasse: 'sekundar liten', aria: `${T.leggTil} ${t.navn}`, onclick: () => {
-            u.altinnRoller.push(t.id); u.info.roller[t.id] = { navn: t.navn, kilde: t.undertekst }; endre(); tegnRoller();
+            u.altinnRoller.push(t.id); u.info.roller[t.id] = { navn: t.navn, kilde: t.undertekst, altinn2: t.undertekst === 'Altinn 2' }; endre(); tegnRoller();
             rolleSeksjon.querySelector('#r-rollesok-felt').focus();
           } }))));
         if (!treff.length) treffEl.append(h('li', { class: 'r-tom' }, T.ingenSokTreff));
@@ -736,7 +741,7 @@ function visRolle(ws, rid) {
       const mulige = t.enkeltHandlinger || [];
       return h('li', { class: 'r-tjrad', 'data-tjeneste': e.tjeneste },
         h('div', { class: 'r-tjrad-tekst' }, h('span', { class: 'r-tjnavn' }, t.tittel), h('span', { class: 'r-mini' }, [t.eier, e.tjeneste].filter(Boolean).join(' · ')),
-          t.skjult ? h('span', { class: 'r-chip-note' }, T.skjultA2) : null, t.finnesIkke ? h('span', { class: 'r-chip-note' }, T.finnesIkke) : null),
+          t.finnesIkke ? h('span', { class: 'r-chip-note' }, T.finnesIkke) : null),
         h('div', { class: 'r-hlvalg', role: 'group', 'aria-label': T.handlingerFor(t.tittel) },
           mulige.length ? sorterHl([...new Set([...mulige, ...e.handlinger])]).map((x) => hlKnapp(x, e.handlinger.includes(x), `r-e-${e.tjeneste}-${x}`, () => {
             e.handlinger = e.handlinger.includes(x) ? e.handlinger.filter((y) => y !== x) : sorterHl([...e.handlinger, x]);
@@ -761,7 +766,7 @@ function visRolle(ws, rid) {
             let d;
             try { d = S.tjData.get(t.id) || await data('tjeneste/' + enc(t.id)); S.tjData.set(t.id, d); } catch (f) { C.meld(f.message); return; }
             const mulige = d.enkeltHandlinger || [];
-            u.info.tjenester[t.id] = { tittel: d.tjeneste.tittel, eier: d.tjeneste.eier, eierId: d.tjeneste.eierId, enkeltvis: d.tjeneste.enkeltvis, enkeltHandlinger: mulige };
+            u.info.tjenester[t.id] = { tittel: d.tjeneste.tittel, eier: d.tjeneste.eier, eierId: d.tjeneste.eierId, enkeltvis: d.tjeneste.enkeltvis, enkeltHandlinger: mulige, altinn2: !!d.tjeneste.altinn2 };
             u.enkelttilganger.push({ tjeneste: t.id, handlinger: [...mulige] });
             endre(); tegnEnkelt('r-enkeltsok');
           } })));
@@ -782,9 +787,10 @@ function visRolle(ws, rid) {
       tegnTreff();
     };
     sok.addEventListener('input', kjor);
-    enkSeksjon.replaceChildren(h('h2', { class: 'r-seksjon-tittel', id: 'r-sek-enkelt-t' }, T.seksjonEnkelt(u.enkelttilganger.length)),
+    const synligeEnk = u.enkelttilganger.filter((x) => !erA2(u.info.tjenester[x.tjeneste]));
+    enkSeksjon.replaceChildren(h('h2', { class: 'r-seksjon-tittel', id: 'r-sek-enkelt-t' }, T.seksjonEnkelt(synligeEnk.length)),
       avsnitt(T.enkeltHjelp, 'r-liten r-dempet'),
-      u.enkelttilganger.length ? h('ul', { class: 'r-tjliste', id: 'r-enkeltliste' }, u.enkelttilganger.map(rad)) : avsnitt(T.ingenEnkelt, 'r-liten r-dempet'),
+      synligeEnk.length ? h('ul', { class: 'r-tjliste', id: 'r-enkeltliste' }, synligeEnk.map(rad)) : avsnitt(T.ingenEnkelt, 'r-liten r-dempet'),
       h('div', { class: 'r-sokboks' }, h('label', { for: 'r-enkeltsok', class: 'r-etikett' }, T.sokEnkelt), sok, treffEl));
     tegnTreff();
     if (fokus) { const f = document.getElementById(fokus); if (f) f.focus(); }
@@ -831,6 +837,7 @@ async function visPakke(ws, pid, rid) {
     if (!S.pakke.omrade && rolle && rolle.pakker.length && pakkeInfo[rolle.pakker[0]]) S.pakke.omrade = pakkeInfo[rolle.pakker[0]].omrade;
   }
   const u = S.pakke;
+  const skjultA2 = (x) => erA2(u.tjInfo[x.tjeneste]) || (x.kilde.startsWith('rolle:') && erA2(u.rolleInfo[x.kilde.slice(6)]));
   const tittel = lagret ? lagret.navn : T.nyPakkeTittel;
   C.tittel(tittel);
   const endre = () => { u.endret = true; };
@@ -844,7 +851,7 @@ async function visPakke(ws, pid, rid) {
   const lagre = async () => {
     visFeil(feil, null);
     if (!u.navn.trim()) { visFeil(feil, T.pakkeTrengerNavn); midt().querySelector('#r-pakke-navn').focus(); return; }
-    const tilganger = [...u.tilganger.values()].filter((x) => x.handlinger.size || x.tomOk).map((x) => ({ tjeneste: x.tjeneste, kilde: x.kilde, handlinger: sorterHl([...x.handlinger]) }));
+    const tilganger = [...u.tilganger.values()].filter((x) => (x.handlinger.size || x.tomOk) && !skjultA2(x)).map((x) => ({ tjeneste: x.tjeneste, kilde: x.kilde, handlinger: sorterHl([...x.handlinger]) }));
     if (!tilganger.length) { visFeil(feil, T.pakkeTrengerTilgang); return; }
     const btn = midt().querySelector('#r-lagre-pakke');
     btn.disabled = true;
@@ -1019,12 +1026,12 @@ async function visPakke(ws, pid, rid) {
         const d2 = await Promise.all(apne.map(async (id) => { if (!S.tjData.has(id)) S.tjData.set(id, data('tjeneste/' + enc(id)).catch(() => null)); return S.tjData.get(id); }));
         grupper.replaceChildren(...d2.filter(Boolean).map((d) => {
           const t = d.tjeneste;
-          const info = { id: t.id, tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: t.enkeltvis };
+          const info = { id: t.id, tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: t.enkeltvis, altinn2: !!t.altinn2 };
           const rader = [];
           if (t.enkeltvis) rader.push(tjRad(t.id, info, 'enkelttilgang', d.enkeltHandlinger || [], T.enkelttilgangNavn));
           if (!enk) {
             for (const p of d.gisAv.pakker) rader.push(tjRad(t.id, info, 'pakke:' + p.id, p.handlinger, `${T.kildeType.pakke} ${p.navn}`));
-            for (const r of d.gisAv.roller) { u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde }; rader.push(tjRad(t.id, info, 'rolle:' + r.id, r.handlinger, `${T.kildeType.rolle} ${r.navn}`)); }
+            for (const r of d.gisAv.roller) { u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde, altinn2: !!r.altinn2 }; rader.push(tjRad(t.id, info, 'rolle:' + r.id, r.handlinger, `${T.kildeType.rolle} ${r.navn}`)); }
           }
           return h('div', { class: 'r-gruppe' },
             h('div', { class: 'r-gruppe-hode' }, h('strong', {}, t.tittel), h('span', { class: 'r-liten' }, t.eier || ''), t.enkeltvis ? h('span', { class: 'merkelapp enkeltvis' }, T.enkeltvisMerke) : null,
@@ -1041,7 +1048,7 @@ async function visPakke(ws, pid, rid) {
     if (fokus) { const f = document.getElementById(fokus); if (f) f.focus(); }
   };
   const tegnIPakken = () => {
-    const liste = [...u.tilganger.values()].filter((x) => x.handlinger.size || x.tomOk);
+    const liste = [...u.tilganger.values()].filter((x) => (x.handlinger.size || x.tomOk) && !skjultA2(x));
     const tj = new Map();
     const eiere = new Set();
     for (const x of liste) {
@@ -1128,7 +1135,7 @@ code{font-family:'Source Code Pro',Consolas,monospace;font-size:8.5pt;color:#4a6
 <dl>${r.behov ? `<dt>${e(T.dokFelt.behov)}</dt><dd>${e(r.behov)}</dd>` : ''}${r.ansvarlig ? `<dt>${e(T.dokFelt.ansvarlig)}</dt><dd>${e(r.ansvarlig)}</dd>` : ''}<dt>${e(T.dokFelt.kilder)}</dt><dd>${sam.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join(', ') || '–'}</dd></dl>
 <p>${fmt(a.tjenester)} ${e(T.tall.tjenester)} · ${fmt(a.tilganger)} ${e(T.tall.tilganger)} · ${fmt(a.tjenesteeiere)} ${e(T.tall.tjenesteeiere)} · ${fmt(a.kilder)} ${e(T.tall.kilder)} · ${fmt(a.overlapp)} ${e(T.tall.overlapp)}</p>
 <table><thead><tr><th>${e(T.kol.tjeneste)}</th><th>Tjenesteeier</th><th>${e(T.kol.handlinger)}</th><th>${e(T.kol.kilde)}</th><th>${e(T.kol.overlapp)}</th></tr></thead><tbody>${rader}</tbody></table>
-<p class="liten">${e(T.dokGenerert(dato(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()), ws.arbeidsomrade.navn))} ${e(T.dokKilde)}</p></body></html>`;
+<p class="liten">${e(T.dokGenerert(dato(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()), ws.arbeidsomrade.navn))} ${e(T.dokKilde)}</p><p class="liten">${e(T.bunntekst)}</p></body></html>`;
 }
 async function eksporter(format, ws, rid, deling) {
   const aid = ws.arbeidsomrade.id;

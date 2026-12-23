@@ -1,4 +1,4 @@
-# Eksempel på virtuell vert for Datanavigatoren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM).
+# Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM).
 # Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
 #   a2enmod rewrite headers ssl && a2ensite datanavigator && systemctl reload apache2
 #

@@ -13,7 +13,9 @@ const liste = (navn) => (navn.length <= 1 ? navn.join('') : `${navn.slice(0, -1)
 
 export const T = {
   /* ---------- felles ---------- */
-  app: 'Datanavigator',
+  app: 'Navigatøren',
+  slagord: 'Skaff oversikt over tilgangene!',
+  bunntekst: 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.',
   egneRoller: 'Egne roller',
   obs: 'obs: Ikke en funksjon i Altinn',
   skreddersyddMerke: 'Skreddersydd pakke – finnes ikke i Altinn i dag',
@@ -35,7 +37,6 @@ export const T = {
   tjenesteeiere: (n) => fl(n, 'tjenesteeier', 'tjenesteeiere'),
   roller: (n) => fl(n, 'rolle', 'roller'),
   sistEndret: (dato) => `Sist endret ${dato}`,
-  skjultA2: 'skjult: Altinn 2 er av',
   finnesIkke: 'finnes ikke lenger i Altinn-dataene',
   altinn2: 'Altinn 2',
   enkeltvisMerke: 'Enkeltvis',
@@ -127,7 +128,7 @@ export const T = {
   brukAnnenEpost: 'Bruk en annen e-post',
   ikkeFaattTittel: 'Ikke fått e-posten?',
   ikkeFaattPunkter: [
-    'Sjekk søppelpost og karantene. Avsender er Datanavigator.',
+    'Sjekk søppelpost og karantene. Avsender er Navigatøren.',
     'Sjekk at adressen er skrevet riktig.',
     'Du kan be om en ny lenke etter 60 sekunder, høyst fem ganger i timen.',
   ],
@@ -348,7 +349,7 @@ export const T = {
   eksportLastet: (f) => `Lastet ned ${f}.`,
   utskriftTips: 'Velg «Lagre som PDF» i utskriftsdialogen.',
   dokTittel: (r) => `Samlet tilgang – ${r}`,
-  dokGenerert: (dato, ws) => `Generert ${dato} fra arbeidsområdet «${ws}» i Datanavigator.`,
+  dokGenerert: (dato, ws) => `Generert ${dato} fra arbeidsområdet «${ws}» i Navigatøren.`,
   dokKilde: 'Kilde: Altinns åpne API-er. Rollen gir ingen tilganger i Altinn.',
   dokFelt: { behov: 'Tjenestelig behov', ansvarlig: 'Ansvarlig', kilder: 'Kilder' },
 
@@ -417,7 +418,7 @@ export const T = {
   navnLagret: 'Navnet er lagret.',
   visning: 'Visning',
   visA2: 'Vis Altinn 2-roller og -tjenester i velgerne',
-  visA2Hjelp: 'Av som standard. Altinn 2 fases ut. Valget gjelder hele Datanavigator i denne nettleseren (samme som under Innstillinger i toppfeltet).',
+  visA2Hjelp: 'Av som standard. Altinn 2 fases ut. Valget gjelder hele Navigatøren i denne nettleseren (samme som under Innstillinger i toppfeltet).',
   minEpost: 'Min e-postadresse',
   minEpostTekst: (m, eier) => `Du er logget inn som ${m}${eier ? ' og er eier av arbeidsområdet' : ' og er redaktør'}.`,
   overforEierskap: 'Overfør eierskap',

@@ -1,6 +1,6 @@
 <?php
 /**
- * Datanavigator – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
+ * Navigatøren – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
  * PHP 8.1+, ingen rammeverk, ingen database.
  *
  * Ruter (PATH_INFO eller ?r=):
@@ -1203,7 +1203,7 @@ function kjor(): void
     } catch (ApiFeil $e) {
         send_json($e->getCode(), ['feil' => $e->getMessage(), 'status' => $e->getCode()], $hode);
     } catch (Throwable $e) {
-        error_log('Datanavigator-API: ' . $e);
+        error_log('Navigatøren-API: ' . $e);
         send_json(500, ['feil' => 'Intern feil.', 'status' => 500], $hode);
     }
 }

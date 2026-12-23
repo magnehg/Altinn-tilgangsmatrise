@@ -1,10 +1,10 @@
-/* Datakart – det fortløpende nettverkskartet i Datanavigatoren (#/datakart).
+/* Datakart – det fortløpende nettverkskartet i Navigatøren (#/datakart).
  * Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
  *
  * Dataene kommer fra GET /api/kart (data/kart.json, eller kart-altinn2.json når Altinn 2 er slått på i
  * Innstillinger). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.py.
  * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
- * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er navigatorens CSS-variabler,
+ * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er Navigatørens CSS-variabler,
  * så kartet følger fargetemaet.
  *
  * Nøkler i tilstanden (state): sel = valgt ('p:3' pakke, 's:12' tjeneste, 'e:' leverandør, 'r:' rolle,
@@ -88,7 +88,7 @@ export class Kart {
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
-  // «Gjelder for» fra navigatorens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  // «Gjelder for» fra Navigatørens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
   settFiltre(f, stille) {
     const D = this.D;
     this.filtre = Object.assign({ for: 'alle' }, this.filtre || {}, f || {});
@@ -991,10 +991,10 @@ function oppdater(g, n) {
   morfBarn(g, n);
 }
 
-/* ---------- Datakart: kobler Kart-klassen til navigatoren ---------- */
+/* ---------- Datakart: kobler Kart-klassen til Navigatøren ---------- */
 export class Datakart {
   /**
-   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i navigatorens søkepanel).
+   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i Navigatørens søkepanel).
    * opt: { a2-fil følger dataene; for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
    */
   constructor(rot, data, opt) {
@@ -1038,7 +1038,7 @@ export class Datakart {
     const f = this.opt.sokFelt; if (f) { f.value = q; f.focus(); }
     this.sok(q);
   }
-  /** Taster i navigatorens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
+  /** Taster i Navigatørens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
   sokTast(e) {
     const q = String(this.K.state.q || '').trim();
     if (e.key === 'ArrowDown') { const b = this.sokBoks && this.sokBoks.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
@@ -1127,7 +1127,7 @@ export class Datakart {
   }
   handler(a) { a = String(a || ''); return a[0] === 'd' ? this.HD[Number(a.slice(1))] : this.H[Number(a)]; }
 
-  // ---------- søketreff (i navigatorens søkepanel) ----------
+  // ---------- søketreff (i Navigatørens søkepanel) ----------
   treffHtml(v) {
     if (!v.hasResults && !v.noResults) return '';
     if (v.noResults) return '<p class="kart-treff-tom">Ingen treff i kartet.</p>';

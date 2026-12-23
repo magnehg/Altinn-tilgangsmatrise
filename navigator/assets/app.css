@@ -1,4 +1,4 @@
-/* Datanavigator – oppsett og komponenter. Mål og rytme følger designreferansen «Fjord».
+/* Navigatøren – oppsett og komponenter. Mål og rytme følger designreferansen «Fjord».
  * Alle farger kommer fra variablene i temaer.css. */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -38,9 +38,13 @@ svg { flex: none; }
 .merke { display: flex; align-items: center; gap: 14px; flex: none; color: var(--ink); text-decoration: none; }
 .merke:hover { color: var(--ink); }
 .merke > span { display: block; }
+.merke-logo { flex: none; }
 .merke-ramme { stroke: var(--l5); }
-.merke-fjell { stroke: var(--accent); }
-.merke-sjo { stroke: var(--ok); }
+.merke-skive { stroke: var(--ok); }
+.merke-strek { stroke: var(--muted); }
+.merke-nord { stroke: var(--accent); fill: var(--accent); }
+.merke-sor { stroke: var(--accent); }
+.merke-nav { stroke: none; fill: var(--ink); }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 
@@ -163,6 +167,7 @@ svg { flex: none; }
 
 /* midten */
 .h1 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 46px; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: break-word; hyphens: auto; outline: none; }
+.slagord { margin: 8px 0 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 20px; line-height: 1.3; color: var(--accentInk); }
 .ingress { margin: 14px 0 0; max-width: 62ch; font-size: 17px; color: var(--text2); }
 .fakta { margin: 22px 0 0; display: flex; flex-wrap: wrap; border-top: 1px solid var(--l3); border-bottom: 1px solid var(--l3); }
 .fakta > div { flex: 1 1 120px; padding: 12px 20px 12px 0; display: flex; flex-direction: column-reverse; }
@@ -580,7 +585,11 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .om-tilbake { margin-top: 48px; }
 .om-tilbake a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .om-tilbake svg { stroke: currentColor; }
-.bunn { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bunn { display: flex; flex-direction: column; gap: 6px; }
+.bunn p { margin: 0; }
+.bunn-data { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bunn-data:empty { display: none; }
+.bunn-privat { max-width: 130ch; }
 @media (max-width: 900px) {
   .om-toc { position: static; flex-basis: 100%; }
   .om-modus .omrader { display: none; }

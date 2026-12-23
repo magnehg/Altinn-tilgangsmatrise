@@ -1,4 +1,4 @@
-# Datanavigator – Apache-oppsett (krever mod_rewrite; mod_headers er valgfritt).
+# Navigatøren – Apache-oppsett (krever mod_rewrite; mod_headers er valgfritt).
 # Virker både i webroten og i en undermappe.
 DirectoryIndex index.html
 Options -Indexes

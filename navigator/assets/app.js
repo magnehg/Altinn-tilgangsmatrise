@@ -1,4 +1,4 @@
-/* Datanavigator – grensesnitt. Vanilla ES-modul uten byggesteg.
+/* Navigatøren – grensesnitt. Vanilla ES-modul uten byggesteg.
  * Henter alt fra API-et i api/ (relativt, så siden virker i en undermappe) og tegner tre kolonner:
  * fullmaktsområder/pakker, valgt pakke (eller rolle/eier/tjeneste/søk) og valgt tjeneste.
  * #/om er en egen dokumentasjonsside som bygges fra /api/meta.
@@ -570,6 +570,7 @@ async function visStart() {
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Hvem får gjøre hva</h1>
+<p class="slagord">Skaff oversikt over tilgangene!</p>
 <p class="ingress">Tilgang til digitale tjenester gis gjennom tilgangspakker. Pakkene er samlet i fullmaktsområder, og roller fra blant annet Enhetsregisteret gir pakker automatisk. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
 ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
@@ -1096,7 +1097,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
 <p class="panel-tittel panel-tittel-liten">Hva er en enkelttilgang?</p>
 <p>En tilgangspakke gir tilgang til mange tjenester på én gang. En enkelttilgang (enkeltrettighet) gir tilgang til én tjeneste, og kan velges enkeltvis når du gir noen fullmakt i Altinn.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, står i feltet <code class="mono">delegable</code> i tjenesteregisteret. Tjenesten kan likevel være med i tilgangspakker og gis av roller.</p>
-<p>Altinn bestemmer hva hver enkelt får se og kan delegere. Navigatoren viser alle tjenestene, også dem du selv kanskje ikke har tilgang til.</p>
+<p>Altinn bestemmer hva hver enkelt får se og kan delegere. Navigatøren viser alle tjenestene, også dem du selv kanskje ikke har tilgang til.</p>
 <p class="til-kart"><a class="kart-lenke" href="#/datakart?vis=stpei">${ikon.kart}<span>Marker enkelttilganger i datakart</span></a></p>
 <p><a href="#/om/enkelttilganger">Mer om enkelttilganger og dataene</a></p></div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Enkelttilganger' }]);
@@ -1201,7 +1202,7 @@ const KILDETITLER = [
   [/policy\/rules/, 'Policy-regler per tjeneste'],
 ];
 const OM_DELER = [
-  ['hva', 'Hva navigatoren er'], ['enkelttilganger', 'Enkelttilganger'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['datakart', 'Datakart'], ['mangler', 'Kjente mangler'],
+  ['hva', 'Hva Navigatøren er'], ['enkelttilganger', 'Enkelttilganger'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['datakart', 'Datakart'], ['mangler', 'Kjente mangler'],
   ['egne-roller', 'Egne roller'], ['personvern', 'Personvern'], ['oppdatering', 'Oppdatering'], ['teknisk', 'Teknisk'], ['lisenser', 'Lisenser'],
 ];
 async function visOm(rute) {
@@ -1273,16 +1274,18 @@ async function visOm(rute) {
 <article class="om-tekst">
 <p class="etikett"><span>Dokumentasjon</span></p>
 <h1 class="h1" tabindex="-1">Om tjenesten og dataene</h1>
-<p class="ingress">Datanavigatoren viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p>
+<p class="slagord">Skaff oversikt over tilgangene!</p>
+<p class="ingress">Navigatøren viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p>
 <p class="om-dato">Data hentet ${esc(norskDato(m.hentet))} · generert ${esc(norskDato(m.generert, true))}</p>
 <dl class="om-tall">${tall.map(([v, l]) => `<div><dt>${l}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl>
-${seksjon('hva', 1, 'Hva navigatoren er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. Navigatoren følger denne kjeden:</p>
+${seksjon('hva', 1, 'Hva Navigatøren er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. Navigatøren følger denne kjeden:</p>
 <ol class="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span>${k}</span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene og rollene som gir tilgang til den («Gis også av»).</p>
+<p>Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
 ${visA2() ? `<h3 class="om-under">Altinn 2</h3><p>Du har slått på Altinn 2 under Innstillinger. Altinn 2 utfases: migrerte Altinn 2-tjenester og Altinn 2-roller er merket «Altinn 2», og tallene over tar dem med (${fmt(a.altinn2Tjenester)} tjenester og ${fmt(a.altinn2Roller)} roller). Slå det av med valget «Vis Altinn 2» i Innstillinger eller knappen «${esc(A2_CHIP[tilstand.versjon])}» i filterlinjen.</p>` : ''}`)}
 ${seksjon('enkelttilganger', 2, 'Enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker og gis av roller.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). ${fmt(a.enkelttilganger)} av ${fmt(a.tjenester)} tjenester kan delegeres enkeltvis, og ${fmt(a.tjenester - a.enkelttilganger)} kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke, og i Datakart kan du slå på «Enkelttilganger» i Vis for å markere dem.</p>
-<p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> Navigatoren viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av dine egne roller og tilganger og av reglene til tjenesteeieren.</p>`)}
+<p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> Navigatøren viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av dine egne roller og tilganger og av reglene til tjenesteeieren.</p>`)}
 ${seksjon('kilder', 3, 'Kilder', `<p>Alt hentes fra Altinns åpne API-er under <code class="mono">https://platform.altinn.no</code>. Dataene ble hentet ${esc(norskDato(m.hentet))}.</p>
 <div class="om-kilder">${kilder.map((k) => `<div><div class="om-kilde-tittel">${esc(tittelFor(k.url))}</div><code class="mono om-url">${esc(k.url)}</code>${k.beskrivelse ? `<div class="om-kilde-tekst">${esc(k.beskrivelse)}</div>` : ''}</div>`).join('')}</div>`)}
 ${seksjon('behandling', 4, 'Behandling', `<p>Skriptet <code class="mono kodeord">verktoy/bygg-data.py</code> slår sammen kildene til flate JSON-filer i <code class="mono kodeord">data/</code>.</p>
@@ -1319,7 +1322,7 @@ ${seksjon('teknisk', 10, 'Teknisk', `<p>Løsningen kjører på LAP (Linux, Apach
 <ul class="om-ruter">${ruter.map(([p, x]) => `<li><code class="mono">${esc(p)}</code><span>${esc(x)}</span></li>`).join('')}</ul>
 <p>Alle ruter tar parametrene ${visA2() ? '<code class="mono kodeord">versjon=3|2|begge</code> (Altinn 2 tas bare med når det bes om), ' : ''}<code class="mono kodeord">for=person|virksomhet</code> (person er privatperson). Lister med tjenester tar også <code class="mono kodeord">enkeltvis=1</code> for bare tjenester som kan delegeres enkeltvis. Hver tjeneste har feltet <code class="mono kodeord">enkeltvis</code>.</p>`)}
 ${seksjon('lisenser', 11, 'Lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
-<p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til navigatoren</a></p>
+<p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til Navigatøren</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten og dataene' }]);
@@ -1356,7 +1359,7 @@ async function vis({ filterEndring = false } = {}) {
     if (rute.type === 'pakke' && tilstand.pakkeOmrade[rute.id] && !sammePakke) tilstand.apne.add(tilstand.pakkeOmrade[rute.id]);
     tegnNokkeltall();
     tegnOmrader(rute.type === 'pakke' ? rute.id : null);
-    $('#bunn').innerHTML = `<span>Datanavigator · Data fra Altinns åpne API-er (platform.altinn.no), hentet ${esc(norskDato(tilstand.meta.hentet))}.</span> <a href="#/om">Om tjenesten og dataene</a>`;
+    $('#bunn-data').innerHTML = `<span>Data fra Altinns åpne API-er (platform.altinn.no), hentet ${esc(norskDato(tilstand.meta.hentet))}.</span> <a href="#/om">Om tjenesten og dataene</a>`;
   } catch (f) {
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
@@ -1392,7 +1395,7 @@ async function vis({ filterEndring = false } = {}) {
   }
   if (nr !== tilstand.teller) return;
   midt.removeAttribute('aria-busy');
-  document.title = (($('#innhold .h1, #innhold .feil h1') || {}).textContent || 'Oversikt').trim() + ' – Datanavigator';
+  document.title = (($('#innhold .h1, #innhold .feil h1') || {}).textContent || 'Oversikt').trim() + ' – Navigatøren';
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).
   const smal = matchMedia('(max-width: 900px)').matches;
   if (rute.type === 'om' && rute.del) {

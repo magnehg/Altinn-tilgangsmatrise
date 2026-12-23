@@ -1,11 +1,11 @@
 <?php
 /**
- * Tester Datanavigator-API-et over HTTP.
+ * Tester Navigatøren-API-et over HTTP.
  * Start først utviklingsserveren fra repoet:
  *   php -S 127.0.0.1:8765 -t navigator navigator/router.php
  * og kjør så:
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
- * Dekker også /api/kart (Datakart): form, standard uten Altinn 2-spor, versjon=begge med, ETag/304 og 400.
+ * Dekker også navn («Navigatøren»), kompasslogo, favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, standard uten Altinn 2-spor, versjon=begge med, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -658,6 +658,36 @@ sjekk('?r= virker også', hent('GET', '/api/index.php?r=pakke/a-ordning')['json'
 sjekk('verktoy/ er stengt', hent('GET', '/verktoy/bygg-data.py')['status'] === 403);
 sjekk('data/ er stengt', hent('GET', '/data/meta.json')['status'] === 403);
 sjekk('data/ er stengt også med //', hent('GET', '//data/meta.json')['status'] === 403);
+
+echo "navn, logo, slagord og bunntekst (index.html, favicon, tekstfiler)\n";
+$BUNN = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$r = hent('GET', '/');
+$html = $r['kropp'];
+sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
+sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaff oversikt over tilgangene! Navigatøren #u', $html));
+sjekk('index.html: kompasslogo (aria-hidden) og navnet ved siden av, ikke fjell-logoen', str_contains($html, 'class="merke-skive"') && str_contains($html, 'class="merke-nord"')
+    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>') && !str_contains($html, 'merke-fjell'));
+sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
+sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', str_contains($html, ">$BUNN</p>"));
+sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
+$f = hent('GET', '/assets/favicon.svg');
+sjekk('favicon.svg: 200, SVG med kompass', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg') && str_contains($f['kropp'], '<circle'));
+$NAVDIR = dirname(__DIR__);
+$synlig = '';
+foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-tekster.js', 'api/roller.php'] as $fil) {
+    $t = (string) file_get_contents("$NAVDIR/$fil");
+    // tekniske navn (formatnavn, miljøvariabel, konstanter, midlertidige mapper) er unntatt
+    $t = preg_replace('/datanavigator\.egen-rolle\.v1|DATANAVIGATOR_[A-Z_]+|datanavigator-[a-z-]+:?/', '', $t);
+    if (stripos($t, 'datanavigator') !== false || preg_match('/(?<![\w-])navigatoren/u', $t)) {
+        $synlig .= " $fil";
+    }
+}
+sjekk('ingen «Datanavigator» eller «navigatoren» i tekstene (app, kart, roller, e-post)', $synlig === '', $synlig);
+$rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
+sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaff oversikt over tilgangene!'") && str_contains($rt, "bunntekst: '$BUNN'"));
+$gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
+sjekk('gammel oversikt: navn, kompasslogo, slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && str_contains($gammel, 'class="merke-skive"')
+    && str_contains($gammel, 'Skaff oversikt over tilgangene!') && str_contains($gammel, ">$BUNN</p>"));
 
 echo "\n$ok ok, $feil feil\n";
 exit($feil === 0 ? 0 : 1);

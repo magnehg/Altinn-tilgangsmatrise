@@ -1,6 +1,6 @@
 <?php
 /**
- * Konfig for Egne roller i Datanavigatoren.
+ * Konfig for Egne roller i Navigatøren.
  * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig virker Egne roller bare i utvikling
  * (php -S): da ligger lagringen i navigator/lagring og e-post går i logg-modus (lenkene skrives til lagring/epost.logg).
  * I drift svarer API-et 503 hvis fila mangler, hvis e-post er i logg-modus, hvis basisUrl ikke er https:// eller hvis
@@ -11,7 +11,7 @@ return [
     // Skrivbar mappe for JSON-filene. Påkrevd utenfor webroten, eiet av webserverbrukeren, rettighet 0700.
     'lagring' => '/var/lib/datanavigator',
 
-    // Adressen til navigatoren slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
+    // Adressen til Navigatøren slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
     // peker hit; den utledes aldri fra Host-hodet i produksjon).
     'basisUrl' => 'https://navigator.eksempel.no/',
 
@@ -22,7 +22,7 @@ return [
     'epost' => [
         'metode' => 'smtp', // mail (PHPs mail()) | smtp  (logg er bare for utvikling og avvises i drift)
         'fra' => 'ikke-svar@navigator.eksempel.no',
-        'fraNavn' => 'Datanavigator',
+        'fraNavn' => 'Navigatøren',
         'smtp' => [
             'vert' => 'smtp.eksempel.no',
             'port' => 587,

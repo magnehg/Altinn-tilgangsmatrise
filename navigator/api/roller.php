@@ -1,6 +1,6 @@
 <?php
 /**
- * Datanavigator – Egne roller og skreddersydde tilgangspakker (lagring og API).
+ * Navigatøren – Egne roller og skreddersydde tilgangspakker (lagring og API).
  * Lastes av api/index.php og kan ikke kjøres direkte.
  *
  * Rollene er ikke roller i Altinn, men lister for den enkelte bruker, som f.eks. kan brukes ved oppsett av
@@ -83,6 +83,7 @@ const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
 const R_HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 const R_MERKNAD = 'Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
+const R_BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 
 final class RFeil extends ApiFeil
 {
@@ -113,7 +114,7 @@ function rk(): array
         'epost' => [
             'metode' => 'logg', // logg | mail | smtp
             'fra' => 'ikke-svar@localhost',
-            'fraNavn' => 'Datanavigator',
+            'fraNavn' => 'Navigatøren',
             'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 15],
         ],
         'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
@@ -189,7 +190,7 @@ function r_smtp_sjekk(array $s): void
 /** Skriver til serverens feillogg uten e-postadresser (SMTP-svar inneholder ofte mottakeradressen). */
 function r_feillogg(string $melding): void
 {
-    error_log('Datanavigator-roller: ' . preg_replace('/[^\s<>"\'(),;:\[\]]+@[^\s<>"\'(),;:\[\]]+/u', '[e-post]', $melding));
+    error_log('Navigatøren-roller: ' . preg_replace('/[^\s<>"\'(),;:\[\]]+@[^\s<>"\'(),;:\[\]]+/u', '[e-post]', $melding));
 }
 
 /**
@@ -474,37 +475,37 @@ function r_epost_innlogging(string $til, string $lenke, bool $ny): void
 {
     $avsnitt = $ny
         ? "Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av."
-        : "Noen – forhåpentligvis du – ba om å logge inn på Egne roller i Datanavigator med denne e-postadressen.";
+        : "Noen – forhåpentligvis du – ba om å logge inn på Egne roller i Navigatøren med denne e-postadressen.";
     $knapp = $ny ? 'Opprett arbeidsområde' : 'Logg inn på Egne roller';
     $tekst = "Hei!\n\n$avsnitt\n\n$knapp:\n$lenke\n\n"
         . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
         . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
         . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
-        . "Hilsen\nDatanavigator\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n";
-    r_send_epost($til, 'Innloggingslenke til Egne roller i Datanavigator', $tekst);
+        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
+    r_send_epost($til, 'Innloggingslenke til Egne roller i Navigatøren', $tekst);
 }
 
 function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $avMaskert): void
 {
     $wsNavn = r_epost_navn($wsNavn);
-    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Datanavigator – Egne roller. Invitasjonen er sendt av {$avMaskert}.\n\n"
+    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Navigatøren – Egne roller. Invitasjonen er sendt av {$avMaskert}.\n\n"
         . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
         . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
         . "Rollene i arbeidsområdet er ikke roller i Altinn, men lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
         . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
-        . "Hilsen\nDatanavigator\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n";
+        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
     // Emnet har ikke navnet på arbeidsområdet: det er fritekst fra den som inviterer.
-    r_send_epost($til, 'Du er invitert som redaktør i Egne roller i Datanavigator', $tekst);
+    r_send_epost($til, 'Du er invitert som redaktør i Egne roller i Navigatøren', $tekst);
 }
 
 function r_epost_inaktiv(string $til, string $wsNavn): void
 {
     $wsNavn = r_epost_navn($wsNavn);
-    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» i Datanavigator – Egne roller er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» i Navigatøren – Egne roller er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
         . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
-        . "Hilsen\nDatanavigator\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n";
-    r_send_epost($til, 'Et arbeidsområde i Egne roller slettes om 30 dager', $tekst);
+        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
+    r_send_epost($til, 'Et arbeidsområde i Egne roller i Navigatøren slettes om 30 dager', $tekst);
 }
 
 /** Sender uten å la feil i utsendingen endre svaret (feilen logges på serveren). */
@@ -837,20 +838,25 @@ const R_LOGGTYPER = [
     'eier.overfort' => ['Eierskap overført', 'deling'],
 ];
 
-function r_logg(array $ws, string $av, string $type, string $objekt, string $detaljer): void
+/** $detaljerA2: hele teksten når den nevner Altinn 2-valg; $detaljer er da teksten uten dem (vises med Altinn 2 av). */
+function r_logg(array $ws, string $av, string $type, string $objekt, string $detaljer, ?string $detaljerA2 = null): void
 {
     $fil = rsti('logg', $ws['id'] . '.json');
     $l = r_les($fil) ?? [];
     $grense = time() - R_LOGG_BEHOLD;
     $l = array_values(array_filter($l, fn($x) => (int) ($x['tid'] ?? 0) >= $grense));
-    $l[] = ['tid' => time(), 'av' => $av, 'type' => $type, 'objekt' => $objekt, 'detaljer' => $detaljer];
+    $x = ['tid' => time(), 'av' => $av, 'type' => $type, 'objekt' => $objekt, 'detaljer' => $detaljer];
+    if ($detaljerA2 !== null && $detaljerA2 !== $detaljer) {
+        $x['detaljerA2'] = $detaljerA2;
+    }
+    $l[] = $x;
     if (count($l) > R_LOGG_MAKS) {
         $l = array_slice($l, -R_LOGG_MAKS);
     }
     r_skriv($fil, $l);
 }
 
-function r_loggvisning(array $ws): array
+function r_loggvisning(array $ws, string $versjon): array
 {
     $grense = time() - R_LOGG_BEHOLD;
     $ut = [];
@@ -860,7 +866,7 @@ function r_loggvisning(array $ws): array
         }
         [$navn, $kat] = R_LOGGTYPER[$x['type']] ?? [$x['type'], 'annet'];
         $ut[] = ['tid' => r_iso((int) $x['tid']), 'av' => $x['av'], 'type' => $x['type'], 'handling' => $navn, 'kategori' => $kat,
-            'objekt' => $x['objekt'], 'detaljer' => $x['detaljer']];
+            'objekt' => $x['objekt'], 'detaljer' => $versjon !== '3' && isset($x['detaljerA2']) ? $x['detaljerA2'] : $x['detaljer']];
     }
     return $ut;
 }
@@ -880,6 +886,83 @@ function r_er_a2_rolle(array $D, string $rid): bool
 {
     $r = $D['roller'][$rid] ?? null;
     return $r !== null && !rolle_synlig($D, $r, '3');
+}
+
+/*
+ * Altinn 2-regelen for lagrede valg: Altinn 2 vises bare når det eksplisitt er slått på (versjon=begge|2).
+ * Et Altinn 2-valg (Altinn 2-rolle, Altinn 2-tjeneste, eller tilgang fra en Altinn 2-rolle) som ble lagret mens
+ * Altinn 2 var på, beholdes på serveren, men sendes ikke ut i noen form når Altinn 2 er av (versjon=3):
+ * ikke i visningen, ikke i samlet tilgang, eksport eller endringslogg. Ved lagring med Altinn 2 av legges de
+ * skjulte valgene tilbake (r_behold_a2_*), så de ikke forsvinner fordi brukeren ikke kunne se dem.
+ */
+function r_tj_a2(array $D, string $tid): bool
+{
+    return isset($D['tjenester'][$tid]) && !tjeneste_synlig($D, $tid, '3');
+}
+
+function r_tilgang_a2(array $D, array $t): bool
+{
+    [$kt, $kid] = explode(':', (string) $t['kilde'], 2) + [1 => ''];
+    return r_tj_a2($D, (string) $t['tjeneste']) || ($kt === 'rolle' && r_er_a2_rolle($D, $kid));
+}
+
+function r_rolle_uten_a2(array $D, array $r): array
+{
+    $r['altinnRoller'] = array_values(array_filter($r['altinnRoller'], fn($id) => !r_er_a2_rolle($D, (string) $id)));
+    $r['enkelttilganger'] = array_values(array_filter($r['enkelttilganger'] ?? [], fn($e) => !r_tj_a2($D, (string) $e['tjeneste'])));
+    return $r;
+}
+
+function r_pakke_uten_a2(array $D, array $s): array
+{
+    $s['tilganger'] = array_values(array_filter($s['tilganger'], fn($t) => !r_tilgang_a2($D, $t)));
+    return $s;
+}
+
+function r_ws_uten_a2(array $D, array $ws): array
+{
+    $ws['roller'] = array_map(fn($r) => r_rolle_uten_a2($D, $r), $ws['roller']);
+    $ws['pakker'] = array_map(fn($p) => r_pakke_uten_a2($D, $p), $ws['pakker']);
+    return $ws;
+}
+
+/** Med Altinn 2 av: legg skjulte Altinn 2-valg fra den lagrede rollen tilbake etter en endring. */
+function r_behold_a2_rolle(array $D, array $ny, array $gammel, array $b): array
+{
+    if (array_key_exists('altinnRoller', $b)) {
+        foreach ($gammel['altinnRoller'] as $id) {
+            if (r_er_a2_rolle($D, (string) $id) && !in_array($id, $ny['altinnRoller'], true)) {
+                $ny['altinnRoller'][] = $id;
+            }
+        }
+    }
+    if (array_key_exists('enkelttilganger', $b)) {
+        $har = array_column($ny['enkelttilganger'], 'tjeneste');
+        foreach ($gammel['enkelttilganger'] ?? [] as $e) {
+            if (r_tj_a2($D, (string) $e['tjeneste']) && !in_array($e['tjeneste'], $har, true)) {
+                $ny['enkelttilganger'][] = $e;
+            }
+        }
+    }
+    return $ny;
+}
+
+/** Med Altinn 2 av: legg skjulte Altinn 2-tilganger fra den lagrede pakken tilbake etter en endring. */
+function r_behold_a2_tilganger(array $D, array $ny, array $gamle): array
+{
+    $har = array_map(fn($t) => $t['tjeneste'] . '|' . $t['kilde'], $ny);
+    foreach ($gamle as $t) {
+        if (r_tilgang_a2($D, $t) && !in_array($t['tjeneste'] . '|' . $t['kilde'], $har, true)) {
+            $ny[] = $t;
+        }
+    }
+    return $ny;
+}
+
+/** Loggtekst uten Altinn 2 når hele teksten nevner Altinn 2-valg som ikke vises med Altinn 2 av. */
+function r_logg_uten_a2(string $uten, string $full, string $tom): string
+{
+    return $uten === $tom && $full !== $tom ? 'Ingen endringer i innholdet som vises med innstillingene dine.' : $uten;
 }
 
 function r_handlingssort(array $h): array
@@ -1142,10 +1225,12 @@ function r_samlet(array $D, array $ws, array $rolle, string $versjon): array
             }
         }
     }
-    if (($rolle['enkelttilganger'] ?? []) !== []) {
+    // Kilden «Enkelttilgang» tas med når rollen har enkelttilganger som vises med valgt Altinn-versjon.
+    $synligeEnkelt = array_filter($rolle['enkelttilganger'] ?? [], fn($e) => $versjon !== '3' || !r_tj_a2($D, (string) $e['tjeneste']));
+    if ($synligeEnkelt !== []) {
         $k = ['type' => R_KILDE_ENKELT, 'id' => R_KILDE_ENKELT, 'navn' => 'Enkelttilgang'];
         $kilder[] = $k;
-        foreach ($rolle['enkelttilganger'] as $e) {
+        foreach ($synligeEnkelt as $e) {
             $h = r_gir_na($D, $e['tjeneste'], R_KILDE_ENKELT, $e['handlinger'], $versjon);
             if ($h !== null) {
                 $legg($e['tjeneste'], $h, $k);
@@ -1203,6 +1288,9 @@ function r_pakke_antall(array $D, array $s, string $versjon): array
 
 function r_visning(array $D, array $ws, ?array $meg, string $versjon): array
 {
+    if ($versjon === '3') {
+        $ws = r_ws_uten_a2($D, $ws); // Altinn 2 av: lagrede Altinn 2-valg sendes ikke ut
+    }
     $rediger = $meg !== null;
     $oppslag = ['pakker' => [], 'roller' => [], 'tjenester' => []];
     $merk = function (bool $a2, bool $finnes) use ($versjon): array {
@@ -1609,7 +1697,7 @@ function r_rute(array $d, string $m, bool $hode): array
     if ($del === 'logg' && $n === 3) {
         r_metode($m, ['GET']);
         $ws = r_ws_redaktor($aid, r_innlogget());
-        $logg = r_loggvisning($ws);
+        $logg = r_loggvisning($ws, versjon());
         if (param('format') === 'csv') {
             $linjer = [implode(';', array_map('r_csv_celle', ['tidspunkt', 'redaktor', 'endring', 'objekt', 'detaljer']))];
             foreach ($logg as $x) {
@@ -2043,6 +2131,9 @@ function r_rolle_fra(array $D, array $ws, array $b, ?array $gammel, string $vers
     if (array_key_exists('enkelttilganger', $b)) {
         $r['enkelttilganger'] = r_valider_enkelttilganger($D, $b['enkelttilganger'], $gammel['enkelttilganger'] ?? [], $versjon);
     }
+    if ($versjon === '3' && $gammel !== null) {
+        $r = r_behold_a2_rolle($D, $r, $gammel, $b);
+    }
     return $r;
 }
 
@@ -2124,6 +2215,10 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         }
         $i = r_finn($ws['roller'], $rest[0]) ?? throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
         $r = $ws['roller'][$i];
+        if ($versjon === '3') {
+            $ws = r_ws_uten_a2($D, $ws);
+            $r = r_rolle_uten_a2($D, $r);
+        }
         $sam = r_samlet($D, $ws, $r, $versjon);
         $format = param('format');
         if (!in_array($format, ['', 'json', 'integrasjon', 'csv'], true)) {
@@ -2151,7 +2246,9 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         $r = ['id' => 'r' . bin2hex(random_bytes(6))] + $r + ['opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
         $ws['roller'][] = $r;
         r_lagre_ws($ws);
-        r_logg($ws, $meg['maskert'], 'rolle.opprettet', $r['navn'], r_rolle_innhold($D, $ws, $r));
+        $full = r_rolle_innhold($D, $ws, $r);
+        r_logg($ws, $meg['maskert'], 'rolle.opprettet', $r['navn'],
+            r_logg_uten_a2(r_rolle_innhold($D, r_ws_uten_a2($D, $ws), r_rolle_uten_a2($D, $r)), $full, 'Tom rolle.'), $full);
         return [201, ['rolle' => $r['id']] + r_visning($D, $ws, $meg, $versjon)];
     }
     if ($n !== 1) {
@@ -2174,7 +2271,9 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
     $r['endretAv'] = $meg['maskert'];
     $ws['roller'][$i] = $r;
     r_lagre_ws($ws);
-    r_logg($ws, $meg['maskert'], 'rolle.endret', $r['navn'], r_rolle_endringer($D, $ws, $gammel, $r));
+    $full = r_rolle_endringer($D, $ws, $gammel, $r);
+    r_logg($ws, $meg['maskert'], 'rolle.endret', $r['navn'], r_logg_uten_a2(
+        r_rolle_endringer($D, r_ws_uten_a2($D, $ws), r_rolle_uten_a2($D, $gammel), r_rolle_uten_a2($D, $r)), $full, 'Ingen endringer i innholdet.'), $full);
     return [200, r_visning($D, $ws, $meg, $versjon)];
 }
 
@@ -2217,7 +2316,9 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         $ws['roller'][$ri]['endretAv'] = $meg['maskert'];
         r_lagre_ws($ws);
         $a = r_pakke_antall($D, $s, 'begge');
-        r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "Laget for rollen {$ws['roller'][$ri]['navn']}. {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
+        $a3 = r_pakke_antall($D, $s, '3');
+        r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "Laget for rollen {$ws['roller'][$ri]['navn']}. {$a3['tjenester']} tjenester, {$a3['tilganger']} tilganger.",
+            "Laget for rollen {$ws['roller'][$ri]['navn']}. {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
         r_logg($ws, $meg['maskert'], 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
         return [201, ['pakke' => $s['id']] + r_visning($D, $ws, $meg, $versjon)];
     }
@@ -2253,11 +2354,24 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         if ($s['tilganger'] === []) {
             throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', ['felt' => 'tilganger']);
         }
+        if ($versjon === '3') {
+            $s['tilganger'] = r_behold_a2_tilganger($D, $s['tilganger'], $gammel['tilganger']);
+        }
     }
     $s['endret'] = time();
     $s['endretAv'] = $meg['maskert'];
     $ws['pakker'][$i] = $s;
     r_lagre_ws($ws);
+    $full = r_pakke_endringer($D, $gammel, $s, count($bruker));
+    r_logg($ws, $meg['maskert'], 'pakke.endret', $s['navn'],
+        r_pakke_endringer($D, r_pakke_uten_a2($D, $gammel), r_pakke_uten_a2($D, $s), count($bruker), $full), $full);
+    return [200, r_visning($D, $ws, $meg, $versjon)];
+}
+
+/** Loggtekst for endret skreddersydd pakke. $full: hele teksten, når denne er versjonen uten Altinn 2. */
+function r_pakke_endringer(array $D, array $gammel, array $s, int $antRoller, ?string $full = null): string
+{
+    $tomt = 'Ingen endringer i innholdet. Gjelder ' . $antRoller . ($antRoller === 1 ? ' rolle.' : ' roller.');
     $deler = [];
     $fn = fn($l) => array_map(fn($t) => $t['tjeneste'] . '|' . $t['kilde'] . '|' . implode(',', $t['handlinger']), $l);
     $tittel = fn($tid) => $D['tjenester'][$tid]['tittel'] ?? $tid;
@@ -2278,7 +2392,6 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
     if ($s['beskrivelse'] !== $gammel['beskrivelse']) {
         $deler[] = 'Endret beskrivelse';
     }
-    $tekst = ($deler ? implode('. ', $deler) . '.' : 'Ingen endringer i innholdet.') . ' Gjelder ' . count($bruker) . (count($bruker) === 1 ? ' rolle.' : ' roller.');
-    r_logg($ws, $meg['maskert'], 'pakke.endret', $s['navn'], $tekst);
-    return [200, r_visning($D, $ws, $meg, $versjon)];
+    $tekst = ($deler ? implode('. ', $deler) . '.' : ($full !== null && $full !== $tomt ? 'Ingen endringer i innholdet som vises med innstillingene dine.' : 'Ingen endringer i innholdet.')) . ' Gjelder ' . $antRoller . ($antRoller === 1 ? ' rolle.' : ' roller.');
+    return $tekst;
 }

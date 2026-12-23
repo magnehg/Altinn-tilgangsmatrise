@@ -904,7 +904,7 @@ def lag_data(L, med_a2):
         DATA['r'].append([r_['navn'], round(rx, 1), round(ry, 1), (1 if r_['altinn2'] else 0) + (2 if main else 0),
                           RKI[r_['kilde']], enc_set([PI[p] for p in r_['pakker'] if p in PI]), enc_set([SI[t] for t, a in lst]), enc(exc)])
 
-    # ---- tillegg for navigatoren (ikke i N6) ----
+    # ---- tillegg for Navigatøren (ikke i N6) ----
     gtype = {o['id']: o.get('gruppetype') or '' for o in om}
     kilde = collections.Counter(L['KILDE'][t] for t in A3)
     DATA['id'] = {'s': SV, 'p': [p['id'] for p in PV], 'e': [e['id'] for e in EV], 'r': [r_['id'] for r_ in RV], 'th': TH2}

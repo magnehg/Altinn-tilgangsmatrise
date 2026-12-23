@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
-<title>Datanavigator – tilganger fra fullmakt til tjenesteeier</title>
-<meta name="description" content="Bla i tilgangspakker, roller, tjenester og tjenesteeiere, og bygg egne roller og skreddersydde tilgangspakker.">
+<title>Navigatøren – tilganger fra fullmakt til tjenesteeier</title>
+<meta name="description" content="Skaff oversikt over tilgangene! Navigatøren lar deg bla i tilgangspakker, roller, tjenester og tjenesteeiere i Altinn, og bygge egne roller og skreddersydde tilgangspakker.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>
   // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
   // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
@@ -31,10 +32,10 @@
 
 <header class="topp">
   <div class="topp-indre">
-    <a class="merke" href="#/" aria-label="Datanavigator, til forsiden">
-      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="0.7" y="0.7" width="38.6" height="38.6" rx="8" class="merke-ramme"></rect><path d="M7 26 L14 13 L19 21 L24 11 L33 26" class="merke-fjell"></path><path d="M7 30 C12 28 15 32 20 30 C25 28 28 32 33 30" class="merke-sjo"></path></svg>
+    <a class="merke" href="#/" aria-label="Navigatøren, til forsiden">
+      <svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="0.7" y="0.7" width="38.6" height="38.6" rx="8" class="merke-ramme"></rect><circle cx="20" cy="20" r="13" class="merke-skive"></circle><path d="M20 7 V9.5 M20 30.5 V33 M7 20 H9.5 M30.5 20 H33" class="merke-strek"></path><path d="M20 11 L23 20 L17 20 Z" class="merke-nord"></path><path d="M17 20 L20 29 L23 20" class="merke-sor"></path><circle cx="20" cy="20" r="1.1" class="merke-nav"></circle></svg>
       <span>
-        <span class="merke-navn">Datanavigator</span>
+        <span class="merke-navn">Navigatøren</span>
         <span class="merke-under">Tilganger, fra fullmakt til tjenesteeier</span>
       </span>
     </a>
@@ -106,9 +107,12 @@
     <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
   </div>
 
-  <footer class="bunn" id="bunn"></footer>
+  <footer class="bunn" id="bunn">
+    <p class="bunn-data" id="bunn-data"></p>
+    <p class="bunn-privat" id="bunn-privat">Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+  </footer>
 </div>
 
-<noscript><p class="noscript">Datanavigatoren trenger JavaScript.</p></noscript>
+<noscript><p class="noscript">Navigatøren trenger JavaScript.</p></noscript>
 </body>
 </html>

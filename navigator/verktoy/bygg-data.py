@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bygger datafilene til Datanavigatoren (navigator/data/*.json).
+"""Bygger datafilene til Navigatøren (navigator/data/*.json).
 
 Bruk:
   python3 verktoy/bygg-data.py

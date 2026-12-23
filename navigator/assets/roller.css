@@ -321,7 +321,7 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
   .h1-liten, .h1-mellom { font-size: 30px; }
 }
 @media print {
-  .topp, .filterlinje, .bunn, .r-wslinje, .r-eksport, #r-vis-kart, .r-knapperad { display: none !important; }
+  .topp, .filterlinje, .bunn-data, .r-wslinje, .r-eksport, #r-vis-kart, .r-knapperad { display: none !important; }
 }
 .r-merknad[hidden] { display: none; }
 .r-tjrad-tekst .merkelapp { align-self: flex-start; margin-top: 2px; }

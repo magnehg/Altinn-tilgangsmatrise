@@ -10,7 +10,8 @@
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, Word og PDF-utskrift) med innhold, «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
- * endringslogg med filter, innstillinger (Altinn 2 av og på, også for lagrede valg), bekreftelser (fokus på Avbryt,
+ * endringslogg med filter, innstillinger (Altinn 2 av og på: lagrede og ulagrede Altinn 2-valg vises ikke i noen form når det er av,
+ * og serveren beholder dem), navn «Navigatøren», kompasslogo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
  * Utforsk / Datakart / Roller, ingen konsollfeil. Avslutter med kode 0 når alt er grønt. */
 'use strict';
@@ -76,6 +77,22 @@ async function gaa(side, hash) {
 }
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
+/** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const merkevare = (side) => side.evaluate((bunn) => {
+  const avvik = [];
+  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
+  if (!document.querySelector('.topp .merke svg .merke-skive') || !document.querySelector('.topp .merke svg .merke-nord') || document.querySelector('.merke-fjell, .merke-sjo')) avvik.push('kompasslogo');
+  if (!document.querySelector('link[rel="icon"][href$="favicon.svg"]')) avvik.push('favicon');
+  const b = document.querySelector('#bunn-privat');
+  if (!b || b.textContent.trim() !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
+  if (!/ – Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
+  const sett = [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')]
+    .flatMap((e) => ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) || ''))].join('\n');
+  if (/datanavigator/i.test(sett)) avvik.push('«Datanavigator» i teksten');
+  if (/navigatoren/.test(sett)) avvik.push('«navigatoren» i teksten');
+  return avvik;
+}, BUNNTEKST);
 /** Last ned via knappen og returner innhold og filnavn. */
 async function lastNed(side, sel) {
   const [d] = await Promise.all([side.waitForEvent('download', { timeout: 10000 }), side.click(sel)]);
@@ -112,6 +129,8 @@ let server;
   await klar(side);
   sjekk('forsiden har tittel og «Logg inn med e-post»', /Egne roller/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
+  sjekk('forsiden har slagordet «Skaff oversikt over tilgangene!»', (await tekst(side, '#innhold .slagord')) === 'Skaff oversikt over tilgangene!');
+  sjekk('forsiden: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));
   sjekk('toppfeltet: Utforsk / Datakart / Roller, Roller valgt', topp.join('|') === 'Utforsk|Datakart|Roller*', topp.join('|'));
@@ -124,6 +143,7 @@ let server;
   console.log('Innlogging');
   await side.click('#r-til-logg-inn');
   await klar(side);
+  sjekk('logg inn: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   await side.fill('#r-epost', 'ikke-en-adresse');
   await side.click('#r-send-lenke');
   sjekk('ugyldig adresse gir feilmelding (role=alert)', /gyldig e-postadresse/i.test(await tekst(side, '#r-logginn-feil')), await tekst(side, '#r-logginn-feil'));
@@ -363,6 +383,7 @@ let server;
   sjekk('lesevisning: ingen endringsknapper', !(await finnes(les, '#r-ny-rolle, #r-lagre-rolle, #r-del, #r-slett-rolle, a[href$="/innstillinger"], a[href$="/logg"], .r-fane[href$="/logg"]')));
   sjekk('lesevisning: rollen med seksjonen Enkelttilganger', /Skoleleder/.test(await tekst(les, '#r-les-h1')) && /Enkelttilganger \(1\)/.test(await tekst(les, '.r-lesdetalj')) && /Meldinger om sykefraværsoppfølging/.test(await tekst(les, '.r-lesdetalj')));
   sjekk('lesevisning: ingen nøkkel lagret i nettleseren', await les.evaluate(() => !localStorage.getItem('navigator-roller-nokkel')));
+  sjekk('lesevisning: navn, kompasslogo, tittel og bunntekst', (await merkevare(les)).length === 0, (await merkevare(les)).join(', '));
   await bilde(les, 'RS14-lesevisning');
   const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
     [aid, delt.split('/delt/')[1]]);
@@ -432,9 +453,46 @@ let server;
   await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
   sjekk('Altinn 2 av: samlet tilgang uten den migrerte tjenesten', !(await finnes(side, 'tr[data-tjeneste="acn-migratedcorrespondence-3008-102"]')) && !/Altinn 2|Taushetsbelagt/.test(await tekst(side, '#innhold')));
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
-  sjekk('Altinn 2 av: lagrede valg blir stående og merkes skjult', /skjult/i.test(await tekst(side, '#r-sek-roller')) && /skjult/i.test(await tekst(side, '#r-enkeltliste [data-tjeneste="acn-migratedcorrespondence-3008-102"]')));
+  const a2spor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|Post\/arkiv|skjult|migrert fra Altinn 2/;
+  sjekk('Altinn 2 av: lagrede Altinn 2-valg vises ikke i noen form i rolleredigeringen', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText))
+    && !(await finnes(side, '#r-enkeltliste [data-tjeneste="acn-migratedcorrespondence-3008-102"]')), await tekst(side, '#r-sek-roller'));
+  await side.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar og ansvar for SFO. Endret med Altinn 2 av.');
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+  await klar(side);
+  sjekk('Altinn 2 av: lagring virker og viser fortsatt ingen Altinn 2-valg', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
   await gaa(side, `#/roller/${aid}`);
-  sjekk('Altinn 2 av: ingen Altinn 2-tekst i oversikten utenom «skjult»', !/Altinn 2-rolle|migrert fra Altinn 2/.test(await tekst(side, '#innhold')));
+  sjekk('Altinn 2 av: ingen Altinn 2-spor i oversikten over roller', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
+  await gaa(side, `#/roller/${aid}/logg`);
+  sjekk('Altinn 2 av: endringsloggen nevner ikke Altinn 2-valgene', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.check('#r-vis-a2');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  sjekk('Altinn 2 på igjen: serveren har beholdt valgene, også etter lagring med Altinn 2 av', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller'))
+    && await finnes(side, '#r-enkeltliste [data-tjeneste="acn-migratedcorrespondence-3008-102"]'));
+  // Ulagret utkast med et Altinn 2-valg: når Altinn 2 slås av i Innstillinger i toppfeltet, vises det ikke og sendes ikke.
+  await side.click('#r-legg-til-rolle');
+  await side.fill('#r-rollesok-felt', 'Post/arkiv');
+  await side.waitForSelector('#r-sek-roller .r-treff button');
+  await side.click('#r-sek-roller .r-treff button');
+  sjekk('Altinn 2 på: ulagret Altinn 2-rolle i utkastet', /Post\/arkiv/.test(await tekst(side, '#r-sek-roller')));
+  await side.click('#innst-knapp');
+  await side.evaluate(() => { const b = document.querySelector('#a2-bryter'); if (b && b.checked) b.click(); else document.querySelector('#innst-panel input[name="versjon"][value="3"]').click(); });
+  await side.keyboard.press('Escape');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
+  await klar(side);
+  sjekk('Altinn 2 av: ulagret Altinn 2-valg i utkastet vises ikke', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)) && !/Post\/arkiv/.test(await tekst(side, '#r-sek-roller')), await tekst(side, '#r-sek-roller'));
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+  const lagretRoller = await side.evaluate(async ([a, r]) => (await (await fetch(`api/arbeidsomrade/${a}?versjon=begge`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()).roller.find((x) => x.id === r).altinnRoller, [aid, rid]);
+  sjekk('Altinn 2 av: lagring sender ikke det skjulte utkastvalget, men beholder det lagrede', !lagretRoller.includes('a0236') && lagretRoller.length >= 1, JSON.stringify(lagretRoller));
+  for (const [navn, h] of [['arbeidsområdet', `#/roller/${aid}`], ['rolle', `#/roller/${aid}/rolle/${rid}`], ['samlet tilgang', `#/roller/${aid}/rolle/${rid}/samlet`],
+    ['endringslogg', `#/roller/${aid}/logg`], ['innstillinger', `#/roller/${aid}/innstillinger`], ['ukjent rolle (feilside)', `#/roller/${aid}/rolle/rfinnesikke`]]) {
+    await gaa(side, h);
+    const avvik = await merkevare(side);
+    sjekk(`${navn}: navn, kompasslogo, tittel og bunntekst`, avvik.length === 0, avvik.join(', '));
+  }
 
   // ---------- RS17 bekreftelser ----------
   console.log('Bekreftelser, fornyet lenke, tema og tastatur');
@@ -478,6 +536,7 @@ let server;
   await les.goto(ny);
   await klar(les);
   sjekk('ny delingslenke virker', /Skoleleder/.test(await tekst(les, '#innhold')));
+  sjekk('lesevisning med Altinn 2 av: ingen Altinn 2-valg', !/Taushetsbelagt|Correspondence Sanity|Post\/arkiv|skjult/.test(await les.evaluate(() => document.querySelector('#innhold').innerText)));
   await k2.close();
 
   // ---------- tema ----------

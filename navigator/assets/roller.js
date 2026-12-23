@@ -12,6 +12,7 @@
  *   #/roller/{aid}/rolle/{rid}/samlet samlet tilgang og eksport (RS12)
  *   #/roller/{aid}/rolle/{rid}/ny-pakke          ny skreddersydd pakke for rollen (RS11)
  *   #/roller/{aid}/rolle/{rid}/pakke/{pid}       rediger skreddersydd pakke (RS10), og #/roller/{aid}/pakke/{pid}
+ *   #/roller/{aid}/pakke/ny           ny skreddersydd pakke uten rolle (felles for arbeidsområdet, kan legges til alle roller)
  *   #/roller/{aid}/logg               endringslogg (RS15)
  *   #/roller/{aid}/innstillinger      innstillinger (RS16)
  *   #/roller/delt/{token}[/rolle/{rid}[/samlet]]  lesevisning via delingslenke (RS14), bare lesetilgang
@@ -115,6 +116,10 @@ function versjonParam() { return C.tilstand.versjon !== '3' ? { versjon: C.tilst
  * ved lagring. Et ulagret utkast kan likevel ha Altinn 2-valg fra før Altinn 2 ble slått av: de vises ikke og sendes ikke. */
 const a2Av = () => C.tilstand.versjon === '3';
 const erA2 = (info) => a2Av() && !!(info && (info.altinn2 || info.skjult));
+/** Tjenestetitlene i en skreddersydd pakke som pakkesøket kan treffe på. Altinn 2 er med bare når det er slått på. */
+const skrTjTitler = (p, opp) => p.tilganger
+  .filter((t) => !erA2(opp.tjenester[t.tjeneste]) && !(String(t.kilde || '').startsWith('rolle:') && erA2(opp.roller[t.kilde.slice(6)])))
+  .map((t) => (opp.tjenester[t.tjeneste] || {}).tittel || t.tjeneste);
 /** Offentlige data (pakker, tjenester, roller) med valgt Altinn-versjon, men uten «Gjelder for». */
 const data = (sti, ekstra = {}) => C.api(sti, { filtre: false, ekstra: { ...versjonParam(), ...ekstra } });
 async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = false } = {}) {
@@ -232,7 +237,8 @@ export async function vis(deler, ctx) {
     if (b === 'rolle' && c && d === 'samlet') return await visSamlet(ws, c, null);
     if (b === 'rolle' && c && d === 'ny-pakke') return await visPakke(ws, null, c);
     if (b === 'rolle' && c && d === 'pakke' && e) return await visPakke(ws, e, c);
-    if (b === 'pakke' && c) return await visPakke(ws, c, null);
+    if (b === 'pakke' && c === 'ny' && !d) return await visPakke(ws, null, null);
+    if (b === 'pakke' && c && !d) return await visPakke(ws, c, null);
     if (b === 'logg') return await visLogg(ws);
     if (b === 'innstillinger') return visInnst(ws);
     throw Object.assign(new Error('Fant ikke siden.'), { status: 404 });
@@ -468,14 +474,32 @@ function visOversikt(ws) {
   const skrNavn = Object.fromEntries(ws.pakker.map((p) => [p.id, p.navn]));
   const rolleNavn = Object.fromEntries(ws.roller.map((r) => [r.id, r.navn]));
   C.tittel(ws.roller.length ? T.rollerTittel : T.ingenRollerTittel);
-  const skrListe = h('section', { class: 'r-kort r-sidekort', 'aria-labelledby': 'r-skr-t' },
-    h('h2', { class: 'r-seksjon-tittel', id: 'r-skr-t' }, `${T.skreddersyddePakker} (${ws.pakker.length})`),
-    avsnitt(ws.pakker.length ? T.skreddersyddeHjelp : T.ingenSkr, 'r-liten r-dempet'),
-    ws.pakker.length ? h('ul', { class: 'r-skrliste' }, [...ws.pakker].sort((a, b) => sammenlign(a.navn, b.navn)).map((p) => h('li', {},
+  // Skreddersydde pakker er felles for arbeidsområdet: de kan lages her (uten rolle) og søkes opp på tvers av roller.
+  const kanEndre = ws.tilgang === 'rediger';
+  const skrSok = h('input', { id: 'r-skrsok', class: 'felt r-felt r-sokfelt', type: 'search', placeholder: T.sokSkrPlass, autocomplete: 'off', 'aria-controls': 'r-skrliste', 'aria-describedby': 'r-skrsok-status' });
+  const skrStatus = h('p', { class: 'r-mini r-dempet', id: 'r-skrsok-status', role: 'status', 'aria-live': 'polite' });
+  const skrUl = h('ul', { class: 'r-skrliste', id: 'r-skrliste' });
+  const skrOrd = (p) => [p.navn, p.beskrivelse, ...skrTjTitler(p, opp), ...p.brukesI.map((id) => rolleNavn[id])];
+  const tegnSkrListe = () => {
+    const q = norm(skrSok.value.trim());
+    const alle = [...ws.pakker].sort((a, b) => sammenlign(a.navn, b.navn));
+    const vis = q ? alle.filter((p) => skrOrd(p).some((x) => norm(x).includes(q))) : alle;
+    skrUl.replaceChildren(...vis.map((p) => h('li', { 'data-pakke': p.id },
       h('div', { class: 'r-skrhode' }, h('a', { href: rlenke(aid, 'pakke', p.id), class: 'r-chip r-skr r-chiplenke' }, p.navn),
         h('span', { class: 'r-liten r-dempet' }, p.brukesI.length ? T.brukesI(p.brukesI.length) : T.brukesIIngen)),
       p.beskrivelse ? avsnitt(p.beskrivelse, 'r-liten') : null,
-      h('p', { class: 'r-mini' }, [T.tjenester(p.antall.tjenester), T.tilganger(p.antall.tilganger), ...p.brukesI.map((id) => rolleNavn[id] || id)].join(' · '))))) : null);
+      h('p', { class: 'r-mini' }, [T.tjenester(p.antall.tjenester), T.tilganger(p.antall.tilganger), ...p.brukesI.map((id) => rolleNavn[id] || id)].join(' · ')))));
+    if (!vis.length) skrUl.append(h('li', { class: 'r-tom' }, T.ingenSkrTreff));
+    skrStatus.textContent = T.sokSkrStatus(vis.length, alle.length);
+  };
+  skrSok.addEventListener('input', tegnSkrListe);
+  if (ws.pakker.length) tegnSkrListe();
+  const skrListe = h('section', { class: 'r-kort r-sidekort', 'aria-labelledby': 'r-skr-t' },
+    h('h2', { class: 'r-seksjon-tittel', id: 'r-skr-t' }, `${T.skreddersyddePakker} (${ws.pakker.length})`),
+    avsnitt(ws.pakker.length ? T.skreddersyddeHjelp : T.ingenSkr, 'r-liten r-dempet'),
+    kanEndre ? h('div', { class: 'r-knapperad' }, lenkeKnapp(T.nySkrFelles, rlenke(aid, 'pakke', 'ny'), { klasse: 'kobber liten', ikon: 'pluss', id: 'r-ny-skr-felles' })) : null,
+    ws.pakker.length ? h('div', { class: 'r-skrsok' }, h('label', { for: 'r-skrsok', class: 'r-etikett' }, T.sokSkr), skrSok, skrStatus) : null,
+    ws.pakker.length ? skrUl : null);
   const side = h('aside', { class: 'r-sidekolonne' }, skrListe,
     ws.roller.length ? tegnforklaring() : h('section', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.redaktorerAntall(ws.medlemmer.length)),
       avsnitt(ws.medlemmer.length === 1 ? T.bareDeg(ws.meg.maskert) : ws.medlemmer.map((m) => m.maskert).join(', '), 'r-liten')),
@@ -693,7 +717,18 @@ function visRolle(ws, rid) {
 
   /* C · Skreddersydde pakker */
   const skrSeksjon = h('section', { class: 'r-kort r-seksjon r-sek-skr', id: 'r-sek-skr', 'aria-labelledby': 'r-sek-skr-t' });
+  // Meldingen og treffstatusen lages én gang, så skjermlesere følger de samme live-regionene når seksjonen tegnes på nytt.
+  // Teksten settes litt etter at noden er på plass, ellers blir den ofte ikke lest opp.
+  const melding = h('p', { class: 'r-liten r-merknad', role: 'status', hidden: true, id: 'r-skr-melding' });
+  const eksStatus = h('p', { class: 'r-mini r-dempet', id: 'r-eks-status', role: 'status', 'aria-live': 'polite' });
+  let meldNr = 0;
+  const meld = (tekst) => {
+    const nr = ++meldNr;
+    melding.textContent = ''; melding.hidden = false;
+    setTimeout(() => { if (nr === meldNr) melding.textContent = tekst; }, 60);
+  };
   const tegnSkr = () => {
+    meldNr++; melding.textContent = ''; melding.hidden = true;
     const rolleNavn = Object.fromEntries(ws.roller.map((r) => [r.id, r.navn]));
     const kort = u.skreddersydde.map((id) => {
       const p = ws.pakker.find((x) => x.id === id) || { id, navn: id, beskrivelse: '', antall: { tjenester: 0, tilganger: 0 }, brukesI: [] };
@@ -708,27 +743,61 @@ function visRolle(ws, rid) {
             : lenkeKnapp(T.redigerPakken, rlenke(aid, 'pakke', p.id), { ikon: 'blyant', onclick: (e) => forlat(e, rlenke(aid, 'pakke', p.id)) }),
           h('button', { type: 'button', class: 'r-lenkeknapp', 'aria-label': `${T.fjernFraRollen(p.navn)}`, onclick: () => { u.skreddersydde = u.skreddersydde.filter((x) => x !== id); endre(); tegnSkr(); } }, 'Fjern fra rollen')));
     });
+    // «Legg til eksisterende»: søk på tvers av alle skreddersydde pakker i arbeidsområdet som ikke alt er i rollen.
     const andre = ws.pakker.filter((p) => !u.skreddersydde.includes(p.id));
-    const melding = h('p', { class: 'r-liten r-merknad', role: 'status', hidden: true, id: 'r-skr-melding' });
-    const leggTil = h('div', { class: 'r-eksisterende', hidden: true, id: 'r-eksisterende' },
-      h('label', { for: 'r-velg-eksisterende', class: 'r-etikett' }, T.velgEksisterende),
-      h('div', { class: 'r-knapperad' },
-        h('select', { id: 'r-velg-eksisterende', class: 'felt r-felt r-velger' }, ...andre.map((p) => h('option', { value: p.id }, p.navn))),
-        knapp(T.leggTil, { klasse: 'primar liten', id: 'r-legg-til-eksisterende-ok', onclick: () => {
-          const v = leggTil.querySelector('select').value; if (!v) return; u.skreddersydde.push(v); endre(); tegnSkr(); skrSeksjon.querySelector('#r-vis-eksisterende').focus();
-        } })));
+    u.skrSok ??= '';
+    const eksSok = h('input', { id: 'r-eks-sok', class: 'felt r-felt r-sokfelt', type: 'search', placeholder: T.velgEksisterendePlass, autocomplete: 'off',
+      'aria-describedby': 'r-eks-hjelp r-eks-status', 'aria-controls': 'r-eks-treff' });
+    eksSok.value = u.skrSok;
+    const eksTreff = h('ul', { class: 'r-treffliste r-ekstreff', id: 'r-eks-treff', 'aria-label': T.eksTreffListe });
+    const tegnEks = () => {
+      const q = norm(u.skrSok.trim());
+      const treff = andre.filter((p) => !q || [p.navn, p.beskrivelse, ...skrTjTitler(p, ws.oppslag), ...p.brukesI.map((x) => rolleNavn[x])]
+        .some((x) => norm(x).includes(q)))
+        .sort((a, b) => (q ? norm(b.navn).startsWith(q) - norm(a.navn).startsWith(q) : 0) || sammenlign(a.navn, b.navn));
+      eksTreff.replaceChildren(...treff.map((p) => h('li', { class: 'r-treff r-ekstreff-rad', 'data-pakke': p.id },
+        h('div', { class: 'r-ekstreff-info' },
+          h('strong', {}, p.navn),
+          p.beskrivelse ? h('span', { class: 'r-mini' }, p.beskrivelse) : null,
+          h('span', { class: 'r-mini r-kobber' }, [T.tjenester(p.antall.tjenester), T.tilganger(p.antall.tilganger),
+            p.brukesI.length ? `${T.brukesI(p.brukesI.length)} (${p.brukesI.map((x) => rolleNavn[x] || x).join(', ')})` : T.brukesIIngen,
+            p.lagetFor && rolleNavn[p.lagetFor] ? T.lagetForRollen(rolleNavn[p.lagetFor]) : !p.lagetFor ? T.fellesPakke : null].filter(Boolean).join(' · '))),
+        knapp(T.leggTil, { ikon: 'pluss', klasse: 'sekundar liten', aria: T.leggTilPakken(p.navn), onclick: () => {
+          // Søket tømmes, så feltets beskrivelse viser pakkene som er igjen, ikke «ingen passer med søket».
+          u.skreddersydde.push(p.id); u.skrApen = true; u.skrSok = ''; endre(); tegnSkr();
+          meld(T.pakkeLagtTil(p.navn));
+          if (!skrSeksjon.querySelector('#r-eksisterende').hidden) skrSeksjon.querySelector('#r-eks-sok').focus(); else skrSeksjon.querySelector('#r-vis-eksisterende').focus();
+        } }))));
+      if (!treff.length) eksTreff.append(h('li', { class: 'r-tom' }, T.ingenSokTreff));
+      eksStatus.textContent = T.eksTreffStatus(treff.length);
+    };
+    eksSok.addEventListener('input', () => { u.skrSok = eksSok.value; tegnEks(); });
+    // Pil ned fra søkefeltet går til første «Legg til»; piltastene flytter mellom knappene, Escape tilbake til feltet.
+    const eksKnapper = () => [...eksTreff.querySelectorAll('button')];
+    eksSok.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { const b = eksKnapper()[0]; if (b) { e.preventDefault(); b.focus(); } } });
+    eksTreff.addEventListener('keydown', (e) => {
+      const kn = eksKnapper(); const i = kn.indexOf(document.activeElement);
+      if (i < 0) return;
+      if (e.key === 'ArrowDown' && kn[i + 1]) { e.preventDefault(); kn[i + 1].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); (kn[i - 1] || eksSok).focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); eksSok.focus(); }
+    });
+    const leggTil = h('div', { class: 'r-eksisterende', hidden: !(u.skrApen && andre.length), id: 'r-eksisterende' },
+      h('label', { for: 'r-eks-sok', class: 'r-etikett' }, T.velgEksisterende), eksSok,
+      h('p', { class: 'r-hjelp', id: 'r-eks-hjelp' }, T.velgEksisterendeHjelp), eksStatus, eksTreff);
+    tegnEks();
     skrSeksjon.replaceChildren(h('h2', { class: 'r-seksjon-tittel r-kobber', id: 'r-sek-skr-t' }, T.seksjonSkr(u.skreddersydde.length)),
       kort.length ? h('div', { class: 'r-skrkort-rad' }, ...kort) : null,
       h('div', { class: 'r-knapperad' },
         knapp(T.nySkrForRolle, { klasse: 'kobber', ikon: 'pluss', id: 'r-ny-skr', onclick: (e) => {
-          if (!u.rid) { melding.textContent = T.lagreForstForPakke; melding.hidden = false; return; }
-          if (u.endret) { melding.textContent = T.lagreForstEndringer; melding.hidden = false; return; }
+          if (!u.rid) { meld(T.lagreForstForPakke); return; }
+          if (u.endret) { meld(T.lagreForstEndringer); return; }
           location.hash = rlenke(aid, 'rolle', u.rid, 'ny-pakke');
         } }),
-        knapp(T.leggTilEksisterende, { id: 'r-vis-eksisterende', 'aria-expanded': 'false', 'aria-controls': 'r-eksisterende', onclick: (e) => {
-          if (!andre.length) { melding.textContent = T.ingenAndreSkr; melding.hidden = false; return; }
-          leggTil.hidden = !leggTil.hidden; e.currentTarget.setAttribute('aria-expanded', String(!leggTil.hidden));
-          if (!leggTil.hidden) leggTil.querySelector('select').focus();
+        knapp(T.leggTilEksisterende, { id: 'r-vis-eksisterende', 'aria-expanded': String(!leggTil.hidden), 'aria-controls': 'r-eksisterende', onclick: (e) => {
+          if (!andre.length) { meld(T.ingenAndreSkr); return; }
+          leggTil.hidden = !leggTil.hidden; u.skrApen = !leggTil.hidden; e.currentTarget.setAttribute('aria-expanded', String(!leggTil.hidden));
+          if (!leggTil.hidden) eksSok.focus();
         } })),
       melding, leggTil,
       avsnitt(T.ingenArv(u.navn || lagret?.navn || T.nyRolleTittel), 'r-mini'));
@@ -860,9 +929,10 @@ async function visPakke(ws, pid, rid) {
     try {
       const kropp = { navn: u.navn.trim(), beskrivelse: u.beskrivelse.trim(), tilganger };
       if (lagret) await rapi('PUT', `arbeidsomrade/${aid}/pakker/${lagret.id}`, kropp);
-      else await rapi('POST', `arbeidsomrade/${aid}/pakker`, { ...kropp, forRolle: rolle.id });
+      else await rapi('POST', `arbeidsomrade/${aid}/pakker`, rolle ? { ...kropp, forRolle: rolle.id } : kropp);
       S.pakke = null;
-      C.meld(T.pakkeLagret);
+      // Ny pakke uten rolle: tilbake til oversikten, der den står i listen over skreddersydde pakker.
+      C.meld(!lagret && !rolle ? T.pakkeLagretFelles(kropp.navn) : T.pakkeLagret);
       location.hash = tilbake;
     } catch (f) { visFeil(feil, f); btn.disabled = false; feil.scrollIntoView({ block: 'nearest' }); }
   };
@@ -891,7 +961,7 @@ async function visPakke(ws, pid, rid) {
         lagret ? knapp(T.slettPakken, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-pakke', onclick: slett }) : null,
         lenkeKnapp(T.avbryt, tilbake, { id: 'r-avbryt-pakke', onclick: (e) => { if (!u.endret) { S.pakke = null; return; } forlat(e, tilbake); } }),
         knapp(T.lagrePakken, { klasse: 'primar', ikon: 'hake', id: 'r-lagre-pakke', onclick: lagre }))),
-    !lagret ? avsnitt(T.nyPakkeIngress, 'r-tekst') : null,
+    !lagret ? avsnitt(rolle ? T.nyPakkeIngress : T.nyPakkeIngressFelles, 'r-tekst') : null,
     feil,
     h('div', { class: 'r-feltrad r-feltrad-2' },
       felt({ id: 'r-pakke-navn', etikett: T.navn, verdi: u.navn, plass: T.pakkeNavnEksempel, hjelp: T.ikkePersonopplysninger, oninput: (e) => { u.navn = e.target.value; endre(); } }),
@@ -1076,9 +1146,9 @@ async function visPakke(ws, pid, rid) {
           } }));
         })) : h('div', {}, h('p', { class: 'r-tom-tittel' }, T.ingenTilgangerValgt), avsnitt(T.ingenTilgangerHjelp, 'r-liten r-dempet'))),
       lagret ? h('div', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.brukesIRoller(lagret.brukesI.length)),
-        h('div', { class: 'r-chips' }, ...lagret.brukesI.map((id) => chip('skr', rolleNavn[id] || id))),
-        avsnitt(T.lagetFor(rolleNavn[lagret.lagetFor] || lagret.lagetFor), 'r-liten'))
-        : h('div', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.naarDuLagrer), punkter(T.naarDuLagrerPunkter(rolle.navn), 'r-punkter r-liten')));
+        lagret.brukesI.length ? h('div', { class: 'r-chips' }, ...lagret.brukesI.map((id) => chip('skr', rolleNavn[id] || id))) : avsnitt(T.ingenRollerBruker, 'r-liten r-dempet'),
+        avsnitt(lagret.lagetFor && rolleNavn[lagret.lagetFor] ? T.lagetFor(rolleNavn[lagret.lagetFor]) : T.lagetFelles, 'r-liten'))
+        : h('div', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.naarDuLagrer), punkter(rolle ? T.naarDuLagrerPunkter(rolle.navn) : T.naarDuLagrerFelles, 'r-punkter r-liten')));
   };
   const sm = [{ tekst: T.smuleRoller, href: rlenke(aid) }];
   if (rolle) sm.push({ tekst: rolle.navn, href: rlenke(aid, 'rolle', rolle.id) });

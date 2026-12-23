@@ -12,7 +12,8 @@
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
  * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om med «Om testutgaven»), merket «Testutgave»,
- * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang, skreddersydd pakke, samlet
+ * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang, skreddersydd pakke for rollen og
+ * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», samlet
  * tilgang, kopier CSV/JSON/ArchiMate/tabell, deling med delingskode i en annen kontekst = lesetilgang, feil kode gir ryddig
  * feilmelding (feil kode ≠ fornyet kode), redaktør valgt med navnesøk (id-en vises aldri), endringslogg med navn, forny kode
  * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
@@ -203,7 +204,7 @@ let nettleser;
   sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
   sjekk('navn, kompasslogo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
-  sjekk('banneret: testversjon, data slettes ved flytting til produksjon', /testversjon.*slettes når løsningen flyttes til produksjonsserveren/i.test(await tekst(side, '#tu-banner')));
+  sjekk('banneret: claude-bruker for egne roller, under utvikling, data slettes ved flytting til produksjon', /^Du må være innlogget med claude-bruker for å lage egne roller\. Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
   await side.fill('#sok-felt', 'sykefravær');
   await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });
@@ -385,6 +386,85 @@ let nettleser;
   sjekk('Tabell: forhåndsvisning med rollen og tjenestene', /Samlet tilgang/.test(tabell) && /nav_syfo_dialog/.test(tabell));
   await side.click('#r-kopier-tabell');
   await side.keyboard.press('Escape');
+
+  // ---------- skreddersydde pakker felles for arbeidsområdet ----------
+  console.log('Skreddersydd pakke uten rolle, søk på tvers av roller');
+  const apiPost = (sti, kropp) => side.evaluate(async ([s, k]) => { const r = await fetch(s, { method: 'POST', headers: { 'X-Nokkel': 'x', 'Content-Type': 'application/json' }, body: JSON.stringify(k) }); return [r.status, await r.json()]; }, [sti, kropp]);
+  const ukjentRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', forRolle: 'rfinnes', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
+  sjekk('API (lokalt): ukjent forRolle gir 400 med samme melding som roller.php', ukjentRolle[0] === 400 && ukjentRolle[1].felt === 'forRolle' && ukjentRolle[1].feil === 'Fant ikke rollen pakken skulle legges til (forRolle).', JSON.stringify(ukjentRolle));
+  const talRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', forRolle: 123, tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
+  sjekk('API (lokalt): forRolle som ikke er tekst gir 400 med samme melding som roller.php', talRolle[0] === 400 && talRolle[1].felt === 'forRolle' && talRolle[1].feil === 'forRolle må være id-en til en rolle.', JSON.stringify(talRolle));
+  // Uten forRolle: 201, pakken er felles (lagetFor null, brukes ikke i noen rolle). Slettes igjen så resten av flyten er uendret.
+  const utenRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'API felles', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
+  const utenRollePakke = (utenRolle[1].pakker || []).find((p) => p.id === utenRolle[1].pakke);
+  sjekk('API (lokalt): POST uten forRolle gir 201 med lagetFor null og brukesI []', utenRolle[0] === 201 && !!utenRollePakke && utenRollePakke.lagetFor === null
+    && Array.isArray(utenRollePakke.brukesI) && utenRollePakke.brukesI.length === 0, JSON.stringify(utenRollePakke || utenRolle));
+  if (utenRollePakke) {
+    const slettet = await side.evaluate(async ([a, p]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${p}`, { method: 'DELETE', headers: { 'X-Nokkel': 'x' } })).status, [aid, utenRollePakke.id]);
+    sjekk('API (lokalt): pakken uten rolle kan slettes igjen', slettet === 200, String(slettet));
+  }
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle roller/.test(await tekst(side, '.r-sidekolonne')));
+  await side.click('#r-ny-skr-felles');
+  await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
+  await klar(side);
+  sjekk('ny pakke uten rolle: ingen «For rollen …»', !(await finnes(side, '.r-redhode .r-overlinje')) && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')));
+  await side.fill('#r-pakke-navn', 'Felles lederstøtte');
+  await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
+  await side.waitForSelector('#r-apne-skoleleder');
+  await side.click('#r-apne-skoleleder');
+  await side.waitForSelector('.r-gruppe [data-kilde="pakke:skoleleder"]');
+  for (const id of await side.$$eval('.r-gruppe [data-kilde="pakke:skoleleder"] .r-avkryss:not([disabled])', (x) => x.slice(0, 2).map((b) => b.id))) await side.check('#' + id);
+  await side.waitForTimeout(150);
+  await side.click('#r-lagre-pakke');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid, { timeout: 15000 });
+  await klar(side);
+  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen rolle', /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')) && /brukes ikke i noen rolle/.test(await tekst(side, '#r-skrliste li:first-child')), await tekst(side, '#r-skrliste'));
+  const fellesLagret = await side.evaluate(async (a) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).pakker.find((p) => p.navn === 'Felles lederstøtte'), aid);
+  sjekk('API (lokalt): lagetFor null og brukesI tom', fellesLagret && fellesLagret.lagetFor === null && fellesLagret.brukesI.length === 0, JSON.stringify(fellesLagret));
+  await side.fill('#r-skrsok', 'lederstøtte');
+  sjekk('søk i oversikten filtrerer', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /1 pakke av 2/.test(await tekst(side, '#r-skrsok-status')), await tekst(side, '#r-skrsok-status'));
+  await side.fill('#r-skrsok', '');
+  await side.click('#r-ny-rolle');
+  await klar(side);
+  await side.fill('#r-rolle-navn', 'Assistent');
+  sjekk('rolleredigeringen har ingen <select> for eksisterende pakker', !(await finnes(side, '#r-sek-skr select')));
+  await side.click('#r-vis-eksisterende');
+  await side.fill('#r-eks-sok', 'skoleleder standard');
+  sjekk('søket finner pakken laget i en annen rolle', /Skoleleder standard/.test(await tekst(side, '#r-eks-treff')) && /\(Skoleleder\)/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
+  const fellesTjTittel = await side.evaluate(async (a) => {
+    const w = await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json();
+    return w.oppslag.tjenester[w.pakker.find((p) => p.navn === 'Felles lederstøtte').tilganger[0].tjeneste].tittel;
+  }, aid);
+  await side.fill('#r-eks-sok', fellesTjTittel);
+  sjekk('«Legg til eksisterende» finner på tjenestetittel (ikke i pakkenavnet)', !/lederstøtte/i.test(fellesTjTittel) && /Felles lederstøtte/.test(await tekst(side, '#r-eks-treff')), `${fellesTjTittel}: ${await tekst(side, '#r-eks-treff')}`);
+  await side.fill('#r-eks-sok', 'lederstøtte');
+  sjekk('søket finner pakken uten rolle', /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')) && /Felles for arbeidsområdet/.test(await tekst(side, '#r-eks-treff')));
+  await side.click('#r-eks-treff button[aria-label="Legg til Felles lederstøtte i rollen"]');
+  await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-sek-skr .r-skrkort-rad')?.textContent || ''));
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
+  await klar(side);
+  const assistent = (await side.evaluate(() => location.hash)).split('/').pop();
+  sjekk('rollen med den felles pakken er lagret', /Felles lederstøtte/.test(await tekst(side, '#r-sek-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-sek-skr')), await tekst(side, '#r-sek-skr'));
+  await gaa(side, `#/roller/${aid}`);
+  await side.fill('#r-skrsok', 'assistent');
+  sjekk('søk i oversikten finner på rollenavn (ikke i pakkenavnet)', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), await tekst(side, '#r-skrliste'));
+  await side.fill('#r-skrsok', fellesTjTittel);
+  sjekk('søk i oversikten finner på tjenestetittel', /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), await tekst(side, '#r-skrliste'));
+  await gaa(side, `#/roller/${aid}/rolle/${assistent}`);
+  await side.click('#r-slett-rolle');
+  await side.click('#r-b-ok');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid, { timeout: 15000 });
+  await klar(side);
+  await side.click('#r-skrliste a:text("Felles lederstøtte")');
+  await klar(side);
+  await side.click('#r-slett-pakke');
+  await side.waitForSelector('dialog.r-bekreft[open]');
+  await side.click('#r-b-ok');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid, { timeout: 15000 });
+  await klar(side);
+  sjekk('den felles pakken og rollen er slettet igjen', /\(1\)/.test(await tekst(side, '#r-skr-t')) && (await side.$$eval('[data-rolle]', (l) => l.length)) === 1);
 
   // ---------- ingen klartekst i lagringen ----------
   console.log('Kryptering');

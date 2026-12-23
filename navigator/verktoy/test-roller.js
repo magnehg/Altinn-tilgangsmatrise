@@ -7,7 +7,8 @@
  * og e-post i logg-modus, og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa berøres ikke.
  * Dekker: forside, innlogging med e-post (engangslenke fra e-postloggen, brukt lenke, ugyldig adresse),
  * tomt arbeidsområde, ny rolle med tilgangspakke, enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
- * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), rolleoversikt, samlet tilgang
+ * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
+ * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (Altinn 2 av og på: lagrede og ulagrede Altinn 2-valg vises ikke i noen form når det er av,
@@ -593,6 +594,101 @@ let server;
   sjekk('tastatur: Enter på «Ny rolle» åpner skjemaet med fokus på overskriften', await side.evaluate(() => document.activeElement.classList.contains('h1')));
   await side.goBack();
   await klar(side);
+
+  // ---------- skreddersydde pakker felles for arbeidsområdet ----------
+  console.log('Skreddersydd pakke uten rolle, søk på tvers av roller');
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle roller/.test(await tekst(side, '.r-sidekolonne')), await tekst(side, '.r-sidekolonne'));
+  await side.click('#r-ny-skr-felles');
+  await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
+  await klar(side);
+  sjekk('ny pakke uten rolle: ingen «For rollen …», felles ingress', !(await finnes(side, '.r-redhode .r-overlinje')) && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')), await tekst(side, '.r-redhode'));
+  sjekk('ny pakke uten rolle: «Når du lagrer» sier at den ikke legges til noen rolle', /uten å legges til noen rolle/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
+  await side.fill('#r-pakke-navn', 'Felles lederstøtte');
+  await side.fill('#r-pakke-beskrivelse', 'Laget fra oversikten, uten rolle.');
+  await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
+  await side.waitForSelector('#r-apne-skoleleder');
+  await side.click('#r-apne-skoleleder');
+  await side.waitForSelector('.r-gruppe [data-kilde="pakke:skoleleder"]');
+  for (const id of await side.$$eval('.r-gruppe [data-kilde="pakke:skoleleder"] .r-avkryss:not([disabled])', (x) => x.slice(0, 2).map((b) => b.id))) await side.check('#' + id);
+  await side.waitForTimeout(150);
+  await side.click('#r-lagre-pakke');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
+  await klar(side);
+  const skrSide = await tekst(side, '#r-skrliste');
+  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen rolle', /Felles lederstøtte/.test(skrSide) && /brukes ikke i noen rolle/.test(await tekst(side, '#r-skrliste li:first-child')), skrSide);
+  sjekk('oversikten: «Skreddersydde pakker (2)»', /\(2\)/.test(await tekst(side, '#r-skr-t')));
+  await side.fill('#r-skrsok', 'lederstøtte');
+  sjekk('søk i oversikten filtrerer på navn', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')));
+  sjekk('søk i oversikten: statusmelding med antall', /1 pakke av 2/.test(await tekst(side, '#r-skrsok-status')), await tekst(side, '#r-skrsok-status'));
+  // Søk på en tjenestetittel som bare står i pakkens tilganger (ikke i navnet eller beskrivelsen).
+  const fellesTjTittel = await side.evaluate(async (a) => {
+    const w = await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json();
+    const p = w.pakker.find((x) => x.navn === 'Felles lederstøtte');
+    return w.oppslag.tjenester[p.tilganger[0].tjeneste].tittel;
+  }, aid);
+  sjekk('tjenestetittelen står ikke i pakkenavnet', !/lederstøtte|laget fra oversikten/i.test(fellesTjTittel), fellesTjTittel);
+  await side.fill('#r-skrsok', fellesTjTittel);
+  sjekk('søk i oversikten finner på tjenestetittel', /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), `${fellesTjTittel}: ${await tekst(side, '#r-skrliste')}`);
+  await side.fill('#r-skrsok', 'finnesikkexyz');
+  sjekk('søk i oversikten uten treff', /Ingen skreddersydde pakker passer/.test(await tekst(side, '#r-skrliste')));
+  await side.fill('#r-skrsok', '');
+  // Ny rolle: finn pakken laget i en annen rolle og pakken uten rolle med søket i «Legg til eksisterende».
+  await side.click('#r-ny-rolle');
+  await klar(side);
+  await side.fill('#r-rolle-navn', 'Assistent');
+  sjekk('rolleredigeringen har ingen <select> for eksisterende pakker', !(await finnes(side, '#r-velg-eksisterende')) && !(await finnes(side, '#r-sek-skr select')));
+  await side.click('#r-vis-eksisterende');
+  sjekk('«Legg til eksisterende» åpner søket med fokus i feltet', await side.evaluate(() => document.activeElement.id === 'r-eks-sok') && await side.getAttribute('#r-vis-eksisterende', 'aria-expanded') === 'true');
+  sjekk('søkefeltet har etikett, listen har navn', /Søk i arbeidsområdets skreddersydde pakker/.test(await tekst(side, 'label[for="r-eks-sok"]')) && !!(await side.getAttribute('#r-eks-treff', 'aria-label')));
+  sjekk('uten søk vises alle pakkene i arbeidsområdet (2)', (await side.$$eval('#r-eks-treff li[data-pakke]', (l) => l.length)) === 2 && /2 pakker kan legges til/.test(await tekst(side, '#r-eks-status')), await tekst(side, '#r-eks-status'));
+  await side.fill('#r-eks-sok', 'skoleleder standard');
+  sjekk('søket finner pakken laget i en annen rolle, med hvilke roller som bruker den', /Skoleleder standard/.test(await tekst(side, '#r-eks-treff')) && /brukes i 1 rolle \(Skoleleder\)/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
+  await side.fill('#r-eks-sok', fellesTjTittel);
+  sjekk('«Legg til eksisterende» finner på tjenestetittel', /Felles lederstøtte/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
+  await side.fill('#r-eks-sok', 'lederstøtte');
+  sjekk('søket finner pakken uten rolle (felles)', (await side.$$eval('#r-eks-treff li[data-pakke]', (l) => l.length)) === 1 && /Felles for arbeidsområdet/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
+  sjekk('statusmelding (aria-live) med antall treff', /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')) && await side.getAttribute('#r-eks-status', 'aria-live') === 'polite');
+  await side.focus('#r-eks-sok');
+  await side.keyboard.press('ArrowDown');
+  await side.evaluate(() => { window.__skrMelding = document.querySelector('#r-skr-melding'); });
+  sjekk('tastatur: pil ned går til «Legg til»', await side.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Legg til Felles lederstøtte i rollen');
+  await side.keyboard.press('Enter');
+  await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-sek-skr .r-skrkort-rad')?.textContent || ''));
+  await side.waitForFunction(() => /er lagt til i rollen/.test(document.querySelector('#r-skr-melding')?.textContent || ''));
+  sjekk('pakken er lagt til rollen, med melding', /er lagt til i rollen/.test(await tekst(side, '#r-skr-melding')) && /\(1\)/.test(await tekst(side, '#r-sek-skr-t')));
+  sjekk('meldingen står i den samme live-regionen som før (lages ikke på nytt)', await side.evaluate(() => window.__skrMelding === document.querySelector('#r-skr-melding')));
+  sjekk('søket er tømt etter «Legg til», statusen viser pakkene som er igjen', await side.inputValue('#r-eks-sok') === '' && /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')), await tekst(side, '#r-eks-status'));
+  sjekk('pakken står ikke lenger blant treffene', !/Felles lederstøtte/.test(await tekst(side, '#r-eks-treff')));
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /\/rolle\/r[0-9a-f]+$/.test(location.hash));
+  await klar(side);
+  const assistent = await side.evaluate(() => location.hash.split('/').pop());
+  sjekk('rollen Assistent er lagret med den felles pakken', /Felles lederstøtte/.test(await tekst(side, '#r-sek-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-sek-skr')), await tekst(side, '#r-sek-skr'));
+  // Pakkens side uten rolle: «Brukes i roller (1)» og at den er felles.
+  await gaa(side, `#/roller/${aid}`);
+  // Søk på rollenavnet (står verken i pakkenavnet eller beskrivelsen): bare pakken som brukes i rollen Assistent.
+  await side.fill('#r-skrsok', 'assistent');
+  sjekk('søk i oversikten finner på rollenavn', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), await tekst(side, '#r-skrliste'));
+  await side.fill('#r-skrsok', '');
+  await side.click('#r-skrliste a:text("Felles lederstøtte")');
+  await side.waitForFunction(() => /\/pakke\/p[0-9a-f]+$/.test(location.hash));
+  await klar(side);
+  sjekk('pakkens side: brukes i 1 rolle, felles for arbeidsområdet', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')) && /felles for arbeidsområdet/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
+  // Rydd opp: slett rollen Assistent og pakken.
+  await gaa(side, `#/roller/${aid}/rolle/${assistent}`);
+  await side.click('#r-slett-rolle');
+  await side.click('#r-b-ok');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
+  await klar(side);
+  await side.click('#r-skrliste a:text("Felles lederstøtte")');
+  await klar(side);
+  await side.click('#r-slett-pakke');
+  await side.waitForSelector('dialog.r-bekreft[open]');
+  await side.click('#r-b-ok');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
+  await klar(side);
+  sjekk('den felles pakken er slettet', /\(1\)/.test(await tekst(side, '#r-skr-t')) && !/Felles lederstøtte/.test(await tekst(side, '#r-skrliste')));
 
   // ---------- slett rollen og pakken ----------
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);

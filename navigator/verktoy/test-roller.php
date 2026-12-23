@@ -383,8 +383,13 @@ sjekk('rolle i annet arbeidsområde gir 404', hent('PUT', "/api/arbeidsomrade/$A
 
 echo "skreddersydde pakker\n";
 $til = fn(array $l) => array_map(fn($x) => ['tjeneste' => $x[0], 'handlinger' => $x[1], 'kilde' => $x[2]], $l);
-$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'tilganger' => $til($SKR_PERSONALLEDER)], n($NE));
-sjekk('uten forRolle gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'forRolle' => 'rfinnes', 'tilganger' => $til($SKR_PERSONALLEDER)], n($NE));
+sjekk('ukjent forRolle gir 400 (felt forRolle), og ingen pakke lages', $x['status'] === 400 && ($x['json']['felt'] ?? '') === 'forRolle'
+    && count(hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['json']['pakker'] ?? [1]) === 0, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'forRolle' => 123, 'tilganger' => $til($SKR_PERSONALLEDER)], n($NE));
+sjekk('forRolle som ikke er tekst gir 400', $x['status'] === 400 && ($x['json']['felt'] ?? '') === 'forRolle', vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID2/pakker", ['navn' => 'Personalleder', 'forRolle' => $R_PL, 'tilganger' => $til($SKR_PERSONALLEDER)], n($NE));
+sjekk('forRolle fra et annet arbeidsområde gir 400', $x['status'] === 400 && ($x['json']['felt'] ?? '') === 'forRolle', vis($x));
 $x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'forRolle' => $R_PL, 'tilganger' => []], n($NE));
 sjekk('uten tilganger gir 400', $x['status'] === 400, vis($x));
 $x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
@@ -428,6 +433,42 @@ sjekk('PUT pakke med for mye gir 400', hent('PUT', "/api/arbeidsomrade/$AID/pakk
 sjekk('PUT pakke med samme navn som en annen gir 409', hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['navn' => 'Personalleder'], n($NE))['status'] === 409);
 $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => $til($SKR_SKOLELEDER), 'beskrivelse' => "Daglig drift av grunnskole.\nTo linjer."], n($NE));
 sjekk('PUT pakke tilbake + beskrivelse med linjeskift', $x['status'] === 200, vis($x));
+
+echo "skreddersydde pakker felles for arbeidsområdet (uten forRolle)\n";
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Felles oppfølging', 'beskrivelse' => 'Laget uten rolle.', 'tilganger' => $til(array_slice($SKR_PERSONALLEDER, 0, 2))], n($NE));
+sjekk('pakke uten forRolle opprettes (201)', $x['status'] === 201, vis($x));
+$P_F = $x['json']['pakke'] ?? '';
+$pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_F] ?? [];
+sjekk('pakken uten rolle: lagetFor null og brukesI tom', array_key_exists('lagetFor', $pk) && $pk['lagetFor'] === null && ($pk['brukesI'] ?? null) === [], json_encode($pk));
+sjekk('ingen rolle fikk pakken', !array_filter($x['json']['roller'] ?? [], fn($r) => in_array($P_F, $r['skreddersydde'], true)));
+$lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
+sjekk('endringsloggen: pakke.opprettet uten rolle, ingen rolle.endret', ($lg[0]['type'] ?? '') === 'pakke.opprettet' && ($lg[0]['objekt'] ?? '') === 'Felles oppfølging'
+    && str_contains($lg[0]['detaljer'] ?? '', 'Felles for arbeidsområdet') && !(($lg[1]['type'] ?? '') === 'rolle.endret' && str_contains($lg[1]['detaljer'] ?? '', 'Felles oppfølging')), json_encode(array_slice($lg, 0, 2), JSON_UNESCAPED_UNICODE));
+$roller = array_column($x['json']['roller'] ?? [], null, 'id');
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_PL", ['skreddersydde' => array_merge($roller[$R_PL]['skreddersydde'] ?? [], [$P_F])], n($NE));
+sjekk('felles pakke legges til rollen Personalleder', $x['status'] === 200, vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_SL", ['skreddersydde' => array_merge($roller[$R_SL]['skreddersydde'] ?? [], [$P_F])], n($NE));
+sjekk('felles pakke legges til rollen Skoleleder', $x['status'] === 200, vis($x));
+$pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_F] ?? [];
+sjekk('felles pakke: brukesI har 2 roller, lagetFor fortsatt null', count($pk['brukesI'] ?? []) === 2 && in_array($R_PL, $pk['brukesI'], true) && in_array($R_SL, $pk['brukesI'], true)
+    && $pk['lagetFor'] === null, json_encode($pk['brukesI'] ?? null));
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Bare felles', 'skreddersydde' => [$P_F]], n($NE));
+sjekk('ny rolle med bare den felles pakken', $x['status'] === 201, vis($x));
+$R_F = $x['json']['rolle'] ?? '';
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_F/samlet", null, n($NE));
+sjekk('samlet tilgang for rolle med felles pakke: 2 tjenester, kilden er pakken', $xs['status'] === 200 && count($xs['json']['tilganger'] ?? []) === 2
+    && in_array('Felles oppfølging', array_column($xs['json']['kilder'] ?? [], 'navn'), true), vis($xs));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_F/samlet?format=archimate", null, n($NE));
+sjekk('ArchiMate for rolle med felles pakke er gyldig', $xs['status'] === 200 && str_contains($xs['kropp'], 'Felles oppfølging') && archimate($xs['kropp'])['feil'] === '', substr($xs['kropp'], 0, 200));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_F/samlet?format=csv", null, n($NE));
+sjekk('CSV for rolle med felles pakke', $xs['status'] === 200 && str_contains($xs['kropp'], 'Felles oppfølging'), substr($xs['kropp'], 0, 200));
+sjekk('slett rollen Bare felles', hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_F", null, n($NE))['status'] === 200);
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_F", null, n($NE));
+$roller = array_column($x['json']['roller'] ?? [], null, 'id');
+sjekk('sletting av felles pakke fjerner den fra begge roller', $x['status'] === 200 && ($roller[$R_PL]['skreddersydde'] ?? null) === [$P_PL]
+    && ($roller[$R_SL]['skreddersydde'] ?? null) === [$P_PL, $P_SL] && !in_array($P_F, array_column($x['json']['pakker'] ?? [], 'id'), true), vis($x));
+$lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
+sjekk('endringsloggen: pakke.slettet nevner begge rollene', ($lg[0]['type'] ?? '') === 'pakke.slettet' && str_contains($lg[0]['detaljer'] ?? '', 'rollene'), json_encode($lg[0] ?? null, JSON_UNESCAPED_UNICODE));
 
 echo "samlet tilgang og eksport\n";
 $x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet", null, n($NE));

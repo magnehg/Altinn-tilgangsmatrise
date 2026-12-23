@@ -1208,25 +1208,35 @@ async function pakkerRute(aid, rest, m, { L, v, ok, kropp }) {
       metode(m, ['POST']);
       const b = kroppen(kropp);
       if (ws.pakker.length >= R_MAKS_PAKKER) throw new RFeil(`Et arbeidsområde kan ha høyst ${R_MAKS_PAKKER} skreddersydde pakker.`, 409, 'grense');
-      const ri = typeof b.forRolle === 'string' ? finn(ws.roller, b.forRolle) : null;
-      if (ri === null) throw new RFeil('En skreddersydd pakke må lages for en rolle (forRolle).', 400, 'felt', { felt: 'forRolle' });
-      if (ws.roller[ri].skreddersydde.length >= R_MAKS_SKR_I_ROLLE) throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+      // En skreddersydd pakke lages én gang for arbeidsområdet og kan brukes i alle roller. Med forRolle
+      // («Ny skreddersydd pakke for denne rollen») legges den samtidig til den rollen.
+      const fr = b.forRolle ?? null;
+      if (fr !== null && fr !== '' && typeof fr !== 'string') throw new RFeil('forRolle må være id-en til en rolle.', 400, 'felt', { felt: 'forRolle' });
+      let ri = null;
+      if (typeof fr === 'string' && fr !== '') {
+        ri = finn(ws.roller, fr);
+        if (ri === null) throw new RFeil('Fant ikke rollen pakken skulle legges til (forRolle).', 400, 'felt', { felt: 'forRolle' });
+        if (ws.roller[ri].skreddersydde.length >= R_MAKS_SKR_I_ROLLE) throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+      }
       const navn = rTekst(b.navn ?? '', 'navn', R_NAVN_MAKS, true);
       unikt(ws.pakker, navn, null, 'en skreddersydd pakke');
       const t = L.validerTilganger(b.tilganger ?? null, [], versjon);
       if (!t.length) throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', { felt: 'tilganger' });
       const s = { id: 'p' + tilfeldigHex(6), navn, beskrivelse: rTekst(b.beskrivelse ?? '', 'beskrivelse', R_TEKST_MAKS, false, true),
-        lagetFor: ws.roller[ri].id, tilganger: t, opprettet: na(), endret: na(), endretAv: av };
+        lagetFor: ri === null ? null : ws.roller[ri].id, tilganger: t, opprettet: na(), endret: na(), endretAv: av };
       ws.pakker.push(s);
-      ws.roller[ri].skreddersydde.push(s.id);
-      ws.roller[ri].endret = na();
-      ws.roller[ri].endretAv = av;
+      if (ri !== null) {
+        ws.roller[ri].skreddersydde.push(s.id);
+        ws.roller[ri].endret = na();
+        ws.roller[ri].endretAv = av;
+      }
       await lagreWs(ws);
       const a = L.pakkeAntall(s, 'begge');
       const a3 = L.pakkeAntall(s, '3');
-      await logg(ws, av, 'pakke.opprettet', navn, `Laget for rollen ${ws.roller[ri].navn}. ${a3.tjenester} tjenester, ${a3.tilganger} tilganger.`,
-        `Laget for rollen ${ws.roller[ri].navn}. ${a.tjenester} tjenester, ${a.tilganger} tilganger.`);
-      await logg(ws, av, 'rolle.endret', ws.roller[ri].navn, `La til den skreddersydde pakken «${navn}».`);
+      const hvor = ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen rolle ennå.' : `Laget for rollen ${ws.roller[ri].navn}.`;
+      await logg(ws, av, 'pakke.opprettet', navn, `${hvor} ${a3.tjenester} tjenester, ${a3.tilganger} tilganger.`,
+        `${hvor} ${a.tjenester} tjenester, ${a.tilganger} tilganger.`);
+      if (ri !== null) await logg(ws, av, 'rolle.endret', ws.roller[ri].navn, `La til den skreddersydde pakken «${navn}».`);
       return ok(201, { pakke: s.id, ...L.visning(ws, meg, versjon, id) });
     }
     if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');

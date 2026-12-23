@@ -135,6 +135,10 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-tom { color: var(--muted); padding: 10px 0; font-size: 14px; }
 .r-skrliste > li { padding: 12px 0; border-top: 1px solid var(--l2); display: flex; flex-direction: column; gap: 6px; }
 .r-skrhode { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.r-sidekort > .r-knapperad { margin: 10px 0 4px; }
+.r-skrsok { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 6px; }
+.r-skrsok .r-felt { width: 100%; }
+.r-skrsok .r-etikett { font-size: 14px; }
 .r-tf dl { margin: 0; display: grid; gap: 10px; }
 .r-tf dl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .r-tf dt, .r-tf dd { margin: 0; font-size: 14px; }
@@ -197,6 +201,11 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-skrkort-hode { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .r-eksisterende { display: flex; flex-direction: column; gap: 6px; }
 .r-eksisterende[hidden] { display: none; }
+.r-ekstreff { max-height: 420px; overflow-y: auto; border-color: var(--okB); }
+.r-ekstreff-rad { align-items: flex-start; }
+.r-ekstreff-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.r-ekstreff-info strong { color: var(--ink); }
+.r-ekstreff-rad .r-knapp { flex: none; }
 .r-samletlinje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 16px 20px; background: var(--l1); border: 1px solid var(--l4); border-radius: 10px; }
 .r-samletlinje .knapp { margin-left: auto; }
 .r-tjliste { display: flex; flex-direction: column; }

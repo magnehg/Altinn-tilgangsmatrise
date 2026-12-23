@@ -39,8 +39,12 @@
  *   PUT    /api/arbeidsomrade/{aid}/roller/{rid}   (felt som sendes, erstattes)
  *   DELETE /api/arbeidsomrade/{aid}/roller/{rid}
  *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv|archimate
- *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle}
+ *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle?}
  *                                                  kilde = pakke:<id>, rolle:<id> eller enkelttilgang
+ *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
+ *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
+ * Skreddersydde pakker lages én gang per arbeidsområde og kan legges til alle roller i arbeidsområdet
+ * (rolle.skreddersydde = [pakke-id]). brukesI i oppslaget viser hvilke roller som bruker pakken.
  * Enkelttilganger: en rolle (enkelttilganger:[{tjeneste, handlinger}]) og en skreddersydd pakke (kilde «enkelttilgang»)
  * kan inneholde tjenester valgt enkeltvis. Bare tjenester som kan delegeres enkeltvis (enkeltvis i dataene) kan velges,
  * og bare handlinger som Altinn-pakkene og -rollene gir for tjenesten. Har tjenesten ingen kjente regler, lagres den
@@ -2433,13 +2437,21 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         if (count($ws['pakker']) >= R_MAKS_PAKKER) {
             throw new RFeil('Et arbeidsområde kan ha høyst ' . R_MAKS_PAKKER . ' skreddersydde pakker.', 409, 'grense');
         }
-        // En skreddersydd pakke lages alltid for en rolle («Ny skreddersydd pakke for denne rollen»).
-        $ri = is_string($b['forRolle'] ?? null) ? r_finn($ws['roller'], $b['forRolle']) : null;
-        if ($ri === null) {
-            throw new RFeil('En skreddersydd pakke må lages for en rolle (forRolle).', 400, 'felt', ['felt' => 'forRolle']);
+        // En skreddersydd pakke lages én gang for arbeidsområdet og kan brukes i alle roller. Med forRolle
+        // («Ny skreddersydd pakke for denne rollen») legges den samtidig til den rollen.
+        $fr = $b['forRolle'] ?? null;
+        if ($fr !== null && $fr !== '' && !is_string($fr)) {
+            throw new RFeil('forRolle må være id-en til en rolle.', 400, 'felt', ['felt' => 'forRolle']);
         }
-        if (count($ws['roller'][$ri]['skreddersydde']) >= R_MAKS_SKR_I_ROLLE) {
-            throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+        $ri = null;
+        if (is_string($fr) && $fr !== '') {
+            $ri = r_finn($ws['roller'], $fr);
+            if ($ri === null) {
+                throw new RFeil('Fant ikke rollen pakken skulle legges til (forRolle).', 400, 'felt', ['felt' => 'forRolle']);
+            }
+            if (count($ws['roller'][$ri]['skreddersydde']) >= R_MAKS_SKR_I_ROLLE) {
+                throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+            }
         }
         $navn = r_tekst($b['navn'] ?? '', 'navn', R_NAVN_MAKS, true);
         r_unikt_navn($ws['pakker'], $navn, null, 'en skreddersydd pakke');
@@ -2448,17 +2460,22 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
             throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', ['felt' => 'tilganger']);
         }
         $s = ['id' => 'p' . bin2hex(random_bytes(6)), 'navn' => $navn, 'beskrivelse' => r_tekst($b['beskrivelse'] ?? '', 'beskrivelse', R_TEKST_MAKS, false, true),
-            'lagetFor' => $ws['roller'][$ri]['id'], 'tilganger' => $t, 'opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
+            'lagetFor' => $ri === null ? null : $ws['roller'][$ri]['id'], 'tilganger' => $t, 'opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
         $ws['pakker'][] = $s;
-        $ws['roller'][$ri]['skreddersydde'][] = $s['id'];
-        $ws['roller'][$ri]['endret'] = time();
-        $ws['roller'][$ri]['endretAv'] = $meg['maskert'];
+        if ($ri !== null) {
+            $ws['roller'][$ri]['skreddersydde'][] = $s['id'];
+            $ws['roller'][$ri]['endret'] = time();
+            $ws['roller'][$ri]['endretAv'] = $meg['maskert'];
+        }
         r_lagre_ws($ws);
         $a = r_pakke_antall($D, $s, 'begge');
         $a3 = r_pakke_antall($D, $s, '3');
-        r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "Laget for rollen {$ws['roller'][$ri]['navn']}. {$a3['tjenester']} tjenester, {$a3['tilganger']} tilganger.",
-            "Laget for rollen {$ws['roller'][$ri]['navn']}. {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
-        r_logg($ws, $meg['maskert'], 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
+        $hvor = $ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen rolle ennå.' : "Laget for rollen {$ws['roller'][$ri]['navn']}.";
+        r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "$hvor {$a3['tjenester']} tjenester, {$a3['tilganger']} tilganger.",
+            "$hvor {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
+        if ($ri !== null) {
+            r_logg($ws, $meg['maskert'], 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
+        }
         return [201, ['pakke' => $s['id']] + r_visning($D, $ws, $meg, $versjon)];
     }
     if ($n !== 1) {

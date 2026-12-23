@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tilgangspakker og roller i Altinn</title>
-<meta name="claude:search" content="Oppslagsverk over alle tilgangspakker, roller og tjenester i Altinn 3, hentet fra Altinns åpne API-er. Du søker og filtrerer på person, privat virksomhet, kommune, fylkeskommune eller stat, ser hvilke tjenester en pakke gir og hvilke roller som gir den, bygger egne tilgangspakker som lagres i nettleseren, og eksporterer til PDF, Word, tekst eller Markdown. Mørkeblå flate med lyseblå og rosa markeringer, lister til venstre og detaljer til høyre.">
+<meta name="claude:search" content="Oppslagsverk over alle tilgangspakker, roller og tjenester i Altinn 3, hentet fra Altinns åpne API-er. Du søker og filtrerer på person eller virksomhet, ser hvilke tjenester en pakke gir og hvilke roller som gir den, bygger egne tilgangspakker som lagres i nettleseren, og eksporterer til PDF, Word, tekst eller Markdown. Mørkeblå flate med lyseblå og rosa markeringer, lister til venstre og detaljer til høyre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -302,7 +302,7 @@ function pDet(){
  const inC=CUSTOM.items.filter(c=>(c.pk||[]).includes(p.urn));
  $('pdet').innerHTML='<h2>'+esc(p.name)+'</h2><code>'+esc(p.urn)+'</code>'
   +'<div class="pills"><span class="pill">'+esc(A.group)+'</span><span class="pill">'+esc(A.name)+'</span><span class="pill'+(p.deleg?' y':'')+'">'+(p.deleg?'Kan delegeres':'Kan ikke delegeres')+'</span><span class="pill'+(p.assign?' y':'')+'">'+(p.assign?'Kan tildeles':'Kan ikke tildeles')+'</span>'+inC.map(c=>'<span class="pill c">I «'+esc(c.name)+'»</span>').join('')+'</div>'
-  +'<div class="pills"><span class="note">Gjelder for:</span>'+typePills(p)+'<button class="sm ghost" type="button" id="padj">Juster</button></div>'
+  +'<div class="pills"><span class="note">Gjelder for:</span>'+typePills(p)+'</div>'
   +'<p>'+esc(p.desc)+'</p>'
   +'<div class="bar"><button class="sm" type="button" id="padd">Legg til i egen pakke</button><button class="sm ghost" type="button" id="pcopy">Kopier URN</button></div>'
   +'<h4>Roller som gir pakken ('+g.length+')</h4>'+(g.length?'<ul class="rows">'+g.map(r=>'<li><a data-r="'+esc(r.id)+'">'+esc(r.name)+'</a><small>'+esc(r.provider+' · '+r.code)+'</small></li>').join('')+'</ul>':'<p class="note">Ingen rolle gir denne pakken automatisk. Den må delegeres.</p>')
@@ -310,7 +310,6 @@ function pDet(){
  const pa_=$('pall');if(pa_)pa_.onclick=()=>{SHOWALL=true;pDet()};SHOWALL=false;
  $('padd').onclick=()=>addToCustom([p.urn],[]);
  $('pcopy').onclick=()=>copy(p.urn);
- $('padj').onclick=()=>adjustTypes(p);
 }
 $('plist').onclick=e=>{const h=e.target.closest('.ah');if(h){const k=h.dataset.k,o=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',o);h.nextElementSibling.hidden=!o;if(o)OPEN.add(k);else{OPEN.delete(k);EXPALL=false}return}
  const b=e.target.closest('.item');if(!b)return;selP=b.dataset.u;$('plist').querySelectorAll('.item').forEach(x=>x.setAttribute('aria-selected',x===b));pDet();if(innerWidth<860)$('pdet').scrollIntoView()};
@@ -420,51 +419,22 @@ function importTxt(t){
 }
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){toast('Kunne ikke kopiere. Marker og kopier selv.')}}
 
-// ---------- hvem pakkene gjelder for (egen vurdering, Altinn skiller bare person og organisasjon)
-const AKTORER=[['person','Person'],['privat','Privat virksomhet'],['kommune','Kommune'],['fylke','Fylkeskommune'],['stat','Statlig virksomhet']];
+// ---------- hvem pakkene gjelder for: Altinns eget skille (gruppetypen på fullmaktsområdet), ingen egen inndeling
+// av virksomheter. Alle virksomheter ser alle tilgangspakker for virksomheter, slik Altinn gjør.
+const AKTORER=[['person','Person'],['virksomhet','Virksomhet']];
 const AKTNAVN=Object.fromEntries(AKTORER);
-const ORG=['privat','kommune','fylke','stat'];
-const P_=['privat'],PK_=['privat','kommune'],PKF=['privat','kommune','fylke'];
-const FORSLAG={
- 'skatt-naering':P_,
- 'kommuneoverlege':['kommune'],'barnehagemyndighet':['kommune'],
- 'sfo-leder':PK_,'skoleeier':PKF,'skoleleder':ORG,'ppt-leder':['kommune','fylke'],'opplaeringskontorleder':P_,
- 'statsforvalter-barnehage':['stat'],'statsforvalter-skole-og-opplearing':['stat'],
- 'barnehageeier':PK_,'barnehageleder':PK_,'godkjenning-av-personell':ORG,
- 'godkjenning-av-utdanningsvirksomhet':['privat','fylke','stat'],'hoyere-utdanning-og-hoyere-yrkesfaglig-utdanning':['privat','fylke','stat'],
- 'helsetjenester':ORG,'helsetjenester-personopplysninger-saerlig-kategori':ORG,
- 'pleie-omsorgstjenester-i-institusjon':PK_,'sosiale-omsorgstjenester-uten-botilbud-og-flyktningemottak':PK_,
- 'barnevern':['privat','kommune','stat'],'familievern':['privat','stat'],
- 'maskinporten-scopes-nuf':P_,'ffor-tilgangsstyrer-nuf':P_,'tjenester-nuf':P_,
- 'reindrift':P_,'akvakultur':P_,'dyrehold':P_,'fiske':P_,'jordbruk':P_,'skogbruk':P_,
- 'eiendomsmegler':P_,'oppforing-bygg-anlegg':P_,
- 'veitransport':P_,'lufttransport':P_,'sjofart':P_,'transport-i-ror':P_,'jernbanetransport':['privat','stat'],'lagring-og-andre-tjenester-tilknyttet-transport':P_,
- 'damp-varmtvann':PK_,'utvinning-raaolje-naturgass-kull':P_,'avfall-behandle-gjenvinne':PK_,'miljorydding-rensing':PK_,
- 'vann-kilde-rense-distrubere':PK_,'elektrisitet-produsere-overfore-distrubere':PK_,'samle-behandle-avlopsvann':PK_,
- 'kunst-og-underholdning':P_,'fornoyelser':P_,'lotteri-og-spill':P_,'sport-og-fritid':P_,'politikk':P_,
- 'servering':P_,'overnatting':P_,'varehandel':P_,
- 'elektronisk-kommunikasjon':P_,'informasjon-og-kommunikasjon':P_,'finansiering-og-forsikring':P_,'posttjenester':P_,'annen-tjenesteyting':P_
-};
-for(const k of ['mobler-og-annen-industri','metallvarer-elektrisk-utstyr-og-maskiner','gummi-plast-og-ikkemetallholdige-mineralprodukter','naeringsmidler-drikkevarer-og-tobakk','oljeraffinering-kjemisk-farmasoytisk-industri','metaller-og-mineraler','bergverk','trykkerier-reproduksjon-opptak','verft-og-andre-transportmidler','tekstiler-klaer-laervarer','trelast-trevarer-papirvarer','reparasjon-og-installasjon-av-maskiner-og-utstyr'])FORSLAG[k]=P_;
-const OK_='altinn-aktortyper';
-let OVR=store.get(OK_);if(!OVR||typeof OVR!=='object'||Array.isArray(OVR))OVR={};
-let AKT=store.get('altinn-aktor');if(!AKTNAVN[AKT])AKT='';
-function forslag(p){if(AREA.get(p.area)?.gtype==='Person')return ['person'];return FORSLAG[p.urn.split(':').pop()]||ORG}
-const typesOf=p=>Array.isArray(OVR[p.urn])?OVR[p.urn]:forslag(p);
+try{localStorage.removeItem('altinn-aktortyper')}catch(e){} // gamle justeringer av virksomhetstyper brukes ikke lenger
+let AKT=store.get('altinn-aktor');
+if(['privat','kommune','fylke','stat'].includes(AKT)){AKT='virksomhet';store.set('altinn-aktor',AKT)} // gammelt valg av virksomhetstype
+if(!AKTNAVN[AKT])AKT='';
+const typesOf=p=>[AREA.get(p.area)?.gtype==='Person'?'person':'virksomhet'];
 const matchP=p=>!AKT||typesOf(p).includes(AKT);
 const matchR=r=>{if(!AKT)return true;const ps=(r.pk||[]).map(u=>PKBY.get(u)).filter(Boolean);if(ps.length)return ps.some(matchP);return AKT==='person'?r.provider==='Sivilrettsforvaltningen':r.provider!=='Sivilrettsforvaltningen'};
 function aktBar(){
- $('akt').innerHTML='<span class="note">Gjelder for:</span>'+[['','Alle'],...AKTORER].map(([k,n])=>'<button type="button" class="sm" data-a="'+k+'" aria-pressed="'+(AKT===k)+'">'+esc(n)+'</button>').join('')
-  +'<span class="note">Altinn skiller bare mellom person og virksomhet. Skillet mellom privat, kommune, fylkeskommune og stat er vår egen vurdering ut fra pakkenavnene.</span>';
+ $('akt').innerHTML='<span class="note">Gjelder for:</span>'+[['','Alle'],...AKTORER].map(([k,n])=>'<button type="button" class="sm" data-a="'+k+'" aria-pressed="'+(AKT===k)+'">'+esc(n)+'</button>').join('');
 }
 $('akt').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;AKT=b.dataset.a;store.set('altinn-aktor',AKT);aktBar();route()};
-function typePills(p){const own=Array.isArray(OVR[p.urn]);return typesOf(p).map(t=>'<span class="pill y">'+esc(AKTNAVN[t])+'</span>').join('')+(own?'<span class="pill c">Justert av deg</span>':'')}
-function adjustTypes(p){
- const cur=typesOf(p);
- modal('Hvem gjelder «'+p.name+'» for?','<p class="note">Altinn merker pakken som '+esc(AREA.get(p.area)?.gtype==='Person'?'person':'organisasjon')+'. Valget brukes bare til filtrering her, og lagres i nettleseren.</p>'+AKTORER.map(([k,n])=>'<label class="chk"><input type="checkbox" value="'+k+'"'+(cur.includes(k)?' checked':'')+'><span>'+esc(n)+'</span></label>').join(''),[
-  ['Lagre','pri',()=>{const v=[...$('mb').querySelectorAll('input:checked')].map(i=>i.value);if(!v.length){toast('Velg minst én');return false}OVR[p.urn]=v;store.set(OK_,OVR);route()}],
-  ['Bruk forslaget','',()=>{delete OVR[p.urn];store.set(OK_,OVR);route()}],['Avbryt','ghost']]);
-}
+function typePills(p){return typesOf(p).map(t=>'<span class="pill y">'+esc(AKTNAVN[t])+'</span>').join('')}
 
 // ---------- lagring av filer
 let DL=null;
@@ -490,7 +460,7 @@ const sortRes=ids=>[...ids].sort((a,b)=>resName(a).localeCompare(resName(b),'nb'
 const resLi=id=>{const r=RES[id]||[id,'',''];return {k:'li',t:r[0],s:[r[1],id].filter(Boolean).join(' · ')}};
 function bPkg(p,L,withRes,B){
  const A=AREA.get(p.area)||{},g=(GIVEN.get(p.urn)||[]).filter(visRole);
- B.push({k:'h'+L,t:p.name},{k:'kv',a:'URN',b:p.urn},{k:'kv',a:'Gruppe og område',b:A.group+' / '+A.name},{k:'kv',a:'Gjelder for',b:typesOf(p).map(t=>AKTNAVN[t]).join(', ')+(Array.isArray(OVR[p.urn])?' (justert)':'')},{k:'kv',a:'Kan delegeres',b:yes(p.deleg)},{k:'kv',a:'Kan tildeles',b:yes(p.assign)});
+ B.push({k:'h'+L,t:p.name},{k:'kv',a:'URN',b:p.urn},{k:'kv',a:'Gruppe og område',b:A.group+' / '+A.name},{k:'kv',a:'Gjelder for',b:typesOf(p).map(t=>AKTNAVN[t]).join(', ')},{k:'kv',a:'Kan delegeres',b:yes(p.deleg)},{k:'kv',a:'Kan tildeles',b:yes(p.assign)});
  if(p.desc)B.push({k:'p',t:p.desc});
  B.push({k:'h'+(L+1),t:'Roller som gir pakken ('+g.length+')'});
  if(g.length)for(const r of g)B.push({k:'li',t:r.name,s:r.provider+' · '+r.code});else B.push({k:'p',t:'Ingen rolle gir pakken automatisk.'});

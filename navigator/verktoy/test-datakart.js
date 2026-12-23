@@ -6,7 +6,7 @@
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
  * Dekker: tom start, søk, velg pakke, merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
- * (ingen spor når det er av), sektor og «Gjelder for», delbar lenke, ingen overlappende tekst,
+ * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
  * ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
@@ -71,8 +71,8 @@ const overlapp = (side) => side.evaluate(() => {
   const nettleser = await chromium.launch();
   const kontekst = await nettleser.newContext({ viewport: { width: 1440, height: 1100 } });
   await kontekst.addInitScript(() => {
-    // Første besøk: sektor er valgt, så velkomstdialogen ikke dekker kartet.
-    if (!sessionStorage.getItem('test-init')) { localStorage.clear(); localStorage.setItem('navigator-sektor', 'begge'); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('test-init', '1'); }
+    // Første besøk: en gammel lagret sektor (fra før sektorvalget ble fjernet) skal ignoreres og ryddes bort.
+    if (!sessionStorage.getItem('test-init')) { localStorage.clear(); localStorage.setItem('navigator-sektor', 'offentlig'); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('test-init', '1'); }
   });
   const side = await kontekst.newPage();
   const konsoll = [];
@@ -82,9 +82,18 @@ const overlapp = (side) => side.evaluate(() => {
 
   console.log('Datakart: ' + BASIS);
   // ---------- 1) tom start ----------
-  await side.goto(BASIS + '/#/datakart');
+  // gammel lenke med sektor= i kartadressen: tåles, og parameteren fjernes fra adressen
+  await side.goto(BASIS + '/#/datakart?sektor=offentlig');
   await side.waitForSelector('.kart-flate', { timeout: 15000 });
   await rolig(side);
+  sjekk('ingen sektor: gammel lagret sektor er slettet og sektor= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-sektor') === null && !/sektor/.test(location.href)),
+    await side.evaluate(() => location.href));
+  sjekk('ingen sektor: ingen velkomstdialog og ingen sektorvalg i Innstillinger', await side.evaluate(() => !document.querySelector('dialog')
+    && !document.querySelector('#innst-panel input[name="sektor"]') && !document.querySelector('#ig-sektor')));
+  const tStart = await side.evaluate(() => document.body.innerText + '\n' + document.querySelector('#innst-panel').textContent);
+  sjekk('ingen sektor: ingen sektortekst i siden, toppfeltet eller Innstillinger', !/sektor|offentlig og privat|privat virksomhet|offentlig virksomhet|forslagsliste/i.test(tStart),
+    (tStart.match(/.{0,40}(sektor|offentlig og privat|privat virksomhet|offentlig virksomhet|forslagsliste).{0,40}/i) || [''])[0]);
+  sjekk('ingen sektor: ingen API-kall med sektor=', await side.evaluate(() => performance.getEntriesByType('resource').every((e) => !/sektor=/.test(e.name))));
   let t = await tilstand(side);
   sjekk('tom start: ingenting valgt', !t.sel && !t.valgt);
   sjekk('tom start: ingen tjenester, lenker eller noder i kartet', t.svc === 0 && t.lenker === 0 && t.noder === 0, JSON.stringify([t.svc, t.lenker, t.noder]));
@@ -265,36 +274,37 @@ const overlapp = (side) => side.evaluate(() => {
   sjekk('Altinn 2 av: valget beholdes', t.valgt && t.valgt.id === 'regnskapsforer-lonn');
   sjekk('Altinn 2 av: ingen spor av Altinn 2 i siden', !/Altinn ?2|altinn2|migrert/i.test(ta) && !(await side.isVisible('.kart-band')), (ta.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
 
-  // ---------- sektor og «Gjelder for» ----------
+  // ---------- «Gjelder for» (Altinns eget skille; ingen sektor) ----------
   await side.evaluate(() => { location.hash = '#/datakart'; });
   await side.waitForFunction(() => window.__datakart && !window.__datakart.K.state.sel);
   await rolig(side);
   if (!(await side.isVisible('.kart-lp'))) await side.click('.kart-verktoy button:has-text("Pakker etter område")');
+  // vent til kartet har tatt filteret i bruk (vis → api('kart') → settFiltre er asynkront) før pakkene telles
+  const antallPakker = (f) => side.waitForFunction((f) => {
+    const d = window.__datakart;
+    return d && d.K.filtre.for === f && d.v && d.K.fv === d.vFv ? d.v.startGroups.reduce((a, g) => a + g.areas.reduce((b, x) => b + x.n, 0), 0) : false;
+  }, f, { timeout: 15000 }).then((h) => h.jsonValue());
   await side.click('#gjelder-for button[data-for="person"]');
   await side.waitForFunction(() => [...document.querySelectorAll('.kart-lp-gruppe')].every((h) => /Innbygger|Vergemål/.test(h.textContent)));
   sjekk('Gjelder for = Person: bare personområder i pakkelisten', true);
+  const nPers = await antallPakker('person');
+  await side.click('#gjelder-for button[data-for="virksomhet"]');
+  const nVirk = await antallPakker('virksomhet');
   await side.click('#gjelder-for button[data-for="alle"]');
-  // vent til kartet har tatt filteret i bruk (vis → api('kart') → settFiltre er asynkront) før pakkene telles
-  const antallPakker = (sektor) => side.waitForFunction((sektor) => {
-    const d = window.__datakart;
-    return d && d.K.filtre.sektor === sektor && d.v && d.K.fv === d.vFv ? d.v.startGroups.reduce((a, g) => a + g.areas.reduce((b, x) => b + x.n, 0), 0) : false;
-  }, sektor, { timeout: 15000 }).then((h) => h.jsonValue());
-  await velg(side, '#innst-panel input[name="sektor"][value="offentlig"]');
-  const nOff = await antallPakker('offentlig');
-  await velg(side, '#innst-panel input[name="sektor"][value="begge"]');
-  const nAlle = await antallPakker('begge');
-  sjekk('sektor = offentlig gir færre pakker i kartet', nOff > 0 && nOff < nAlle, nOff + ' av ' + nAlle);
+  const nAlle = await antallPakker('alle');
+  sjekk('Gjelder for: person + virksomhet = alle (ingen pakker for virksomheter skjules)', nPers > 0 && nVirk > nPers && nPers + nVirk === nAlle, nPers + ' + ' + nVirk + ' = ' + nAlle);
+  sjekk('kartdata uten sektorfelt (ps)', await side.evaluate(() => !('ps' in window.__datakart.K.D)));
   // valget som et filter skjuler, forklares med navn og kommer tilbake når filteret tillates igjen
-  await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:tjenester-nuf&vis=stper'; });
-  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'tjenester-nuf');
-  await velg(side, '#innst-panel input[name="sektor"][value="offentlig"]');
-  await side.waitForFunction(() => window.__datakart.K.filtre.sektor === 'offentlig' && !window.__datakart.valgt());
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:innbygger-kultur&vis=stper'; });
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'innbygger-kultur');
+  await side.click('#gjelder-for button[data-for="virksomhet"]');
+  await side.waitForFunction(() => window.__datakart.K.filtre.for === 'virksomhet' && !window.__datakart.valgt());
   const skjult = await side.evaluate(() => [document.querySelector('.kart-status').textContent, location.hash]);
-  sjekk('filter skjuler valget: navnet i statuslinjen, ikke rå id', /«Tjenester NUF» er skjult med innstillingene dine/.test(skjult[0]) && !/pakke:tjenester-nuf/.test(skjult[0]), skjult.join(' | '));
-  await velg(side, '#innst-panel input[name="sektor"][value="begge"]');
-  await side.waitForFunction(() => window.__datakart.K.filtre.sektor === 'begge');
+  sjekk('filter skjuler valget: navnet i statuslinjen, ikke rå id', /«Kultur» er skjult med innstillingene dine/.test(skjult[0]) && !/pakke:innbygger-kultur/.test(skjult[0]) && !/sektor/i.test(skjult[0]), skjult.join(' | '));
+  await side.click('#gjelder-for button[data-for="alle"]');
+  await side.waitForFunction(() => window.__datakart.K.filtre.for === 'alle');
   const tilbake = await side.evaluate(() => [window.__datakart.valgt(), location.hash]);
-  sjekk('filter tilbake: valget og visningen kommer tilbake', tilbake[0] && tilbake[0].id === 'tjenester-nuf' && tilbake[1] === '#/datakart?valgt=pakke:tjenester-nuf&vis=stper', JSON.stringify(tilbake));
+  sjekk('filter tilbake: valget og visningen kommer tilbake', tilbake[0] && tilbake[0].id === 'innbygger-kultur' && tilbake[1] === '#/datakart?valgt=pakke:innbygger-kultur&vis=stper', JSON.stringify(tilbake));
 
   // ---------- 9) delbar lenke ----------
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:regnskapsforer-lonn&vis=stper&x=eier:skatteetaten'; });
@@ -330,6 +340,27 @@ const overlapp = (side) => side.evaluate(() => {
   await side.waitForSelector('#om-datakart');
   const om = await side.textContent('#om-datakart');
   sjekk('Om-siden har avsnittet Datakart (tema, bobler, perler)', /vår egen inndeling/.test(om) && /Bobler/.test(om) && /Perler/.test(om) && /\d+ temafelt/.test(om));
+  const omAlt = await side.textContent('.om-tekst');
+  sjekk('Om-siden: ingen sektor, «Alle virksomheter» forklart', !/sektor|offentlig og privat|forslagsliste|navigator-sektor/i.test(omAlt) && /Alle virksomheter/.test(omAlt),
+    (omAlt.match(/.{0,40}(sektor|offentlig og privat|forslagsliste).{0,40}/i) || [''])[0]);
+
+  // ---------- sektor= etter andre ruter (gamle lenker): ryddes, og id-en tolkes riktig ----------
+  for (const [inn, ut, tittel] of [['#/pakke/skoleleder?sektor=privat', '#/pakke/skoleleder', 'Skoleleder'], ['#/rolle/daglig-leder?sektor=offentlig', '#/rolle/daglig-leder', 'Daglig leder']]) {
+    await side.evaluate((h) => { location.hash = h; }, inn);
+    await side.waitForFunction((ut) => location.hash === ut, ut, { timeout: 5000 }).catch(() => {});
+    await side.waitForSelector('main h1', { timeout: 5000 }).catch(() => {});
+    await rolig(side);
+    const r = await side.evaluate(() => ({ hash: location.hash, h1: (document.querySelector('main h1') || {}).textContent || '', api: performance.getEntriesByType('resource').some((e) => /sektor/i.test(decodeURIComponent(e.name))) }));
+    sjekk(`sektor= ryddes etter ${inn.split('?')[0]} (hashchange), siden vises`, r.hash === ut && !r.api && r.h1.startsWith(tittel), JSON.stringify(r));
+  }
+  await side.goto(BASIS + '/#/pakke/skoleleder?sektor=privat');
+  await side.waitForSelector('main h1', { timeout: 15000 });
+  await rolig(side);
+  const rLast = await side.evaluate(() => ({ hash: location.hash, h1: document.querySelector('main h1').textContent, api: performance.getEntriesByType('resource').some((e) => /sektor/i.test(decodeURIComponent(e.name))) }));
+  sjekk('sektor= ryddes etter #/pakke/… (ny lasting), pakken vises', rLast.hash === '#/pakke/skoleleder' && /Skoleleder/.test(rLast.h1) && !rLast.api, JSON.stringify(rLast));
+  await side.goto(BASIS + '/#/datakart');
+  await side.waitForSelector('.kart-flate', { timeout: 15000 });
+  await rolig(side);
 
   // ---------- ytelse samlet og konsoll ----------
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:regnskapsforer-lonn'; });
@@ -340,27 +371,28 @@ const overlapp = (side) => side.evaluate(() => {
   const maks = (await tilstand(side)).maaling.maks;
   sjekk('ytelse: interaksjon < 100 ms (Vis, pekeren i skuffen, velg node)', Math.max(tVis, tSkuff, tVelg) < 100, [tVis, tSkuff, tVelg].map((x) => x.toFixed(1)).join(' / ') + ' ms; tregeste tegning i økten ' + maks.toFixed(1) + ' ms');
   // tunge tilstander: rollen Daglig leder (rundt 700 tjenester, 30 bobler, 700 rader i skuffen) og et bredt søk.
-  // Målt fra endringen til etter neste ramme (med stil og layout); medianen av tre for å tåle støy.
+  // Målt fra endringen til etter neste ramme (med stil og layout). Én oppvarmingsrunde som ikke telles, og medianen
+  // av fem målinger, så en enkelt treg ramme (søppeltømming, annen last på maskinen) ikke avgjør utfallet.
   const tilRamme = (kode) => side.evaluate(async (kode) => {
     const d = window.__datakart; d.settHash(''); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const t0 = performance.now(); (new Function(kode))(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     return performance.now() - t0;
   }, kode);
-  const median = async (kode) => { const r = []; for (let i = 0; i < 3; i++) r.push(await tilRamme(kode)); return r.sort((a, b) => a - b)[1]; };
+  const median = async (kode) => { await tilRamme(kode); const r = []; for (let i = 0; i < 5; i++) r.push(await tilRamme(kode)); return r.sort((a, b) => a - b)[2]; };
   const tDL = await median("window.__datakart.settHash('valgt=rolle:daglig-leder')");
   const tSokEr = await median("window.__datakart.settHash('valgt=sok:er')");
   await side.evaluate(() => { location.hash = '#/datakart?valgt=rolle:daglig-leder&vis=stperoh'; });
   await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'daglig-leder');
   await rolig(side);
   const tHover = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     tHover.push(await side.evaluate(async () => {
       const b = document.querySelector('#kart-rot .kart-n:not([aria-pressed="true"])');
       const t0 = performance.now(); b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       const t = performance.now() - t0; b.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); return t;
     }));
   }
-  const tHov = tHover.sort((a, b) => a - b)[1];
+  const tHov = tHover.sort((a, b) => a - b)[2];
   sjekk('ytelse: tunge tilstander < 100 ms til ramme (Daglig leder, søk «er», pekeren over en node med alle typer på)', Math.max(tDL, tSokEr, tHov) < 100, [tDL, tSokEr, tHov].map((x) => x.toFixed(1)).join(' / ') + ' ms');
   sjekk('pekeren i kartet beholder skuffen (markerer bare raden)', await side.evaluate(() => {
     const sk = document.querySelector('.kart-skuff'), n = document.querySelector('#kart-rot .kart-n:not([aria-pressed="true"])');

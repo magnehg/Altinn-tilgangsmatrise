@@ -15,7 +15,7 @@
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.py).
  *     Standard: uten Altinn 2. versjon=2|begge eller a2=1 gir data/kart-altinn2.json (alt, med Altinn 2-sonen).
- *     sektor= og for= filtreres i klienten (feltene ps og thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
+ *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
  *     versjon=2 gir også hele kartet (med Altinn 3): pakkene, som kartet er bygd rundt, finnes bare i Altinn 3.
  * Felles parametre:
  *   versjon=3|2|begge  Altinn 3 (standard), bare Altinn 2, eller begge. a2=1 er alias for versjon=begge.
@@ -34,7 +34,7 @@
  *         ServiceEditionCode eller ServiceEditionVersion (Altinn 2-kodene).
  *     Unntak: fritekst og lenker som tjenesteeieren selv har lagt inn på en Altinn 3-tjeneste, vises uendret
  *     (f.eks. en skjemalenke med serviceCode=… i URL-en). Det er kildedata, ikke Altinn 2-data.
- *   sektor=offentlig|privat|begge  filtrerer virksomhetspakker etter vår egen forslagsliste (Person-pakker berøres ikke).
+ *   sektor= ignoreres (bakoverkompatibilitet): skillet offentlig/privat er fjernet, alle virksomheter ser alle pakker.
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
  * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter);
  * med alle=1 i tillegg «raa» (hele rådataposten og alle regler). I standardmodus er raa posten uten
@@ -52,7 +52,7 @@ const DETALJFIL = 'tjenester-detaljer';
 const KARTFIL = 'kart';
 const KARTFIL_A2 = 'kart-altinn2';
 // Økes når strukturen i de bufrede indeksene endres (f.eks. meta3), så gamle cachefiler ikke brukes.
-const INDEKSVERSJON = 4;
+const INDEKSVERSJON = 5;
 // Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -472,17 +472,6 @@ function versjon(): string
     };
 }
 
-/** sektor=offentlig|privat|begge → 'offentlig', 'privat' eller null for begge. */
-function sektorfilter(): ?string
-{
-    return match (strtolower(param('sektor'))) {
-        '', 'begge', 'alle' => null,
-        'offentlig' => 'offentlig',
-        'privat' => 'privat',
-        default => throw new ApiFeil('Ugyldig verdi for «sektor». Bruk offentlig, privat eller begge.', 400),
-    };
-}
-
 /** Altinn-versjonen et element med altinn2-flagg hører til, sjekket mot valgt versjon. */
 function versjon_passer(bool $altinn2, string $versjon): bool
 {
@@ -492,7 +481,7 @@ function versjon_passer(bool $altinn2, string $versjon): bool
 /** Samlet filtervalg fra query-parametrene (validerer alle, så ugyldige verdier gir 400 på alle ruter). */
 function filtre(): array
 {
-    return ['versjon' => versjon(), 'sektor' => sektorfilter(), 'gruppe' => gruppefilter()];
+    return ['versjon' => versjon(), 'gruppe' => gruppefilter()];
 }
 
 /** for=person|virksomhet → gruppetype, eller null for alle. */
@@ -516,15 +505,11 @@ function sjekk_id(string $id): string
 }
 
 /**
- * Om pakken vises med valgte filtre: gruppetype (for=), sektor (Person-pakker har ingen sektor og
- * berøres ikke) og, for versjon=2, at pakken har minst én Altinn 2-tjeneste.
+ * Om pakken vises med valgte filtre: gruppetype (for=) og, for versjon=2, at pakken har minst én Altinn 2-tjeneste.
  */
 function pakke_synlig(array $D, array $p, array $f): bool
 {
     if ($f['gruppe'] !== null && ($D['omrader'][$p['omrade']]['gruppetype'] ?? '') !== $f['gruppe']) {
-        return false;
-    }
-    if ($f['sektor'] !== null && ($p['sektor'] ?? []) !== [] && !in_array($f['sektor'], $p['sektor'], true)) {
         return false;
     }
     return $f['versjon'] !== '2' || count(pakke_tilganger($D, $p, '2')) > 0;
@@ -587,7 +572,7 @@ function rute_meta(array $D): array
     return $meta + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f)];
 }
 
-/** Nøkkeltall for valgte filtre (versjon, sektor, for), slik at toppfeltet kan følge innstillingene. */
+/** Nøkkeltall for valgte filtre (versjon, for), slik at toppfeltet kan følge innstillingene. */
 function utvalg(array $D, array $f): array
 {
     $omrader = 0;
@@ -622,7 +607,7 @@ function utvalg(array $D, array $f): array
         $roller += rolle_synlig($D, $r, $f['versjon']) ? 1 : 0;
     }
     return [
-        'versjon' => $f['versjon'], 'sektor' => $f['sektor'] ?? 'begge',
+        'versjon' => $f['versjon'],
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => $tjenester, 'tjenesterIPakker' => count($iPakker),
         'pakketilganger' => $tilganger, 'roller' => $roller,
@@ -645,12 +630,12 @@ function rute_omrader(array $D): array
             }
             $t = pakke_tilganger($D, $p, $f['versjon']);
             $pakker[] = [
-                'id' => $pid, 'navn' => $p['navn'], 'sektor' => $p['sektor'] ?? [], 'antallTjenester' => count($t),
+                'id' => $pid, 'navn' => $p['navn'], 'antallTjenester' => count($t),
                 'antallTilganger' => array_sum(array_map('count', $t)),
             ];
         }
-        if ($pakker === [] && ($f['sektor'] !== null || $f['versjon'] === '2')) {
-            continue; // områder uten treff skjules når sektor- eller versjonsfilteret tømmer dem
+        if ($pakker === [] && $f['versjon'] === '2') {
+            continue; // områder uten treff skjules når versjonsfilteret tømmer dem
         }
         $ut[] = [
             'id' => $o['id'], 'navn' => $o['navn'], 'gruppe' => $o['gruppe'], 'gruppetype' => $o['gruppetype'],
@@ -714,7 +699,7 @@ function rute_tjeneste(array $D, string $id): array
         throw new ApiFeil('Fant ikke tjenesten.', 404); // Altinn 2 vises bare når det bes om
     }
     $alle = bryter('alle');
-    // gisAv.pakker filtreres på for= og sektor (ikke versjon: tjenesten er allerede valgt).
+    // gisAv.pakker filtreres på for= (ikke versjon: tjenesten er allerede valgt).
     $fp = ['versjon' => 'begge'] + $f;
     $pakker = [];
     $roller = [];
@@ -725,7 +710,7 @@ function rute_tjeneste(array $D, string $id): array
             $p = $D['pakker'][$sid];
             $sett[$sid] = true;
             if (pakke_synlig($D, $p, $fp)) {
-                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'sektor' => $p['sektor'] ?? [], 'handlinger' => $h];
+                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h];
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
@@ -737,7 +722,7 @@ function rute_tjeneste(array $D, string $id): array
     // Pakker som lister tjenesten i pakke-API-et, men mangler regel i policyen.
     foreach ($D['pakker'] as $pid => $p) {
         if (!isset($sett[$pid]) && in_array($id, $p['tjenester'], true) && pakke_synlig($D, $p, $fp)) {
-            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'sektor' => $p['sektor'] ?? [], 'handlinger' => []];
+            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => []];
         }
     }
     usort($pakker, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
@@ -945,7 +930,7 @@ function kartversjon(): string
  */
 function rute_kart(string $etag, bool $hode): void
 {
-    // sektor= og for= filtreres i klienten, men valideres som på de andre rutene (ugyldige verdier gir 400)
+    // for= filtreres i klienten, men valideres som på de andre rutene (ugyldig verdi gir 400); sektor= ignoreres
     $tekst = @file_get_contents(kartfil(filtre()['versjon']));
     if ($tekst === false || $tekst === '') {
         throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.py.', 503);

@@ -364,7 +364,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .innst-gruppe + .innst-gruppe { margin-top: 10px; }
 .innst-gruppe > legend, .innst-under > legend { padding: 14px 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); float: left; width: 100%; }
 .innst-gruppe > legend + * { clear: both; }
-.innst-merknad { margin: 6px 0 0; font-size: 13px; color: var(--muted); clear: both; }
 .radio { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
 .radio:hover { background: var(--l1); }
 .radio input, .tema-valg input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
@@ -399,6 +398,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 
 /* statuschips i filterlinjen */
 .statuschips { display: flex; flex-wrap: wrap; gap: 8px; }
+.statuschips[hidden] { display: none; }
 .statuschip {
   display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 19px; cursor: pointer;
   border: 1px solid var(--ab2); background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600;
@@ -408,26 +408,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .a2-chip .chip-x { font-size: 18px; line-height: 1; font-weight: 400; }
 #a2-valg { margin-left: 60px; }
 .om-under { margin: 18px 0 6px; font-size: 16px; font-weight: 700; }
-
-/* ---------- førstegangsvalg ---------- */
-.forste {
-  width: min(640px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--l3); border-radius: 12px;
-  background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .45);
-}
-.forste::backdrop { background: rgb(10 20 18 / 0.55); }
-.forste-indre { padding: 28px 32px 24px; }
-.forste-tittel { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 34px; line-height: 1.1; }
-.forste-tekst { margin: 12px 0 0; color: var(--text2); font-size: 16px; }
-.forste-valg { display: grid; gap: 10px; margin-top: 20px; }
-.stort-valg {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 16px 20px; text-align: left;
-  border: 1px solid var(--l5); border-radius: 10px; background: var(--input); cursor: pointer; min-height: 64px;
-}
-.stort-valg:hover { border-color: var(--accent); background: var(--accentSoft); }
-.stort-valg:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.sv-tittel { font-size: 18px; font-weight: 700; color: var(--ink); }
-.sv-under { font-size: 14px; color: var(--muted); }
-.forste-fot { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
 
 /* ---------- tjenestepanelet ---------- */
 .panel-tittel { hyphens: auto; overflow-wrap: break-word; }
@@ -577,8 +557,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .om-modus .omrader { display: none; }
 }
 @media (max-width: 520px) {
-  .forste-indre { padding: 22px 20px 18px; }
-  .forste-tittel { font-size: 28px; }
   .tema-rutenett { grid-template-columns: 1fr; }
   .felt-rad > dt { flex-basis: 100%; }
   .om-lenke { display: none; }

@@ -86,13 +86,13 @@ export class Kart {
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
-  // sektor og «Gjelder for» fra navigatorens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  // «Gjelder for» fra navigatorens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
   settFiltre(f, stille) {
     const D = this.D;
-    this.filtre = Object.assign({ sektor: 'begge', for: 'alle' }, this.filtre || {}, f || {});
-    const gt = { person: 'Person', virksomhet: 'Organisasjon' }[this.filtre.for] || null, bit = { offentlig: 1, privat: 2 }[this.filtre.sektor] || 0;
+    this.filtre = Object.assign({ for: 'alle' }, this.filtre || {}, f || {});
+    const gt = { person: 'Person', virksomhet: 'Organisasjon' }[this.filtre.for] || null;
     this.thOk = D.th.map((t, k) => !gt || !D.thg[k] || D.thg[k] === gt);
-    this.pOk = D.p.map((p, i) => !!this.thOk[p[6]] && (!bit || !D.ps[i] || !!(D.ps[i] & bit)));
+    this.pOk = D.p.map(p => !!this.thOk[p[6]]);
     this.sPf = this.sP0.map(l => l.filter(x => this.pOk[x[0]]));
     this.aPf = this.aP0.map(l => l.filter(pi => this.pOk[pi]));
     this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
@@ -113,7 +113,7 @@ export class Kart {
   husk(id, hash){
     this.ventende = id ? { id: id, hash: hash } : null;
     const sel = this.fraId(id), typ = String(id || '').split(':')[0];
-    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine (sektor eller «Gjelder for»).';
+    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Gjelder for»).';
     else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + ' finnes ikke i kartet med innstillingene dine.';
   }
   glem(){ this.ventende = null; this.ugyldig = ''; }
@@ -989,13 +989,13 @@ function oppdater(g, n) {
 export class Datakart {
   /**
    * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i navigatorens søkepanel).
-   * opt: { a2-fil følger dataene; sektor, for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
+   * opt: { a2-fil følger dataene; for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
    */
   constructor(rot, data, opt) {
     const t0 = performance.now();
     this.rot = rot;
     this.opt = opt || {};
-    this.K = new Kart(data, { sektor: this.opt.sektor, for: this.opt.for });
+    this.K = new Kart(data, { for: this.opt.for });
     this.K.sokFra = (q) => this.sokFra(q);
     this.sokBoks = this.opt.sokBoks || null;
     this.H = [];

@@ -909,7 +909,6 @@ def lag_data(L, med_a2):
     DATA['regd'] = [r['d'] for r in REG]          # omriss av temafeltene (SVG-sti, samme rekkefølge som reg/th)
     DATA['regt'] = [L['tint'][k] for k in range(len(REG))]  # tone 0–4 per temafelt (farge fra fargetemaet)
     DATA['thg'] = [gtype.get(o, '') for o in TH2]  # gruppetype (Organisasjon/Person) per tema, for «Gjelder for»
-    DATA['ps'] = [(1 if 'offentlig' in (p.get('sektor') or []) else 0) + (2 if 'privat' in (p.get('sektor') or []) else 0) for p in PV]
     DATA['tema'] = {'antall': len(TH), 'pakke': kilde[0], 'tekst': kilde[1], 'uten': kilde[2]}
     return DATA
 

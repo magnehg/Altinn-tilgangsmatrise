@@ -89,12 +89,13 @@ sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []
 sjekk('kjente mangler: 126 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 126 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
 sjekk('standard: kjente mangler uten Altinn 2 (ingen tjenester bare i pakke-API-et)', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0
     && ($mb['kjenteMangler']['tjenesterBareIPakkeApi'] ?? 0) === 1105);
-sjekk('utvalg (standard: versjon 3, begge sektorer)', har_nokler($m['utvalg'] ?? null, ['versjon', 'sektor', 'for', 'omrader', 'pakker', 'tjenester', 'tjenesterIPakker', 'pakketilganger', 'roller'])
+sjekk('utvalg (standard: versjon 3, alle pakker)', !isset($m['utvalg']['sektor']) && har_nokler($m['utvalg'] ?? null, ['versjon', 'for', 'omrader', 'pakker', 'tjenester', 'tjenesterIPakker', 'pakketilganger', 'roller'])
     && $m['utvalg']['versjon'] === '3' && $m['utvalg']['pakker'] === 223 && $m['utvalg']['tjenester'] === 3364 - 1378 && $m['utvalg']['roller'] === 170 - 41 - 1);
 $mv = hent('GET', '/api/meta?versjon=begge')['json']['utvalg'] ?? [];
 sjekk('utvalg versjon=begge teller alt', ($mv['tjenester'] ?? 0) === 3364 && ($mv['roller'] ?? 0) === 170);
-$mv = hent('GET', '/api/meta?sektor=offentlig')['json']['utvalg'] ?? [];
-sjekk('utvalg sektor=offentlig: 179 pakker (103 offentlige + 76 person)', ($mv['pakker'] ?? 0) === 179, json_encode($mv));
+$mv = hent('GET', '/api/meta?for=virksomhet')['json']['utvalg'] ?? [];
+sjekk('utvalg for=virksomhet: 147 pakker (alle virksomhetspakker, uten skille offentlig/privat)', ($mv['pakker'] ?? 0) === 147, json_encode($mv));
+sjekk('meta har ikke sektor', !isset($m['sektor']));
 sjekk('handlinger på norsk', ($m['handlinger']['read'] ?? '') === 'Les' && ($m['handlinger']['write'] ?? '') === 'Skriv');
 
 $r2 = hent('GET', '/api/meta', ['If-None-Match: ' . ($r['hoder']['etag'] ?? 'x')]);
@@ -237,7 +238,7 @@ sjekk('ugyldig type gir 400', hent('GET', '/api/sok?q=skatt&type=tull')['status'
 echo "versjon (Tillegg 1)\n";
 sjekk('ugyldig versjon gir 400', hent('GET', '/api/omrader?versjon=4')['status'] === 400);
 sjekk('ugyldig versjon gir 400 også på meta og sok', hent('GET', '/api/meta?versjon=x')['status'] === 400 && hent('GET', '/api/sok?q=skatt&versjon=x')['status'] === 400);
-sjekk('parameter som liste gir 400', hent('GET', '/api/omrader?versjon%5B%5D=2')['status'] === 400 && hent('GET', '/api/omrader?sektor%5B%5D=a')['status'] === 400);
+sjekk('parameter som liste gir 400', hent('GET', '/api/omrader?versjon%5B%5D=2')['status'] === 400 && hent('GET', '/api/omrader?for%5B%5D=a')['status'] === 400);
 sjekk('ugyldig alle= og a2= gir 400', hent('GET', '/api/tjeneste/ske-innrapportering-amelding?alle=x')['status'] === 400 && hent('GET', '/api/omrader?a2=tull')['status'] === 400);
 sjekk('a2=1 er alias for versjon=begge', hent('GET', '/api/omrader?a2=1')['kropp'] === hent('GET', '/api/omrader?versjon=begge')['kropp']);
 sjekk('versjon=3 er standard', hent('GET', '/api/omrader?versjon=3')['kropp'] === hent('GET', '/api/omrader')['kropp']);
@@ -269,29 +270,37 @@ $e2 = hent('GET', '/api/eier/skatteetaten?versjon=2')['json'];
 sjekk('eier: versjon=2 viser bare Altinn 2-tjenester', count($e2['tjenester']) > 0 && count(array_filter($e2['tjenester'], fn($t) => !$t['altinn2'])) === 0
     && har_nokler($e2['antall'], ['skjulte', 'skjulteAltinn2']));
 
-echo "sektor (Tillegg 1)\n";
-sjekk('ugyldig sektor gir 400 på alle ruter', hent('GET', '/api/omrader?sektor=kommune')['status'] === 400
-    && hent('GET', '/api/pakke/a-ordning?sektor=x')['status'] === 400 && hent('GET', '/api/tjeneste/ske-innrapportering-amelding?sektor=x')['status'] === 400
-    && hent('GET', '/api/sok?q=skatt&sektor=x')['status'] === 400 && hent('GET', '/api/rolle/daglig-leder?sektor=x')['status'] === 400);
-sjekk('sektor=begge er standard', hent('GET', '/api/omrader?sektor=begge')['kropp'] === hent('GET', '/api/omrader')['kropp']);
-$p = hent('GET', '/api/pakke/skogbruk')['json']['pakke'] ?? [];
-sjekk('skogbruk er privat', ($p['sektor'] ?? null) === ['privat']);
-sjekk('kommuneoverlege er offentlig', (hent('GET', '/api/pakke/kommuneoverlege')['json']['pakke']['sektor'] ?? null) === ['offentlig']);
-sjekk('Person-pakker har ingen sektor', (hent('GET', '/api/pakke/innbygger-arbeidsliv')['json']['pakke']['sektor'] ?? null) === []);
-foreach (['offentlig' => 179, 'privat' => 218] as $sek => $forventet) {
-    $os = hent('GET', '/api/omrader?sektor=' . $sek)['json'];
-    $ps = array_merge(...array_map(fn($o) => $o['pakker'], $os));
-    sjekk("sektor=$sek: $forventet pakker, alle med sektoren eller uten sektor", count($ps) === $forventet
-        && count(array_filter($ps, fn($x) => $x['sektor'] !== [] && !in_array($sek, $x['sektor'], true))) === 0
-        && count(array_filter($os, fn($o) => $o['pakker'] === [])) === 0, (string) count($ps));
+echo "sektor er fjernet (alle virksomheter ser alle pakker)\n";
+// sektor= fra eldre lenker og klienter ignoreres (ikke 400), og ingen svar har sektor-felt.
+$sektorRuter = ['/api/meta', '/api/omrader', '/api/pakke/a-ordning', '/api/pakke/kommuneoverlege', '/api/tjeneste/ske-innrapportering-amelding',
+    '/api/sok?q=skatt', '/api/rolle/daglig-leder', '/api/eier/skatteetaten'];
+$ignorert = [];
+foreach ($sektorRuter as $sti) {
+    $std = hent('GET', $sti);
+    foreach (['offentlig', 'privat', 'begge', 'kommune', 'x', '%3Cscript%3E'] as $v) {
+        $x = hent('GET', $sti . (str_contains($sti, '?') ? '&' : '?') . 'sektor=' . $v);
+        if ($x['status'] !== 200 || $x['kropp'] !== $std['kropp']) {
+            $ignorert[] = "$sti sektor=$v ({$x['status']})";
+        }
+    }
 }
-$ids = array_column(array_merge(...array_map(fn($o) => $o['pakker'], hent('GET', '/api/omrader?sektor=offentlig')['json'])), 'id');
-sjekk('sektor=offentlig skjuler skogbruk, viser kommuneoverlege', !in_array('skogbruk', $ids, true) && in_array('kommuneoverlege', $ids, true));
-sjekk('sektor=privat skjuler kommuneoverlege i søk', !in_array('kommuneoverlege', array_column(hent('GET', '/api/sok?q=kommuneoverlege&sektor=privat')['json'], 'id'), true)
-    && in_array('kommuneoverlege', array_column(hent('GET', '/api/sok?q=kommuneoverlege&sektor=offentlig')['json'], 'id'), true));
-$t = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?sektor=offentlig')['json'];
-sjekk('tjeneste: gisAv.pakker har sektor og filtreres', count($t['gisAv']['pakker']) === 7 && har_nokler($t['gisAv']['pakker'][0], ['sektor']));
-sjekk('rolle: pakker filtreres på sektor', count(hent('GET', '/api/rolle/daglig-leder?sektor=offentlig')['json']['pakker']) < count(hent('GET', '/api/rolle/daglig-leder')['json']['pakker']));
+sjekk('sektor= ignoreres på alle ruter (200, samme svar som uten)', $ignorert === [], implode('; ', array_slice($ignorert, 0, 5)));
+sjekk('sektor[]= ignoreres også', hent('GET', '/api/omrader?sektor%5B%5D=a')['status'] === 200);
+$medSektor = [];
+foreach ($sektorRuter as $sti) {
+    $k = (string) hent('GET', $sti)['kropp'];
+    // Bare felt og egen tekst: tjenestetitler fra kilden kan inneholde «offentlig sektor» o.l.
+    if (preg_match('/"sektor"\s*:|"ps"\s*:|forslagsliste|[Ii]nndelingen i offentlig og privat/u', $k)) {
+        $medSektor[] = $sti;
+    }
+}
+sjekk('ingen svar har sektor-felt eller sektor-tekst', $medSektor === [], implode(', ', $medSektor));
+$os = hent('GET', '/api/omrader?for=virksomhet')['json'];
+$ids = array_column(array_merge(...array_map(fn($o) => $o['pakker'], $os)), 'id');
+sjekk('for=virksomhet viser alle virksomhetspakker, både skogbruk og kommuneoverlege', count($ids) === 147
+    && in_array('skogbruk', $ids, true) && in_array('kommuneoverlege', $ids, true), (string) count($ids));
+$t = hent('GET', '/api/tjeneste/ske-innrapportering-amelding')['json'];
+sjekk('tjeneste: gisAv.pakker uten sektor-felt', count($t['gisAv']['pakker']) > 0 && !array_key_exists('sektor', $t['gisAv']['pakker'][0]));
 
 echo "tjenestedetaljer (Tillegg 2)\n";
 $r = hent('GET', '/api/tjeneste/ske-innrapportering-amelding');
@@ -411,7 +420,7 @@ $sjekkRen = function (string $sti, string $tillatt = '') use (&$skitne, $a2ider)
 };
 $sjekkRen('/api/meta');
 $sjekkRen('/api/omrader');
-foreach (['sektor=offentlig', 'sektor=privat', 'for=person', 'for=virksomhet'] as $q) {
+foreach (['sektor=offentlig', 'for=person', 'for=virksomhet'] as $q) {
     $sjekkRen("/api/meta?$q");
     $sjekkRen("/api/omrader?$q");
 }
@@ -513,7 +522,7 @@ sjekk('status 200', $k['status'] === 200, (string) $k['status']);
 sjekk('Content-Type JSON utf-8', ($k['hoder']['content-type'] ?? '') === 'application/json; charset=utf-8');
 sjekk('Cache-Control og ETag', ($k['hoder']['cache-control'] ?? '') === 'public, max-age=300' && isset($k['hoder']['etag']));
 sjekk('Content-Length stemmer', (int) ($k['hoder']['content-length'] ?? -1) === strlen((string) $k['kropp']));
-sjekk('form', har_nokler($kj, ['nA3', 'W', 'H', 'th', 'gr', 'reg', 's', 'ty', 'e', 'p', 'acts', 'x', 'rca', 'rd', 'rk', 'r', 'id', 'regd', 'regt', 'thg', 'ps', 'tema'])
+sjekk('form', har_nokler($kj, ['nA3', 'W', 'H', 'th', 'gr', 'reg', 's', 'ty', 'e', 'p', 'acts', 'x', 'rca', 'rd', 'rk', 'r', 'id', 'regd', 'regt', 'thg', 'tema']) && !isset($kj['ps'])
     && har_nokler($kj['s'] ?? null, ['n', 'xy', 't', 'e', 'ty']) && har_nokler($kj['id'] ?? null, ['s', 'p', 'e', 'r', 'th']));
 $ns = count($kj['s']['n'] ?? []);
 sjekk('standard: 1 986 tjenester, alle med plass i hovedkartet', $ns === 3364 - 1378 && ($kj['nA3'] ?? 0) === $ns && count($kj['id']['s']) === $ns
@@ -521,7 +530,7 @@ sjekk('standard: 1 986 tjenester, alle med plass i hovedkartet', $ns === 3364 - 
     && array_filter(array_chunk(kart_dec($kj['s']['xy']), 2), fn($q) => $q[0] > $kj['W'] * 10 || $q[1] > $kj['H'] * 10) === []);
 sjekk('id-listene har samme lengde som dataene', count($kj['id']['p']) === count($kj['p']) && count($kj['id']['e']) === count($kj['e'])
     && count($kj['id']['r']) === count($kj['r']) && count($kj['id']['th']) === count($kj['th']) && count($kj['regd']) === count($kj['reg'])
-    && count($kj['regt']) === count($kj['reg']) && count($kj['ps']) === count($kj['p']) && count($kj['thg']) === count($kj['th']));
+    && count($kj['regt']) === count($kj['reg']) && count($kj['thg']) === count($kj['th']));
 sjekk('kjente fakta: pakken regnskapsforer-lonn og eieren skatteetaten finnes, 34 temafelt', in_array('regnskapsforer-lonn', $kj['id']['p'], true)
     && in_array('skatteetaten', $kj['id']['e'], true) && count($kj['reg']) === 34 && ($kj['tema']['antall'] ?? 0) === 34);
 sjekk('standard: ingen Altinn 2-spor (tekst, id-er, Altinn 2-sone, rolleflagg)', a2_spor($k, $a2ider, $UNNTAK['altinn-broker-test-resource-2']) === ''
@@ -551,7 +560,7 @@ sjekk('304 ved If-None-Match: *', hent('GET', '/api/kart', ['If-None-Match: *'])
 sjekk('standard-ETag gir 200 for versjon=begge', hent('GET', '/api/kart?versjon=begge', ['If-None-Match: ' . $e])['status'] === 200);
 $x = hent('HEAD', '/api/kart');
 sjekk('HEAD gir 200 uten kropp', $x['status'] === 200 && ($x['kropp'] === '' || $x['kropp'] === false));
-foreach (['versjon=4', 'versjon=x', 'versjon[]=2', 'a2=2', 'sektor=xx', 'for=xx', 'sektor=%3Cscript%3E'] as $q) {
+foreach (['versjon=4', 'versjon=x', 'versjon[]=2', 'a2=2', 'for=xx', 'for=%3Cscript%3E'] as $q) {
     $x = hent('GET', "/api/kart?$q");
     sjekk("ugyldig $q gir 400", $x['status'] === 400 && ($x['json']['status'] ?? 0) === 400 && ($x['hoder']['cache-control'] ?? '') === 'no-store');
 }

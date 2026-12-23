@@ -19,8 +19,8 @@ Om dataene:
   - Mangler eiernavnet i kildene, slås eieren opp via hasCompetentAuthority: først orgkode, så
     orgnr når bare ett eiernavn bruker nummeret.
 
-  - Hver virksomhetspakke får sektor ["offentlig", "privat"] etter vår egen forslagsliste (FORSLAG, samme som i
-    ../index.html); Person-pakker får ingen sektor.
+  - Pakkene deles ikke inn i offentlig og privat sektor: alle virksomheter ser alle tilgangspakker, slik Altinn gjør.
+    Det eneste skillet er Altinns eget: om fullmaktsområdet gjelder for person eller organisasjon (gruppetype).
   - data/tjenester-detaljer.json: {tjeneste-id: {kilde, felt (alle felt, bokmål der feltet er flerspråklig, tomme
     utelatt), detaljer (ordnet feltliste med norske etiketter for tjenestepanelet), raa (posten slik den kom fra
     tjenesteregisteret eller pakke-API-et), regler (alle subjekter i policyen med handlinger)}}.
@@ -79,54 +79,6 @@ KILDEBESKRIVELSER = [
     (KILDER[4], 'Tjenesteregisterets ressursliste: alle felt om hver tjeneste (tittel, beskrivelse, eier, type, status, referanser, kontaktpunkter …).'),
     (KILDER[5], 'Policy-reglene per tjeneste: hvilke subjekter (pakker, roller, org, partytype, tilgangslister …) som får hvilke handlinger.'),
 ]
-
-# Hvem tilgangspakkene gjelder for: vår egen forslagsliste (samme som FORSLAG i ../index.html),
-# ikke Altinns inndeling. Typer: privat, kommune, fylke, stat. Pakker som ikke står her: alle fire.
-_ORG = ['privat', 'kommune', 'fylke', 'stat']
-_P, _PK, _PKF = ['privat'], ['privat', 'kommune'], ['privat', 'kommune', 'fylke']
-FORSLAG = {
-    'skatt-naering': _P,
-    'kommuneoverlege': ['kommune'], 'barnehagemyndighet': ['kommune'],
-    'sfo-leder': _PK, 'skoleeier': _PKF, 'skoleleder': _ORG, 'ppt-leder': ['kommune', 'fylke'], 'opplaeringskontorleder': _P,
-    'statsforvalter-barnehage': ['stat'], 'statsforvalter-skole-og-opplearing': ['stat'],
-    'barnehageeier': _PK, 'barnehageleder': _PK, 'godkjenning-av-personell': _ORG,
-    'godkjenning-av-utdanningsvirksomhet': ['privat', 'fylke', 'stat'],
-    'hoyere-utdanning-og-hoyere-yrkesfaglig-utdanning': ['privat', 'fylke', 'stat'],
-    'helsetjenester': _ORG, 'helsetjenester-personopplysninger-saerlig-kategori': _ORG,
-    'pleie-omsorgstjenester-i-institusjon': _PK, 'sosiale-omsorgstjenester-uten-botilbud-og-flyktningemottak': _PK,
-    'barnevern': ['privat', 'kommune', 'stat'], 'familievern': ['privat', 'stat'],
-    'maskinporten-scopes-nuf': _P, 'ffor-tilgangsstyrer-nuf': _P, 'tjenester-nuf': _P,
-    'reindrift': _P, 'akvakultur': _P, 'dyrehold': _P, 'fiske': _P, 'jordbruk': _P, 'skogbruk': _P,
-    'eiendomsmegler': _P, 'oppforing-bygg-anlegg': _P,
-    'veitransport': _P, 'lufttransport': _P, 'sjofart': _P, 'transport-i-ror': _P, 'jernbanetransport': ['privat', 'stat'],
-    'lagring-og-andre-tjenester-tilknyttet-transport': _P,
-    'damp-varmtvann': _PK, 'utvinning-raaolje-naturgass-kull': _P, 'avfall-behandle-gjenvinne': _PK, 'miljorydding-rensing': _PK,
-    'vann-kilde-rense-distrubere': _PK, 'elektrisitet-produsere-overfore-distrubere': _PK, 'samle-behandle-avlopsvann': _PK,
-    'kunst-og-underholdning': _P, 'fornoyelser': _P, 'lotteri-og-spill': _P, 'sport-og-fritid': _P, 'politikk': _P,
-    'servering': _P, 'overnatting': _P, 'varehandel': _P,
-    'elektronisk-kommunikasjon': _P, 'informasjon-og-kommunikasjon': _P, 'finansiering-og-forsikring': _P, 'posttjenester': _P,
-    'annen-tjenesteyting': _P,
-}
-for _k in ['mobler-og-annen-industri', 'metallvarer-elektrisk-utstyr-og-maskiner',
-           'gummi-plast-og-ikkemetallholdige-mineralprodukter', 'naeringsmidler-drikkevarer-og-tobakk',
-           'oljeraffinering-kjemisk-farmasoytisk-industri', 'metaller-og-mineraler', 'bergverk',
-           'trykkerier-reproduksjon-opptak', 'verft-og-andre-transportmidler', 'tekstiler-klaer-laervarer',
-           'trelast-trevarer-papirvarer', 'reparasjon-og-installasjon-av-maskiner-og-utstyr']:
-    FORSLAG[_k] = _P
-
-
-def sektor_for(pid, gruppetype):
-    """offentlig = minst én av kommune/fylke/stat; privat = privat. Person-pakker får ingen sektor."""
-    if gruppetype == 'Person':
-        return []
-    typer = FORSLAG.get(pid, _ORG)
-    ut = []
-    if any(t in typer for t in ('kommune', 'fylke', 'stat')):
-        ut.append('offentlig')
-    if 'privat' in typer:
-        ut.append('privat')
-    return ut
-
 
 # Norske etiketter for tjenesteregisterets koder.
 RESSURSTYPE = {
@@ -509,7 +461,6 @@ def bygg(altinn, rules, rlist, extra):
         oid = omr_for_nokkel[p['area']]
         omr[oid]['pakker'].append(pid)
         pakker.append({'id': pid, 'urn': p['urn'], 'navn': p['name'], 'beskrivelse': p.get('desc') or '', 'omrade': oid,
-                       'sektor': sektor_for(pid, omr[oid]['gruppetype']),
                        'kanDelegeres': bool(p.get('deleg')), 'kanTildeles': bool(p.get('assign')),
                        'tjenester': list(dict.fromkeys(p.get('res') or [])), 'roller': []})
     pk = {p['id']: p for p in pakker}
@@ -665,12 +616,6 @@ def bygg(altinn, rules, rlist, extra):
             'rollekoderUtenTreff': sorted(ukjente_roller),
             'ukjentePakkerIRegler': sorted(ukjente_pakker),
         },
-        'sektor': {
-            'forklaring': 'Inndelingen i offentlig og privat er vår egen forslagsliste, ikke Altinns.',
-            'offentlig': sum(1 for p in pakker if 'offentlig' in p['sektor']),
-            'privat': sum(1 for p in pakker if 'privat' in p['sektor']),
-            'utenSektor': sum(1 for p in pakker if not p['sektor']),
-        },
     }
     data = {'meta': meta, 'omrader': omrader, 'pakker': pakker, 'roller': roller,
             'tjenester': tjenester, 'eiere': eierliste, 'tilganger': tilganger,
@@ -708,11 +653,9 @@ def valider(d):
             typ, _, v = k.partition(':')
             if (typ == 'pakke' and v not in p) or (typ == 'rolle' and v not in r):
                 feil.append('tilganger %s: %s' % (i, k))
-    for x in d['pakker']:
-        if not set(x.get('sektor', [])) <= {'offentlig', 'privat'}:
-            feil.append('pakke %s: ugyldig sektor %s' % (x['id'], x.get('sektor')))
-        if not x.get('sektor') and d['omrader'][[o['id'] for o in d['omrader']].index(x['omrade'])]['gruppetype'] != 'Person':
-            feil.append('pakke %s: virksomhetspakke uten sektor' % x['id'])
+    feil += ['pakke %s: har sektor (skillet offentlig/privat er fjernet)' % x['id'] for x in d['pakker'] if 'sektor' in x]
+    if 'sektor' in d['meta']:
+        feil.append('meta: har sektor (skillet offentlig/privat er fjernet)')
     td = d.get('tjenester-detaljer', {})
     if set(td) != t:
         feil.append('tjenester-detaljer: %d tjenester mangler, %d ukjente' % (len(t - set(td)), len(set(td) - t)))

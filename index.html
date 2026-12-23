@@ -103,12 +103,12 @@ mark{background:none;color:var(--pink);font-weight:700}
 [hidden]{display:none!important}
 .merke{display:flex;align-items:center;gap:12px;margin:0 0 18px}
 .merke-logo{flex:none}
-.merke-ramme{stroke:var(--line)}
-.merke-skive{stroke:var(--ok)}
-.merke-strek{stroke:var(--muted)}
-.merke-nord{stroke:var(--sky);fill:var(--sky)}
-.merke-sor{stroke:var(--sky)}
-.merke-nav{stroke:none;fill:var(--ink)}
+.merke-ramme{fill:#0b3b3c;stroke:var(--line);}
+.merke-skive{stroke:#eef5f3;}
+.merke-strek{stroke:#5fb0a3;}
+.merke-nord{stroke:#c9822f;}
+.merke-sor{fill:#c9822f;stroke:none;}
+.merke-nav{fill:#eef5f3;stroke:none;}
 .merke-navn{display:block;font-size:22px;font-weight:600;line-height:1.1}
 .merke-slagord{display:block;font-size:14px;color:var(--muted)}
 .bunn{max-width:1320px;margin:0 auto;padding:16px clamp(16px,4vw,40px) 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
@@ -118,7 +118,7 @@ mark{background:none;color:var(--pink);font-weight:700}
 </head>
 <body>
 <header>
-<div class="merke"><svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="0.7" y="0.7" width="38.6" height="38.6" rx="8" class="merke-ramme"></rect><circle cx="20" cy="20" r="13" class="merke-skive"></circle><path d="M20 7 V9.5 M20 30.5 V33 M7 20 H9.5 M30.5 20 H33" class="merke-strek"></path><path d="M20 11 L23 20 L17 20 Z" class="merke-nord"></path><path d="M17 20 L20 29 L23 20" class="merke-sor"></path><circle cx="20" cy="20" r="1.1" class="merke-nav"></circle></svg><span><span class="merke-navn">Navigatøren</span><span class="merke-slagord">Skaper oversikt over virksomhetens Altinn-tilganger</span></span></div>
+<div class="merke"><svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="60" height="60" rx="14" stroke-width="1.5" class="merke-ramme"></rect><path d="M46 46V20" stroke-width="7" class="merke-nord"></path><circle cx="46" cy="17.5" r="8" class="merke-sor"></circle><path d="M18 47V17" stroke-width="7" class="merke-skive"></path><path d="M18 17L46 47" stroke-width="7" class="merke-strek"></path><circle cx="18" cy="47" r="5.5" class="merke-nav"></circle></svg><span><span class="merke-navn">Navigatøren</span><span class="merke-slagord">Skaper oversikt over virksomhetens Altinn-tilganger</span></span></div>
 <h1>Tilgangspakker og roller i Altinn</h1>
 <p class="sub">Alle tilgangspakker, roller og tjenestene de gir, hentet fra Altinns åpne API-er. Filtrer på hvem pakkene gjelder for, bygg egne tilgangspakker av offisielle pakker og enkelttjenester, og eksporter til PDF, Word, tekst eller Markdown. Egne pakker lagres bare i denne nettleseren.</p>
 <div class="figs" id="figs"></div>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Datanavigator – lese-API over flate JSON-filer i ../data.
+ * Datanavigator – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
  * PHP 8.1+, ingen rammeverk, ingen database.
  *
  * Ruter (PATH_INFO eller ?r=):
@@ -11,6 +11,8 @@
  *   GET /api/rolle/{id}
  *   GET /api/eier/{id}
  *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
+ * Egne roller og skreddersydde tilgangspakker (lagring, innlogging med e-post, skriving): se api/roller.php
+ *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.py).
  *     Standard: uten Altinn 2. versjon=2|begge eller a2=1 gir data/kart-altinn2.json (alt, med Altinn 2-sonen).
  *     sektor= og for= filtreres i klienten (feltene ps og thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
@@ -73,7 +75,7 @@ const A2_REFERANSETYPER = ['ServiceCode', 'ServiceEditionCode', 'ServiceEditionV
 const A2_KILDEETIKETT = 'Altinn 2';
 const A2_TYPEETIKETTER = ['Altinn 2 tjenestekode', 'Altinn 2 utgavekode', 'Altinn 2 utgaveversjon'];
 
-final class ApiFeil extends Exception
+class ApiFeil extends Exception
 {
 }
 
@@ -1027,6 +1029,11 @@ function kjor(): void
 {
     $metode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $hode = $metode === 'HEAD';
+    $forste = explode('/', rute())[0];
+    if (r_er_rute($forste)) {
+        roller_kjor(explode('/', rute()), $metode); // Egne roller: egen ruting, skriving, ingen cache (api/roller.php)
+        return;
+    }
     try {
         if ($metode !== 'GET' && $metode !== 'HEAD') {
             header('Allow: GET, HEAD');
@@ -1082,5 +1089,8 @@ function kjor(): void
         send_json(500, ['feil' => 'Intern feil.', 'status' => 500], $hode);
     }
 }
+
+define('DATANAVIGATOR_API', true);
+require __DIR__ . '/roller.php';
 
 kjor();

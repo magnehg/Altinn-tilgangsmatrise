@@ -1,0 +1,40 @@
+<?php
+/**
+ * Konfig for Egne roller i Datanavigatoren.
+ * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig brukes standardverdiene under:
+ * lagring i navigator/lagring og e-post i logg-modus (lenkene skrives til lagring/epost.logg – bare for utvikling).
+ * En annen plassering kan settes med miljøvariabelen DATANAVIGATOR_KONFIG.
+ */
+return [
+    // Skrivbar mappe for JSON-filene. Anbefalt utenfor webroten, eiet av webserverbrukeren, rettighet 0700.
+    'lagring' => '/var/lib/datanavigator',
+
+    // Adressen til navigatoren slik brukerne ser den. Påkrevd for mail og smtp (lenkene i e-postene peker hit;
+    // den utledes aldri fra Host-hodet i produksjon).
+    'basisUrl' => 'https://navigator.eksempel.no/',
+
+    // Minst 32 tegn. Står den tom, lages en tilfeldig hemmelighet i lagring/.hemmelighet første gang.
+    // Brukes til konto-id-er (HMAC av e-post) og delingslenker. Byttes den, slutter alle delingslenker å virke.
+    'hemmelighet' => '',
+
+    'epost' => [
+        'metode' => 'smtp', // logg (utvikling) | mail (PHPs mail()) | smtp
+        'fra' => 'ikke-svar@navigator.eksempel.no',
+        'fraNavn' => 'Datanavigator',
+        'smtp' => [
+            'vert' => 'smtp.eksempel.no',
+            'port' => 587,
+            'kryptering' => 'tls', // tls (STARTTLS) | ssl (implisitt TLS, port 465) | ingen
+            'bruker' => '',
+            'passord' => '',
+            'tidsavbrudd' => 15,
+        ],
+    ],
+
+    'grenser' => [
+        'epostMellomrom' => 60,     // sekunder mellom to lenker til samme adresse
+        'epostPerTime' => 5,        // lenker/invitasjoner per adresse per time
+        'ipPerTime' => 20,          // forespørsler om innloggingslenke per IP-adresse per time
+        'invitasjonerPerTime' => 20, // invitasjoner per arbeidsområde per time
+    ],
+];

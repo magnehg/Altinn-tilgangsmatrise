@@ -1,0 +1,580 @@
+<?php
+/**
+ * Tester Egne roller og skreddersydde tilgangspakker (api/roller.php) over HTTP, med hele flyten:
+ * innlogging med e-post (engangslenke), arbeidsområde, roller, skreddersydde pakker, samlet tilgang og eksport,
+ * delingslenke (lesetilgang) og fornying, redaktører og invitasjoner, endringslogg, sletting, og feiltilfeller
+ * (ugyldige/utløpte/brukte lenker, validering, størrelsesgrenser, rate-begrensning, sperret lagring, ingen e-post i svar).
+ *
+ * Skriptet starter selv en egen utviklingsserver med en midlertidig lagringsmappe og testkonfig (e-post i logg-modus),
+ * og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa (navigator/lagring) berøres ikke.
+ *   php navigator/verktoy/test-roller.php [port]          (standard 8791)
+ * Avslutter med kode 0 når alt er grønt, ellers 1.
+ */
+declare(strict_types=1);
+
+$PORT = (int) ($argv[1] ?? 8791);
+$BASIS = "http://127.0.0.1:$PORT";
+$NAV = dirname(__DIR__);
+$TMP = sys_get_temp_dir() . '/datanavigator-test-roller-' . bin2hex(random_bytes(4));
+$LAGRING = "$TMP/lagring";
+mkdir($TMP, 0700, true);
+file_put_contents("$TMP/konfig.php", "<?php return " . var_export([
+    'lagring' => $LAGRING,
+    'epost' => ['metode' => 'logg'],
+    'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 5, 'ipPerTime' => 60, 'invitasjonerPerTime' => 20],
+], true) . ";\n");
+
+$server = proc_open(['php', '-S', "127.0.0.1:$PORT", '-t', $NAV, "$NAV/router.php"], [0 => ['file', '/dev/null', 'r'],
+    1 => ['file', "$TMP/server.log", 'a'], 2 => ['file', "$TMP/server.log", 'a']], $rør, null,
+    ['DATANAVIGATOR_KONFIG' => "$TMP/konfig.php"] + getenv());
+register_shutdown_function(function () use (&$server, $TMP) {
+    if (is_resource($server)) {
+        proc_terminate($server);
+        proc_close($server);
+    }
+    exec('rm -rf ' . escapeshellarg($TMP));
+});
+for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $PORT) === false; $i++) {
+    usleep(100000);
+}
+
+$ok = 0;
+$feil = 0;
+$ALLE_SVAR = [];
+
+function hent(string $metode, string $sti, ?array $kropp = null, array $hoder = [], ?string $raa = null): array
+{
+    global $BASIS, $ALLE_SVAR;
+    $innhold = $raa ?? ($kropp === null ? '' : json_encode($kropp, JSON_UNESCAPED_UNICODE));
+    if ($innhold !== '' && !preg_grep('/^content-type:/i', $hoder)) {
+        $hoder[] = 'Content-Type: application/json';
+    }
+    $ctx = stream_context_create(['http' => ['method' => $metode, 'ignore_errors' => true, 'timeout' => 60,
+        'header' => implode("\r\n", $hoder), 'content' => $innhold]]);
+    $svar = @file_get_contents($BASIS . $sti, false, $ctx);
+    $status = 0;
+    $h = [];
+    foreach ($http_response_header ?? [] as $linje) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $linje, $m)) {
+            $status = (int) $m[1];
+            $h = [];
+        } elseif (str_contains($linje, ':')) {
+            [$k, $v] = explode(':', $linje, 2);
+            $h[strtolower(trim($k))] = trim($v);
+        }
+    }
+    $ALLE_SVAR[] = implode("\n", $http_response_header ?? []) . "\n" . $svar;
+    $json = is_string($svar) && $svar !== '' ? json_decode($svar, true) : null;
+    return ['status' => $status, 'hoder' => $h, 'kropp' => (string) $svar, 'json' => $json];
+}
+
+function sjekk(string $navn, bool $vilkar, string $detalj = ''): void
+{
+    global $ok, $feil;
+    if ($vilkar) {
+        $ok++;
+        echo "  ok    $navn\n";
+    } else {
+        $feil++;
+        echo "  FEIL  $navn" . ($detalj !== '' ? " — $detalj" : '') . "\n";
+    }
+}
+
+function vis(array $r): string
+{
+    return $r['status'] . ' ' . substr($r['kropp'], 0, 300);
+}
+
+/** Siste lenke i e-postloggen til adressen. */
+function lenke_til(string $epost): ?string
+{
+    global $LAGRING;
+    $logg = (string) @file_get_contents("$LAGRING/epost.logg");
+    $deler = preg_split('/^---- /m', $logg);
+    $token = null;
+    foreach ($deler as $d) {
+        if (str_contains($d, "Til: $epost\n") && preg_match('~#/roller/inn/([A-Za-z0-9_-]{43})~', $d, $m)) {
+            $token = $m[1];
+        }
+    }
+    return $token;
+}
+
+function siste_epost(string $epost): string
+{
+    global $LAGRING;
+    $ut = '';
+    foreach (preg_split('/^---- /m', (string) @file_get_contents("$LAGRING/epost.logg")) as $d) {
+        if (str_contains($d, "Til: $epost\n")) {
+            $ut = $d;
+        }
+    }
+    return $ut;
+}
+
+function logg_inn(string $epost): array
+{
+    $r = hent('POST', '/api/konto/lenke', ['epost' => $epost]);
+    $t = lenke_til($epost);
+    $inn = hent('POST', '/api/konto/inn', ['token' => (string) $t]);
+    return ['nokkel' => $inn['json']['nokkel'] ?? '', 'aid' => $inn['json']['arbeidsomrade'] ?? null, 'svar' => $inn, 'send' => $r];
+}
+
+function n(string $nokkel): array
+{
+    return ['X-Nokkel: ' . $nokkel];
+}
+
+function lenkefil(string $token): string
+{
+    global $LAGRING;
+    return "$LAGRING/lenker/" . hash('sha256', $token) . '.json';
+}
+
+$SKR_PERSONALLEDER = [
+    ['nav_syfo_oppgi-narmesteleder', ['access', 'read', 'write'], 'pakke:oppgi-naermeste-leder'],
+    ['nav_syfo_dialog', ['access', 'read', 'write'], 'pakke:sykefravaer-personopplysninger-saerlig-kategori'],
+    ['nav_syfo_oppfolgingsplan', ['access'], 'pakke:sykefravaer-personopplysninger-saerlig-kategori'],
+    ['nav_syfo_dialogmote', ['access'], 'pakke:sykefravaer-personopplysninger-saerlig-kategori'],
+    ['nav_sykepenger_sykmelding', ['access'], 'pakke:sykefravaer-personopplysninger-saerlig-kategori'],
+    ['nav_sykepenger_soeknad', ['access'], 'pakke:lonn-personopplysninger-saerlig-kategori'],
+    ['nav_forebygge-og-redusere-sykefravar_sykefravarsstatistikk', ['access'], 'pakke:sykefravaer'],
+    ['app_ssb_ra0182-01', ['instantiate', 'read', 'write'], 'pakke:sykefravaer'],
+    ['nav_rekruttering_stillingsannonser', ['access'], 'pakke:ansettelsesforhold'],
+    ['nav_yrkesskade_skademelding', ['access'], 'pakke:ansettelsesforhold'],
+];
+$SKR_SKOLELEDER = [
+    ['udir-nasjonalt-skoleregister-les-og-skriv', ['access'], 'pakke:skoleleder'],
+    ['udir-tavla-les-og-skriv', ['access'], 'pakke:skoleleder'],
+    ['udir-tilsyn-les', ['access'], 'pakke:barnehagemyndighet'],
+    ['app_udir_digilaer-registrering-altinn3', ['instantiate', 'read', 'write', 'complete'], 'pakke:skoleleder'],
+    ['app_nfk_henvisning-pedagogisk-skole', ['instantiate', 'read', 'write'], 'pakke:skoleleder'],
+    ['app_nfk_fysio-ergo-barn-henvisning', ['instantiate', 'read', 'write'], 'pakke:skoleleder'],
+    ['minid-i-skolen', ['scopeaccess'], 'pakke:skoleleder'],
+    ['app_staf_melding-bedrift', ['instantiate', 'read', 'write'], 'pakke:skoleleder'],
+];
+
+$EIER = 'personal.leder@eksempel.kommune.no';
+$RED = 'kollega.redaktor@eksempel.kommune.no';
+$RED2 = 'dagny.tredje@eksempel.kommune.no';
+$NY = 'ny.person@eksempel.kommune.no';
+$UTLOPT = 'utlopt.lenke@eksempel.kommune.no';
+$FINNES_IKKE = 'finnes.ikke@eksempel.kommune.no';
+$EPOSTER = [$EIER, $RED, $RED2, $NY, $UTLOPT, $FINNES_IKKE];
+
+$r = hent('GET', '/api/meta');
+if ($r['status'] !== 200) {
+    fwrite(STDERR, "Testserveren svarer ikke på $BASIS.\n" . @file_get_contents("$TMP/server.log") . vis($r) . "\n");
+    exit(1);
+}
+
+echo "sperret lagring og konfig\n";
+hent('POST', '/api/konto/lenke', ['epost' => 'oppvarming@eksempel.no']); // lager lagringsmappa
+sjekk('lagringsmappa er laget med .htaccess (Require all denied)', str_contains((string) @file_get_contents("$LAGRING/.htaccess"), 'Require all denied'));
+sjekk('lagringsmappa har rettighet 0700', (fileperms($LAGRING) & 0777) === 0700, decoct(fileperms($LAGRING) & 0777));
+foreach (['/lagring/', '/lagring/.htaccess', '/lagring/epost.logg', '/lagring/kontoer/x.json', '/LAGRING/epost.logg', '//lagring/epost.logg',
+    '/%6cagring/epost.logg', '/./lagring/epost.logg', '/konfig/roller.php.eksempel', '/konfig/roller.php', '/api/roller.php', '/api/../lagring/x'] as $sti) {
+    $x = hent('GET', $sti);
+    sjekk("$sti gir 403/404", in_array($x['status'], [403, 404], true), (string) $x['status']);
+}
+sjekk('navigator/.htaccess sperrer lagring/ og konfig/', str_contains((string) file_get_contents("$NAV/.htaccess"), 'lagring|konfig'));
+sjekk('navigator/konfig/.htaccess sperrer alt', str_contains((string) file_get_contents("$NAV/konfig/.htaccess"), 'Require all denied'));
+sjekk('api/.htaccess sperrer roller.php', str_contains((string) file_get_contents("$NAV/api/.htaccess"), 'index\.php'));
+$gi = (string) file_get_contents("$NAV/.gitignore");
+sjekk('.gitignore har lagring/ og konfig/roller.php', str_contains($gi, "lagring/") && str_contains($gi, 'konfig/roller.php'));
+
+echo "send lenke: validering\n";
+foreach ([['epost' => ''], ['epost' => 'ikke-en-adresse'], ['epost' => "a@b.no\nBcc: x@y.no"], ['epost' => ['a@b.no']], ['epost' => str_repeat('a', 250) . '@b.no'], []] as $b) {
+    $x = hent('POST', '/api/konto/lenke', $b);
+    sjekk('ugyldig e-post gir 400 (' . substr(json_encode($b), 0, 40) . ')', $x['status'] === 400, vis($x));
+}
+$x = hent('POST', '/api/konto/lenke', null, ['Content-Type: text/plain'], 'epost=a@b.no');
+sjekk('ikke JSON gir 415', $x['status'] === 415, vis($x));
+$x = hent('POST', '/api/konto/lenke', null, [], '{"epost":');
+sjekk('ugyldig JSON gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', '/api/konto/lenke', null, [], '["a@b.no"]');
+sjekk('JSON-liste gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', '/api/konto/lenke', null, [], json_encode(['epost' => 'a@b.no', 'x' => str_repeat('x', 300000)]));
+sjekk('kropp over 256 KB gir 413', $x['status'] === 413, vis($x));
+$x = hent('GET', '/api/konto/lenke');
+sjekk('GET /api/konto/lenke gir 405 med Allow', $x['status'] === 405 && ($x['hoder']['allow'] ?? '') === 'POST', vis($x));
+sjekk('ukjent rute under konto gir 404', hent('GET', '/api/konto/x')['status'] === 404);
+sjekk('svar har Cache-Control: no-store', ($x['hoder']['cache-control'] ?? '') === 'no-store');
+
+echo "innlogging med engangslenke\n";
+$s1 = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
+sjekk('send lenke gir 202', $s1['status'] === 202, vis($s1));
+sjekk('svar på send lenke har ingen-store og ingen e-post', ($s1['hoder']['cache-control'] ?? '') === 'no-store' && !str_contains($s1['kropp'], 'personal'));
+$t1 = lenke_til($EIER);
+sjekk('lenken står i e-postloggen (logg-modus)', $t1 !== null);
+sjekk('e-posten for ny adresse sier «Opprett arbeidsområde»', str_contains(siste_epost($EIER), 'Opprett arbeidsområde'));
+sjekk('e-posten sier 30 minutter og én gang', str_contains(siste_epost($EIER), '30 minutter og kan brukes én gang'));
+$x = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
+sjekk('ny lenke straks etter gir 429 med Retry-After', $x['status'] === 429 && isset($x['hoder']['retry-after']), vis($x));
+$x = hent('POST', '/api/konto/inn', ['token' => $t1]);
+sjekk('lenken logger inn (200, nøkkel, maskert adresse, nytt arbeidsområde)', $x['status'] === 200 && strlen($x['json']['nokkel'] ?? '') === 43
+    && ($x['json']['maskert'] ?? '') === 'p***@eksempel.kommune.no' && preg_match('/^[0-9a-f]{20}$/', (string) ($x['json']['arbeidsomrade'] ?? '')), vis($x));
+$NE = $x['json']['nokkel'] ?? '';
+$AID = $x['json']['arbeidsomrade'] ?? '';
+$x = hent('POST', '/api/konto/inn', ['token' => $t1]);
+sjekk('brukt lenke gir 410 «brukt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'brukt', vis($x));
+foreach (['', 'abc', str_repeat('A', 43), str_repeat('A', 42) . '!', $t1 . 'x'] as $t) {
+    $x = hent('POST', '/api/konto/inn', ['token' => $t]);
+    sjekk('ugyldig lenke gir 404 «ugyldig» (' . substr($t, 0, 8) . '…)', $x['status'] === 404 && ($x['json']['kode'] ?? '') === 'ugyldig', vis($x));
+}
+hent('POST', '/api/konto/lenke', ['epost' => $UTLOPT]);
+$tu = lenke_til($UTLOPT);
+$l = json_decode((string) file_get_contents(lenkefil($tu)), true);
+$l['utloper'] = time() - 1;
+file_put_contents(lenkefil($tu), json_encode($l));
+$x = hent('POST', '/api/konto/inn', ['token' => $tu]);
+sjekk('utløpt lenke gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
+sjekk('lenker lagres hashet (tokenet finnes ikke i noen fil)', trim((string) shell_exec('grep -rl ' . escapeshellarg($tu) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
+sjekk('nøkler lagres hashet', trim((string) shell_exec('grep -rl ' . escapeshellarg($NE) . ' ' . escapeshellarg($LAGRING))) === '');
+
+echo "likt svar om adressen finnes eller ikke\n";
+sleep(1);
+$a = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
+$b = hent('POST', '/api/konto/lenke', ['epost' => $FINNES_IKKE]);
+sjekk('samme status og kropp for kjent og ukjent adresse', $a['status'] === 202 && $a['status'] === $b['status'] && $a['kropp'] === $b['kropp'], vis($a) . ' / ' . vis($b));
+sjekk('e-post til kjent adresse er vanlig innlogging', str_contains(siste_epost($EIER), 'Logg inn på Egne roller'));
+sjekk('ingen konto lages før lenken brukes', count(glob("$LAGRING/kontoer/*.json")) === 1, (string) count(glob("$LAGRING/kontoer/*.json")));
+
+echo "konto\n";
+$x = hent('GET', '/api/konto', null, n($NE));
+sjekk('GET /api/konto viser maskert adresse og arbeidsområdet', $x['status'] === 200 && ($x['json']['maskert'] ?? '') === 'p***@eksempel.kommune.no'
+    && count($x['json']['arbeidsomrader'] ?? []) === 1 && ($x['json']['arbeidsomrader'][0]['rolle'] ?? '') === 'eier', vis($x));
+sjekk('uten nøkkel gir 401', hent('GET', '/api/konto')['status'] === 401);
+sjekk('feil nøkkel gir 401', hent('GET', '/api/konto', null, n(str_repeat('A', 43)))['status'] === 401);
+sjekk('nøkkel i cookie gjelder ikke (CSRF-vern)', hent('GET', '/api/konto', null, ['Cookie: X-Nokkel=' . $NE])['status'] === 401);
+
+echo "arbeidsområde\n";
+$x = hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst'], n($NE));
+sjekk('endre navn', $x['status'] === 200 && ($x['json']['arbeidsomrade']['navn'] ?? '') === 'Eksempel kommune – oppvekst', vis($x));
+sjekk('PUT uten nøkkel gir 401', hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'x'])['status'] === 401);
+sjekk('PUT med tomt navn gir 400', hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => '  '], n($NE))['status'] === 400);
+sjekk('PUT med for langt navn gir 400', hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => str_repeat('æ', 81)], n($NE))['status'] === 400);
+sjekk('PUT med kontrolltegn gir 400', hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => "a\u{0007}b"], n($NE))['status'] === 400);
+sjekk('PUT med retningstegn (bidi) gir 400', hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => "a\u{202E}b"], n($NE))['status'] === 400);
+sjekk('ukjent arbeidsområde gir 404', hent('GET', '/api/arbeidsomrade/' . str_repeat('0', 20), null, n($NE))['status'] === 404);
+sjekk('ugyldig id gir 404', hent('GET', '/api/arbeidsomrade/..%2F..%2Fetc', null, n($NE))['status'] === 404);
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+$W = $x['json'];
+sjekk('GET som redaktør: tilgang rediger, delingslenke, medlemmer, merknad', $x['status'] === 200 && ($W['tilgang'] ?? '') === 'rediger'
+    && isset($W['delingslenke']) && count($W['medlemmer'] ?? []) === 1 && str_contains($W['merknad'] ?? '', 'Ikke en funksjon i Altinn'), vis($x));
+$DEL = $W['delingslenke'] ?? '';
+$x = hent('POST', '/api/arbeidsomrade', ['navn' => 'Eksempel kommune – helse og omsorg'], n($NE));
+sjekk('opprett arbeidsområde nr. 2', $x['status'] === 201, vis($x));
+$AID2 = $x['json']['arbeidsomrade']['id'] ?? '';
+sjekk('GET /api/konto viser to arbeidsområder', count(hent('GET', '/api/konto', null, n($NE))['json']['arbeidsomrader'] ?? []) === 2);
+
+echo "roller\n";
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Personalleder', 'behov' => 'Leder med personalansvar: sykefravær, nærmeste leder, rekruttering.', 'ansvarlig' => 'HR-sjef'], n($NE));
+sjekk('opprett rolle Personalleder', $x['status'] === 201 && isset($x['json']['rolle']), vis($x));
+$R_PL = $x['json']['rolle'] ?? '';
+sjekk('samme navn igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'personalleder'], n($NE))['status'] === 409);
+sjekk('ukjent Altinn-pakke gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => ['finnes-ikke']], n($NE))['status'] === 400);
+sjekk('ugyldig pakke-id gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => ['../x']], n($NE))['status'] === 400);
+sjekk('pakker som tekst gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => 'lonn'], n($NE))['status'] === 400);
+sjekk('for mange pakker gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => array_fill(0, 251, 'lonn')], n($NE))['status'] === 400);
+sjekk('ukjent skreddersydd pakke gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'skreddersydde' => ['pfinnes']], n($NE))['status'] === 400);
+sjekk('Altinn 2-rolle gir 400 når Altinn 2 er av', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'altinnRoller' => ['a0236']], n($NE))['status'] === 400);
+sjekk('for langt behov gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'behov' => str_repeat('a', 1001)], n($NE))['status'] === 400);
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller?versjon=begge", ['navn' => 'Arkivleder', 'altinnRoller' => ['a0236', 'daglig-leder'], 'pakker' => ['lonn']], n($NE));
+sjekk('Altinn 2-rolle godtas med versjon=begge', $x['status'] === 201, vis($x));
+$R_ARK = $x['json']['rolle'] ?? '';
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+sjekk('lagret Altinn 2-valg vises merket «skjult» når Altinn 2 er av (ikke borte)', ($x['json']['oppslag']['roller']['a0236']['skjult'] ?? false) === true
+    && in_array('a0236', array_column($x['json']['roller'], 'altinnRoller', 'id')[$R_ARK] ?? [], true), vis($x));
+sjekk('ingen altinn2-felt i standardmodus', !str_contains($x['kropp'], '"altinn2"'));
+$x2 = hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE));
+sjekk('med versjon=begge: altinn2=true og ikke skjult', ($x2['json']['oppslag']['roller']['a0236']['altinn2'] ?? null) === true && !isset($x2['json']['oppslag']['roller']['a0236']['skjult']));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['navn' => 'Arkivleder', 'behov' => 'Arkiv.'], n($NE));
+sjekk('PUT på rolle med Altinn 2-valg virker når Altinn 2 er av (valget beholdes)', $x['status'] === 200
+    && in_array('a0236', array_column($x['json']['roller'], 'altinnRoller', 'id')[$R_ARK] ?? [], true), vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['altinnRoller' => ['a0236', 'daglig-leder']], n($NE));
+sjekk('Altinn 2-valg som allerede er lagret kan sendes tilbake når Altinn 2 er av', $x['status'] === 200, vis($x));
+sjekk('PUT ukjent rolle gir 404', hent('PUT', "/api/arbeidsomrade/$AID/roller/rfinnes", ['navn' => 'x'], n($NE))['status'] === 404);
+sjekk('rolle i annet arbeidsområde gir 404', hent('PUT', "/api/arbeidsomrade/$AID2/roller/$R_PL", ['navn' => 'x'], n($NE))['status'] === 404);
+
+echo "skreddersydde pakker\n";
+$til = fn(array $l) => array_map(fn($x) => ['tjeneste' => $x[0], 'handlinger' => $x[1], 'kilde' => $x[2]], $l);
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'tilganger' => $til($SKR_PERSONALLEDER)], n($NE));
+sjekk('uten forRolle gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'forRolle' => $R_PL, 'tilganger' => []], n($NE));
+sjekk('uten tilganger gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
+    'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access', 'delete'], 'kilde' => 'pakke:barnehagemyndighet']]], n($NE));
+sjekk('handling som kilden ikke gir, gir 400 (kan aldri gi mer enn Altinn-kilden)', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'mer enn'), vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
+    'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'pakke:lonn']]], n($NE));
+sjekk('kilde som ikke gir tjenesten gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
+    'tilganger' => [['tjeneste' => 'finnes-ikke', 'handlinger' => ['access'], 'kilde' => 'pakke:lonn']]], n($NE));
+sjekk('ukjent tjeneste gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
+    'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => [], 'kilde' => 'pakke:barnehagemyndighet']]], n($NE));
+sjekk('tom handlingsliste gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'X', 'forRolle' => $R_PL,
+    'tilganger' => array_fill(0, 501, ['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'pakke:barnehagemyndighet'])], n($NE));
+sjekk('over 500 tilganger gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Personalleder', 'forRolle' => $R_PL, 'tilganger' => $til($SKR_PERSONALLEDER),
+    'beskrivelse' => 'Oppfølging av egne ansatte: sykefravær, nærmeste leder, rekruttering og yrkesskade.'], n($NE));
+sjekk('opprett skreddersydd pakke Personalleder for rollen', $x['status'] === 201, vis($x));
+$P_PL = $x['json']['pakke'] ?? '';
+$pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_PL] ?? [];
+sjekk('pakken: 10 tjenester, 16 tilganger, laget for og brukt i rollen', ($pk['antall']['tjenester'] ?? 0) === 10 && ($pk['antall']['tilganger'] ?? 0) === 16
+    && ($pk['lagetFor'] ?? '') === $R_PL && ($pk['brukesI'] ?? []) === [$R_PL], json_encode($pk['antall'] ?? null));
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Skoleleder', 'behov' => 'Rektor i grunnskolen med personalansvar og ansvar for SFO.',
+    'ansvarlig' => 'Kommunalsjef oppvekst', 'pakker' => ['sfo-leder'], 'skreddersydde' => [$P_PL]], n($NE));
+sjekk('opprett rolle Skoleleder med SFO-leder og den skreddersydde pakken Personalleder (ingen arv)', $x['status'] === 201, vis($x));
+$R_SL = $x['json']['rolle'] ?? '';
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Skoleleder standard', 'forRolle' => $R_SL, 'tilganger' => $til($SKR_SKOLELEDER)], n($NE));
+sjekk('opprett Skoleleder standard for rollen Skoleleder', $x['status'] === 201, vis($x));
+$P_SL = $x['json']['pakke'] ?? '';
+$sl = array_column($x['json']['roller'] ?? [], null, 'id')[$R_SL] ?? [];
+sjekk('pakken legges til rollen den ble laget for', ($sl['skreddersydde'] ?? []) === [$P_PL, $P_SL], json_encode($sl['skreddersydde'] ?? null));
+sjekk('Skoleleder: 20 tjenester, 36 tilganger, 6 tjenesteeiere, 3 kilder, 1 overlapp (som i skissen)', ($sl['antall'] ?? null) === ['tjenester' => 20, 'tilganger' => 36, 'tjenesteeiere' => 6, 'kilder' => 3, 'overlapp' => 1], json_encode($sl['antall'] ?? null));
+$pl = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_PL] ?? [];
+sjekk('Personalleder-pakken brukes i 2 roller', count($pl['brukesI'] ?? []) === 2);
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER),
+    [['tjeneste' => 'app_staf_melding-bedrift', 'handlinger' => ['delete'], 'kilde' => 'pakke:sfo-leder']])], n($NE));
+sjekk('PUT pakke med ny tilgang fra annen kilde', $x['status'] === 200, vis($x));
+sjekk('PUT pakke med for mye gir 400', hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => [['tjeneste' => 'minid-i-skolen', 'handlinger' => ['write'], 'kilde' => 'pakke:skoleleder']]], n($NE))['status'] === 400);
+sjekk('PUT pakke med samme navn som en annen gir 409', hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['navn' => 'Personalleder'], n($NE))['status'] === 409);
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => $til($SKR_SKOLELEDER), 'beskrivelse' => "Daglig drift av grunnskole.\nTo linjer."], n($NE));
+sjekk('PUT pakke tilbake + beskrivelse med linjeskift', $x['status'] === 200, vis($x));
+
+echo "samlet tilgang og eksport\n";
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet", null, n($NE));
+$S = $x['json'];
+sjekk('samlet: 200 med tilganger, kilder, antall og merknad', $x['status'] === 200 && count($S['tilganger'] ?? []) === 20 && count($S['kilder'] ?? []) === 3 && isset($S['merknad']), vis($x));
+$ov = array_values(array_filter($S['tilganger'] ?? [], fn($t) => $t['overlapp']));
+sjekk('overlappen er Melding fra bedrift (SFO-leder og Skoleleder standard), Slett bare fra SFO-leder', count($ov) === 1 && $ov[0]['tjeneste']['id'] === 'app_staf_melding-bedrift'
+    && in_array('delete', $ov[0]['handlinger'], true) && count($ov[0]['kilder']) === 2, json_encode($ov));
+sjekk('kilde per tilgang har type, navn og handlinger', isset($S['tilganger'][0]['kilder'][0]['type'], $S['tilganger'][0]['kilder'][0]['navn'], $S['tilganger'][0]['kilder'][0]['handlinger']));
+sjekk('handlingsnavn på norsk', ($S['handlingsnavn']['access'] ?? '') === 'Tilgang' && ($S['handlingsnavn']['instantiate'] ?? '') === 'Opprett');
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=csv", null, n($NE));
+sjekk('CSV: text/csv, vedlegg, tjeneste-id, handling og kilde', $x['status'] === 200 && str_starts_with($x['hoder']['content-type'] ?? '', 'text/csv')
+    && str_contains($x['hoder']['content-disposition'] ?? '', 'samlet-tilgang-skoleleder.csv') && str_contains($x['kropp'], '"app_staf_melding-bedrift"')
+    && str_contains($x['kropp'], 'Skreddersydd pakke Skoleleder standard') && substr_count($x['kropp'], "\r\n") === 37, vis($x));
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=integrasjon", null, n($NE));
+$J = json_decode($x['kropp'], true);
+sjekk('JSON for integrasjon: format, tjenesteId, handlinger, kilder med URN', $x['status'] === 200 && ($J['format'] ?? '') === 'datanavigator.egen-rolle.v1'
+    && count($J['tilganger'] ?? []) === 20 && isset($J['tilganger'][0]['tjenesteId'], $J['tilganger'][0]['handlinger'], $J['tilganger'][0]['kilder'])
+    && str_starts_with((string) ($J['kilder'][0]['urn'] ?? ''), 'urn:altinn:accesspackage:') && str_contains($x['hoder']['content-disposition'] ?? '', 'attachment'), vis($x));
+sjekk('ugyldig format gir 400', hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=pdf", null, n($NE))['status'] === 400);
+sjekk('samlet for ukjent rolle gir 404', hent('GET', "/api/arbeidsomrade/$AID/roller/rfinnes/samlet", null, n($NE))['status'] === 404);
+sjekk('samlet uten nøkkel og delingslenke gir 404', in_array(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet")['status'], [401, 404], true));
+$xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet", null, n($NE));
+$xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet?versjon=begge", null, n($NE));
+sjekk('samlet regner bare med Altinn 2 når det er slått på', count($xb['json']['tilganger'] ?? []) > count($xa['json']['tilganger'] ?? [])
+    && !in_array('a0236', array_column($xa['json']['kilder'] ?? [], 'id'), true), count($xa['json']['tilganger'] ?? []) . ' / ' . count($xb['json']['tilganger'] ?? []));
+
+echo "delingslenke (lesetilgang)\n";
+$x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
+sjekk('delingslenken gir lesevisning', $x['status'] === 200 && ($x['json']['tilgang'] ?? '') === 'les' && count($x['json']['roller'] ?? []) === 3, vis($x));
+sjekk('lesevisningen har ingen redaktører, maskerte adresser, delingslenke eller logg', !isset($x['json']['medlemmer']) && !isset($x['json']['delingslenke'])
+    && !str_contains($x['kropp'], '***@') && !isset($x['json']['meg']));
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, ['X-Delingslenke: ' . $DEL]);
+sjekk('GET arbeidsområdet med delingslenke gir lesevisning', $x['status'] === 200 && ($x['json']['tilgang'] ?? '') === 'les');
+sjekk('delingslenken gjelder ikke andre arbeidsområder', hent('GET', "/api/arbeidsomrade/$AID2", null, ['X-Delingslenke: ' . $DEL])['status'] === 404);
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=csv", null, ['X-Delingslenke: ' . $DEL]);
+sjekk('delingslenken kan eksportere samlet tilgang', $x['status'] === 200 && str_contains($x['kropp'], 'app_staf_melding-bedrift'));
+foreach ([['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Hacket']], ['POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Hacket']],
+    ['PUT', "/api/arbeidsomrade/$AID/roller/$R_SL", ['navn' => 'Hacket']], ['DELETE', "/api/arbeidsomrade/$AID/pakker/$P_SL", null],
+    ['POST', "/api/arbeidsomrade/$AID/del/forny", null], ['GET', "/api/arbeidsomrade/$AID/logg", null], ['POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => 'x@y.no']]] as [$met, $sti, $b]) {
+    $x = hent($met, $sti, $b, ['X-Delingslenke: ' . $DEL]);
+    sjekk("delingslenken kan ikke $met " . str_replace($AID, '{aid}', $sti), $x['status'] === 401, vis($x));
+}
+sjekk('ugyldig delingslenke gir 404', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $AID . '.' . str_repeat('A', 32)])['status'] === 404);
+sjekk('delingslenke i feil format gir 404', hent('GET', '/api/delt', null, ['X-Delingslenke: x'])['status'] === 404);
+$x = hent('POST', "/api/arbeidsomrade/$AID/del/forny", null, n($NE));
+sjekk('forny lenke', $x['status'] === 200 && ($x['json']['delingslenke'] ?? $DEL) !== $DEL, vis($x));
+$DEL2 = $x['json']['delingslenke'] ?? '';
+$x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
+sjekk('gammel delingslenke gir 410 «fornyet»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'fornyet', vis($x));
+sjekk('ny delingslenke virker', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL2])['status'] === 200);
+sjekk('delingslenken lagres ikke i klartekst', trim((string) shell_exec('grep -rl ' . escapeshellarg(explode('.', $DEL2)[1]) . ' ' . escapeshellarg($LAGRING))) === '');
+
+echo "redaktører\n";
+$x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED], n($NE));
+sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem']['status'] ?? '') === 'invitert' && ($x['json']['medlem']['maskert'] ?? '') === 'k***@eksempel.kommune.no', vis($x));
+$MID = $x['json']['medlem']['id'] ?? '';
+sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
+sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
+$ti = lenke_til($RED);
+$x = hent('POST', '/api/konto/inn', ['token' => $ti]);
+sjekk('invitert godtar og logger inn', $x['status'] === 200 && ($x['json']['arbeidsomrade'] ?? '') === $AID, vis($x));
+$NR = $x['json']['nokkel'] ?? '';
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NR));
+sjekk('redaktøren ser arbeidsområdet som redaktør', $x['status'] === 200 && ($x['json']['meg']['rolle'] ?? '') === 'redaktor');
+sjekk('redaktøren kan endre en rolle', hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_PL", ['ansvarlig' => 'Personalsjef'], n($NR))['status'] === 200);
+sjekk('redaktøren kan ikke invitere (403)', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED2], n($NR))['status'] === 403);
+sjekk('redaktøren kan ikke slette arbeidsområdet (403)', hent('DELETE', "/api/arbeidsomrade/$AID", ['bekreft' => 'Eksempel kommune – oppvekst'], n($NR))['status'] === 403);
+sjekk('redaktøren har ikke tilgang til eierens andre arbeidsområde', hent('GET', "/api/arbeidsomrade/$AID2", null, n($NR))['status'] === 404);
+$eierMid = $W['medlemmer'][0]['id'] ?? '';
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/redaktorer/$eierMid", null, n($NE));
+sjekk('eieren kan ikke fjernes (minst én redaktør og en eier)', $x['status'] === 409 && ($x['json']['kode'] ?? '') === 'siste-redaktor', vis($x));
+sleep(1);
+$x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED2], n($NE));
+$MID2 = $x['json']['medlem']['id'] ?? '';
+$tinv = lenke_til($RED2);
+sleep(1);
+$x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer/$MID2/send", null, n($NE));
+sjekk('send invitasjonen på nytt', $x['status'] === 200, vis($x));
+sjekk('den første invitasjonslenken virker ikke etter ny utsending', hent('POST', '/api/konto/inn', ['token' => $tinv])['status'] === 404);
+$tinv2 = lenke_til($RED2);
+$l = json_decode((string) file_get_contents(lenkefil($tinv2)), true);
+$l['utloper'] = time() - 1;
+file_put_contents(lenkefil($tinv2), json_encode($l));
+$x = hent('POST', '/api/konto/inn', ['token' => $tinv2]);
+sjekk('utløpt invitasjon gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/redaktorer/$MID2", null, n($NE));
+sjekk('trekk tilbake invitasjon', $x['status'] === 200, vis($x));
+sjekk('kontoen til en som bare var invitert, slettes når invitasjonen trekkes', count(glob("$LAGRING/kontoer/*.json")) === 2, (string) count(glob("$LAGRING/kontoer/*.json")));
+$x = hent('POST', "/api/arbeidsomrade/$AID/eier", ['medlem' => $MID], n($NE));
+sjekk('overfør eierskap til redaktøren', $x['status'] === 200, vis($x));
+sjekk('tidligere eier kan ikke lenger invitere', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED2], n($NE))['status'] === 403);
+$x = hent('POST', "/api/arbeidsomrade/$AID/eier", ['medlem' => $eierMid], n($NR));
+sjekk('og tilbake', $x['status'] === 200, vis($x));
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/redaktorer/$MID", null, n($NE));
+sjekk('eier fjerner redaktøren', $x['status'] === 200, vis($x));
+sjekk('fjernet redaktør mister tilgangen', in_array(hent('GET', "/api/arbeidsomrade/$AID", null, n($NR))['status'], [401, 404], true));
+sjekk('og kontoen (e-postadressen) er slettet', hent('GET', '/api/konto', null, n($NR))['status'] === 401);
+
+echo "endringslogg\n";
+$x = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE));
+$L = $x['json']['logg'] ?? [];
+$typer = array_column($L, 'type');
+sjekk('loggen har oppføringer for alle typer endringer', $x['status'] === 200 && count(array_intersect(['arbeidsomrade.opprettet', 'arbeidsomrade.endret', 'rolle.opprettet', 'rolle.endret',
+    'pakke.opprettet', 'pakke.endret', 'deling.fornyet', 'redaktor.invitert', 'redaktor.godtatt', 'redaktor.sendt', 'redaktor.trukket', 'redaktor.fjernet', 'eier.overfort'], $typer)) === 13, implode(',', array_unique($typer)));
+sjekk('nyeste først, med maskert redaktør', ($L[0]['type'] ?? '') === 'redaktor.fjernet' && ($L[0]['av'] ?? '') === 'p***@eksempel.kommune.no');
+$pe = array_values(array_filter($L, fn($e) => $e['type'] === 'pakke.opprettet' && $e['objekt'] === 'Skoleleder standard'))[0] ?? [];
+sjekk('detaljer som i skissen («Laget for rollen Skoleleder. 8 tjenester, 17 tilganger.»)', ($pe['detaljer'] ?? '') === 'Laget for rollen Skoleleder. 8 tjenester, 17 tilganger.', $pe['detaljer'] ?? '');
+$re = array_values(array_filter($L, fn($e) => $e['type'] === 'rolle.opprettet' && $e['objekt'] === 'Skoleleder'))[0] ?? [];
+sjekk('rolle opprettet: innholdet beskrives', ($re['detaljer'] ?? '') === 'Altinn-pakken «SFO-leder» og den skreddersydde pakken «Personalleder».', $re['detaljer'] ?? '');
+$x = hent('GET', "/api/arbeidsomrade/$AID/logg?format=csv", null, n($NE));
+sjekk('logg som CSV', $x['status'] === 200 && str_starts_with($x['hoder']['content-type'] ?? '', 'text/csv') && str_contains($x['kropp'], 'Delingslenken fornyet'));
+sjekk('logg-format ugyldig gir 400', hent('GET', "/api/arbeidsomrade/$AID/logg?format=xml", null, n($NE))['status'] === 400);
+
+echo "sletting av pakke og rolle\n";
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_PL", null, n($NE));
+$rl = array_column($x['json']['roller'] ?? [], null, 'id');
+sjekk('slett pakke: fjernes fra alle roller', $x['status'] === 200 && ($rl[$R_PL]['skreddersydde'] ?? null) === [] && ($rl[$R_SL]['skreddersydde'] ?? null) === [$P_SL], vis($x));
+$x = hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_SL", null, n($NE));
+sjekk('slett rolle: pakken den brukte beholdes', $x['status'] === 200 && in_array($P_SL, array_column($x['json']['pakker'] ?? [], 'id'), true)
+    && !in_array($R_SL, array_column($x['json']['roller'] ?? [], 'id'), true), vis($x));
+sjekk('slett ukjent pakke gir 404', hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_PL", null, n($NE))['status'] === 404);
+
+echo "størrelsesgrense for arbeidsområdet\n";
+$alle = json_decode((string) file_get_contents("$NAV/data/tilganger.json"), true);
+$tj = json_decode((string) file_get_contents("$NAV/data/tjenester.json"), true);
+$par = [];
+foreach ($alle as $tid => $m) {
+    if ($tj[$tid]['altinn2'] ?? true) {
+        continue;
+    }
+    foreach ($m as $kilde => $h) {
+        if (str_starts_with($kilde, 'pakke:') && $h) {
+            $par[] = ['tjeneste' => (string) $tid, 'handlinger' => $h, 'kilde' => $kilde];
+        }
+    }
+}
+$fikk413 = false;
+for ($i = 0; $i < 40 && !$fikk413; $i++) {
+    $bit = array_slice($par, ($i * 500) % max(1, count($par) - 500), 500);
+    $x = hent('POST', "/api/arbeidsomrade/$AID2/pakker", ['navn' => "Stor $i", 'forRolle' => $i === 0 ? 'x' : $RSTOR ?? 'x', 'tilganger' => $bit], n($NE));
+    if ($i === 0) {
+        $RSTOR = hent('POST', "/api/arbeidsomrade/$AID2/roller", ['navn' => 'Stor'], n($NE))['json']['rolle'] ?? '';
+        $RSTOR2 = hent('POST', "/api/arbeidsomrade/$AID2/roller", ['navn' => 'Stor 2'], n($NE))['json']['rolle'] ?? '';
+        continue;
+    }
+    if ($x['status'] === 413) {
+        $fikk413 = true;
+    } elseif ($x['status'] !== 201) {
+        if ($x['status'] === 409) { // høyst 50 skreddersydde per rolle: bytt rolle
+            $RSTOR = $RSTOR2;
+            continue;
+        }
+        sjekk('stor pakke ble lagret', false, vis($x));
+        break;
+    }
+}
+sjekk('arbeidsområdet over 1 MB gir 413', $fikk413, "etter $i pakker");
+$fil = "$LAGRING/arbeidsomrader/$AID2.json";
+sjekk('fila er fortsatt gyldig JSON under 1 MB (atomisk skriving)', is_array(json_decode((string) file_get_contents($fil), true)) && filesize($fil) <= 1048576);
+sjekk('ingen tmp-filer ligger igjen', glob("$LAGRING/*/*.tmp") === []);
+
+echo "personvern: e-post bare i kontofila\n";
+$treff = trim((string) shell_exec('grep -rlF ' . escapeshellarg($EIER) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg'));
+sjekk('eierens e-post finnes bare i én kontofil', $treff !== '' && count(explode("\n", $treff)) === 1 && str_contains($treff, '/kontoer/'), $treff);
+sjekk('e-post for ukjent adresse er ikke lagret i noen konto', trim((string) shell_exec('grep -rlF ' . escapeshellarg($FINNES_IKKE) . ' ' . escapeshellarg("$LAGRING/kontoer"))) === '');
+sjekk('kontofila har rettighet 0600', $treff !== '' && (fileperms($treff) & 0777) === 0600);
+
+echo "logg ut, fjern e-post, slett arbeidsområdet\n";
+$x = hent('DELETE', '/api/konto', null, n($NE));
+sjekk('eier kan ikke fjerne e-postadressen (409, må overføre eller slette først)', $x['status'] === 409 && ($x['json']['kode'] ?? '') === 'eier', vis($x));
+sleep(1);
+$x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED2], n($NE));
+$x = hent('POST', '/api/konto/inn', ['token' => (string) lenke_til($RED2)]);
+$N2 = $x['json']['nokkel'] ?? '';
+sjekk('ny redaktør logget inn', $x['status'] === 200, vis($x));
+$x = hent('DELETE', '/api/konto', null, n($N2));
+sjekk('redaktør fjerner e-postadressen sin', $x['status'] === 200, vis($x));
+sjekk('adressen er borte fra lagringen', trim((string) shell_exec('grep -rlF ' . escapeshellarg($RED2) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
+sjekk('nøkkelen virker ikke lenger', hent('GET', '/api/konto', null, n($N2))['status'] === 401);
+$L = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
+sjekk('endringene står i loggen, maskert', ($L[0]['type'] ?? '') === 'redaktor.forlot' && ($L[0]['av'] ?? '') === 'd***@eksempel.kommune.no');
+$NE2 = logg_inn($EIER)['nokkel'];
+sjekk('logg inn i en nettleser til (egen nøkkel)', strlen($NE2) === 43 && $NE2 !== $NE);
+$x = hent('POST', '/api/konto/ut', null, n($NE2));
+sjekk('logg ut (glem i denne nettleseren)', $x['status'] === 200 && hent('GET', '/api/konto', null, n($NE2))['status'] === 401 && hent('GET', '/api/konto', null, n($NE))['status'] === 200);
+sjekk('slett med feil bekreftelse gir 400', hent('DELETE', "/api/arbeidsomrade/$AID", ['bekreft' => 'feil'], n($NE))['status'] === 400);
+$x = hent('DELETE', "/api/arbeidsomrade/$AID", ['bekreft' => 'Eksempel kommune – oppvekst'], n($NE));
+sjekk('slett arbeidsområdet', $x['status'] === 200 && ($x['json']['kontoSlettet'] ?? true) === false, vis($x));
+sjekk('fila og loggen er borte', !is_file("$LAGRING/arbeidsomrader/$AID.json") && !is_file("$LAGRING/logg/$AID.json"));
+sjekk('delingslenken virker ikke lenger', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL2])['status'] === 404);
+$x = hent('DELETE', "/api/arbeidsomrade/$AID2", ['bekreft' => 'Eksempel kommune – helse og omsorg'], n($NE));
+sjekk('slett siste arbeidsområde: kontoen og e-postadressen slettes også', $x['status'] === 200 && ($x['json']['kontoSlettet'] ?? false) === true
+    && trim((string) shell_exec('grep -rlF ' . escapeshellarg($EIER) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '', vis($x));
+
+echo "rate-begrensning\n";
+$antall = 0;
+$sist = null;
+for ($i = 0; $i < 7; $i++) {
+    $sist = hent('POST', '/api/konto/lenke', ['epost' => $NY]);
+    if ($sist['status'] === 202) {
+        $antall++;
+    }
+    if ($sist['status'] === 429 && $antall >= 5) {
+        break;
+    }
+    sleep(1);
+}
+sjekk('høyst 5 lenker per adresse i timen', $antall === 5 && $sist['status'] === 429, "$antall, " . vis($sist));
+$ip429 = false;
+for ($i = 0; $i < 80; $i++) {
+    $x = hent('POST', '/api/konto/lenke', ['epost' => "ip$i@eksempel.no"]);
+    if ($x['status'] === 429) {
+        $ip429 = true;
+        break;
+    }
+}
+sjekk('per IP: 429 etter grensen (60 i testkonfig)', $ip429, "etter $i");
+
+echo "ingen e-postadresse i noe svar\n";
+$lekk = [];
+foreach ($ALLE_SVAR as $s) {
+    foreach ($EPOSTER as $e) {
+        if (stripos($s, $e) !== false) {
+            $lekk[] = $e;
+        }
+    }
+}
+sjekk('ingen av ' . count($ALLE_SVAR) . ' svar inneholder en full e-postadresse', $lekk === [], implode(', ', array_unique($lekk)));
+$slog = (string) @file_get_contents("$TMP/server.log");
+sjekk('ingen PHP-advarsler eller -feil i serverloggen', !preg_match('/PHP (Warning|Notice|Fatal|Deprecated|Parse)/', $slog), substr((string) preg_replace('/^(?!.*PHP).*$\n?/m', '', $slog), 0, 400));
+
+echo "\n$ok ok, $feil feil\n";
+exit($feil === 0 ? 0 : 1);

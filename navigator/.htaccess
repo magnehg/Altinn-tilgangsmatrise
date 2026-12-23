@@ -5,15 +5,15 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # Verktøy og rådata skal ikke kunne hentes fra web (API-et leser data/ direkte fra disk).
-    RewriteRule ^(verktoy|data)(/|$) - [F,L]
+    # Verktøy, rådata, lagring (Egne roller) og konfig skal ikke kunne hentes fra web (API-et leser dem direkte fra disk).
+    RewriteRule ^(verktoy|data|lagring|konfig)(/|$) - [F,L]
     # Skjulte filer (.git o.l.)
     RewriteRule (^|/)\. - [F,L]
     # /api/* → api/index.php (api/.htaccess tar over når forespørselen treffer api-mappen)
     RewriteRule ^api/?$ api/index.php [L,QSA]
 </IfModule>
 
-<FilesMatch "\.(py|md|ser|tmp|eksempel)$">
+<FilesMatch "\.(py|md|ser|tmp|eksempel|logg)$">
     Require all denied
 </FilesMatch>
 

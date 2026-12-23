@@ -17,6 +17,14 @@
     <Directory /var/www/altinn-tilgangsmatrise/navigator/data>
         Require all denied
     </Directory>
+    <Directory /var/www/altinn-tilgangsmatrise/navigator/lagring>
+        Require all denied
+    </Directory>
+    <Directory /var/www/altinn-tilgangsmatrise/navigator/konfig>
+        Require all denied
+    </Directory>
+    # Anbefalt: legg lagringen for Egne roller utenfor webroten, f.eks. /var/lib/datanavigator
+    # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700.
 
     # Med PHP-FPM i stedet for mod_php:
     # <FilesMatch "\.php$">

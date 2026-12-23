@@ -1,2 +1,5 @@
 # Filcache som API-et lager selv (se api/index.php)
 data/.cache/
+# Egne roller: lagring (e-postadresser, arbeidsområder, nøkler) og lokal konfig skal aldri i git
+lagring/
+konfig/roller.php

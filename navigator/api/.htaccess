@@ -7,3 +7,8 @@ DirectoryIndex index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^(.*)$ index.php?r=$1 [L,QSA]
 </IfModule>
+
+# Bare index.php skal kunne kjøres direkte (roller.php lastes av index.php).
+<FilesMatch "^(?!index\.php$).*\.php$">
+    Require all denied
+</FilesMatch>

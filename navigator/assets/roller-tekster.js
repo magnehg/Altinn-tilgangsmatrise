@@ -15,7 +15,7 @@ export const T = {
   /* ---------- felles ---------- */
   app: 'Navigatøren',
   slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger',
-  bunntekst: 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.',
+  bunntekst: 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.',
   egneRoller: 'Egne roller',
   obs: 'obs: Ikke en funksjon i Altinn',
   skreddersyddMerke: 'Skreddersydd pakke – finnes ikke i Altinn i dag',

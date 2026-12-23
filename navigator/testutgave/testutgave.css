@@ -70,3 +70,7 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
   .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; }
   .tu-merke { height: 20px; padding: 0 6px; font-size: 11px; }
 }
+
+/* banner: testversjon, data slettes ved flytting til produksjon */
+.tu-banner { padding: 9px 20px; background: #7a1f12; color: #fff; font-size: 14px; line-height: 1.4; text-align: center; }
+.tu-banner strong { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 4px; }

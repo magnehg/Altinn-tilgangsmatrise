@@ -288,7 +288,7 @@ def hent_alt(lagre):
                  'desc': r.get('description') or '', 'legacy': r.get('legacyRoleCode') or '',
                  'provider': (r.get('provider') or {}).get('name') or '',
                  'pk': [x['urn'] for x in (ps or []) if x.get('urn')]} for r, ps in zip(roles, rpk)]
-    altinn = {'fetched': datetime.date.today().isoformat(), 'areas': areas, 'packages': packages,
+    altinn = {'fetched': datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(), 'areas': areas, 'packages': packages,
               'roles': outroles, 'resources': R}
     print('Henter policy-regler for %d tjenester (10 tråder) …' % len(R))
     rules, mangler = {}, 0

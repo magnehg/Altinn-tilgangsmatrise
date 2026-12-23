@@ -294,8 +294,8 @@ export async function start() {
   S.id = t.id;
   const b = document.getElementById('tu-rediger');
   const l = document.getElementById('tu-endrede');
-  // Eieren ser bryteren. Kan det ikke avgjøres (eier = null), vises den for alle; lagringen avgjør da.
-  if (b && t.db && t.eier !== false) {
+  // Bare eieren av artefakten ser bryteren (andre kan heller ikke lagre: regelen for «tekster» er write: owner).
+  if (b && t.db && t.eier === true) {
     b.hidden = false;
     b.addEventListener('click', () => settRediger(!S.rediger));
   }

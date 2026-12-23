@@ -78,7 +78,7 @@ async function gaa(side, hash) {
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
 /** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
@@ -133,7 +133,7 @@ let server;
   sjekk('forsiden: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));
-  sjekk('toppfeltet: Utforsk / Datakart / Roller, Roller valgt', topp.join('|') === 'Utforsk|Datakart|Roller*', topp.join('|'));
+  sjekk('toppfeltet: Utforsk / Datakart / Ditt arbeidsområde, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Datakart|Ditt arbeidsområde*', topp.join('|'));
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.nokkeltall', '.omrader'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none')));
   sjekk('toppfeltet sier «Ikke innlogget»', /Ikke innlogget/.test(await tekst(side, '#roller-konto')));
   sjekk('tittel i fanen', (await side.title()).startsWith('Egne roller'), await side.title());

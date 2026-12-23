@@ -37,6 +37,8 @@ const S = {
 
 /* ---------- små hjelpere ---------- */
 const h = (...a) => C.h(...a);
+/** Ikonet for enkelttilgang (samme som i Utforsk), med hint og tekst for skjermlesere. */
+const enkIkon = () => { const e = h('span', { class: 'enk-ikon', role: 'img', 'aria-label': T.enkeltvisTittel, title: T.enkeltvisTittel }); e.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2.6" fill="currentColor"></circle></svg>'; return e; };
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const les = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const skriv = (k, v) => { try { localStorage.setItem(k, v); } catch { /* privat modus */ } };
@@ -930,7 +932,7 @@ async function visPakke(ws, pid, rid) {
     return h('li', { class: 'r-tjrad' + (paa ? ' valgt' : ''), 'data-tjeneste': tid, 'data-kilde': kilde },
       boks,
       h('label', { for: id, class: 'r-tjrad-tekst' }, h('span', { class: 'r-tjnavn' }, merkelapp || info.tittel),
-        h('span', { class: 'r-mini' }, merkelapp ? info.tittel : info.eier || ''), info.enkeltvis && !merkelapp ? h('span', { class: 'merkelapp enkeltvis' }, T.enkeltvisMerke) : null),
+        h('span', { class: 'r-mini' }, merkelapp ? info.tittel : info.eier || ''), info.enkeltvis && !merkelapp ? enkIkon() : null),
       h('div', { class: 'r-hlvalg', role: 'group', 'aria-label': T.handlingerFor(merkelapp ? `${info.tittel} (${merkelapp})` : info.tittel) },
         kanIkke ? h('span', { class: 'hl ingen', title: T.utenRegelHjelp }, T.utenRegel)
           : tomOk ? h('span', { class: 'hl ingen', title: T.utenHandlingerHjelp }, T.utenHandlinger)
@@ -1034,7 +1036,7 @@ async function visPakke(ws, pid, rid) {
             for (const r of d.gisAv.roller) { u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde, altinn2: !!r.altinn2 }; rader.push(tjRad(t.id, info, 'rolle:' + r.id, r.handlinger, `${T.kildeType.rolle} ${r.navn}`)); }
           }
           return h('div', { class: 'r-gruppe' },
-            h('div', { class: 'r-gruppe-hode' }, h('strong', {}, t.tittel), h('span', { class: 'r-liten' }, t.eier || ''), t.enkeltvis ? h('span', { class: 'merkelapp enkeltvis' }, T.enkeltvisMerke) : null,
+            h('div', { class: 'r-gruppe-hode' }, h('strong', {}, t.tittel), h('span', { class: 'r-liten' }, t.eier || ''), t.enkeltvis ? enkIkon() : null,
               h('button', { type: 'button', class: 'r-ikonknapp', 'aria-label': `${T.lukkGruppe} ${t.tittel}`, html: ikon.kryss, onclick: () => { apne.splice(apne.indexOf(t.id), 1); tegnVelg(); } })),
             h('ul', { class: 'r-tjliste' }, rader));
         }));
@@ -1195,7 +1197,7 @@ async function visSamlet(ws, rid, deling) {
         });
         return h('tr', { class: t.overlapp ? 'r-overlapp' : null, 'data-tjeneste': t.tjeneste.id },
           h('th', { scope: 'row', class: 'r-kol-tj' }, h('a', { href: '#/tjeneste/' + enc(t.tjeneste.id), class: 'r-tjnavn' }, t.tjeneste.tittel),
-            h('code', { class: 'r-tjid' }, t.tjeneste.id), t.tjeneste.enkeltvis ? h('span', { class: 'merkelapp enkeltvis', title: T.enkeltvisTittel }, T.enkeltvisMerke) : null),
+            h('code', { class: 'r-tjid' }, t.tjeneste.id), t.tjeneste.enkeltvis ? enkIkon() : null),
           h('td', {}, h('div', { class: 'r-hlrad' }, ...(knapper.length ? knapper : [h('span', { class: 'hl ingen', title: T.utenHandlingerHjelp }, T.utenHandlinger)]))),
           h('td', {}, h('div', { class: 'r-chips' }, ...t.kilder.map(kildeChip))),
           h('td', { class: 'r-overlapp-note' }, t.overlapp ? T.gisAvFlere(t.kilder.length, bare) : ''));

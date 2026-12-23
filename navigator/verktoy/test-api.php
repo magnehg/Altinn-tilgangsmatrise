@@ -660,7 +660,7 @@ sjekk('data/ er stengt', hent('GET', '/data/meta.json')['status'] === 403);
 sjekk('data/ er stengt også med //', hent('GET', '//data/meta.json')['status'] === 403);
 
 echo "navn, logo, slagord og bunntekst (index.html, favicon, tekstfiler)\n";
-$BUNN = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$BUNN = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));

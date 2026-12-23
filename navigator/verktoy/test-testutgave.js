@@ -73,7 +73,7 @@ async function gaa(side, hash) {
 }
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
-const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
@@ -203,6 +203,7 @@ let nettleser;
   sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
   sjekk('navn, kompasslogo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
+  sjekk('banneret: testversjon, data slettes ved flytting til produksjon', /testversjon.*slettes når løsningen flyttes til produksjonsserveren/i.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
   await side.fill('#sok-felt', 'sykefravær');
   await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });
@@ -254,6 +255,12 @@ let nettleser;
   const kode = await tekst(side, '#r-nokkel');
   sjekk('nøkkelskjermen: «Krypteringsnøkkelen er <delingskode>.»', /^NAV1-[0-9a-f]{20}\.[A-Za-z0-9_-]{43}$/.test(kode) && (await tekst(side, '#r-nokkeltekst')) === `Krypteringsnøkkelen er ${kode}.`, await tekst(side, '#r-nokkeltekst'));
   sjekk('nøkkelskjermen: varselteksten', (await tekst(side, '#r-nokkelvarsel')) === 'Ta godt vare på denne. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.');
+  {
+    const [dl] = await Promise.all([side.waitForEvent('download', { timeout: 10000 }).catch(() => null), side.click('#r-last-ned-nokkel')]);
+    let inn = '';
+    if (dl) { const fs = require('fs'); const f = await dl.path(); inn = f ? fs.readFileSync(f, 'utf8') : ''; }
+    sjekk('nøkkelskjermen: «Last ned nøkkelen som tekstfil» gir en .txt med nøkkelen', !!dl && /^krypteringsnokkel-[a-z0-9-]+\.txt$/.test(dl.suggestedFilename()) && inn.includes(kode), dl ? dl.suggestedFilename() : 'ingen nedlasting');
+  }
   sjekk('nøkkelskjermen: kan ikke gå videre før avkrysning', await side.isDisabled('#r-fortsett'));
   await side.click('#r-kopier-nokkel');
   const utklipp = await side.evaluate(() => navigator.clipboard.readText().catch(() => ''));
@@ -721,7 +728,9 @@ let nettleser;
 
   // ---------- generelt ----------
   sjekk('ingen alert/confirm/prompt eller popup', dialoger.length === 0, dialoger.join(' | '));
-  sjekk('ingen nedlastinger', nedlastinger.length === 0, nedlastinger.join(' | '));
+  // Den eneste tillatte nedlastingen er nøkkelfilen fra nøkkelskjermen (brukeren ba om den).
+  const andre = nedlastinger.filter((x) => !/^eier: krypteringsnokkel-[a-z0-9-]+\.txt$/.test(x));
+  sjekk('ingen andre nedlastinger enn nøkkelfilen', andre.length === 0, andre.join(' | '));
   sjekk('ingen delingskode i adressen', !adresser.some((a) => /NAV1-/.test(a)), adresser.filter((a) => /NAV1-/.test(a)).join(' '));
   const filer = fs.readdirSync(path.join(UT, 'assets')).concat(['index.html']).filter((f) => /\.(js|html|css)$/.test(f))
     .filter((f) => /tuTestDb|falskClaude/.test(fs.readFileSync(path.join(UT, f === 'index.html' ? '' : 'assets', f), 'utf8'))).join(', ');

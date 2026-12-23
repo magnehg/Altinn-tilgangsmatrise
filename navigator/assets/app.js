@@ -17,7 +17,7 @@ const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for', versjon: 'navigator-versjon',
-  alleData: 'navigator-alle-data', a2: 'navigator-a2', // a2 er den gamle nøkkelen; leses bare for å flytte valget
+  alleData: 'navigator-alle-data', bredde: 'navigator-full-bredde', a2: 'navigator-a2', // a2 er den gamle nøkkelen; leses bare for å flytte valget
 };
 // Altinn 2 vises bare når brukeren eksplisitt ber om det (Innstillinger, eller versjon=2|begge / a2=1 i lenken).
 // I standardtilstanden (versjon 3) skal ingenting i grensesnittet nevne Altinn 2 eller Altinn-versjoner.
@@ -320,6 +320,10 @@ function byggInnstillinger() {
 <label class="bryter"><input type="checkbox" role="switch" id="alle-data-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
 <span class="radio-tekst"><span class="radio-tittel">Vis alle data</span><span class="radio-hjelp">Viser hele posten fra tjenesteregisteret og reglene nederst i tjenestepanelet.</span></span></label>
 </div>
+<div class="innst-gruppe bryter-gruppe">
+<label class="bryter"><input type="checkbox" role="switch" id="bredde-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
+<span class="radio-tekst"><span class="radio-tittel">Full sidebredde</span><span class="radio-hjelp">Bruker hele bredden i vinduet i stedet for å begrense siden til 1440 piksler.</span></span></label>
+</div>
 <div class="innst-fot"><a href="#/om" data-lukk-innst>Om tjenesten og dataene</a>
 <button type="button" class="knapp sekundar" id="nullstill">Nullstill innstillinger</button></div>`;
 }
@@ -334,6 +338,8 @@ function tegnInnstillinger() {
   if (bg) bg.hidden = !tema.startsWith('petrol');
   const b = $('#alle-data-bryter');
   if (b) b.checked = tilstand.alleData;
+  const fb = $('#bredde-bryter');
+  if (fb) fb.checked = document.documentElement.classList.contains('full-bredde');
   const a2 = $('#a2-bryter');
   if (a2) a2.checked = visA2();
   const a2v = $('#a2-valg');
@@ -365,6 +371,7 @@ function nullstill() {
   tilstand.for = 'alle';
   tilstand.versjon = '3';
   tilstand.alleData = false;
+  document.documentElement.classList.remove('full-bredde');
   settTema(startTema(), false);
   lukkInnstillinger(true);
   vis({ filterEndring: true });
@@ -385,6 +392,11 @@ function initInnstillinger() {
       tilstand.alleData = el.checked;
       lagre(NOKLER.alleData, el.checked ? '1' : '0');
       vis({ filterEndring: true });
+    } else if (el.id === 'bredde-bryter') {
+      document.documentElement.classList.toggle('full-bredde', el.checked);
+      lagre(NOKLER.bredde, el.checked ? '1' : '0');
+      window.dispatchEvent(new Event('resize')); // Datakart tegner seg på nytt i den nye bredden
+      meld(el.checked ? 'Siden bruker hele bredden.' : 'Sidebredden er begrenset til 1440 piksler.');
     }
   });
   innstPanel.addEventListener('click', (e) => {
@@ -549,8 +561,10 @@ function fakta(liste) {
   }).join('')}</dl>`;
 }
 /** Merke på tjenester som kan delegeres enkeltvis (enkelttilganger). */
-const enkMerke = (x) => (x ? ' <span class="merkelapp enkeltvis" title="Kan delegeres enkeltvis">Enkeltvis</span>' : '');
-const enkMerkeEl = (x) => (x ? h('span', { class: 'merkelapp enkeltvis', title: 'Kan delegeres enkeltvis' }, 'Enkeltvis') : null);
+/** Ikonet for enkelttilgang (sirkel med punkt, som enkelttilgangene i Datakart): står etter tjenesteeieren i lister. */
+const ENK_SVG = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2.6" fill="currentColor"></circle></svg>';
+const enkMerke = (x) => (x ? ' <span class="enk-ikon" role="img" aria-label="Kan delegeres enkeltvis" title="Kan delegeres enkeltvis">' + ENK_SVG + '</span>' : '');
+const enkMerkeEl = (x) => { if (!x) return null; const e = h('span', { class: 'enk-ikon', role: 'img', 'aria-label': 'Kan delegeres enkeltvis', title: 'Kan delegeres enkeltvis' }); e.innerHTML = ENK_SVG; return e; };
 function begrens(liste) {
   if (tilstand.visAlle || liste.length <= RADGRENSE) return { rader: liste, rest: 0 };
   return { rader: liste.slice(0, RADGRENSE), rest: liste.length - RADGRENSE };
@@ -598,6 +612,19 @@ ${rad}
 </figure>`;
 }
 
+/** «Data hentet 22.12.2026 klokken 14.05» (norsk tid). Uten klokkeslett i dataene (eldre hentinger lagret bare datoen)
+ *  blir det «Data hentet 22.12.2026». */
+function hentetTekst(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(T.*)?$/.exec(String(v || ''));
+  if (!m) return 'Data fra Altinns åpne API-er';
+  if (!m[4]) return `Data hentet ${m[3]}.${m[2]}.${m[1]}`;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return `Data hentet ${m[3]}.${m[2]}.${m[1]}`;
+  const del = Object.fromEntries(new Intl.DateTimeFormat('nb-NO', { timeZone: 'Europe/Oslo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
+}
+
 async function visStart() {
   const meta = tilstand.meta;
   const u = meta.utvalg;
@@ -618,8 +645,8 @@ async function visStart() {
 <p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
 ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
-${boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
-${boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
+${tilstand.for === 'person' ? '' : boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
+${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
 <div class="kort"><div class="kort-hode"><h2>Slik gis tilgang</h2></div>
 ${tilgangsfigur(u)}</div>
@@ -665,7 +692,7 @@ ${roller ? `<ul class="brikker">${roller}</ul>` : '<p class="tomt">Ingen roller 
 <p class="tomt" style="margin-top:10px;font-size:13px">${esc(egenskaper)} · <span class="mono">${esc(pk.urn)}</span></p></div>
 <section class="kort" aria-labelledby="tilg-t"><div class="kort-hode"><h2 id="tilg-t">Tilganger</h2><span class="sum">${sum}</span>${forklaring}</div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('pakke', pk.id, t.tjeneste.id)}"${t.tjeneste.id === tjId ? ' aria-current="true"' : ''}>
-<span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}${a2Merke(t.tjeneste.altinn2)}${enkMerke(t.tjeneste.enkeltvis)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}</span></span>
+<span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}${a2Merke(t.tjeneste.altinn2)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}${enkMerke(t.tjeneste.enkeltvis)}</span></span>
 <span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt${esc(versjonParentes())}. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
@@ -1000,7 +1027,7 @@ ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direk
 ${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Rollen gir ingen tilgangspakker med innstillingene du har valgt.</p>`}
 </section>
 <section class="kort" aria-labelledby="rd-t"><div class="kort-hode"><h2 id="rd-t">Direkte tilganger</h2><span class="sum">${pl(d.antall.direkteTilganger, 'tjeneste', 'tjenester')}</span>${forklaring}</div>
-${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.tjeneste.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}${enkMerke(t.tjeneste.enkeltvis)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}</span></span><span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.direkteTilganger.length)}${d.antall.direkteTilganger > d.antall.vist ? `<p class="mer">Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.</p>` : ''}`
+${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.tjeneste.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}${enkMerke(t.tjeneste.enkeltvis)}</span></span><span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.direkteTilganger.length)}${d.antall.direkteTilganger > d.antall.vist ? `<p class="mer">Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.</p>` : ''}`
     : `<p class="mer">Rollen gir ingen tjenester direkte med innstillingene du har valgt${esc(versjonParentes())}.</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om rollen</span></p><div class="panel">
@@ -1026,7 +1053,7 @@ ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.o
 ${fakta([...(medSkjulte ? [[d.antall.tjenester, 'Tjenester vist'], [e.antallTjenester, 'Tjenester i alt'], [skjulte, 'Skjult av innstillingene']] : [[d.antall.tjenester, 'Tjenester']]),
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}${skjulte ? ` · ${fmt(skjulte)} skjult` : ''}</span></div>
-${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${a2Merke(t.altinn2)}${enkMerke(t.enkeltvis)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
+${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${a2Merke(t.altinn2)}</span><span class="rad-under mono">${esc(t.id)}${enkMerke(t.enkeltvis)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = '';
@@ -1048,7 +1075,7 @@ async function visSok(rute, nr) {
 <h1 class="h1" tabindex="-1">«${esc(q)}»</h1>
 <p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord. ' + esc(tipsFiltre())}</p>
 ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${type}"><div class="kort-hode"><h2 id="s-${type}">${TYPENAVN[type]}</h2><span class="sum">${fmt(liste.length)}</span></div>
-<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}"><span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span></a></li>`).join('')}</ul></section>`).join('')}
+<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}"><span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}</span><span class="rad-under">${esc(x.undertekst)}${enkMerke(x.enkeltvis)}</span></span></a></li>`).join('')}</ul></section>`).join('')}
 </div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Søk' }, { tekst: q }]);
@@ -1173,6 +1200,7 @@ async function visDatakart(rute, nr) {
     kart.seksjon = h('div', { class: 'inn kart-side' },
       h('div', { class: 'kart-hode' },
         h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
+        h('p', { class: 'kart-tidlig', role: 'note' }, h('strong', {}, 'Tidlig versjon.'), ' Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
         h('p', { class: 'kart-ingress' }, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.'),
         h('p', { class: 'kart-merknad', id: 'kart-merknad' })),
       rot);
@@ -1279,7 +1307,7 @@ async function visOm(rute) {
     ...(visA2() ? [[NOKLER.versjon, 'Vis Altinn 2: av (3), sammen med resten (begge) eller bare Altinn 2 (2)']] : []), [NOKLER.for, 'Gjelder for: alle, privatperson (verdien person) eller virksomhet'],
     ['navigator-roller-nokkel', 'Egne roller: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Egne roller: din e-postadresse, maskert'], ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],
-    [NOKLER.alleData, 'Vis alle data om tjenesten'],
+    [NOKLER.alleData, 'Vis alle data om tjenesten'], [NOKLER.bredde, 'Full sidebredde'],
   ];
   const ruter = [
     ['/api/meta', 'Når dataene ble hentet, antall, kilder, kjente mangler, temaliste og tall for valgte filtre'],
@@ -1398,7 +1426,7 @@ async function vis({ filterEndring = false } = {}) {
     if (rute.type === 'pakke' && tilstand.pakkeOmrade[rute.id] && !sammePakke) tilstand.apne.add(tilstand.pakkeOmrade[rute.id]);
     tegnNokkeltall();
     tegnOmrader(rute.type === 'pakke' ? rute.id : null);
-    $('#bunn-data').innerHTML = `<span>Data fra Altinns åpne API-er (platform.altinn.no), hentet ${esc(norskDato(tilstand.meta.hentet))}.</span> <a href="#/om">Om tjenesten og dataene</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <a href="#/om">Om tjenesten og dataene</a>`;
   } catch (f) {
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');

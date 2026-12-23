@@ -40,7 +40,7 @@ const allTekst = (side) => side.evaluate(() => {
   return deler.join('\n') + '\n' + location.href;
 });
 /** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
@@ -588,11 +588,11 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
   await side.waitForSelector('#hoyre .enkeltvis-linje');
   sjekk('tjenesten: «Kan delegeres enkeltvis» i panelet, merke i overskriften og nøkkeltall', await side.evaluate(() => /Kan delegeres enkeltvis/.test(document.querySelector('#hoyre .enkeltvis-linje').textContent)
-    && !!document.querySelector('#innhold .h1 .merkelapp.enkeltvis') && [...document.querySelectorAll('#innhold .fakta dt')].some((d) => d.textContent === 'Kan delegeres enkeltvis')));
+    && !!document.querySelector('#innhold .h1 .enk-ikon') && [...document.querySelectorAll('#innhold .fakta dt')].some((d) => d.textContent === 'Kan delegeres enkeltvis')));
   await bilde(side, '16-tjeneste-enkeltvis');
   await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
   await side.waitForSelector('#innhold .radliste');
-  sjekk('pakkelisten: tjenester som kan delegeres enkeltvis er merket', (await side.$$('#innhold .rad .merkelapp.enkeltvis')).length > 0);
+  sjekk('pakkelisten: tjenester som kan delegeres enkeltvis er merket', (await side.$$('#innhold .rad .enk-ikon')).length > 0);
   await side.evaluate(() => { location.hash = '#/om/enkelttilganger'; });
   await side.waitForSelector('#om-enkelttilganger');
   const omE = await side.evaluate(() => ({ t: document.querySelector('#om-enkelttilganger').textContent, tall: [...document.querySelectorAll('.om-tall > div')].map((d) => d.textContent) }));

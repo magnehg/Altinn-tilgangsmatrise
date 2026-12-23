@@ -61,6 +61,31 @@ export async function mittNavn() {
   if (!t.id) return null;
   return (await navnFor([t.id]))[t.id];
 }
+/** Laster ned en tekstfil (capability downloads i claude.ai: brukeren bekrefter nedlastingen). Utenfor claude.ai, eller
+ *  når kapabiliteten ikke er tilgjengelig, brukes en vanlig nedlastingslenke. Gir 'lagret', 'avslatt', 'opptatt' eller 'feil'. */
+let nedlast = null;
+export async function lastNedTekst(filnavn, tekst) {
+  const claude = globalThis.claude && typeof globalThis.claude.use === 'function' ? globalThis.claude : null;
+  if (claude) {
+    nedlast ||= claude.use('downloads').catch(() => null);
+    const d = await nedlast;
+    if (d) {
+      try { await d.save({ filename: filnavn, data: tekst }); return 'lagret'; } catch (e) {
+        const k = e && e.code;
+        if (k === 'declined') return 'avslatt';
+        if (k === 'rate_limited') return 'opptatt';
+        if (k !== 'unavailable' && k !== 'not_granted' && k !== 'capability_disabled' && k !== 'capability_removed' && k !== 'host_unavailable') return 'feil';
+      }
+    }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([tekst], { type: 'text/plain;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: filnavn });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return 'lagret';
+  } catch { return 'feil'; }
+}
 /** Søk etter personer i organisasjonen (capability user, search()), til å velge en redaktør. Gir [{ id, navn }]. */
 export async function sokPersoner(q) {
   const t = await kobleTil();

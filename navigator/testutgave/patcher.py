@@ -15,6 +15,12 @@ INDEX = [
      '<a class="merke" href="#/" aria-label="Navigatøren (testutgave), til forsiden">'),
     ('        <span class="merke-navn">Navigatøren</span>\n',
      '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span><span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
+    # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
+    ('<header class="topp">\n',
+     '<div class="tu-banner tu-ui" role="note" id="tu-banner"><strong>Dette er en testversjon.</strong> '
+     'Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren. '
+     'Du må være innlogget med claude-bruker for å lage roller.</div>\n'
+     '<header class="topp">\n'),
     # «Rediger tekster» og «Endrede tekster» først i verktøyene i toppfeltet.
     ('    <div class="verktoy">\n',
      '    <div class="verktoy">\n'
@@ -81,7 +87,7 @@ ROLLER = [
     ("import { T } from './roller-tekster.js';",
      "import { T } from './roller-tekster.js';\n"
      "import * as TU from './roller-lokal.js';\n"
-     "import { mittNavn as tuMittNavn, sokPersoner as tuSokPersoner } from './tilkobling.js';\n"
+     "import { mittNavn as tuMittNavn, sokPersoner as tuSokPersoner, lastNedTekst as tuLastNedTekst } from './tilkobling.js';\n"
      "import { kopierTekst as tuKopier } from './tekster-lokal.js';"),
     # «Innlogget» betyr i testutgaven at minst én delingskode er åpnet i nettleseren.
     ("const nokkel = () => les(LS.nokkel) || '';",

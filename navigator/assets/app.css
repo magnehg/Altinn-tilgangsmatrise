@@ -585,11 +585,13 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .om-tilbake { margin-top: 48px; }
 .om-tilbake a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .om-tilbake svg { stroke: currentColor; }
-.bunn { display: flex; flex-direction: column; gap: 6px; }
+.bunn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
 .bunn p { margin: 0; }
 .bunn-data { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .bunn-data:empty { display: none; }
-.bunn-privat { max-width: 130ch; }
+/* på samme linje som datakilden, høyrejustert kant i kant med streken over */
+.bunn .bunn-privat { margin-left: auto; text-align: right; }
+@media (max-width: 760px) { .bunn .bunn-privat { margin-left: 0; text-align: left; } }
 @media (max-width: 900px) {
   .om-toc { position: static; flex-basis: 100%; }
   .om-modus .omrader { display: none; }
@@ -666,3 +668,33 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tf-etikett { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; fill: var(--accent); }
 .tf-etikett.tf-enk { fill: var(--ok); }
 .tilgangsfigur figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
+
+/* ikonet for enkelttilgang etter tjenesteeieren (erstatter merkelappen «Enkeltvis» i lister) */
+.enk-ikon { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--ok); }
+.enk-ikon svg { display: block; }
+.h1 .enk-ikon { vertical-align: 0.05em; margin-left: 10px; }
+.h1 .enk-ikon svg { width: 20px; height: 20px; }
+
+/* ikoner i «Gjelder for» (Virksomhet, Privatperson, Alle) */
+#gjelder-for button { display: inline-flex; align-items: center; gap: 6px; }
+#gjelder-for .gf-ik { flex: none; }
+
+/* Toppfeltet på bred skjerm: navnet, søkefeltet i full bredde og visningsvalgene høyrejustert i margen på første linje;
+   nøkkeltall og verktøy på linjen under. */
+@media (min-width: 901px) {
+  .topp-indre .merke { order: 1; }
+  .topp-indre .sok { order: 2; flex: 1 1 260px; max-width: none; }
+  .topp-indre .visning { order: 3; margin-left: auto; }
+  .topp-indre::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+  .topp-indre > .nokkeltall, .topp-indre > .roller-konto, .topp-indre > .verktoy { order: 5; }
+}
+
+/* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
+@media (max-width: 520px) {
+  .visning { display: flex; width: 100%; box-sizing: border-box; }
+  .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
+}
+@media (max-width: 400px) { .visning-valg svg { display: none; } }
+
+/* Innstillinger → Full sidebredde: ingen grense på 1440 piksler */
+html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }

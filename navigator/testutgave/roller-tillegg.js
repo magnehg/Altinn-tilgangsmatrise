@@ -290,12 +290,22 @@ function visNokkel(ws) {
     location.hash = rlenke(aid);
   } });
   tatt.addEventListener('change', () => { videre.disabled = !tatt.checked; });
+  // Last ned nøkkelen som en tekstfil (brukeren bekrefter nedlastingen i claude.ai).
+  const filnavn = `krypteringsnokkel-${String(ws.arbeidsomrade.navn).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arbeidsomrade'}.txt`;
+  const filtekst = `Navigatøren (testutgaven) – krypteringsnøkkel\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nKrypteringsnøkkel: ${kode}\r\n\r\nNøkkelen er også delingskoden: den som har den, kan lese arbeidsområdet.\r\nUten nøkkelen kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
+  const lastNed = knapp('Last ned nøkkelen som tekstfil', { klasse: 'sekundar', id: 'r-last-ned-nokkel', onclick: async () => {
+    lastNed.disabled = true;
+    const r = await tuLastNedTekst(filnavn, filtekst);
+    lastNed.disabled = false;
+    if (C) C.meld({ lagret: `Nøkkelen er lastet ned som ${filnavn}.`, avslatt: 'Nedlastingen ble avbrutt.', opptatt: 'Vent litt, og prøv igjen.', feil: 'Kunne ikke laste ned filen. Kopier nøkkelen i stedet.' }[r] || '');
+  } });
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt tu-nokkelkort', id: 'r-nokkelside' },
     overlinje(`Arbeidsområdet «${ws.arbeidsomrade.navn}» er opprettet`),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Ta vare på krypteringsnøkkelen'),
     h('p', { class: 'r-tekst tu-nokkeltekst', id: 'r-nokkeltekst' }, 'Krypteringsnøkkelen er ', h('code', { class: 'tu-kode', id: 'r-nokkel' }, kode), '.'),
     h('p', { class: 'r-tekst', id: 'r-nokkelvarsel' }, h('strong', {}, 'Ta godt vare på denne. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.')),
-    h('div', { class: 'r-knapperad' }, knapp('Kopier nøkkelen', { klasse: 'sekundar', id: 'r-kopier-nokkel', onclick: () => kopierMedMelding(`Krypteringsnøkkelen er ${kode}.`, 'Nøkkelen er kopiert.') })),
+    h('div', { class: 'r-knapperad' }, knapp('Kopier nøkkelen', { klasse: 'sekundar', id: 'r-kopier-nokkel', onclick: () => kopierMedMelding(`Krypteringsnøkkelen er ${kode}.`, 'Nøkkelen er kopiert.') }),
+      lastNed),
     avsnitt('Nøkkelen er også delingskoden: den som har den, kan lese arbeidsområdet. Del den bare med dem som skal se rollene, og helst ikke i samme melding som lenken til nettstedet. Du finner den igjen under «Del arbeidsområdet» så lenge arbeidsområdet er åpnet her.', 'r-hjelp'),
     h('div', { class: 'r-avkryssrad' }, tatt, h('label', { for: 'r-tatt-vare' }, 'Jeg har tatt vare på nøkkelen')),
     h('div', { class: 'r-avkryssrad' }, husk, h('label', { for: 'r-husk-ny' }, 'Husk på denne enheten')),

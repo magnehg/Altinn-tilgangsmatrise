@@ -1,9 +1,25 @@
 # Eksempel på virtuell vert for Datanavigatoren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM).
 # Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
-#   a2enmod rewrite headers && a2ensite datanavigator && systemctl reload apache2
+#   a2enmod rewrite headers ssl && a2ensite datanavigator && systemctl reload apache2
+#
+# Bare HTTPS (ROS-analysen, vilkår 5): innloggingsnøkkelen, delingslenken og engangslenkene skal aldri gå i klartekst.
+# Port 80 sender bare videre til HTTPS. Sertifikatet kan f.eks. hentes med certbot; overvåk at det fornyes.
 <VirtualHost *:80>
     ServerName datanavigator.example.no
+    Redirect permanent / https://datanavigator.example.no/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName datanavigator.example.no
     DocumentRoot /var/www/altinn-tilgangsmatrise/navigator
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/datanavigator.example.no/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/datanavigator.example.no/privkey.pem
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+
+    # HSTS: nettleseren bruker bare HTTPS mot verten i ett år.
+    Header always set Strict-Transport-Security "max-age=31536000"
 
     <Directory /var/www/altinn-tilgangsmatrise/navigator>
         AllowOverride All
@@ -23,8 +39,9 @@
     <Directory /var/www/altinn-tilgangsmatrise/navigator/konfig>
         Require all denied
     </Directory>
-    # Anbefalt: legg lagringen for Egne roller utenfor webroten, f.eks. /var/lib/datanavigator
-    # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700.
+    # Påkrevd i drift: lagringen for Egne roller skal ligge utenfor webroten, f.eks. /var/lib/datanavigator
+    # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700. API-et nekter (503)
+    # hvis lagringen ligger inne i navigator/, hvis konfig/roller.php mangler eller hvis basisUrl ikke er https://.
 
     # Med PHP-FPM i stedet for mod_php:
     # <FilesMatch "\.php$">

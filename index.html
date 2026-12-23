@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tilgangspakker og roller i Altinn</title>
-<meta name="claude:search" content="Oppslagsverk over alle tilgangspakker, roller og tjenester i Altinn 3, hentet fra Altinns åpne API-er. Du søker og filtrerer på person eller virksomhet, ser hvilke tjenester en pakke gir og hvilke roller som gir den, bygger egne tilgangspakker som lagres i nettleseren, og eksporterer til PDF, Word, tekst eller Markdown. Mørkeblå flate med lyseblå og rosa markeringer, lister til venstre og detaljer til høyre.">
+<meta name="claude:search" content="Oppslagsverk over alle tilgangspakker, roller og tjenester i Altinn 3, hentet fra Altinns åpne API-er. Du søker og filtrerer på privatperson eller virksomhet, ser hvilke tjenester en pakke gir og hvilke roller som gir den, bygger egne tilgangspakker som lagres i nettleseren, og eksporterer til PDF, Word, tekst eller Markdown. Mørkeblå flate med lyseblå og rosa markeringer, lister til venstre og detaljer til høyre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -283,7 +283,7 @@ function pView(){
  const dup=new Set(areas.map(a=>a.name).filter((n,i,arr)=>arr.indexOf(n)!==i));
  const both=areas.some(a=>a.gtype==='Person')&&areas.some(a=>a.gtype!=='Person');let lastT=null;
  $('plist').innerHTML=areas.map(a=>{
-  const T=a.gtype==='Person'?'Person (innbygger og vergemål)':'Virksomhet (organisasjon)',head=both&&T!==lastT?'<h3 class="gh">'+T+'</h3>':'';lastT=T;
+  const T=a.gtype==='Person'?'Privatperson (innbygger og vergemål)':'Virksomhet (organisasjon)',head=both&&T!==lastT?'<h3 class="gh">'+T+'</h3>':'';lastT=T;
   const ps=by.get(a.k),open=EXPALL||auto||OPEN.has(a.k)||ps.some(p=>p.urn===selP&&OPEN.size===0&&false);
   const id='ab-'+slug(a.k);
   return head+'<div class="area"><button type="button" class="ah" data-k="'+esc(a.k)+'" aria-expanded="'+open+'" aria-controls="'+id+'">'
@@ -421,7 +421,7 @@ async function copy(t){try{await navigator.clipboard.writeText(t);toast('Kopiert
 
 // ---------- hvem pakkene gjelder for: Altinns eget skille (gruppetypen på fullmaktsområdet), ingen egen inndeling
 // av virksomheter. Alle virksomheter ser alle tilgangspakker for virksomheter, slik Altinn gjør.
-const AKTORER=[['person','Person'],['virksomhet','Virksomhet']];
+const AKTORER=[['person','Privatperson'],['virksomhet','Virksomhet']];
 const AKTNAVN=Object.fromEntries(AKTORER);
 try{localStorage.removeItem('altinn-aktortyper')}catch(e){} // gamle justeringer av virksomhetstyper brukes ikke lenger
 let AKT=store.get('altinn-aktor');

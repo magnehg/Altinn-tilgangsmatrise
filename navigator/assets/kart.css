@@ -59,7 +59,7 @@
 @media (prefers-reduced-motion: no-preference) { .kart-bryter-spor > span { transition: left .12s ease-out; } }
 
 /* Del lenke */
-.kart-del { position: relative; }
+.kart-del { position: relative; margin-left: auto; }
 .kart-del-panel {
   position: absolute; right: 0; top: 46px; z-index: 30; width: 440px; max-width: 86vw; padding: 12px 14px;
   background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 16%, transparent);

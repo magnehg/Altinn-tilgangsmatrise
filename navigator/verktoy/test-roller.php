@@ -371,6 +371,76 @@ $xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet?versjon=begge", 
 sjekk('samlet regner bare med Altinn 2 når det er slått på', count($xb['json']['tilganger'] ?? []) > count($xa['json']['tilganger'] ?? [])
     && !in_array('a0236', array_column($xa['json']['kilder'] ?? [], 'id'), true), count($xa['json']['tilganger'] ?? []) . ' / ' . count($xb['json']['tilganger'] ?? []));
 
+echo "enkelttilganger (tjenester valgt enkeltvis)\n";
+$x = hent('GET', '/api/tjeneste/nav_syfo_dialog');
+sjekk('/api/tjeneste gir enkeltHandlinger (alle handlinger pakkene og rollene gir)', ($x['json']['enkeltHandlinger'] ?? null) === ['read', 'write', 'subscribe', 'access'], vis($x));
+sjekk('tjeneste som ikke kan delegeres enkeltvis har ingen enkeltHandlinger', (hent('GET', '/api/tjeneste/minid-i-skolen')['json']['enkeltHandlinger'] ?? null) === []);
+$e = fn(string $tid, array $h) => ['tjeneste' => $tid, 'handlinger' => $h];
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('minid-i-skolen', ['scopeaccess'])]], n($NE));
+sjekk('tjeneste som ikke kan delegeres enkeltvis gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'enkeltvis'), vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('nav_syfo_dialog', ['delete'])]], n($NE));
+sjekk('handling som Altinn ikke gir for tjenesten gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'mer enn'), vis($x));
+sjekk('enkelttilgang uten handlinger (når tjenesten har handlinger) gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('nav_syfo_dialog', [])]], n($NE))['status'] === 400);
+sjekk('ukjent tjeneste gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('finnes-ikke', ['read'])]], n($NE))['status'] === 400);
+sjekk('ugyldig form gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => ['nav_syfo_dialog']], n($NE))['status'] === 400);
+sjekk('over 500 enkelttilganger gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => array_fill(0, 501, $e('nav_syfo_dialog', ['read']))], n($NE))['status'] === 400);
+sjekk('tjeneste uten kjente regler kan ikke få handlinger', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('altinn-support-dashboard-production', ['read'])]], n($NE))['status'] === 400);
+sjekk('Altinn 2-tjeneste gir 400 når Altinn 2 er av', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE))['status'] === 400);
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Sykefraværskontakt', 'pakker' => ['sykefravaer-personopplysninger-saerlig-kategori'],
+    'enkelttilganger' => [$e('nav_syfo_dialog', ['read']), $e('nav_syfo_dialog', ['write']), $e('udir-tilsyn-les', ['access']), $e('altinn-support-dashboard-production', [])]], n($NE));
+sjekk('opprett rolle med pakke og enkelttilganger', $x['status'] === 201, vis($x));
+$R_ENK = $x['json']['rolle'] ?? '';
+$re = array_column($x['json']['roller'] ?? [], null, 'id')[$R_ENK] ?? [];
+sjekk('like tjenester slås sammen, handlinger sortert', ($re['enkelttilganger'] ?? null) === [$e('nav_syfo_dialog', ['read', 'write']), $e('udir-tilsyn-les', ['access']), $e('altinn-support-dashboard-production', [])], json_encode($re['enkelttilganger'] ?? null));
+sjekk('oppslag har tittel og enkeltvis for enkelttilgangene', ($x['json']['oppslag']['tjenester']['udir-tilsyn-les']['enkeltvis'] ?? null) === true
+    && ($x['json']['oppslag']['tjenester']['nav_syfo_dialog']['enkeltHandlinger'] ?? null) === ['read', 'write', 'subscribe', 'access']);
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
+$S = $x['json'];
+$st = array_column(array_map(fn($t) => ['id' => $t['tjeneste']['id']] + $t, $S['tilganger'] ?? []), null, 'id');
+sjekk('samlet har kilden «Enkelttilgang» én gang', count(array_filter($S['kilder'] ?? [], fn($k) => $k['type'] === 'enkelttilgang' && $k['navn'] === 'Enkelttilgang')) === 1, json_encode($S['kilder'] ?? null));
+sjekk('enkelttilgang som også gis av pakken er overlapp', ($st['nav_syfo_dialog']['overlapp'] ?? false) === true
+    && in_array('enkelttilgang', array_column($st['nav_syfo_dialog']['kilder'] ?? [], 'type'), true), json_encode($st['nav_syfo_dialog'] ?? null));
+sjekk('enkelttilgang alene: kilde Enkelttilgang, ikke overlapp', ($st['udir-tilsyn-les']['overlapp'] ?? true) === false && ($st['udir-tilsyn-les']['kilder'][0]['type'] ?? '') === 'enkelttilgang'
+    && ($st['udir-tilsyn-les']['tjeneste']['enkeltvis'] ?? null) === true);
+sjekk('tjeneste uten kjente regler er med uten handlinger', ($st['altinn-support-dashboard-production']['handlinger'] ?? null) === []);
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=csv", null, n($NE));
+sjekk('CSV: kilden «Enkelttilgang» og kolonnen kan_delegeres_enkeltvis', str_contains($x['kropp'], '"kan_delegeres_enkeltvis"') && str_contains($x['kropp'], '"udir-tilsyn-les";"Tilsyn – Lesetilgang";"Utdanningsdirektoratet";"access";"Tilgang";"Enkelttilgang";"nei";"ja"')
+    && str_contains($x['kropp'], '"altinn-support-dashboard-production"'), substr($x['kropp'], 0, 300));
+$J = json_decode(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=integrasjon", null, n($NE))['kropp'], true);
+sjekk('JSON for integrasjon: rolle.enkelttilganger med URN og kilde enkelttilgang', ($J['rolle']['enkelttilganger'][1] ?? null) === ['tjenesteId' => 'udir-tilsyn-les', 'urn' => 'urn:altinn:resource:udir-tilsyn-les', 'handlinger' => ['access']]
+    && in_array('enkelttilgang', array_column($J['kilder'] ?? [], 'type'), true)
+    && (array_column($J['tilganger'] ?? [], 'kanDelegeresEnkeltvis', 'tjenesteId')['udir-tilsyn-les'] ?? null) === true, json_encode($J['rolle'] ?? null));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK?versjon=begge", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE));
+sjekk('PUT: Altinn 2-tjeneste godtas med versjon=begge', $x['status'] === 200, vis($x));
+$xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
+$xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?versjon=begge", null, n($NE));
+sjekk('Altinn 2-enkelttilgang regnes bare med når Altinn 2 er slått på', !in_array('acn-migratedcorrespondence-3008-102', array_map(fn($t) => $t['tjeneste']['id'], $xa['json']['tilganger'] ?? []), true)
+    && in_array('acn-migratedcorrespondence-3008-102', array_map(fn($t) => $t['tjeneste']['id'], $xb['json']['tilganger'] ?? []), true));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE));
+sjekk('lagret Altinn 2-enkelttilgang kan sendes tilbake når Altinn 2 er av', $x['status'] === 200, vis($x));
+$lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
+sjekk('endringsloggen nevner enkelttilgangene', str_contains($lg[1]['detaljer'] ?? '', 'enkelttilgangen') || str_contains($lg[1]['detaljer'] ?? '', 'enkelttilgangene'), json_encode(array_slice($lg, 0, 2)));
+sjekk('opprettelsen i loggen nevner enkelttilgangene', (bool) array_filter($lg, fn($l) => $l['type'] === 'rolle.opprettet' && $l['objekt'] === 'Sykefraværskontakt' && str_contains($l['detaljer'], 'enkelttilgangene')));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'minid-i-skolen', 'handlinger' => ['scopeaccess'], 'kilde' => 'enkelttilgang']]], n($NE));
+sjekk('skreddersydd pakke: enkelttilgang til tjeneste som ikke kan delegeres enkeltvis gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access', 'read'], 'kilde' => 'enkelttilgang']]], n($NE));
+sjekk('skreddersydd pakke: enkelttilgang med handling Altinn ikke gir, gir 400', $x['status'] === 400, vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [
+    ['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'enkelttilgang'],
+    ['tjeneste' => 'app_staf_melding-bedrift', 'handlinger' => ['read', 'delete'], 'kilde' => 'enkelttilgang']]], n($NE));
+sjekk('skreddersydd pakke med enkelttilganger (kilde «enkelttilgang»)', $x['status'] === 201, vis($x));
+$P_ENK = $x['json']['pakke'] ?? '';
+$pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_ENK] ?? [];
+sjekk('pakken med enkelttilganger: 2 tjenester, 3 tilganger', ($pk['antall']['tjenester'] ?? 0) === 2 && ($pk['antall']['tilganger'] ?? 0) === 3, json_encode($pk['antall'] ?? null));
+$S = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE))['json'];
+$mb = array_values(array_filter($S['tilganger'] ?? [], fn($t) => $t['tjeneste']['id'] === 'app_staf_melding-bedrift'))[0] ?? [];
+sjekk('samlet: enkelttilgang fra den skreddersydde pakken har pakken som kilde', ($mb['kilder'][0]['type'] ?? '') === 'skreddersydd' && ($mb['handlinger'] ?? []) === ['read', 'delete'], json_encode($mb));
+$x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
+$rd = array_column($x['json']['roller'] ?? [], null, 'id')[$R_ENK] ?? [];
+sjekk('lesevisningen viser enkelttilgangene i rollen', count($rd['enkelttilganger'] ?? []) === 2, vis($x));
+sjekk('slett pakken og rollen med enkelttilganger', hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_ENK", [], n($NE))['status'] === 200
+    && hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_ENK", [], n($NE))['status'] === 200);
+
 echo "delingslenke (lesetilgang)\n";
 $x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
 sjekk('delingslenken gir lesevisning', $x['status'] === 200 && ($x['json']['tilgang'] ?? '') === 'les' && count($x['json']['roller'] ?? []) === 3, vis($x));
@@ -402,6 +472,8 @@ $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED], n($NE
 sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem']['status'] ?? '') === 'invitert' && ($x['json']['medlem']['maskert'] ?? '') === 'k***@eksempel.kommune.no', vis($x));
 $MID = $x['json']['medlem']['id'] ?? '';
 sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
+sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_contains(siste_epost($RED), "Emne: Du er invitert som redaktør i Egne roller i Datanavigator\n")
+    && !preg_match('/^Emne:.*Eksempel kommune/m', siste_epost($RED)) && str_contains(siste_epost($RED), '«Eksempel kommune – oppvekst»'), siste_epost($RED));
 sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
 $ti = lenke_til($RED);
 $x = hent('POST', '/api/konto/inn', ['token' => $ti]);
@@ -562,6 +634,38 @@ for ($i = 0; $i < 80; $i++) {
     }
 }
 sjekk('per IP: 429 etter grensen (60 i testkonfig)', $ip429, "etter $i");
+
+echo "drift: utrygt oppsett nektes utenfor utviklingsserveren\n";
+// Kjøres med php-cli (ikke cli-server), slik at API-et oppfører seg som i drift.
+$drift = function (?array $konfig, string $kode) use ($TMP, $NAV): string {
+    $f = "$TMP/drift-" . bin2hex(random_bytes(4)) . '.php';
+    file_put_contents($f, '<?php return ' . var_export($konfig ?? [], true) . ';');
+    $hode = 'define("DATANAVIGATOR_API", 1); class ApiFeil extends Exception {} require ' . var_export("$NAV/api/roller.php", true) . '; ';
+    $env = 'DATANAVIGATOR_KONFIG=' . escapeshellarg($konfig === null ? "$TMP/finnes-ikke.php" : $f);
+    return (string) shell_exec("$env php -d error_log=/dev/stdout -r " . escapeshellarg($hode . $kode) . ' 2>&1');
+};
+$sjekkDrift = 'try { r_driftssjekk(); echo "OK"; } catch (RFeil $e) { echo $e->getCode(), " ", $e->getMessage(); }';
+$god = ['lagring' => "$TMP/drift-lagring", 'basisUrl' => 'https://navigator.eksempel.no/',
+    'epost' => ['metode' => 'smtp', 'fra' => 'ikke-svar@eksempel.no', 'smtp' => ['vert' => 'smtp.eksempel.no', 'kryptering' => 'tls']]];
+sjekk('drift: godt oppsett godtas', $drift($god, $sjekkDrift) === 'OK', $drift($god, $sjekkDrift));
+foreach ([
+    'uten konfigfil' => [null, 'konfig/roller.php mangler'],
+    'e-post i logg-modus' => [array_replace_recursive($god, ['epost' => ['metode' => 'logg']]), 'mail eller smtp'],
+    'basisUrl med http://' => [array_replace($god, ['basisUrl' => 'http://navigator.eksempel.no/']), 'https://'],
+    'lagring i webroten' => [array_replace($god, ['lagring' => "$NAV/lagring"]), 'utenfor webroten'],
+    'lagring i webroten via ..' => [array_replace($god, ['lagring' => "$NAV/api/../lagring/ny"]), 'utenfor webroten'],
+    'SMTP uten kryptering mot ekstern vert' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen']]]), 'uten kryptering'],
+    'SMTP uten kryptering med passord mot localhost' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost', 'bruker' => 'u']]]), 'uten kryptering'],
+] as $navn => [$k, $forventet]) {
+    $ut = $drift($k, $sjekkDrift);
+    sjekk("drift: $navn gir 503", str_starts_with($ut, '503 ') && str_contains($ut, $forventet), $ut);
+}
+$lokal = array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost']]]);
+sjekk('drift: SMTP uten kryptering mot localhost uten passord godtas', $drift($lokal, $sjekkDrift) === 'OK', $drift($lokal, $sjekkDrift));
+$ut = $drift($god, 'r_feillogg("SMTP: uventet svar: 550 5.1.1 <ola.nordmann@eksempel.kommune.no>: Recipient address rejected (kari@x.no)");');
+sjekk('feilloggen får ikke e-postadresser', str_contains($ut, '<[e-post]>') && !str_contains($ut, 'ola.nordmann') && !str_contains($ut, 'kari@'), $ut);
+$ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller www.evil.no og evil.example.com/logg-inn – Oppvekst v2.0");');
+sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
 echo "ingen e-postadresse i noe svar\n";
 $lekk = [];

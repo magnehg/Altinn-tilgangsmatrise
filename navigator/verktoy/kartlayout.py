@@ -863,6 +863,8 @@ def lag_data(L, med_a2):
             'e': enc([eier_of.get(t, -1) + 1 for t in SV]),
             # ressurstype og temakilde i ett tegn: type * 3 + kilde (0 pakke, 1 tekst, 2 uten tema)
             'ty': enc([TYI[TY.get(tj[t]['type'], tj[t]['type'])] * 3 + L['KILDE'][t] for t in SV]),
+            # tjenester som kan delegeres enkeltvis (enkelttilganger; Vis: Enkelttilganger). Påvirker ikke plassene.
+            'i': enc_set([i for i, t in enumerate(SV) if tj[t].get('enkeltvis')]),
         },
         'ty': TYL,
         'e': [[e['navn'], ecoord[e['id']][2], ecoord[e['id']][3]] for e in EV],

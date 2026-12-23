@@ -11,6 +11,12 @@
  *   GET /api/rolle/{id}
  *   GET /api/eier/{id}
  *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
+ *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle
+ *     Tjenestene gruppert per tjenesteeier, med feltet enkeltvis. Standard enkeltvis=1: bare tjenester som kan
+ *     delegeres enkeltvis (delegable i tjenesteregisteret). q søker i tittel og id, eier= er en eier-id.
+ * Enkelttilganger: hver tjeneste har feltet enkeltvis (true når tjenesten kan delegeres enkeltvis, i tillegg til via
+ *   tilgangspakker). Lister med tjenester (pakke, eier, rolle, søk, enkelttilganger) tar enkeltvis=1 for å vise bare
+ *   slike tjenester (enkeltvis=0: bare dem som ikke kan). Altinn avgjør hva den enkelte faktisk får delegert.
  * Egne roller og skreddersydde tilgangspakker (lagring, innlogging med e-post, skriving): se api/roller.php
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.py).
@@ -52,7 +58,7 @@ const DETALJFIL = 'tjenester-detaljer';
 const KARTFIL = 'kart';
 const KARTFIL_A2 = 'kart-altinn2';
 // Økes når strukturen i de bufrede indeksene endres (f.eks. meta3), så gamle cachefiler ikke brukes.
-const INDEKSVERSJON = 5;
+const INDEKSVERSJON = 6;
 // Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -225,9 +231,14 @@ function meta_altinn3(array $d, array $a2roller, array $a2avledet): array
             }
         }
     }
+    $enkelt = 0;
+    foreach ($d['tjenester'] as $t) {
+        $enkelt += !$t['altinn2'] && !empty($t['enkeltvis']) ? 1 : 0;
+    }
     $antall = $m['antall'];
-    unset($antall['altinn2Roller'], $antall['altinn2Tjenester']);
-    $m['antall'] = ['roller' => $roller, 'tilganger' => $par, 'tjenester' => $tjenester, 'eiere' => $eiere] + $antall;
+    unset($antall['altinn2Roller'], $antall['altinn2Tjenester'], $antall['altinn2Enkelttilganger']);
+    $m['antall'] = ['roller' => $roller, 'tilganger' => $par, 'tjenester' => $tjenester, 'eiere' => $eiere,
+        'enkelttilganger' => $enkelt] + $antall;
     $m['handlinger'] = array_intersect_key($m['handlinger'] ?? [], $brukteHandlinger);
     $km = $m['kjenteMangler'] ?? [];
     $km['tjenesterUtenRegler'] = $utenRegler;
@@ -481,7 +492,43 @@ function versjon_passer(bool $altinn2, string $versjon): bool
 /** Samlet filtervalg fra query-parametrene (validerer alle, så ugyldige verdier gir 400 på alle ruter). */
 function filtre(): array
 {
-    return ['versjon' => versjon(), 'gruppe' => gruppefilter()];
+    return ['versjon' => versjon(), 'gruppe' => gruppefilter(), 'enkeltvis' => enkeltvisfilter()];
+}
+
+/** enkeltvis=1|0|alle → true (bare tjenester som kan delegeres enkeltvis), false (bare dem som ikke kan) eller null (alle). */
+function enkeltvisfilter(?string $standard = null): ?bool
+{
+    $v = strtolower(param('enkeltvis'));
+    if ($v === '' && $standard !== null) {
+        $v = $standard;
+    }
+    return match ($v) {
+        '', 'alle' => null,
+        '1', 'true', 'ja' => true,
+        '0', 'false', 'nei' => false,
+        default => throw new ApiFeil('Ugyldig verdi for «enkeltvis». Bruk 1, 0 eller alle.', 400),
+    };
+}
+
+/** Om tjenesten passer med enkeltvis-filteret. */
+function enkeltvis_passer(array $t, ?bool $enkeltvis): bool
+{
+    return $enkeltvis === null || !empty($t['enkeltvis']) === $enkeltvis;
+}
+
+/**
+ * Om tjenesten gjelder for valgt gruppe (for=), etter availableForType i tjenesteregisteret: Person = PrivatePerson,
+ * Organisasjon = alle andre typer. Tjenester uten availableForType (ikke oppgitt) passer med begge.
+ */
+function tjeneste_gjelder(array $t, ?string $gruppe): bool
+{
+    $g = $t['gjelderFor'] ?? [];
+    if ($gruppe === null || $g === []) {
+        return true;
+    }
+    $person = array_intersect($g, ['PrivatePerson', 'SelfRegisteredUser']) !== [];
+    $org = array_diff($g, ['PrivatePerson', 'SelfRegisteredUser']) !== [];
+    return $gruppe === 'Person' ? $person : $org;
 }
 
 /** for=person|virksomhet → gruppetype, eller null for alle. */
@@ -544,7 +591,8 @@ function pakke_tilganger(array $D, array $p, string $versjon): array
 function tjeneste_kort(array $D, string $tid): array
 {
     $t = $D['tjenester'][$tid];
-    return ['id' => $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier'], 'eierId' => $t['eierId'], 'altinn2' => $t['altinn2']];
+    return ['id' => $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier'], 'eierId' => $t['eierId'], 'altinn2' => $t['altinn2'],
+        'enkeltvis' => !empty($t['enkeltvis'])];
 }
 
 function sammenlign_norsk(string $a, string $b): int
@@ -606,11 +654,16 @@ function utvalg(array $D, array $f): array
     foreach ($D['roller'] as $r) {
         $roller += rolle_synlig($D, $r, $f['versjon']) ? 1 : 0;
     }
+    // Enkelttilganger: tjenester som kan delegeres enkeltvis, med valgt versjon og «Gjelder for» (som /api/enkelttilganger).
+    $enkelt = 0;
+    foreach ($D['tjenester'] as $t) {
+        $enkelt += !empty($t['enkeltvis']) && versjon_passer((bool) $t['altinn2'], $f['versjon']) && tjeneste_gjelder($t, $f['gruppe']) ? 1 : 0;
+    }
     return [
         'versjon' => $f['versjon'],
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => $tjenester, 'tjenesterIPakker' => count($iPakker),
-        'pakketilganger' => $tilganger, 'roller' => $roller,
+        'pakketilganger' => $tilganger, 'roller' => $roller, 'enkelttilganger' => $enkelt,
     ];
 }
 
@@ -659,6 +712,9 @@ function rute_pakke(array $D, string $id): array
     $tilganger = [];
     $antall = 0;
     foreach (pakke_tilganger($D, $p, $f['versjon']) as $tid => $h) {
+        if (!enkeltvis_passer($D['tjenester'][$tid], $f['enkeltvis'])) {
+            continue;
+        }
         $tilganger[] = ['tjeneste' => tjeneste_kort($D, (string) $tid), 'handlinger' => $h];
         $antall += count($h);
     }
@@ -732,6 +788,8 @@ function rute_tjeneste(array $D, string $id): array
     $a3 = $f['versjon'] === '3';
     $ut = [
         'tjeneste' => ['id' => $id] + $t, 'eier' => $eier, 'gisAv' => ['pakker' => $pakker, 'roller' => $roller],
+        // Handlingene tjenesten kan velges med som enkelttilgang i Egne roller (alle handlinger pakkene og rollene gir).
+        'enkeltHandlinger' => empty($t['enkeltvis']) ? [] : r_enkelt_handlinger($D, $id, $f['versjon']),
         'detaljer' => $a3 ? a3_detaljer($det['detaljer'] ?? []) : ($det['detaljer'] ?? []),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
@@ -761,9 +819,10 @@ function rute_rolle(array $D, string $id): array
     }
     $direkte = [];
     foreach ($D['perRolle'][$r['id']] ?? [] as $tid => $h) {
-        if (tjeneste_synlig($D, (string) $tid, $f['versjon'])) {
+        if (tjeneste_synlig($D, (string) $tid, $f['versjon']) && enkeltvis_passer($D['tjenester'][$tid], $f['enkeltvis'])) {
             $t = $D['tjenester'][$tid];
-            $direkte[] = ['tjeneste' => ['id' => (string) $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier']], 'handlinger' => $h];
+            $direkte[] = ['tjeneste' => ['id' => (string) $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier'],
+                'enkeltvis' => !empty($t['enkeltvis'])], 'handlinger' => $h];
         }
     }
     usort($direkte, fn($a, $b) => sammenlign_norsk($a['tjeneste']['tittel'], $b['tjeneste']['tittel']));
@@ -799,7 +858,11 @@ function rute_eier(array $D, string $id): array
             $n += str_starts_with($k, 'pakke:') ? 1 : 0;
         }
         $t = $D['tjenester'][$tid];
-        $tjenester[] = ['id' => $tid, 'tittel' => $t['tittel'], 'altinn2' => $t['altinn2'], 'antallPakker' => $n];
+        if (!enkeltvis_passer($t, $f['enkeltvis'])) {
+            continue;
+        }
+        $tjenester[] = ['id' => $tid, 'tittel' => $t['tittel'], 'altinn2' => $t['altinn2'], 'enkeltvis' => !empty($t['enkeltvis']),
+            'antallPakker' => $n];
     }
     usort($tjenester, fn($a, $b) => sammenlign_norsk($a['tittel'], $b['tittel']));
     $eier = $e;
@@ -859,16 +922,16 @@ function rute_sok(array $D): array
         return $best;
     };
     $typeOrden = ['pakke' => 0, 'rolle' => 1, 'eier' => 2, 'tjeneste' => 3];
-    $legg = function (string $typ, string $id, string $navn, string $under, ?int $r) use (&$treff, $typeOrden) {
+    $legg = function (string $typ, string $id, string $navn, string $under, ?int $r, array $ekstra = []) use (&$treff, $typeOrden) {
         if ($r !== null) {
-            $treff[] = ['type' => $typ, 'id' => $id, 'navn' => $navn, 'undertekst' => $under, '_r' => $r, '_t' => $typeOrden[$typ]];
+            $treff[] = ['type' => $typ, 'id' => $id, 'navn' => $navn, 'undertekst' => $under] + $ekstra + ['_r' => $r, '_t' => $typeOrden[$typ]];
         }
     };
     if ($type === 'alle' || $type === 'pakke') {
         foreach ($D['pakker'] as $p) {
             if (pakke_synlig($D, $p, $f)) {
                 $o = $D['omrader'][$p['omrade']];
-                $legg('pakke', $p['id'], $p['navn'], $o['navn'] . ' · ' . ($o['gruppetype'] === 'Person' ? 'Person' : 'Virksomhet'), $rang($p['navn'], $p['id']));
+                $legg('pakke', $p['id'], $p['navn'], $o['navn'] . ' · ' . ($o['gruppetype'] === 'Person' ? 'Privatperson' : 'Virksomhet'), $rang($p['navn'], $p['id']));
             }
         }
     }
@@ -890,8 +953,9 @@ function rute_sok(array $D): array
     }
     if ($type === 'alle' || $type === 'tjeneste') {
         foreach ($D['tjenester'] as $tid => $t) {
-            if (versjon_passer((bool) $t['altinn2'], $f['versjon'])) {
-                $legg('tjeneste', (string) $tid, $t['tittel'], ($t['eier'] ?: 'Ukjent eier') . ' · ' . $tid, $rang($t['tittel'], (string) $tid));
+            if (versjon_passer((bool) $t['altinn2'], $f['versjon']) && enkeltvis_passer($t, $f['enkeltvis'])) {
+                $legg('tjeneste', (string) $tid, $t['tittel'], ($t['eier'] ?: 'Ukjent eier') . ' · ' . $tid, $rang($t['tittel'], (string) $tid),
+                    ['enkeltvis' => !empty($t['enkeltvis'])]);
             }
         }
     }
@@ -902,6 +966,74 @@ function rute_sok(array $D): array
         unset($x['_r'], $x['_t']);
     }
     return $ut;
+}
+
+/**
+ * GET /api/enkelttilganger: tjenestene gruppert per tjenesteeier (alfabetisk), med enkeltvis.
+ * Standard enkeltvis=1 (bare tjenester som kan delegeres enkeltvis). q søker i tittel og id (minst 2 tegn), eier= er en
+ * eier-id. Følger versjon= og for= (for= etter availableForType; tjenester uten den passer med begge).
+ */
+function rute_enkelttilganger(array $D): array
+{
+    $f = filtre();
+    $ev = enkeltvisfilter('1');
+    $q = param('q');
+    if ($q !== '' && mb_strlen($q) < 2) {
+        throw new ApiFeil('Søket må ha minst 2 tegn.', 400);
+    }
+    if (mb_strlen($q) > 100) {
+        throw new ApiFeil('Søket er for langt.', 400);
+    }
+    $nq = norm($q);
+    $eier = param('eier');
+    if ($eier !== '') {
+        $eier = strtolower(sjekk_id($eier));
+        if (!isset($D['eiere'][$eier])) {
+            throw new ApiFeil('Fant ikke tjenesteeieren.', 404);
+        }
+    }
+    $grupper = [];
+    $antall = ['tjenester' => 0, 'enkeltvis' => 0, 'ikkeEnkeltvis' => 0];
+    foreach ($D['tjenester'] as $tid => $t) {
+        $tid = (string) $tid;
+        if (!versjon_passer((bool) $t['altinn2'], $f['versjon']) || !tjeneste_gjelder($t, $f['gruppe'])) {
+            continue;
+        }
+        if ($eier !== '' && $t['eierId'] !== $eier) {
+            continue;
+        }
+        if ($nq !== '' && !str_contains(norm($t['tittel']), $nq) && !str_contains(norm($tid), $nq)) {
+            continue;
+        }
+        $e = !empty($t['enkeltvis']);
+        $antall[$e ? 'enkeltvis' : 'ikkeEnkeltvis']++;
+        if ($ev !== null && $e !== $ev) {
+            continue;
+        }
+        $antall['tjenester']++;
+        $n = 0;
+        foreach (array_keys($D['tilganger'][$tid] ?? []) as $k) {
+            $n += str_starts_with($k, 'pakke:') ? 1 : 0;
+        }
+        $gid = $t['eierId'] ?? '';
+        $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
+        $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'type' => $t['type'], 'altinn2' => $t['altinn2'],
+            'enkeltvis' => $e, 'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'antallPakker' => $n];
+    }
+    $grupper = array_values($grupper);
+    usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));
+    foreach ($grupper as &$g) {
+        usort($g['tjenester'], fn($a, $b) => sammenlign_norsk($a['tittel'], $b['tittel']));
+    }
+    unset($g);
+    $antall['eiere'] = count($grupper);
+    return [
+        'filter' => ['enkeltvis' => $ev === null ? 'alle' : ($ev ? '1' : '0'), 'q' => $q, 'eier' => $eier,
+            'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
+            'versjon' => $f['versjon']],
+        'antall' => $antall,
+        'eiere' => $grupper,
+    ];
 }
 
 /* ---------- Datakart ---------- */
@@ -1030,7 +1162,7 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
@@ -1054,6 +1186,7 @@ function kjor(): void
             'rolle' => rute_rolle($D, $arg),
             'eier' => rute_eier($D, $arg),
             'sok' => rute_sok($D),
+            'enkelttilganger' => rute_enkelttilganger($D),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };
         // «*» betyr «hvilken som helst versjon»; svar 304 først når vi vet at ressursen finnes.

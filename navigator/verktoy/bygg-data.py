@@ -21,6 +21,10 @@ Om dataene:
 
   - Pakkene deles ikke inn i offentlig og privat sektor: alle virksomheter ser alle tilgangspakker, slik Altinn gjør.
     Det eneste skillet er Altinns eget: om fullmaktsområdet gjelder for person eller organisasjon (gruppetype).
+  - Enkelttilganger: feltet enkeltvis på hver tjeneste er delegable fra tjenesteregisteret (for tjenester uten
+    registerpost: pakke-API-posten). Slike tjenester kan delegeres enkeltvis (enkeltrettighet), i tillegg til via
+    tilgangspakker. Feltet synlig er visible fra tjenesteregisteret (null uten registerpost). Altinn avgjør hva den
+    enkelte faktisk får delegert; feltet sier bare hva tjenesteeieren har registrert.
   - data/tjenester-detaljer.json: {tjeneste-id: {kilde, felt (alle felt, bokmål der feltet er flerspråklig, tomme
     utelatt), detaljer (ordnet feltliste med norske etiketter for tjenestepanelet), raa (posten slik den kom fra
     tjenesteregisteret eller pakke-API-et), regler (alle subjekter i policyen med handlinger)}}.
@@ -92,7 +96,7 @@ STATUS = {
     'Withdrawn': 'Trukket tilbake', 'Discontinued': 'Avviklet',
 }
 PARTSTYPE = {
-    'PrivatePerson': 'Person', 'LegalEntityEnterprise': 'Virksomhet', 'Company': 'Selskap (underenhet)',
+    'PrivatePerson': 'Privatperson', 'LegalEntityEnterprise': 'Virksomhet', 'Company': 'Selskap (underenhet)',
     'BankruptcyEstate': 'Konkursbo', 'SelfRegisteredUser': 'Selvregistrert bruker',
 }
 TILGANGSLISTE = {'Disabled': 'Av', 'Enabled': 'På'}
@@ -113,7 +117,7 @@ MANEDER = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august'
 FELTREKKEFOLGE = [
     ('title', 'Tittel'), ('identifier', 'Id'), ('description', 'Beskrivelse'), ('rightDescription', 'Hva tilgangen gir'),
     ('hasCompetentAuthority', 'Tjenesteeier'), ('resourceType', 'Type'), ('status', 'Status'),
-    ('availableForType', 'Gjelder for'), ('delegable', 'Kan delegeres'), ('visible', 'Synlig'),
+    ('availableForType', 'Gjelder for'), ('delegable', 'Kan delegeres enkeltvis'), ('visible', 'Synlig i Altinn'),
     ('accessListMode', 'Tilgangsliste-modus'), ('selfIdentifiedUserEnabled', 'Selvidentifiserte brukere'),
     ('enterpriseUserEnabled', 'Virksomhetsbrukere'), ('isOneTimeConsent', 'Engangssamtykke'), ('homepage', 'Nettside'),
     ('resourceReferences', 'Referanser'), ('contactPoints', 'Kontaktpunkter'), ('keywords', 'Nøkkelord'),
@@ -523,9 +527,15 @@ def bygg(altinn, rules, rlist, extra):
             if ref.get('referenceType') == 'ApplicationId' and not app:
                 app = ref.get('reference')
         eid = slug(eier) if eier else None
+        # Enkelttilgang: tjenesten kan delegeres enkeltvis (delegable i tjenesteregisteret; ellers pakke-API-posten).
+        # synlig: visible i tjenesteregisteret (None når tjenesten ikke har registerpost).
+        kilde_post = r if r else e
+        enkeltvis = bool(kilde_post.get('delegable'))
+        synlig = bool(r.get('visible')) if r else None
         tjenester[tid] = {'tittel': tittel, 'beskrivelse': kort(nb(r.get('description')) or e.get('description') or ''),
                           'eier': eier, 'eierId': eid, 'type': typ, 'altinn2': er_a2(tid, tittel, typ), 'lenke': lenke,
-                          'altinnApp': app, 'gjelderFor': list(r.get('availableForType') or [])}
+                          'altinnApp': app, 'gjelderFor': list(r.get('availableForType') or []),
+                          'enkeltvis': enkeltvis, 'synlig': synlig}
         if eid:
             eiere.setdefault(eid, {'id': eid, 'navn': eier, 'orgnr': orgnr_for_navn.get(eier), 'tjenester': []})['tjenester'].append(tid)
 
@@ -604,8 +614,10 @@ def bygg(altinn, rules, rlist, extra):
         'kilder': KILDER,
         'antall': {'omrader': len(omrader), 'pakker': len(pakker), 'roller': len(roller), 'tilganger': par,
                    'tjenester': len(tjenester), 'eiere': len(eierliste),
+                   'enkelttilganger': sum(1 for t in tjenester.values() if t['enkeltvis']),
                    'altinn2Roller': sum(1 for r in roller if r['altinn2']),
-                   'altinn2Tjenester': sum(1 for t in tjenester.values() if t['altinn2'])},
+                   'altinn2Tjenester': sum(1 for t in tjenester.values() if t['altinn2']),
+                   'altinn2Enkelttilganger': sum(1 for t in tjenester.values() if t['altinn2'] and t['enkeltvis'])},
         'handlinger': handlinger,
         'kildebeskrivelser': [{'url': u, 'beskrivelse': b} for u, b in KILDEBESKRIVELSER],
         'kjenteMangler': {
@@ -739,6 +751,9 @@ def valider_kart(d):
             for felt in ('t', 'e', 'ty'):
                 if len(kart_dec(k['s'][felt])) != n:
                     feil.append('%s: s.%s har feil lengde' % (navn, felt))
+            ei = kart_dec_set(k['s']['i'])
+            if any(not 0 <= si < n for si in ei) or len(ei) != sum(1 for i in ids['s'] if tj[i].get('enkeltvis')):
+                feil.append(navn + ': enkelttilgangene (s.i) stemmer ikke med tjenestene')
             if any(not 0 <= t < len(k['th']) for t in kart_dec(k['s']['t'])):
                 feil.append(navn + ': tjeneste med ukjent tema')
             for p in k['p']:

@@ -7,6 +7,8 @@
  * Dekker: tom start, søk, velg pakke, merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
  * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
+ * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
+ * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for»,
  * ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
@@ -286,7 +288,11 @@ const overlapp = (side) => side.evaluate(() => {
   }, f, { timeout: 15000 }).then((h) => h.jsonValue());
   await side.click('#gjelder-for button[data-for="person"]');
   await side.waitForFunction(() => [...document.querySelectorAll('.kart-lp-gruppe')].every((h) => /Innbygger|Vergemål/.test(h.textContent)));
-  sjekk('Gjelder for = Person: bare personområder i pakkelisten', true);
+  sjekk('Gjelder for = Privatperson: bare områder for privatpersoner i pakkelisten', true);
+  sjekk('«Gjelder for» heter Privatperson (verdien er fortsatt person)', await side.evaluate(() => {
+    const b = document.querySelector('#gjelder-for button[data-for="person"]');
+    return b.textContent.trim() === 'Privatperson' && ![...document.querySelectorAll('#gjelder-for button, #innst-panel .radio-tittel')].some((x) => x.textContent.trim() === 'Person');
+  }));
   const nPers = await antallPakker('person');
   await side.click('#gjelder-for button[data-for="virksomhet"]');
   const nVirk = await antallPakker('virksomhet');
@@ -358,6 +364,93 @@ const overlapp = (side) => side.evaluate(() => {
   await rolig(side);
   const rLast = await side.evaluate(() => ({ hash: location.hash, h1: document.querySelector('main h1').textContent, api: performance.getEntriesByType('resource').some((e) => /sektor/i.test(decodeURIComponent(e.name))) }));
   sjekk('sektor= ryddes etter #/pakke/… (ny lasting), pakken vises', rLast.hash === '#/pakke/skoleleder' && /Skoleleder/.test(rLast.h1) && !rLast.api, JSON.stringify(rLast));
+  await side.goto(BASIS + '/#/datakart');
+  await side.waitForSelector('.kart-flate', { timeout: 15000 });
+  await rolig(side);
+
+  // ---------- enkelttilganger i kartet (Vis: Enkelttilganger) ----------
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:a-ordning'; });
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'a-ordning');
+  await rolig(side);
+  const ekB = () => side.evaluate(() => { const b = [...document.querySelectorAll('.kart-bryter')].find((x) => /Enkelttilganger/.test(x.textContent)); return b ? b.getAttribute('aria-pressed') : null; });
+  const ringer = () => side.evaluate(() => [...document.querySelectorAll('.kart-svg path')].filter((p) => /--ok/.test(p.getAttribute('style') || '') && p.getAttribute('stroke-width') === '14')
+    .reduce((n, p) => n + ((p.getAttribute('d') || '').match(/M/g) || []).length, 0));
+  sjekk('Vis: «Enkelttilganger» finnes og er av som standard (ingen ringer)', (await ekB()) === 'false' && (await ringer()) === 0 && !/vis=[a-z]*i/.test(await side.evaluate(() => location.hash)));
+  await side.evaluate(() => [...document.querySelectorAll('.kart-bryter')].find((x) => /Enkelttilganger/.test(x.textContent)).click());
+  await rolig(side);
+  const ek = await side.evaluate(() => {
+    const K = window.__datakart.K, svc = [...document.querySelectorAll('.kart-svg path')].filter((p) => (p.getAttribute('style') || '').includes('var(--ink)') && p.getAttribute('stroke-width') === '7');
+    const tegnet = svc.reduce((n, p) => n + ((p.getAttribute('d') || '').match(/M/g) || []).length, 0);
+    return { hash: location.hash, note: document.querySelector('.kart-skuff-note').textContent, tegnet, enk: Array.from(K.EI).reduce((a, b) => a + b, 0) };
+  });
+  const nRing = await ringer();
+  const m = /Enkelttilganger: (\d+) av (\d+) tegnede tjenester/.exec(ek.note) || [];
+  sjekk('Vis: Enkelttilganger på gir ring rundt tjenester som kan delegeres enkeltvis, og antall i skuffen', (await ekB()) === 'true' && /vis=stp[a-z]*i/.test(ek.hash)
+    && nRing > 0 && Number(m[1]) === nRing && Number(m[2]) === ek.tegnet && nRing <= ek.tegnet, `${nRing} ringer av ${ek.tegnet} tegnet; ${m[0] || ek.note.slice(0, 80)}`);
+  sjekk('kartdata: 1 699 tjenester merket som enkelttilganger (s.i)', ek.enk === 1699, String(ek.enk));
+  sjekk('tegnforklaringen har enkelttilgang', /Enkelttilgang: tjenesten kan delegeres enkeltvis/.test(await side.textContent('.kart-forklaring')));
+  await bilde(side, '14-enkelttilganger-kart');
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=tjeneste:ske-innrapportering-amelding&vis=stpei'; });
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'ske-innrapportering-amelding');
+  await rolig(side);
+  const fk = await side.$$eval('.kart-fakta > div', (d) => d.map((x) => x.textContent));
+  sjekk('valgt tjeneste: «Kan delegeres enkeltvis: Ja» i skuffen, og delt lenke beholder Vis', fk.some((x) => /Kan delegeres enkeltvisJa/.test(x)) && await side.evaluate(() => window.__datakart.K.state.V.i === true), fk.join(' | '));
+
+  // ---------- enkelttilganger i listen ----------
+  await side.evaluate(() => { location.hash = '#/'; });
+  await side.waitForSelector('#innhold .fakta');
+  await rolig(side);
+  const topp = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, (d.querySelector('a') || {}).getAttribute ? d.querySelector('a').getAttribute('href') : null]));
+  const tEnk = topp.find((x) => x[0] === 'Enkelttilganger');
+  sjekk('toppfeltet: Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
+  const start = await side.$$eval('#innhold .fakta > div', (d) => d.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent, x.querySelector('a') ? x.querySelector('a').getAttribute('href') : null]));
+  sjekk('oversikten: fem nøkkeltall, det femte er Enkelttilganger (1 699) og klikkbart', start.length === 5 && start[4][0] === 'Enkelttilganger' && start[4][1] === '1\u00a0699' && start[4][2] === '#/enkelttilganger',
+    start.map((x) => x[0] + ' ' + x[1]).join(' · '));
+  sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#innhold .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomhet,Privatperson');
+  await side.click('#innhold .fakta a[href="#/enkelttilganger"]');
+  await side.waitForSelector('#enk-liste .enk-gruppe');
+  await rolig(side);
+  const el = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, status: document.querySelector('#enk-status').textContent,
+    grupper: document.querySelectorAll('#enk-liste .enk-gruppe').length, rader: document.querySelectorAll('#enk-liste .rad').length,
+    ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, altinn: /bestemmer hva den enkelte faktisk får se/.test(document.querySelector('#innhold').textContent),
+    smule: document.querySelector('#smuler').textContent }));
+  sjekk('#/enkelttilganger: 1 699 tjenester gruppert per tjenesteeier, bare enkeltvis', el.h1 === 'Enkelttilganger' && el.rader === 1699 && el.ikke === 0 && el.grupper > 50
+    && el.status === '1\u00a0699 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
+  sjekk('#/enkelttilganger: forklarer at Altinn bestemmer hva den enkelte får', el.altinn && /Enkelttilganger/.test(el.smule));
+  await bilde(side, '15-enkelttilganger-liste');
+  await side.fill('#enk-q', 'a-melding');
+  await side.waitForFunction(() => /a-melding|q=a-melding/i.test(location.hash) && document.querySelectorAll('#enk-liste .rad').length < 100);
+  const sok = await side.evaluate(() => ({ hash: location.hash, rader: [...document.querySelectorAll('#enk-liste .rad')].map((r) => r.getAttribute('href')), apne: [...document.querySelectorAll('#enk-liste details')].every((d) => d.open) }));
+  sjekk('#/enkelttilganger: søk filtrerer, åpner gruppene og står i adressen', sok.hash === '#/enkelttilganger?q=a-melding' && sok.rader.includes('#/tjeneste/ske-innrapportering-amelding') && sok.apne, JSON.stringify(sok).slice(0, 200));
+  await side.fill('#enk-q', '');
+  await side.selectOption('#enk-vis', '0');
+  await side.waitForFunction(() => location.hash === '#/enkelttilganger?vis=0');
+  const n0 = await side.evaluate(() => [document.querySelectorAll('#enk-liste .rad').length, document.querySelectorAll('#enk-liste .merkelapp.enkeltvis').length]);
+  sjekk('#/enkelttilganger: filteret «Kan ikke delegeres enkeltvis» gir 287', n0[0] === 287 && n0[1] === 0, n0.join('/'));
+  await side.selectOption('#enk-vis', '1');
+  await side.selectOption('#enk-eier', 'skatteetaten');
+  await side.waitForFunction(() => location.hash === '#/enkelttilganger?eier=skatteetaten');
+  const nS = await side.evaluate(() => [document.querySelectorAll('#enk-liste .enk-gruppe').length, document.querySelector('#enk-liste .enk-gruppe h2').textContent]);
+  sjekk('#/enkelttilganger: filter på tjenesteeier', nS[0] === 1 && nS[1] === 'Skatteetaten', nS.join(' '));
+  await side.reload();
+  await side.waitForSelector('#enk-liste .enk-gruppe');
+  sjekk('#/enkelttilganger: filteret i adressen gjenopprettes ved omlasting', await side.evaluate(() => document.querySelector('#enk-eier').value === 'skatteetaten' && document.querySelectorAll('#enk-liste .enk-gruppe').length === 1));
+  sjekk('#/enkelttilganger: «Datakart» i bryteren markerer enkelttilgangene', (await side.getAttribute('#vb-kart', 'href')) === '#/datakart?vis=stpei');
+  const tE = await allTekst(side);
+  sjekk('#/enkelttilganger: ingen Altinn 2-spor i standardtilstanden', !/Altinn ?2|altinn2|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
+  await side.waitForSelector('#hoyre .enkeltvis-linje');
+  sjekk('tjenesten: «Kan delegeres enkeltvis» i panelet, merke i overskriften og nøkkeltall', await side.evaluate(() => /Kan delegeres enkeltvis/.test(document.querySelector('#hoyre .enkeltvis-linje').textContent)
+    && !!document.querySelector('#innhold .h1 .merkelapp.enkeltvis') && [...document.querySelectorAll('#innhold .fakta dt')].some((d) => d.textContent === 'Kan delegeres enkeltvis')));
+  await bilde(side, '16-tjeneste-enkeltvis');
+  await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+  await side.waitForSelector('#innhold .radliste');
+  sjekk('pakkelisten: tjenester som kan delegeres enkeltvis er merket', (await side.$$('#innhold .rad .merkelapp.enkeltvis')).length > 0);
+  await side.evaluate(() => { location.hash = '#/om/enkelttilganger'; });
+  await side.waitForSelector('#om-enkelttilganger');
+  const omE = await side.evaluate(() => ({ t: document.querySelector('#om-enkelttilganger').textContent, tall: [...document.querySelectorAll('.om-tall > div')].map((d) => d.textContent) }));
+  sjekk('Om-siden: avsnittet Enkelttilganger (hva det er, at Altinn bestemmer, tallet)', /enkelttilgang/i.test(omE.t) && /Altinn bestemmer hva den enkelte faktisk får/.test(omE.t) && /1\u00a0699 av 1\u00a0986/.test(omE.t)
+    && omE.tall.some((x) => /^Enkelttilganger1\u00a0699$/.test(x)), omE.tall.join(' | '));
   await side.goto(BASIS + '/#/datakart');
   await side.waitForSelector('.kart-flate', { timeout: 15000 });
   await rolig(side);

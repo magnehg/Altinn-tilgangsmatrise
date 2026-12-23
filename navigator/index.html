@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
 <title>Datanavigator – tilganger fra fullmakt til tjenesteeier</title>
-<meta name="description" content="Bla i tilgangspakker, roller, tjenester og tjenesteeiere.">
+<meta name="description" content="Bla i tilgangspakker, roller, tjenester og tjenesteeiere, og bygg egne roller og skreddersydde tilgangspakker.">
 <script>
   // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
   // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
@@ -55,11 +56,14 @@
     </div>
 
     <nav class="visning" aria-label="Visning">
-      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Liste</a>
+      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
       <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
+      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Roller</a>
     </nav>
 
     <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
+
+    <div class="roller-konto" id="roller-konto" hidden></div>
 
     <div class="verktoy">
       <a class="om-lenke" href="#/om">Om dataene</a>
@@ -82,7 +86,7 @@
         <span id="gf-etikett" class="filter-etikett">Gjelder for</span>
         <div class="segment" id="gjelder-for">
           <button type="button" data-for="alle" aria-pressed="true">Alle</button>
-          <button type="button" data-for="person" aria-pressed="false">Person</button>
+          <button type="button" data-for="person" aria-pressed="false">Privatperson</button>
           <button type="button" data-for="virksomhet" aria-pressed="false">Virksomhet</button>
         </div>
       </div>

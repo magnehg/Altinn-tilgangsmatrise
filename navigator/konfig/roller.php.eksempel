@@ -1,16 +1,18 @@
 <?php
 /**
  * Konfig for Egne roller i Datanavigatoren.
- * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig brukes standardverdiene under:
- * lagring i navigator/lagring og e-post i logg-modus (lenkene skrives til lagring/epost.logg – bare for utvikling).
+ * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig virker Egne roller bare i utvikling
+ * (php -S): da ligger lagringen i navigator/lagring og e-post går i logg-modus (lenkene skrives til lagring/epost.logg).
+ * I drift svarer API-et 503 hvis fila mangler, hvis e-post er i logg-modus, hvis basisUrl ikke er https:// eller hvis
+ * lagringen ligger inne i navigator/ (webroten). Se README, «Drift av Egne roller», for sjekklista fra ROS-analysen.
  * En annen plassering kan settes med miljøvariabelen DATANAVIGATOR_KONFIG.
  */
 return [
-    // Skrivbar mappe for JSON-filene. Anbefalt utenfor webroten, eiet av webserverbrukeren, rettighet 0700.
+    // Skrivbar mappe for JSON-filene. Påkrevd utenfor webroten, eiet av webserverbrukeren, rettighet 0700.
     'lagring' => '/var/lib/datanavigator',
 
-    // Adressen til navigatoren slik brukerne ser den. Påkrevd for mail og smtp (lenkene i e-postene peker hit;
-    // den utledes aldri fra Host-hodet i produksjon).
+    // Adressen til navigatoren slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
+    // peker hit; den utledes aldri fra Host-hodet i produksjon).
     'basisUrl' => 'https://navigator.eksempel.no/',
 
     // Minst 32 tegn. Står den tom, lages en tilfeldig hemmelighet i lagring/.hemmelighet første gang.
@@ -18,23 +20,27 @@ return [
     'hemmelighet' => '',
 
     'epost' => [
-        'metode' => 'smtp', // logg (utvikling) | mail (PHPs mail()) | smtp
+        'metode' => 'smtp', // mail (PHPs mail()) | smtp  (logg er bare for utvikling og avvises i drift)
         'fra' => 'ikke-svar@navigator.eksempel.no',
         'fraNavn' => 'Datanavigator',
         'smtp' => [
             'vert' => 'smtp.eksempel.no',
             'port' => 587,
-            'kryptering' => 'tls', // tls (STARTTLS) | ssl (implisitt TLS, port 465) | ingen
+            'kryptering' => 'tls', // tls (STARTTLS) | ssl (implisitt TLS, port 465) | ingen (bare mot localhost uten bruker/passord)
             'bruker' => '',
             'passord' => '',
             'tidsavbrudd' => 15,
         ],
     ],
 
+    // Bare for lokal utvikling på Apache: tillater logg-modus, http:// og lagring i webroten. Aldri i drift.
+    // 'utvikling' => true,
+
     'grenser' => [
         'epostMellomrom' => 60,     // sekunder mellom to lenker til samme adresse
         'epostPerTime' => 5,        // lenker/invitasjoner per adresse per time
         'ipPerTime' => 20,          // forespørsler om innloggingslenke per IP-adresse per time
         'invitasjonerPerTime' => 20, // invitasjoner per arbeidsområde per time
+        'invitasjonerPerKontoPerTime' => 30, // invitasjoner per innlogget redaktør per time (alle arbeidsområder)
     ],
 ];

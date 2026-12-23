@@ -556,6 +556,46 @@ function begrens(liste) {
 }
 const visFlere = (rest, totalt) => (rest ? `<p class="mer">Viser ${fmt(totalt - rest)} av ${fmt(totalt)}. <button type="button" class="knapp sekundar" data-vis-alle>Vis alle ${fmt(totalt)}</button></p>` : '');
 
+
+/** Figuren «Slik gis tilgang» på forsiden (skissen G01, tegnet stående så den får plass i midtkolonnen).
+ *  Rolle i Enhetsregisteret gir pakken automatisk; manuell tildeling (krever tilgangsstyring) gir pakken eller én
+ *  enkelttilgang direkte. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. */
+function tilgangsfigur(u) {
+  const boks = (x, y, w, h, kl) => `<rect class="tf-boks${kl ? ' ' + kl : ''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"></rect>`;
+  const pil = (d, kl) => `<path class="tf-pil${kl ? ' ' + kl : ''}" d="${d}" marker-end="url(#tf-${kl === 'tf-enk' ? 'b' : 'a'})"></path>`;
+  const E = [['A', 'Les, skriv'], ['B', 'Les'], ['C', 'Les, skriv, signer'], ['D', 'Les, skriv, signer']];
+  const X = [0, 145, 290, 435];
+  let rad = '';
+  E.forEach(([b, h], i) => {
+    const x = X[i], m = x + 62.5;
+    rad += boks(x, 340, 125, 52) + `<text class="tf-t2" x="${x + 12}" y="${361}">Enkelttilgang ${b}</text><text class="tf-l" x="${x + 12}" y="${380}">${h}</text>`;
+    rad += boks(x, 420, 125, 42) + `<text class="tf-l tf-mork" x="${m}" y="${446}" text-anchor="middle">Tjeneste ${b}</text>`;
+    rad += pil(`M265 286 C265 318 ${m} 310 ${m} 337`) + pil(`M${m} 392 L${m} 417`);
+  });
+  return `<figure class="tilgangsfigur">
+<div class="tf-rull"><svg viewBox="0 0 560 470" role="img" aria-labelledby="tf-tittel tf-besk">
+<title id="tf-tittel">Slik gis tilgang til tjenester i Altinn 3</title>
+<desc id="tf-besk">En rolle i Enhetsregisteret gir en tilgangspakke automatisk. En som har rettighet til tilgangsstyring kan tildele en tilgangspakke manuelt, eller tildele én enkelttilgang direkte. Tilgangspakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.</desc>
+<defs><marker id="tf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode"></path></marker><marker id="tf-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode tf-enk"></path></marker></defs>
+${boks(0, 0, 265, 112)}<text class="tf-t" x="14" y="26">Rolle i Enhetsregisteret</text><text class="tf-l" x="14" y="48">For eksempel daglig leder,</text><text class="tf-l" x="14" y="66">styreleder eller regnskapsfører</text><text class="tf-l tf-kursiv" x="14" y="92">Følger rollen, uten at noen gjør noe</text>
+${boks(285, 0, 265, 112)}<text class="tf-t" x="299" y="26">Manuell tildeling</text><text class="tf-l" x="299" y="48">Gis av en som har rettighet til</text><text class="tf-l tf-uth" x="299" y="66">tilgangsstyring</text><text class="tf-l tf-kursiv" x="299" y="92">En hel pakke, eller én enkelttilgang</text>
+${boks(110, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="126" y="192">Tilgangspakke</text><text class="tf-l" x="126" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="126" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="126" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="126" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
+${pil('M140 112 C140 142 215 136 215 163')}<text class="tf-etikett" x="50" y="146">AUTOMATISK</text>
+${pil('M395 112 C395 142 330 136 330 163')}<text class="tf-etikett" x="376" y="146">MANUELT</text>
+${pil('M545 112 L545 306 C545 324 535 320 535 337', 'tf-enk')}${pil('M545 300 C545 328 392 312 392 337', 'tf-enk')}
+<text class="tf-etikett tf-enk" x="536" y="196" text-anchor="end">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="536" y="211" text-anchor="end">ENKELTTILGANG</text>
+${rad}
+</svg></div>
+<ol class="steg tf-liste">
+<li><span>En <b>rolle i Enhetsregisteret</b>, for eksempel daglig leder, gir tilgangspakker automatisk.</span></li>
+<li><span>En som har rettighet til <b>tilgangsstyring</b> kan gi en hel pakke, eller én enkelttilgang direkte.</span></li>
+<li><span>En <b>tilgangspakke</b> er en samling enkelttilganger, ordnet i ${fmt(u.omrader)} fullmaktsområder (${fmt(u.pakker)} pakker).</span></li>
+<li><span>Hver <b>enkelttilgang</b> gir tilgang til én tjeneste.</span></li>
+</ol>
+<figcaption>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer …) en enkelttilgang gir i tjenesten. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</figcaption>
+</figure>`;
+}
+
 async function visStart() {
   const meta = tilstand.meta;
   const u = meta.utvalg;
@@ -573,20 +613,14 @@ async function visStart() {
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Hvem får gjøre hva</h1>
 <p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
-<p class="ingress">Tilgang til digitale tjenester gis gjennom tilgangspakker. Pakkene er samlet i fullmaktsområder, og roller fra blant annet Enhetsregisteret gir pakker automatisk. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
+<p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
 ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
 ${boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<div class="kort"><div class="kort-hode"><h2>Slik henger det sammen</h2></div>
-<ol class="steg">
-<li><span><b>Roller</b> fra blant annet Enhetsregisteret og Sivilrettsforvaltningen gir tilgangspakker. Noen roller gir også tilgang direkte til tjenester.</span></li>
-<li><span><b>Tilgangspakker</b> er samlet i fullmaktsområder, ett sett for virksomheter og ett for privatpersoner.</span></li>
-<li><span>En pakke gir <b>tilganger</b>: handlinger som Les, Skriv og Signer i bestemte tjenester.</span></li>
-<li><span>Mange tjenester kan også delegeres <b>enkeltvis</b> (<a href="#/enkelttilganger">enkelttilganger</a>), uten en hel pakke.</span></li>
-<li><span>Hver <b>tjeneste</b> eies av en <b>tjenesteeier</b>, som regel en etat eller kommune.</span></li>
-</ol></div>
+<div class="kort"><div class="kort-hode"><h2>Slik gis tilgang</h2></div>
+${tilgangsfigur(u)}</div>
 </div>`;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Kom i gang</span></p>
 <div class="ogsa" style="margin-top:0"><div class="ogsa-hode"><h2 style="margin:0;font-size:16px;font-weight:700">Eksempler</h2></div>

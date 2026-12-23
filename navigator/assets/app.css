@@ -644,3 +644,25 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .innst { position: static; }
   .innst-panel { left: 12px; right: 12px; width: auto; top: auto; margin-top: 8px; }
 }
+
+/* ---------- forsiden: figuren «Slik gis tilgang» (skissen G01) ---------- */
+.tilgangsfigur { margin: 0; padding: 16px 20px 18px; }
+.tilgangsfigur svg { display: block; width: 100%; height: auto; font-family: inherit; }
+.tf-liste { display: none; padding: 0; }
+/* Smal skjerm: figuren blir for liten til å lese, så den byttes mot de samme stegene som tekst. */
+@media (max-width: 560px) { .tf-rull { display: none; } .tf-liste { display: block; } }
+.tf-boks { fill: var(--surface); stroke: var(--l5); stroke-width: 1.2; }
+.tf-pakke { fill: var(--accentSoft); stroke: var(--accent); stroke-width: 1.6; }
+.tf-t { font-size: 16px; font-weight: 700; fill: var(--ink); }
+.tf-t2 { font-size: 13.5px; font-weight: 700; fill: var(--ink); }
+.tf-l { font-size: 13px; fill: var(--text2); }
+.tf-mork { fill: var(--ink); }
+.tf-kursiv { font-style: italic; }
+.tf-uth { font-weight: 700; fill: var(--accent); }
+.tf-pil { fill: none; stroke: var(--accent); stroke-width: 2; }
+.tf-hode { fill: var(--accent); }
+.tf-pil.tf-enk { stroke: var(--ok); }
+.tf-hode.tf-enk { fill: var(--ok); }
+.tf-etikett { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; fill: var(--accent); }
+.tf-etikett.tf-enk { fill: var(--ok); }
+.tilgangsfigur figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }

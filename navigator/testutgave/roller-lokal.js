@@ -26,7 +26,11 @@
  * Delingskoden «NAV1-<id>.<nøkkel i base64url>» er det eneste som gir lesetilgang. Den står aldri i adressen; den
  * holdes i minnet, og lagres i localStorage bare når brukeren krysser av for «Husk på denne enheten».
  * Redigering: redaktørlisten (claude-bruker-id-er) ligger kryptert i arbeidsområdet, og siden lar bare redaktører
- * endre. Det er en regel i siden, ikke tilgangskontroll på serveren (se Om testutgaven). */
+ * endre. Det er en regel i siden, ikke tilgangskontroll på serveren (se Om testutgaven).
+ *
+ * Eksempelarbeidsområdet (id «eksempel») ligger bare i minnet i denne fanen: det leses og skrives aldri i claude.ai-
+ * lagringen, har ingen nøkkel og krever ingen innlogging. Alle kan endre det; endringene forsvinner ved omlasting eller
+ * «Tilbakestill eksemplet». Kall som ikke gir mening i eksemplet (dele, slette, forny koden), avvises med en forklaring. */
 import { nettleserApi, phpQuery, mbLen, mbLower, handlingssort, sammenlignNorsk } from './api-lokal.js';
 import { kobleTil, navnFor } from './tilkobling.js';
 
@@ -219,6 +223,7 @@ const loggSti = (aid) => 'arbeidsomrader/' + aid + '/logg';
 
 /** Arbeidsområdet dekryptert. Kaster 404 (finnes ikke / ikke åpnet), 410 (koden er fornyet). */
 async function lesWs(aid, fraDeling = false) {
+  if (erEks(aid)) return eksWs();
   await lastRing();
   const n = ring.get(aid);
   if (!n) {
@@ -239,6 +244,7 @@ const sistLest = new Map(); // aid → iv i dokumentet slik denne fanen sist les
  *  fornyFra = fingeravtrykket til nøkkelen som byttes ut (bare fra «Forny koden»). */
 async function lagreWs(ws, fornyFra = null) {
   ws.endret = na();
+  if (erEks(ws.id)) { (await eksempel()).ws = klon(ws); huskBrukertekster(ws); return; }
   const n = ring.get(ws.id);
   const naa = await lesDok(wsSti(ws.id));
   if (naa) {
@@ -281,6 +287,12 @@ async function loggDokumenter(aid) {
   return s.docs.filter((d) => /^\d{6}$/.test(d.id)).map((d) => ({ id: d.id, data: d.data() })).sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 async function logg(ws, av, type, objekt, detaljer, detaljerA2 = null) {
+  if (erEks(ws.id)) {
+    const x = { tid: na(), av, type, objekt, detaljer };
+    if (detaljerA2 !== null && detaljerA2 !== detaljer) x.detaljerA2 = detaljerA2;
+    (await eksempel()).logg.push(x);
+    return;
+  }
   const n = ring.get(ws.id);
   const docs = await loggDokumenter(ws.id);
   let sist = docs[docs.length - 1];
@@ -298,6 +310,7 @@ async function logg(ws, av, type, objekt, detaljer, detaljerA2 = null) {
   for (const gammel of alle.slice(0, Math.max(0, alle.length - R_LOGG_MAKS_DOK))) await slettDok(`${loggSti(ws.id)}/${gammel}`);
 }
 async function lesLogg(aid) {
+  if (erEks(aid)) return klon((await eksempel()).logg);
   const n = ring.get(aid);
   const ut = [];
   for (const d of await loggDokumenter(aid)) {
@@ -587,10 +600,11 @@ function lagLogikk(D, H) {
     };
     if (rediger) {
       ut.meg = { id: meg.id, rolle: meg.rolle, maskert: MERKE_BRUKER(meg.bruker) };
-      ut.delingslenke = ring.get(ws.id).kode;
+      ut.delingslenke = ring.has(ws.id) ? ring.get(ws.id).kode : '';
       ut.delingFornyet = iso(ws.deling.fornyet);
       ut.medlemmer = ws.medlemmer.map((m) => medlemsvisning(m, meg, megId));
     }
+    if (erEks(ws.id)) ut.eksempel = true;
     return ut;
   }
   function rolleFra(ws, b, gammel, versjon) {
@@ -797,6 +811,51 @@ function eksport(D, ws, rolle, sam, format, versjon) {
   return null;
 }
 
+/* ---------- eksempelarbeidsområdet (bare i minnet, aldri i claude.ai-lagringen) ---------- */
+export const EKSEMPEL_ID = 'eksempel';
+export const EKSEMPEL_NAVN = 'Eksempel: Skole i Eksempel kommune';
+const EKS_BRUKER = 'eksempel-bruker';
+const EKS_AV = 'Eksempeldata';
+const EKS_IKKE = 'Dette kan ikke gjøres i eksempelarbeidsområdet. Eksemplet lagres ikke, og kan ikke deles eller slettes. I et ekte arbeidsområde er dette mulig.';
+const erEks = (aid) => aid === EKSEMPEL_ID;
+const klon = (v) => JSON.parse(JSON.stringify(v));
+let eks = null; // { ws, logg } i minnet til fanen lukkes, lastes på nytt eller eksemplet tilbakestilles
+async function eksempel() {
+  if (eks) return eks;
+  const { api, D, L } = await grunnlag();
+  const H = api.hjelp;
+  const t = na();
+  // Enkelttilgangene får alle handlingene Altinn gir for tjenesten enkeltvis (for begge tjenestene er det i dag bare
+  // «access»; finnes «sign», er den med). Bare tjenester som finnes og kan delegeres enkeltvis, tas med.
+  const enkelt = (tid) => {
+    const tj = D.tjenester.get(tid);
+    if (!tj || !H.sann(tj.enkeltvis) || !H.tjenesteSynlig(D, tid, '3')) return null;
+    return { tjeneste: tid, handlinger: handlingssort(H.enkeltHandlinger(D, tid, '3')) };
+  };
+  const rolle = {
+    id: 'rrektorer', navn: 'Rektorer',
+    behov: 'Eksempelrolle for rektorer i grunnskolen: tilgangspakken Skoleleder, og enkelttilganger så rektor kan inngå (signere) avtaler om arbeidstrening med NAV og legge ut stillingsannonser på arbeidsplassen.no.',
+    ansvarlig: 'Kommunalsjef oppvekst',
+    pakker: D.pakker.has('skoleleder') ? ['skoleleder'] : [], altinnRoller: [], skreddersydde: [],
+    enkelttilganger: ['nav_tiltak_arbeidstrening', 'nav_rekruttering_stillingsannonser'].map(enkelt).filter(Boolean),
+    opprettet: t, endret: t, endretAv: EKS_AV,
+  };
+  const ws = { format: 1, id: EKSEMPEL_ID, navn: EKSEMPEL_NAVN, opprettet: t, endret: t, deling: { fornyet: t },
+    medlemmer: [{ id: 'meksempel', bruker: EKS_BRUKER, rolle: 'eier', lagtTil: t, godtatt: t }], roller: [rolle], pakker: [] };
+  eks = {
+    ws,
+    logg: [
+      { tid: t, av: EKS_AV, type: 'arbeidsomrade.opprettet', objekt: EKSEMPEL_NAVN, detaljer: 'Eksempelarbeidsområde i testutgaven. Endringer lagres ikke.' },
+      { tid: t, av: EKS_AV, type: 'rolle.opprettet', objekt: rolle.navn, detaljer: L.rolleInnhold(ws, rolle) },
+    ],
+  };
+  huskBrukertekster(ws);
+  return eks;
+}
+async function eksWs() { return klon((await eksempel()).ws); }
+/** Setter eksemplet tilbake til originalen (endringene i minnet forkastes). */
+export function tilbakestillEksempel() { eks = null; }
+
 /* ---------- ruting (samme kall som api/roller.php) ---------- */
 export const erRute = (navn) => ['konto', 'arbeidsomrade', 'delt'].includes(navn);
 
@@ -823,6 +882,11 @@ async function bruker() {
 }
 function medlemFor(ws, id) { return ws.medlemmer.find((m) => m.bruker === id) || null; }
 async function wsRedaktor(aid, eier = false) {
+  if (erEks(aid)) {
+    // Eksemplet: alle er eier, uten innlogging og uten lagring.
+    const ws = await eksWs();
+    return { ws, meg: ws.medlemmer[0], id: EKS_BRUKER };
+  }
   const id = await bruker();
   const ws = await lesWs(aid);
   const meg = medlemFor(ws, id);
@@ -925,8 +989,10 @@ export async function svar(sti, qs, m, hoder = {}, kropp = undefined) {
   return medNavn(r);
 }
 /** Bytter ⟦b:id⟧ i svaret mot navnet fra claude.ai (JSON-escapet i JSON, XML-escapet i XML, med doble anførselstegn i CSV). */
-async function medNavn(r) {
+async function medNavn(r0) {
   const re = /⟦b:([A-Za-z0-9_.:@+~-]{1,200})⟧/g;
+  // Den som prøver eksemplet, er «deg» (ingen oppslag i claude.ai).
+  const r = r0.tekst.includes(MERKE_BRUKER(EKS_BRUKER)) ? { ...r0, tekst: r0.tekst.split(MERKE_BRUKER(EKS_BRUKER)).join('deg') } : r0;
   const ids = [...r.tekst.matchAll(re)].map((x) => x[1]);
   if (!ids.length) return r;
   const navn = await navnFor(ids);
@@ -995,11 +1061,16 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       return ok(201, { ...L.visning(ws, ws.medlemmer[0], v(), id), delingskode: nk.kode });
     }
     const aid = d[1];
-    if (!/^[0-9a-f]{20}$/.test(aid)) throw new RFeil('Fant ikke arbeidsområdet.', 404, 'ikke-funnet');
+    if (!/^[0-9a-f]{20}$/.test(aid) && !erEks(aid)) throw new RFeil('Fant ikke arbeidsområdet.', 404, 'ikke-funnet');
+    if (erEks(aid)) {
+      // Det som ikke gir mening i eksemplet, avvises med en forklaring (grensesnittet viser ikke disse valgene).
+      const ikke = (n === 2 && m === 'DELETE') || d[2] === 'del' || d[2] === 'eier' || (d[2] === 'redaktorer' && m !== 'GET' && m !== 'HEAD');
+      if (ikke) throw new RFeil(EKS_IKKE, 403, 'eksempel');
+    }
     if (n === 2) {
       metode(m, ['GET', 'PUT', 'DELETE']);
       if (m === 'GET') {
-        if (hode('X-Nokkel') !== '') {
+        if (hode('X-Nokkel') !== '' || erEks(aid)) {
           const { ws, meg, id } = await wsRedaktor(aid);
           return ok(200, L.visning(ws, meg, v(), id));
         }

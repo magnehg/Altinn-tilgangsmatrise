@@ -787,7 +787,8 @@ function visRolle(ws, rid) {
       h('p', { class: 'r-hjelp', id: 'r-eks-hjelp' }, T.velgEksisterendeHjelp), eksStatus, eksTreff);
     tegnEks();
     skrSeksjon.replaceChildren(h('h2', { class: 'r-seksjon-tittel r-kobber', id: 'r-sek-skr-t' }, T.seksjonSkr(u.skreddersydde.length)),
-      kort.length ? h('div', { class: 'r-skrkort-rad' }, ...kort) : null,
+      // Ingen tom «null»-node når rollen mangler skreddersydde pakker
+      ...(kort.length ? [h('div', { class: 'r-skrkort-rad' }, ...kort)] : []),
       h('div', { class: 'r-knapperad' },
         knapp(T.nySkrForRolle, { klasse: 'kobber', ikon: 'pluss', id: 'r-ny-skr', onclick: (e) => {
           if (!u.rid) { meld(T.lagreForstForPakke); return; }

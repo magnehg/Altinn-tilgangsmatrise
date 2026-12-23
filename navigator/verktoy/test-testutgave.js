@@ -18,7 +18,8 @@
  * feilmelding (feil kode ≠ fornyet kode), redaktør valgt med navnesøk (id-en vises aldri), endringslogg med navn, forny kode
  * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
  * før avkrysning, husk på enheten, sikkerhetskopi
- * og gjenoppretting, slett), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
+ * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
+ * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
  * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på, fargetema, mobilbredde 390 px, uten lagring, ingen
  * alert/confirm/prompt, ingen nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
 'use strict';
@@ -90,8 +91,10 @@ const merkevare = (side) => side.evaluate((bunn) => {
 /* ---------- falsk lagring i Node (deles av alle kontekster) ---------- */
 const lager = new Map();
 const MAKS = 256 * 1024;
+const dbLogg = []; // alle kall til den falske lagringen: [op, sti]
 function dbKall(json) {
-  const { op, sti, data, eier } = JSON.parse(json);
+  const { op, sti, data, eier, kanSkrive } = JSON.parse(json);
+  dbLogg.push([op, String(sti)]);
   const svar = (v) => JSON.stringify({ svar: v === undefined ? null : v });
   const avvis = (m, kode = 'invalid_argument') => JSON.stringify({ feil: m, kode });
   const deler = String(sti).split('/');
@@ -102,6 +105,8 @@ function dbKall(json) {
     for (const [k, v] of lager) if (k.startsWith(sti + '/') && !k.slice(sti.length + 1).includes('/')) ut.push([k.slice(sti.length + 1), v]);
     return svar(ut.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
   }
+  // Som i claude.ai: uten skrivetilgang på nettstedet («Viewer») avvises all skriving.
+  if ((op === 'set' || op === 'delete') && kanSkrive === false) return avvis('Skriving avvist: ingen skrivetilgang.', 'permission_denied');
   if (deler.length % 2 !== 0) return avvis('Et dokument må ha et partall antall ledd.');
   if (deler[0] === 'tekster' && eier !== true) return avvis('Skriving avvist av reglene (tekster: write owner).');
   if (op === 'set') {
@@ -115,7 +120,7 @@ function dbKall(json) {
 /** Den falske claude-kjøretiden. Kjøres i siden før sidens egne skript. */
 function falskClaude(cfg) {
   if (cfg.ingen) { window.claude = { use: async () => null }; return; }
-  const kall = (op, sti, data) => window.tuTestDb(JSON.stringify({ op, sti, data, eier: cfg.eier })).then((s) => {
+  const kall = (op, sti, data) => window.tuTestDb(JSON.stringify({ op, sti, data, eier: cfg.eier, kanSkrive: cfg.kanSkrive })).then((s) => {
     const r = JSON.parse(s);
     if (r.feil) { const e = new Error(r.feil); e.code = r.kode; throw e; }
     return r.svar;
@@ -151,7 +156,7 @@ function falskClaude(cfg) {
   // Katalogen over personer i «organisasjonen» (navn slås opp med profiles(), søk med search()).
   const KATALOG = { user_eier_7f3a9c01: 'Eva Eier', user_les_2b8d4e02: 'Lars Leser', user_tredje_00c3: 'Tora Tredje', user_mobil_00d4: 'Mona Mobil' };
   const profil = (id) => ({ id, name: KATALOG[id] || '', avatarUrl: 'data:,', color: '#000', email: null, isMe: id === cfg.id, guest: false, roles: null });
-  const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: async () => true, can: async () => true,
+  const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: async () => cfg.kanSkrive !== false, can: async () => cfg.kanSkrive !== false,
     profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => [id, profil(id)])),
     search: async (q) => Object.keys(KATALOG).filter((id) => KATALOG[id].toLowerCase().includes(String(q).toLowerCase())).slice(0, 8).map(profil) };
   window.claude = { use: async (navn) => (navn === 'db' ? db : navn === 'user' ? user : null) };
@@ -270,6 +275,11 @@ let nettleser;
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#r-nokkelside', { timeout: 10000 });
   sjekk('nøkkelskjermen: navigasjon bort før avkrysning sender tilbake til nøkkelen', (await tekst(side, '#r-nokkel')) === kode && /^#\/roller/.test(await side.evaluate(() => location.hash)));
+  await side.evaluate(() => { location.hash = '#/roller/eksempel'; });
+  await side.waitForSelector('#r-nokkelside', { timeout: 10000 });
+  await side.waitForTimeout(300);
+  sjekk('nøkkelskjermen: eksemplet kan ikke åpnes før avkrysning (nøkkelen vises fortsatt)', (await tekst(side, '#r-nokkel')) === kode
+    && await finnes(side, '#r-nokkelside') && !(await finnes(side, '#tu-eksempel-varsel')));
   await side.reload();
   await side.waitForSelector('#r-nokkelside', { timeout: 20000 });
   sjekk('nøkkelskjermen: vises igjen etter omlasting før avkrysning (nøkkelen er ikke tapt)', (await tekst(side, '#r-nokkel')) === kode);
@@ -789,11 +799,162 @@ let nettleser;
   await uten.waitForSelector('#r-ingen-lagring', { timeout: 20000 });
   sjekk('uten lagring: «Lagring er ikke tilgjengelig her»', /Lagring er ikke tilgjengelig her/.test(await tekst(uten, '#innhold h1')));
   sjekk('uten lagring: «Rediger tekster» vises ikke', !(await uten.isVisible('#tu-rediger')));
+  sjekk('uten lagring: «Prøv eksempelarbeidsområdet» vises', /Prøv eksempelarbeidsområdet/.test(await tekst(uten, '#r-prov-eksempel-uten')));
+  await uten.click('#r-prov-eksempel-uten');
+  await uten.waitForFunction(() => location.hash === '#/roller/eksempel');
+  await klar(uten);
+  sjekk('uten lagring: eksemplet åpnes med Rektorer og varselet', /Rektorer/.test(await tekst(uten, '[data-rolle]')) && await finnes(uten, '#tu-eksempel-varsel'), await tekst(uten, '#innhold'));
   await bilde(uten, 'T42-uten-lagring', false);
   await gaa(uten, '#/');
   await uten.waitForSelector('.omrader a', { state: 'attached', timeout: 20000 });
   sjekk('uten lagring: resten av Navigatøren virker', (await uten.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
   await kU.close();
+
+  // ---------- eksempelarbeidsområdet ----------
+  console.log('Eksempelarbeidsområdet');
+  const EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
+  const dbFor = dbLogg.length;
+  const lagerFor = JSON.stringify([...lager]);
+  const kX = await nyKontekst({ id: null, eier: false });
+  const ex = lytt(await kX.newPage(), 'eksempel-uten-innlogging');
+  await ex.goto(BASIS + '/#/roller');
+  await klar(ex);
+  sjekk('eksempel: forsiden har «Prøv eksempelarbeidsområdet» uten innlogging', /Prøv eksempelarbeidsområdet/.test(await tekst(ex, '#r-til-eksempel')));
+  await gaa(ex, '#/roller/logg-inn');
+  sjekk('eksempel: «Opprett eller åpne» har «Prøv eksempelarbeidsområdet» uten innlogging', await ex.isVisible('#r-prov-eksempel') && /Prøv eksempelarbeidsområdet/.test(await tekst(ex, '#r-prov-eksempel')));
+  await bilde(ex, 'T50-eksempel-inngang', false);
+  await ex.click('#r-prov-eksempel');
+  await ex.waitForFunction(() => location.hash === '#/roller/eksempel');
+  await klar(ex);
+  sjekk('eksempel: varselet øverst', (await ex.evaluate(() => document.querySelector('#tu-eksempel-tekst').textContent.trim())) === EKS_VARSEL
+    && await ex.evaluate(() => { const v = document.querySelector('#tu-eksempel-varsel'); const l = document.querySelector('.r-wslinje'); return !!(v.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); }), await tekst(ex, '#tu-eksempel-varsel'));
+  sjekk('eksempel: «Tilbakestill eksemplet»-knappen', /Tilbakestill eksemplet/.test(await tekst(ex, '#tu-tilbakestill-eksempel')));
+  sjekk('eksempel: navnet og rollen «Rektorer» i oversikten', /Eksempel: Skole i Eksempel kommune/.test(await tekst(ex, '.r-wsnavn')) && /Rektorer/.test(await tekst(ex, '[data-rolle]')));
+  sjekk('eksempel: toppfeltet sier at eksemplet ikke lagres', /Eksempel – lagres ikke/.test(await tekst(ex, '#roller-konto')), await tekst(ex, '#roller-konto'));
+  await bilde(ex, 'T51-eksempel-oversikt');
+  const eksWs = await ex.evaluate(async () => (await fetch('api/arbeidsomrade/eksempel')).json());
+  const rektor = (eksWs.roller || []).find((r) => r.navn === 'Rektorer') || {};
+  const enk = Object.fromEntries((rektor.enkelttilganger || []).map((e) => [e.tjeneste, e.handlinger]));
+  sjekk('eksempel: Rektorer har tilgangspakken Skoleleder og er merket som eksempelrolle', eksWs.eksempel === true && JSON.stringify(rektor.pakker) === '["skoleleder"]'
+    && /^Eksempelrolle for rektorer/.test(rektor.behov || '') && rektor.altinnRoller.length === 0, JSON.stringify(rektor).slice(0, 300));
+  const muligeArb = (eksWs.oppslag.tjenester.nav_tiltak_arbeidstrening || {}).enkeltHandlinger || [];
+  const muligeSt = (eksWs.oppslag.tjenester.nav_rekruttering_stillingsannonser || {}).enkeltHandlinger || [];
+  sjekk('eksempel: enkelttilgang «Avtale om arbeidstrening» (signering hvis den finnes, ellers alle handlinger)', !!enk.nav_tiltak_arbeidstrening
+    && (muligeArb.includes('sign') ? enk.nav_tiltak_arbeidstrening.includes('sign') : JSON.stringify(enk.nav_tiltak_arbeidstrening) === JSON.stringify(muligeArb)) && muligeArb.length > 0,
+    JSON.stringify({ har: enk.nav_tiltak_arbeidstrening, mulige: muligeArb }));
+  sjekk('eksempel: enkelttilgang «Stillingsannonser på arbeidsplassen.no» (signering hvis den finnes, ellers alle handlinger)', !!enk.nav_rekruttering_stillingsannonser
+    && (muligeSt.includes('sign') ? enk.nav_rekruttering_stillingsannonser.includes('sign') : JSON.stringify(enk.nav_rekruttering_stillingsannonser) === JSON.stringify(muligeSt)) && muligeSt.length > 0,
+    JSON.stringify({ har: enk.nav_rekruttering_stillingsannonser, mulige: muligeSt }));
+  sjekk('eksempel: ingen Altinn 2 og ingen personnavn', Object.keys(rektor.enkelttilganger || []).length === 2
+    && Object.values(eksWs.oppslag.tjenester).every((t) => !t.altinn2 && !t.skjult) && !/Eva|Lars|Tora|Mona|user_/.test(JSON.stringify(eksWs)));
+  await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
+  sjekk('eksempel: samlet tilgang viser Skoleleder og de to enkelttilgangene', await finnes(ex, 'tr[data-tjeneste="nav_tiltak_arbeidstrening"]')
+    && await finnes(ex, 'tr[data-tjeneste="nav_rekruttering_stillingsannonser"]') && /Skoleleder/.test(await tekst(ex, '#innhold')) && await finnes(ex, '#tu-eksempel-varsel'));
+  await gaa(ex, '#/roller/eksempel/rolle/rrektorer');
+  sjekk('eksempel: «Skreddersydde pakker (0)» uten løs «null»-tekst', await ex.evaluate(() => { const s = document.querySelector('#r-sek-skr');
+    return !!s && ![...s.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() === 'null') && !/\)null/.test(s.textContent); }), await tekst(ex, '#r-sek-skr'));
+  await ex.fill('#r-rolle-behov', 'Eksempelrolle for rektorer – endret i testen.');
+  await ex.click('#r-lagre-rolle');
+  await ex.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent), null, { timeout: 15000 });
+  sjekk('eksempel: endre rollen virker (uten innlogging)', /Sist lagret/.test(await tekst(ex, '#r-rolle-status')) && !/Ukjent person/.test(await tekst(ex, '#r-rolle-status')), await tekst(ex, '#r-rolle-status'));
+  await bilde(ex, 'T52-eksempel-rolle');
+  await gaa(ex, '#/roller/eksempel');
+  await ex.click('#r-ny-rolle');
+  await klar(ex);
+  await ex.fill('#r-rolle-navn', 'Inspektører');
+  await ex.fill('#r-pakkesok', 'sfo');
+  await ex.waitForSelector('#r-pakketreff .r-treff');
+  await ex.click('#r-pakketreff button[aria-label="Legg til SFO-leder"]');
+  await ex.waitForSelector('#r-sek-pakker .r-valgt-chip');
+  await ex.click('#r-lagre-rolle');
+  await ex.waitForFunction(() => /^#\/roller\/eksempel\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
+  await klar(ex);
+  await gaa(ex, '#/roller/eksempel');
+  sjekk('eksempel: legge til en rolle virker', (await ex.$$eval('[data-rolle]', (l) => l.length)) === 2 && /Inspektører/.test(await tekst(ex, '#r-rolleliste')));
+  const eksPakke = await ex.evaluate(async () => { const r = await fetch('api/arbeidsomrade/eksempel/pakker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Felles eksempelpakke', tilganger: [{ tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }) }); return r.status; });
+  sjekk('eksempel: skreddersydd pakke kan lages (i minnet)', eksPakke === 201, String(eksPakke));
+  await gaa(ex, '#/roller/eksempel/logg');
+  const eksLoggInn = await tekst(ex, '#innhold .r-tittelrad');
+  sjekk('eksempel: endringsloggen har egen innledning (ikke kryptert eller lagret)', /bare i denne nettleserfanen/.test(eksLoggInn) && !/Loggen er kryptert som resten/.test(eksLoggInn), eksLoggInn);
+  sjekk('eksempel: endringsloggen viser «Du», ikke «deg», som redaktør', (await ex.$$eval('#r-loggtabell tbody tr td:nth-child(2)', (l) => l.map((x) => x.textContent))).some((x) => x === 'Du')
+    && !(await ex.$$eval('#r-loggtabell tbody tr td:nth-child(2)', (l) => l.map((x) => x.textContent))).includes('deg'));
+  sjekk('eksempel: endringsloggen viser endringene', /Inspektører/.test(await tekst(ex, '#r-loggtabell tbody')) && /Opprettet arbeidsområdet/.test(await tekst(ex, '#r-loggtabell tbody')), await tekst(ex, '#r-loggtabell tbody'));
+  await gaa(ex, '#/roller/eksempel');
+  await ex.click('#r-del');
+  await ex.waitForSelector('#r-deldialog[open]');
+  sjekk('eksempel: «Del arbeidsområdet» forklarer at eksemplet ikke kan deles', /kan ikke deles/.test(await tekst(ex, '#r-deldialog')) && !(await finnes(ex, '#r-delingslenke')));
+  await ex.keyboard.press('Escape');
+  await gaa(ex, '#/roller/eksempel/innstillinger');
+  sjekk('eksempel: Innstillinger har egen innledning uten «Bare eieren kan slette»', !/Bare eieren kan slette/.test(await tekst(ex, '#innhold')), await tekst(ex, '#innhold > div > p, #innhold p.r-tekst'));
+  sjekk('eksempel: Innstillinger uten sletting, sikkerhetskopi og ny kode, med forklaring', await finnes(ex, '#r-eksempel-innst') && !(await finnes(ex, '#r-slett-ws, #r-innst-forny, #r-kopier-kopi, #r-gjenopprett, #r-innst-kode')));
+  const eksSlett = await ex.evaluate(async () => (await fetch('api/arbeidsomrade/eksempel', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{"bekreft":"Eksempel: Skole i Eksempel kommune"}' })).status);
+  const eksForny = await ex.evaluate(async () => (await fetch('api/arbeidsomrade/eksempel/del/forny', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status);
+  sjekk('eksempel: API-et avviser sletting og ny kode', eksSlett === 403 && eksForny === 403, `${eksSlett} ${eksForny}`);
+  await gaa(ex, '#/roller/eksempel');
+  await ex.click('#tu-tilbakestill-eksempel');
+  await ex.waitForFunction(() => document.querySelectorAll('[data-rolle]').length === 1, null, { timeout: 10000 });
+  await klar(ex);
+  const etterTb = await ex.evaluate(async () => (await fetch('api/arbeidsomrade/eksempel')).json());
+  sjekk('eksempel: «Tilbakestill eksemplet» gir originalen', etterTb.roller.length === 1 && etterTb.pakker.length === 0 && etterTb.roller[0].behov === rektor.behov, JSON.stringify(etterTb.roller.map((r) => r.navn)));
+  await ex.evaluate(async () => fetch('api/arbeidsomrade/eksempel/roller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"navn":"Midlertidig"}' }));
+  await ex.reload();
+  await klar(ex);
+  sjekk('eksempel: omlasting gir originalen', (await ex.$$eval('[data-rolle]', (l) => l.length)) === 1 && /Rektorer/.test(await tekst(ex, '[data-rolle]')) && !/Midlertidig/.test(await tekst(ex, '#innhold')));
+  const kontoEx = await ex.evaluate(async () => (await (await fetch('api/konto')).json()).arbeidsomrader || []);
+  sjekk('eksempel: står ikke blant arbeidsområdene som er åpnet i nettleseren', !kontoEx.some((w) => w.id === 'eksempel'), JSON.stringify(kontoEx));
+  await kX.close();
+
+  // Inngangen på Mine arbeidsområder (som eier)
+  await gaa(side, '#/roller/mine');
+  sjekk('eksempel: Mine arbeidsområder har «Prøv eksempelarbeidsområdet»', await side.isVisible('#r-mine-eksempel') && /Prøv eksempelarbeidsområdet/.test(await tekst(side, '#r-mine-eksempel')));
+  await side.click('#r-mine-eksempel');
+  await side.waitForFunction(() => location.hash === '#/roller/eksempel');
+  await klar(side);
+  sjekk('eksempel: åpnes fra Mine arbeidsområder', /Rektorer/.test(await tekst(side, '[data-rolle]')) && await finnes(side, '#tu-eksempel-varsel'));
+
+  // Som leser uten skrivetilgang på nettstedet («Viewer»)
+  const kV = await nyKontekst({ id: LESER, eier: false, kanSkrive: false });
+  const vw = lytt(await kV.newPage(), 'eksempel-leser');
+  await vw.goto(BASIS + '/#/roller');
+  await klar(vw);
+  await vw.click('#r-til-eksempel');
+  await vw.waitForFunction(() => location.hash === '#/roller/eksempel');
+  await klar(vw);
+  sjekk('eksempel som leser uten skrivetilgang: åpnes med varselet og Rektorer', (await vw.evaluate(() => document.querySelector('#tu-eksempel-tekst').textContent.trim())) === EKS_VARSEL && /Rektorer/.test(await tekst(vw, '[data-rolle]')));
+  await gaa(vw, '#/roller/eksempel/rolle/rrektorer');
+  await vw.fill('#r-rolle-navn', 'Rektorer og avdelingsledere');
+  await vw.click('#r-lagre-rolle');
+  await vw.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent), null, { timeout: 15000 });
+  await gaa(vw, '#/roller/eksempel');
+  sjekk('eksempel som leser uten skrivetilgang: kan endre rollen i eksemplet', /Rektorer og avdelingsledere/.test(await tekst(vw, '[data-rolle]')));
+  await kV.close();
+
+  // Mobil 390 px
+  const kXm = await nyKontekst({ id: null, eier: false }, { width: 390, height: 844 });
+  const exm = lytt(await kXm.newPage(), 'eksempel-mobil');
+  for (const h of ['#/roller', '#/roller/logg-inn', '#/roller/eksempel', '#/roller/eksempel/rolle/rrektorer', '#/roller/eksempel/rolle/rrektorer/samlet', '#/roller/eksempel/innstillinger']) {
+    await exm.goto(BASIS + '/' + h);
+    await klar(exm);
+    const b = await exm.evaluate(() => document.documentElement.scrollWidth);
+    sjekk(`eksempel mobil 390 px: ${h} uten vannrett rulling`, b <= 391, String(b));
+  }
+  await exm.goto(BASIS + '/#/roller/eksempel');
+  await klar(exm);
+  await bilde(exm, 'T53-eksempel-mobil');
+  await kXm.close();
+
+  const nyeKall = dbLogg.slice(dbFor);
+  const skrivinger = nyeKall.filter(([op]) => op === 'set' || op === 'delete');
+  sjekk('eksempel: ingen skriving til lagringen', skrivinger.length === 0 && JSON.stringify([...lager]) === lagerFor, JSON.stringify(skrivinger.slice(0, 5)));
+  sjekk('eksempel: aldri lest fra eller lagt i «arbeidsomrader» i lagringen', !nyeKall.some(([, sti]) => /eksempel/i.test(sti)) && ![...lager.keys()].some((k) => /eksempel/i.test(k))
+    && !/Rektorer|Inspektører|Eksempel: Skole/.test(JSON.stringify([...lager])), JSON.stringify(nyeKall.filter(([, sti]) => /eksempel/i.test(sti)).slice(0, 5)));
+
+  // ---------- Om testutgaven: eksemplet og hvem som har opprettet arbeidsområder ----------
+  await gaa(side, '#/om');
+  await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
+  const omEks = await tekst(side, '#tu-om');
+  sjekk('Om testutgaven: avsnitt om eksempelarbeidsområdet', /Prøv eksempelarbeidsområdet/.test(omEks) && /Rektorer/.test(omEks) && /ikke innlogget|uten å være innlogget/.test(omEks) && /lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen/.test(omEks), omEks.slice(0, 200));
+  sjekk('Om testutgaven: hvem som har opprettet arbeidsområder lagres ikke nå, oversikt for eieren i produksjonsversjonen', /Hvem som har opprettet arbeidsområder, lagres ikke i testutgaven nå/.test(omEks) && /oversikt for eieren over hvem som har opprettet arbeidsområder vil være mulig i produksjonsversjonen/.test(omEks));
 
   // ---------- slett arbeidsområdet ----------
   await gaa(side, `#/roller/${aid}/innstillinger`);

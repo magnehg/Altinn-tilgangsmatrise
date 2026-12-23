@@ -135,9 +135,43 @@ function visRedaktorHjelp() {
     h('div', { class: 'r-knapperad r-hoyrestilt' }, knapp(T.lukk, { onclick: () => dlg.close() })));
 }
 
+/* ---------- eksempelarbeidsområdet (bare i minnet i fanen; se roller-lokal.js) ---------- */
+const TU_EKS_KNAPP = 'Prøv eksempelarbeidsområdet';
+const TU_EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
+const TU_EKS_INNGANG = 'Se hvordan Egne roller virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
+const TU_EKS_LOGG = 'Alle endringer i eksemplet, nyeste først. Loggen ligger bare i denne nettleserfanen, som resten av eksemplet, og forsvinner når du laster siden på nytt eller tilbakestiller eksemplet. I et ekte arbeidsområde er loggen kryptert, vises bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.';
+const TU_EKS_INNST = 'Gjelder hele eksemplet. Navnet og visningen kan endres her, men bare i denne fanen. Deling, sikkerhetskopi, overføring av eierskap og sletting finnes bare i ekte arbeidsområder.';
+const eksKnapp = (id, klasse = 'primar') => lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { klasse, ikon: 'mappe', id });
+function eksKort(id) {
+  return h('section', { class: 'r-kort r-smalt tu-eksempel-kort', 'aria-labelledby': id + '-t' },
+    h('h2', { class: 'r-h2', id: id + '-t' }, 'Prøv uten å lagre'), avsnitt(TU_EKS_INNGANG, 'r-tekst'),
+    h('div', { class: 'r-knapperad' }, eksKnapp(id)));
+}
+function tilbakestillEksempel() {
+  TU.tilbakestillEksempel();
+  S.rolle = null;
+  S.pakke = null;
+  C.meld('Eksemplet er tilbakestilt.');
+  if (location.hash === rlenke(TU.EKSEMPEL_ID)) C.vis(); else location.hash = rlenke(TU.EKSEMPEL_ID);
+}
+/** Varselet øverst i eksemplet: lagres ikke nå, men i produksjonsversjonen. */
+function eksVarsel() {
+  return h('div', { class: 'tu-eksempel-varsel', id: 'tu-eksempel-varsel', role: 'note' },
+    h('p', { id: 'tu-eksempel-tekst' }, h('strong', {}, 'Dette er et eksempel.'), ' Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.'),
+    knapp('Tilbakestill eksemplet', { klasse: 'sekundar liten', ikon: 'klokke', id: 'tu-tilbakestill-eksempel', onclick: tilbakestillEksempel }));
+}
+/** Linjen med arbeidsområdets navn og faner, med eksempelvarselet over i eksemplet. */
+function wsLinje(ws, aktiv, lesemodus = false) {
+  const linje = wsLinje_original(ws, aktiv, lesemodus);
+  if (!ws || !ws.eksempel) return linje;
+  return h('div', { class: 'tu-eksempel-topp' }, eksVarsel(), linje);
+}
+
 /* ---------- inngangen: lagring må være tilgjengelig ---------- */
 export async function vis(deler, ctx) {
   C = ctx;
+  // Eksemplet virker uten lagring og uten innlogging (men ikke forbi nøkkelskjermen til et nytt arbeidsområde).
+  if (deler[0] === TU.EKSEMPEL_ID && !S.tuVentende && !TU.ventende()) return visOriginal(deler, ctx);
   let ferdig = false;
   setTimeout(() => { if (!ferdig && gyldig()) sett(h('p', { class: 'henter', id: 'r-kobler' }, 'Kobler til lagringen i claude.ai …')); }, 200);
   const st = await TU.status(12000);
@@ -170,7 +204,8 @@ function visIngenLagring(venter) {
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
     avsnitt('Egne roller lagrer krypterte data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,
-    h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/')))));
+    h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/'))),
+    eksKort('r-prov-eksempel-uten')));
 }
 
 /* ---------- toppfeltet ---------- */
@@ -178,6 +213,12 @@ function settKonto(modus, ws = null) {
   const k = document.getElementById('roller-konto');
   if (!k) return;
   k.hidden = false;
+  if (ws && ws.eksempel) {
+    k.replaceChildren(h('span', { class: 'r-konto-navn' }, ik('mappe'), h('span', {}, 'Eksempel – lagres ikke')),
+      nokkel() ? lenkeKnapp(T.byttArbeidsomrade, rlenke('mine'), { klasse: 'sekundar liten', id: 'r-til-mine' })
+        : lenkeKnapp('Opprett eller åpne', rlenke('logg-inn'), { klasse: 'sekundar liten', id: 'r-til-logg-inn-eks' }));
+    return;
+  }
   const idKnapp = knapp('Slik blir du redaktør', { klasse: 'sekundar liten', id: 'r-bli-redaktor', onclick: visRedaktorHjelp });
   if (modus === 'les') {
     k.replaceChildren(h('span', { class: 'r-lesemerke' }, ik('oye'), T.lesetilgang), idKnapp);
@@ -257,7 +298,7 @@ function visLoggInn(melding = '') {
     h('div', {},
       h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Opprett eller åpne arbeidsområde'),
       melding ? h('p', { class: 'r-merknad', role: 'status' }, melding) : null,
-      apne, nytt),
+      eksKort('r-prov-eksempel'), apne, nytt),
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-hvorfor' },
       h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, 'Slik virker det i testutgaven'),
       punkter([
@@ -340,7 +381,8 @@ function visMineInnhold(k) {
           h('p', { class: 'r-liten r-dempet' }, [T.roller(w.roller), T.antallSkreddersydde(w.pakker), T.sistEndret(dato(w.endret, false))].join(' · '))),
         lenkeKnapp(T.apne, w.rolle === 'les' ? rlenke('delt', w.id) : rlenke(w.id), { klasse: 'primar' })))),
       h('div', { class: 'r-knapperad' }, lenkeKnapp('Opprett eller åpne et annet', rlenke('logg-inn'), { klasse: 'primar', ikon: 'pluss', id: 'r-opprett-annet' }),
-        knapp(T.glemNettleser, { id: 'r-glem-alle', onclick: loggUt })))));
+        knapp(T.glemNettleser, { id: 'r-glem-alle', onclick: loggUt })),
+      eksKort('r-mine-eksempel'))));
 }
 
 /* ---------- eksport: kopier i stedet for nedlasting ---------- */
@@ -395,6 +437,7 @@ function eksportKnapper(ws, rid, deling) {
 
 /* ---------- RS16 innstillinger ---------- */
 function visInnst(ws) {
+  if (ws.eksempel) return visInnstEksempel(ws);
   const aid = ws.arbeidsomrade.id;
   const eier = ws.meg.rolle === 'eier';
   C.tittel(T.innstTittel);
@@ -494,8 +537,47 @@ function visInnst(ws) {
         avsnitt(T.slettWsTekst(ws.roller.length, ws.pakker.length), 'r-tekst'), knapp(T.slettWs, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-ws', onclick: slettWs })) : null));
 }
 
+/** Innstillinger i eksemplet: navn og visning virker (i minnet); deling, sikkerhetskopi og sletting finnes ikke. */
+function visInnstEksempel(ws) {
+  C.tittel(T.innstTittel);
+  const navnFeil = feilboks('r-wsnavn-feil');
+  const navnSkjema = h('form', { class: 'r-kort r-seksjon', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const navn = navnSkjema.querySelector('#r-wsnavn').value.trim();
+    try { await rapi('PUT', 'arbeidsomrade/' + ws.arbeidsomrade.id, { navn }); C.meld(T.navnLagret); C.vis(); } catch (f) { visFeil(navnFeil, f); }
+  } }, h('h2', { class: 'r-h2' }, T.navnPaaWs), felt({ id: 'r-wsnavn', etikett: T.navn, verdi: ws.arbeidsomrade.navn, hjelp: 'I eksemplet endres navnet bare i denne fanen.' }), navnFeil,
+  h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-lagre-wsnavn' }, h('span', {}, T.lagreNavnet)));
+  const a2 = h('input', { type: 'checkbox', id: 'r-vis-a2', 'aria-describedby': 'r-vis-a2-hjelp', onchange: () => C.endreFilter('versjon', a2.checked ? 'begge' : '3') });
+  a2.checked = C.tilstand.versjon !== '3';
+  sett(wsLinje(ws, 'innstillinger'),
+    h('h1', { class: 'h1', tabindex: '-1' }, T.innstTittel), avsnitt(TU_EKS_INNST, 'r-tekst'),
+    h('div', { class: 'r-innst' },
+      navnSkjema,
+      h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-visning-t' }, h('h2', { class: 'r-h2', id: 'r-visning-t' }, T.visning),
+        h('div', { class: 'r-avkryssrad' }, a2, h('label', { for: 'r-vis-a2' }, T.visA2)), h('p', { class: 'r-hjelp', id: 'r-vis-a2-hjelp' }, T.visA2Hjelp)),
+      h('section', { class: 'r-kort r-seksjon', id: 'r-eksempel-innst', 'aria-labelledby': 'r-eksempel-innst-t' }, h('h2', { class: 'r-h2', id: 'r-eksempel-innst-t' }, 'Om eksemplet'),
+        avsnitt(TU_EKS_VARSEL, 'r-tekst'),
+        punkter([
+          'Eksemplet ligger bare i denne nettleserfanen. Ingenting sendes til lagringen i claude.ai, og du trenger verken innlogging eller delingskode.',
+          'Endringene forsvinner når du laster siden på nytt, lukker fanen eller velger «Tilbakestill eksemplet».',
+          'Deling med delingskode, redaktører, sikkerhetskopi, ny delingskode og sletting finnes bare i ekte arbeidsområder. Opprett et eget arbeidsområde for å prøve dem.',
+        ], 'r-punkter r-liten'),
+        h('div', { class: 'r-knapperad' }, knapp('Tilbakestill eksemplet', { klasse: 'sekundar liten', id: 'r-innst-tilbakestill-eksempel', onclick: tilbakestillEksempel }),
+          lenkeKnapp('Opprett eller åpne arbeidsområde', rlenke('logg-inn'), { klasse: 'sekundar liten' })))));
+}
+
 /* ---------- RS13 del arbeidsområdet ---------- */
 function delDialog(ws) {
+  if (ws.eksempel) {
+    const dlg = tuDialog(T.delTittel,
+      avsnitt('Eksemplet kan ikke deles. I et ekte arbeidsområde får du en delingskode som gir kolleger lesetilgang, og eieren kan legge til redaktører ved å søke opp navnet deres.', 'r-tekst'),
+      avsnitt(TU_EKS_VARSEL, 'r-hjelp'),
+      h('div', { class: 'r-knapperad r-hoyrestilt' }, lenkeKnapp('Opprett eller åpne arbeidsområde', rlenke('logg-inn'), { klasse: 'sekundar', onclick: () => dlg.close() }),
+        knapp(T.lukk, { klasse: 'primar', id: 'r-eks-del-lukk', onclick: () => dlg.close() })));
+    dlg.id = 'r-deldialog';
+    dlg.querySelector('#r-eks-del-lukk').focus();
+    return;
+  }
   const aid = ws.arbeidsomrade.id;
   const eier = ws.meg.rolle === 'eier';
   const dlg = h('dialog', { class: 'r-dialog r-deldialog', 'aria-labelledby': 'r-del-t', id: 'r-deldialog' });

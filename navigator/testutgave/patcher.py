@@ -75,6 +75,7 @@ _ERSTATTES = [
     'function eksportKnapper(ws, rid, deling) {',
     'function visInnst(ws) {',
     'function delDialog(ws) {',
+    'function wsLinje(ws, aktiv, lesemodus = false) {',
 ]
 
 
@@ -93,6 +94,21 @@ ROLLER = [
     ("const nokkel = () => les(LS.nokkel) || '';",
      "const nokkel = () => (TU.harNokler() ? 'testutgave' : '');"),
     ('export async function vis(deler, ctx) {', 'async function visOriginal(deler, ctx) {'),
+    # Forsiden: «Prøv eksempelarbeidsområdet» ved siden av «Opprett eller åpne» (virker uten innlogging og lagring).
     ("lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'epost', id: 'r-til-logg-inn' }),",
-     "lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'laas', id: 'r-til-logg-inn' }),"),
+     "lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'laas', id: 'r-til-logg-inn' }),\n"
+     "        lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { ikon: 'mappe', id: 'r-til-eksempel' }),"),
+    # Eksempelarbeidsområdet (id «eksempel», bare i minnet) åpnes uten delingskode.
+    ("    if (!/^[0-9a-f]{20}$/.test(a)) throw Object.assign(new Error('Fant ikke arbeidsområdet.'), { status: 404 });\n"
+     "    if (!nokkel()) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }\n",
+     "    if (!/^[0-9a-f]{20}$/.test(a) && a !== TU.EKSEMPEL_ID) throw Object.assign(new Error('Fant ikke arbeidsområdet.'), { status: 404 });\n"
+     "    if (!nokkel() && a !== TU.EKSEMPEL_ID) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }\n"),
+    # Det sist åpnede arbeidsområdet huskes ikke for eksemplet.
+    ("  S.ws = ws;\n  skriv(LS.sist, aid);\n",
+     "  S.ws = ws;\n  if (aid !== TU.EKSEMPEL_ID) skriv(LS.sist, aid);\n"),
+    # Endringsloggen i eksemplet: egen innledning (verken kryptert eller lagret), og «Du» i stedet for «deg» som redaktør.
+    ("avsnitt(T.loggIngress, 'r-tekst')",
+     "avsnitt(ws.eksempel ? TU_EKS_LOGG : T.loggIngress, 'r-tekst')"),
+    ("h('td', {}, x.av)",
+     "h('td', {}, ws.eksempel && x.av === 'deg' ? 'Du' : x.av)"),
 ] + [(x, _omdop(x)) for x in _ERSTATTES]

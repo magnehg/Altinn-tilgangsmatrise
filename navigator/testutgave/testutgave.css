@@ -74,3 +74,13 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
 /* banner: testversjon, data slettes ved flytting til produksjon */
 .tu-banner { padding: 9px 20px; background: #7a1f12; color: #fff; font-size: 14px; line-height: 1.4; text-align: center; }
 .tu-banner strong { font-weight: 700; }
+
+/* Eksempelarbeidsområdet: varsel øverst (lagres ikke nå, men i produksjonsversjonen) og inngangskortet */
+.tu-eksempel-topp { display: contents; }
+.tu-eksempel-varsel {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 16px; border: 1px solid var(--l5); border-left: 4px solid var(--accent); border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--ink); font-size: 15px;
+}
+.tu-eksempel-varsel p { margin: 0; flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.tu-eksempel-kort { border-left: 4px solid var(--accent); }

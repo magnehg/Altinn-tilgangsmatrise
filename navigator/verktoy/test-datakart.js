@@ -41,7 +41,7 @@ const allTekst = (side) => side.evaluate(() => {
 });
 /** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
-const SLAGORD = 'Skaff oversikt over tilgangene!';
+const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');

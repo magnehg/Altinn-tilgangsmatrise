@@ -129,7 +129,7 @@ let server;
   await klar(side);
   sjekk('forsiden har tittel og «Logg inn med e-post»', /Egne roller/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
-  sjekk('forsiden har slagordet «Skaff oversikt over tilgangene!»', (await tekst(side, '#innhold .slagord')) === 'Skaff oversikt over tilgangene!');
+  sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
   sjekk('forsiden: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));

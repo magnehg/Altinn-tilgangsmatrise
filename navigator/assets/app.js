@@ -572,7 +572,7 @@ async function visStart() {
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Hvem får gjøre hva</h1>
-<p class="slagord">Skaff oversikt over tilgangene!</p>
+<p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
 <p class="ingress">Tilgang til digitale tjenester gis gjennom tilgangspakker. Pakkene er samlet i fullmaktsområder, og roller fra blant annet Enhetsregisteret gir pakker automatisk. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
 ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
@@ -1276,7 +1276,7 @@ async function visOm(rute) {
 <article class="om-tekst">
 <p class="etikett"><span>Dokumentasjon</span></p>
 <h1 class="h1" tabindex="-1">Om tjenesten og dataene</h1>
-<p class="slagord">Skaff oversikt over tilgangene!</p>
+<p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
 <p class="ingress">Navigatøren viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p>
 <p class="om-dato">Data hentet ${esc(norskDato(m.hentet))} · generert ${esc(norskDato(m.generert, true))}</p>
 <dl class="om-tall">${tall.map(([v, l]) => `<div><dt>${l}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl>

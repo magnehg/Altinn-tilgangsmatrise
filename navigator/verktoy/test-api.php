@@ -664,7 +664,7 @@ $BUNN = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ u
 $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
-sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaff oversikt over tilgangene! Navigatøren #u', $html));
+sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. Navigatøren #u', $html));
 sjekk('index.html: kompasslogo (aria-hidden) og navnet ved siden av, ikke fjell-logoen', str_contains($html, 'class="merke-skive"') && str_contains($html, 'class="merke-nord"')
     && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>') && !str_contains($html, 'merke-fjell'));
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
@@ -684,10 +684,10 @@ foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-
 }
 sjekk('ingen «Datanavigator» eller «navigatoren» i tekstene (app, kart, roller, e-post)', $synlig === '', $synlig);
 $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
-sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaff oversikt over tilgangene!'") && str_contains($rt, "bunntekst: '$BUNN'"));
+sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, kompasslogo, slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && str_contains($gammel, 'class="merke-skive"')
-    && str_contains($gammel, 'Skaff oversikt over tilgangene!') && str_contains($gammel, ">$BUNN</p>"));
+    && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && str_contains($gammel, ">$BUNN</p>"));
 
 echo "\n$ok ok, $feil feil\n";
 exit($feil === 0 ? 0 : 1);

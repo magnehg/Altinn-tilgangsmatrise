@@ -636,3 +636,11 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 /* søketreffene i kartet har to kolonner (navn og under-tekst): panelet får bredde nok selv når søkefeltet er smalt */
 .kart-modus #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }
+
+/* Smal skjerm: innstillingspanelet festes til hele toppfeltet, ikke til tannhjulet, så det aldri havner utenfor
+   skjermkanten (verktøyknappene kan ligge til venstre, for eksempel når «Rediger tekster» vises). */
+@media (max-width: 700px) {
+  .topp-indre { position: relative; }
+  .innst { position: static; }
+  .innst-panel { left: 12px; right: 12px; width: auto; top: auto; margin-top: 8px; }
+}

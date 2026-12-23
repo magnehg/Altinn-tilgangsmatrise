@@ -38,7 +38,7 @@
  *   POST   /api/arbeidsomrade/{aid}/roller         {navn, behov, ansvarlig, pakker, altinnRoller, skreddersydde, enkelttilganger}
  *   PUT    /api/arbeidsomrade/{aid}/roller/{rid}   (felt som sendes, erstattes)
  *   DELETE /api/arbeidsomrade/{aid}/roller/{rid}
- *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv
+ *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv|archimate
  *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle}
  *                                                  kilde = pakke:<id>, rolle:<id> eller enkelttilgang
  * Enkelttilganger: en rolle (enkelttilganger:[{tjeneste, handlinger}]) og en skreddersydd pakke (kilde «enkelttilgang»)
@@ -1421,10 +1421,149 @@ function r_send_fil(string $tekst, string $type, string $filnavn, bool $hode): v
     }
 }
 
-function r_eksport(array $D, array $rolle, array $sam, string $format, string $versjon, bool $hode): bool
+/** Tekst til XML: escapet, uten tegn XML 1.0 ikke tillater. */
+function r_xml(string $v): string
+{
+    $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $v) ?? '';
+    return htmlspecialchars($v, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** Gyldig xs:ID av en stabil nøkkel: «id-» + nøkkelen, der alt utenom A–Z, a–z, 0–9, . og - blir _ og byteverdien i heks. */
+function r_xml_id(string $nokkel): string
+{
+    return 'id-' . preg_replace_callback('/[^A-Za-z0-9.-]/', fn($m) => '_' . bin2hex($m[0]), $nokkel);
+}
+
+/**
+ * Samlet tilgang som ArchiMate-modell (The Open Group ArchiMate Model Exchange File Format, 3.x). Koblingen:
+ *   arbeidsområdet = BusinessActor, tildelt (Assignment) den egne rollen = BusinessRole (tjenestelig behov som dokumentasjon);
+ *   Altinn-pakke og skreddersydd pakke = Grouping (en samling tjenester, ikke et informasjonsobjekt), aggregert av rollen;
+ *   Altinn-rolle = BusinessRole, aggregert av den egne rollen;
+ *   tjeneste = ApplicationService: aggregert av pakken, eller betjener (Serving) Altinn-rollen / den egne rollen (enkelttilgang),
+ *   med handlingene som egenskap på relasjonen; tjenesteeier = BusinessActor med Association (rettet) til tjenesten.
+ * Med én visning (diagram) i kolonner, så modellen åpnes pent i Archi.
+ */
+function r_archimate(array $D, array $ws, array $rolle, array $sam, string $versjon): string
+{
+    $hl = $D['meta']['handlinger'] ?? [];
+    $hn = fn(array $h) => implode(', ', array_map(fn($x) => (string) ($hl[$x] ?? $x), $h));
+    $el = [];   // id => [type, navn, dokumentasjon, egenskaper, kolonne]
+    $rel = [];  // id => [type, kilde, mål, navn, egenskaper, rettet]
+    $nyEl = function (string $id, string $type, string $navn, int $kol, array $eg = [], string $dok = '') use (&$el) {
+        $el[$id] ??= [$type, $navn, $dok, $eg, $kol];
+        return $id;
+    };
+    $nyRel = function (string $type, string $fra, string $til, array $eg = [], string $navn = '', bool $rettet = false) use (&$rel) {
+        // «_til_» kan ikke stå i en kodet nøkkel (etter _ kommer alltid to heks-sifre), så id-en er entydig.
+        $id = 'id-rel-' . substr($fra, 3) . '_til_' . substr($til, 3);
+        $rel[$id] ??= [$type, $fra, $til, $navn, $eg, $rettet];
+    };
+    $aktor = $nyEl(r_xml_id('arbeidsomrade.' . $ws['id']), 'BusinessActor', $ws['navn'], 0, ['kildetype' => 'Arbeidsområde']);
+    $egen = $nyEl(r_xml_id('egenrolle.' . $rolle['id']), 'BusinessRole', $rolle['navn'], 1,
+        array_filter(['kildetype' => 'Egen rolle', 'ansvarlig' => $rolle['ansvarlig']], fn($v) => $v !== ''), $rolle['behov']);
+    $nyRel('Assignment', $aktor, $egen);
+    $kildeId = [];
+    foreach ($sam['kilder'] as $k) {
+        if ($k['type'] === R_KILDE_ENKELT) {
+            $kildeId[R_KILDE_ENKELT . ':' . R_KILDE_ENKELT] = $egen;
+            continue;
+        }
+        [$type, $kt, $urn] = match ($k['type']) {
+            'pakke' => ['Grouping', 'Altinn-pakke', $D['pakker'][$k['id']]['urn'] ?? ''],
+            'rolle' => ['BusinessRole', 'Altinn-rolle', $D['roller'][$k['id']]['urn'] ?? ''],
+            default => ['Grouping', 'Skreddersydd pakke', ''],
+        };
+        $id = $nyEl(r_xml_id($k['type'] . '.' . $k['id']), $type, $k['navn'], 2, array_filter(['kildetype' => $kt, 'urn' => (string) $urn], fn($v) => $v !== ''));
+        $kildeId[$k['type'] . ':' . $k['id']] = $id;
+        $nyRel('Aggregation', $egen, $id);
+    }
+    foreach ($sam['tilganger'] as $t) {
+        $tj = $t['tjeneste'];
+        $tid = $nyEl(r_xml_id('tjeneste.' . $tj['id']), 'ApplicationService', $tj['tittel'], 3,
+            ['tjenesteid' => $tj['id'], 'handlinger' => $hn($t['handlinger']), 'handlingsnokler' => implode(', ', $t['handlinger']),
+                'enkeltvis' => $tj['enkeltvis'] ? 'ja' : 'nei']);
+        foreach ($t['kilder'] as $k) {
+            $fra = $kildeId[$k['type'] . ':' . $k['id']] ?? null;
+            if ($fra === null) {
+                continue;
+            }
+            $eg = ['handlinger' => $hn($k['handlinger']), 'handlingsnokler' => implode(', ', $k['handlinger'])];
+            if ($el[$fra][0] === 'Grouping') {
+                $nyRel('Aggregation', $fra, $tid, $eg);
+            } else {
+                $nyRel('Serving', $tid, $fra, $eg);
+            }
+        }
+        $eier = (string) ($tj['eier'] ?? '');
+        if ($eier !== '') {
+            $eid = $nyEl(r_xml_id('eier.' . ($tj['eierId'] ?? $eier)), 'BusinessActor', $eier, 4, ['kildetype' => 'Tjenesteeier']);
+            $nyRel('Association', $eid, $tid, [], 'Tjenesteeier', true);
+        }
+    }
+    $defs = ['kildetype' => 'Type', 'ansvarlig' => 'Ansvarlig', 'urn' => 'URN', 'tjenesteid' => 'Tjeneste-id',
+        'handlinger' => 'Handlinger', 'handlingsnokler' => 'Handlingsnøkler', 'enkeltvis' => 'Kan delegeres enkeltvis',
+        'altinnversjon' => 'Altinn-versjon', 'generert' => 'Generert'];
+    $navn = fn(string $v, string $tag = 'name') => "<$tag xml:lang=\"nb\">" . r_xml($v) . "</$tag>";
+    $egenskaper = function (array $eg, string $inn) use ($navn) {
+        if (array_filter($eg, fn($v) => $v !== '') === []) {
+            return '';
+        }
+        $x = "$inn<properties>\n";
+        foreach (array_filter($eg, fn($v) => $v !== '') as $k => $v) {
+            $x .= "$inn  <property propertyDefinitionRef=\"" . r_xml_id('egenskap.' . $k) . "\">" . $navn((string) $v, 'value') . "</property>\n";
+        }
+        return $x . "$inn</properties>\n";
+    };
+    $x = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        . "<model xmlns=\"http://www.opengroup.org/xsd/archimate/3.0/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
+        . " xsi:schemaLocation=\"http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd\""
+        . " identifier=\"" . r_xml_id('modell.' . $ws['id'] . '.' . $rolle['id']) . "\">\n"
+        . '  ' . $navn('Samlet tilgang for ' . $rolle['navn']) . "\n  " . $navn(R_MERKNAD, 'documentation') . "\n"
+        . $egenskaper(['altinnversjon' => $versjon, 'generert' => date(DATE_ATOM)], '  ')
+        . "  <elements>\n";
+    uasort($el, fn($a, $b) => $a[4] <=> $b[4]); // kolonnevis: aktør, rolle, kilder, tjenester, tjenesteeiere
+    foreach ($el as $id => [$type, $n, $dok, $eg]) {
+        $x .= "    <element identifier=\"$id\" xsi:type=\"$type\">\n      " . $navn($n) . "\n"
+            . ($dok !== '' ? '      ' . $navn($dok, 'documentation') . "\n" : '') . $egenskaper($eg, '      ') . "    </element>\n";
+    }
+    $x .= "  </elements>\n  <relationships>\n";
+    foreach ($rel as $id => [$type, $fra, $til, $n, $eg, $rettet]) {
+        $x .= "    <relationship identifier=\"$id\" source=\"$fra\" target=\"$til\" xsi:type=\"$type\"" . ($rettet ? ' isDirected="true"' : '') . ">\n"
+            . ($n !== '' ? '      ' . $navn($n) . "\n" : '') . $egenskaper($eg, '      ') . "    </relationship>\n";
+    }
+    $x .= "  </relationships>\n  <propertyDefinitions>\n";
+    foreach ($defs as $k => $n) {
+        $x .= "    <propertyDefinition identifier=\"" . r_xml_id('egenskap.' . $k) . "\" type=\"string\">" . $navn($n) . "</propertyDefinition>\n";
+    }
+    // Visningen: én kolonne per nivå (aktør, rolle, kilder, tjenester, tjenesteeiere), midtstilt i høyden.
+    $kol = array_fill(0, 5, []);
+    foreach ($el as $id => $e) {
+        $kol[$e[4]][] = $id;
+    }
+    $maks = max(array_map('count', $kol));
+    $x .= "  </propertyDefinitions>\n  <views>\n    <diagrams>\n"
+        . "      <view identifier=\"" . r_xml_id('visning.' . $rolle['id']) . "\" xsi:type=\"Diagram\">\n        " . $navn('Samlet tilgang for ' . $rolle['navn']) . "\n";
+    foreach ($kol as $i => $ids) {
+        foreach ($ids as $j => $id) {
+            $x .= "        <node identifier=\"id-v-" . substr($id, 3) . "\" elementRef=\"$id\" xsi:type=\"Element\" x=\"" . (24 + $i * 300)
+                . '" y="' . (24 + ($maks - count($ids)) * 40 + $j * 80) . "\" w=\"240\" h=\"60\"/>\n";
+        }
+    }
+    foreach ($rel as $id => [, $fra, $til]) {
+        $x .= "        <connection identifier=\"id-v-" . substr($id, 3) . "\" relationshipRef=\"$id\" xsi:type=\"Relationship\""
+            . ' source="id-v-' . substr($fra, 3) . '" target="id-v-' . substr($til, 3) . "\"/>\n";
+    }
+    return $x . "      </view>\n    </diagrams>\n  </views>\n</model>\n";
+}
+
+function r_eksport(array $D, array $ws, array $rolle, array $sam, string $format, string $versjon, bool $hode): bool
 {
     $hl = $D['meta']['handlinger'] ?? [];
     $navn = r_filnavn($rolle['navn']);
+    if ($format === 'archimate') {
+        r_send_fil(r_archimate($D, $ws, $rolle, $sam, $versjon), 'application/xml; charset=utf-8', "samlet-tilgang-$navn.xml", $hode);
+        return true;
+    }
     if ($format === 'csv') {
         $linjer = [implode(';', array_map('r_csv_celle', ['tjeneste_id', 'tjeneste', 'tjenesteeier', 'handling', 'handlingsnavn', 'kilder', 'overlapp', 'kan_delegeres_enkeltvis']))];
         foreach ($sam['tilganger'] as $t) {
@@ -2221,10 +2360,10 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         }
         $sam = r_samlet($D, $ws, $r, $versjon);
         $format = param('format');
-        if (!in_array($format, ['', 'json', 'integrasjon', 'csv'], true)) {
-            throw new RFeil('Ugyldig format. Bruk json, integrasjon eller csv.', 400, 'format');
+        if (!in_array($format, ['', 'json', 'integrasjon', 'csv', 'archimate'], true)) {
+            throw new RFeil('Ugyldig format. Bruk json, integrasjon, csv eller archimate.', 400, 'format');
         }
-        if (r_eksport($D, $r, $sam, $format, $versjon, $hode)) {
+        if (r_eksport($D, $ws, $r, $sam, $format, $versjon, $hode)) {
             return [0, []];
         }
         return [200, ['rolle' => ['id' => $r['id'], 'navn' => $r['navn'], 'behov' => $r['behov'], 'ansvarlig' => $r['ansvarlig'],

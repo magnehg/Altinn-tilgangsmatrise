@@ -126,6 +126,73 @@ function n(string $nokkel): array
     return ['X-Nokkel: ' . $nokkel];
 }
 
+/**
+ * Leser en ArchiMate-eksport (Open Group Model Exchange File Format). Gir ['feil' => tekst eller '', 'modell' => navn,
+ * 'el' => [id => [type, navn, egenskaper]], 'rel' => [id => [type, kilde, mål, egenskaper]], 'noder' => antall, 'koblinger' => antall].
+ */
+function archimate(string $xml): array
+{
+    $NS = 'http://www.opengroup.org/xsd/archimate/3.0/';
+    $XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+    $ut = ['feil' => '', 'modell' => '', 'el' => [], 'rel' => [], 'noder' => 0, 'koblinger' => 0];
+    $d = new DOMDocument();
+    if ($xml === '' || !@$d->loadXML($xml, LIBXML_NONET)) {
+        return ['feil' => 'ikke velformet XML'] + $ut;
+    }
+    $m = $d->documentElement;
+    if ($m->localName !== 'model' || $m->namespaceURI !== $NS) {
+        return ['feil' => 'rotelementet er ikke model i ArchiMate-navnerommet'] + $ut;
+    }
+    $x = new DOMXPath($d);
+    $x->registerNamespace('a', $NS);
+    $ut['modell'] = (string) $x->evaluate('string(a:name[@xml:lang="nb"])', $m);
+    $defs = [];
+    foreach ($x->query('a:propertyDefinitions/a:propertyDefinition', $m) as $p) {
+        $defs[$p->getAttribute('identifier')] = (string) $x->evaluate('string(a:name)', $p);
+    }
+    $eg = function (DOMElement $e) use ($x, $defs) {
+        $r = [];
+        foreach ($x->query('a:properties/a:property', $e) as $p) {
+            $r[$defs[$p->getAttribute('propertyDefinitionRef')] ?? '?'] = (string) $x->evaluate('string(a:value)', $p);
+        }
+        return $r;
+    };
+    $ider = [];
+    foreach ($x->query('//*[@identifier]') as $e) {
+        $ider[] = $e->getAttribute('identifier');
+    }
+    $ugyldige = array_filter($ider, fn($i) => !preg_match('/^[A-Za-z_][A-Za-z0-9._-]*\z/', $i));
+    if ($ugyldige !== [] || count($ider) !== count(array_unique($ider))) {
+        return ['feil' => 'ugyldige eller like identifikatorer: ' . implode(' ', array_slice($ugyldige, 0, 3))] + $ut;
+    }
+    foreach ($x->query('a:elements/a:element', $m) as $e) {
+        $ut['el'][$e->getAttribute('identifier')] = [$e->getAttributeNS($XSI, 'type'), (string) $x->evaluate('string(a:name)', $e), $eg($e)];
+    }
+    foreach ($x->query('a:relationships/a:relationship', $m) as $e) {
+        $ut['rel'][$e->getAttribute('identifier')] = [$e->getAttributeNS($XSI, 'type'), $e->getAttribute('source'), $e->getAttribute('target'), $eg($e)];
+    }
+    foreach ($ut['rel'] as $id => [, $k, $t]) {
+        if (!isset($ut['el'][$k], $ut['el'][$t])) {
+            return ['feil' => "relasjonen $id peker på et element som ikke finnes"] + $ut;
+        }
+    }
+    $noder = [];
+    foreach ($x->query('a:views/a:diagrams/a:view/a:node', $m) as $e) {
+        $noder[$e->getAttribute('identifier')] = true;
+        if (!isset($ut['el'][$e->getAttribute('elementRef')])) {
+            return ['feil' => 'en node i visningen peker på et element som ikke finnes'] + $ut;
+        }
+    }
+    foreach ($x->query('a:views/a:diagrams/a:view/a:connection', $m) as $e) {
+        if (!isset($ut['rel'][$e->getAttribute('relationshipRef')], $noder[$e->getAttribute('source')], $noder[$e->getAttribute('target')])) {
+            return ['feil' => 'en kobling i visningen peker på noe som ikke finnes'] + $ut;
+        }
+        $ut['koblinger']++;
+    }
+    $ut['noder'] = count($noder);
+    return $ut;
+}
+
 function lenkefil(string $token): string
 {
     global $LAGRING;
@@ -380,6 +447,38 @@ $J = json_decode($x['kropp'], true);
 sjekk('JSON for integrasjon: format, tjenesteId, handlinger, kilder med URN', $x['status'] === 200 && ($J['format'] ?? '') === 'datanavigator.egen-rolle.v1'
     && count($J['tilganger'] ?? []) === 20 && isset($J['tilganger'][0]['tjenesteId'], $J['tilganger'][0]['handlinger'], $J['tilganger'][0]['kilder'])
     && str_starts_with((string) ($J['kilder'][0]['urn'] ?? ''), 'urn:altinn:accesspackage:') && str_contains($x['hoder']['content-disposition'] ?? '', 'attachment'), vis($x));
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=archimate", null, n($NE));
+$A = archimate($x['kropp']);
+sjekk('ArchiMate: application/xml, vedlegg .xml, velformet, riktig navnerom og modellnavn', $x['status'] === 200 && str_starts_with($x['hoder']['content-type'] ?? '', 'application/xml')
+    && str_contains($x['hoder']['content-disposition'] ?? '', 'attachment') && str_contains($x['hoder']['content-disposition'] ?? '', 'samlet-tilgang-skoleleder.xml')
+    && $A['feil'] === '' && $A['modell'] === 'Samlet tilgang for Skoleleder', $A['feil'] . ' ' . vis($x));
+sjekk('ArchiMate: gyldige, unike ID-er; alle relasjoner, noder og koblinger peker på ID-er som finnes', $A['feil'] === '' && count($A['rel']) > 20
+    && $A['noder'] === count($A['el']) && $A['koblinger'] === count($A['rel']), $A['feil']);
+$at = fn(string $type) => array_filter($A['el'], fn($e) => $e[0] === $type);
+$rt = fn(string $type, string $fra, string $til) => array_filter($A['rel'], fn($r) => $r[0] === $type && $A['el'][$r[1]][0] === $fra && $A['el'][$r[2]][0] === $til);
+$egen = array_key_first(array_filter($A['el'], fn($e) => $e[0] === 'BusinessRole' && $e[1] === 'Skoleleder'));
+sjekk('ArchiMate: arbeidsområdet er BusinessActor med Assignment til rollen (BusinessRole) med behov og ansvarlig', $egen !== null
+    && count($rt('Assignment', 'BusinessActor', 'BusinessRole')) === 1 && array_values($rt('Assignment', 'BusinessActor', 'BusinessRole'))[0][2] === $egen
+    && ($A['el'][$egen][2]['Ansvarlig'] ?? '') === 'Kommunalsjef oppvekst', json_encode($A['el'][$egen] ?? null, JSON_UNESCAPED_UNICODE));
+$gr = array_column(array_map(fn($e) => [$e[1], $e[2]['Type'] ?? ''], $at('Grouping')), 1, 0);
+sjekk('ArchiMate: Altinn-pakken og de skreddersydde pakkene er Grouping, aggregert av rollen', ($gr['SFO-leder'] ?? '') === 'Altinn-pakke'
+    && ($gr['Personalleder'] ?? '') === 'Skreddersydd pakke' && ($gr['Skoleleder standard'] ?? '') === 'Skreddersydd pakke'
+    && count(array_filter($rt('Aggregation', 'BusinessRole', 'Grouping'), fn($r) => $r[1] === $egen)) === count($gr), json_encode($gr, JSON_UNESCAPED_UNICODE));
+$tjA = array_column(array_map(fn($e) => [$e[2]['Tjeneste-id'] ?? '', $e], $at('ApplicationService')), 1, 0);
+$mb = array_search($tjA['app_staf_melding-bedrift'] ?? null, $A['el'], true);
+$mbRel = array_filter($A['rel'], fn($r) => $r[2] === $mb && $r[0] === 'Aggregation');
+sjekk('ArchiMate: 20 tjenester (ApplicationService), aggregert av pakkene, handlingene som egenskap', count($tjA) === 20 && count($mbRel) === 2
+    && count(array_filter($mbRel, fn($r) => str_contains($r[3]['Handlinger'] ?? '', 'Slett') && str_contains($r[3]['Handlingsnøkler'] ?? '', 'delete'))) === 1,
+    json_encode(array_values($mbRel), JSON_UNESCAPED_UNICODE));
+sjekk('ArchiMate: tjenesteeieren er BusinessActor med Association til tjenesten', count($rt('Association', 'BusinessActor', 'ApplicationService')) === 20
+    && count($at('BusinessActor')) === 1 + count(array_unique(array_column(array_column($J['tilganger'], null), 'tjenesteeier'))));
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'R&D <"test"> \'x\'', 'behov' => 'A & B < C', 'pakker' => ['sfo-leder']], n($NE));
+$R_XML = $x['json']['rolle'] ?? '';
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_XML/samlet?format=archimate", null, n($NE));
+$A = archimate($x['kropp']);
+sjekk('ArchiMate: tekst med & < > " \' er XML-escapet', $x['status'] === 200 && $A['feil'] === '' && $A['modell'] === 'Samlet tilgang for R&D <"test"> \'x\''
+    && str_contains($x['kropp'], 'R&amp;D &lt;&quot;test&quot;&gt;') && str_contains($x['kropp'], 'A &amp; B &lt; C'), $A['feil'] . ' ' . vis($x));
+hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_XML", null, n($NE));
 sjekk('ugyldig format gir 400', hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=pdf", null, n($NE))['status'] === 400);
 sjekk('samlet for ukjent rolle gir 404', hent('GET', "/api/arbeidsomrade/$AID/roller/rfinnes/samlet", null, n($NE))['status'] === 404);
 sjekk('samlet uten nøkkel og delingslenke gir 404', in_array(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet")['status'], [401, 404], true));
@@ -427,6 +526,13 @@ $J = json_decode(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?forma
 sjekk('JSON for integrasjon: rolle.enkelttilganger med URN og kilde enkelttilgang', ($J['rolle']['enkelttilganger'][1] ?? null) === ['tjenesteId' => 'udir-tilsyn-les', 'urn' => 'urn:altinn:resource:udir-tilsyn-les', 'handlinger' => ['access']]
     && in_array('enkelttilgang', array_column($J['kilder'] ?? [], 'type'), true)
     && (array_column($J['tilganger'] ?? [], 'kanDelegeresEnkeltvis', 'tjenesteId')['udir-tilsyn-les'] ?? null) === true, json_encode($J['rolle'] ?? null));
+$A = archimate(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=archimate", null, n($NE))['kropp']);
+$egen = array_key_first(array_filter($A['el'], fn($e) => $e[0] === 'BusinessRole' && $e[1] === 'Sykefraværskontakt'));
+$udir = array_key_first(array_filter($A['el'], fn($e) => ($e[2]['Tjeneste-id'] ?? '') === 'udir-tilsyn-les'));
+$sv = array_values(array_filter($A['rel'], fn($r) => $r[0] === 'Serving' && $r[1] === $udir && $r[2] === $egen));
+sjekk('ArchiMate: enkelttilgang er Serving fra tjenesten til rollen, med handlingen og «kan delegeres enkeltvis»', $A['feil'] === '' && count($sv) === 1
+    && ($sv[0][3]['Handlinger'] ?? '') === 'Tilgang' && ($A['el'][$udir][2]['Kan delegeres enkeltvis'] ?? '') === 'ja'
+    && isset(array_column(array_map(fn($e) => [$e[2]['Tjeneste-id'] ?? '', 1], $A['el']), 1, 0)['altinn-support-dashboard-production']), $A['feil'] . ' ' . json_encode($sv, JSON_UNESCAPED_UNICODE));
 $x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK?versjon=begge", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE));
 sjekk('PUT: Altinn 2-tjeneste godtas med versjon=begge', $x['status'] === 200, vis($x));
 $xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
@@ -439,12 +545,14 @@ sjekk('Altinn 2-regelen: svaret har ikke Altinn 2-tjenesten når Altinn 2 er av'
 $x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe'])]], n($NE));
 $eb = array_column(array_column(hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE))['json']['roller'] ?? [], 'enkelttilganger', 'id')[$R_ENK] ?? [], 'tjeneste');
 sjekk('PUT med bare synlige enkelttilganger når Altinn 2 er av: Altinn 2-tjenesten beholdes på serveren', $x['status'] === 200 && in_array('acn-migratedcorrespondence-3008-102', $eb, true), json_encode($eb));
-foreach (['' => 'JSON', '?format=csv' => 'CSV', '?format=integrasjon' => 'integrasjons-JSON'] as $q => $f) {
+foreach (['' => 'JSON', '?format=csv' => 'CSV', '?format=integrasjon' => 'integrasjons-JSON', '?format=archimate' => 'ArchiMate'] as $q => $f) {
     $xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet$q", null, n($NE));
     sjekk("Altinn 2-regelen: samlet tilgang ($f) uten Altinn 2-tjenesten når Altinn 2 er av", $xs['status'] === 200 && !str_contains($xs['kropp'], 'acn-migratedcorrespondence'), substr($xs['kropp'], 0, 200));
 }
 $xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=integrasjon&versjon=begge", null, n($NE));
 sjekk('integrasjons-JSON med versjon=begge har Altinn 2-tjenesten', str_contains($xs['kropp'], 'acn-migratedcorrespondence-3008-102'));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=archimate&versjon=begge", null, n($NE));
+sjekk('ArchiMate med versjon=begge har Altinn 2-tjenesten', str_contains($xs['kropp'], 'acn-migratedcorrespondence-3008-102') && archimate($xs['kropp'])['feil'] === '');
 $lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
 $lgb = hent('GET', "/api/arbeidsomrade/$AID/logg?versjon=begge", null, n($NE))['json']['logg'] ?? [];
 $A2TJ = (string) (hent('GET', '/api/tjeneste/acn-migratedcorrespondence-3008-102?versjon=begge')['json']['tjeneste']['tittel'] ?? '');
@@ -502,6 +610,8 @@ sjekk('GET arbeidsområdet med delingslenke gir lesevisning', $x['status'] === 2
 sjekk('delingslenken gjelder ikke andre arbeidsområder', hent('GET', "/api/arbeidsomrade/$AID2", null, ['X-Delingslenke: ' . $DEL])['status'] === 404);
 $x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=csv", null, ['X-Delingslenke: ' . $DEL]);
 sjekk('delingslenken kan eksportere samlet tilgang', $x['status'] === 200 && str_contains($x['kropp'], 'app_staf_melding-bedrift'));
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=archimate", null, ['X-Delingslenke: ' . $DEL]);
+sjekk('delingslenken kan eksportere samlet tilgang som ArchiMate', $x['status'] === 200 && archimate($x['kropp'])['feil'] === '' && str_contains($x['kropp'], 'app_staf_melding-bedrift'));
 foreach ([['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Hacket']], ['POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Hacket']],
     ['PUT', "/api/arbeidsomrade/$AID/roller/$R_SL", ['navn' => 'Hacket']], ['DELETE', "/api/arbeidsomrade/$AID/pakker/$P_SL", null],
     ['POST', "/api/arbeidsomrade/$AID/del/forny", null], ['GET', "/api/arbeidsomrade/$AID/logg", null], ['POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => 'x@y.no']]] as [$met, $sti, $b]) {

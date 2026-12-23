@@ -20,7 +20,7 @@ const TU_TEKSTER = {
     ['Opprett eller åpne', 'Opprett et arbeidsområde, eller åpne et med delingskoden. Du bruker claude.ai-innloggingen din; ingen passord.'],
     ['Bygg en rolle', 'Velg Altinns tilgangspakker, Altinn-roller og enkelttilganger, eller lag en skreddersydd pakke for rollen.'],
     ['Se samlet tilgang', 'Alle tjenester og handlinger rollen gir, med hvor hver tilgang kommer fra og hva som overlapper.'],
-    ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV eller JSON for integrasjonsoppsett.'],
+    ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
   personvernPunkter: [
     'Alt i et arbeidsområde krypteres i nettleseren din før det lagres. Bare de som har delingskoden, kan lese det.',
@@ -60,7 +60,7 @@ const TU_TEKSTER = {
   ],
   slettWsTekst: (r, p) => `Sletter alle ${r === 1 ? '1 rolle' : fmt(r) + ' roller'}, ${p === 1 ? '1 skreddersydd pakke' : fmt(p) + ' skreddersydde pakker'}, redaktørlisten og endringsloggen. Delingskoden slutter straks å virke. Kan ikke angres.`,
   bSlettWsTekst: (ws, r, p) => [`Alt i «${ws}» slettes: ${r === 1 ? '1 rolle' : fmt(r) + ' roller'}, ${p === 1 ? '1 skreddersydd pakke' : fmt(p) + ' skreddersydde pakker'}, redaktørlisten og endringsloggen. Kan ikke angres.`],
-  delTekst: 'Alle med delingskoden kan se rollene og pakkene, men ikke endre dem. De kan også se samlet tilgang og kopiere den som tabell, CSV og JSON.',
+  delTekst: 'Alle med delingskoden kan se rollene og pakkene, men ikke endre dem. De kan også se samlet tilgang og kopiere den som tabell, CSV, JSON og ArchiMate.',
   delingslenke: 'Delingskode',
   kopierLenke: 'Kopier koden',
   fornyLenke: 'Forny koden',
@@ -348,11 +348,16 @@ async function lastNedBlob(blob, navn) {
 async function eksporter(format, ws, rid, deling) {
   const aid = ws.arbeidsomrade.id;
   try {
-    if (format === 'csv' || format === 'json') {
-      const svar = await rapi('GET', `arbeidsomrade/${aid}/roller/${rid}/samlet`, undefined, { ekstra: { format: format === 'json' ? 'integrasjon' : 'csv' }, deling, raa: true });
-      const navn = (/filename="([^"]+)"/.exec(svar.headers.get('Content-Disposition') || '') || [])[1] || `samlet-tilgang.${format}`;
+    const apiFormat = { csv: 'csv', json: 'integrasjon', archimate: 'archimate' }[format];
+    if (apiFormat) {
+      const svar = await rapi('GET', `arbeidsomrade/${aid}/roller/${rid}/samlet`, undefined, { ekstra: { format: apiFormat }, deling, raa: true });
+      const navn = (/filename="([^"]+)"/.exec(svar.headers.get('Content-Disposition') || '') || [])[1] || `samlet-tilgang.${format === 'archimate' ? 'xml' : format}`;
       const tekst = (await svar.text()).replace(/^\uFEFF/, '');
-      visEksport(navn, tekst, format === 'csv' ? 'CSV med semikolon som skilletegn. Kopier og lim inn i et regneark, eller lagre som en .csv-fil.' : 'Integrasjonsformatet datanavigator.egen-rolle.v1. Kopier og lim inn der integrasjonen settes opp.');
+      visEksport(navn, tekst, {
+        csv: 'CSV med semikolon som skilletegn. Kopier og lim inn i et regneark, eller lagre som en .csv-fil.',
+        json: 'Integrasjonsformatet datanavigator.egen-rolle.v1. Kopier og lim inn der integrasjonen settes opp.',
+        archimate: 'ArchiMate-modell i Open Group-utvekslingsformatet. Lagre teksten som en .xml-fil og importer den i Archi (Fil, Importer, Open Exchange XML-modell) eller et annet arkitekturverktøy.',
+      }[format]);
       return;
     }
     const sam = await rapi('GET', `arbeidsomrade/${aid}/roller/${rid}/samlet`, undefined, { deling });
@@ -374,7 +379,7 @@ async function eksporter(format, ws, rid, deling) {
 }
 function eksportKnapper(ws, rid, deling) {
   return h('div', { class: 'r-eksport', role: 'group', 'aria-labelledby': 'r-eksport-t' }, h('span', { class: 'r-overlinje', id: 'r-eksport-t' }, T.eksporter),
-    ...[['tabell', 'Tabell'], ['csv', T.csv], ['json', T.json]].map(([f, t]) => knapp(t, { ikon: 'liste', klasse: 'sekundar liten', id: 'r-eksport-' + f,
+    ...[['tabell', 'Tabell'], ['csv', T.csv], ['json', T.json], ['archimate', T.archimate]].map(([f, t]) => knapp(t, { ikon: 'liste', klasse: 'sekundar liten', id: 'r-eksport-' + f,
       aria: `${T.eksporter} ${t}`, onclick: () => eksporter(f, ws, rid, deling) })));
 }
 

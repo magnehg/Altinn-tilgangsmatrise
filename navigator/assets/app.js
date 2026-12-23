@@ -203,7 +203,8 @@ function hlBrikkerEl(liste, liten = false) {
   boks.innerHTML = hlBrikker(liste);
   return boks;
 }
-const forklaring = '<span class="forklaring" aria-hidden="true"><span><i class="f-les"></i>Les</span><span><i class="f-skriv"></i>Skriv</span><span><i class="f-ovr"></i>Øvrige</span></span>';
+/* Tegnforklaringen (Les, Skriv, Øvrige) i korthodene er fjernet etter ønske. */
+const forklaring = '';
 const a2Merke = (x) => (x && visA2() ? ' <span class="merkelapp" title="Altinn 2">Altinn 2</span>' : '');
 const a2MerkeEl = (x) => (x && visA2() ? h('span', { class: 'merkelapp', title: 'Altinn 2' }, 'Altinn 2') : null);
 const tipsFiltre = () => (visA2() ? 'Endre Altinn 2-valget eller «Gjelder for» under Innstillinger for å se flere.'
@@ -570,19 +571,20 @@ function tilgangsfigur(u) {
     const x = X[i], m = x + 62.5;
     rad += boks(x, 340, 125, 52) + `<text class="tf-t2" x="${x + 12}" y="${361}">Enkelttilgang ${b}</text><text class="tf-l" x="${x + 12}" y="${380}">${h}</text>`;
     rad += boks(x, 420, 125, 42) + `<text class="tf-l tf-mork" x="${m}" y="${446}" text-anchor="middle">Tjeneste ${b}</text>`;
-    rad += pil(`M265 286 C265 318 ${m} 310 ${m} 337`) + pil(`M${m} 392 L${m} 417`);
+    const v = m < 265 ? -8 : 8;
+    rad += pil(`M265 286 L265 305 Q265 313 ${265 + v} 313 L${m - v} 313 Q${m} 313 ${m} 321 L${m} 337`) + pil(`M${m} 392 L${m} 417`);
   });
   return `<figure class="tilgangsfigur">
-<div class="tf-rull"><svg viewBox="0 0 560 470" role="img" aria-labelledby="tf-tittel tf-besk">
+<div class="tf-rull"><svg viewBox="-2 -2 564 474" role="img" aria-labelledby="tf-tittel tf-besk">
 <title id="tf-tittel">Slik gis tilgang til tjenester i Altinn 3</title>
 <desc id="tf-besk">En rolle i Enhetsregisteret gir en tilgangspakke automatisk. En som har rettighet til tilgangsstyring kan tildele en tilgangspakke manuelt, eller tildele én enkelttilgang direkte. Tilgangspakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.</desc>
 <defs><marker id="tf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode"></path></marker><marker id="tf-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode tf-enk"></path></marker></defs>
 ${boks(0, 0, 265, 112)}<text class="tf-t" x="14" y="26">Rolle i Enhetsregisteret</text><text class="tf-l" x="14" y="48">For eksempel daglig leder,</text><text class="tf-l" x="14" y="66">styreleder eller regnskapsfører</text><text class="tf-l tf-kursiv" x="14" y="92">Følger rollen, uten at noen gjør noe</text>
 ${boks(285, 0, 265, 112)}<text class="tf-t" x="299" y="26">Manuell tildeling</text><text class="tf-l" x="299" y="48">Gis av en som har rettighet til</text><text class="tf-l tf-uth" x="299" y="66">tilgangsstyring</text><text class="tf-l tf-kursiv" x="299" y="92">En hel pakke, eller én enkelttilgang</text>
 ${boks(110, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="126" y="192">Tilgangspakke</text><text class="tf-l" x="126" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="126" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="126" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="126" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
-${pil('M140 112 C140 142 215 136 215 163')}<text class="tf-etikett" x="50" y="146">AUTOMATISK</text>
-${pil('M395 112 C395 142 330 136 330 163')}<text class="tf-etikett" x="376" y="146">MANUELT</text>
-${pil('M545 112 L545 306 C545 324 535 320 535 337', 'tf-enk')}${pil('M545 300 C545 328 392 312 392 337', 'tf-enk')}
+${pil('M140 112 L140 131 Q140 139 148 139 L207 139 Q215 139 215 147 L215 163')}<text class="tf-etikett" x="132" y="134" text-anchor="end">AUTOMATISK</text>
+${pil('M395 112 L395 131 Q395 139 387 139 L338 139 Q330 139 330 147 L330 163')}<text class="tf-etikett" x="403" y="134">MANUELT</text>
+${pil('M545 112 L545 337', 'tf-enk')}${pil('M545 282 L545 290 Q545 298 537 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}
 <text class="tf-etikett tf-enk" x="536" y="196" text-anchor="end">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="536" y="211" text-anchor="end">ENKELTTILGANG</text>
 ${rad}
 </svg></div>
@@ -592,7 +594,7 @@ ${rad}
 <li><span>En <b>tilgangspakke</b> er en samling enkelttilganger, ordnet i ${fmt(u.omrader)} fullmaktsområder (${fmt(u.pakker)} pakker).</span></li>
 <li><span>Hver <b>enkelttilgang</b> gir tilgang til én tjeneste.</span></li>
 </ol>
-<figcaption>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer …) en enkelttilgang gir i tjenesten. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</figcaption>
+<figcaption>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer …) en enkelttilgang gir i tjenesten. Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</figcaption>
 </figure>`;
 }
 
@@ -798,7 +800,7 @@ function enkeltvisEl(t) {
   return h('p', { class: 'enkeltvis-linje' + (t.enkeltvis ? ' ja' : '') },
     h('span', { class: 'enkeltvis-tegn', 'aria-hidden': 'true' }, t.enkeltvis ? '✓' : '–'),
     h('span', {}, t.enkeltvis
-      ? [h('strong', {}, 'Kan delegeres enkeltvis'), ' (', h('a', { href: '#/enkelttilganger' }, 'enkelttilgang'), '), i tillegg til via tilgangspakker og roller.',
+      ? [h('strong', {}, 'Kan delegeres enkeltvis'), ' (', h('a', { href: '#/enkelttilganger' }, 'enkelttilgang'), ')',
         t.synlig === false ? ' Tjenesten er merket som ikke synlig i tjenesteregisteret.' : '']
       : [h('strong', {}, 'Kan ikke delegeres enkeltvis.'), ' Tilgang gis bare via tilgangspakker og roller.']));
 }
@@ -1317,6 +1319,7 @@ async function visOm(rute) {
 ${seksjon('hva', 1, 'Hva Navigatøren er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. Navigatøren følger denne kjeden:</p>
 <ol class="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span>${k}</span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene og rollene som gir tilgang til den («Gis også av»).</p>
+<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
 <p>Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
 ${visA2() ? `<h3 class="om-under">Altinn 2</h3><p>Du har slått på Altinn 2 under Innstillinger. Altinn 2 utfases: migrerte Altinn 2-tjenester og Altinn 2-roller er merket «Altinn 2», og tallene over tar dem med (${fmt(a.altinn2Tjenester)} tjenester og ${fmt(a.altinn2Roller)} roller). Slå det av med valget «Vis Altinn 2» i Innstillinger eller knappen «${esc(A2_CHIP[tilstand.versjon])}» i filterlinjen.</p>` : ''}`)}
 ${seksjon('enkelttilganger', 2, 'Enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker og gis av roller.</p>
@@ -1332,14 +1335,14 @@ ${seksjon('datakart', 5, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne ka
 <div><dt>Tema</dt><dd>Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema». Kartet har ${fmt(kt.antall)} temafelt.` : ''} Like temaer (som deler pakker og tjenesteeiere) ligger inntil hverandre.</dd></div>
 <div><dt>Noder og lenker</dt><dd>Tjenester er prikker. Tilgangspakker er ruter, tjenesteeiere er sirkler, og roller er sekskanter. De plasseres i tyngdepunktet av tjenestene sine. En lenke fra en pakke eller rolle til en tjeneste er tykkere jo flere handlinger den gir. Rolle til tjeneste (regel uten pakke) er stiplet.</dd></div>
 <div><dt>Perler</dt><dd>En tilgang er én handling på én tjeneste. Den vises som en perle midt på lenken fra pakken eller rollen til tjenesten. Klikk på perlen for å velge tilgangen og se alle pakker og roller som gir den samme tilgangen.</dd></div>
-<div><dt>Bobler</dt><dd>Kommer det over 80 tjenester fra én kilde (for eksempel en stor tjenesteeier eller rollen Daglig leder), samles de i bobler med antall per tema. Klikk på en boble for å folde den ut, og på «Fold sammen» for å ta tjenestene bort igjen.</dd></div>
+<div><dt>Bobler</dt><dd>Kommer det over 80 tjenester fra én kilde (for eksempel en stor tjenesteeier eller rollen Daglig leder), samles de i bobler med antall per tema. Klikk på en boble for å folde den ut, og på minusknappen for å ta tjenestene bort igjen. Plussknappen ved en node henter flere tjenester til kartet, og tallet ved den sier hvor mange. I detaljskuffen blar et klikk på et tema til det temaet; pluss ved raden folder ut flere samtidig. Lupen i verktøylinjen zoomer til det valgte.</dd></div>
 <div><dt>Uten mus</dt><dd>Alle noder, lenker og perler kan nås med Tab og velges med Enter. Detaljskuffen til høyre lister alt som er tegnet, med lenker videre, så kartet kan brukes som en liste. Statuslinjen over kartet sier hva som er tegnet.</dd></div>
 <div><dt>Enkelttilganger</dt><dd>Slår du på «Enkelttilganger» i Vis, får tjenester som kan delegeres enkeltvis en ring rundt prikken, og skuffen viser hvor mange av de tegnede tjenestene det gjelder. Plassene i kartet endres ikke.</dd></div>
 <div><dt>Innstillinger</dt><dd>«Gjelder for» gjelder også i kartet: pakker som er filtrert bort, tegnes ikke.${visA2() ? ' Altinn 2 følger valget «Vis Altinn 2» og ligger i en egen kantsone under kartet. Med «Bare Altinn 2» viser kartet likevel alt, fordi det er bygd rundt tilgangspakkene.' : ''} Synlige typer, zoom og utvidelser står i adressen, så en lenke til kartet viser det samme for den du deler den med.</dd></div>
 </dl>`)}
 ${seksjon('mangler', 6, 'Kjente mangler', `<ul class="om-mangler">${mangler.map((x) => `<li>${ikon.info}<span>${x}</span></li>`).join('')}</ul>`)}
 ${seksjon('egne-roller', 7, 'Egne roller', `<p><a href="#/roller">Egne roller</a> lar en virksomhet bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger (tjenester valgt enkeltvis). Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
-<p>Skreddersydde tilgangspakker finnes ikke i Altinn i dag. En skreddersydd pakke kan aldri gi mer enn Altinn-kilden den henter fra, og en enkelttilgang kan bare velges for tjenester som kan delegeres enkeltvis, med handlingene Altinn gir for tjenesten. Roller arver ikke fra hverandre. «Samlet tilgang» viser alt en rolle gir, med kilde og overlapp, og kan eksporteres til PDF, Word, CSV og JSON (for integrasjonsoppsett).</p>
+<p>Skreddersydde tilgangspakker finnes ikke i Altinn i dag. En skreddersydd pakke kan aldri gi mer enn Altinn-kilden den henter fra, og en enkelttilgang kan bare velges for tjenester som kan delegeres enkeltvis, med handlingene Altinn gir for tjenesten. Roller arver ikke fra hverandre. «Samlet tilgang» viser alt en rolle gir, med kilde og overlapp, og kan eksporteres til PDF, Word, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>
 <dl class="om-dl">
 <div><dt>Innlogging</dt><dd>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</dd></div>
 <div><dt>Deling</dt><dd>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</dd></div>

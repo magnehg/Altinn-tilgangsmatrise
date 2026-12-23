@@ -4,7 +4,7 @@
  * men lagrer i claude.ai-lagringen (capability db) og bruker claude-bruker-id (capability user) i stedet for e-post.
  * Logikken for roller, skreddersydde pakker, Altinn 2-regelen, samlet tilgang, eksport og endringslogg er portert fra
  * roller.php (samme grenser: navn 80 tegn, tekst 1000, 500 tilganger per pakke, bare delegable enkelttilganger,
- * CSV med ; og formelvern, integrasjonsformatet datanavigator.egen-rolle.v1).
+ * CSV med ; og formelvern, integrasjonsformatet datanavigator.egen-rolle.v1, ArchiMate-modell i XML).
  *
  * Kryptering: hvert arbeidsområde har en tilfeldig 256-biters nøkkel. Dokumentet arbeidsomrader/<id> er
  * { v: 1, kid, z, iv, ct, endret } der ct er hele arbeidsområdet (navn, roller, pakker, redaktørliste) kryptert med
@@ -683,9 +683,92 @@ export function filnavn(navn) {
   const f = String(navn).replace(/[æÆ]/g, 'ae').replace(/[øØ]/g, 'o').replace(/[åÅ]/g, 'a').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return f === '' ? 'rolle' : f.slice(0, 60);
 }
-function eksport(D, rolle, sam, format, versjon) {
+/** Tekst til XML som r_xml i roller.php: escapet, uten tegn XML 1.0 ikke tillater. */
+const xmlTekst = (v) => String(v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+  .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+/** Gyldig xs:ID som r_xml_id i roller.php: «id-» + nøkkelen, der alt utenom A–Z, a–z, 0–9, . og - blir _ og byteverdien i heks. */
+const xmlId = (nokkel) => 'id-' + [...enc.encode(String(nokkel))].map((b) => (/[A-Za-z0-9.-]/.test(String.fromCharCode(b)) && b < 128 ? String.fromCharCode(b) : '_' + b.toString(16).padStart(2, '0'))).join('');
+/** Samlet tilgang som ArchiMate-modell (Open Group Model Exchange File Format), likt r_archimate i roller.php. */
+function archimate(D, ws, rolle, sam, versjon) {
+  const hl = D.meta.handlinger || {};
+  const hn = (h) => h.map((x) => String(hl[x] ?? x)).join(', ');
+  const el = new Map(); // id → { type, navn, dok, eg, kol }
+  const rel = new Map(); // id → { type, fra, til, navn, eg, rettet }
+  const nyEl = (id, type, navn, kol, eg = {}, dok = '') => { if (!el.has(id)) el.set(id, { type, navn, dok, eg, kol }); return id; };
+  const nyRel = (type, fra, til, eg = {}, navn = '', rettet = false) => {
+    // «_til_» kan ikke stå i en kodet nøkkel (etter _ kommer alltid to heks-sifre), så id-en er entydig.
+    const id = 'id-rel-' + fra.slice(3) + '_til_' + til.slice(3);
+    if (!rel.has(id)) rel.set(id, { type, fra, til, navn, eg, rettet });
+  };
+  const utenTomme = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+  const aktor = nyEl(xmlId('arbeidsomrade.' + ws.id), 'BusinessActor', ws.navn, 0, { kildetype: 'Arbeidsområde' });
+  const egen = nyEl(xmlId('egenrolle.' + rolle.id), 'BusinessRole', rolle.navn, 1,
+    utenTomme({ kildetype: 'Egen rolle', ansvarlig: rolle.ansvarlig }), rolle.behov || '');
+  nyRel('Assignment', aktor, egen);
+  const kildeId = {};
+  for (const k of sam.kilder) {
+    if (k.type === R_KILDE_ENKELT) { kildeId[`${R_KILDE_ENKELT}:${R_KILDE_ENKELT}`] = egen; continue; }
+    const [type, kt, urn] = k.type === 'pakke' ? ['Grouping', 'Altinn-pakke', (D.pakker.get(k.id) || {}).urn]
+      : k.type === 'rolle' ? ['BusinessRole', 'Altinn-rolle', (D.roller.get(k.id) || {}).urn] : ['Grouping', 'Skreddersydd pakke', ''];
+    const id = nyEl(xmlId(k.type + '.' + k.id), type, k.navn, 2, utenTomme({ kildetype: kt, urn: urn ?? '' }));
+    kildeId[`${k.type}:${k.id}`] = id;
+    nyRel('Aggregation', egen, id);
+  }
+  for (const t of sam.tilganger) {
+    const tj = t.tjeneste;
+    const tid = nyEl(xmlId('tjeneste.' + tj.id), 'ApplicationService', tj.tittel, 3,
+      { tjenesteid: tj.id, handlinger: hn(t.handlinger), handlingsnokler: t.handlinger.join(', '), enkeltvis: tj.enkeltvis ? 'ja' : 'nei' });
+    for (const k of t.kilder) {
+      const fra = kildeId[`${k.type}:${k.id}`];
+      if (!fra) continue;
+      const eg = { handlinger: hn(k.handlinger), handlingsnokler: k.handlinger.join(', ') };
+      if (el.get(fra).type === 'Grouping') nyRel('Aggregation', fra, tid, eg);
+      else nyRel('Serving', tid, fra, eg);
+    }
+    const eier = String(tj.eier ?? '');
+    if (eier !== '') nyRel('Association', nyEl(xmlId('eier.' + (tj.eierId ?? eier)), 'BusinessActor', eier, 4, { kildetype: 'Tjenesteeier' }), tid, {}, 'Tjenesteeier', true);
+  }
+  const defs = { kildetype: 'Type', ansvarlig: 'Ansvarlig', urn: 'URN', tjenesteid: 'Tjeneste-id', handlinger: 'Handlinger',
+    handlingsnokler: 'Handlingsnøkler', enkeltvis: 'Kan delegeres enkeltvis', altinnversjon: 'Altinn-versjon', generert: 'Generert' };
+  const navn = (v, tag = 'name') => `<${tag} xml:lang="nb">${xmlTekst(v)}</${tag}>`;
+  const egenskaper = (eg, inn) => {
+    const par = Object.entries(eg).filter(([, v]) => v !== '');
+    if (!par.length) return '';
+    return `${inn}<properties>\n` + par.map(([k, v]) => `${inn}  <property propertyDefinitionRef="${xmlId('egenskap.' + k)}">${navn(String(v), 'value')}</property>\n`).join('') + `${inn}</properties>\n`;
+  };
+  const elementer = [...el.entries()].sort((a, b) => a[1].kol - b[1].kol); // kolonnevis: aktør, rolle, kilder, tjenester, tjenesteeiere
+  let x = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    + '<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+    + ' xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd"'
+    + ` identifier="${xmlId('modell.' + ws.id + '.' + rolle.id)}">\n`
+    + `  ${navn('Samlet tilgang for ' + rolle.navn)}\n  ${navn(R_MERKNAD, 'documentation')}\n`
+    + egenskaper({ altinnversjon: versjon, generert: iso(na()) }, '  ')
+    + '  <elements>\n';
+  for (const [id, e] of elementer) {
+    x += `    <element identifier="${id}" xsi:type="${e.type}">\n      ${navn(e.navn)}\n` + (e.dok !== '' ? `      ${navn(e.dok, 'documentation')}\n` : '') + egenskaper(e.eg, '      ') + '    </element>\n';
+  }
+  x += '  </elements>\n  <relationships>\n';
+  for (const [id, r] of rel) {
+    x += `    <relationship identifier="${id}" source="${r.fra}" target="${r.til}" xsi:type="${r.type}"${r.rettet ? ' isDirected="true"' : ''}>\n`
+      + (r.navn !== '' ? `      ${navn(r.navn)}\n` : '') + egenskaper(r.eg, '      ') + '    </relationship>\n';
+  }
+  x += '  </relationships>\n  <propertyDefinitions>\n';
+  for (const [k, n] of Object.entries(defs)) x += `    <propertyDefinition identifier="${xmlId('egenskap.' + k)}" type="string">${navn(n)}</propertyDefinition>\n`;
+  // Visningen: én kolonne per nivå (aktør, rolle, kilder, tjenester, tjenesteeiere), midtstilt i høyden.
+  const kol = [[], [], [], [], []];
+  for (const [id, e] of el) kol[e.kol].push(id);
+  const maks = Math.max(...kol.map((k) => k.length));
+  x += `  </propertyDefinitions>\n  <views>\n    <diagrams>\n      <view identifier="${xmlId('visning.' + rolle.id)}" xsi:type="Diagram">\n        ${navn('Samlet tilgang for ' + rolle.navn)}\n`;
+  kol.forEach((ids, i) => ids.forEach((id, j) => {
+    x += `        <node identifier="id-v-${id.slice(3)}" elementRef="${id}" xsi:type="Element" x="${24 + i * 300}" y="${24 + (maks - ids.length) * 40 + j * 80}" w="240" h="60"/>\n`;
+  }));
+  for (const [id, r] of rel) x += `        <connection identifier="id-v-${id.slice(3)}" relationshipRef="${id}" xsi:type="Relationship" source="id-v-${r.fra.slice(3)}" target="id-v-${r.til.slice(3)}"/>\n`;
+  return x + '      </view>\n    </diagrams>\n  </views>\n</model>\n';
+}
+function eksport(D, ws, rolle, sam, format, versjon) {
   const hl = D.meta.handlinger || {};
   const navn = filnavn(rolle.navn);
+  if (format === 'archimate') return { tekst: archimate(D, ws, rolle, sam, versjon), type: 'application/xml; charset=utf-8', fil: `samlet-tilgang-${navn}.xml` };
   if (format === 'csv') {
     const linjer = [['tjeneste_id', 'tjeneste', 'tjenesteeier', 'handling', 'handlingsnavn', 'kilder', 'overlapp', 'kan_delegeres_enkeltvis'].map(csvCelle).join(';')];
     const typeNavn = { pakke: 'Altinn-pakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke' };
@@ -841,14 +924,15 @@ export async function svar(sti, qs, m, hoder = {}, kropp = undefined) {
   const r = await svarUtenNavn(sti, qs, m, hoder, kropp);
   return medNavn(r);
 }
-/** Bytter ⟦b:id⟧ i svaret mot navnet fra claude.ai (JSON-escapet i JSON, med doble anførselstegn i CSV). */
+/** Bytter ⟦b:id⟧ i svaret mot navnet fra claude.ai (JSON-escapet i JSON, XML-escapet i XML, med doble anførselstegn i CSV). */
 async function medNavn(r) {
   const re = /⟦b:([A-Za-z0-9_.:@+~-]{1,200})⟧/g;
   const ids = [...r.tekst.matchAll(re)].map((x) => x[1]);
   if (!ids.length) return r;
   const navn = await navnFor(ids);
   const json = /json/.test(r.hoder['Content-Type'] || '');
-  const tekst = r.tekst.replace(re, (_, id) => { const n = navn[id] || 'Ukjent person'; return json ? JSON.stringify(n).slice(1, -1) : n.replace(/"/g, '""'); });
+  const xml = /xml/.test(r.hoder['Content-Type'] || '');
+  const tekst = r.tekst.replace(re, (_, id) => { const n = navn[id] || 'Ukjent person'; return json ? JSON.stringify(n).slice(1, -1) : xml ? xmlTekst(n) : n.replace(/"/g, '""'); });
   return { ...r, tekst };
 }
 async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
@@ -1064,8 +1148,8 @@ async function rollerRute(aid, rest, m, { D, L, P, v, ok, fil, hode, kropp }) {
     if (versjon === '3') { ws = L.wsUtenA2(ws); r = L.rolleUtenA2(r); }
     const sam = L.samlet(ws, r, versjon);
     const format = P.param('format');
-    if (!['', 'json', 'integrasjon', 'csv'].includes(format)) throw new RFeil('Ugyldig format. Bruk json, integrasjon eller csv.', 400, 'format');
-    const e = eksport(D, r, sam, format, versjon);
+    if (!['', 'json', 'integrasjon', 'csv', 'archimate'].includes(format)) throw new RFeil('Ugyldig format. Bruk json, integrasjon, csv eller archimate.', 400, 'format');
+    const e = eksport(D, ws, r, sam, format, versjon);
     if (e) return fil(e);
     const brukte = new Set(sam.tilganger.flatMap((t) => t.handlinger));
     const hn = {};

@@ -41,8 +41,8 @@ APP += [
      "    ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],\n"),
     ("    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Egne roller: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],\n",
      "    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Egne roller: arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport. I testutgaven svarer siden selv på disse kallene og lagrer kryptert i claude.ai (ingen server, ingen e-post).'],\n"),
-    ("kan eksporteres til PDF, Word, CSV og JSON (for integrasjonsoppsett).</p>",
-     "kan kopieres som tabell, CSV og JSON (for integrasjonsoppsett).</p>"),
+    ("kan eksporteres til PDF, Word, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>",
+     "kan kopieres som tabell, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>"),
     ('<div><dt>Innlogging</dt><dd>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</dd></div>\n'
      '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</dd></div>\n'
      '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'

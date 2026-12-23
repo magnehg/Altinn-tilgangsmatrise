@@ -4,7 +4,7 @@
  *   node navigator/verktoy/test-datakart.js [basis-URL] [mappe-for-skjermbilder]
  *
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
- * Dekker: tom start, søk, velg pakke, merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
+ * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
  * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
@@ -87,6 +87,24 @@ const overlapp = (side) => side.evaluate(() => {
     if (p.x0 < q.x1 - 0.5 && p.x1 > q.x0 + 0.5 && p.y0 < q.y1 - 0.5 && p.y1 > q.y0 + 0.5) { n++; if (eks.length < 3) eks.push(p.t + ' / ' + q.t); }
   }
   return { n, eks, antall: b.length };
+});
+
+/** Grafen i «Velg klynge»: tall og avvik målt i siden (bokser som overlapper, tekst som ikke får plass, piler, rulling). */
+const grafen = (side) => side.evaluate(() => {
+  const kl = document.querySelector('.kart-kl'); if (!kl) return null;
+  const inn = kl.querySelector('.kart-panel-innhold'), F = window.__datakart.K.gmemo && window.__datakart.K.gmemo.v;
+  const bx = [...kl.querySelectorAll('.kart-g-boks')].map((e) => ({ e, r: e.getBoundingClientRect() }));
+  let over = 0; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const a = bx[i].r, b = bx[j].r; if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) over++; }
+  const kuttet = [...kl.querySelectorAll('.kart-g-linje')].filter((e) => e.scrollWidth > e.clientWidth + 0.5).map((e) => e.textContent);
+  const tj = [...kl.querySelectorAll('.kart-g-tjeneste')], keys = tj.map((e) => e.dataset.key);
+  const knapper = [...kl.querySelectorAll('.kart-g-gruppe, .kart-g-tjeneste, .kart-g-flere')];
+  return { omrade: kl.querySelectorAll('.kart-g-omrade').length, grupper: kl.querySelectorAll('.kart-g-gruppe').length, tjenester: tj.length, unike: new Set(keys).size,
+    flere: [...kl.querySelectorAll('.kart-g-flere')].map((e) => e.textContent), pilerOmr: F ? F.ar.length : -1, pilerTj: F ? F.ed.length : -1,
+    medlemskap: F ? F.ss.reduce((n, x) => n + x.gj.length, 0) : -1, svgPiler: kl.querySelectorAll('.kart-g-svg path.kart-g-pil').length,
+    tellerOk: F ? F.gs.every((g) => { const vist = F.ss.filter((x) => x.gj.indexOf(g.j) >= 0).length, m = F.more.find((x) => x.j === g.j); return vist + (m ? m.n : 0) === g.n; }) : false,
+    over, kuttet, rull: inn.scrollWidth - inn.clientWidth, utenNavn: knapper.filter((e) => !(e.getAttribute('aria-label') || '').trim()).length,
+    rammer: kl.querySelectorAll('.kart-s[data-key^="K"]').length, sum: (kl.querySelector('.kart-kl-sum') || {}).textContent || '',
+    farge: (() => { const p = kl.querySelector('.kart-g-svg path.kart-g-pil'); return p ? getComputedStyle(p).stroke : ''; })() };
 });
 
 (async () => {
@@ -225,8 +243,8 @@ const overlapp = (side) => side.evaluate(() => {
   sjekk('ytelse: folde ut en boble < 100 ms', tBoble < 100, tBoble.toFixed(1) + ' ms');
   await side.click('#vb-liste');
   await side.waitForFunction(() => location.hash === '#/eier/skatteetaten');
-  await side.waitForSelector('#innhold .h1');
-  sjekk('Liste: samme valg (tjenesteeier Skatteetaten)', (await side.textContent('#innhold .h1')).trim() === 'Skatteetaten' && !(await side.isVisible('.kart-flate')));
+  await side.waitForSelector('#innhold .h1:not(.kart-h1)');   // ikke kartets egen overskrift, som står til listen er tegnet
+  sjekk('Liste: samme valg (tjenesteeier Skatteetaten)', (await side.textContent('#innhold .h1')).trim() === 'Skatteetaten' && !(await side.isVisible('.kart-flate')), (await side.textContent('#innhold .h1')).trim());
   sjekk('Liste: lenken «Vis i datakart» finnes', (await side.getAttribute('#innhold .kart-lenke', 'href') || '').startsWith('#/datakart?valgt=eier:skatteetaten'));
   await bilde(side, '07-liste-skatteetaten');
   await side.click('#vb-kart');
@@ -251,6 +269,76 @@ const overlapp = (side) => side.evaluate(() => {
   await rolig(side);
   sjekk('«Vis i datakart» fra fullmaktsområdet: klyngen vises', await side.isVisible('.kart-kl'));
   await bilde(side, '08-klynge-personale');
+  // Velg klynge: forenklet graf (området, pakkene, tjenestene) i stedet for de overlappende rammene
+  let g = await grafen(side);
+  sjekk('klyngen er en graf: området, pakkene og tjenestene, ingen rammer med prikker', g && g.omrade === 1 && g.grupper >= 9 && g.tjenester > 0 && g.rammer === 0, JSON.stringify(g && { o: g.omrade, gr: g.grupper, tj: g.tjenester, r: g.rammer }));
+  sjekk('graf (Personale): høyst rundt 30 tjenester, hver én gang, og «+ N flere» for resten', g.tjenester <= 32 && g.unike === g.tjenester && g.flere.length > 0 && g.flere.every((t) => /^\+ \d+ flere$/.test(t)) && g.tellerOk, g.tjenester + ' / ' + g.flere.join(', '));
+  sjekk('graf (Personale): én pil fra området til hver gruppe og én fra hver gruppe til hver tjeneste den har', g.pilerOmr === g.grupper && g.pilerTj === g.medlemskap && g.svgPiler === g.pilerOmr + g.pilerTj, g.pilerOmr + ' + ' + g.pilerTj);
+  sjekk('graf (Personale): ingen bokser over hverandre, ingen kuttet tekst, ingen vannrett rulling, alle knapper har aria-label', g.over === 0 && !g.kuttet.length && g.rull <= 0 && g.utenNavn === 0, JSON.stringify({ over: g.over, kuttet: g.kuttet.slice(0, 3), rull: g.rull }));
+  // administrere-tilganger: 5 pakker og 8 tjenester, alt vises
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=omrade:administrere-tilganger'; });
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'administrere-tilganger' && document.querySelector('.kart-g-omrade'));
+  await rolig(side);
+  g = await grafen(side);
+  sjekk('graf (Administrere tilganger): 5 pakker og 8 tjenester, alle med, ingen «flere»', g.grupper === 5 && g.tjenester === 8 && g.unike === 8 && !g.flere.length && g.tellerOk && /8 tjenester i 5 pakker/.test(g.sum), JSON.stringify({ gr: g.grupper, tj: g.tjenester, sum: g.sum }));
+  sjekk('graf (Administrere tilganger): tjenester i flere pakker står én gang, med en pil fra hver pakke', g.pilerTj === g.medlemskap && g.medlemskap > g.tjenester && g.pilerOmr === 5, g.pilerTj + ' piler til ' + g.tjenester + ' tjenester');
+  sjekk('graf (Administrere tilganger): lange navn brytes over linjer, ikke kuttet; ingen overlapp', g.over === 0 && !g.kuttet.length && await side.evaluate(() => [...document.querySelectorAll('.kart-g-gruppe')].some((e) => e.querySelectorAll('.kart-g-linje').length >= 2)
+    && ![...document.querySelectorAll('.kart-g-linje')].some((e) => /…$/.test(e.textContent))), JSON.stringify(g.kuttet));
+  await bilde(side, '08b-graf-administrere-tilganger');
+  // pekeren over en pakke fremhever pilene og tjenestene dens
+  await side.hover('.kart-g-gruppe[data-key="G:1"]');
+  await rolig(side);
+  const hv = await side.evaluate(() => ({ on: document.querySelectorAll('.kart-g-tjeneste.on').length, dim: document.querySelectorAll('.kart-g-tjeneste.dim').length, pil: document.querySelectorAll('.kart-g-pil.on').length,
+    n: window.__datakart.K.gmemo.v.ss.filter((x) => x.gj.indexOf(1) >= 0).length }));
+  sjekk('graf: pekeren over en pakke fremhever tjenestene og pilene dens og toner ned resten', hv.on === hv.n && hv.on > 0 && hv.dim === 8 - hv.n && hv.pil === hv.n + 1, JSON.stringify(hv));
+  // tastatur: Tab til en tjeneste og Enter velger den
+  await side.focus('.kart-g-tjeneste');
+  await side.keyboard.press('Enter');
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'tjeneste');
+  sjekk('graf: Enter på en tjeneste velger tjenesten', true);
+  await side.goBack();
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'omrade' && document.querySelector('.kart-g-gruppe'));
+  await rolig(side);
+  await side.click('.kart-g-gruppe[data-key="G:0"]');
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'pakke');
+  sjekk('graf: klikk på en pakke velger pakken', /valgt=pakke:/.test(await side.evaluate(() => location.hash)));
+  await side.goBack();
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'omrade' && document.querySelector('.kart-g-gruppe'));
+  await rolig(side);
+  // underinndeling etter leverandør og ressurstype, og «Vis på kartet»
+  await side.click('.kart-kl-knapp:has-text("Leverandør")');
+  await rolig(side);
+  g = await grafen(side);
+  sjekk('graf etter leverandør: knappen trykket, gruppene er leverandører', await side.getAttribute('.kart-kl-knapp:has-text("Leverandør")', 'aria-pressed') === 'true'
+    && g.grupper >= 1 && g.tjenester === 8 && (await side.$$eval('.kart-g-gruppe', (l) => l.every((e) => /^Leverandør: /.test(e.getAttribute('aria-label'))))), String(g.grupper));
+  await side.click('.kart-kl-knapp:has-text("Ressurstype")');
+  await rolig(side);
+  await side.click('.kart-g-gruppe[data-key="G:0"]');
+  await rolig(side);
+  sjekk('graf etter ressurstype: klikk på en gruppe markerer tjenestene dens (aria-pressed)', await side.evaluate(() => { const b = document.querySelector('.kart-g-gruppe[data-key="G:0"]');
+    return b.getAttribute('aria-pressed') === 'true' && window.__datakart.valgt().type === 'omrade' && document.querySelectorAll('.kart-g-tjeneste.on').length > 0; }));
+  await side.click('.kart-kl button:has-text("Vis på kartet (faste plasser)")');
+  await rolig(side);
+  sjekk('«Vis på kartet (faste plasser)» lukker grafen og tegner tjenestene på kartet', !(await side.$('.kart-g-omrade')) && (await tilstand(side)).svc + (await side.$$eval('.kart-svg path', (l) => l.length)) > 0);
+  // et stort område: Skatt, avgift, regnskap og toll
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=omrade:skatt-avgift-regnskap-og-toll'; });
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'skatt-avgift-regnskap-og-toll' && document.querySelector('.kart-g-omrade'));
+  await rolig(side);
+  g = await grafen(side);
+  sjekk('graf (stort område): høyst 30 tjenester, «+ N flere» under pakkene, tallene går opp', g.grupper >= 13 && g.tjenester <= 30 && g.unike === g.tjenester && g.flere.length >= 5 && g.tellerOk && /Grafen viser \d+ av/.test(g.sum), g.tjenester + ' tjenester, ' + g.flere.length + ' «flere»');
+  sjekk('graf (stort område): ingen overlapp, ingen kuttet tekst, ingen vannrett rulling', g.over === 0 && !g.kuttet.length && g.rull <= 0, JSON.stringify({ over: g.over, kuttet: g.kuttet.slice(0, 3), rull: g.rull }));
+  await bilde(side, '08c-graf-stort-omrade');
+  await side.click('.kart-g-flere');
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'pakke');
+  sjekk('graf: «+ N flere» under en pakke velger pakken (hele lista i skuffen)', true);
+  await side.goBack();
+  await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'omrade' && document.querySelector('.kart-g-omrade'));
+  // mørkt tema: pilene følger fargetemaet
+  const lys = (await grafen(side)).farge;
+  await side.evaluate(() => { document.documentElement.dataset.tema = 'kontrollrom'; });
+  const mork = (await grafen(side)).farge;
+  await side.evaluate(() => { document.documentElement.dataset.tema = 'petrol'; });
+  sjekk('graf: pilene følger fargetemaet (Kontrollrom gir en annen farge)', !!lys && !!mork && lys !== mork, lys + ' / ' + mork);
 
   // ---------- 7) fargetema ----------
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:regnskapsforer-lonn'; });
@@ -351,6 +439,45 @@ const overlapp = (side) => side.evaluate(() => {
   const til = await tilstand(side2);
   sjekk('delbar lenke: gjenoppretter samme visning', til.sel === fra.sel && til.svc === fra.svc && til.hash === fra.hash && (await side2.evaluate(() => window.__datakart.K.state.V.r === true && window.__datakart.K.state.xp.length === 1)), `${til.hash} ${til.svc}/${fra.svc}`);
   await side2.close();
+
+  // ---------- å bla i skuffen: et klikk bytter visning, «+» legger til, Tilbake og nettleserens tilbake går til forrige ----------
+  {
+    const s3 = await kontekst.newPage();
+    s3.on('pageerror', (e) => konsoll.push('pageerror (bla): ' + e.message));
+    await s3.goto(BASIS + '/#/datakart?valgt=eier:skatteetaten');
+    await s3.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'skatteetaten');
+    await rolig(s3);
+    const st = () => s3.evaluate(() => { const S = window.__datakart.K.state; return { sel: S.sel, fo: S.fo.slice(), xp: S.xp.slice(), hash: location.hash, n: S.hist.length }; });
+    const temaRad = (i) => s3.evaluate((i) => { const g = [...document.querySelectorAll('.kart-skuff h3')].find((h) => /^Temaer \(bobler\)/.test(h.textContent)); const r = g.parentElement.querySelectorAll('.kart-rad'); r[i].click(); return r[i].querySelector('.kart-rad-navn').textContent; }, i);
+    const venteHash = (h) => s3.waitForFunction((h) => location.hash !== h, h, { timeout: 3000 }).catch(() => null);
+    const t0 = await st();
+    const navnA = await temaRad(0); await rolig(s3); const tA = await st();
+    const navnB = await temaRad(1); await rolig(s3); const tB = await st();
+    sjekk('bla: temarad i skuffen viser ett tema', tA.fo.length === 1 && t0.fo.length === 0, navnA + ' ' + tA.hash);
+    sjekk('bla: neste temarad bytter (legger ikke til)', tB.fo.length === 1 && tB.fo[0] !== tA.fo[0], navnB + ' ' + tB.hash);
+    const pl = await s3.evaluate(() => { const b = [...document.querySelectorAll('.kart-rad-pluss')].find((x) => /i tillegg/.test(x.getAttribute('aria-label'))); const a = b.getAttribute('aria-label'); b.click(); return a; });
+    await rolig(s3); const tC = await st();
+    sjekk('bla: «+» ved temaraden folder ut i tillegg', tC.fo.length === 2 && tC.fo.includes(tB.fo[0]), pl);
+    const ik = await s3.evaluate(() => { const r = [...document.querySelectorAll('.kart-rad-pluss')], f = [...document.querySelectorAll('.kart-n[data-key^="NF:"]')];
+      return { rader: r.length, ikonRader: r.every((x) => !x.textContent.trim() && x.querySelector('.kart-ik-mer, .kart-ik-mindre') && x.title && x.getAttribute('aria-label')),
+        piller: f.length, ikonPiller: f.every((x) => x.querySelector('svg') && !/Fold sammen/.test(x.textContent) && /^Fold sammen/.test(x.getAttribute('aria-label')) && /^Fold sammen/.test(x.title)),
+        tekst: /Fold sammen|hent .* til/.test(document.querySelector('.kart-flate').innerText + document.querySelector('.kart-skuff').innerText),
+        lupe: !!document.querySelector('.kart-verktoy button[aria-label="Zoom til valgt"][title] svg') }; });
+    sjekk('ikonknapper: pluss/minus i skuffen og kartet, lupe for Zoom til valgt, ingen «Fold sammen»-tekst synlig', ik.rader > 2 && ik.ikonRader && ik.piller === 2 && ik.ikonPiller && !ik.tekst && ik.lupe, JSON.stringify(ik));
+    await s3.goBack(); await venteHash(tC.hash); await rolig(s3); const tD = await st();
+    sjekk('bla: nettleserens tilbake går til forrige visning', tD.hash === tB.hash && String(tD.fo) === String(tB.fo), tD.hash);
+    await s3.click('.kart-verktoy button:has-text("Tilbake")'); await venteHash(tD.hash); await rolig(s3); const tE = await st();
+    sjekk('bla: Tilbake-knappen går til visningen før', tE.hash === tA.hash && String(tE.fo) === String(tA.fo), tE.hash);
+    // en annen rad (en pakke) er en ny side: det som var foldet ut, henger ikke igjen, men kommer tilbake med Tilbake
+    await s3.evaluate(() => { const g = [...document.querySelectorAll('.kart-skuff h3')].find((h) => /^Tilgangspakker som gir/.test(h.textContent)); g.parentElement.querySelector('.kart-rad').click(); });
+    await rolig(s3); const tF = await st();
+    sjekk('bla: rad i skuffen bytter valg uten det som var foldet ut', tF.sel[0] === 'p' && !tF.fo.length && !tF.xp.length && !/[&?]f=/.test(tF.hash), tF.hash);
+    await s3.goBack(); await venteHash(tF.hash); await rolig(s3); const tG = await st();
+    sjekk('bla: tilbake gir Skatteetaten med temaet foldet ut igjen', tG.sel === tA.sel && String(tG.fo) === String(tA.fo) && tG.hash === tA.hash, tG.hash);
+    await s3.goForward(); await venteHash(tG.hash); await rolig(s3); const tH = await st();
+    sjekk('bla: fram i nettleseren går til pakken igjen', tH.sel === tF.sel && tH.hash === tF.hash, tH.hash);
+    await s3.close();
+  }
 
   // ---------- zoom og navn uten overlapp ----------
   for (const z of [1, 2]) {
@@ -568,7 +695,39 @@ const overlapp = (side) => side.evaluate(() => {
     return { mw: window.__datakart.K.MW, rot: r.clientWidth, flate: Math.round(f.getBoundingClientRect().right), vindu: innerWidth, under: !!sk && sk.parentElement === r && sk.getBoundingClientRect().top >= f.getBoundingClientRect().bottom, sw: document.documentElement.scrollWidth }; });
   sjekk('smal skjerm (390 px): hele kartflaten synlig og skuffen under kartet', sm.mw <= sm.rot && sm.flate <= sm.vindu && sm.under && sm.sw <= sm.vindu, JSON.stringify(sm));
   await bilde(smal, '13-smal');
+  await smal.evaluate(() => { location.hash = '#/datakart?valgt=omrade:personale'; });
+  await smal.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'omrade' && document.querySelector('.kart-g-omrade'));
+  await rolig(smal);
+  const gs = await grafen(smal);
+  sjekk('smal skjerm (390 px): grafen får plass i bredden, uten overlapp eller kuttet tekst', gs && gs.tjenester > 0 && gs.over === 0 && !gs.kuttet.length && gs.rull <= 0
+    && await smal.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.kart-kl .kart-panel-innhold').clientHeight > 300), JSON.stringify(gs && { over: gs.over, kuttet: gs.kuttet.slice(0, 2), rull: gs.rull }));
+  await bilde(smal, '13b-smal-graf');
   await smal.close();
+
+  // maksimer: kartet fyller nettleservinduet, Esc går tilbake, fokus står på knappen
+  const mxs = await kontekst.newPage();
+  mxs.on('pageerror', (e) => konsoll.push('pageerror (maks): ' + e.message));
+  mxs.on('console', (m) => { if (m.type() === 'error') konsoll.push('maks: ' + m.text()); });
+  await mxs.setViewportSize({ width: 1280, height: 800 });
+  await mxs.goto(BASIS + '/#/datakart?valgt=pakke:regnskapsforer-lonn');
+  await mxs.waitForFunction(() => window.__datakart && window.__datakart.valgt());
+  await rolig(mxs);
+  const mwFor = await mxs.evaluate(() => window.__datakart.K.MW);
+  await mxs.click('.kart-maks-knapp');
+  await rolig(mxs);
+  const mp = await mxs.evaluate(() => { const r = document.querySelector('#kart-rot'), b = r.getBoundingClientRect(), k = r.querySelector('.kart-maks-knapp');
+    return { x: b.left, y: b.top, w: Math.round(b.width), h: Math.round(b.height), vw: innerWidth, vh: innerHeight, mw: window.__datakart.K.MW, trykket: k && k.getAttribute('aria-pressed'), aria: k && k.getAttribute('aria-label'), fokus: document.activeElement === k, rull: getComputedStyle(document.documentElement).overflow };
+  });
+  sjekk('maksimer: kartet fyller vinduet, knappen er trykket og har fokus, siden bak ruller ikke',
+    mp.x === 0 && mp.y === 0 && mp.w === mp.vw && mp.h === mp.vh && mp.mw > mwFor && mp.trykket === 'true' && mp.aria === 'Gå ut av maksimert visning' && mp.fokus && mp.rull === 'hidden', JSON.stringify(mp));
+  await bilde(mxs, '22-maksimert');
+  await mxs.keyboard.press('Escape');
+  await rolig(mxs);
+  const mt = await mxs.evaluate(() => { const r = document.querySelector('#kart-rot'), k = r.querySelector('.kart-maks-knapp');
+    return { maks: r.classList.contains('kart-maks'), pos: getComputedStyle(r).position, mw: window.__datakart.K.MW, trykket: k && k.getAttribute('aria-pressed'), aria: k && k.getAttribute('aria-label'), html: document.documentElement.classList.contains('kart-maks-aktiv') };
+  });
+  sjekk('maksimer: Esc går tilbake til vanlig visning med samme bredde som før', !mt.maks && mt.pos !== 'fixed' && mt.mw === mwFor && mt.trykket === 'false' && mt.aria === 'Maksimer kartet' && !mt.html, JSON.stringify(mt));
+  await mxs.close();
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));
 
   await nettleser.close();

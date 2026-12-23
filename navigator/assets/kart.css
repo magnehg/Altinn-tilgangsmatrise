@@ -127,6 +127,8 @@
 .kart-n { color: var(--ink); }
 .kart-n:hover > span { outline: 2px solid var(--ink); outline-offset: 3px; }
 .kart-pluss:hover { background: var(--accentSoft) !important; }
+.kart-pluss svg, .kart-n svg { flex: none; }
+.kart-pluss > span { line-height: 1; }
 .kart-ext { color: var(--accentInk); }
 .kart-ext:hover { background: var(--accentSoft) !important; }
 .kart-ext svg, .kart-ext-knapp svg, .kart-tip-ext svg, .kart-ft-ext svg, .kart-pil { stroke: currentColor; }
@@ -186,6 +188,39 @@
 .kart-kl-knapp[aria-pressed="true"] { background: var(--accentInk); color: var(--surface); }
 .kart-kl-sum { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
 .kart-kl .kart-panel-innhold { padding: 10px 12px 12px; }
+/* Velg klynge: forenklet graf (samme stil som «Slik gis tilgang» på forsiden). Området øverst, gruppene i rader, tjenestene nederst. */
+.kart-g-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.kart-g-pil { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-opacity: 0.75; transition: stroke-opacity 0.12s; }
+.kart-g-pil-e { stroke: var(--ok); }
+.kart-g-pil-y, .kart-g-pil-x { stroke: var(--text2); }
+.kart-g-pil.on { stroke-width: 2.4; stroke-opacity: 1; }
+.kart-g-pil.dim { stroke-opacity: 0.16; }
+.kart-g-hode-p { fill: var(--accent); }
+.kart-g-hode-e { fill: var(--ok); }
+.kart-g-hode-n { fill: var(--text2); }
+.kart-g-boks {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  margin: 0; padding: 6px 10px; border: 1.2px solid var(--l5); border-radius: 9px; background: var(--surface);
+  font: inherit; font-size: 13px; line-height: 17px; color: var(--ink); text-align: left; text-decoration: none; transition: opacity 0.12s;
+}
+.kart-g-linje { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kart-g-navn { display: block; min-width: 0; }
+.kart-g-tall { display: block; font-size: 12.5px; color: var(--text2); }
+.kart-g-omrade { padding: 8px 14px; border: 1.5px dashed var(--text2); text-align: center; }
+.kart-g-omrade .kart-g-navn { font-size: 16px; line-height: 20px; font-weight: 700; }
+.kart-g-omrade .kart-g-tall { font-size: 13px; color: var(--accent); font-weight: 700; }
+.kart-g-gruppe { cursor: pointer; font-size: 13.5px; font-weight: 700; }
+.kart-g-gruppe .kart-g-tall { font-weight: 400; }
+.kart-g-p { background: var(--accentSoft); border: 1.6px solid var(--accent); }
+.kart-g-e { background: var(--okSoft); border: 1.6px solid var(--ok); }
+.kart-g-x { border-style: dashed; border-color: var(--i2); }
+.kart-g-y[aria-pressed="true"], .kart-g-x[aria-pressed="true"] { border: 2px solid var(--ink); }
+.kart-g-tjeneste { cursor: pointer; }
+.kart-g-gruppe:hover, .kart-g-tjeneste:hover, .kart-g-boks.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.kart-g-boks.dim { opacity: 0.45; }
+.kart-g-flere { cursor: pointer; justify-content: center; align-items: center; border: 1.5px dashed var(--accent); color: var(--accentInk); font-weight: 700; }
+.kart-g-flere:hover { background: var(--accentSoft); }
+.kart-g-boks:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; opacity: 1; }
 
 .kart-skuff { right: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 17; }
 .kart-skuff-hode { padding: 12px 8px 8px 18px; }
@@ -234,9 +269,12 @@
 .kart-ik-pil { width: 14px; height: 14px; color: var(--accentInk); --ik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7 H12 M8 3 L12 7 L8 11'/%3E%3C/svg%3E"); }
 .kart-ik-globus { width: 15px; height: 15px; --ik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cellipse cx='8' cy='8' rx='2.6' ry='6'/%3E%3Cpath d='M2 8 H14'/%3E%3C/svg%3E"); }
 .kart-ik-ut { width: 10px; height: 10px; --ik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M2 8 L8 2 M4 2 H8 V6'/%3E%3C/svg%3E"); }
+.kart-ik-mer { width: 16px; height: 16px; --ik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 8 H13 M8 3 V13'/%3E%3C/svg%3E"); }
+.kart-ik-mindre { width: 16px; height: 16px; --ik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 8 H13'/%3E%3C/svg%3E"); }
 @media (forced-colors: active) { .kart-ik { background-color: CanvasText; } }
 .kart-rad-pluss {
   flex: none; width: 32px; height: 32px; margin: 0 2px; padding: 0; border: 1.5px solid var(--accent); border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
   background: var(--surface); font: inherit; font-size: 17px; font-weight: 700; line-height: 1; color: var(--accentInk); cursor: pointer;
 }
 .kart-rad-pluss:hover { background: var(--accentSoft); }
@@ -250,7 +288,9 @@
 .kart-forklaring li { display: flex; align-items: center; gap: 10px; }
 .kart-ft-tegn { display: inline-flex; flex: none; width: 36px; justify-content: center; align-items: center; color: var(--accentInk); }
 .kart-ft-boble { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 2px solid var(--ok); border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--ink); }
-.kart-ft-pluss { padding: 0 5px; border: 1.5px solid var(--accent); border-radius: 8px; font-size: 11px; font-weight: 700; line-height: 16px; color: var(--accentInk); }
+.kart-ft-pluss { display: inline-flex; align-items: center; gap: 1px; padding: 1px 4px; border: 1.5px solid var(--accent); border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 14px; color: var(--accentInk); }
+.kart-ft-pluss svg { width: 13px; height: 13px; }
+.kart-ft-lupe { display: inline-flex; color: var(--ink); }
 .kart-ft-ramme { display: block; width: 26px; height: 14px; border: 1.5px solid var(--ab2); border-radius: 6px; background: var(--accentSoft); }
 .kart-ft-lev { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--okSoft); border: 2px solid var(--ok); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--okB); }
 .kart-ft-rolle { display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; background: var(--text2); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%); }
@@ -284,3 +324,11 @@
 }
 /* smal skjerm: kartet følger bredden, og skuffen står under kartflaten (kart.js legger den der) */
 .kart > .kart-skuff { position: static; width: auto; max-width: none; max-height: 75vh; margin-top: 12px; }
+
+/* maksimert kart: kartflaten og skuffen fyller hele nettleservinduet; Esc eller knappen går tilbake */
+.kart.kart-maks { position: fixed; inset: 0; z-index: 1000; margin: 0; padding: 12px 16px 16px; box-sizing: border-box; background: var(--bg); overflow: auto; }
+html.kart-maks-aktiv, html.kart-maks-aktiv body { overflow: hidden; }
+.kart-maks-knapp { min-width: 40px; justify-content: center; }
+.kart-maks-knapp[aria-pressed="true"] { background: var(--accentSoft); }
+/* en transform eller animasjon på en forelder gjør position: fixed relativ til forelderen; slå den av mens kartet er maksimert */
+html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !important; animation: none !important; filter: none !important; }

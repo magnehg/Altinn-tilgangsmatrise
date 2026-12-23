@@ -1140,9 +1140,10 @@ code{font-family:'Source Code Pro',Consolas,monospace;font-size:8.5pt;color:#4a6
 async function eksporter(format, ws, rid, deling) {
   const aid = ws.arbeidsomrade.id;
   try {
-    if (format === 'csv' || format === 'json') {
-      const svar = await rapi('GET', `arbeidsomrade/${aid}/roller/${rid}/samlet`, undefined, { ekstra: { format: format === 'json' ? 'integrasjon' : 'csv' }, deling, raa: true });
-      const navn = (/filename="([^"]+)"/.exec(svar.headers.get('Content-Disposition') || '') || [])[1] || `samlet-tilgang.${format}`;
+    const apiFormat = { csv: 'csv', json: 'integrasjon', archimate: 'archimate' }[format];
+    if (apiFormat) {
+      const svar = await rapi('GET', `arbeidsomrade/${aid}/roller/${rid}/samlet`, undefined, { ekstra: { format: apiFormat }, deling, raa: true });
+      const navn = (/filename="([^"]+)"/.exec(svar.headers.get('Content-Disposition') || '') || [])[1] || `samlet-tilgang.${format === 'archimate' ? 'xml' : format}`;
       lastNedBlob(await svar.blob(), navn);
       return;
     }
@@ -1159,8 +1160,8 @@ async function eksporter(format, ws, rid, deling) {
 }
 function eksportKnapper(ws, rid, deling) {
   return h('div', { class: 'r-eksport', role: 'group', 'aria-labelledby': 'r-eksport-t' }, h('span', { class: 'r-overlinje', id: 'r-eksport-t' }, T.eksporter),
-    ...[['pdf', T.pdf], ['word', T.word], ['csv', T.csv], ['json', T.json]].map(([f, t]) => knapp(t, { ikon: 'ned', klasse: 'sekundar liten', id: 'r-eksport-' + f,
-      aria: `${T.eksporter} ${t}`, onclick: () => eksporter(f, ws, rid, deling) })));
+    ...[['pdf', T.pdf], ['word', T.word], ['csv', T.csv], ['json', T.json], ['archimate', T.archimate]].map(([f, t]) => knapp(t, { ikon: 'ned', klasse: 'sekundar liten', id: 'r-eksport-' + f,
+      aria: `${T.eksporter} ${t}`, title: T.formatTittel[f], onclick: () => eksporter(f, ws, rid, deling) })));
 }
 async function visSamlet(ws, rid, deling) {
   const aid = ws.arbeidsomrade.id;

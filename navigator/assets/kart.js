@@ -17,7 +17,7 @@ export class Kart {
     this.D = D;
     this.prep();
     this.MW = 1380;
-    this.state = { sel: '', hist: [], q: '', a2: D.HB != null, V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, hv: '', hx: -1, hy: -1, dr: true, lp: true, ao: [this.PERS], sh: false, cp: 0, xp: [], fo: [], ui: 'p' };
+    this.state = { sel: '', hist: [], q: '', a2: D.HB != null, V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, hv: '', hx: -1, hy: -1, dr: true, lp: true, ao: [this.PERS], sh: false, cp: 0, xp: [], fo: [], ui: 'p', kg: '' };
     this.etterSett = null;
     this.settFiltre(valg || {}, true);
   }
@@ -136,6 +136,14 @@ export class Kart {
   defV(){ return { s: true, t: true, p: true, e: true, r: false, o: false, h: false, i: false }; }
   cut(t, n){ return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '…'; }
   tj(n){ return n + (n === 1 ? ' tjeneste' : ' tjenester'); }
+  /** Tekstbredde i px for grafen i «Velg klynge»: målt med sidens skrift når den finnes, ellers anslått med tw(). */
+  mtx(s, fs, b){
+    if (!this.mc && typeof document !== 'undefined') { try { this.mc = document.createElement('canvas').getContext('2d'); } catch (e) { this.mc = null; } }
+    if (!this.mc) return this.tw(s, fs) * (b ? 1.07 : 1);
+    const ff = this.mff || (this.mff = (typeof getComputedStyle === 'function' && document.body ? getComputedStyle(document.body).fontFamily : '') || 'sans-serif'), font = (b ? '700 ' : '400 ') + fs + 'px ' + ff;
+    if (this.mc.font !== font) this.mc.font = font;
+    return this.mc.measureText(s).width;
+  }
   fmt(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
   vis(si){ return si < this.nA3 || this.state.a2; }
   rVis(i){ return this.state.a2 || !(this.D.r[i][3] & 1); }
@@ -233,10 +241,14 @@ export class Kart {
   // ny tilstand fra adressen (lenke fra listen, delt lenke, tilbake i nettleseren); valget legges i «Tilbake»
   settHash(h){
     const S = this.state, o = this.readHash(h), D = this.D;
-    const ny = { sel: '', xp: [], fo: [], V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, dr: true, ui: 'p', hv: '', hx: -1, hy: -1, sh: false };
+    const ny = { sel: '', xp: [], fo: [], V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, dr: true, ui: 'p', kg: '', hv: '', hx: -1, hy: -1, sh: false };
     Object.assign(ny, o); delete ny.ugyldig;
     if (!ny.sel) ny.lp = S.lp || !!S.sel;
-    if (S.sel && ny.sel !== S.sel) ny.hist = this.step();
+    // nettleserens tilbake (eller Tilbake-knappen, som bruker den) til forrige visning: steget tas av, ikke legges til
+    const hn = String(h || '').replace(/^[#?]/, ''), sist = S.hist[S.hist.length - 1];
+    if (sist && sist.h === hn) { ny.hist = S.hist.slice(0, -1); ny.lp = !ny.sel && !sist.sel; }
+    else if (S.sel && (ny.sel !== S.sel || String(ny.xp) !== String(S.xp) || String(ny.fo) !== String(S.fo))) ny.hist = this.step();
+    this.nyttSteg = false;
     if (o.ugyldig) this.husk(o.ugyldig, String(h || '').replace(/^[#?]/, '')); else this.glem();
     this.setState(ny);
   }
@@ -253,10 +265,12 @@ export class Kart {
     D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i, a2) > 0) r.t.push(i); });
     return r;
   }
+  // nytt valg = ny visning (som en ny side): det som var utvidet eller foldet ut for det forrige valget, følger ikke med,
+  // men kommer tilbake med Tilbake. nyttSteg ber Datakart legge visningen i nettleserens historikk.
   go(patch){
     const S = this.state; this.glem();
-    const h = S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo }]).slice(-30);
-    const nx = Object.assign({ hist: h, q: '', hv: '', hx: -1, hy: -1, dr: true, sh: false, xp: [], fo: [] }, patch);
+    const h = this.step(); this.nyttSteg = true;
+    const nx = Object.assign({ hist: h, q: '', hv: '', hx: -1, hy: -1, dr: true, sh: false, xp: [], fo: [], kg: '' }, patch);
     if (nx.sel) nx.lp = false;
     // velger man en pakke, leverandør eller rolle mens typen er av i Vis, slås typen på (ellers ville det valgte vært usynlig)
     const t = (nx.sel || '')[0]; if (t && 'per'.indexOf(t) >= 0 && !S.V[t]) { nx.V = Object.assign({}, S.V); nx.V[t] = true; }
@@ -264,16 +278,21 @@ export class Kart {
   }
   pick(sel){ if (sel === this.state.sel) { this.setState({ q: '', dr: true }); return; } if (!this.valid(sel, this.state.a2)) return; this.go({ sel: sel }); }
   back(){
-    const S = this.state; if (!S.hist.length) return; this.glem();
+    const S = this.state; if (!S.hist.length) return;
+    if (this.nettleserTilbake && this.nettleserTilbake()) return;   // forrige visning står i nettleserens historikk: gå dit
+    this.glem();
     const h = S.hist.slice(); const last = h.pop();
     const ok = this.valid(last.sel, S.a2), t = ok ? (last.sel || '')[0] : '', V = t && 'per'.indexOf(t) >= 0 && !S.V[t] ? Object.assign({}, S.V, { [t]: true }) : S.V;
     this.setState({ V: V, hist: h, sel: ok ? last.sel : '', xp: ok ? (last.xp || []).filter(k => this.valid(k, S.a2)) : [], fo: ok ? (last.fo || []) : [], q: '', hv: '', hx: -1, hy: -1, dr: true, lp: !last.sel });
   }
-  // «+» henter naboene til en node, «Fold sammen» fjerner dem; bobler foldes ut/sammen per tema
-  // hver utvidelse og utfolding er et eget steg i Tilbake
-  step(){ const S = this.state; return S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo }]).slice(-30); }
-  expand(k){ const a = this.state.xp.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else if (this.valid(k, this.state.a2)) a.push(k); else return; this.setState({ xp: a, hv: '', hist: this.step() }); }
-  fold(t){ const a = this.state.fo.slice(), j = a.indexOf(t); if (j >= 0) a.splice(j, 1); else a.push(t); this.setState({ fo: a, hv: '', hist: this.step() }); }
+  // pluss henter naboene til en node, minus fjerner dem; bobler foldes ut/sammen per tema
+  // hver utvidelse og utfolding er et eget steg i Tilbake (og i nettleserens historikk); h = adressen til visningen
+  step(){ const S = this.state; return S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo, h: this.hashStr(S) }]).slice(-30); }
+  expand(k){ const a = this.state.xp.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else if (this.valid(k, this.state.a2)) a.push(k); else return; this.nyttSteg = true; this.setState({ xp: a, hv: '', hist: this.step() }); }
+  fold(t){ const a = this.state.fo.slice(), j = a.indexOf(t); if (j >= 0) a.splice(j, 1); else a.push(t); this.nyttSteg = true; this.setState({ fo: a, hv: '', hist: this.step() }); }
+  // temaraden i skuffen blar: viser bare dette temaet foldet ut (de andre foldes sammen); er det alt det eneste, foldes det sammen.
+  // Å folde ut flere samtidig gjøres med «+» ved raden (fold).
+  visTema(t){ const fo = this.state.fo; this.nyttSteg = true; this.setState({ fo: fo.length === 1 && fo[0] === t ? [] : [t], hv: '', hist: this.step() }); }
   // perle: lenken kan gi flere handlinger; klikk velger den mest spesifikke (den færrest pakker og roller gir på tjenesten)
   one(si, c, a2){ let bj = this.cA[c][0], bn = 1e9; this.cA[c].forEach(j => { const p = this.aProv(si, [j], a2), n = p.p.length + p.r.length; if (n < bn) { bn = n; bj = j; } }); return bj; }
   view(S){
@@ -362,51 +381,90 @@ export class Kart {
     this.memo = { k: key, v: r };
     return r;
   }
-  // ---------- Velg klynge: myke rammer per pakke (Altinns underinndeling), leverandør eller ressurstype; tjenestene står én gang ----------
-  frames(ti, mode, a2, list, PW){
-    PW = PW || this.klW || 970; const D = this.D, key = ti + mode + a2 + list.length + ',' + PW + ',' + this.fv; if (this.fmemo && this.fmemo.k === key) return this.fmemo.v;
-    const v = si => si < this.nA3 || a2, C = 22, PD = 10, HD = 26, lw = t => this.tw(t, 13) * 1.1 + 2 * PD + 4, items = [], also = {};
+  // ---------- Velg klynge: forenklet graf. Fullmaktsområdet øverst, gruppene (pakker, leverandører eller ressurstyper) i en rad under
+  // (flere rader når de ikke får plass), og tjenestene under gruppen sin. En tjeneste i flere grupper står én gang, med en pil fra hver gruppe ----------
+  graf(ti, mode, a2, list, PW){
+    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + a2 + list.length + ',' + PW + ',' + this.fv + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
+    const v = si => si < this.nA3 || a2, MAXS = 30, GAP = 28, LH = 17, IN = 18;
+    // gruppene: navn, tjenestene og hva et klikk velger
+    const gs = [];
     if (mode === 'p') {
-      const ps = this.aPf[ti].map(pi => [pi, D.p[pi][4].filter(v)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]), idx = {}, of = {};
-      ps.forEach((x, j) => { idx[x[0]] = j; x[1].forEach(si => { (of[si] || (of[si] = [])).push(x[0]); }); });
-      // par av pakker med delte tjenester; hver pakke i høyst ett par (flest delte først)
-      const pc = {}, mate = {}; Object.keys(of).forEach(si => { const o = of[si]; if (o.length > 1) { const k = o[0] + ',' + o[1]; pc[k] = (pc[k] || 0) + 1; } });
-      Object.keys(pc).sort((a, b) => pc[b] - pc[a] || (a < b ? -1 : 1)).forEach(k => { const [a, b] = k.split(',').map(Number); if (mate[a] == null && mate[b] == null) { mate[a] = b; mate[b] = a; } });
-      // hver tjeneste står én gang: i overlappet når paret er tegnet, ellers i den minste av pakkene sine (så små pakker ikke blir tomme), merket «også i»
-      const home = {}; Object.keys(of).forEach(si => { const o = of[si], pr = o.length > 1 && mate[o[0]] === o[1], h = pr ? o[0] : o[o.length - 1]; home[si] = (pr ? 'S' : 'U') + h;
-        if (o.length > (pr ? 2 : 1)) also[si] = o.filter((pi, j) => pr ? j > 1 : pi !== h).map(pi => this.pn[pi]); });
-      const nm = pi => this.pn[pi] + ' · ' + ps[idx[pi]][1].length, un = pi => ps[idx[pi]][1].filter(si => home[si] === 'U' + pi), done = {};
-      ps.forEach(([pi, l]) => { if (done[pi]) return; done[pi] = 1; const pj = mate[pi];
-        if (pj != null) { done[pj] = 1; items.push({ A: nm(pi), B: nm(pj), a: un(pi), s: l.filter(si => home[si] === 'S' + pi), b: un(pj) }); } else items.push({ A: nm(pi), a: un(pi) }); });
-      const tx = this.aTx[ti].filter(v); if (tx.length) items.push({ A: 'Uten pakke · tema fra tekst · ' + tx.length, N: 'Vår inndeling, ikke Altinns: ordmatch mot området', a: tx, dash: true });
+      this.aPf[ti].map(pi => [pi, D.p[pi][4].filter(v)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length || a[0] - b[0])
+        .forEach(([pi, l]) => gs.push({ name: this.pn[pi], sv: l, kind: 'p', sel: 'p:' + pi }));
+      const tx = this.aTx[ti].filter(v); if (tx.length) gs.push({ name: 'Uten pakke (tema fra tekst)', sv: tx, kind: 'x', sel: '' });
     } else {
       const g = {}; list.forEach(si => { const k = mode === 'e' ? D.s.e[si] : D.s.ty[si]; (g[k] || (g[k] = [])).push(si); });
-      Object.keys(g).sort((a, b) => g[b].length - g[a].length || a - b).forEach(k => items.push({ A: (mode === 'e' ? (k >= 0 ? D.e[k][0] : 'Ukjent leverandør') : D.ty[k]) + ' · ' + g[k].length, a: g[k] }));
+      Object.keys(g).sort((a, b) => g[b].length - g[a].length || a - b).forEach(k => gs.push(mode === 'e'
+        ? { name: k >= 0 ? D.e[k][0] : 'Ukjent leverandør', sv: g[k], kind: 'e', sel: k >= 0 ? 'e:' + k : '' } : { name: D.ty[k] || 'Ukjent ressurstype', sv: g[k], kind: 'y', sel: '' }));
     }
-    const o = { fr: [], lb: [], dt: [], also: also, n: items.length }, GAP = 10, mw = Math.floor((PW - 2 * PD) / C);
-    let x = 0, y = 0, rh = 0;
-    const put = (w, h) => { if (x > 0 && x + w > PW) { x = 0; y += rh + GAP; rh = 0; } const p = [x, y]; x += w + GAP; rh = Math.max(rh, h); return p; };
-    const dots = (l, x0, y0, c) => l.forEach((si, j) => o.dt.push([si, x0 + (j % c) * C + C / 2, y0 + Math.floor(j / c) * C + C / 2]));
-    items.forEach(it => {
-      if (!it.b) { const n = it.a.length, hn = it.N ? 18 : 0, c = Math.min(mw, Math.max(Math.ceil(Math.sqrt(n * 2.5)), Math.ceil((Math.max(lw(it.A), it.N ? lw(it.N) * 0.92 : 0) - 2 * PD) / C), 1)), w = 2 * PD + c * C, h = HD + hn + Math.ceil(n / c) * C + PD, p = put(w, h);
-        o.fr.push({ x: p[0], y: p[1], w: w, h: h, dash: !!it.dash }); o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5, dash: !!it.dash }); if (it.N) o.lb.push({ t: it.N, x: p[0] + PD, y: p[1] + 23, dash: true, note: true });
-        dots(it.a, p[0] + PD, p[1] + HD + hn, c); return; }
-      const nA = it.a.length, nS = it.s.length, nB = it.b.length; let r = 1, cA, cS, cB, W;
-      for (; r <= 6; r++) { cS = Math.max(1, Math.ceil(nS / r)); cA = Math.max(Math.ceil(nA / r), Math.ceil((lw(it.A) - 2 * PD) / C) - cS, 0); cB = Math.max(Math.ceil(nB / r), Math.ceil((lw(it.B) - 2 * PD) / C) - cS, 0);
-        W = 2 * PD + (cA + cS + cB) * C; if (W <= PW && Math.max(cA, cS, cB) <= 2.5 * r + 2) break; }
-      if (r > 6) {   // lange navn: rammene over hverandre, de delte tjenestene i radene som overlapper
-        const c = Math.min(mw - 1, Math.max(Math.ceil(Math.sqrt((nA + nS + nB) * 2.5)), Math.ceil((Math.max(lw(it.A), lw(it.B) + 14) - 24) / C), 1)), rA = Math.ceil(nA / c), rS = Math.ceil(nS / c), rB = Math.ceil(nB / c);
-        const w = 36 + c * C, yS = HD + rA * C, h = yS + (rS + rB) * C + PD + 22, p = put(w, h);
-        o.fr.push({ x: p[0], y: p[1], w: w - 12, h: yS + rS * C + PD }); o.fr.push({ x: p[0] + 12, y: p[1] + yS - PD + 2, w: w - 12, h: h - yS + PD - 2 });
-        o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5 }); o.lb.push({ t: it.B, x: p[0] + 22, y: p[1] + h - 21 });
-        dots(it.a, p[0] + 18, p[1] + HD, c); dots(it.s, p[0] + 18, p[1] + yS, c); dots(it.b, p[0] + 18, p[1] + yS + rS * C, c); return; }
-      const hA = HD + r * C + PD, h = hA + 22, p = put(W, h);
-      // ramme A til venstre, ramme B til høyre og litt lavere; de delte tjenestene står i overlappet
-      o.fr.push({ x: p[0], y: p[1], w: 2 * PD + (cA + cS) * C, h: hA }); o.fr.push({ x: p[0] + cA * C, y: p[1] + HD - 4, w: W - cA * C, h: h - HD + 4 });
-      o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5 }); o.lb.push({ t: it.B, x: p[0] + cA * C + PD, y: p[1] + h - 21 });
-      dots(it.a, p[0] + PD, p[1] + HD, Math.max(cA, 1)); dots(it.s, p[0] + PD + cA * C, p[1] + HD, cS); dots(it.b, p[0] + PD + (cA + cS) * C, p[1] + HD, Math.max(cB, 1)); });
-    o.h = y + rh; o.lb.forEach(l => { l.w = lw(l.t) * (l.note ? 0.92 : 1) - 2 * PD; });
-    this.fmemo = { k: key, v: o }; return o;
+    const of = {}; gs.forEach((g, j) => { g.n = g.sv.length; g.sv.forEach(si => { (of[si] || (of[si] = [])).push(j); }); });
+    const all = Object.keys(of).map(Number);
+    // høyst rundt 30 tjenester: én fra hver gruppe etter tur, så alle gruppene får med noe
+    let vis = all;
+    if (all.length > MAXS + 2) { const tatt = {}, pos = gs.map(() => 0); vis = [];
+      while (vis.length < MAXS) { let ny = false;
+        for (let j = 0; j < gs.length && vis.length < MAXS; j++) { const l = gs[j].sv; while (pos[j] < l.length && tatt[l[pos[j]]]) pos[j]++; if (pos[j] < l.length) { tatt[l[pos[j]]] = 1; vis.push(l[pos[j]]); ny = true; } }
+        if (!ny) break; } }
+    // tekst brytes over linjer (høyst tre for grupper, fire for tjenester; et navn som likevel er for langt, får … på siste linje og står helt i aria-label)
+    const wrap = (t, fs, b, w, max) => { const fits = x => this.mtx(x, fs, b) <= w - 4, L = []; let cur = '';
+      String(t).split(/\s+/).forEach(x => { const n = cur ? cur + ' ' + x : x; if (!cur || fits(n)) { cur = n; } else { L.push(cur); cur = x; }
+        // et ord som er for langt for én linje, deles med bindestrek
+        while (!fits(cur) && cur.length > 6) { let k = cur.length - 3; while (k > 3 && !fits(cur.slice(0, k) + '-')) k--; L.push(cur.slice(0, k) + '-'); cur = cur.slice(k); } });
+      if (cur) L.push(cur);
+      if (L.length > max) { const r = L.slice(0, max); let z = r[max - 1]; while (z.length > 1 && !fits(z + '…')) z = z.slice(0, -1); r[max - 1] = z.replace(/[\s,.-]+$/, '') + '…'; return r; } return L; };
+    // kolonnene: samme rutenett i alle radene, så mellomrommene (der pilene går) står over hverandre
+    const minW = PW < 520 ? 140 : 160, room = PW - 12;
+    let c = Math.max(1, Math.min(gs.length, Math.floor((room + GAP) / (minW + GAP))));
+    const CW = Math.floor(Math.min(250, c === 1 ? room - 24 : (room - (c - 1) * GAP) / c)), x0 = c === 1 ? 24 : Math.max(0, Math.round((room - (c * CW + (c - 1) * GAP)) / 2));
+    const colX = k => x0 + k * (CW + GAP), rowOf = j => Math.floor(j / c);
+    // hjemmet til hver tjeneste: gruppen den står under. Tjenester i flere grupper står under den som har færrest fra før
+    const stack = gs.map(() => []), ord = vis.slice().sort((a, b) => of[a].length - of[b].length || a - b);
+    // (helst i den nederste raden blant gruppene sine, så pilene fra de andre gruppene går nedover)
+    ord.forEach(si => { const l = of[si], r0 = rowOf(l[l.length - 1]); let h = l[l.length - 1]; l.forEach(j => { if (rowOf(j) === r0 && stack[j].length < stack[h].length) h = j; }); stack[h].push(si); });
+    stack.forEach(l => l.sort((a, b) => (of[b].length > 1) - (of[a].length > 1) || (D.s.n[a] < D.s.n[b] ? -1 : 1)));
+    const shown = {}; vis.forEach(si => { shown[si] = 1; });
+    const o = { gs: [], ss: [], ar: [], ed: [], more: [], rest: all.length - vis.length, n: all.length, ng: gs.length };
+    // området
+    const aw = Math.min(PW - 8, 340), aL = wrap(D.th[ti][0], 16, true, aw - 28, 2), ah = 16 + aL.length * 20 + 22;
+    const np = gs.filter(g => g.kind === 'p').length, ordn = { p: ['pakke', 'pakker'], e: ['leverandør', 'leverandører'], y: ['ressurstype', 'ressurstyper'] }[mode];
+    o.area = { x: Math.round((PW - aw) / 2), y: 0, w: aw, h: ah, lines: aL, sub: this.tj(all.length) + ' i ' + (mode === 'p' ? np : gs.length) + ' ' + ordn[(mode === 'p' ? np : gs.length) === 1 ? 0 : 1] };
+    // radene: gruppene øverst, tjenestene under gruppen sin, og «+ N flere» nederst i kolonnen når ikke alle står i grafen
+    const rows = []; let y = ah + 44;
+    for (let r = 0; r * c < gs.length; r++) {
+      const js = []; for (let j = r * c; j < Math.min(gs.length, r * c + c); j++) js.push(j);
+      const L = js.map(j => wrap(gs[j].name, 13.5, true, CW - 22, 3)), gh = Math.max.apply(null, L.map(l => 12 + l.length * LH + 22));
+      let bot = y + gh;
+      js.forEach((j, k) => { const g = gs[j], x = colX(k); o.gs.push({ j: j, name: g.name, n: g.n, kind: g.kind, sel: g.sel, lines: L[k], x: x, y: y, w: CW, h: gh });
+        let sy = y + gh + 34;
+        stack[j].forEach(si => { const sl = wrap(D.s.n[si], 13, false, CW - IN - 20, 4), h = 14 + sl.length * LH; o.ss.push({ si: si, lines: sl, x: x + IN, y: sy, w: CW - IN, h: h, gj: of[si], home: j }); sy += h + 10; });
+        const left = g.sv.filter(si => !shown[si]).length;
+        if (left) { o.more.push({ j: j, n: left, text: '+ ' + this.fmt(left) + ' flere', x: x + IN, y: sy, w: CW - IN, h: 32, sel: g.sel, kind: g.kind }); sy += 42; }
+        bot = Math.max(bot, sy - 10); });
+      rows.push({ y: y, h: gh, bot: bot }); y = bot + 46; }
+    o.h = y - 46 + 6;
+    // linjestykker med avrundede hjørner (samme stil som «Slik gis tilgang»)
+    const f = v => Math.round(v * 10) / 10;
+    const ortho = P0 => { const P = P0.filter((p, k) => !k || p[0] !== P0[k - 1][0] || p[1] !== P0[k - 1][1]); let d = 'M' + f(P[0][0]) + ' ' + f(P[0][1]);
+      for (let k = 1; k < P.length - 1; k++) { const [ax, ay] = P[k - 1], [bx, by] = P[k], [cx, cy] = P[k + 1], r = Math.min(8, Math.hypot(bx - ax, by - ay) / 2, Math.hypot(cx - bx, cy - by) / 2);
+        const ux = Math.sign(bx - ax), uy = Math.sign(by - ay), vx = Math.sign(cx - bx), vy = Math.sign(cy - by);
+        d += ' L' + f(bx - ux * r) + ' ' + f(by - uy * r) + ' Q' + f(bx) + ' ' + f(by) + ' ' + f(bx + vx * r) + ' ' + f(by + vy * r); }
+      const z = P[P.length - 1]; return d + ' L' + f(z[0]) + ' ' + f(z[1]); };
+    // området -> gruppene: stamme ned og en tverrlinje over hver rad; til radene lenger ned går stammen i mellomrommet nærmest midten
+    const cx = o.area.x + aw / 2;
+    let trunk = c === 1 ? x0 - 12 : null; if (trunk == null) for (let k = 0; k < c - 1; k++) { const gx = colX(k) + CW + 19; if (trunk == null || Math.abs(gx - cx) < Math.abs(trunk - cx)) trunk = gx; }
+    o.gs.forEach(b => { const r = rowOf(b.j), bus = rows[r].y - 18, b0 = rows[0].y - 18, gx = b.x + b.w / 2;
+      o.ar.push({ j: b.j, d: ortho(r === 0 ? [[cx, ah], [cx, bus], [gx, bus], [gx, b.y - 1]] : [[cx, ah], [cx, b0], [trunk, b0], [trunk, bus], [gx, bus], [gx, b.y - 1]]) }); });
+    // gruppene -> tjenestene. Under egen gruppe: en stamme langs venstre kant med en gren inn til hver tjeneste.
+    // Fra en annen gruppe: ned under gruppenes rad, bort til mellomrommet til høyre for kolonnen og inn fra høyre.
+    const gB = {}; o.gs.forEach(b => { gB[b.j] = b; });
+    o.ss.forEach(s => { const my = s.y + Math.min(s.h / 2, 18);
+      s.gj.forEach(j => { const b = gB[j];
+        if (j === s.home) { o.ed.push({ j: j, si: s.si, d: ortho([[b.x + 9, b.y + b.h], [b.x + 9, my], [s.x - 1, my]]) }); return; }
+        const rs = rowOf(j), rt = rowOf(s.home), lane = s.x + s.w + 9, ax = b.x + b.w - 14 - 4 * (j % 3);
+        const P = rs <= rt ? [[ax, b.y + b.h], [ax, rows[rs].y + rows[rs].h + 11 + 5 * (j % 4)], [lane, rows[rs].y + rows[rs].h + 11 + 5 * (j % 4)], [lane, my], [s.x + s.w + 1, my]]
+          : [[ax, b.y], [ax, b.y - 7], [lane, b.y - 7], [lane, my], [s.x + s.w + 1, my]];
+        o.ed.push({ j: j, si: s.si, d: ortho(P) }); }); });
+    this.gmemo = { k: key, v: o }; return o;
   }
   cubic(a, b, c, d, bend){
     const dx = c - a, dy = d - b, L = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -520,17 +578,17 @@ export class Kart {
       const got = spot(px(g[0]), py(g[1]), w / 2, (cx, cy) => { const b = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, t: tx, kind: 't' }; return free(b) ? b : null; });
       if (!got) { hid[k] = 1; return; }
       take(got); GN.add(got); const cx = (got.x0 + got.x1) / 2, cy = (got.y0 + got.y1) / 2; this.tpos[i] = [mx_(cx), my_(cy)]; TC[k] = { i: i, x: cx, y: cy, w: w }; });
-    // 4) temaer som er foldet ut: knapp «Fold sammen» ved tjenestene
+    // 4) temaer som er foldet ut: pille med navn, antall og minusikon (fold sammen) ved tjenestene
     const FC = {};
     if (drawMap) R.FO.forEach(f => { const k = 'F:' + f.k, P = this.pos(k); if (!P || !inView(P[0], P[1], 0)) return;
-      const text = this.cut(this.label('B:' + f.k), 26) + ' · ' + f.n + ' foldet ut', w = Math.round(this.tw(text, 12.5) * 1.08 + this.tw(' · Fold sammen', 12.5) * 1.08 + 30), h = 30;
+      const text = this.cut(this.label('B:' + f.k), 26) + ' · ' + f.n + ' foldet ut', w = Math.round(this.tw(text, 12.5) * 1.08 + 16 + 6 + 24), h = 30;   // tekst + ikon 16 + mellomrom 6 + polstring og kant
       const got = spot(px(P[0]), py(P[1]), w / 2, (cx, cy) => { const b = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, t: text, kind: 'F' }; return free(b) ? b : null; });
       if (!got) return;
       take(got); GN.add(got); const cx = (got.x0 + got.x1) / 2, cy = (got.y0 + got.y1) / 2; this.bpos[f.k] = [mx_(cx), my_(cy)]; FC[k] = { f: f, x: cx, y: cy, w: w, text: text }; });
     // 5) navn på pakker, leverandører og roller: utvidede og nivå 1 først; en node som ikke får navn, tegnes ikke (den står i skuffen)
     const xtra = {}, extra = k => { if (xtra[k] == null) xtra[k] = this.members(k, S.a2).filter(m => !R.got.has(m[0])).length; return xtra[k]; };
     const plusFor = k => { const on = S.xp.indexOf(k) >= 0, n = on ? 0 : extra(k), nm = this.kind(k).toLowerCase() + ' ' + this.label(k);
-      return on ? { t: '− Fold sammen', aria: 'Fold sammen: fjern tjenestene som ble hentet fra ' + nm, pick: () => self.expand(k), on: true } : (n > 0 ? { t: '+ hent ' + this.fmt(n) + (n === 1 ? ' tjeneste' : ' tjenester') + ' til', aria: 'Hent ' + this.tj(n) + ' til fra ' + nm, pick: () => self.expand(k), on: false, n: n } : null); };
+      return on ? { t: '', ikon: 'mindre', aria: 'Fold sammen: fjern tjenestene som ble hentet fra ' + nm, pick: () => self.expand(k), on: true } : (n > 0 ? { t: this.fmt(n), ikon: 'mer', aria: 'Hent ' + this.tj(n) + ' til fra ' + nm, pick: () => self.expand(k), on: false, n: n } : null); };
     const plusK = {};
     Object.keys(ND).filter(k => 'per'.indexOf(k[0]) >= 0 && k !== selK && !ND[k].under && (S.xp.indexOf(k) >= 0 || lvl(k) >= 2)).map(k => [k, plusFor(k)]).filter(x => x[1])
       .sort((a, b) => (b[1].on - a[1].on) || ((b[1].n || 0) - (a[1].n || 0))).slice(0, 4 + S.xp.length).forEach(x => { plusK[x[0]] = x[1]; });
@@ -539,10 +597,11 @@ export class Kart {
       return (d.t === 'e' ? 300 + (R.E[d.i] || 0) : 200 + ((d.t === 'p' ? R.P[d.i] : R.Rr[d.i]) || 0)); };
     const plus = [];
     Object.keys(ND).filter(k => k !== selK).sort((a, b) => prOf(b) - prOf(a)).forEach(k => { if (ND[k].under) return; const b = nodeLab(k, false, prOf(k) >= 900 || !!(R.N[k] && R.N[k].f)); if (!b) { hid[k] = 1; return; }
-      const pl = plusK[k]; if (!pl) return; const pw = Math.round(this.tw(pl.t, 12.5) * 1.1 + 24), ph = 26, cy = (b.y0 + b.y1) / 2 - ph / 2;
-      for (const o of [[b.x0, b.y1 + 2], [b.x0, b.y0 - 2 - ph], [b.x1 + 4, cy], [b.x0 - pw - 4, cy], [b.x1 - pw, b.y1 + 2], [b.x1 - pw, b.y0 - 2 - ph]]) { const q = { x0: o[0], y0: o[1], x1: o[0] + pw, y1: o[1] + ph, t: pl.t, kind: 'X' };
+      // ikonknapp: pluss med antall (eller bare minus), helst rett etter navnet, ellers under, over eller foran
+      const pl = plusK[k]; if (!pl) return; const pw = pl.t ? Math.round(16 + 3 + this.tw(pl.t, 12.5) * 1.1 + 16) : 28, ph = 26, cy = (b.y0 + b.y1) / 2 - ph / 2;
+      for (const o of [[b.x1 + 4, cy], [b.x0, b.y1 + 2], [b.x0, b.y0 - 2 - ph], [b.x0 - pw - 4, cy], [b.x1 - pw, b.y1 + 2], [b.x1 - pw, b.y0 - 2 - ph]]) { const q = { x0: o[0], y0: o[1], x1: o[0] + pw, y1: o[1] + ph, t: pl.t || '−', kind: 'X' };
         if (!free(q)) continue; take(q);
-        plus.push({ text: pl.t, aria: pl.aria, pick: pl.pick, style: 'position: absolute; ' + pp(q.x0, q.y0) + '; width: ' + pw + 'px; height: ' + ph + 'px; padding: 0; box-sizing: border-box; border: 1.5px ' + (pl.on ? 'dashed' : 'solid') + ' var(--accent); border-radius: 13px; background: ' + (pl.on ? 'var(--accentSoft)' : 'var(--surface)') + '; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 10' });
+        plus.push({ text: pl.t, ikon: pl.ikon, aria: pl.aria, pick: pl.pick, style: 'position: absolute; ' + pp(q.x0, q.y0) + '; width: ' + pw + 'px; height: ' + ph + 'px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 3px; border: 1.5px ' + (pl.on ? 'dashed' : 'solid') + ' var(--accent); border-radius: 13px; background: ' + (pl.on ? 'var(--accentSoft)' : 'var(--surface)') + '; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 10' });
         break; } });
     const nHid = Object.keys(hid).length;
     // 6) tjenestenavn: 1× bare når høyst 25 tjenester er synlige; fra 1,6× der det er plass (valgt > pekeren/fokus > flest knytninger); fra 2,5× forsøk alle
@@ -703,8 +762,8 @@ export class Kart {
         shape: 'display: none', inner: 'display: none', text: this.fmt(b.n) }, hov(k))); });
     Object.keys(FC).forEach(k => { const c = FC[k], f = c.f;
       nodes.push({ k: k, label: 'Fold sammen temaet ' + this.label('B:' + f.k) + ' (' + this.tj(f.n) + ')', pick: () => self.fold(f.k), pressed: true, enter: nop, leave: nop,
-        style: 'position: absolute; ' + pp(c.x, c.y) + '; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; width: ' + c.w + 'px; min-height: 28px; padding: 1px 10px; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 14px; background: var(--surface); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 9',
-        shape: 'display: none', inner: 'display: none', text: c.text + ' · Fold sammen' }); });
+        style: 'position: absolute; ' + pp(c.x, c.y) + '; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; width: ' + c.w + 'px; min-height: 28px; padding: 1px 10px; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 14px; background: var(--surface); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 9',
+        shape: 'display: none', inner: 'display: none', text: c.text, ikon: 'mindre', title: 'Fold sammen ' + this.label('B:' + f.k) }); });
     nodes.forEach(n => { n.hasText = !!n.text; if (!n.text) n.text = ''; });
 
     // ---------- tjenesteknapper (når få nok er synlige) ----------
@@ -714,26 +773,43 @@ export class Kart {
         enter: () => { if (self.state.hv !== hk) self.setState({ hv: hk, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === hk) self.setState({ hv: '' }); },
         style: 'position: absolute; ' + pc(this.X[si], this.Y[si]) + '; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 2' }; }) : [];
 
-    // ---------- Velg klynge: rammene vises i kartflaten (over kartet), myke rammer per pakke (Altinns underinndeling), leverandør eller ressurstype ----------
-    let klFrames = [], klLabs = [], klDots = [], klInner = 'display: none', klSum = '', uiBtns = [], klTip = [];
+    // ---------- Velg klynge: en forenklet graf i kartflaten (over kartet): området, gruppene (pakke, leverandør eller ressurstype) og tjenestene ----------
+    let klG = null, klInner = 'display: none', klSum = '', uiBtns = [];
     const KW = (drOpen ? MW - 384 - 12 : MW - 24) - 26;
     this.klW = KW;
-    if (klOpen) { const F = this.frames(si0, S.ui, S.a2, R.all, KW);
-      klFrames = F.fr.map(f => ({ style: 'position: absolute; left: ' + f.x + 'px; top: ' + f.y + 'px; width: ' + f.w + 'px; height: ' + f.h + 'px; box-sizing: border-box; border-radius: 14px; border: 1.5px ' + (f.dash ? 'dashed var(--i2); background: var(--surface)' : 'solid var(--ab2); background: color-mix(in srgb, var(--ab1) 30%, transparent)') }));
-      klLabs = F.lb.map(l => ({ text: l.t, bx: [l.x, l.y, l.x + l.w, l.y + 16], style: 'position: absolute; left: ' + l.x + 'px; top: ' + l.y + 'px; white-space: nowrap; font-size: ' + (l.note ? 12.5 : 13) + 'px; line-height: 16px; font-weight: ' + (l.note ? 400 : 700) + '; color: ' + (l.dash ? 'var(--muted)' : 'var(--accentInk)') }));
-      klDots = F.dt.map(d => { const si = d[0], hk = 'S:' + si, a = F.also[si], on = hv === hk || selK === 's:' + si;
-        return { label: 'Tjeneste: ' + this.SF[si] + (a ? ', også i ' + a.join(', ') : '') + '. Velg tjenesten', pick: () => self.pick('s:' + si), si: si, x: d[1], y: d[2],
-          enter: () => { if (self.state.hv !== hk) self.setState({ hv: hk, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === hk) self.setState({ hv: '' }); },
-          style: 'position: absolute; left: ' + (d[1] - 10) + 'px; top: ' + (d[2] - 10) + 'px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: ' + (on ? 'var(--ab1)' : 'none') + '; cursor: pointer; display: flex; align-items: center; justify-content: center',
-          dot: 'display: block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; ' + (a ? 'background: var(--surface); border: 2.5px solid var(--ink)' : 'background: var(--ink)') }; });
-      const hd = hv[0] === 'S' ? klDots.find(d => 'S:' + d.si === hv) : null;
-      if (hd) { const ex = this.ext(hd.si), e = D.s.e[hd.si], left = hd.x > KW * 0.6;
-        klTip = [{ text: 'Tjeneste: ' + D.s.n[hd.si], hint: (e >= 0 ? D.e[e][0] : 'Ukjent leverandør') + (F.also[hd.si] ? ' · også i ' + F.also[hd.si].join(', ') : '') + (ex.length ? ' · har ' + ex.map(x => x.text.toLowerCase()).join(' og ') : '') + '. Klikk for å velge',
-          style: 'position: absolute; left: ' + hd.x + 'px; top: ' + hd.y + 'px; transform: translate(' + (left ? 'calc(-100% - 14px)' : '14px') + ', ' + (hd.y > 120 ? 'calc(-100% - 10px)' : '12px') + '); z-index: 5; pointer-events: none; width: max-content; max-width: 380px; padding: 6px 10px 7px; box-sizing: border-box; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; line-height: 1.3' }]; }
-      klInner = 'position: relative; height: ' + Math.ceil(F.h + 4) + 'px; width: ' + KW + 'px';
-      const nP = this.aPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x))).length;
-      klSum = this.tj(R.all.length) + (S.ui === 'p' ? ' i ' + nP + ' pakker. Delte tjenester ligger i overlappet mellom to rammer' + (Object.keys(F.also).length ? '; ring = også i en tredje pakke' : '') + '.' : ' i ' + F.n + (S.ui === 'e' ? ' leverandører' : ' ressurstyper') + ' (fra dataene).') + ' Hver tjeneste står én gang.'; }
-    if (klOn) uiBtns = [['p', 'Pakke (Altinn)'], ['e', 'Leverandør'], ['y', 'Ressurstype']].map(u => ({ text: u[1], on: S.ui === u[0], pick: () => self.setState({ ui: u[0] }),
+    if (klOpen) { const F = this.graf(si0, S.ui, S.a2, R.all, KW), px2 = v => Math.round(v) + 'px';
+      const box = b => 'left: ' + px2(b.x) + '; top: ' + px2(b.y) + '; width: ' + px2(b.w) + '; height: ' + px2(b.h);
+      // det som er pekt på eller markert: en gruppe (G:j) eller en tjeneste (S:si); resten tones ned
+      const gA = hv.slice(0, 2) === 'G:' ? Number(hv.slice(2)) : (!hv && S.kg !== '' ? Number(S.kg) : -1), sA = hv.slice(0, 2) === 'S:' ? Number(hv.slice(2)) : -1;
+      const sOf = {}; F.ss.forEach(s => { sOf[s.si] = s; });
+      const act = gA >= 0 || (sA >= 0 && !!sOf[sA]);
+      const gOn = j => gA === j || (sA >= 0 && !!sOf[sA] && sOf[sA].gj.indexOf(j) >= 0), sOn = s => sA === s.si || (gA >= 0 && s.gj.indexOf(gA) >= 0);
+      const hovK = k => ({ enter: () => { if (self.state.hv !== k) self.setState({ hv: k, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === k) self.setState({ hv: '' }); } });
+      const KN = { p: 'Tilgangspakke', e: 'Leverandør', y: 'Ressurstype', x: 'Uten pakke' }, gName = j => F.gs[j] ? F.gs[j].name : '';
+      klG = {
+        style: 'position: relative; height: ' + Math.ceil(F.h) + 'px; width: ' + KW + 'px',
+        vb: '0 0 ' + KW + ' ' + Math.ceil(F.h), w: KW, h: Math.ceil(F.h),
+        area: { style: box(F.area), lines: F.area.lines, sub: F.area.sub },
+        ar: F.ar.map(a => ({ d: a.d, cls: 'kart-g-pil' + (act ? (gOn(a.j) ? ' on' : ' dim') : '') })),
+        ed: F.ed.map(e => { const k = F.gs[e.j].kind, on = act && (sA >= 0 ? sA === e.si : gA === e.j);
+          return { d: e.d, cls: 'kart-g-pil kart-g-pil-' + k + (act ? (on ? ' on' : ' dim') : ''), m: 'url(#kart-g-' + (k === 'e' ? 'e' : k === 'p' ? 'p' : 'n') + ')' }; }),
+        gs: F.gs.map(g => { const ent = !!g.sel, k = 'G:' + g.j, valgt = !ent && S.kg === String(g.j);
+          return Object.assign({ key: k, lines: g.lines, n: this.tj(g.n), style: box(g), cls: 'kart-g-boks kart-g-gruppe kart-g-' + g.kind + (act ? (gOn(g.j) ? ' on' : ' dim') : ''),
+            label: KN[g.kind] + ': ' + g.name + ', ' + this.tj(g.n) + (ent ? '. Velg ' + (g.kind === 'p' ? 'pakken' : 'leverandøren') : '. Marker tjenestene i grafen'),
+            pressed: ent ? '' : String(valgt),
+            pick: ent ? () => self.pick(g.sel) : () => self.setState({ kg: valgt ? '' : String(g.j) }) }, hovK(k)); }),
+        ss: F.ss.map(s => { const k = 'S:' + s.si;
+          return Object.assign({ key: k, si: s.si, lines: s.lines, style: box(s), cls: 'kart-g-boks kart-g-tjeneste' + (act ? (sOn(s) ? ' on' : ' dim') : ''),
+            label: 'Tjeneste: ' + this.SF[s.si] + ', i ' + s.gj.map(gName).join(', ') + '. Velg tjenesten', pick: () => self.pick('s:' + s.si) }, hovK(k)); }),
+        more: F.more.map(m => { const g = F.gs.find(x => x.j === m.j), hva = m.kind === 'p' ? 'pakken' : 'leverandøren';
+          return { key: 'M:' + m.j, text: m.text, style: box(m), cls: 'kart-g-boks kart-g-flere' + (act ? (gOn(m.j) ? ' on' : ' dim') : ''), pick: m.sel ? () => self.pick(m.sel) : null,
+            label: this.tj(m.n) + ' til i ' + (g ? g.name : 'gruppen') + (m.sel ? '. Velg ' + hva + ' for å se alle' : '. Åpne hele lista') }; })
+      };
+      klInner = klG.style;
+      const ord = { p: 'pakker', e: 'leverandører', y: 'ressurstyper' }[S.ui] || 'grupper';
+      klSum = (S.ui === 'p' ? F.area.sub : this.tj(F.n) + ' i ' + F.ng + ' ' + ord + ' (fra dataene)') + '. En tjeneste i flere ' + (S.ui === 'p' ? 'pakker' : ord) + ' står én gang, med en pil fra hver.'
+        + (F.rest ? ' Grafen viser ' + F.ss.length + ' av ' + this.fmt(F.n) + '; «+ N flere» viser resten.' : ''); }
+    if (klOn) uiBtns = [['p', 'Pakke (Altinn)'], ['e', 'Leverandør'], ['y', 'Ressurstype']].map(u => ({ text: u[1], on: S.ui === u[0], pick: () => self.setState({ ui: u[0], kg: '', hv: '' }),
       style: 'min-height: 36px; padding: 0 12px; border: 1px solid var(--accentInk); border-radius: 6px; background: ' + (S.ui === u[0] ? 'var(--accentInk)' : 'var(--surface)') + '; font: inherit; font-size: 14px; font-weight: 600; color: ' + (S.ui === u[0] ? 'var(--surface)' : 'var(--accentInk)') + '; cursor: pointer' }));
 
     // handlinger som merker ved perlene (Vis: Handlinger)
@@ -844,7 +920,7 @@ export class Kart {
         groups.push({ title: 'Tilgangspakker i området', n: ps.length, items: ps.map(pi => lkRow(this.pn[pi], '', 'p:' + pi, D.p[pi][4].filter(x => this.vis(x)).length)) });
         groups.push({ title: 'Tjenester', n: R.all.length, items: R.all.map(si => row(D.s.n[si], eName(D.s.e[si]) + (this.sP[si].length ? '' : ' · uten pakke, tema fra tekst'), 's:' + si)) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], '', 'e:' + e, R.E[e])) });
-        note = 'Tjenestene i pakkene i fullmaktsområdet, og tjenester uten pakke som har området som tema. En tjeneste i flere pakker står én gang, med én lenke per pakke.' + (klOpen ? ' Underinndelingen vises i kartflaten; «Vis på kartet» viser tjenestene på de faste plassene.' : ''); }
+        note = 'Tjenestene i pakkene i fullmaktsområdet, og tjenester uten pakke som har området som tema. En tjeneste i flere pakker står én gang, med én lenke per pakke.' + (klOpen ? ' Grafen i kartflaten viser underinndelingen; «Vis på kartet» viser tjenestene på de faste plassene.' : ''); }
       if (st === 'a') { const pr = this.aProv(si0, aSel.w, S.a2), nm = aSel.w.map(j => this.AN[j]).join(' · '); title = nm;
         facts = [{ k: 'Handling', v: nm }, { k: 'Tjeneste', v: D.s.n[si0] }, { k: 'Pakker', v: String(pr.p.length) }, { k: 'Roller', v: String(pr.r.length) }];
         groups.push({ title: 'Samme tilgang (' + nm + ') gis av ' + pr.p.length + (pr.p.length === 1 ? ' pakke' : ' pakker') + ' og ' + pr.r.length + (pr.r.length === 1 ? ' rolle' : ' roller'), n: pr.p.length + pr.r.length,
@@ -857,11 +933,16 @@ export class Kart {
         groups.push({ title: 'Tjenesten', n: 1, items: [row(D.s.n[si0], eName(D.s.e[si0]), 's:' + si0)] });
         note = 'En tilgang er én handling på én tjeneste. Her er alle pakker og roller som gir den, tegnet med lenker og perler til tjenesten.'; }
       // store utvalg: bobler per tema; og noder som er utvidet med «+»
-      if (R.B.length || R.FO.length) { const it = R.B.map(b => { const r = row(this.label('B:' + b.k), 'samlet – klikk for å folde ut', 'B:' + b.k, b.n); r.pick = () => self.fold(b.k); return r; })
-          .concat(R.FO.map(f => { const r = row(this.label('B:' + f.k), 'foldet ut – klikk for å folde sammen', 'F:' + f.k, f.n); r.pick = () => self.fold(f.k); return r; }));
+      // klikk på en temarad blar til temaet (bare det foldet ut); «+» ved raden folder ut i tillegg, «−» folder sammen
+      if (R.B.length || R.FO.length) { const ene = R.FO.length === 1;
+        const it = R.B.map(b => { const nm = this.label('B:' + b.k), r = row(nm, 'samlet – klikk for å vise temaet', 'B:' + b.k, b.n, nm + ', ' + this.tj(b.n) + ' samlet. Vis bare dette temaet foldet ut');
+            r.antall = b.n; r.pick = () => self.visTema(b.k); r.plus = [{ ikon: 'mer', aria: 'Fold ut ' + nm + ' i tillegg (' + this.tj(b.n) + ')', pick: () => self.fold(b.k) }]; return r; })
+          .concat(R.FO.map(f => { const nm = this.label('B:' + f.k), r = row(nm, ene ? 'vises' : 'foldet ut – klikk for å vise bare dette', 'F:' + f.k, f.n, nm + ', ' + this.tj(f.n) + ' foldet ut. ' + (ene ? 'Fold sammen' : 'Vis bare dette temaet'));
+            r.antall = f.n; r.pick = () => self.visTema(f.k); r.cur = true; r.plus = [{ ikon: 'mindre', aria: 'Fold sammen ' + nm, pick: () => self.fold(f.k) }]; return r; }))
+          .sort((x, y) => y.antall - x.antall || (x.text < y.text ? -1 : 1));   // fast rekkefølge (størst først), så radene står stille når man blar
         groups.unshift({ title: 'Temaer (bobler)', n: it.length, items: it });
-        note = 'Over ' + this.BIG + ' tjenester fra samme kilde samles i bobler per tema; klikk en boble for å folde den ut. ' + note; }
-      if (S.xp.length) groups.unshift({ title: 'Utvidet med «+»', n: S.xp.length, items: S.xp.map(k => row(this.kind(k) + ': ' + this.label(k), '', k)) });
+        note = 'Over ' + this.BIG + ' tjenester fra samme kilde samles i bobler per tema; klikk et tema i listen for å vise det, eller pluss for å folde ut flere. ' + note; }
+      if (S.xp.length) groups.unshift({ title: 'Utvidet med pluss', n: S.xp.length, items: S.xp.map(k => row(this.kind(k) + ': ' + this.label(k), '', k)) });
       if (st === 'q') { const h = R.N[sel].hits;
         facts = [{ k: 'Treff', v: this.fmt(h.p.length + h.s.length + h.e.length + h.r.length + h.t.length) }, { k: 'Tjenester tegnet', v: this.fmt(R.svc.length) }];
         [['p', 'Tilgangspakker'], ['s', 'Tjenester'], ['e', 'Leverandører'], ['r', 'Roller'], ['t', 'Fullmaktsområder']].forEach(g => { const l = h[g[0]]; if (l.length) groups.push({ title: 'Treff: ' + g[1], n: l.length, items: l.map(i => { const it = hitItem(g[0], i); return row(it.text, it.sub, it.k); }) }); });
@@ -875,7 +956,7 @@ export class Kart {
       it.style = 'display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 5px 10px; box-sizing: border-box; border: 0; background: ' + (it.cur || on ? 'var(--accentSoft)' : 'none') + (on ? '; box-shadow: inset 0 0 0 2px var(--accent)' : '') + '; font: inherit; color: inherit; text-align: left; cursor: pointer'; it.hasSub = !!it.sub;
       const k = it.k, isS = k[0] === 's', ex = isS ? this.ext(Number(k.slice(2))) : [];
       it.ext = this.extT(ex); it.hasExt = ex.length > 0;
-      const pl = 'per'.indexOf(k[0]) >= 0 && k !== selK && st !== 'a' ? plusFor(k) : null; it.plus = pl ? [{ text: pl.on ? '−' : '+', aria: pl.aria, pick: pl.pick }] : [];
+      if (!it.plus) { const pl = 'per'.indexOf(k[0]) >= 0 && k !== selK && st !== 'a' ? plusFor(k) : null; it.plus = pl ? [{ ikon: pl.ikon, aria: pl.aria, pick: pl.pick }] : []; }
       const drawn = lkK.has(k);
       it.enter = drawn ? () => { if (self.state.hv !== k) self.setState({ hv: k, hx: -1, hy: -1 }); } : nop;
       it.leave = drawn ? () => { if (self.state.hv === k) self.setState({ hv: '', hx: -1, hy: -1 }); } : nop; }); g.label = g.title + ' (' + self.fmt(g.n) + ')'; });
@@ -900,12 +981,12 @@ export class Kart {
     const shareUrl = this.shareUrl();
     return {
       vb: f1(VW.vx) + ' ' + f1(VW.vy) + ' ' + f1(VW.vw) + ' ' + f1(VW.vh),
-      mapStyle: 'height: ' + MH + 'px',
+      mapStyle: 'height: ' + (klOpen && this.smal ? Math.max(MH, 640) : MH) + 'px',   // smal skjerm: grafen trenger mer høyde enn kartet
       regOp: hasSel ? 0.8 : 1,
       band: 'position: absolute; left: 0; right: 0; bottom: 0; top: ' + ((D.H + 12 - VW.vy) / VW.vh * 100).toFixed(3) + '%; background: var(--okSoft); border-top: 1px dashed var(--okB)',
       a2: S.a2, MW: MW, MH: MH, selK: selK, st: st,
-      perlBtns: perlBtns, plus: plus, _lb: LB.concat(klLabs.map(l => ({ x0: l.bx[0], y0: l.bx[1], x1: l.bx[2], y1: l.bx[3], t: l.text, kind: 'K' }))),
-      klOpen: klOpen, klClosed: klOn && !klOpen, klFrames: klFrames, klLabs: klLabs, klDots: klDots, klInner: klInner, klSum: klSum, uiBtns: uiBtns, klTip: klTip, under1: under1 ? [under1] : [], klTitle: st === 't' ? D.th[si0][0] + ' · underinndelt etter ' + ({ p: 'pakke', e: 'leverandør', y: 'ressurstype' }[S.ui] || 'pakke') : '',
+      perlBtns: perlBtns, plus: plus, _lb: LB,
+      klOpen: klOpen, klClosed: klOn && !klOpen, klG: klG, klInner: klInner, klSum: klSum, uiBtns: uiBtns, under1: under1 ? [under1] : [], klTitle: st === 't' ? D.th[si0][0] + ' · underinndelt etter ' + ({ p: 'pakke', e: 'leverandør', y: 'ressurstype' }[S.ui] || 'pakke') : '',
       klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
       klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
       dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
@@ -943,6 +1024,8 @@ export class Kart {
  * ====================================================================== */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IKON = {
+  maks: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6 V2 H6 M10 2 H14 V6 M14 10 V14 H10 M6 14 H2 V10"></path></svg>',
+  gjenopprett: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 V6 H2 M14 6 H10 V2 M10 14 V10 H14 M2 10 H6 V14"></path></svg>',
   globus: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"></circle><ellipse cx="8" cy="8" rx="2.6" ry="6"></ellipse><path d="M2 8 H14"></path></svg>',
   ut: '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 8 L8 2 M4 2 H8 V6"></path></svg>',
   lenke: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 9.5 L9.5 6.5"></path><path d="M7.5 4.5 L9 3 A2.8 2.8 0 0 1 13 7 L11.5 8.5"></path><path d="M8.5 11.5 L7 13 A2.8 2.8 0 0 1 3 9 L4.5 7.5"></path></svg>',
@@ -952,6 +1035,10 @@ const IKON = {
   ned: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5 L7 10 L12 5"></path></svg>',
   minus: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7 H12"></path></svg>',
   pluss: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7 H12 M7 2 V12"></path></svg>',
+  // ikonknapper i kartet og skuffen (16 px): lupe = se nærmere / zoom til, mer = hent flere til kartet, mindre = fold sammen / fjern
+  lupe: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.6"></circle><path d="M10.3 10.3 L14 14"></path></svg>',
+  mer: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8 H13 M8 3 V13"></path></svg>',
+  mindre: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8 H13"></path></svg>',
   lukk: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2 L12 12 M12 2 L2 12"></path></svg>',
   pil: '<svg aria-hidden="true" class="kart-pil" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 H12 M8 3 L12 7 L8 11"></path></svg>',
   liste: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 3.5 H12.5 M4.5 7 H12.5 M4.5 10.5 H12.5"></path><path d="M1.5 3.5 h0.5 M1.5 7 h0.5 M1.5 10.5 h0.5"></path></svg>',
@@ -1003,11 +1090,19 @@ export class Datakart {
     this.opt = opt || {};
     this.K = new Kart(data, { for: this.opt.for });
     this.K.sokFra = (q) => this.sokFra(q);
+    // Tilbake-knappen går tilbake i nettleseren når forrige visning er et punkt vi la der (se skrivHash), så de to holdes i takt
+    this.K.nettleserTilbake = () => {
+      const hs = history.state, sist = this.K.state.hist[this.K.state.hist.length - 1];
+      if (!hs || !(hs.kart > 0) || !sist || sist.h == null || !/^#\/datakart(\?|$)/.test(location.hash)) return false;
+      history.back(); return true;
+    };
     this.sokBoks = this.opt.sokBoks || null;
     this.H = [];
     this.maaling = { prep: performance.now() - t0, forste: 0, siste: 0, maks: 0, antall: 0 };
     this.regSvg = '<g style="stroke: var(--surface)" stroke-width="3" stroke-linejoin="round">' + data.regd.map((d, k) => `<path d="${d}" class="kart-tone-${data.regt[k] || 0}"></path>`).join('') + '</g>';
     this.K.etterSett = () => this.planlegg();
+    // grafen i «Velg klynge» måler tekst med sidens skrift: tegn på nytt når skriften er lastet
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.rot.isConnected) this.planlegg(); });
     this.lyttere();
   }
   // ---------- offentlige metoder for app.js ----------
@@ -1045,7 +1140,7 @@ export class Datakart {
     if (e.key === 'Enter') { e.preventDefault(); if (q.length >= 2) { this.fokusEtter = 'skuff'; this.K.go({ sel: 'q:' + q.toLowerCase() }); } return true; }
     return false;
   }
-  fjern() { window.removeEventListener('resize', this.vedResize); clearTimeout(this.rTimer); }
+  fjern() { this.veksleMaks(false); window.removeEventListener('resize', this.vedResize); clearTimeout(this.rTimer); }
 
   // ---------- tegning ----------
   planlegg() { if (this.planlagt) return; this.planlagt = true; queueMicrotask(() => { if (this.planlagt) this.tegnNa(); }); }
@@ -1055,7 +1150,9 @@ export class Datakart {
     if (!this.rot.isConnected) return;
     const t0 = performance.now(), K = this.K;
     // kartflaten har 1 px ramme; på smal skjerm (under 640 px) følger kartet bredden, og skuffen legges under kartet
-    const bredde = Math.floor((this.rot.clientWidth || 1382) - 2);
+    // i maksimert visning har roten polstring; den regnes bort så kartet ikke blir bredere enn plassen
+    const pol = this.maks ? (() => { const cs = getComputedStyle(this.rot); return (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (this.rot.offsetWidth - this.rot.clientWidth); })() : 0;
+    const bredde = Math.floor((this.rot.clientWidth || 1382) - 2 - pol);
     K.smal = bredde < 638;
     K.MW = K.smal ? Math.max(280, bredde) : Math.max(560, bredde);
     const v = K.renderVals();
@@ -1088,8 +1185,12 @@ export class Datakart {
   }
   skrivHash() {
     const h = this.K.hashStr(), mal = '#/datakart' + (h ? '?' + h : '');
+    const steg = this.K.nyttSteg; this.K.nyttSteg = false;
     if (!/^#\/datakart(\?|$)/.test(location.hash) || location.hash === mal) return;
-    try { history.replaceState(history.state, '', mal); } catch (e) { /* ignorer */ }
+    // et nytt valg (eller utvidelse/utfolding) blir et eget punkt i nettleserens historikk, så tilbake i nettleseren går til forrige visning;
+    // zoom, panorering og annet småtteri skriver bare om adressen. kart = antall kartvisninger bak denne.
+    const hs = history.state && typeof history.state === 'object' ? history.state : {};
+    try { if (steg) history.pushState(Object.assign({}, hs, { kart: (hs.kart || 0) + 1 }), '', mal); else history.replaceState(history.state, '', mal); } catch (e) { /* ignorer */ }
   }
   lyttere() {
     const kall = (el, attr, e) => { const f = this.handler(el.getAttribute(attr)); if (f) f({ currentTarget: el, target: e.target, clientX: e.clientX, clientY: e.clientY, key: e.key, preventDefault: () => e.preventDefault() }); };
@@ -1147,6 +1248,22 @@ export class Datakart {
     return ut.join('');
   }
 
+  /** Maksimerer kartet (kartflaten med skuffen) til hele nettleservinduet, eller går tilbake. Esc går ut.
+   *  Tilstanden huskes ikke i adressen. */
+  veksleMaks(paa) {
+    const ny = paa === undefined ? !this.maks : !!paa;
+    if (ny === !!this.maks) return;
+    this.maks = ny;
+    this.rot.classList.toggle('kart-maks', ny);
+    document.documentElement.classList.toggle('kart-maks-aktiv', ny);
+    if (ny) {
+      this.vedEsc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target.closest && e.target.closest('input, select, textarea, [role="dialog"]'))) { e.preventDefault(); this.veksleMaks(false); } };
+      document.addEventListener('keydown', this.vedEsc);
+    } else if (this.vedEsc) { document.removeEventListener('keydown', this.vedEsc); this.vedEsc = null; }
+    this.tegn();
+    const b = this.rot.querySelector('.kart-maks-knapp'); if (b) b.focus();
+  }
+
   // ---------- hele visningen ----------
   html(v) {
     const K = this.K, S = K.state, D = K.D, o = (x) => this.on(x);
@@ -1168,15 +1285,16 @@ export class Datakart {
 <button type="button" class="kart-knapp"${v.backOff ? ' disabled' : ''}${o({ klikk: v.back })}>${IKON.venstre} Tilbake</button>
 <button type="button" class="kart-knapp"${v.clearOff ? ' disabled' : ''}${o({ klikk: v.clear })}>Fjern valg</button>
 <div class="kart-zoom" role="group" aria-label="Zoom og panorering">
-<button type="button" aria-label="Zoom ut"${v.zoomOutOff ? ' disabled' : ''}${o({ klikk: v.zoomOut })}>${IKON.minus}</button>
+<button type="button" aria-label="Zoom ut" title="Zoom ut"${v.zoomOutOff ? ' disabled' : ''}${o({ klikk: v.zoomOut })}>${IKON.minus}</button>
 <span class="kart-zoom-tall" aria-live="polite">${esc(v.zoomTxt)}</span>
-<button type="button" aria-label="Zoom inn"${v.zoomInOff ? ' disabled' : ''}${o({ klikk: v.zoomIn })}>${IKON.pluss}</button>
-<button type="button" aria-label="Flytt utsnittet mot venstre"${o({ klikk: v.panL })}>${IKON.venstre}</button>
-<button type="button" aria-label="Flytt utsnittet opp"${o({ klikk: v.panU })}>${IKON.opp}</button>
-<button type="button" aria-label="Flytt utsnittet ned"${o({ klikk: v.panD })}>${IKON.ned}</button>
-<button type="button" aria-label="Flytt utsnittet mot høyre"${o({ klikk: v.panR })}>${IKON.hoyre}</button>
+<button type="button" aria-label="Zoom inn" title="Zoom inn"${v.zoomInOff ? ' disabled' : ''}${o({ klikk: v.zoomIn })}>${IKON.pluss}</button>
+<button type="button" aria-label="Flytt utsnittet mot venstre" title="Flytt mot venstre"${o({ klikk: v.panL })}>${IKON.venstre}</button>
+<button type="button" aria-label="Flytt utsnittet opp" title="Flytt opp"${o({ klikk: v.panU })}>${IKON.opp}</button>
+<button type="button" aria-label="Flytt utsnittet ned" title="Flytt ned"${o({ klikk: v.panD })}>${IKON.ned}</button>
+<button type="button" aria-label="Flytt utsnittet mot høyre" title="Flytt mot høyre"${o({ klikk: v.panR })}>${IKON.hoyre}</button>
 <button type="button"${o({ klikk: v.zoomAll })}>Hele kartet</button>
-<button type="button"${v.zoomSelOff ? ' disabled' : ''}${o({ klikk: v.zoomSel })}>Zoom til valgt</button></div></div>`);
+<button type="button" aria-label="Zoom til valgt" title="Zoom til valgt"${v.zoomSelOff ? ' disabled' : ''}${o({ klikk: v.zoomSel })}>${IKON.lupe}</button></div>
+<button type="button" class="kart-knapp kart-maks-knapp" data-key="maks" aria-pressed="${!!this.maks}" aria-label="${this.maks ? 'Gå ut av maksimert visning' : 'Maksimer kartet'}" title="${this.maks ? 'Gå ut av maksimert visning (Esc)' : 'Maksimer kartet'}"${o({ klikk: () => this.veksleMaks() })}>${this.maks ? IKON.gjenopprett : IKON.maks}</button></div>`);
     // sti og status (tekstalternativ for kartet)
     ut.push('<nav class="kart-sti" aria-label="Sti i kartet"><span class="kart-sti-tittel">Sti:</span>');
     v.crumbs.forEach((c, i) => ut.push(`<button type="button" class="kart-smule" data-key="C${i}"${o({ klikk: c.pick })}>${esc(c.text)}</button><span aria-hidden="true">›</span>`));
@@ -1200,8 +1318,8 @@ export class Datakart {
     for (const t of v.themeLabs) ut.push(`<div aria-hidden="true" class="kart-tema" style="${esc(t.style)}">${esc(t.l1)}${t.has2 ? '<br>' + esc(t.l2) : ''}${t.has3 ? '<br>' + esc(t.l3) : ''}</div>`);
     for (const b of v.svcBtns) ut.push(`<button type="button" class="kart-s" data-key="${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
     for (const b of v.perlBtns) ut.push(`<button type="button" class="kart-s" data-key="P${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
-    for (const n of v.nodes) ut.push(`<button type="button" class="kart-n" data-key="N${esc(n.k)}"${o({ klikk: n.pick, inn: n.enter, ut: n.leave })} aria-pressed="${!!n.pressed}" aria-label="${esc(n.label)}" style="${esc(n.style)}"><span style="${esc(n.shape)}"><span style="${esc(n.inner)}"></span></span>${n.hasText ? esc(n.text) : ''}</button>`);
-    for (const x of v.plus) ut.push(`<button type="button" class="kart-pluss" data-key="X${esc(x.aria)}"${o({ klikk: x.pick })} aria-label="${esc(x.aria)}" style="${esc(x.style)}">${esc(x.text)}</button>`);
+    for (const n of v.nodes) ut.push(`<button type="button" class="kart-n" data-key="N${esc(n.k)}"${o({ klikk: n.pick, inn: n.enter, ut: n.leave })} aria-pressed="${!!n.pressed}" aria-label="${esc(n.label)}"${n.title ? ` title="${esc(n.title)}"` : ''} style="${esc(n.style)}"><span style="${esc(n.shape)}"><span style="${esc(n.inner)}"></span></span>${n.hasText ? esc(n.text) : ''}${n.ikon ? IKON[n.ikon] : ''}</button>`);
+    for (const x of v.plus) ut.push(`<button type="button" class="kart-pluss" data-key="X${esc(x.aria)}"${o({ klikk: x.pick })} aria-label="${esc(x.aria)}" title="${esc(x.aria)}" style="${esc(x.style)}">${IKON[x.ikon]}${x.text ? `<span>${esc(x.text)}</span>` : ''}</button>`);
     for (const a of v.actLabs) ut.push(`<span aria-hidden="true" class="kart-hl" style="${esc(a.style)}">${esc(a.text)}</span>`);
     for (const l of v.nodeLabs) ut.push(`<span aria-hidden="true" class="kart-navn" style="${esc(l.style)}">${esc(l.text)}</span>`);
     for (const x of v.extAt) ut.push(`<a class="kart-ext" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}" style="${esc(x.style)}">${IKON.globus}${IKON.ut}</a>`);
@@ -1242,10 +1360,20 @@ export class Datakart {
 <span id="kart-ui" class="kart-kl-etikett">Underinndeling</span><div role="group" aria-labelledby="kart-ui" class="kart-kl-valg">${v.uiBtns.map((u) => `<button type="button" class="kart-kl-knapp" aria-pressed="${u.on}"${o({ klikk: u.pick })}>${esc(u.text)}</button>`).join('')}</div>
 <span class="kart-fyll"></span><button type="button" class="kart-knapp liten"${o({ klikk: v.klClose })}>Vis på kartet (faste plasser)</button><p class="kart-kl-sum">${esc(v.klSum)}</p></div>
 <div class="kart-panel-innhold"><div style="${esc(v.klInner)}">`);
-    for (const f of v.klFrames) ut.push(`<div aria-hidden="true" style="${esc(f.style)}"></div>`);
-    for (const l of v.klLabs) ut.push(`<span aria-hidden="true" style="${esc(l.style)}">${esc(l.text)}</span>`);
-    for (const d of v.klDots) ut.push(`<button type="button" class="kart-s" data-key="K${d.si}"${o({ klikk: d.pick, inn: d.enter, ut: d.leave, fokus: d.enter, blur: d.leave })} aria-label="${esc(d.label)}" style="${esc(d.style)}"><span style="${esc(d.dot)}"></span></button>`);
-    for (const t of v.klTip) ut.push(`<div aria-hidden="true" class="kart-tip" style="${esc(t.style)}"><span class="kart-tip-tittel">${esc(t.text)}</span><span class="kart-tip-hint">${esc(t.hint)}</span></div>`);
+    const g = v.klG;
+    if (g) {
+      const lin = (l) => l.map((x) => `<span class="kart-g-linje">${esc(x)}</span>`).join('');
+      const hode = (id) => `<marker id="kart-g-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10z" class="kart-g-hode kart-g-hode-${id}"></path></marker>`;
+      ut.push(`<svg class="kart-g-svg" width="${g.w}" height="${g.h}" viewBox="${g.vb}" aria-hidden="true"><defs>${hode('p')}${hode('e')}${hode('n')}</defs>`);
+      for (const a of g.ar) ut.push(`<path class="${a.cls}" d="${a.d}" marker-end="url(#kart-g-p)"></path>`);
+      for (const e of g.ed) ut.push(`<path class="${e.cls}" d="${e.d}" marker-end="${e.m}"></path>`);
+      ut.push('</svg>');
+      ut.push(`<div class="kart-g-boks kart-g-omrade" style="${esc(g.area.style)}"><span class="kart-g-navn">${lin(g.area.lines)}</span><span class="kart-g-tall">${esc(g.area.sub)}</span></div>`);
+      for (const b of g.gs) ut.push(`<button type="button" class="${b.cls}" data-key="${esc(b.key)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}"${b.pressed ? ` aria-pressed="${b.pressed}"` : ''} style="${esc(b.style)}"><span class="kart-g-navn">${lin(b.lines)}</span><span class="kart-g-tall">${esc(b.n)}</span></button>`);
+      for (const b of g.ss) ut.push(`<button type="button" class="${b.cls}" data-key="${esc(b.key)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"><span class="kart-g-navn">${lin(b.lines)}</span></button>`);
+      for (const m of g.more) ut.push(m.pick ? `<button type="button" class="${m.cls}" data-key="${esc(m.key)}"${o({ klikk: m.pick })} aria-label="${esc(m.label)}" style="${esc(m.style)}">${esc(m.text)}</button>`
+        : `<a class="${m.cls}" data-key="${esc(m.key)}" href="${esc(this.listeHref())}" aria-label="${esc(m.label)}" style="${esc(m.style)}">${esc(m.text)}</a>`);
+    }
     ut.push('</div></div></section>');
     return ut.join('');
   }
@@ -1268,7 +1396,7 @@ export class Datakart {
       ut.push(`<section class="kart-gruppe" data-key="G${gi}${esc(g.title)}"><h3>${esc(g.label)}</h3><ul>`);
       for (const it of g.items) {
         ut.push(`<li data-key="I${esc(it.k)}"><button type="button" class="kart-rad${it.cur ? ' valgt' : ''}"${o({ klikk: it.pick, inn: it.enter, ut: it.leave, fokus: it.enter, blur: it.leave })} aria-label="${esc(it.aria)}"><span class="kart-rad-tekst"><span class="kart-rad-navn">${esc(it.text)}</span>${it.hasSub ? `<span class="kart-rad-under">${esc(it.sub)}</span>` : ''}</span><span class="kart-rad-tall mono">${esc(it.n)}</span><span aria-hidden="true" class="kart-ik kart-ik-pil"></span></button>`);
-        for (const pl of it.plus) ut.push(`<button type="button" class="kart-rad-pluss" aria-label="${esc(pl.aria)}" title="${esc(pl.aria)}"${o({ klikk: pl.pick })}>${esc(pl.text)}</button>`);
+        for (const pl of it.plus) ut.push(`<button type="button" class="kart-rad-pluss" aria-label="${esc(pl.aria)}" title="${esc(pl.aria)}"${o({ klikk: pl.pick })}><span aria-hidden="true" class="kart-ik kart-ik-${pl.ikon}"></span></button>`);
         for (const x of it.ext) ut.push(`<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}"><span aria-hidden="true" class="kart-ik kart-ik-globus"></span><span aria-hidden="true" class="kart-ik kart-ik-ut"></span>${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`);
         ut.push('</li>');
       }
@@ -1284,9 +1412,11 @@ export class Datakart {
     this.forklaringHtml = `<section class="kart-forklaring" aria-labelledby="kart-ft-t" data-key="ft"><h2 id="kart-ft-t">Tegnforklaring</h2><ul>
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M5 8h0M15 8h0M25 8h0" style="stroke: var(--i2)" stroke-width="6.5" stroke-linecap="round"></path></svg>', 'Tjeneste, fast plass i sitt tema')}
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 8 H33" style="stroke: var(--accent)" stroke-width="1.4"></path><path d="M17 8h0" style="stroke: var(--surface)" stroke-width="8.5" stroke-linecap="round"></path><path d="M17 8h0" style="stroke: var(--accent)" stroke-width="5" stroke-linecap="round"></path></svg>', 'Tilgang = én handling på én tjeneste: perle midt på lenken pakke/rolle → tjeneste. Klikk perlen for å velge handlingen og se alle pakker og roller som gir den')}
-${rad('<span class="kart-ft-boble">26</span>', 'Boble: over 80 tjenester fra én kilde samles per tema. Klikk folder ut, «Fold sammen» tar dem bort')}
-${rad('<span class="kart-ft-pluss">+</span>', '«+ hent … til» henter naboene til en node ett steg (også fra skuffen); «− Fold sammen» fjerner dem')}
-${rad('<span class="kart-ft-ramme"></span>', 'Velg klynge: myke rammer per pakke (Altinns inndeling), leverandør eller ressurstype. Delte tjenester står i overlappet')}
+${rad('<span class="kart-ft-boble">26</span>', 'Boble: over 80 tjenester fra én kilde samles per tema. Klikk folder ut, minus folder sammen igjen')}
+${rad('<span class="kart-ft-pluss">' + IKON.mer + '<span>12</span></span>', 'Pluss henter naboene til en node ett steg (tallet er tjenestene som kommer til), også fra skuffen')}
+${rad('<span class="kart-ft-pluss">' + IKON.mindre + '</span>', 'Minus folder sammen: fjerner det som ble hentet eller foldet ut')}
+${rad('<span class="kart-ft-lupe">' + IKON.lupe + '</span>', 'Lupe: zoom til det valgte')}
+${rad('<span class="kart-ft-ramme"></span>', 'Velg klynge: en graf med området øverst, pakkene (Altinns inndeling), leverandørene eller ressurstypene under, og tjenestene under gruppen sin. En tjeneste i flere pakker står én gang, med en pil fra hver')}
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><rect x="1" y="1" width="32" height="14" class="kart-tone-0"></rect><rect x="17" y="1" width="16" height="14" class="kart-tone-2"></rect><path d="M17 1V15" style="stroke: var(--surface)" stroke-width="2"></path></svg>', 'Temafelt (fullmaktsområde), skilt med en renne')}
 ${rad('<span class="kart-tegn-pakke stor"></span>', 'Tilgangspakke, plassert i tyngdepunktet av tjenestene sine')}
 ${rad('<span class="kart-ft-lev"></span>', 'Leverandør (tjenesteeier); størrelse = antall tjenester')}

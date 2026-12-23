@@ -13,7 +13,7 @@
  *
  * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om med «Om testutgaven»), merket «Testutgave»,
  * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang, skreddersydd pakke, samlet
- * tilgang, kopier CSV/JSON/tabell, deling med delingskode i en annen kontekst = lesetilgang, feil kode gir ryddig
+ * tilgang, kopier CSV/JSON/ArchiMate/tabell, deling med delingskode i en annen kontekst = lesetilgang, feil kode gir ryddig
  * feilmelding (feil kode ≠ fornyet kode), redaktør valgt med navnesøk (id-en vises aldri), endringslogg med navn, forny kode
  * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
  * før avkrysning, husk på enheten, sikkerhetskopi
@@ -347,6 +347,30 @@ let nettleser;
   const j = JSON.parse(await side.inputValue('#r-eksport-tekst'));
   sjekk('Kopier JSON: integrasjonsformatet datanavigator.egen-rolle.v1', j.format === 'datanavigator.egen-rolle.v1' && j.rolle.enkelttilganger.some((e) => e.urn === 'urn:altinn:resource:nav_syfo_dialog'));
   await side.keyboard.press('Escape');
+  await side.click('#r-eksport-archimate');
+  await side.waitForSelector('#r-eksport-tekst');
+  const amTekst = await side.inputValue('#r-eksport-tekst');
+  const am = await side.evaluate((xml) => {
+    const d = new DOMParser().parseFromString(xml, 'application/xml');
+    if (d.querySelector('parsererror')) return { feil: 'ikke velformet' };
+    const NS = 'http://www.opengroup.org/xsd/archimate/3.0/';
+    const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+    const m = d.documentElement;
+    const barn = (navn) => [...m.getElementsByTagNameNS(NS, navn)];
+    const el = Object.fromEntries(barn('element').map((e) => [e.getAttribute('identifier'), { type: e.getAttributeNS(XSI, 'type'), tekst: e.textContent }]));
+    const rel = barn('relationship').map((e) => ({ type: e.getAttributeNS(XSI, 'type'), fra: e.getAttribute('source'), til: e.getAttribute('target'), tekst: e.textContent }));
+    const ider = [...d.querySelectorAll('[identifier]')].map((e) => e.getAttribute('identifier'));
+    const syfo = Object.keys(el).find((id) => el[id].type === 'ApplicationService' && el[id].tekst.includes('nav_syfo_dialog'));
+    return { ns: m.namespaceURI, rot: m.localName, typer: [...new Set(Object.values(el).map((e) => e.type))].sort(),
+      iderOk: ider.every((i) => /^[A-Za-z_][A-Za-z0-9._-]*$/.test(i)) && new Set(ider).size === ider.length,
+      refOk: rel.every((r) => el[r.fra] && el[r.til]) && barn('node').every((e) => el[e.getAttribute('elementRef')]),
+      syfoServing: rel.filter((r) => r.type === 'Serving' && r.fra === syfo && el[r.til].type === 'BusinessRole').length, visning: barn('view').length };
+  }, amTekst);
+  sjekk('Kopier ArchiMate: velformet modell i ArchiMate-navnerommet med gyldige ID-er og referanser', !am.feil && am.rot === 'model' && am.ns === 'http://www.opengroup.org/xsd/archimate/3.0/'
+    && am.iderOk && am.refOk && am.visning === 1, JSON.stringify(am));
+  sjekk('Kopier ArchiMate: aktør, roller, pakker (Grouping) og tjenester, enkelttilgangen som Serving', ['ApplicationService', 'BusinessActor', 'BusinessRole', 'Grouping'].every((t) => am.typer.includes(t))
+    && am.syfoServing === 1 && /Archi/.test(await tekst(side, 'dialog[open]')), JSON.stringify(am.typer));
+  await side.keyboard.press('Escape');
   await side.click('#r-eksport-tabell');
   await side.waitForSelector('iframe.tu-forhandsvisning');
   await side.waitForTimeout(300);
@@ -419,6 +443,10 @@ let nettleser;
   await les.click('#r-eksport-csv');
   await les.waitForSelector('#r-eksport-tekst');
   sjekk('leser: Kopier CSV virker', (await les.inputValue('#r-eksport-tekst')).includes('nav_syfo_dialog'));
+  await les.keyboard.press('Escape');
+  await les.click('#r-eksport-archimate');
+  await les.waitForSelector('#r-eksport-tekst');
+  sjekk('leser: Kopier ArchiMate virker', /xsi:type="ApplicationService"/.test(await les.inputValue('#r-eksport-tekst')));
   await les.keyboard.press('Escape');
   await les.click('#r-bli-redaktor');
   await les.waitForSelector('dialog.tu-rdialog[open]');

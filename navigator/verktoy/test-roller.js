@@ -8,7 +8,7 @@
  * Dekker: forside, innlogging med e-post (engangslenke fra e-postloggen, brukt lenke, ugyldig adresse),
  * tomt arbeidsområde, ny rolle med tilgangspakke, enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), rolleoversikt, samlet tilgang
- * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, Word og PDF-utskrift) med innhold, «Vis i datakart»,
+ * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (Altinn 2 av og på: lagrede og ulagrede Altinn 2-valg vises ikke i noen form når det er av,
  * og serveren beholder dem), navn «Navigatøren», kompasslogo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
@@ -337,6 +337,34 @@ let server;
   const j = JSON.parse(json.innhold);
   sjekk('JSON: integrasjonsformat med urn for enkelttilgangen', /\.json$/.test(json.navn) && j.rolle && j.rolle.enkelttilganger.some((e) => e.urn === 'urn:altinn:resource:nav_syfo_dialog' && !e.handlinger.includes('write')), JSON.stringify(j.rolle || j).slice(0, 300));
   sjekk('JSON: tilgangene har kanDelegeresEnkeltvis', j.tilganger.every((t) => typeof t.kanDelegeresEnkeltvis === 'boolean'));
+  const archi = await lastNed(side, '#r-eksport-archimate');
+  const am = await side.evaluate((xml) => {
+    const d = new DOMParser().parseFromString(xml, 'application/xml');
+    if (d.querySelector('parsererror')) return { feil: 'ikke velformet' };
+    const NS = 'http://www.opengroup.org/xsd/archimate/3.0/';
+    const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+    const m = d.documentElement;
+    const barn = (e, navn) => [...e.getElementsByTagNameNS(NS, navn)];
+    const navnPa = (e) => (barn(e, 'name')[0] || {}).textContent || '';
+    const el = Object.fromEntries(barn(m, 'element').map((e) => [e.getAttribute('identifier'), { type: e.getAttributeNS(XSI, 'type'), navn: navnPa(e), tekst: e.textContent }]));
+    const rel = barn(m, 'relationship').map((e) => ({ type: e.getAttributeNS(XSI, 'type'), fra: e.getAttribute('source'), til: e.getAttribute('target'), tekst: e.textContent }));
+    const ider = [...d.querySelectorAll('[identifier]')].map((e) => e.getAttribute('identifier'));
+    const noder = new Set(barn(m, 'node').map((e) => e.getAttribute('identifier')));
+    return { rot: m.localName, ns: m.namespaceURI, modell: navnPa(m), el, rel,
+      iderOk: ider.every((i) => /^[A-Za-z_][A-Za-z0-9._-]*$/.test(i)) && new Set(ider).size === ider.length,
+      refOk: rel.every((r) => el[r.fra] && el[r.til]) && barn(m, 'node').every((e) => el[e.getAttribute('elementRef')])
+        && barn(m, 'connection').every((e) => noder.has(e.getAttribute('source')) && noder.has(e.getAttribute('target'))) };
+  }, archi.innhold);
+  sjekk('ArchiMate: .xml, velformet, model i ArchiMate-navnerommet, gyldige ID-er og referanser', /\.xml$/.test(archi.navn) && !am.feil && am.rot === 'model'
+    && am.ns === 'http://www.opengroup.org/xsd/archimate/3.0/' && /^Samlet tilgang for Skoleleder/.test(am.modell) && am.iderOk && am.refOk, archi.navn + ' ' + JSON.stringify(am).slice(0, 300));
+  const amTyper = am.el ? Object.values(am.el).map((e) => e.type) : [];
+  sjekk('ArchiMate: aktør, rolle, pakker som Grouping, tjenester som ApplicationService', ['BusinessActor', 'BusinessRole', 'Grouping', 'ApplicationService'].every((t) => amTyper.includes(t))
+    && amTyper.filter((t) => t === 'ApplicationService').length === Number((await tekst(side, '[data-tall="tjenester"] dd')).replace(/\s/g, '')), amTyper.join(','));
+  const amSyfo = am.el ? Object.keys(am.el).find((id) => am.el[id].type === 'ApplicationService' && am.el[id].tekst.includes('nav_syfo_dialog')) : null;
+  const amServ = (am.rel || []).filter((r) => r.type === 'Serving' && r.fra === amSyfo && am.el[r.til].type === 'BusinessRole' && /^Skoleleder/.test(am.el[r.til].navn));
+  sjekk('ArchiMate: enkelttilgangen er Serving til rollen med handlingen Les og uten Skriv', amServ.length === 1 && /Les/.test(amServ[0].tekst) && !/Skriv|write/.test(amServ[0].tekst), JSON.stringify(amServ));
+  sjekk('ArchiMate-knappen har aria-label og title, og formatet er forklart', (await side.getAttribute('#r-eksport-archimate', 'aria-label')) === 'Eksporter ArchiMate'
+    && /ArchiMate/.test(await side.getAttribute('#r-eksport-archimate', 'title') || '') && /ArchiMate:/.test(await tekst(side, '.r-formater')));
   const word = await lastNed(side, '#r-eksport-word');
   sjekk('Word: .doc med tittel, obs-merket og tabellen', /\.doc$/.test(word.navn) && /Samlet tilgang/.test(word.innhold) && /Ikke en funksjon i Altinn/i.test(word.innhold) && word.innhold.includes('nav_syfo_dialog') && /Enkelttilgang/.test(word.innhold), word.navn);
   await side.click('#r-eksport-pdf');
@@ -394,6 +422,8 @@ let server;
   sjekk('lesevisning: samlet tilgang virker', /Samlet tilgang/.test(await tekst(les, '#innhold .h1')) && await finnes(les, 'tr[data-tjeneste="nav_syfo_dialog"]'));
   const csvLes = await lastNed(les, '#r-eksport-csv');
   sjekk('lesevisning: CSV-eksport virker', csvLes.innhold.includes('nav_syfo_dialog'));
+  const archiLes = await lastNed(les, '#r-eksport-archimate');
+  sjekk('lesevisning: ArchiMate-eksport virker', /\.xml$/.test(archiLes.navn) && archiLes.innhold.includes('nav_syfo_dialog') && archiLes.innhold.includes('xsi:type="ApplicationService"'));
 
   // ---------- redaktør via invitasjon ----------
   const k4 = await nyKontekst();

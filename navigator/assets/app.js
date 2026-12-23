@@ -225,6 +225,8 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'om') return { type, del: a || null };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
+  // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
+  if (/^[\p{L}\d_-]+$/u.test(type || '')) return { type: 'ukjent' };
   return { type: 'start' };
 }
 
@@ -1386,6 +1388,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);
     else if (rute.type === 'roller') await visRoller(rute, nr);
+    else if (rute.type === 'ukjent') throw Object.assign(new Error('Siden finnes ikke.'), { status: 404 });
     else await visStart();
   } catch (f) {
     if (nr !== tilstand.teller) return;

@@ -1,0 +1,713 @@
+#!/usr/bin/env node
+/* Test av testutgaven av Navigatøren (statisk side for claude.ai) i en ekte nettleser (Playwright + Chromium).
+ *
+ *   node navigator/verktoy/test-testutgave.js [port] [testutgave-mappe] [mappe-for-skjermbilder]
+ *
+ * Uten testutgave-mappe bygges testutgaven i en midlertidig mappe med verktoy/bygg-testutgave.py. Skriptet starter
+ * en egen statisk server (python3 -m http.server på porten, standard 8798) og stopper den etterpå.
+ *
+ * claude.ai-kjøretiden finnes ikke her, så testen setter inn en falsk `claude.use` (bare i testen, via addInitScript;
+ * den finnes ikke i testutgavens filer). Lagringen (db) ligger i Node og deles av alle nettleserkontekster, med de
+ * samme reglene som deklareres for nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter
+ * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
+ *
+ * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om med «Om testutgaven»), merket «Testutgave»,
+ * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang, skreddersydd pakke, samlet
+ * tilgang, kopier CSV/JSON/tabell, deling med delingskode i en annen kontekst = lesetilgang, feil kode gir ryddig
+ * feilmelding (feil kode ≠ fornyet kode), redaktør valgt med navnesøk (id-en vises aldri), endringslogg med navn, forny kode
+ * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
+ * før avkrysning, husk på enheten, sikkerhetskopi
+ * og gjenoppretting, slett), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
+ * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på, fargetema, mobilbredde 390 px, uten lagring, ingen
+ * alert/confirm/prompt, ingen nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
+'use strict';
+const { chromium } = require('playwright');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+const net = require('net');
+
+const PORT = Number(process.argv[2] || 8798);
+const NAV = path.dirname(__dirname);
+let UT = process.argv[3] || '';
+const BILDER = process.argv[4] || '';
+if (BILDER) fs.mkdirSync(BILDER, { recursive: true });
+let TMP = null;
+if (!UT) {
+  TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'navigator-testutgave-'));
+  UT = path.join(TMP, 'ut');
+  execFileSync('python3', [path.join(__dirname, 'bygg-testutgave.py'), UT], { stdio: 'inherit' });
+}
+const BASIS = `http://127.0.0.1:${PORT}`;
+
+let ok = 0;
+const feil = [];
+const sjekk = (navn, betingelse, detalj = '') => {
+  if (betingelse) { ok++; console.log('  ok   ' + navn); } else { feil.push(navn + (detalj ? ' – ' + detalj : '')); console.log('  FEIL ' + navn + (detalj ? ' – ' + String(detalj).slice(0, 400) : '')); }
+};
+const bilde = async (side, navn, helside = true) => {
+  if (!BILDER) return;
+  await side.waitForTimeout(400);
+  await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
+};
+const vent = (ms) => new Promise((r) => setTimeout(r, ms));
+async function ventPaaPort() {
+  for (let i = 0; i < 80; i++) {
+    const oppe = await new Promise((r) => { const s = net.connect(PORT, '127.0.0.1', () => { s.end(); r(true); }); s.on('error', () => r(false)); });
+    if (oppe) return;
+    await vent(100);
+  }
+  throw new Error('Serveren startet ikke');
+}
+async function klar(side) {
+  await side.waitForTimeout(60);
+  await side.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && !document.querySelector('#r-kobler')
+    && document.querySelector('#innhold .h1, #innhold .feil-tittel, #innhold h1'), null, { timeout: 20000 });
+  await side.waitForTimeout(120);
+}
+async function gaa(side, hash) {
+  await side.evaluate((h) => { location.hash = h; }, hash);
+  await side.waitForFunction((h) => location.hash === h || location.hash.startsWith(h), hash);
+  await klar(side);
+}
+const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
+const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
+const BUNNTEKST = 'Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const merkevare = (side) => side.evaluate((bunn) => {
+  const avvik = [];
+  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
+  if (!document.querySelector('.topp .merke svg .merke-skive') || !document.querySelector('.topp .merke svg .merke-nord')) avvik.push('kompasslogo');
+  const b = document.querySelector('#bunn-privat');
+  if (!b || b.textContent.trim() !== bunn) avvik.push('bunntekst');
+  if (!/Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
+  if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/Navigatøren/g, ''))) avvik.push('feil navn i teksten');
+  if (!document.querySelector('.tu-merke') || document.querySelector('.tu-merke').textContent !== 'Testutgave') avvik.push('merket «Testutgave»');
+  return avvik;
+}, BUNNTEKST);
+
+/* ---------- falsk lagring i Node (deles av alle kontekster) ---------- */
+const lager = new Map();
+const MAKS = 256 * 1024;
+function dbKall(json) {
+  const { op, sti, data, eier } = JSON.parse(json);
+  const svar = (v) => JSON.stringify({ svar: v === undefined ? null : v });
+  const avvis = (m, kode = 'invalid_argument') => JSON.stringify({ feil: m, kode });
+  const deler = String(sti).split('/');
+  if (!['arbeidsomrader', 'tekster'].includes(deler[0])) return avvis('Ingen regel for stien.');
+  if (op === 'get') return svar(lager.has(sti) ? lager.get(sti) : null);
+  if (op === 'list') {
+    const ut = [];
+    for (const [k, v] of lager) if (k.startsWith(sti + '/') && !k.slice(sti.length + 1).includes('/')) ut.push([k.slice(sti.length + 1), v]);
+    return svar(ut.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  }
+  if (deler.length % 2 !== 0) return avvis('Et dokument må ha et partall antall ledd.');
+  if (deler[0] === 'tekster' && eier !== true) return avvis('Skriving avvist av reglene (tekster: write owner).');
+  if (op === 'set') {
+    if (JSON.stringify(data).length > MAKS) return avvis('Dokumentet er for stort.');
+    lager.set(sti, data);
+    return svar(true);
+  }
+  if (op === 'delete') { lager.delete(sti); return svar(true); }
+  return avvis('Ukjent operasjon.');
+}
+/** Den falske claude-kjøretiden. Kjøres i siden før sidens egne skript. */
+function falskClaude(cfg) {
+  if (cfg.ingen) { window.claude = { use: async () => null }; return; }
+  const kall = (op, sti, data) => window.tuTestDb(JSON.stringify({ op, sti, data, eier: cfg.eier })).then((s) => {
+    const r = JSON.parse(s);
+    if (r.feil) { const e = new Error(r.feil); e.code = r.kode; throw e; }
+    return r.svar;
+  });
+  const dyp = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(dyp); Object.freeze(o); } return o; };
+  const snapDok = (id, d) => ({ id, exists: d !== null && d !== undefined, data: () => (d === null || d === undefined ? undefined : dyp(d)) });
+  const doc = (sti) => ({
+    id: sti.split('/').pop(), path: sti,
+    get: async () => snapDok(sti.split('/').pop(), await kall('get', sti)),
+    set: (d) => kall('set', sti, JSON.parse(JSON.stringify(d))).then(() => undefined),
+    delete: () => kall('delete', sti).then(() => undefined),
+  });
+  const collection = (sti) => ({
+    doc: (id) => doc(sti + '/' + id),
+    get: async () => { const l = await kall('list', sti); return { docs: l.map(([id, d]) => snapDok(id, d)), size: l.length, empty: !l.length }; },
+    onSnapshot(cb, err) {
+      let sist = null;
+      let stopp = false;
+      const tikk = async () => {
+        if (stopp) return;
+        try {
+          const l = await kall('list', sti);
+          const j = JSON.stringify(l);
+          if (j !== sist) { sist = j; cb({ docs: l.map(([id, d]) => snapDok(id, d)), size: l.length, empty: !l.length }); }
+        } catch (e) { if (err) err(e); }
+        setTimeout(tikk, 250);
+      };
+      tikk();
+      return () => { stopp = true; };
+    },
+  });
+  const db = { doc, collection };
+  // Katalogen over personer i «organisasjonen» (navn slås opp med profiles(), søk med search()).
+  const KATALOG = { user_eier_7f3a9c01: 'Eva Eier', user_les_2b8d4e02: 'Lars Leser', user_tredje_00c3: 'Tora Tredje', user_mobil_00d4: 'Mona Mobil' };
+  const profil = (id) => ({ id, name: KATALOG[id] || '', avatarUrl: 'data:,', color: '#000', email: null, isMe: id === cfg.id, guest: false, roles: null });
+  const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: async () => true, can: async () => true,
+    profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => [id, profil(id)])),
+    search: async (q) => Object.keys(KATALOG).filter((id) => KATALOG[id].toLowerCase().includes(String(q).toLowerCase())).slice(0, 8).map(profil) };
+  window.claude = { use: async (navn) => (navn === 'db' ? db : navn === 'user' ? user : null) };
+}
+
+let server;
+let nettleser;
+(async () => {
+  server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', UT], { stdio: ['ignore', 'ignore', 'ignore'] });
+  await ventPaaPort();
+  nettleser = await chromium.launch();
+  const konsoll = [];
+  const dialoger = [];
+  const nedlastinger = [];
+  const adresser = [];
+  const nyKontekst = async (cfg, viewport = { width: 1440, height: 1000 }) => {
+    const k = await nettleser.newContext({ viewport, acceptDownloads: true });
+    await k.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASIS });
+    await k.exposeFunction('tuTestDb', dbKall);
+    await k.addInitScript(falskClaude, cfg);
+    await k.addInitScript(() => {
+      try { // (ikke i den sandkassede forhåndsvisningsrammen, som ikke har lagring)
+        if (!sessionStorage.getItem('test-init')) { localStorage.clear(); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('test-init', '1'); }
+      } catch { /* */ }
+    });
+    return k;
+  };
+  const lytt = (side, navn) => {
+    side.on('console', (m) => { if (m.type() === 'error') konsoll.push(`${navn}: ${m.text()}`); });
+    side.on('pageerror', (e) => konsoll.push(`${navn}: ${e.message}`));
+    side.on('dialog', (d) => { dialoger.push(`${navn}: ${d.type()} ${d.message()}`); d.dismiss().catch(() => {}); });
+    side.on('download', (d) => nedlastinger.push(`${navn}: ${d.suggestedFilename()}`));
+    side.on('popup', (p) => dialoger.push(`${navn}: popup ${p.url()}`));
+    side.on('framenavigated', (f) => { if (f === side.mainFrame()) adresser.push(f.url()); });
+    return side;
+  };
+  const hashLogg = async (side) => { adresser.push(await side.evaluate(() => location.href)); };
+
+  const EIER = 'user_eier_7f3a9c01';
+  const LESER = 'user_les_2b8d4e02';
+  const kA = await nyKontekst({ id: EIER, eier: true });
+  const side = lytt(await kA.newPage(), 'eier');
+
+  // ---------- Utforsk, API uten PHP ----------
+  console.log('Navigatøren: Utforsk, Datakart og Om');
+  await side.goto(BASIS + '/');
+  await side.waitForSelector('.omrader a', { state: 'attached', timeout: 20000 });
+  await klar(side);
+  sjekk('Utforsk: områdene vises (lokalt API)', (await side.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
+  sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
+  sjekk('navn, kompasslogo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
+  await bilde(side, 'T01-utforsk');
+  await side.fill('#sok-felt', 'sykefravær');
+  await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });
+  sjekk('søk gir treff', (await side.$$eval('#sok-liste [role=option]', (l) => l.length)) > 0);
+  await side.keyboard.press('Escape');
+  await gaa(side, '#/tjeneste/nav_syfo_dialog');
+  sjekk('tjenestesiden vises med detaljer fra delfilene', /sykefravær/i.test(await tekst(side, '#innhold h1')), await tekst(side, '#innhold h1'));
+  const alleData = await finnes(side, '.alle-data');
+  if (alleData) sjekk('«Alle data»: ingen «Last ned JSON»-knapp, men «Kopier som JSON»', !/Last ned JSON/.test(await tekst(side, '.alle-data')) && /Kopier som JSON/.test(await tekst(side, '.alle-data')));
+  sjekk('ingen mailto-lenker', !(await finnes(side, 'a[href^="mailto:"]')));
+  for (const h of ['#/finnesikke-xyz', '#/innstillinger', '#/pakke']) {
+    await gaa(side, h);
+    sjekk(`ukjent rute ${h} gir «Fant ikke» (ikke oversikten), med bunntekst`, /Fant ikke det du lette etter/.test(await tekst(side, '#innhold h1')) && (await merkevare(side)).length === 0, await tekst(side, '#innhold h1'));
+  }
+  await gaa(side, '#/om');
+  await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
+  const om = await tekst(side, '#tu-om');
+  sjekk('Om: «Om testutgaven» med ærlig sikkerhetstekst', /ikke en tilgangskontroll på serveren/.test(om) && /med tekniske grep endre innholdet/.test(om) && /overskrive eller slette/.test(om) && /heller ikke vi/.test(om) && /Contributor/.test(om), om.slice(0, 200));
+  sjekk('Om: synlige metadata og klartekst i tekster nevnes', /uten nøkkel/.test(om) && /loggdokumenter/.test(om) && /klartekst sammen med eierens bruker-id/.test(om), om.slice(0, 300));
+  const omSide = await side.evaluate(() => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelector('#tu-om')?.remove(); return k.textContent; });
+  sjekk('Om: ingen påstander om e-post og kontofil i testutgaven', !/kontofil|innlogging med e-post|engangslenke|PDF, Word/i.test(omSide), (omSide.match(/.{60}(kontofil|innlogging med e-post|engangslenke|PDF, Word).{60}/i) || [''])[0]);
+  await bilde(side, 'T02-om-testutgaven', false);
+  await side.click('#vb-kart');
+  await side.waitForSelector('.kart-flate', { timeout: 20000 });
+  await side.waitForTimeout(500);
+  sjekk('Datakart vises', await side.isVisible('.kart-flate'));
+  await bilde(side, 'T03-datakart', false);
+
+  // ---------- Egne roller: forside og opprett ----------
+  console.log('Egne roller: opprett med nøkkelskjermen');
+  await gaa(side, '#/roller');
+  sjekk('forsiden: «Opprett eller åpne arbeidsområde» og «Åpne med delingskode»', /Opprett eller åpne/.test(await tekst(side, '#r-til-logg-inn')) && /Åpne med delingskode/.test(await tekst(side, '#r-apne-delt')));
+  sjekk('forsiden: ingen e-post i teksten', !/e-post/i.test(await side.evaluate(() => document.querySelector('#innhold').innerText)), '');
+  await bilde(side, 'T10-roller-forside');
+  await side.click('#r-til-logg-inn');
+  await klar(side);
+  await side.fill('#r-kode', 'NAV1-123');
+  await side.click('#r-apne-kode');
+  await side.waitForSelector('#r-kode-feil:not([hidden])');
+  sjekk('ufullstendig kode gir ryddig feilmelding', /ufullstendig/.test(await tekst(side, '#r-kode-feil')), await tekst(side, '#r-kode-feil'));
+  await side.fill('#r-kode', 'NAV1-0123456789abcdef0123.' + 'A'.repeat(43));
+  await side.click('#r-apne-kode');
+  await side.waitForFunction(() => /Fant ikke/.test(document.querySelector('#r-kode-feil').textContent));
+  sjekk('ukjent kode gir «Fant ikke …»', true);
+  await bilde(side, 'T11-opprett-eller-apne', false);
+  await side.fill('#r-nytt-navn', 'Eksempel kommune – oppvekst');
+  await side.click('#r-opprett');
+  await side.waitForSelector('#r-nokkelside', { timeout: 15000 });
+  const kode = await tekst(side, '#r-nokkel');
+  sjekk('nøkkelskjermen: «Krypteringsnøkkelen er <delingskode>.»', /^NAV1-[0-9a-f]{20}\.[A-Za-z0-9_-]{43}$/.test(kode) && (await tekst(side, '#r-nokkeltekst')) === `Krypteringsnøkkelen er ${kode}.`, await tekst(side, '#r-nokkeltekst'));
+  sjekk('nøkkelskjermen: varselteksten', (await tekst(side, '#r-nokkelvarsel')) === 'Ta godt vare på denne. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.');
+  sjekk('nøkkelskjermen: kan ikke gå videre før avkrysning', await side.isDisabled('#r-fortsett'));
+  await side.click('#r-kopier-nokkel');
+  const utklipp = await side.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  sjekk('«Kopier nøkkelen» kopierer setningen med koden', utklipp === `Krypteringsnøkkelen er ${kode}.`, utklipp);
+  await bilde(side, 'T12-nokkel', false);
+  await side.evaluate(() => { location.hash = '#/'; });
+  await side.waitForSelector('#r-nokkelside', { timeout: 10000 });
+  sjekk('nøkkelskjermen: navigasjon bort før avkrysning sender tilbake til nøkkelen', (await tekst(side, '#r-nokkel')) === kode && /^#\/roller/.test(await side.evaluate(() => location.hash)));
+  await side.reload();
+  await side.waitForSelector('#r-nokkelside', { timeout: 20000 });
+  sjekk('nøkkelskjermen: vises igjen etter omlasting før avkrysning (nøkkelen er ikke tapt)', (await tekst(side, '#r-nokkel')) === kode);
+  await side.check('#r-tatt-vare');
+  await side.click('#r-fortsett');
+  await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}$/.test(location.hash));
+  await klar(side);
+  const aid = (await side.evaluate(() => location.hash)).split('/')[2];
+  sjekk('koden står ikke i adressen', !(await side.evaluate(() => location.href)).includes('NAV1-') && kode.includes(aid));
+  sjekk('tomt arbeidsområde', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
+  sjekk('koden huskes ikke uten avkrysning', await side.evaluate(() => !localStorage.getItem('navigator-tu-koder')));
+  sjekk('nøkkelen er fjernet fra fanens midlertidige lager etter avkrysning', await side.evaluate(() => !sessionStorage.getItem('navigator-tu-ventende-nokkel')));
+
+  // ---------- rolle ----------
+  console.log('Rolle, skreddersydd pakke og samlet tilgang');
+  await side.click('#r-ny-rolle');
+  await klar(side);
+  await side.fill('#r-rolle-navn', 'Skoleleder');
+  await side.fill('#r-rolle-ansvarlig', 'Kommunalsjef oppvekst');
+  await side.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar og ansvar for SFO.');
+  await side.fill('#r-pakkesok', 'sfo');
+  await side.waitForSelector('#r-pakketreff .r-treff');
+  await side.click('#r-pakketreff button[aria-label="Legg til SFO-leder"]');
+  await side.waitForSelector('#r-sek-pakker .r-valgt-chip');
+  await side.fill('#r-enkeltsok', 'MinID-i-skolen');
+  await side.waitForTimeout(400);
+  sjekk('enkelttilganger: tjeneste som ikke kan delegeres enkeltvis kan ikke velges', !(await tekst(side, '#r-enkelttreff')).includes('MinID-i-skolen'));
+  await side.fill('#r-enkeltsok', 'sykefraværsoppfølging til arbeidsgiver');
+  await side.waitForSelector('#r-enkelttreff button');
+  await side.click('#r-enkelttreff button[aria-label^="Legg til Meldinger om sykefraværsoppfølging"]');
+  await side.waitForSelector('#r-enkeltliste [data-tjeneste="nav_syfo_dialog"]');
+  await side.click('#r-e-nav_syfo_dialog-write');
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
+  await klar(side);
+  const rid = (await side.evaluate(() => location.hash)).split('/').pop();
+  sjekk('rollen er lagret', /Sist lagret/.test(await tekst(side, '#r-rolle-status')), await tekst(side, '#r-rolle-status'));
+  const lagret = await side.evaluate(async ([a, r]) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).roller.find((x) => x.id === r), [aid, rid]);
+  sjekk('enkelttilgangen er lagret uten Skriv (samme regler som roller.php)', JSON.stringify(lagret.enkelttilganger) === JSON.stringify([{ tjeneste: 'nav_syfo_dialog', handlinger: ['read', 'subscribe', 'access'] }]), JSON.stringify(lagret.enkelttilganger));
+  const forMye = await side.evaluate(async ([a, r]) => { const s = await fetch(`api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', headers: { 'X-Nokkel': 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'x'.repeat(81) }) }); return [s.status, (await s.json()).feil]; }, [aid, rid]);
+  sjekk('servergrense portert: navn over 80 tegn avvises', forMye[0] === 400 && /80 tegn/.test(forMye[1]), JSON.stringify(forMye));
+  const ikkeDelegerbar = await side.evaluate(async ([a, r]) => { const s = await fetch(`api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', headers: { 'X-Nokkel': 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ enkelttilganger: [{ tjeneste: 'udir-minid-i-skolen', handlinger: ['read'] }] }) }); return s.status; }, [aid, rid]);
+  sjekk('servergrense portert: ukjent / ikke-delegerbar enkelttilgang avvises', ikkeDelegerbar === 400, String(ikkeDelegerbar));
+
+  await side.click('#r-ny-skr');
+  await side.waitForFunction(() => location.hash.endsWith('/ny-pakke'));
+  await klar(side);
+  await side.fill('#r-pakke-navn', 'Skoleleder standard');
+  await side.fill('#r-pakke-beskrivelse', 'Daglig drift av grunnskole.');
+  await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
+  await side.waitForSelector('#r-apne-skoleleder');
+  await side.click('#r-apne-skoleleder');
+  await side.waitForSelector('.r-gruppe [data-kilde="pakke:skoleleder"]');
+  for (const id of await side.$$eval('.r-gruppe [data-kilde="pakke:skoleleder"] .r-avkryss:not([disabled])', (x) => x.slice(0, 3).map((b) => b.id))) await side.check('#' + id);
+  await side.click('#r-apne-sfo-leder');
+  await side.waitForSelector('.r-gruppe [data-kilde="pakke:sfo-leder"]');
+  await side.check(await side.$$eval('.r-gruppe [data-kilde="pakke:sfo-leder"] .r-avkryss:not([disabled])', (x) => '#' + x[0].id));
+  await side.waitForTimeout(150);
+  await side.click('#r-lagre-pakke');
+  await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid, { timeout: 15000 });
+  await klar(side);
+  sjekk('skreddersydd pakke lagt til rollen', /Skoleleder standard/.test(await tekst(side, '#r-sek-skr')));
+  await bilde(side, 'T13-rolle');
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('rolleoversikten viser rollen', /Skoleleder/.test(await tekst(side, '[data-rolle]')));
+  await bilde(side, 'T14-rolleoversikt');
+
+  await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
+  const rad = await tekst(side, '#r-samlet-tabell tr[data-tjeneste="nav_syfo_dialog"]');
+  sjekk('samlet tilgang: enkelttilgangen uten Skriv', /Enkelttilgang/.test(rad) && !/Skriv/.test(rad), rad);
+  sjekk('samlet tilgang: tre kilder og overlapp', (await tekst(side, '[data-tall="kilder"] dd')).trim() === '3' && (await side.$$eval('tr.r-overlapp', (l) => l.length)) >= 1);
+  await bilde(side, 'T15-samlet');
+  await side.click('#r-eksport-csv');
+  await side.waitForSelector('#r-eksport-tekst');
+  const csv = await side.inputValue('#r-eksport-tekst');
+  sjekk('Kopier CSV: semikolon, kolonner og enkelttilgang', /"tjeneste_id";"tjeneste"/.test(csv.split('\n')[0]) && csv.split('\n').some((l) => l.includes('nav_syfo_dialog') && l.includes('Enkelttilgang')), csv.split('\n')[0]);
+  await side.click('#r-eksport-kopier');
+  sjekk('Kopier CSV: på utklippstavlen', (await side.evaluate(() => navigator.clipboard.readText())).includes('nav_syfo_dialog'));
+  await bilde(side, 'T16-kopier-csv', false);
+  await side.keyboard.press('Escape');
+  await side.click('#r-eksport-json');
+  await side.waitForSelector('#r-eksport-tekst');
+  const j = JSON.parse(await side.inputValue('#r-eksport-tekst'));
+  sjekk('Kopier JSON: integrasjonsformatet datanavigator.egen-rolle.v1', j.format === 'datanavigator.egen-rolle.v1' && j.rolle.enkelttilganger.some((e) => e.urn === 'urn:altinn:resource:nav_syfo_dialog'));
+  await side.keyboard.press('Escape');
+  await side.click('#r-eksport-tabell');
+  await side.waitForSelector('iframe.tu-forhandsvisning');
+  await side.waitForTimeout(300);
+  const tabell = await side.frameLocator('iframe.tu-forhandsvisning').locator('body').innerText();
+  sjekk('Tabell: forhåndsvisning med rollen og tjenestene', /Samlet tilgang/.test(tabell) && /nav_syfo_dialog/.test(tabell));
+  await side.click('#r-kopier-tabell');
+  await side.keyboard.press('Escape');
+
+  // ---------- ingen klartekst i lagringen ----------
+  console.log('Kryptering');
+  const alt = JSON.stringify([...lager]);
+  const klartekst = ['Skoleleder', 'oppvekst', 'Kommunalsjef', 'Rektor', 'nav_syfo_dialog', 'sfo-leder', EIER, 'Eksempel kommune'].filter((x) => alt.includes(x));
+  sjekk('ingen klartekst i lagrede dokumenter (navn, roller, tjenester, bruker-id)', klartekst.length === 0, klartekst.join(', '));
+  const ws = lager.get('arbeidsomrader/' + aid);
+  sjekk('arbeidsområdet er { v:1, kid, z, iv, ct, endret }', ws && ws.v === 1 && Object.keys(ws).sort().join() === 'ct,endret,iv,kid,v,z', ws && Object.keys(ws).join());
+  const loggDok = [...lager.keys()].filter((k) => k.startsWith(`arbeidsomrader/${aid}/logg/`));
+  sjekk('endringsloggen er kryptert i egne dokumenter', loggDok.length >= 1 && loggDok.every((k) => lager.get(k).v === 1 && lager.get(k).ct));
+  const ivFor = ws.iv;
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.fill('#r-wsnavn', 'Eksempel kommune – oppvekst og skole');
+  await side.click('#r-lagre-wsnavn');
+  await side.waitForFunction(() => /skole/.test(document.querySelector('.r-wsnavn').textContent));
+  sjekk('ny IV for hver lagring', lager.get('arbeidsomrader/' + aid).iv !== ivFor);
+  sjekk('sikkerhetsteksten i Innstillinger er ærlig om regelen i siden', /ikke en tilgangskontroll på serveren/.test(await tekst(side, '#r-sikkerhet')) && /dataene tapt/.test(await tekst(side, '#r-sikkerhet')));
+  await bilde(side, 'T17-innstillinger');
+
+  // ---------- deling ----------
+  console.log('Deling med delingskode');
+  await gaa(side, `#/roller/${aid}`);
+  await side.click('#r-del');
+  await side.waitForSelector('#r-deldialog[open]');
+  const delt = await side.inputValue('#r-delingslenke');
+  sjekk('deling: delingskoden vises i dialogen', delt === kode, delt);
+  sjekk('deling: ingen e-post i dialogen', !/e-post/i.test(await tekst(side, '#r-deldialog')));
+  await bilde(side, 'T18-deling', false);
+  await side.keyboard.press('Escape');
+
+  const kB = await nyKontekst({ id: LESER, eier: false });
+  const les = lytt(await kB.newPage(), 'leser');
+  await les.goto(BASIS + '/#/roller');
+  await klar(les);
+  sjekk('leser: «Rediger tekster» vises ikke', !(await les.isVisible('#tu-rediger')));
+  await les.click('#r-apne-delt');
+  await klar(les);
+  await les.waitForTimeout(100);
+  sjekk('«Åpne med delingskode» gir fokus i kodefeltet', await les.evaluate(() => document.activeElement.id) === 'r-kode');
+  const galKode = kode.slice(0, -6) + (kode.slice(-6) === 'AAAAAA' ? 'BBBBBB' : 'AAAAAA');
+  await les.fill('#r-kode', galKode);
+  await les.click('#r-apne-kode');
+  await les.waitForSelector('#r-kode-feil:not([hidden])');
+  const galFeil = await tekst(les, '#r-kode-feil');
+  sjekk('feil nøkkel gir «passer ikke» (ikke «fornyet»), uten tekniske detaljer', /passer ikke/.test(galFeil) && !/fornyet|virker ikke lenger/.test(galFeil) && !/Error|exception|undefined|AES|Operation/i.test(galFeil), galFeil);
+  await les.fill('#r-kode', '  ' + kode + '\n');
+  await les.click('#r-apne-kode');
+  await les.waitForFunction((a) => location.hash === '#/roller/delt/' + a, aid, { timeout: 15000 });
+  await klar(les);
+  await hashLogg(les);
+  sjekk('leser: lesevisning med banner og rollen', /delingskoden/.test(await tekst(les, '.r-banner')) && /Skoleleder/.test(await tekst(les, '#r-les-h1')));
+  sjekk('leser: ingen endringsknapper', !(await finnes(les, '#r-ny-rolle, #r-lagre-rolle, #r-del, #r-slett-rolle, .r-fane[href$="/logg"]')));
+  sjekk('leser: toppfeltet sier «Lesetilgang»', /Lesetilgang/.test(await tekst(les, '#roller-konto')));
+  await bilde(les, 'T20-lesevisning');
+  const skriv = await les.evaluate(async (a) => (await fetch(`api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Nokkel': 'x' }, body: '{"navn":"x"}' })).status, aid);
+  sjekk('leser: skriving avvises av siden (ikke redaktør)', skriv === 403, String(skriv));
+  await gaa(les, `#/roller/${aid}`);
+  sjekk('leser: arbeidsområde-adressen sender til lesevisningen', (await les.evaluate(() => location.hash)) === '#/roller/delt/' + aid);
+  await les.click('#r-se-samlet');
+  await les.waitForFunction(() => location.hash.endsWith('/samlet'));
+  await klar(les);
+  sjekk('leser: samlet tilgang virker', await finnes(les, 'tr[data-tjeneste="nav_syfo_dialog"]'));
+  await les.click('#r-eksport-csv');
+  await les.waitForSelector('#r-eksport-tekst');
+  sjekk('leser: Kopier CSV virker', (await les.inputValue('#r-eksport-tekst')).includes('nav_syfo_dialog'));
+  await les.keyboard.press('Escape');
+  await les.click('#r-bli-redaktor');
+  await les.waitForSelector('dialog.tu-rdialog[open]');
+  const bli = await tekst(les, 'dialog.tu-rdialog');
+  sjekk('leser: «Slik blir du redaktør» forklarer navnesøk og Contributor, uten å vise bruker-id-en', /søker på navnet ditt/.test(bli) && /Contributor/.test(bli) && !bli.includes(LESER), bli.slice(0, 200));
+  await les.keyboard.press('Escape');
+
+  // ---------- redaktør ----------
+  console.log('Redaktør med bruker-id');
+  await side.click('#r-del');
+  await side.waitForSelector('#r-deldialog[open]');
+  await side.fill('#r-ny-redaktor', 'lars');
+  await side.waitForSelector('#r-redaktor-treff button');
+  sjekk('redaktør: søk på navn gir treff (uten id)', /Lars Leser/.test(await tekst(side, '#r-redaktor-treff')) && !(await tekst(side, '#r-redaktor-treff')).includes(LESER));
+  await side.click('#r-redaktor-treff button');
+  await side.waitForFunction(() => document.querySelectorAll('#r-medlemmer li').length === 2);
+  sjekk('redaktøren er lagt til (vist med navn, ikke id)', /Lars Leser/.test(await tekst(side, '#r-medlemmer')) && /Eva Eier/.test(await tekst(side, '#r-medlemmer')), await tekst(side, '#r-medlemmer'));
+  sjekk('ingen bruker-id vises i delingsdialogen', !/user_/.test(await tekst(side, '#r-deldialog')));
+  sjekk('delingsdialogen: ærlig om at redigering er en regel i siden', /tekniske grep/.test(await tekst(side, '#r-deldialog')) && /Contributor/.test(await tekst(side, '#r-deldialog')));
+  await side.keyboard.press('Escape');
+  sjekk('redaktørlisten er kryptert (bruker-id-en står ikke i lagringen)', !JSON.stringify([...lager]).includes(LESER));
+  await gaa(les, `#/roller/${aid}/rolle/${rid}`);
+  sjekk('redaktøren åpner rollen for redigering', await finnes(les, '#r-lagre-rolle'));
+  await les.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.');
+  await les.click('#r-lagre-rolle');
+  await les.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent), null, { timeout: 15000 });
+  sjekk('redaktøren kan endre rollen (status viser navnet)', /Lars Leser/.test(await tekst(les, '#r-rolle-status')), await tekst(les, '#r-rolle-status'));
+
+  // ---------- endringslogg ----------
+  await gaa(side, `#/roller/${aid}/logg`);
+  const logg = await tekst(side, '#r-loggtabell tbody');
+  sjekk('endringslogg: oppføringer fra begge redaktørene, med navn', /Lars Leser/.test(logg) && /Eva Eier/.test(logg) && /Redaktør lagt til/.test(logg) && !/user_|…/.test(logg), logg.slice(0, 300));
+  sjekk('ingen bruker-id i endringsloggen', !/user_/.test(await side.evaluate(() => document.body.innerText)));
+  await bilde(side, 'T21-endringslogg');
+  await side.click('#r-logg-csv');
+  await side.waitForSelector('#r-eksport-tekst');
+  sjekk('endringslogg: Kopier CSV', (await side.inputValue('#r-eksport-tekst')).split('\n').length > 3);
+  await side.keyboard.press('Escape');
+
+  // ---------- sikkerhetskopi og gjenoppretting ----------
+  console.log('Sikkerhetskopi, forny og husk');
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.click('#r-kopier-kopi');
+  await side.waitForSelector('#r-eksport-tekst');
+  const kopi = await side.inputValue('#r-eksport-tekst');
+  sjekk('sikkerhetskopi: kryptert JSON med koden', /navigator\.testutgave\.sikkerhetskopi\.v1/.test(kopi) && kopi.includes(kode) && !kopi.includes('Skoleleder'));
+  await side.keyboard.press('Escape');
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  await side.click('#r-slett-rolle');
+  await side.waitForSelector('dialog.r-bekreft[open]');
+  await side.click('#r-b-ok');
+  await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
+  await klar(side);
+  sjekk('rollen er slettet', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')));
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.click('#r-gjenopprett');
+  await side.fill('#r-gjenopprett-tekst', '{"tull":1}');
+  await side.click('#r-gjenopprett-ok');
+  await side.waitForSelector('#r-gjenopprett-feil:not([hidden])');
+  sjekk('gjenoppretting: ugyldig kopi gir ryddig feil', /ikke en sikkerhetskopi/.test(await tekst(side, '#r-gjenopprett-feil')));
+  await side.fill('#r-gjenopprett-tekst', kopi);
+  await side.click('#r-gjenopprett-ok');
+  await side.waitForTimeout(800);
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('gjenoppretting: rollen er tilbake', /Skoleleder/.test(await tekst(side, '[data-rolle]')), await tekst(side, '#innhold'));
+
+  // ---------- forny (med en samtidig lagring fra en redaktør som har den gamle koden) ----------
+  await gaa(les, `#/roller/${aid}/rolle/${rid}`);
+  await les.fill('#r-rolle-behov', 'Lagret med gammel kode etter fornyelse – skal avvises.');
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.click('#r-innst-forny');
+  await side.waitForSelector('dialog.r-bekreft[open]');
+  await side.click('#r-b-ok');
+  await side.waitForSelector('#r-eksport-tekst');
+  const nyKode = ((await side.inputValue('#r-eksport-tekst')).match(/NAV1-[0-9a-f]{20}\.[A-Za-z0-9_-]{43}/) || [''])[0];
+  sjekk('forny: ny kode for samme arbeidsområde', nyKode && nyKode !== kode && nyKode.includes(aid), nyKode);
+  await side.keyboard.press('Escape');
+  await klar(side);
+  sjekk('forny: Innstillinger viser den nye koden', (await side.inputValue('#r-innst-kode')) === nyKode);
+  const kidFor = lager.get('arbeidsomrader/' + aid).kid;
+  await les.click('#r-lagre-rolle');
+  await les.waitForTimeout(1500);
+  const etterSamtidig = lager.get('arbeidsomrader/' + aid);
+  sjekk('samtidig lagring med gammel kode etter fornyelse avvises og angrer ikke fornyelsen', etterSamtidig.kid === kidFor && (etterSamtidig.gamle || []).length === 1
+    && /fornyet|virker ikke lenger/i.test(await les.evaluate(() => document.querySelector('#innhold').innerText)), JSON.stringify({ kid: etterSamtidig.kid, kidFor, gamle: etterSamtidig.gamle }));
+  const kC = await nyKontekst({ id: 'user_tredje_00c3', eier: false });
+  const tredje = lytt(await kC.newPage(), 'tredje');
+  await tredje.goto(BASIS + '/#/roller/logg-inn');
+  await klar(tredje);
+  await tredje.fill('#r-kode', kode);
+  await tredje.click('#r-apne-kode');
+  await tredje.waitForSelector('#r-kode-feil:not([hidden])');
+  sjekk('forny: den gamle koden virker ikke lenger', /virker ikke lenger/.test(await tekst(tredje, '#r-kode-feil')), await tekst(tredje, '#r-kode-feil'));
+  await bilde(tredje, 'T22-gammel-kode', false);
+  await gaa(les, `#/roller/delt/${aid}`);
+  sjekk('forny: redaktøren med gammel kode får beskjed om fornyet kode', /fornyet/i.test(await tekst(les, '#innhold')), await tekst(les, '#innhold'));
+  await tredje.fill('#r-kode', nyKode);
+  await tredje.check('#r-husk');
+  await tredje.click('#r-apne-kode');
+  await tredje.waitForFunction((a) => location.hash === '#/roller/delt/' + a, aid, { timeout: 15000 });
+  await klar(tredje);
+  sjekk('husk: koden lagres i localStorage bare når det er krysset av', await tredje.evaluate(() => !!localStorage.getItem('navigator-tu-koder')));
+  await tredje.reload();
+  await klar(tredje);
+  sjekk('husk: etter ny lasting er arbeidsområdet fortsatt åpent', /Skoleleder/.test(await tekst(tredje, '#r-les-h1')), await tekst(tredje, '#innhold'));
+  await les.reload();
+  await klar(les);
+  await gaa(les, `#/roller/delt/${aid}`);
+  sjekk('uten «husk»: koden er glemt etter ny lasting', /ikke åpnet/i.test(await tekst(les, '#innhold')), await tekst(les, '#innhold'));
+  await kC.close();
+
+  // ---------- Altinn 2 ----------
+  console.log('Altinn 2, Rediger tekster, tema og mobil');
+  const rid2 = await side.evaluate(async (a) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).roller[0].id, aid);
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.check('#r-vis-a2');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
+  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  await side.click('#r-legg-til-rolle');
+  await side.fill('#r-rollesok-felt', 'Taushetsbelagt post - oppvekst');
+  await side.waitForSelector('#r-sek-roller .r-treff button');
+  await side.click('#r-sek-roller .r-treff button');
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+  await klar(side);
+  sjekk('Altinn 2 på: Altinn 2-rollen er lagret', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')));
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.uncheck('#r-vis-a2');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
+  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  sjekk('Altinn 2 av: Altinn 2-rollen vises ikke', !/Taushetsbelagt/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
+  await side.fill('#r-rolle-behov', 'Endret med Altinn 2 av.');
+  await side.click('#r-lagre-rolle');
+  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.check('#r-vis-a2');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
+  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  sjekk('Altinn 2 på igjen: valget er beholdt etter lagring med Altinn 2 av', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')));
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.uncheck('#r-vis-a2');
+  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
+
+  // ---------- Rediger tekster ----------
+  await gaa(side, '#/');
+  await side.click('#tu-rediger');
+  sjekk('Rediger tekster: bryteren er på', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'true');
+  await side.waitForSelector('.om-lenke[data-tu-tekst]', { timeout: 5000 });
+  await bilde(side, 'T30-rediger-tekster', false);
+  await side.click('.om-lenke');
+  await side.waitForSelector('#tu-tekstfelt');
+  sjekk('Rediger tekster: klikk åpner redigering (ikke lenken)', (await side.evaluate(() => location.hash)) === '#/' && /index\.html/.test(await tekst(side, '.tu-dialog')));
+  await side.fill('#tu-tekstfelt', 'Om dataene og testen');
+  await bilde(side, 'T31-rediger-tekst', false);
+  await side.click('#tu-lagre-tekst');
+  await side.waitForFunction(() => document.querySelector('.om-lenke').textContent === 'Om dataene og testen');
+  const tekstDok = [...lager.entries()].find(([k]) => k.startsWith('tekster/'));
+  sjekk('Rediger tekster: lagret i db som tekster/<nøkkel> { tekst, endret, av }', tekstDok && tekstDok[1].tekst === 'Om dataene og testen' && tekstDok[1].endret && tekstDok[1].av === EIER, JSON.stringify(tekstDok));
+  await les.waitForFunction(() => document.querySelector('.om-lenke').textContent === 'Om dataene og testen', null, { timeout: 5000 }).catch(() => {});
+  sjekk('Rediger tekster: andre ser den endrede teksten', (await tekst(les, '.om-lenke')) === 'Om dataene og testen', await tekst(les, '.om-lenke'));
+  const avvist = await les.evaluate(async () => { const db = await window.claude.use('db'); try { await db.doc('tekster/x').set({ tekst: 'y' }); return 'lagret'; } catch (e) { return e.code; } });
+  sjekk('Rediger tekster: andre enn eieren kan ikke lagre (regelen tekster: write owner)', avvist === 'invalid_argument', avvist);
+  // Hver tekst hører til én fil: på oversikten er slagordet og «Enkelttilganger» tekster fra navigator-tekster.js.
+  await gaa(side, '#/');
+  await side.waitForTimeout(300);
+  const noklerOversikt = await side.evaluate(() => [...document.querySelectorAll('#innhold [data-tu-tekst]')].map((e) => [e.dataset.tuTekst, e.textContent.trim()]));
+  const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
+  sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
+  const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
+  sjekk('Rediger tekster: figuretiketter og overskrifter på oversikten kan redigeres', ['Fullmaktsområder', 'Tilgangspakker', 'Tjenester', 'Enkelttilganger', 'Skaff oversikt over tilgangene!'].every(harTekst),
+    ['Fullmaktsområder', 'Tilgangspakker', 'Tjenester', 'Enkelttilganger', 'Skaff oversikt over tilgangene!'].filter((t) => !harTekst(t)).join(', '));
+  await gaa(side, '#/rolle/daglig-leder');
+  await side.waitForTimeout(300);
+  sjekk('Rediger tekster: Altinn-navn som er lik en katalogtekst («Daglig leder»), kan ikke redigeres', !(await side.evaluate(() => [...document.querySelectorAll('[data-tu-tekst]')].some((e) => e.textContent.trim() === 'Daglig leder'))));
+  await gaa(side, '#/om');
+  await side.waitForTimeout(300);
+  sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Datakart», «Personvern»)', await side.evaluate(() => ['Datakart', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
+  // Tekst fra roller-tekster.js
+  await gaa(side, `#/roller/${aid}/logg`);
+  await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });
+  sjekk('Rediger tekster: tekster fra roller-tekster.js kan redigeres', await finnes(side, '[data-tu-tekst^="roller."]'));
+  sjekk('Rediger tekster: data fra Altinn kan ikke redigeres', !(await finnes(side, '#r-loggtabell td[data-tu-tekst]')));
+  await side.click('#tu-endrede');
+  await side.waitForSelector('.tu-endrede-liste');
+  sjekk('Endrede tekster: listen viser endringen', /Om dataene og testen/.test(await tekst(side, '.tu-endrede-liste')));
+  await side.click('#tu-kopier-tekster');
+  const kopiert = await side.evaluate(() => navigator.clipboard.readText());
+  sjekk('Endrede tekster: Kopier alle (JSON)', /"tekst": "Om dataene og testen"/.test(kopiert) && /"fil": "index.html"/.test(kopiert), kopiert.slice(0, 200));
+  await bilde(side, 'T32-endrede-tekster', false);
+  await side.click('.tu-endrede-liste button');
+  await side.waitForFunction(() => document.querySelector('.om-lenke').textContent === 'Om dataene');
+  sjekk('Tilbakestill: originalteksten er tilbake og dokumentet er slettet', ![...lager.keys()].some((k) => k.startsWith('tekster/')));
+  await side.keyboard.press('Escape');
+  await side.click('#tu-rediger');
+  sjekk('Rediger tekster: av igjen', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'false' && !(await finnes(side, '[data-tu-tekst]')));
+
+  // ---------- tema ----------
+  for (const tema of ['skog', 'kontrollrom', 'petrol']) {
+    await side.click('#innst-knapp');
+    await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
+    await side.keyboard.press('Escape');
+    await side.waitForTimeout(100);
+    sjekk(`tema ${tema}`, (await side.evaluate(() => document.documentElement.dataset.tema || 'petrol')) === tema);
+    if (tema === 'kontrollrom') { await gaa(side, `#/roller/${aid}`); await bilde(side, 'T33-tema-kontrollrom', false); }
+  }
+
+  // ---------- mobil ----------
+  const kM = await nyKontekst({ id: 'user_mobil_00d4', eier: false }, { width: 390, height: 844 });
+  const mob = lytt(await kM.newPage(), 'mobil');
+  for (const [navn, h] of [['Utforsk', '#/'], ['Roller', '#/roller'], ['Opprett eller åpne', '#/roller/logg-inn'], ['Om', '#/om']]) {
+    await mob.goto(BASIS + '/' + h);
+    await klar(mob);
+    const bredde = await mob.evaluate(() => document.documentElement.scrollWidth);
+    sjekk(`mobil 390 px: ${navn} uten vannrett rulling`, bredde <= 391, String(bredde));
+  }
+  await mob.goto(BASIS + '/#/roller/logg-inn');
+  await klar(mob);
+  await mob.fill('#r-kode', nyKode);
+  await mob.click('#r-apne-kode');
+  await mob.waitForFunction((a) => location.hash === '#/roller/delt/' + a, aid, { timeout: 15000 });
+  await klar(mob);
+  sjekk('mobil 390 px: lesevisning uten vannrett rulling', (await mob.evaluate(() => document.documentElement.scrollWidth)) <= 391);
+  await bilde(mob, 'T40-mobil-lesevisning');
+  await mob.goto(BASIS + '/#/');
+  await klar(mob);
+  await bilde(mob, 'T41-mobil-utforsk', false);
+  await kM.close();
+
+  // ---------- mobil som eier: «Rediger tekster» ligger ikke oppå navnet ----------
+  for (const bredde of [390, 360]) {
+    const kE = await nyKontekst({ id: EIER, eier: true }, { width: bredde, height: 800 });
+    const me = lytt(await kE.newPage(), 'mobil-eier');
+    await me.goto(BASIS + '/#/');
+    await klar(me);
+    await me.waitForSelector('#tu-rediger:not([hidden])', { timeout: 20000 });
+    const overlapp = await me.evaluate(() => {
+      const b = document.querySelector('#tu-rediger').getBoundingClientRect();
+      return ['.merke-navn', '.tu-merke', '.merke-under', '.merke-logo'].filter((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return r.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+      });
+    });
+    sjekk(`mobil ${bredde} px som eier: «Rediger tekster» overlapper ikke navn, merke eller undertittel`, overlapp.length === 0, overlapp.join(', '));
+    sjekk(`mobil ${bredde} px som eier: uten vannrett rulling`, (await me.evaluate(() => document.documentElement.scrollWidth)) <= bredde + 1);
+    if (bredde === 390) await bilde(me, 'T43-mobil-eier', false);
+    await kE.close();
+  }
+
+  // ---------- uten lagring ----------
+  const kU = await nyKontekst({ ingen: true });
+  const uten = lytt(await kU.newPage(), 'uten-lagring');
+  await uten.goto(BASIS + '/#/roller');
+  await uten.waitForSelector('#r-ingen-lagring', { timeout: 20000 });
+  sjekk('uten lagring: «Lagring er ikke tilgjengelig her»', /Lagring er ikke tilgjengelig her/.test(await tekst(uten, '#innhold h1')));
+  sjekk('uten lagring: «Rediger tekster» vises ikke', !(await uten.isVisible('#tu-rediger')));
+  await bilde(uten, 'T42-uten-lagring', false);
+  await gaa(uten, '#/');
+  await uten.waitForSelector('.omrader a', { state: 'attached', timeout: 20000 });
+  sjekk('uten lagring: resten av Navigatøren virker', (await uten.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
+  await kU.close();
+
+  // ---------- slett arbeidsområdet ----------
+  await gaa(side, `#/roller/${aid}/innstillinger`);
+  await side.click('#r-slett-ws');
+  await side.waitForSelector('dialog.r-bekreft[open]');
+  await side.fill('dialog.r-bekreft input', 'Eksempel kommune – oppvekst og skole');
+  await side.click('#r-b-ok');
+  await side.waitForFunction(() => location.hash === '#/roller');
+  await klar(side);
+  sjekk('slett: arbeidsområdet og loggen er borte fra lagringen', ![...lager.keys()].some((k) => k.includes(aid)));
+  await kB.close();
+
+  // ---------- generelt ----------
+  sjekk('ingen alert/confirm/prompt eller popup', dialoger.length === 0, dialoger.join(' | '));
+  sjekk('ingen nedlastinger', nedlastinger.length === 0, nedlastinger.join(' | '));
+  sjekk('ingen delingskode i adressen', !adresser.some((a) => /NAV1-/.test(a)), adresser.filter((a) => /NAV1-/.test(a)).join(' '));
+  const filer = fs.readdirSync(path.join(UT, 'assets')).concat(['index.html']).filter((f) => /\.(js|html|css)$/.test(f))
+    .filter((f) => /tuTestDb|falskClaude/.test(fs.readFileSync(path.join(UT, f === 'index.html' ? '' : 'assets', f), 'utf8'))).join(', ');
+  sjekk('den falske claude.use finnes ikke i testutgavens filer', filer === '', filer);
+  sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.join(' | '));
+  await kA.close();
+  await nettleser.close();
+})().catch((e) => {
+  feil.push('Unntak: ' + (e && e.stack || e)); console.log('  FEIL ' + (e && e.stack || e));
+}).finally(async () => {
+  if (nettleser) await nettleser.close().catch(() => {});
+  if (server) server.kill();
+  if (TMP) fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(`\n${ok} ok, ${feil.length} feil`);
+  if (feil.length) { console.log(feil.map((f) => ' - ' + f).join('\n')); process.exitCode = 1; }
+  process.exit();
+});

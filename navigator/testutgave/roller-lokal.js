@@ -456,6 +456,12 @@ function lagLogikk(D, H) {
       let h = rListe(x.handlinger, 'handlinger', 50);
       if (!h.length || h.some((a) => typeof a !== 'string')) throw new RFeil('Velg minst én handling for hver tjeneste.', 400, 'felt', { felt: 'tilganger' });
       h = [...new Set(h)];
+      if (km[1] === 'rolle') {
+        // Altinn-roller er utfaset som kilde for skreddersydde pakker (som i roller.php): bare det som alt står i den lagrede pakken beholdes.
+        const lagretH = gamleN.has(nokkel) ? gamleN.get(nokkel) : null;
+        if (lagretH === null) throw new RFeil(`Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «${tid}».`, 400, 'felt', { felt: 'tilganger' });
+        if (diff(h, lagretH).length) throw new RFeil(`Altinn-roller er utfaset som kilde for skreddersydde pakker: «${tid}» kan ikke få nye handlinger fra ${kilde}.`, 400, 'felt', { felt: 'tilganger' });
+      }
       const m = D.tilganger.get(tid);
       const tf = m ? m.find(([k]) => k === kilde) : null;
       const tillatt = tf ? tf[1] : null;
@@ -855,6 +861,18 @@ async function eksempel() {
 async function eksWs() { return klon((await eksempel()).ws); }
 /** Setter eksemplet tilbake til originalen (endringene i minnet forkastes). */
 export function tilbakestillEksempel() { eks = null; }
+/** Bare for verktoy/test-testutgave.js: legger en eldre skreddersydd pakke rett inn i eksemplet i minnet, som om den var
+ * lagret før Altinn-roller ble utfaset som kilde (API-et godtar ikke nye slike tilganger). Eksemplet lagres aldri,
+ * og «Tilbakestill eksemplet» eller omlasting fjerner pakken. */
+export async function testLeggEldrePakkeIEksempel(pakke, rid = null) {
+  const e = await eksempel();
+  const t = na();
+  const p = { id: 'p' + tilfeldigHex(6), beskrivelse: '', lagetFor: rid, opprettet: t, endret: t, endretAv: EKS_AV, ...klon(pakke) };
+  e.ws.pakker.push(p);
+  const r = rid ? e.ws.roller.find((x) => x.id === rid) : null;
+  if (r) r.skreddersydde.push(p.id);
+  return p.id;
+}
 
 /* ---------- ruting (samme kall som api/roller.php) ---------- */
 export const erRute = (navn) => ['konto', 'arbeidsomrade', 'delt'].includes(navn);

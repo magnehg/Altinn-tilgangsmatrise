@@ -40,7 +40,8 @@
  *   DELETE /api/arbeidsomrade/{aid}/roller/{rid}
  *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv|archimate
  *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle?}
- *                                                  kilde = pakke:<id>, rolle:<id> eller enkelttilgang
+ *                                                  kilde = pakke:<id> eller enkelttilgang. Altinn-roller (rolle:<id>) er utfaset
+ *                                                  som kilde: nye avvises med 400, men de som alt står i en lagret pakke beholdes.
  *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
  *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
  * Skreddersydde pakker lages én gang per arbeidsområde og kan legges til alle roller i arbeidsområdet
@@ -1099,7 +1100,7 @@ function r_valider_ider(array $D, mixed $v, string $felt, int $maks, string $typ
     return array_keys($ut);
 }
 
-/** Tilgangene i en skreddersydd pakke: hver handling må gis av kilden (pakke eller Altinn-rolle) i tilganger.json. */
+/** Tilgangene i en skreddersydd pakke: hver handling må gis av kilden (Altinn-pakke) i tilganger.json. Altinn-rolle er utfaset som kilde. */
 function r_valider_tilganger(array $D, mixed $v, array $gamle, string $versjon): array
 {
     $gamleNokler = [];
@@ -1132,6 +1133,17 @@ function r_valider_tilganger(array $D, mixed $v, array $gamle, string $versjon):
         }
         $h = array_values(array_unique($h));
         $nokkel = "$tid|$kilde";
+        if ($km[1] === 'rolle') {
+            // Altinn-roller er utfaset som kilde for skreddersydde pakker. Bare tilganger som alt står i den lagrede
+            // pakken beholdes (uten nye handlinger), så eldre pakker kan lagres uten å miste noe.
+            $lagretH = $gamleNokler[$nokkel] ?? null;
+            if ($lagretH === null) {
+                throw new RFeil("Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «{$tid}».", 400, 'felt', ['felt' => 'tilganger']);
+            }
+            if (array_diff($h, $lagretH) !== []) {
+                throw new RFeil("Altinn-roller er utfaset som kilde for skreddersydde pakker: «{$tid}» kan ikke få nye handlinger fra {$kilde}.", 400, 'felt', ['felt' => 'tilganger']);
+            }
+        }
         $tillatt = $D['tilganger'][$tid][$kilde] ?? null;
         $gammel = $gamleNokler[$nokkel] ?? null;
         if ($tillatt === null) {

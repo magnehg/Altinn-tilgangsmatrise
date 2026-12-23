@@ -6,7 +6,8 @@
  * Skriptet starter selv en egen utviklingsserver (php -S på porten, standard 8796) med en midlertidig lagringsmappe
  * og e-post i logg-modus, og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa berøres ikke.
  * Dekker: forside, innlogging med e-post (engangslenke fra e-postloggen, brukt lenke, ugyldig adresse),
- * tomt arbeidsområde, ny rolle med tilgangspakke, enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
+ * tomt arbeidsområde, ny rolle med tilgangspakke, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
+ * ikke rolle-tilgangene, viser merknaden og kan lagres), enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, «Vis i datakart»,
@@ -277,6 +278,22 @@ let server;
   await side.keyboard.press('ArrowRight');
   await side.waitForSelector('#r-velg-tjsok');
   sjekk('tastatur: pil til høyre åpner fanen «Fra tjenester»', await side.getAttribute('#r-fane-tjenester', 'aria-selected') === 'true' && await side.evaluate(() => document.activeElement.id) === 'r-fane-tjenester');
+  // Altinn-roller er utfaset som kilde: bare Altinn-pakker og enkelttilgang tilbys.
+  sjekk('«Fra tjenester»: teksten sier at Altinn-roller ikke kan velges', /Altinn-pakke eller enkelttilgang/.test(await tekst(side, '#r-velg-innhold')) && /Altinn-roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
+  await side.fill('#r-velg-tjsok', 'varslingsadresser for virksomheter');
+  await side.waitForSelector('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
+  await side.click('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
+  await side.waitForSelector('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"][data-kilde^="pakke:"]');
+  const rkilder = await side.$$eval('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"]', (l) => l.map((x) => x.dataset.kilde));
+  sjekk('pakkeeditoren: tjeneste som gis av både Altinn-pakker og Altinn-roller tilbyr bare pakkene', rkilder.length >= 1 && rkilder.every((k) => k.startsWith('pakke:')), rkilder.join());
+  sjekk('pakkeeditoren: ingen kilde fra Altinn-roller i velgeren', !(await finnes(side, '#r-velg-innhold [data-kilde^="rolle:"]')));
+  await side.fill('#r-velg-tjsok', 'lovregulerte yrker');
+  await side.waitForSelector('#r-velg-app_brg_lovregulerte-yrker');
+  await side.click('#r-velg-app_brg_lovregulerte-yrker');
+  await side.waitForSelector('.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]');
+  sjekk('pakkeeditoren: tjeneste som bare gis av Altinn-roller kan ikke velges, med forklaring', /bare gjennom Altinn-roller/.test(await tekst(side, '.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]'))
+    && !(await finnes(side, '.r-gruppe [data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
+  await side.focus('#r-fane-tjenester');
   await side.keyboard.press('ArrowRight');
   await side.waitForSelector('#r-fane-enkelt[aria-selected="true"]');
   await side.fill('#r-velg-tjsok', 'Tilsyn – Lesetilgang');
@@ -298,12 +315,63 @@ let server;
   await side.click('#r-sek-skr a[href*="/pakke/"]');
   await side.waitForFunction(() => /\/pakke\/p[0-9a-f]+$/.test(location.hash));
   await klar(side);
+  const pakkeHash = await side.evaluate(() => location.hash);
   sjekk('rediger pakke: «Brukes i roller (1)»', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   sjekk('rediger pakke: pakken Skoleleder er åpen med valgte rader', (await side.$$eval('.r-tjrad.valgt', (l) => l.length)) >= 3);
   await bilde(side, 'RS10-pakke-rediger');
   await side.click('#r-avbryt-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
   await klar(side);
+
+  // Eldre pakke med tilgang fra en Altinn-rolle (lagret før rollene ble utfaset som kilde): vises merket, kan lagres og fjernes.
+  console.log('Eldre pakke med Altinn-rolle-kilde');
+  const wsFil = path.join(LAGRING, 'arbeidsomrader', aid + '.json');
+  const PID = pakkeHash.split('/').pop();
+  const RTJ = 'altinn-profil-api-varslingsdaresser-for-virksomheter';
+  const harRolleKilde = () => JSON.parse(fs.readFileSync(wsFil, 'utf8')).pakker.find((p) => p.id === PID).tilganger.some((t) => t.kilde === 'rolle:daglig-leder');
+  { const w = JSON.parse(fs.readFileSync(wsFil, 'utf8')); w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' }); fs.writeFileSync(wsFil, JSON.stringify(w)); }
+  await gaa(side, pakkeHash);
+  const utf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
+  sjekk('eldre pakke: tilgangen fra Altinn-rollen vises i «I pakken», merket «Altinn-rolle (utfases)»', await finnes(side, utf) && /Altinn-rolle \(utfases\)/.test(await tekst(side, utf)) && /Daglig leder/.test(await tekst(side, utf)), await tekst(side, utf));
+  sjekk('eldre pakke: forklaring om at Altinn-roller er utfaset som kilde', /utfaset som kilde/.test(await tekst(side, '#r-rolle-utfases')), await tekst(side, '.r-ipakken'));
+  sjekk('eldre pakke: velgeren tilbyr fortsatt ingen Altinn-rolle', !(await finnes(side, '#r-velg-innhold [data-kilde^="rolle:"]')));
+  await side.click('#r-lagre-pakke');
+  await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
+  await klar(side);
+  sjekk('eldre pakke kan lagres uendret, og Altinn-rolle-kilden beholdes', harRolleKilde());
+  await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
+  sjekk('samlet tilgang virker med eldre Altinn-rolle-kilde', await finnes(side, `#r-samlet-tabell tr[data-tjeneste="${RTJ}"]`));
+  // «Start med en kopi av» en eldre pakke: tilganger fra Altinn-roller kopieres ikke, merknaden sier det, og kopien kan lagres.
+  await gaa(side, `#/roller/${aid}/pakke/ny`);
+  sjekk('kopi: merknaden er skjult før noe er valgt', await side.evaluate(() => document.querySelector('#r-kopi-merknad').hidden));
+  await side.selectOption('#r-kopi-av', PID);
+  await side.waitForTimeout(150);
+  sjekk('kopi av eldre pakke: merknad om at 1 tilgang fra Altinn-roller ikke ble kopiert',
+    await side.evaluate(() => !document.querySelector('#r-kopi-merknad').hidden) && /1 tilgang fra Altinn-roller ble ikke kopiert/.test(await tekst(side, '#r-kopi-merknad')), await tekst(side, '#r-kopi-merknad'));
+  sjekk('kopi av eldre pakke: Altinn-rolle-kilden er ikke med i «I pakken», de andre tilgangene er det',
+    !(await finnes(side, '#r-ipakken-liste [data-kilde^="rolle:"]')) && await finnes(side, '#r-ipakken-liste [data-kilde="pakke:skoleleder"]'));
+  await side.fill('#r-pakke-navn', 'Kopi uten Altinn-rolle');
+  const [kopiSvar] = await Promise.all([
+    side.waitForResponse((r) => r.request().method() === 'POST' && /\/pakker$/.test(new URL(r.url()).pathname)),
+    side.click('#r-lagre-pakke'),
+  ]);
+  sjekk('kopi av eldre pakke kan lagres (201, ikke 400)', kopiSvar.status() === 201, String(kopiSvar.status()));
+  // Ved feil blir editoren stående; da venter vi ikke på at adressen skifter, men går videre.
+  if (kopiSvar.status() === 201) { await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid); await klar(side); }
+  const kopi = JSON.parse(fs.readFileSync(wsFil, 'utf8')).pakker.find((p) => p.navn === 'Kopi uten Altinn-rolle');
+  sjekk('den lagrede kopien har ingen tilgang fra Altinn-roller, men har resten', !!kopi && kopi.tilganger.length > 0 && !kopi.tilganger.some((t) => String(t.kilde).startsWith('rolle:')), JSON.stringify(kopi && kopi.tilganger.map((t) => t.kilde)));
+  sjekk('originalen beholder Altinn-rolle-kilden etter kopieringen', harRolleKilde());
+  // Rydd bort kopien, så tellingene lenger ned i testen stemmer.
+  const slettet = await side.evaluate(async ([a, id]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${id}`, { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' }, body: '{}' })).status, [aid, kopi ? kopi.id : 'mangler']);
+  sjekk('kopien slettes igjen', slettet === 200 || slettet === 204, String(slettet));
+  await gaa(side, pakkeHash);
+  await side.click(utf + ' button');
+  await side.waitForTimeout(100);
+  sjekk('eldre pakke: tilgangen fra Altinn-rollen kan fjernes, og forklaringen forsvinner', !(await finnes(side, utf)) && !(await finnes(side, '#r-rolle-utfases')));
+  await side.click('#r-lagre-pakke');
+  await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
+  await klar(side);
+  sjekk('eldre pakke: fjerningen er lagret', !harRolleKilde());
 
   // ---------- RS07 oversikt ----------
   await gaa(side, `#/roller/${aid}`);

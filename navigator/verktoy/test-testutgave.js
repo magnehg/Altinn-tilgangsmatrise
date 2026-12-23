@@ -404,6 +404,10 @@ let nettleser;
   sjekk('API (lokalt): ukjent forRolle gir 400 med samme melding som roller.php', ukjentRolle[0] === 400 && ukjentRolle[1].felt === 'forRolle' && ukjentRolle[1].feil === 'Fant ikke rollen pakken skulle legges til (forRolle).', JSON.stringify(ukjentRolle));
   const talRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', forRolle: 123, tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
   sjekk('API (lokalt): forRolle som ikke er tekst gir 400 med samme melding som roller.php', talRolle[0] === 400 && talRolle[1].felt === 'forRolle' && talRolle[1].feil === 'forRolle må være id-en til en rolle.', JSON.stringify(talRolle));
+  // Altinn-roller er utfaset som kilde for skreddersydde pakker: samme avvisning og melding som roller.php.
+  const medRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', tilganger: [{ tjeneste: 'altinn-profil-api-varslingsdaresser-for-virksomheter', handlinger: ['read'], kilde: 'rolle:daglig-leder' }] });
+  sjekk('API (lokalt): ny tilgang fra Altinn-rolle gir 400 med samme melding som roller.php', medRolle[0] === 400 && medRolle[1].felt === 'tilganger'
+    && medRolle[1].feil === 'Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «altinn-profil-api-varslingsdaresser-for-virksomheter».', JSON.stringify(medRolle));
   // Uten forRolle: 201, pakken er felles (lagetFor null, brukes ikke i noen rolle). Slettes igjen så resten av flyten er uendret.
   const utenRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'API felles', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
   const utenRollePakke = (utenRolle[1].pakker || []).find((p) => p.id === utenRolle[1].pakke);
@@ -419,6 +423,24 @@ let nettleser;
   await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
   await klar(side);
   sjekk('ny pakke uten rolle: ingen «For rollen …»', !(await finnes(side, '.r-redhode .r-overlinje')) && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')));
+  // Altinn-roller er utfaset som kilde: pakkeeditoren tilbyr bare Altinn-pakker og enkelttilgang.
+  await side.click('#r-fane-tjenester');
+  await side.waitForSelector('#r-velg-tjsok');
+  sjekk('pakkeeditoren: «Fra tjenester» sier at Altinn-roller ikke kan velges', /Altinn-roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
+  await side.fill('#r-velg-tjsok', 'varslingsadresser for virksomheter');
+  await side.waitForSelector('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
+  await side.click('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
+  await side.waitForSelector('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"][data-kilde^="pakke:"]');
+  const tuKilder = await side.$$eval('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"]', (l) => l.map((x) => x.dataset.kilde));
+  sjekk('pakkeeditoren: tjeneste fra både Altinn-pakker og Altinn-roller tilbyr bare pakkene', tuKilder.length >= 1 && tuKilder.every((k) => k.startsWith('pakke:')) && !(await finnes(side, '#r-velg-innhold [data-kilde^="rolle:"]')), tuKilder.join());
+  await side.fill('#r-velg-tjsok', 'lovregulerte yrker');
+  await side.waitForSelector('#r-velg-app_brg_lovregulerte-yrker');
+  await side.click('#r-velg-app_brg_lovregulerte-yrker');
+  await side.waitForSelector('.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]');
+  sjekk('pakkeeditoren: tjeneste som bare gis av Altinn-roller kan ikke velges, med forklaring', /bare gjennom Altinn-roller/.test(await tekst(side, '.r-kunrolle'))
+    && !(await finnes(side, '.r-gruppe [data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
+  await side.click('#r-fane-pakker');
+  await side.waitForSelector('#r-velg-omrade');
   await side.fill('#r-pakke-navn', 'Felles lederstøtte');
   await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
   await side.waitForSelector('#r-apne-skoleleder');
@@ -873,6 +895,33 @@ let nettleser;
   sjekk('eksempel: legge til en rolle virker', (await ex.$$eval('[data-rolle]', (l) => l.length)) === 2 && /Inspektører/.test(await tekst(ex, '#r-rolleliste')));
   const eksPakke = await ex.evaluate(async () => { const r = await fetch('api/arbeidsomrade/eksempel/pakker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Felles eksempelpakke', tilganger: [{ tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }) }); return r.status; });
   sjekk('eksempel: skreddersydd pakke kan lages (i minnet)', eksPakke === 201, String(eksPakke));
+  // Eldre pakke med tilgang fra en Altinn-rolle (lagret før rollene ble utfaset som kilde): vises merket, kan lagres og fjernes.
+  const RTJ = 'altinn-profil-api-varslingsdaresser-for-virksomheter';
+  const eldrePid = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggEldrePakkeIEksempel({ navn: 'Eldre rektorpakke',
+    tilganger: [{ tjeneste: t, handlinger: ['read', 'write'], kilde: 'rolle:daglig-leder' }, { tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }, 'rrektorer'), RTJ);
+  await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${eldrePid}`);
+  const tuUtf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
+  sjekk('eksempel: eldre pakke viser tilgangen fra Altinn-rollen merket «Altinn-rolle (utfases)», med forklaring', /Altinn-rolle \(utfases\)/.test(await tekst(ex, tuUtf)) && /Daglig leder/.test(await tekst(ex, tuUtf))
+    && /utfaset som kilde/.test(await tekst(ex, '#r-rolle-utfases')), await tekst(ex, '.r-ipakken'));
+  await ex.click('#r-lagre-pakke');
+  await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
+  await klar(ex);
+  const eldreKilder = async () => ((await ex.evaluate(async () => (await fetch('api/arbeidsomrade/eksempel')).json())).pakker.find((p) => p.navn === 'Eldre rektorpakke') || { tilganger: [] }).tilganger.map((t) => t.kilde);
+  sjekk('eksempel: eldre pakke kan lagres uendret, og Altinn-rolle-kilden beholdes (som i roller.php)', (await eldreKilder()).includes('rolle:daglig-leder'), (await eldreKilder()).join());
+  const nyHl = await ex.evaluate(async ([p, t]) => { const r = await fetch('api/arbeidsomrade/eksempel/pakker/' + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tilganger: [{ tjeneste: t, handlinger: ['read', 'delete'], kilde: 'rolle:daglig-leder' }] }) }); return [r.status, await r.json()]; }, [eldrePid, RTJ]);
+  sjekk('API (lokalt): eksisterende Altinn-rolle-kilde kan ikke få nye handlinger, samme melding som roller.php', nyHl[0] === 400
+    && nyHl[1].feil === 'Altinn-roller er utfaset som kilde for skreddersydde pakker: «altinn-profil-api-varslingsdaresser-for-virksomheter» kan ikke få nye handlinger fra rolle:daglig-leder.', JSON.stringify(nyHl));
+  await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
+  sjekk('eksempel: samlet tilgang virker med eldre Altinn-rolle-kilde', await finnes(ex, `tr[data-tjeneste="${RTJ}"]`));
+  await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${eldrePid}`);
+  await ex.click(tuUtf + ' button');
+  await ex.waitForTimeout(100);
+  sjekk('eksempel: tilgangen fra Altinn-rollen kan fjernes, og forklaringen forsvinner', !(await finnes(ex, tuUtf)) && !(await finnes(ex, '#r-rolle-utfases')));
+  await ex.click('#r-lagre-pakke');
+  await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
+  await klar(ex);
+  sjekk('eksempel: fjerningen er lagret', !(await eldreKilder()).includes('rolle:daglig-leder'), (await eldreKilder()).join());
   await gaa(ex, '#/roller/eksempel/logg');
   const eksLoggInn = await tekst(ex, '#innhold .r-tittelrad');
   sjekk('eksempel: endringsloggen har egen innledning (ikke kryptert eller lagret)', /bare i denne nettleserfanen/.test(eksLoggInn) && !/Loggen er kryptert som resten/.test(eksLoggInn), eksLoggInn);

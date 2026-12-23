@@ -243,6 +243,10 @@ a.r-tjnavn:hover { text-decoration: underline; color: var(--accent); }
 .r-ipakken-liste { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; margin-top: 8px; }
 .r-ipakken-liste li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--okB); }
 .r-ipakken-liste li > div { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+/* Tilganger fra Altinn-roller i eldre skreddersydde pakker: Altinn-roller er utfaset som kilde og kan bare fjernes. */
+.r-ipakken-liste .r-utfases-merke { align-self: flex-start; height: 20px; margin: 2px 0; }
+.r-utfases-merknad { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--ok); background: var(--l1); color: var(--text2); }
+.r-kunrolle { padding: 10px 12px; }
 .r-tom-tittel { margin: 0 0 4px; font-weight: 700; }
 .r-kopi { margin-top: 12px; max-width: 520px; }
 

@@ -909,6 +909,7 @@ async function visPakke(ws, pid, rid) {
     if (!S.pakke.omrade && rolle && rolle.pakker.length && pakkeInfo[rolle.pakker[0]]) S.pakke.omrade = pakkeInfo[rolle.pakker[0]].omrade;
   }
   const u = S.pakke;
+  const erRolleKilde = (k) => String(k).startsWith('rolle:');
   const skjultA2 = (x) => erA2(u.tjInfo[x.tjeneste]) || (x.kilde.startsWith('rolle:') && erA2(u.rolleInfo[x.kilde.slice(6)]));
   const tittel = lagret ? lagret.navn : T.nyPakkeTittel;
   C.tittel(tittel);
@@ -954,6 +955,7 @@ async function visPakke(ws, pid, rid) {
     return t === 'pakke' ? (pakkeInfo[id] || ws.oppslag.pakker[id] || { navn: id }).navn : (u.rolleInfo[id] || { navn: id }).navn;
   };
 
+  const kopiMerknad = h('p', { class: 'r-hjelp r-utfases-merknad', id: 'r-kopi-merknad', role: 'status', hidden: true });
   const hode = h('section', { class: 'r-kort r-redhode' },
     rolle && !lagret ? overlinje(T.forRollen(rolle.navn)) : null,
     h('div', { class: 'r-redhode-topp' },
@@ -971,11 +973,15 @@ async function visPakke(ws, pid, rid) {
       h('select', { id: 'r-kopi-av', class: 'felt r-felt r-velger', 'aria-describedby': 'r-kopi-hjelp', onchange: (e) => {
         const p = ws.pakker.find((x) => x.id === e.target.value);
         u.tilganger = new Map();
-        for (const x of p ? p.tilganger : []) u.tilganger.set(x.tjeneste + '|' + x.kilde, { tjeneste: x.tjeneste, kilde: x.kilde, handlinger: new Set(x.handlinger), tomOk: !x.handlinger.length });
+        // Altinn-roller er utfaset som kilde for skreddersydde pakker: tilganger fra roller kopieres ikke.
+        const utenRolle = (p ? p.tilganger : []).filter((x) => erRolleKilde(x.kilde) && !skjultA2(x)).length;
+        kopiMerknad.textContent = utenRolle ? T.kopiUtenRoller(utenRolle) : '';
+        kopiMerknad.hidden = !utenRolle;
+        for (const x of p ? p.tilganger.filter((y) => !erRolleKilde(y.kilde)) : []) u.tilganger.set(x.tjeneste + '|' + x.kilde, { tjeneste: x.tjeneste, kilde: x.kilde, handlinger: new Set(x.handlinger), tomOk: !x.handlinger.length });
         if (p) { u.apne = [...new Set(p.tilganger.filter((x) => x.kilde.startsWith('pakke:')).map((x) => x.kilde.slice(6)))].slice(0, 6); if (u.apne[0] && pakkeInfo[u.apne[0]]) u.omrade = pakkeInfo[u.apne[0]].omrade; }
         endre(); tegnVelg(); tegnIPakken();
       } }, h('option', { value: '' }, T.kopiIngen), ...ws.pakker.map((p) => h('option', { value: p.id }, p.navn))),
-      h('p', { class: 'r-hjelp', id: 'r-kopi-hjelp' }, T.kopiHjelp)) : null);
+      h('p', { class: 'r-hjelp', id: 'r-kopi-hjelp' }, T.kopiHjelp), kopiMerknad) : null);
 
   /* venstre: velg tilganger */
   const velg = h('section', { class: 'r-kort r-velg', 'aria-labelledby': 'r-velg-t' });
@@ -1104,8 +1110,10 @@ async function visPakke(ws, pid, rid) {
           if (t.enkeltvis) rader.push(tjRad(t.id, info, 'enkelttilgang', d.enkeltHandlinger || [], T.enkelttilgangNavn));
           if (!enk) {
             for (const p of d.gisAv.pakker) rader.push(tjRad(t.id, info, 'pakke:' + p.id, p.handlinger, `${T.kildeType.pakke} ${p.navn}`));
-            for (const r of d.gisAv.roller) { u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde, altinn2: !!r.altinn2 }; rader.push(tjRad(t.id, info, 'rolle:' + r.id, r.handlinger, `${T.kildeType.rolle} ${r.navn}`)); }
+            // Altinn-roller er utfaset som kilde for skreddersydde pakker og tilbys ikke som valg.
+            for (const r of d.gisAv.roller) u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde, altinn2: !!r.altinn2 };
           }
+          if (!rader.length) rader.push(h('li', { class: 'r-tom r-kunrolle', 'data-tjeneste': t.id }, enk ? T.ikkeEnkeltvis : d.gisAv.roller.length ? T.kunRolleKilde : T.ingenPakkeKilde));
           return h('div', { class: 'r-gruppe' },
             h('div', { class: 'r-gruppe-hode' }, h('strong', {}, t.tittel), h('span', { class: 'r-liten' }, t.eier || ''), t.enkeltvis ? enkIkon() : null,
               h('button', { type: 'button', class: 'r-ikonknapp', 'aria-label': `${T.lukkGruppe} ${t.tittel}`, html: ikon.kryss, onclick: () => { apne.splice(apne.indexOf(t.id), 1); tegnVelg(); } })),
@@ -1136,10 +1144,12 @@ async function visPakke(ws, pid, rid) {
       h('div', { class: 'r-kort r-ipakken-kort' },
         h('h2', { class: 'r-seksjon-tittel r-kobber', id: 'r-ipakken-t' }, T.iPakken),
         liste.length ? h('p', { class: 'r-liten', id: 'r-ipakken-tall' }, T.iPakkenTall(tj.size, antTil, eiere.size)) : null,
+        liste.some((x) => erRolleKilde(x.kilde)) ? h('p', { class: 'r-liten r-utfases-merknad', id: 'r-rolle-utfases', role: 'note' }, T.rolleKildeUtfaset) : null,
         liste.length ? h('ul', { class: 'r-ipakken-liste', id: 'r-ipakken-liste' }, liste.map((x) => {
           const i = u.tjInfo[x.tjeneste] || { tittel: x.tjeneste };
-          const kt = x.kilde === 'enkelttilgang' ? 'enkelttilgang' : x.kilde.startsWith('rolle:') ? 'rolle' : 'pakke';
-          return h('li', { 'data-tjeneste': x.tjeneste, 'data-kilde': x.kilde }, h('div', {}, h('strong', {}, i.tittel),
+          const kt = x.kilde === 'enkelttilgang' ? 'enkelttilgang' : erRolleKilde(x.kilde) ? 'rolle' : 'pakke';
+          return h('li', { 'data-tjeneste': x.tjeneste, 'data-kilde': x.kilde, class: kt === 'rolle' ? 'r-utfases' : null }, h('div', {}, h('strong', {}, i.tittel),
+            kt === 'rolle' ? h('span', { class: 'r-obs r-utfases-merke' }, T.rolleKildeUtfasesMerke) : null,
             h('span', { class: 'r-mini' }, [x.handlinger.size ? sorterHl([...x.handlinger]).map(hl).join(' · ') : T.utenHandlinger,
               kt === 'enkelttilgang' ? T.enkelttilgangNavn : T.fraKilde(kt, kildeNavn(x.kilde))].join(' · '))),
           h('button', { type: 'button', class: 'r-ikonknapp', 'aria-label': T.fjernTilgang(i.tittel), html: ikon.kryss, onclick: () => {

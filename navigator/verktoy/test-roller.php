@@ -434,6 +434,55 @@ sjekk('PUT pakke med samme navn som en annen gir 409', hent('PUT', "/api/arbeids
 $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => $til($SKR_SKOLELEDER), 'beskrivelse' => "Daglig drift av grunnskole.\nTo linjer."], n($NE));
 sjekk('PUT pakke tilbake + beskrivelse med linjeskift', $x['status'] === 200, vis($x));
 
+echo "Altinn-roller er utfaset som kilde for skreddersydde pakker\n";
+$RTJ = 'altinn-profil-api-varslingsdaresser-for-virksomheter'; // gis av rolle:daglig-leder og av Altinn-pakker
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Med rolle', 'tilganger' => [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:daglig-leder']]], n($NE));
+sjekk('ny pakke med tilgang fra Altinn-rolle gir 400 (felt tilganger, «utfaset»)', $x['status'] === 400 && ($x['json']['felt'] ?? '') === 'tilganger'
+    && str_contains($x['json']['feil'] ?? '', 'utfaset'), vis($x));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Med pakke', 'tilganger' => [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'pakke:hovedadministrator']]], n($NE));
+sjekk('samme tjeneste fra en Altinn-pakke godtas', $x['status'] === 201, vis($x));
+$P_MP = $x['json']['pakke'] ?? '';
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER), [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:daglig-leder']])], n($NE));
+sjekk('PUT som legger til en ny Altinn-rolle-kilde gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'utfaset'), vis($x));
+// En eldre pakke med tilgang fra en Altinn-rolle (lagret før rollene ble utfaset som kilde): legges rett i fila.
+$fil = "$LAGRING/arbeidsomrader/$AID.json";
+$wsf = json_decode((string) file_get_contents($fil), true);
+foreach ($wsf['pakker'] as &$pp) {
+    if ($pp['id'] === $P_SL) {
+        $pp['tilganger'][] = ['tjeneste' => $RTJ, 'handlinger' => ['read', 'write'], 'kilde' => 'rolle:daglig-leder'];
+    }
+}
+unset($pp);
+file_put_contents($fil, json_encode($wsf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+$pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_SL] ?? [];
+sjekk('eldre pakke med Altinn-rolle-kilde vises, med rollen i oppslaget', $x['status'] === 200 && in_array('rolle:daglig-leder', array_column($pk['tilganger'] ?? [], 'kilde'), true)
+    && isset($x['json']['oppslag']['roller']['daglig-leder']), json_encode($pk['tilganger'] ?? null));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['navn' => 'Skoleleder standard', 'tilganger' => $pk['tilganger'] ?? []], n($NE));
+$pk2 = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_SL] ?? [];
+$rt = array_values(array_filter($pk2['tilganger'] ?? [], fn($t) => $t['kilde'] === 'rolle:daglig-leder'));
+sjekk('eldre pakke kan lagres uendret: Altinn-rolle-kilden beholdes', $x['status'] === 200 && count($rt) === 1 && $rt[0]['handlinger'] === ['read', 'write'], vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER), [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:daglig-leder']])], n($NE));
+sjekk('eksisterende Altinn-rolle-kilde kan få færre handlinger', $x['status'] === 200, vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER), [['tjeneste' => $RTJ, 'handlinger' => ['read', 'delete'], 'kilde' => 'rolle:daglig-leder']])], n($NE));
+sjekk('eksisterende Altinn-rolle-kilde kan ikke få nye handlinger (400)', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'utfaset'), vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER), [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:daglig-leder'],
+    ['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:styreleder']])], n($NE));
+sjekk('en annen Altinn-rolle for samme tjeneste avvises (400)', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'utfaset'), vis($x));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet", null, n($NE));
+sjekk('samlet tilgang virker med eldre Altinn-rolle-kilde', $xs['status'] === 200 && in_array($RTJ, array_column(array_column($xs['json']['tilganger'] ?? [], 'tjeneste'), 'id'), true), vis($xs));
+$xi = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=integrasjon", null, n($NE));
+$xc = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=csv", null, n($NE));
+$xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet?format=archimate", null, n($NE));
+sjekk('eksport (integrasjon, CSV, ArchiMate) virker med eldre Altinn-rolle-kilde', $xi['status'] === 200 && $xc['status'] === 200 && $xa['status'] === 200
+    && str_contains($xc['kropp'], $RTJ), $xi['status'] . ' ' . $xc['status'] . ' ' . $xa['status']);
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => $til($SKR_SKOLELEDER)], n($NE));
+$pk3 = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_SL] ?? [];
+sjekk('Altinn-rolle-kilden kan fjernes', $x['status'] === 200 && !in_array('rolle:daglig-leder', array_column($pk3['tilganger'] ?? [], 'kilde'), true), vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_merge($til($SKR_SKOLELEDER), [['tjeneste' => $RTJ, 'handlinger' => ['read'], 'kilde' => 'rolle:daglig-leder']])], n($NE));
+sjekk('fjernet Altinn-rolle-kilde kan ikke legges tilbake (400)', $x['status'] === 400, vis($x));
+sjekk('slett hjelpepakken', hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_MP", null, n($NE))['status'] === 200);
+
 echo "skreddersydde pakker felles for arbeidsområdet (uten forRolle)\n";
 $x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Felles oppfølging', 'beskrivelse' => 'Laget uten rolle.', 'tilganger' => $til(array_slice($SKR_PERSONALLEDER, 0, 2))], n($NE));
 sjekk('pakke uten forRolle opprettes (201)', $x['status'] === 201, vis($x));

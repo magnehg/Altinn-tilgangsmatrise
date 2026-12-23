@@ -25,6 +25,10 @@ Om dataene:
     utelatt), detaljer (ordnet feltliste med norske etiketter for tjenestepanelet), raa (posten slik den kom fra
     tjenesteregisteret eller pakke-API-et), regler (alle subjekter i policyen med handlinger)}}.
 
+  - data/kart.json og data/kart-altinn2.json: plasseringene i Datakart-visningen (tema per tjeneste, fast plass i et
+    sekskantgitter, temafelt, tjenesteeiere, pakker og roller), regnet ut i kartlayout.py. kart.json er uten Altinn 2;
+    kart-altinn2.json har alt (Altinn 2-tjenestene i en egen sone under kartet). Ingen numpy; tar 10–20 sekunder.
+
 Valgfritt: --ut <mappe> (standard: data/ ved siden av verktoy/), --lagre-kilder <mappe>
 (lagrer rådata ved henting, slik at bygget kan gjentas med --fra-mappe).
 Kun standardbiblioteket, Python 3.10+.
@@ -41,6 +45,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # ingen __pycache__ i verktoy/
+from kartlayout import lag_kart, B64  # noqa: E402  (plasseringene i Datakart, samme mappe)
 
 AM = 'https://platform.altinn.no/accessmanagement/api/v1/meta/info/'
 RR = 'https://platform.altinn.no/resourceregistry/api/v1/resource/'
@@ -723,6 +731,104 @@ def valider(d):
         sys.exit('Validering feilet:\n  ' + '\n  '.join(feil[:50]))
 
 
+# Kjent unntak (samme som i test-api.php): tittel som tjenesteeieren selv har skrevet på en Altinn 3-tjeneste.
+KJENT_A2_TEKST = 'Test-ressurs for Broker overgangsløsning mellom Altinn 2 og Altinn 3'
+
+
+def kart_dec(s):
+    """Dekoder varint-strengene i kartdataene (motsatt av kartlayout.enc). Ugyldige tegn gir ValueError."""
+    ut, v, sh = [], 0, 0
+    for ch in s:
+        c = B64.index(ch)
+        v += (c & 31) << sh
+        if c & 32:
+            sh += 5
+        else:
+            ut.append(v)
+            v, sh = 0, 0
+    if sh:
+        raise ValueError('avkuttet varint')
+    return ut
+
+
+def kart_dec_set(s):
+    """Dekoder en indeksmengde ('d' + deltaer eller 'r' + løp), som i assets/kart.js."""
+    if not s or s[0] not in 'dr':
+        raise ValueError('ukjent mengdekoding')
+    a, ut, prev = kart_dec(s[1:]), [], -1
+    if s[0] == 'd':
+        for x in a:
+            prev += x + 1
+            ut.append(prev)
+    else:
+        if len(a) % 2:
+            raise ValueError('ulike par i løpskoding')
+        for k in range(0, len(a), 2):
+            prev += a[k] + 1
+            ut += range(prev, prev + a[k + 1])
+            prev += a[k + 1] - 1
+    return ut
+
+
+def valider_kart(d):
+    """Sjekker at kartdataene peker på id-er som finnes, at plassene er gyldige, og at standardfila er uten Altinn 2
+    (heller ingen tjenesteeiere eller roller som bare finnes på grunn av Altinn 2)."""
+    tj = d['tjenester']
+    kjent = {'p': {x['id'] for x in d['pakker']}, 'e': {x['id'] for x in d['eiere']}, 'r': {x['id'] for x in d['roller']},
+             'th': {x['id'] for x in d['omrader']} | {'uten'}}
+    feil = []
+    for navn, k in (('kart', d['kart']), ('kart-altinn2', d['kart-altinn2'])):
+        ids = k['id']
+        n = len(k['s']['n'])
+        if len(ids['s']) != n or len(ids['p']) != len(k['p']) or len(ids['e']) != len(k['e']) \
+                or len(ids['r']) != len(k['r']) or len(ids['th']) != len(k['th']):
+            feil.append(navn + ': id-listene har feil lengde')
+        feil += ['%s: ukjent tjeneste %s' % (navn, i) for i in ids['s'] if i not in tj]
+        for t, tekst in (('p', 'pakke'), ('e', 'tjenesteeier'), ('r', 'rolle'), ('th', 'tema')):
+            feil += ['%s: ukjent %s %s' % (navn, tekst, i) for i in ids[t] if i not in kjent[t]]
+            if len(set(ids[t])) != len(ids[t]):
+                feil.append('%s: doble id-er for %s' % (navn, tekst))
+        try:
+            xy = kart_dec(k['s']['xy'])
+            hoyde = (k['H'] + (k.get('HB') or 0)) * 10
+            if len(xy) != 2 * n or any(not (0 <= xy[j] <= k['W'] * 10 and 0 <= xy[j + 1] <= hoyde) for j in range(0, len(xy), 2)):
+                feil.append(navn + ': tjenesteplassene (s.xy) mangler eller ligger utenfor kartet')
+            for felt in ('t', 'e', 'ty'):
+                if len(kart_dec(k['s'][felt])) != n:
+                    feil.append('%s: s.%s har feil lengde' % (navn, felt))
+            if any(not 0 <= t < len(k['th']) for t in kart_dec(k['s']['t'])):
+                feil.append(navn + ': tjeneste med ukjent tema')
+            for p in k['p']:
+                if any(not 0 <= si < n for si in kart_dec_set(p[4])):
+                    feil.append('%s: pakken %s peker på ukjent tjeneste' % (navn, p[0]))
+            for r in k['r']:
+                if any(not 0 <= si < n for si in kart_dec_set(r[6])) or any(not 0 <= pi < len(k['p']) for pi in kart_dec_set(r[5])):
+                    feil.append('%s: rollen %s peker på ukjent tjeneste eller pakke' % (navn, r[0]))
+        except (ValueError, KeyError, IndexError, TypeError) as x:
+            feil.append('%s: kan ikke dekode kartdataene (%s)' % (navn, x))
+    k = d['kart']
+    a2 = {r['id'] for r in d['roller'] if r['altinn2']}
+    if any(tj[i]['altinn2'] for i in k['id']['s']) or a2 & set(k['id']['r']) or 'HB' in k \
+            or any(r[3] & 1 for r in k['r']):
+        feil.append('kart: standardfila inneholder Altinn 2')
+    # tjenesteeiere og roller i standardfila må ha noe i Altinn 3 (ellers finnes de bare på grunn av Altinn 2)
+    try:
+        eier_n = {}
+        for e in kart_dec(k['s']['e']):
+            eier_n[e - 1] = eier_n.get(e - 1, 0) + 1
+        tomme = [k['id']['e'][i] for i in range(len(k['e'])) if not eier_n.get(i)]
+        tomme += [k['id']['r'][i] for i, r in enumerate(k['r']) if not kart_dec_set(r[5]) and not kart_dec_set(r[6])]
+        if tomme:
+            feil.append('kart: tjenesteeiere eller roller uten innhold i Altinn 3: ' + ', '.join(tomme[:10]))
+    except (ValueError, KeyError, IndexError, TypeError) as x:
+        feil.append('kart: kan ikke dekode kartdataene (%s)' % x)
+    tekst = json.dumps(k, ensure_ascii=False).replace(KJENT_A2_TEKST, '')
+    if re.search(r'altinn\s?-?2', tekst, re.I):
+        feil.append('kart: teksten «Altinn 2» i standardfila')
+    if feil:
+        sys.exit('Validering av kartdata feilet:\n  ' + '\n  '.join(feil[:50]))
+
+
 def skriv(data, ut):
     os.makedirs(ut, exist_ok=True)
     for navn, innhold in data.items():
@@ -747,6 +853,8 @@ def main():
     else:
         kilder = hent_alt(a.lagre_kilder)
     data, advarsler = bygg(*kilder)
+    data['kart'], data['kart-altinn2'] = lag_kart(data)
+    valider_kart(data)
     for x in advarsler:
         print('Merk:', x, file=sys.stderr)
     skriv(data, os.path.normpath(a.ut))

@@ -1,0 +1,1298 @@
+/* Datakart – det fortløpende nettverkskartet i Datanavigatoren (#/datakart).
+ * Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
+ *
+ * Dataene kommer fra GET /api/kart (data/kart.json, eller kart-altinn2.json når Altinn 2 er slått på i
+ * Innstillinger). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.py.
+ * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
+ * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er navigatorens CSS-variabler,
+ * så kartet følger fargetemaet.
+ *
+ * Nøkler i tilstanden (state): sel = valgt ('p:3' pakke, 's:12' tjeneste, 'e:' leverandør, 'r:' rolle,
+ * 't:' fullmaktsområde, 'a:<tjeneste>.<handling>' tilgang, 'q:<tekst>' søk), xp = utvidet med «+»,
+ * fo = temaer foldet ut av bobler, V = synlige typer, z/cx/cy = zoom og midtpunkt, dr = detaljskuffen,
+ * lp = pakkelisten, ui = underinndeling i klyngen. I adressen står id-er, ikke indekser.
+ */
+export class Kart {
+  constructor(D, valg) {
+    this.D = D;
+    this.prep();
+    this.MW = 1380;
+    this.state = { sel: '', hist: [], q: '', a2: D.HB != null, V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, hv: '', hx: -1, hy: -1, dr: true, lp: true, ao: [this.PERS], sh: false, cp: 0, xp: [], fo: [], ui: 'p' };
+    this.etterSett = null;
+    this.settFiltre(valg || {}, true);
+  }
+  setState(p) {
+    this.state = Object.assign({}, this.state, typeof p === 'function' ? p(this.state) : p);
+    if (this.etterSett) this.etterSett();
+  }
+  prep(){
+    const D = this.D, s = D.s, n = s.n.length;
+    this.N = n; this.nA3 = D.nA3;
+    // kompakt koding: varint, 5 bit per tegn i base64-alfabet; mengder som deltaer ('d') eller løp ('r')
+    const AL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', CV = {};
+    for (let k = 0; k < 64; k++) CV[AL[k]] = k;
+    const dec = (str) => { const o = []; let v = 0, sh = 0; for (let k = 0; k < str.length; k++) { const c = CV[str[k]]; v += (c & 31) * Math.pow(2, sh); if (c & 32) sh += 5; else { o.push(v); v = 0; sh = 0; } } return o; };
+    const decSet = (str) => { const a = dec(str.slice(1)), o = []; let prev = -1;
+      if (str[0] === 'd') a.forEach(d => { prev += d + 1; o.push(prev); });
+      else for (let k = 0; k < a.length; k += 2) { prev += a[k] + 1; for (let j = 0; j < a[k + 1]; j++) o.push(prev + j); prev += a[k + 1] - 1; }
+      return o; };
+    this.SF = s.n; s.n = s.n.map(t => this.cut(t, 78)); this.SL = this.SF.map(t => t.toLowerCase());
+    s.t = dec(s.t); s.e = dec(s.e).map(x => x - 1); const ty = dec(s.ty); s.ty = ty.map(v => Math.floor(v / 3)); s.src = ty.map(v => v % 3);
+    const xy = dec(s.xy);
+    D.p.forEach(p => { p[4] = decSet(p[4]); p[5] = dec(p[5]); });
+    // roller: regler rolle -> tjeneste (uten pakke) med handlinger, og pakkene rollen gir
+    const rd = dec(D.rd);
+    this.sR = []; for (let i = 0; i < n; i++) this.sR.push([]);
+    this.rS = []; this.rP = []; this.pR = D.p.map(() => []); this.rA3 = [];
+    D.r.forEach((r, ri) => {
+      const ss = decSet(r[6]), ex = dec(r[7]), cs = ss.map(si => D.rca[rd[si] - 1]);
+      let k = -1; for (let j = 0; j < ex.length; j += 2) { k += ex[j] + 1; cs[k] = D.rca[ex[j + 1]]; }
+      this.rS.push(ss.map((si, j) => [si, cs[j]])); ss.forEach((si, j) => this.sR[si].push([ri, cs[j]]));
+      const ps = decSet(r[5]); this.rP.push(ps); ps.forEach(pi => this.pR[pi].push(ri));
+      this.rA3.push(!(r[3] & 1) && (ss.some(si => si < D.nA3) || (ps.length > 0 && !!(r[3] & 2))));
+    });
+    this.X = new Float64Array(n); this.Y = new Float64Array(n);
+    for (let i = 0; i < n; i++) { this.X[i] = xy[2 * i] / 10; this.Y[i] = xy[2 * i + 1] / 10; }
+    this.sP = []; for (let i = 0; i < n; i++) this.sP.push([]);
+    D.p.forEach((p, pi) => p[4].forEach((si, k) => this.sP[si].push([pi, p[5][k]])));
+    this.eS = D.e.map(() => []); for (let i = 0; i < n; i++) if (s.e[i] >= 0) this.eS[s.e[i]].push(i);
+    this.tS = D.th.map(() => []); for (let i = 0; i < n; i++) this.tS[s.t[i]].push(i);
+    this.eA3 = D.e.map((e, i) => this.eS[i].some(x => x < this.nA3));
+    // fullmaktsområder: pakkene i området, og tjenester uten pakke som har området som tema (fra tekst)
+    this.aP = D.th.map(() => []); D.p.forEach((p, i) => this.aP[p[6]].push(i));
+    this.aTx = this.tS.map(l => l.filter(si => !this.sP[si].length));
+    // eksterne adresser
+    this.WU = {}; this.AU = {};
+    const unfc = str => { const o = []; let prev = ''; str.split('\n').forEach(x => { prev = prev.slice(0, CV[x[0]]) + x.slice(1); o.push(prev); }); return o; };
+    const W = unfc(D.x.w), A = unfc(D.x.a), wu = dec(D.x.wu), au = dec(D.x.au);
+    decSet(D.x.wi).forEach((si, k) => { this.WU[si] = W[wu[k]]; });
+    decSet(D.x.ai).forEach((si, k) => { this.AU[si] = A[au[k]]; });
+    this.RL = D.p.findIndex(p => p[0] === 'Regnskapsfører lønn');
+    this.SKE = D.e.findIndex(e => e[0] === 'Skatteetaten');
+    this.AO = D.p.findIndex(p => p[0] === 'A-ordningen');
+    this.PERS = D.th.findIndex(t => t[0] === 'Personale');
+    const pc = {}; D.p.forEach(p => { pc[p[0]] = (pc[p[0]] || 0) + 1; });
+    this.pn = D.p.map(p => pc[p[0]] > 1 ? p[0] + ' (' + p[3] + ')' : p[0]);
+    const rc = {}; D.r.forEach(r => { rc[r[0]] = (rc[r[0]] || 0) + 1; });
+    this.rn = D.r.map(r => rc[r[0]] > 1 ? r[0] + ' (' + D.rk[r[4]] + ')' : r[0]);
+    this.VK = ['s', 't', 'p', 'e', 'r', 'o', 'h'];
+    this.VL = { s: 'Tjenester', t: 'Tilganger (perler)', p: 'Tilgangspakker', e: 'Leverandører', r: 'Roller', o: 'Fullmaktsområder', h: 'Handlinger' };
+    // handlinger: hver kombinasjon som liste av enkelthandlinger (indeks i AN) — en tilgang er én handling på én tjeneste
+    this.AN = []; const ai = {};
+    this.cA = D.acts.map(a => a[0].split(' · ').map(nm => { if (ai[nm] == null) { ai[nm] = this.AN.length; this.AN.push(nm); } return ai[nm]; }));
+    this.BIG = 80;   // over så mange tjenester fra én kilde samles de i bobler per tema
+    this.memo = {};
+    // id-er (delbare lenker bruker id-er: indeksene er ulike i kartfila med og uten Altinn 2)
+    this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
+    this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
+  }
+  // sektor og «Gjelder for» fra navigatorens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  settFiltre(f, stille) {
+    const D = this.D;
+    this.filtre = Object.assign({ sektor: 'begge', for: 'alle' }, this.filtre || {}, f || {});
+    const gt = { person: 'Person', virksomhet: 'Organisasjon' }[this.filtre.for] || null, bit = { offentlig: 1, privat: 2 }[this.filtre.sektor] || 0;
+    this.thOk = D.th.map((t, k) => !gt || !D.thg[k] || D.thg[k] === gt);
+    this.pOk = D.p.map((p, i) => !!this.thOk[p[6]] && (!bit || !D.ps[i] || !!(D.ps[i] & bit)));
+    this.sPf = this.sP0.map(l => l.filter(x => this.pOk[x[0]]));
+    this.aPf = this.aP0.map(l => l.filter(pi => this.pOk[pi]));
+    this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
+    this.fv = (this.fv || 0) + 1; this.memo = {}; this.fmemo = null;
+    if (stille) return;
+    const S = this.state, a2 = S.a2, ok = k => this.valid(k, a2);
+    // Valget som innstillingene skjuler, huskes (med hele visningen) og kommer tilbake når innstillingene tillater det igjen,
+    // så lenge ingenting annet er valgt i mellomtiden.
+    if (S.sel && !ok(S.sel)) this.husk(this.tilId(S.sel), this.hashStr());
+    else if (!S.sel && this.ventende) {
+      const v = this.ventende, sel = this.fraId(v.id);
+      if (sel && ok(sel)) { this.ventende = null; this.ugyldig = ''; this.settHash(v.hash); return; }
+      this.husk(v.id, v.hash);
+    }
+    this.setState({ sel: ok(S.sel) ? S.sel : '', xp: S.xp.filter(ok), hist: S.hist.filter(h => ok(h.sel)), hv: '', lp: ok(S.sel) ? S.lp : (S.lp || !!S.sel) });
+  }
+  // et valg som ikke kan vises med innstillingene: huskes og forklares i statuslinjen med navn (ikke rå id)
+  husk(id, hash){
+    this.ventende = id ? { id: id, hash: hash } : null;
+    const sel = this.fraId(id), typ = String(id || '').split(':')[0];
+    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine (sektor eller «Gjelder for»).';
+    else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + ' finnes ikke i kartet med innstillingene dine.';
+  }
+  glem(){ this.ventende = null; this.ugyldig = ''; }
+  // naboene til en node: [tjeneste, handlinger, lenketype]
+  members(k, a2){
+    const t = k[0], i = Number(k.slice(2)), D = this.D, o = [], v = si => si < this.nA3 || a2;
+    if (t === 'p') { if (this.pOk[i]) D.p[i][4].forEach((si, j) => { if (v(si)) o.push([si, D.p[i][5][j], 'ps']); }); }
+    else if (t === 'e') this.eS[i].forEach(si => { if (v(si)) o.push([si, -1, 'se']); });
+    else if (t === 'r') this.rS[i].forEach(x => { if (v(x[0])) o.push([x[0], x[1], 'rs']); });
+    return o;
+  }
+  // tilgang: 'a:<tjeneste>.<handling>-<handling>'
+  aParse(sel){ const m = /^a:(\d+)\.(\d+(?:-\d+)*)$/.exec(sel || ''); if (!m) return null; return { si: Number(m[1]), w: m[2].split('-').map(Number) }; }
+  aHas(c, w){ const s = this.cA[c]; return w.every(j => s.indexOf(j) >= 0); }
+  aProv(si, w, a2){ const D = this.D;
+    return { p: this.sPf[si].filter(x => this.aHas(x[1], w)), r: this.sR[si].filter(x => (a2 || !(D.r[x[0]][3] & 1)) && this.aHas(x[1], w)) }; }
+  tw(s, fs){ let w = 0; for (let k = 0; k < s.length; k++) { const ch = s[k]; w += ch === ' ' ? 0.26 : /[il.,:;'|!()\[\]ftjrI1·]/.test(ch) ? 0.32 : /[mwMWÆ]/.test(ch) ? 0.86 : /[A-ZÆØÅ0-9«»]/.test(ch) ? 0.64 : 0.54; } return w * fs; }
+  defV(){ return { s: true, t: true, p: true, e: true, r: false, o: false, h: false }; }
+  cut(t, n){ return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '…'; }
+  tj(n){ return n + (n === 1 ? ' tjeneste' : ' tjenester'); }
+  fmt(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
+  vis(si){ return si < this.nA3 || this.state.a2; }
+  rVis(i){ return this.state.a2 || !(this.D.r[i][3] & 1); }
+  label(sel){
+    if (!sel) return '';
+    const t = sel[0], D = this.D;
+    if (t === 'q') return 'Søk «' + sel.slice(2) + '»';
+    if (t === 'a') { const a = this.aParse(sel); return a ? a.w.map(j => this.AN[j]).join(' · ') + ' på ' + D.s.n[a.si] : ''; }
+    const i = Number(sel.slice(2));
+    if (t === 'B') return D.th[i % 1000][0] + (i >= 1000 ? ' (Altinn 2)' : '');
+    if (t === 'p') return this.pn[i];
+    if (t === 'e') return D.e[i][0];
+    if (t === 'r') return this.rn[i];
+    if (t === 't') return D.th[i][0];
+    return D.s.n[i];
+  }
+  kind(sel){ return { p: 'Tilgangspakke', e: 'Leverandør', r: 'Rolle', t: 'Fullmaktsområde', s: 'Tjeneste', q: 'Søk', a: 'Tilgang', B: 'Tema (samlet)' }[sel[0]] || ''; }
+  acts(c){ return this.D.acts[c][0].split(' · ').join(', '); }
+  // eksterne adresser for en tjeneste: nettside og/eller skjema i Altinn
+  ext(si){
+    const o = [], nm = this.SF[si];
+    const host = u => u.replace(/^\w+:\/\//, '').replace(/^www\./, '').split('/')[0];
+    const w = this.WU[si];
+    // bare http(s): andre skjema (javascript:, data: …) gir ingen lenke, også om byggesperren skulle svikte
+    const w1 = w ? w.split(/\s+/)[0] : '', url0 = /^https?:\/\//i.test(w1) ? w1 : (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(w1) ? '' : 'https://' + w1);
+    if (w && url0) { const url = url0; o.push({ url: url, text: 'Nettside', host: host(url), aria: 'Åpne nettsiden til ' + nm + ' (ekstern, ny fane)' }); }
+    const a = this.AU[si];
+    if (a) { const url = 'https://' + a.split('/')[0] + '.apps.altinn.no/' + a; o.push({ url: url, text: 'Skjema i Altinn', host: host(url), aria: 'Åpne skjemaet til ' + nm + ' i Altinn (ekstern, ny fane)' }); }
+    return o;
+  }
+  extT(ex){ return ex.map(x => ({ url: x.url, aria: x.aria, t: ex.length > 1 ? (x.text === 'Nettside' ? 'Nettside' : 'Skjema') : '' })); }
+  areaN(k, a2){ const v = si => si < this.nA3 || a2; let n = this.aTx[k].filter(v).length; const seen = {}; this.aPf[k].forEach(pi => this.D.p[pi][4].forEach(si => { if (v(si) && !seen[si]) { seen[si] = 1; n++; } })); return n; }
+  valid(sel, a2){
+    if (!sel) return true;
+    const t = sel[0], D = this.D;
+    if (t === 'q') return sel[1] === ':' && sel.slice(2).trim().length >= 2;
+    if (t === 'a') { const a = this.aParse(sel); if (!a || !(a.si < this.N) || !(a2 || a.si < this.nA3) || !a.w.every(j => j < this.AN.length)) return false; const pr = this.aProv(a.si, a.w, a2); return pr.p.length + pr.r.length > 0; }
+    const i = Number(sel.slice(2)); if (!(i >= 0) || Math.floor(i) !== i || sel[1] !== ':') return false;
+    if (t === 's') return i < this.N && (a2 || i < this.nA3);
+    if (t === 'e') return i < D.e.length && (a2 || this.eA3[i]);
+    if (t === 'r') return i < D.r.length && (a2 || this.rA3[i]);
+    if (t === 'p') return i < D.p.length && this.pOk[i] && D.p[i][4].some(si => a2 || si < this.nA3);
+    if (t === 't') return i < D.th.length && this.thOk[i] && this.areaN(i, a2) > 0;
+    return false;
+  }
+  // ---------- delbar lenke: tilstanden står i adressen (#/datakart?valgt=pakke:<id>&…), med id-er ----------
+  // Indeksene er ulike i kartfila med og uten Altinn 2, så lenken bruker id-er fra D.id.
+  tilId(sel){
+    if (!sel) return '';
+    const t = sel[0], D = this.D;
+    if (t === 'q') return 'sok:' + sel.slice(2);
+    if (t === 'a') { const a = this.aParse(sel); return a && D.id.s[a.si] != null ? 'tilgang:' + D.id.s[a.si] + '~' + a.w.map(j => this.AN[j]).join('~') : ''; }
+    const i = Number(sel.slice(2)), m = { p: ['pakke', 'p'], e: ['eier', 'e'], r: ['rolle', 'r'], s: ['tjeneste', 's'], t: ['omrade', 'th'] }[t];
+    return m && D.id[m[1]][i] != null ? m[0] + ':' + D.id[m[1]][i] : '';
+  }
+  fraId(x){
+    x = String(x || ''); const j = x.indexOf(':'); if (j < 0) return '';
+    const typ = x.slice(0, j), v = x.slice(j + 1);
+    if (typ === 'sok') return v.trim().length >= 2 ? 'q:' + v.trim().toLowerCase() : '';
+    if (typ === 'tilgang') { const d = v.split('~'), si = this.IX.s.get(d[0]), w = d.slice(1).map(n => this.AN.indexOf(n));
+      if (si == null || !w.length || w.some(k => k < 0)) return ''; return 'a:' + si + '.' + w.join('-'); }
+    const m = { pakke: ['p', 'p'], eier: ['e', 'e'], rolle: ['r', 'r'], tjeneste: ['s', 's'], omrade: ['t', 'th'] }[typ];
+    if (!m) return ''; const i = this.IX[m[1]].get(v); return i == null ? '' : m[0] + ':' + i;
+  }
+  // foldet ut tema: tema-id, og for Altinn 2-sonen «a2.» foran (finnes bare når Altinn 2 er slått på)
+  foTilId(k){ const t = this.D.id.th[k % 1000]; return t == null ? '' : (k >= 1000 ? 'a2.' : '') + t; }
+  foFraId(x){ const a = x.indexOf('a2.') === 0, i = this.IX.th.get(a ? x.slice(3) : x); return i == null ? -1 : i + (a ? 1000 : 0); }
+  hashStr(S){
+    S = S || this.state;
+    const e = v => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%7E/gi, '~'), p = [], sel = this.tilId(S.sel);
+    if (sel) p.push('valgt=' + e(sel));
+    const v = this.VK.filter(k => S.V[k]).join(''); if (v !== 'stpe') p.push('vis=' + (v || '-'));
+    if (S.z) { const c = this.view(S); p.push('z=' + S.z, 'c=' + Math.round(c.cx) + ',' + Math.round(c.cy)); }   // midtpunktet slik det vises (klemt inn i kartet)
+    if (!S.dr) p.push('d=0');
+    if (sel && S.xp && S.xp.length) p.push('x=' + S.xp.map(k => e(this.tilId(k))).filter(Boolean).join(','));
+    if (sel && S.fo && S.fo.length) p.push('f=' + S.fo.map(k => e(this.foTilId(k))).filter(Boolean).join(','));
+    if (S.ui && S.ui !== 'p') p.push('u=' + S.ui);
+    return p.join('&');
+  }
+  readHash(h){
+    h = String(h || '').replace(/^[#?]/, ''); if (!h) return {};
+    const kv = {}; h.split('&').forEach(x => { const j = x.indexOf('='); if (j > 0) { try { kv[x.slice(0, j)] = decodeURIComponent(x.slice(j + 1)); } catch (e) {} } });
+    const o = {}, a2 = this.state.a2;
+    if (kv.vis != null && (kv.vis === '-' || /^[stperoh]+$/.test(kv.vis))) { const V = {}; this.VK.forEach(k => { V[k] = kv.vis.indexOf(k) >= 0; }); o.V = V; }
+    if (kv.z) { const z = Number(kv.z); if (z >= 0 && z <= 3) { o.z = Math.floor(z); const c = (kv.c || '').split(',').map(Number); if (c.length === 2 && isFinite(c[0]) && isFinite(c[1])) { o.cx = c[0]; o.cy = c[1]; } } }
+    if (kv.d === '0') o.dr = false;
+    const sel = this.fraId(kv.valgt);
+    if (sel && this.valid(sel, a2)) { o.sel = sel; o.lp = false;
+      const xs = (kv.x || '').split(',').map(x => this.fraId(x)).filter(k => /^[per]:\d+$/.test(k) && k !== sel && this.valid(k, a2)); if (xs.length) o.xp = xs.filter((k, j) => xs.indexOf(k) === j).slice(0, 12);
+      const fs = (kv.f || '').split(',').map(x => this.foFraId(x)).filter(k => k >= 0 && (a2 || k < 1000)); if (fs.length) o.fo = fs.filter((k, j) => fs.indexOf(k) === j); }
+    else if (kv.valgt) o.ugyldig = kv.valgt;
+    if (/^[pey0]$/.test(kv.u || '')) o.ui = kv.u;
+    return o;
+  }
+  // ny tilstand fra adressen (lenke fra listen, delt lenke, tilbake i nettleseren); valget legges i «Tilbake»
+  settHash(h){
+    const S = this.state, o = this.readHash(h), D = this.D;
+    const ny = { sel: '', xp: [], fo: [], V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, dr: true, ui: 'p', hv: '', hx: -1, hy: -1, sh: false };
+    Object.assign(ny, o); delete ny.ugyldig;
+    if (!ny.sel) ny.lp = S.lp || !!S.sel;
+    if (S.sel && ny.sel !== S.sel) ny.hist = this.step();
+    if (o.ugyldig) this.husk(o.ugyldig, String(h || '').replace(/^[#?]/, '')); else this.glem();
+    this.setState(ny);
+  }
+  shareUrl(){ let b = ''; try { b = location.origin + location.pathname; } catch (e) {} const h = this.hashStr(); return b + (this.state.a2 ? '?versjon=begge' : '') + '#/datakart' + (h ? '?' + h : ''); }
+  // ---------- søk: treff per type ----------
+  search(q, a2){
+    q = (q || '').trim().toLowerCase(); const D = this.D, r = { p: [], s: [], e: [], r: [], t: [] };
+    if (q.length < 2) return r;
+    const v = si => si < this.nA3 || a2;
+    D.p.forEach((p, i) => { if (this.pOk[i] && p[0].toLowerCase().indexOf(q) >= 0 && p[4].some(v)) r.p.push(i); });
+    for (let i = 0; i < this.N; i++) if (v(i) && this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
+    D.e.forEach((e, i) => { if ((a2 || this.eA3[i]) && e[0].toLowerCase().indexOf(q) >= 0) r.e.push(i); });
+    D.r.forEach((x, i) => { if ((a2 || this.rA3[i]) && (a2 || !(x[3] & 1)) && x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
+    D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i, a2) > 0) r.t.push(i); });
+    return r;
+  }
+  go(patch){
+    const S = this.state; this.glem();
+    const h = S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo }]).slice(-30);
+    const nx = Object.assign({ hist: h, q: '', hv: '', hx: -1, hy: -1, dr: true, sh: false, xp: [], fo: [] }, patch);
+    if (nx.sel) nx.lp = false;
+    // velger man en pakke, leverandør eller rolle mens typen er av i Vis, slås typen på (ellers ville det valgte vært usynlig)
+    const t = (nx.sel || '')[0]; if (t && 'per'.indexOf(t) >= 0 && !S.V[t]) { nx.V = Object.assign({}, S.V); nx.V[t] = true; }
+    this.setState(nx);
+  }
+  pick(sel){ if (sel === this.state.sel) { this.setState({ q: '', dr: true }); return; } if (!this.valid(sel, this.state.a2)) return; this.go({ sel: sel }); }
+  back(){
+    const S = this.state; if (!S.hist.length) return; this.glem();
+    const h = S.hist.slice(); const last = h.pop();
+    const ok = this.valid(last.sel, S.a2), t = ok ? (last.sel || '')[0] : '', V = t && 'per'.indexOf(t) >= 0 && !S.V[t] ? Object.assign({}, S.V, { [t]: true }) : S.V;
+    this.setState({ V: V, hist: h, sel: ok ? last.sel : '', xp: ok ? (last.xp || []).filter(k => this.valid(k, S.a2)) : [], fo: ok ? (last.fo || []) : [], q: '', hv: '', hx: -1, hy: -1, dr: true, lp: !last.sel });
+  }
+  // «+» henter naboene til en node, «Fold sammen» fjerner dem; bobler foldes ut/sammen per tema
+  // hver utvidelse og utfolding er et eget steg i Tilbake
+  step(){ const S = this.state; return S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo }]).slice(-30); }
+  expand(k){ const a = this.state.xp.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else if (this.valid(k, this.state.a2)) a.push(k); else return; this.setState({ xp: a, hv: '', hist: this.step() }); }
+  fold(t){ const a = this.state.fo.slice(), j = a.indexOf(t); if (j >= 0) a.splice(j, 1); else a.push(t); this.setState({ fo: a, hv: '', hist: this.step() }); }
+  // perle: lenken kan gi flere handlinger; klikk velger den mest spesifikke (den færrest pakker og roller gir på tjenesten)
+  one(si, c, a2){ let bj = this.cA[c][0], bn = 1e9; this.cA[c].forEach(j => { const p = this.aProv(si, [j], a2), n = p.p.length + p.r.length; if (n < bn) { bn = n; bj = j; } }); return bj; }
+  view(S){
+    S = S || this.state; const D = this.D;
+    const Z = [1, 1.6, 2.5, 4][S.z] || 1;
+    const HF = S.a2 ? D.H + D.HB : D.H;
+    const vw = D.W / Z, vh = HF / Z;
+    const cx = Math.min(Math.max(S.cx, vw / 2), D.W - vw / 2);
+    const cy = Math.min(Math.max(S.cy, vh / 2), HF - vh / 2);
+    return { Z, HF, vw, vh, vx: cx - vw / 2, vy: cy - vh / 2, cx, cy };
+  }
+  pos(key){
+    const t = key[0], i = Number(key.slice(2)), D = this.D;
+    if (t === 's') return [this.X[i], this.Y[i]];
+    if (t === 'p') return [D.p[i][1], D.p[i][2]];
+    if (t === 'e') return [D.e[i][1], D.e[i][2]];
+    if (t === 'r') return [D.r[i][1], D.r[i][2]];
+    if ((t === 'B' || t === 'F') && this.bpos && this.bpos[i]) return this.bpos[i];
+    if (t === 't' && i < D.reg.length) return (this.tpos && this.tpos[i]) || [D.reg[i][0], D.reg[i][1]];
+    if (t === 'a') { const a = this.aParse(key); return a ? [this.X[a.si], this.Y[a.si]] : null; }
+    return null;
+  }
+  // ---------- innholdet for det valgte: noder (nivå 0 valgt, 1 utgangspunkt, 2 kontekst), tegnede tjenester, bobler og lenker ----------
+  derive(){
+    const S = this.state, D = this.D, xp = S.xp || [], fo = S.fo || [], key = [S.sel, S.a2, xp.join(','), fo.join(','), this.fv].join('|');
+    if (this.memo.k === key) return this.memo.v;
+    const a2 = S.a2, vis = si => si < this.nA3 || a2, rVis = i => a2 || !(D.r[i][3] & 1);
+    const N = {}, svc = [], sv = new Set(), all = new Set(), L = [], LK = {};
+    const addN = (k, lvl) => { const o = N[k]; if (!o) N[k] = { k: k, lvl: lvl }; else if (lvl < o.lvl) o.lvl = lvl; };
+    const got = new Set(), addS = (si, lvl, xo) => { if (!xo) all.add(si); got.add(si); if (!sv.has(si)) { sv.add(si); svc.push(si); } addN('s:' + si, lvl); };
+    const addL = (a, b, acts, kind) => { const id = a + '>' + b; if (LK[id]) return; LK[id] = 1; L.push({ id: id, a: a, b: b, acts: acts, kind: kind }); };
+    const linkM = (k, m) => { if (m[2] === 'qs') return; if (m[2] === 'se') addL('s:' + m[0], k, -1, 'se'); else addL(k, 's:' + m[0], m[1], m[2]); };
+    const pHas = pi => D.p[pi][4].some(vis);
+    const srcs = [];   // kilder: [nodenøkkel, nivå, aldri bobler]
+    const sel = S.sel, t0 = sel[0], i0 = Number(sel.slice(2));
+    let qInfo = null, qM = null;
+    if (sel) {
+      if (t0 === 'p' || t0 === 'e' || t0 === 'r') srcs.push([sel, 0, false]);
+      if (t0 === 's') { addS(i0, 0);
+        this.sPf[i0].forEach(x => { addN('p:' + x[0], 2); addL('p:' + x[0], sel, x[1], 'ps'); });
+        this.sR[i0].forEach(x => { if (rVis(x[0])) { addN('r:' + x[0], 2); addL('r:' + x[0], sel, x[1], 'rs'); } });
+        const e = D.s.e[i0]; if (e >= 0) { addN('e:' + e, 2); addL(sel, 'e:' + e, -1, 'se'); }
+        addN('t:' + D.s.t[i0], 2); addL(sel, 't:' + D.s.t[i0], -1, 'st'); }
+      if (t0 === 't') { addN(sel, 0); this.aPf[i0].forEach(pi => { if (pHas(pi)) { srcs.push(['p:' + pi, 1, true]); addL('p:' + pi, sel, -1, 'pt'); } }); this.aTx[i0].forEach(si => { if (vis(si)) addS(si, 1); }); }
+      if (t0 === 'a') { const a = this.aParse(sel), sk = 's:' + a.si, pr = this.aProv(a.si, a.w, a2); addS(a.si, 0);
+        pr.p.forEach(x => { N['p:' + x[0]] = { k: 'p:' + x[0], lvl: 1, f: 1 }; addL('p:' + x[0], sk, x[1], 'ps'); });
+        pr.r.forEach(x => { N['r:' + x[0]] = { k: 'r:' + x[0], lvl: 1, f: 1 }; addL('r:' + x[0], sk, x[1], 'rs'); });
+        const e = D.s.e[a.si]; if (e >= 0) { addN('e:' + e, 2); addL(sk, 'e:' + e, -1, 'se'); } }
+      if (t0 === 'q') { const h = this.search(sel.slice(2), a2), qs = new Set(); let cut = 0;
+        // svært brede søk: når over 600 tjenester er hentet, legges resten av treffene inn som noder uten å foldes ut
+        [].concat(h.p.map(i => 'p:' + i), h.e.map(i => 'e:' + i), h.r.map(i => 'r:' + i)).forEach(k => { if (qs.size > 600) { addN(k, 1); cut++; } else { srcs.push([k, 1, false]); this.members(k, a2).forEach(m => qs.add(m[0])); } });
+        // mange tjenestetreff (over 300) samles i bobler per tema i stedet for å kuttes
+        if (h.s.length > 300) { qM = h.s.map(si => [si, -1, 'qs']); srcs.push([sel, 1, false]); } else h.s.forEach(si => addS(si, 1));
+        h.t.forEach(ti => addN('t:' + ti, 1));
+        qInfo = { k: sel, lvl: 0, hits: h, cut: cut }; }
+    }
+    xp.forEach(k => { if (k !== sel && !srcs.some(x => x[0] === k)) srcs.push([k, 1, false, true]); });   // utvidelser teller ikke i det valgte
+    // små kilder tegnes helt; store (over BIG) samles i bobler per tema, unntatt tjenester som alt er tegnet og temaer som er foldet ut
+    const M = srcs.map(x => x[0] === sel && qM ? qM : this.members(x[0], a2));
+    srcs.forEach((x, j) => { addN(x[0], x[1]); if (x[0][0] === 'r') this.rPf[Number(x[0].slice(2))].forEach(pi => { if (pHas(pi)) { addN('p:' + pi, 2); addL(x[0], 'p:' + pi, -1, 'rp'); } });
+      if (x[2] || M[j].length <= this.BIG) M[j].forEach(m => { addS(m[0], 1, x[3]); linkM(x[0], m); }); });
+    const B = {}, FO = {}, big = [];
+    srcs.forEach((x, j) => { if (x[2] || M[j].length <= this.BIG) return; big.push(x[0]);
+      M[j].forEach(m => { const si = m[0], bk = D.s.t[si] + (si >= this.nA3 ? 1000 : 0); if (!x[3]) all.add(si); got.add(si);
+        if (fo.indexOf(bk) >= 0) { FO[bk] = FO[bk] || { k: bk, n: 0, set: {} }; if (!FO[bk].set[si]) { FO[bk].set[si] = 1; FO[bk].n++; } }
+        if (sv.has(si) || fo.indexOf(bk) >= 0) { addS(si, 1, x[3]); linkM(x[0], m); return; }
+        const b = B[bk] || (B[bk] = { k: bk, n: 0, set: {}, src: {}, xs: 0, ys: 0 });
+        if (!b.set[si]) { b.set[si] = 1; b.n++; b.xs += this.X[si]; b.ys += this.Y[si]; } b.src[x[0]] = (b.src[x[0]] || 0) + 1; }); });
+    const bp = {};
+    const bl = Object.keys(B).map(k => B[k]).sort((p, q) => q.n - p.n);
+    bl.forEach(b => { const t = b.k % 1000; bp[b.k] = b.k < 1000 && t < D.reg.length ? [D.reg[t][0], D.reg[t][1]] : [b.xs / b.n, b.ys / b.n]; });
+    const fol = Object.keys(FO).map(k => FO[k]);
+    fol.forEach(f => { if (!bp[f.k]) { const t = f.k % 1000; if (f.k < 1000 && t < D.reg.length) bp[f.k] = [D.reg[t][0], D.reg[t][1]]; else { let x = 0, y = 0, n = 0; Object.keys(f.set).forEach(si => { x += this.X[si]; y += this.Y[si]; n++; }); bp[f.k] = [x / n, y / n - 14]; } } });
+    if (qInfo) N[sel] = qInfo;
+    // kontekst: leverandører for tjenestene, roller (til pakker og direkte til tjenester), fullmaktsområder for pakkene
+    svc.forEach(si => { const e = D.s.e[si]; if (e >= 0) { addN('e:' + e, 2); addL('s:' + si, 'e:' + e, -1, 'se'); }
+      if (svc.length <= 300) this.sR[si].forEach(x => { if (rVis(x[0])) { addN('r:' + x[0], 2); addL('r:' + x[0], 's:' + si, x[1], 'rs'); } }); });
+    Object.keys(N).forEach(k => { if (k[0] !== 'p') return; const pi = Number(k.slice(2));
+      if (N[k].lvl <= 1 && t0 !== 'a') this.pR[pi].forEach(ri => { if (rVis(ri)) { addN('r:' + ri, 2); addL('r:' + ri, k, -1, 'rp'); } });
+      addN('t:' + D.p[pi][6], 2); addL(k, 't:' + D.p[pi][6], -1, 'pt'); });
+    // tellinger over hele utvalget (også det som ligger i bobler)
+    const E = {}, P = {}, T = {}, Rr = {}, al = [...all];
+    al.forEach(si => { const e = D.s.e[si]; if (e >= 0) E[e] = (E[e] || 0) + 1; T[D.s.t[si]] = (T[D.s.t[si]] || 0) + 1;
+      this.sPf[si].forEach(x => { P[x[0]] = (P[x[0]] || 0) + 1; }); this.sR[si].forEach(x => { if (rVis(x[0])) Rr[x[0]] = (Rr[x[0]] || 0) + 1; }); });
+    const r = { N: N, svc: svc, sv: sv, all: al, allS: all, got: got, L: L, E: E, P: P, T: T, Rr: Rr, B: bl, FO: fol, big: big, bp: bp, srcs: srcs.map(x => x[0]) };
+    this.memo = { k: key, v: r };
+    return r;
+  }
+  // ---------- Velg klynge: myke rammer per pakke (Altinns underinndeling), leverandør eller ressurstype; tjenestene står én gang ----------
+  frames(ti, mode, a2, list, PW){
+    PW = PW || this.klW || 970; const D = this.D, key = ti + mode + a2 + list.length + ',' + PW + ',' + this.fv; if (this.fmemo && this.fmemo.k === key) return this.fmemo.v;
+    const v = si => si < this.nA3 || a2, C = 22, PD = 10, HD = 26, lw = t => this.tw(t, 13) * 1.1 + 2 * PD + 4, items = [], also = {};
+    if (mode === 'p') {
+      const ps = this.aPf[ti].map(pi => [pi, D.p[pi][4].filter(v)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]), idx = {}, of = {};
+      ps.forEach((x, j) => { idx[x[0]] = j; x[1].forEach(si => { (of[si] || (of[si] = [])).push(x[0]); }); });
+      // par av pakker med delte tjenester; hver pakke i høyst ett par (flest delte først)
+      const pc = {}, mate = {}; Object.keys(of).forEach(si => { const o = of[si]; if (o.length > 1) { const k = o[0] + ',' + o[1]; pc[k] = (pc[k] || 0) + 1; } });
+      Object.keys(pc).sort((a, b) => pc[b] - pc[a] || (a < b ? -1 : 1)).forEach(k => { const [a, b] = k.split(',').map(Number); if (mate[a] == null && mate[b] == null) { mate[a] = b; mate[b] = a; } });
+      // hver tjeneste står én gang: i overlappet når paret er tegnet, ellers i den minste av pakkene sine (så små pakker ikke blir tomme), merket «også i»
+      const home = {}; Object.keys(of).forEach(si => { const o = of[si], pr = o.length > 1 && mate[o[0]] === o[1], h = pr ? o[0] : o[o.length - 1]; home[si] = (pr ? 'S' : 'U') + h;
+        if (o.length > (pr ? 2 : 1)) also[si] = o.filter((pi, j) => pr ? j > 1 : pi !== h).map(pi => this.pn[pi]); });
+      const nm = pi => this.pn[pi] + ' · ' + ps[idx[pi]][1].length, un = pi => ps[idx[pi]][1].filter(si => home[si] === 'U' + pi), done = {};
+      ps.forEach(([pi, l]) => { if (done[pi]) return; done[pi] = 1; const pj = mate[pi];
+        if (pj != null) { done[pj] = 1; items.push({ A: nm(pi), B: nm(pj), a: un(pi), s: l.filter(si => home[si] === 'S' + pi), b: un(pj) }); } else items.push({ A: nm(pi), a: un(pi) }); });
+      const tx = this.aTx[ti].filter(v); if (tx.length) items.push({ A: 'Uten pakke · tema fra tekst · ' + tx.length, N: 'Vår inndeling, ikke Altinns: ordmatch mot området', a: tx, dash: true });
+    } else {
+      const g = {}; list.forEach(si => { const k = mode === 'e' ? D.s.e[si] : D.s.ty[si]; (g[k] || (g[k] = [])).push(si); });
+      Object.keys(g).sort((a, b) => g[b].length - g[a].length || a - b).forEach(k => items.push({ A: (mode === 'e' ? (k >= 0 ? D.e[k][0] : 'Ukjent leverandør') : D.ty[k]) + ' · ' + g[k].length, a: g[k] }));
+    }
+    const o = { fr: [], lb: [], dt: [], also: also, n: items.length }, GAP = 10, mw = Math.floor((PW - 2 * PD) / C);
+    let x = 0, y = 0, rh = 0;
+    const put = (w, h) => { if (x > 0 && x + w > PW) { x = 0; y += rh + GAP; rh = 0; } const p = [x, y]; x += w + GAP; rh = Math.max(rh, h); return p; };
+    const dots = (l, x0, y0, c) => l.forEach((si, j) => o.dt.push([si, x0 + (j % c) * C + C / 2, y0 + Math.floor(j / c) * C + C / 2]));
+    items.forEach(it => {
+      if (!it.b) { const n = it.a.length, hn = it.N ? 18 : 0, c = Math.min(mw, Math.max(Math.ceil(Math.sqrt(n * 2.5)), Math.ceil((Math.max(lw(it.A), it.N ? lw(it.N) * 0.92 : 0) - 2 * PD) / C), 1)), w = 2 * PD + c * C, h = HD + hn + Math.ceil(n / c) * C + PD, p = put(w, h);
+        o.fr.push({ x: p[0], y: p[1], w: w, h: h, dash: !!it.dash }); o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5, dash: !!it.dash }); if (it.N) o.lb.push({ t: it.N, x: p[0] + PD, y: p[1] + 23, dash: true, note: true });
+        dots(it.a, p[0] + PD, p[1] + HD + hn, c); return; }
+      const nA = it.a.length, nS = it.s.length, nB = it.b.length; let r = 1, cA, cS, cB, W;
+      for (; r <= 6; r++) { cS = Math.max(1, Math.ceil(nS / r)); cA = Math.max(Math.ceil(nA / r), Math.ceil((lw(it.A) - 2 * PD) / C) - cS, 0); cB = Math.max(Math.ceil(nB / r), Math.ceil((lw(it.B) - 2 * PD) / C) - cS, 0);
+        W = 2 * PD + (cA + cS + cB) * C; if (W <= PW && Math.max(cA, cS, cB) <= 2.5 * r + 2) break; }
+      if (r > 6) {   // lange navn: rammene over hverandre, de delte tjenestene i radene som overlapper
+        const c = Math.min(mw - 1, Math.max(Math.ceil(Math.sqrt((nA + nS + nB) * 2.5)), Math.ceil((Math.max(lw(it.A), lw(it.B) + 14) - 24) / C), 1)), rA = Math.ceil(nA / c), rS = Math.ceil(nS / c), rB = Math.ceil(nB / c);
+        const w = 36 + c * C, yS = HD + rA * C, h = yS + (rS + rB) * C + PD + 22, p = put(w, h);
+        o.fr.push({ x: p[0], y: p[1], w: w - 12, h: yS + rS * C + PD }); o.fr.push({ x: p[0] + 12, y: p[1] + yS - PD + 2, w: w - 12, h: h - yS + PD - 2 });
+        o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5 }); o.lb.push({ t: it.B, x: p[0] + 22, y: p[1] + h - 21 });
+        dots(it.a, p[0] + 18, p[1] + HD, c); dots(it.s, p[0] + 18, p[1] + yS, c); dots(it.b, p[0] + 18, p[1] + yS + rS * C, c); return; }
+      const hA = HD + r * C + PD, h = hA + 22, p = put(W, h);
+      // ramme A til venstre, ramme B til høyre og litt lavere; de delte tjenestene står i overlappet
+      o.fr.push({ x: p[0], y: p[1], w: 2 * PD + (cA + cS) * C, h: hA }); o.fr.push({ x: p[0] + cA * C, y: p[1] + HD - 4, w: W - cA * C, h: h - HD + 4 });
+      o.lb.push({ t: it.A, x: p[0] + PD, y: p[1] + 5 }); o.lb.push({ t: it.B, x: p[0] + cA * C + PD, y: p[1] + h - 21 });
+      dots(it.a, p[0] + PD, p[1] + HD, Math.max(cA, 1)); dots(it.s, p[0] + PD + cA * C, p[1] + HD, cS); dots(it.b, p[0] + PD + (cA + cS) * C, p[1] + HD, Math.max(cB, 1)); });
+    o.h = y + rh; o.lb.forEach(l => { l.w = lw(l.t) * (l.note ? 0.92 : 1) - 2 * PD; });
+    this.fmemo = { k: key, v: o }; return o;
+  }
+  cubic(a, b, c, d, bend){
+    const dx = c - a, dy = d - b, L = Math.sqrt(dx * dx + dy * dy) || 1;
+    const nx = -dy / L, ny = dx / L, k = bend * L;
+    const f = v => Math.round(v * 10) / 10;
+    return 'M' + f(a) + ' ' + f(b) + 'C' + f(a + dx * 0.3 + nx * k) + ' ' + f(b + dy * 0.3 + ny * k) + ' ' + f(a + dx * 0.7 + nx * k * 0.55) + ' ' + f(b + dy * 0.7 + ny * k * 0.55) + ' ' + f(c) + ' ' + f(d);
+  }
+  renderVals(){
+    const S = this.state, D = this.D, self = this, V = S.V;
+    const VW = this.view();
+    const R = this.derive();
+    const sel = S.sel, st = sel ? sel[0] : '', aSel = st === 'a' ? this.aParse(sel) : null, si0 = aSel ? aSel.si : (sel && st !== 'q' ? Number(sel.slice(2)) : -1), selK = aSel ? 's:' + si0 : sel;
+    const MW = this.MW, MH = Math.round(MW * VW.HF / D.W);
+    const px = x => (x - VW.vx) / VW.vw * MW, py = y => (y - VW.vy) / VW.vh * MH, mx_ = x => VW.vx + x / MW * VW.vw, my_ = y => VW.vy + y / MH * VW.vh;
+    const pc = (x, y) => 'left: ' + ((x - VW.vx) / VW.vw * 100).toFixed(3) + '%; top: ' + ((y - VW.vy) / VW.vh * 100).toFixed(3) + '%';
+    const pp = (x, y) => 'left: ' + (x / MW * 100).toFixed(3) + '%; top: ' + (y / MH * 100).toFixed(3) + '%';
+    const inView = (x, y, m) => x >= VW.vx - m && x <= VW.vx + VW.vw + m && y >= VW.vy - m && y <= VW.vy + VW.vh + m;
+    const f1 = v => Math.round(v * 10) / 10;
+    const hasSel = !!sel, hv = S.hv, nop = () => {};
+    const typeOn = t => t === 's' ? V.s : t === 'p' ? V.p : t === 'e' ? V.e : t === 'r' ? V.r : t === 't' ? V.o : false;
+    const lvl = k => R.N[k] ? R.N[k].lvl : 3;
+    const klOn = st === 't' && !S.lp, klOpen = klOn && S.ui !== '0', drawMap = !klOpen, drOpen = hasSel && S.dr && !this.smal;   // smal skjerm: skuffen står under kartet, ikke over det
+    // valgt pakke/leverandør/rolle av en type som er slått av i Vis: noden og lenkene til den skjules, innholdet står
+    const selOff = hasSel && 'per'.indexOf(st) >= 0 && !typeOn(st);
+    const shown0 = k => k === selK ? !selOff : (typeOn(k[0]) || !!(R.N[k] && R.N[k].f) || S.xp.indexOf(k) >= 0);
+    const hid = {};   // noder i utsnittet som ikke fikk plass til navnet sitt: tegnes ikke (de står i skuffen)
+    const nOn = k => !hid[k] && shown0(k) && !!this.pos(k);
+    const svcOn = si => V.s || ('s:' + si) === selK;
+    this.bpos = Object.assign({}, R.bp); this.tpos = {};
+
+    // ---------- plassering før lenkene: noder, bobler, områdebrikker og navn. Ingen tekst over tekst eller over en node ----------
+    const grid = () => { const c = {}, Q = 48, cells = (b, f) => { for (let gx = Math.floor(b.x0 / Q); gx <= Math.floor(b.x1 / Q); gx++) for (let gy = Math.floor(b.y0 / Q); gy <= Math.floor(b.y1 / Q); gy++) if (f(gx + ',' + gy) === false) return false; return true; };
+      return { add: b => { cells(b, key => { (c[key] || (c[key] = [])).push(b); }); }, free: (b, ex) => cells(b, key => { const l = c[key]; if (l) for (const o of l) if (o !== ex && b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) return false; }) }; };
+    const G = grid(), GN = grid(), LB = [], pnl = [], inMap = b => b.x0 >= 2 && b.x1 <= MW - 2 && b.y0 >= 2 && b.y1 <= MH - 2;
+    const ovl = (a, o) => a.x0 < o.x1 && a.x1 > o.x0 && a.y0 < o.y1 && a.y1 > o.y0;
+    const take = b => { G.add(b); const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; if (b.t && cx > 0 && cx < MW && cy > 0 && cy < MH && !pnl.some(o => ovl(b, o))) LB.push(b); };
+    const free = (b, own) => inMap(b) && G.free(b) && GN.free(b, own);
+    const DX = MW - 384;
+    if (drOpen) pnl.push({ x0: DX, y0: 0, x1: MW, y1: MH, big: 1 });   // detaljskuffen (knappene «Vis detaljer» og «Vis underinndeling» står over kartet)
+    if (S.lp) pnl.push({ x0: 0, y0: 0, x1: 344, y1: MH, big: 1 });
+    if (S.a2) { const y = py(D.H + 12); if (y > -30 && y < MH) pnl.push({ x0: 0, y0: y - 2, x1: 470, y1: y + 32 }); }   // overskriften på Altinn 2-sonen
+    if (!hasSel) { const c = ((S.lp ? 344 : 0) + MW) / 2; pnl.push({ x0: c - 186, y0: MH * 0.38 - 6, x1: c + 186, y1: MH * 0.38 + 124 }); }   // kortet «Ingen tjenester tegnet ennå»
+    const underP = (x, y) => pnl.find(o => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1), underN = (x, y) => pnl.some(o => o.big && x > o.x0 + 12 && x < o.x1 - 12 && y > o.y0 + 12 && y < o.y1 - 12);
+    // geometri for pakker, roller og leverandører i utsnittet
+    const nk = drawMap ? Object.keys(R.N).filter(k => 'pert'.indexOf(k[0]) >= 0 && shown0(k) && this.pos(k)) : [];
+    const ND = {}, nbx = [];
+    nk.forEach(k => { const t = k[0], i = Number(k.slice(2)), P = this.pos(k); if (t === 't' || !inView(P[0], P[1], 40)) return;
+      let sz, h, n, text, np = 0;
+      if (t === 'p') { n = D.p[i][4].filter(si => this.vis(si)).length; sz = Math.round((5 + 0.75 * Math.sqrt(n)) * 1.5); h = sz * 0.71; text = this.pn[i]; }
+      if (t === 'r') { n = this.rS[i].filter(x => this.vis(x[0])).length; np = this.rPf[i].length; sz = Math.max(16, Math.round((5 + 0.75 * Math.sqrt(n || np)) * 1.8)); h = sz / 2; text = this.rn[i]; }
+      if (t === 'e') { n = this.eS[i].filter(si => this.vis(si)).length; sz = Math.round(Math.min(5 + 1.5 * Math.sqrt(n), 44) * 2); h = sz / 2 + 4; text = D.e[i][0] + ' · ' + (R.E[i] || n); }
+      const x = px(P[0]), y = py(P[1]), box = { x0: x - h - 2, y0: y - h - 2, x1: x + h + 2, y1: y + h + 2 };
+      ND[k] = { k: k, t: t, i: i, P: P, x: x, y: y, sz: sz, n: n, np: np, text: text, box: box, under: underN(x, y), off: h + 4 }; nbx.push(box); });
+    // det som ligger under detaljskuffen, sies fra om (skuffen kan skjules)
+    let under1 = null;
+    if (drOpen && drawMap) { let nU = 0; R.svc.forEach(si => { if (svcOn(si) && inView(this.X[si], this.Y[si], 0) && px(this.X[si]) > MW - 372) nU++; });
+      const nN = Object.keys(ND).filter(k => ND[k].under && ND[k].x > DX).length;
+      if (nU + nN) { const tx = (nU ? this.tj(nU) : '') + (nU && nN ? ' og ' : '') + (nN ? nN + (nN === 1 ? ' node' : ' noder') : '') + ' under skuffen', w = Math.round(this.tw(tx + ' · Skjul skuffen', 14) * 1.08 + 46);
+        under1 = { text: tx + ' · Skjul skuffen', aria: tx + '. Skjul skuffen for å se dem', pick: () => self.setState({ dr: false, hv: '' }) }; } }
+    pnl.forEach(b => G.add(b)); nbx.forEach(b => GN.add(b));
+    if ((st === 's' || st === 'a') && drawMap) { const x = px(this.X[si0]), y = py(this.Y[si0]); GN.add({ x0: x - 11, y0: y - 11, x1: x + 11, y1: y + 11 }); }
+    // etiketter: grådig plassering, 8 retninger i økende avstand
+    const ring = (w, h, offs) => { const o = []; offs.forEach(d => { const e = d * 0.72; o.push([d, -h / 2], [-d - w, -h / 2], [-w / 2, d - 2], [-w / 2, -d - h + 2], [e, e - 2], [e, -e - h + 2], [-e - w, e - 2], [-e - w, -e - h + 2]); }); return o; };
+    const dim = (text, kind, strong) => { const fs = strong ? 14 : (kind === 's' ? 11.5 : 12.5); return { w: this.tw(text, fs) * (strong || kind !== 's' ? 1.1 : 1.12) + (kind === 's' ? 5 : 9), h: strong ? 19 : (kind === 's' ? 16 : 17) }; };
+    const lab = (l, os) => { for (const o of os) { const b = { x0: l.x + o[0], y0: l.y + o[1], x1: l.x + o[0] + l.w, y1: l.y + o[1] + l.h, t: l.text, kind: l.strong ? 'v' : l.kind }; if (free(b, l.nb)) { take(b); return b; } } return null; };
+    const nodeLabs = [];
+    const mk = (l, b) => nodeLabs.push({ text: l.text, style: 'position: absolute; ' + pp(b.x0, b.y0) + '; width: ' + Math.round(b.x1 - b.x0 - (l.gx || 0)) + 'px; box-sizing: border-box; white-space: nowrap; pointer-events: none; ' + (l.kind === 's' && !l.strong
+      ? 'line-height: 16px; font-size: 11.5px; font-weight: 600; z-index: 5; color: var(--ink); text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 5px var(--surface)'
+      : 'padding: 0 4px; border-radius: 3px; line-height: ' + (l.strong ? 19 : 17) + 'px; font-size: ' + (l.strong ? 14 : 12.5) + 'px; font-weight: ' + (l.strong ? 700 : 600) + '; z-index: 7; color: ' + (l.kind === 'e' ? 'var(--okInk)' : (l.kind === 'p' ? 'var(--accentInk)' : (l.kind === 'r' || l.kind === 'B' ? 'var(--text2)' : 'var(--ink)'))) + '; background: color-mix(in srgb, var(--surface) ' + (l.strong ? 94 : 85) + '%, transparent)' + (l.strong ? '; box-shadow: 0 0 0 1px ' + (l.kind === 'e' ? 'var(--okB)' : (l.kind === 'r' ? 'var(--l6)' : 'var(--ab2)')) : '')) });
+    // fullt navn nær noden; ellers forkortet navn (fullt navn i merkelappen), litt lenger ut
+    // viktige noder (valgt, nivå 1, utvidet, nabo til det valgte) kan få navnet lenger unna, med en tynn strek til noden
+    let lead = '';
+    const nodeLab = (k, strong, far) => { const d = ND[k]; if (!d || d.under) return null;
+      for (const [n, offs] of [[99, [0, 8, 18, 30]], [22, [0, 8, 18, 30, 44, 60]], [14, [44, 60, 80]], [22, far ? [100, 130, 165, 205] : []]]) { if ((n < 99 && d.text.length <= n && n !== 22) || !offs.length) continue;
+        const text = n < 99 ? this.cut(d.text, n) : d.text, m = dim(text, d.t, strong), l = { x: d.x, y: d.y, text: text, kind: d.t, strong: strong, nb: d.box, w: m.w, h: m.h };
+        const b = lab(l, ring(m.w, m.h, offs.map(o => o + d.off))); if (b) { mk(l, b);
+          if (offs[0] >= 100) { const cx = Math.min(Math.max(d.x, b.x0), b.x1), cy = Math.min(Math.max(d.y, b.y0), b.y1), L = Math.hypot(cx - d.x, cy - d.y) || 1, sx = d.x + (cx - d.x) / L * d.off * 0.8, sy = d.y + (cy - d.y) / L * d.off * 0.8;
+            lead += 'M' + f1(mx_(sx)) + ' ' + f1(my_(sy)) + 'L' + f1(mx_(cx)) + ' ' + f1(my_(cy)); }
+          return b; } }
+      return null; };
+    // søk etter et fritt sted for en enhet (boble, brikke) rundt et punkt; under en skuff flyttes startpunktet til kanten av skuffen
+    const spot = (x, y, half, fits) => { const pn = underP(x, y); if (pn) { if (pn.x1 >= MW - 1 && pn.x0 > MW / 2) x = pn.x0 - half - 8; else if (pn.x0 <= 1) x = pn.x1 + half + 8; else y = pn.y1 + 24; }
+      for (const d of [0, 12, 24, 38, 54, 72, 94, 120, 150, 190, 240, 300]) for (let a = 0; a < (d ? 12 : 1); a++) { const r = fits(x + d * Math.cos(a * Math.PI / 6 + (d % 24 ? 0.26 : 0)), y + d * Math.sin(a * Math.PI / 6 + (d % 24 ? 0.26 : 0))); if (r) return r; }
+      return null; };
+    const extAt = [];
+    // 1) det valgte: navn (tjeneste med globus inntil navnet)
+    if (drawMap && (st === 's' || st === 'a') && inView(this.X[si0], this.Y[si0], 0)) { const ex = this.ext(si0), gx = ex.length * 42, m = dim(D.s.n[si0], 's', true);
+      const l = { x: px(this.X[si0]), y: py(this.Y[si0]), text: D.s.n[si0], kind: 's', strong: true, w: m.w + gx, h: 24, gx: gx };
+      const b = lab(l, ring(l.w, l.h, [13, 22, 34, 48, 66])) || lab(Object.assign({}, l, { text: this.cut(D.s.n[si0], 40), w: dim(this.cut(D.s.n[si0], 40), 's', true).w + gx }), ring(dim(this.cut(D.s.n[si0], 40), 's', true).w + gx, 24, [13, 22, 34, 48, 66]));
+      if (b) { l.text = b.t; mk(l, { x0: b.x0, y0: b.y0 + 2.5, x1: b.x1, y1: b.y1 });
+        ex.forEach((x, j) => extAt.push({ url: x.url, aria: x.aria, style: 'position: absolute; ' + pp(b.x1 - gx + j * 42 + 2, b.y0) + '; display: inline-flex; align-items: center; gap: 2px; width: 38px; height: 24px; padding: 0 5px; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--accentInk); text-decoration: none; z-index: 11' })); } }
+    if (selK && ND[selK]) nodeLab(selK, true, true);
+    // 2) bobler per tema, hver med navn; plassert nær temafeltet der de ikke dekker noe
+    const BP = {};
+    if (drawMap) R.B.forEach(b => { const k = 'B:' + b.k, P0 = this.pos(k); if (!P0 || !inView(P0[0], P0[1], 30)) return;
+      const r = Math.round(Math.min(11 + 2.1 * Math.sqrt(b.n), 44)), t = this.label(k), dd = [30, 20, 13].filter((n, j) => !j || t.length > n), lh = 17;
+      let got = null;
+      for (const n of dd) { const text = this.cut(t, n), lw = dim(text, 'B').w;
+        got = spot(px(P0[0]), py(P0[1]), r + lw / 2, (cx, cy) => { const cb = { x0: cx - r - 2, y0: cy - r - 2, x1: cx + r + 2, y1: cy + r + 2, t: this.fmt(b.n), kind: 'B' }; if (!free(cb)) return null;
+          for (const o of [[-lw / 2, r + 3], [-lw / 2, -r - 3 - lh], [r + 5, -lh / 2], [-r - 5 - lw, -lh / 2]]) { const lb = { x0: cx + o[0], y0: cy + o[1], x1: cx + o[0] + lw, y1: cy + o[1] + lh, t: text, kind: 'B' }; if (free(lb) && !ovl(lb, cb)) return [cx, cy, cb, lb, text]; }
+          return null; });
+        if (got) break; }
+      if (!got) { const x = px(P0[0]), y = py(P0[1]); got = spot(x, y, r, (cx, cy) => { const cb = { x0: cx - r - 2, y0: cy - r - 2, x1: cx + r + 2, y1: cy + r + 2, t: this.fmt(b.n), kind: 'B' }; return free(cb) ? [cx, cy, cb, null, ''] : null; }); }
+      if (!got) return;
+      take(got[2]); GN.add(got[2]); if (got[3]) { take(got[3]); mk({ text: got[4], kind: 'B' }, got[3]); }
+      this.bpos[b.k] = [mx_(got[0]), my_(got[1])]; BP[k] = { b: b, r: r, x: got[0], y: got[1] }; });
+    // 3) fullmaktsområder som brikker (Vis: Fullmaktsområder): ved temafeltet, uten å dekke noder eller tekst
+    const TC = {};
+    nk.filter(k => k[0] === 't').sort((a, b) => (b === selK) - (a === selK) || lvl(a) - lvl(b) || Number(a.slice(2)) - Number(b.slice(2))).forEach(k => { const i = Number(k.slice(2)), g = D.reg[i]; if (!g || !inView(g[0], g[1], 0)) return;
+      const tx = D.th[i][0], w = Math.round(this.tw(tx.toUpperCase(), 12) * 1.12 + tx.length * 0.6 + 28), h = 30;
+      const got = spot(px(g[0]), py(g[1]), w / 2, (cx, cy) => { const b = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, t: tx, kind: 't' }; return free(b) ? b : null; });
+      if (!got) { hid[k] = 1; return; }
+      take(got); GN.add(got); const cx = (got.x0 + got.x1) / 2, cy = (got.y0 + got.y1) / 2; this.tpos[i] = [mx_(cx), my_(cy)]; TC[k] = { i: i, x: cx, y: cy, w: w }; });
+    // 4) temaer som er foldet ut: knapp «Fold sammen» ved tjenestene
+    const FC = {};
+    if (drawMap) R.FO.forEach(f => { const k = 'F:' + f.k, P = this.pos(k); if (!P || !inView(P[0], P[1], 0)) return;
+      const text = this.cut(this.label('B:' + f.k), 26) + ' · ' + f.n + ' foldet ut', w = Math.round(this.tw(text, 12.5) * 1.08 + this.tw(' · Fold sammen', 12.5) * 1.08 + 30), h = 30;
+      const got = spot(px(P[0]), py(P[1]), w / 2, (cx, cy) => { const b = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, t: text, kind: 'F' }; return free(b) ? b : null; });
+      if (!got) return;
+      take(got); GN.add(got); const cx = (got.x0 + got.x1) / 2, cy = (got.y0 + got.y1) / 2; this.bpos[f.k] = [mx_(cx), my_(cy)]; FC[k] = { f: f, x: cx, y: cy, w: w, text: text }; });
+    // 5) navn på pakker, leverandører og roller: utvidede og nivå 1 først; en node som ikke får navn, tegnes ikke (den står i skuffen)
+    const xtra = {}, extra = k => { if (xtra[k] == null) xtra[k] = this.members(k, S.a2).filter(m => !R.got.has(m[0])).length; return xtra[k]; };
+    const plusFor = k => { const on = S.xp.indexOf(k) >= 0, n = on ? 0 : extra(k), nm = this.kind(k).toLowerCase() + ' ' + this.label(k);
+      return on ? { t: '− Fold sammen', aria: 'Fold sammen: fjern tjenestene som ble hentet fra ' + nm, pick: () => self.expand(k), on: true } : (n > 0 ? { t: '+ hent ' + this.fmt(n) + (n === 1 ? ' tjeneste' : ' tjenester') + ' til', aria: 'Hent ' + this.tj(n) + ' til fra ' + nm, pick: () => self.expand(k), on: false, n: n } : null); };
+    const plusK = {};
+    Object.keys(ND).filter(k => 'per'.indexOf(k[0]) >= 0 && k !== selK && !ND[k].under && (S.xp.indexOf(k) >= 0 || lvl(k) >= 2)).map(k => [k, plusFor(k)]).filter(x => x[1])
+      .sort((a, b) => (b[1].on - a[1].on) || ((b[1].n || 0) - (a[1].n || 0))).slice(0, 4 + S.xp.length).forEach(x => { plusK[x[0]] = x[1]; });
+    const nbr = {}; R.L.forEach(l => { if (l.a === selK) nbr[l.b] = 1; if (l.b === selK) nbr[l.a] = 1; });
+    const prOf = k => { const d = ND[k], lv = lvl(k); if (S.xp.indexOf(k) >= 0) return 2000; if (plusK[k]) return 1700 + Math.min(plusK[k].n || 0, 199); if (lv <= 1) return 1000 + Math.min(d.n, 499); if (nbr[k]) return 900;
+      return (d.t === 'e' ? 300 + (R.E[d.i] || 0) : 200 + ((d.t === 'p' ? R.P[d.i] : R.Rr[d.i]) || 0)); };
+    const plus = [];
+    Object.keys(ND).filter(k => k !== selK).sort((a, b) => prOf(b) - prOf(a)).forEach(k => { if (ND[k].under) return; const b = nodeLab(k, false, prOf(k) >= 900 || !!(R.N[k] && R.N[k].f)); if (!b) { hid[k] = 1; return; }
+      const pl = plusK[k]; if (!pl) return; const pw = Math.round(this.tw(pl.t, 12.5) * 1.1 + 24), ph = 26, cy = (b.y0 + b.y1) / 2 - ph / 2;
+      for (const o of [[b.x0, b.y1 + 2], [b.x0, b.y0 - 2 - ph], [b.x1 + 4, cy], [b.x0 - pw - 4, cy], [b.x1 - pw, b.y1 + 2], [b.x1 - pw, b.y0 - 2 - ph]]) { const q = { x0: o[0], y0: o[1], x1: o[0] + pw, y1: o[1] + ph, t: pl.t, kind: 'X' };
+        if (!free(q)) continue; take(q);
+        plus.push({ text: pl.t, aria: pl.aria, pick: pl.pick, style: 'position: absolute; ' + pp(q.x0, q.y0) + '; width: ' + pw + 'px; height: ' + ph + 'px; padding: 0; box-sizing: border-box; border: 1.5px ' + (pl.on ? 'dashed' : 'solid') + ' var(--accent); border-radius: 13px; background: ' + (pl.on ? 'var(--accentSoft)' : 'var(--surface)') + '; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 10' });
+        break; } });
+    const nHid = Object.keys(hid).length;
+    // 6) tjenestenavn: 1× bare når høyst 25 tjenester er synlige; fra 1,6× der det er plass (valgt > pekeren/fokus > flest knytninger); fra 2,5× forsøk alle
+    const zi = S.z, lim = [22, 28, 40, 52][zi], hvS = {}, hvId = hv.slice(0, 2) === 'A:' ? hv.slice(2) : hv;
+    if (hv[0] === 'S') hvS[hv.slice(2)] = 1; else if (hv) R.L.forEach(l => { if (l.id === hvId || (hv.indexOf('>') < 0 && (l.a === hv || l.b === hv))) [l.a, l.b].forEach(k => { if (k[0] === 's') hvS[k.slice(2)] = 1; }); });
+    const sIn = drawMap ? R.svc.filter(si => svcOn(si) && ('s:' + si) !== selK && inView(this.X[si], this.Y[si], 0)) : [];
+    const sCand = zi === 0 && sIn.length > 25 ? [] : sIn;
+    const deg = si => this.sPf[si].length + this.sR[si].length + (D.s.e[si] >= 0 ? 1 : 0);
+    // like forkortelser forlenges til de skiller seg
+    const sTx = {}; sCand.forEach(si => { sTx[si] = this.cut(D.s.n[si], lim); });
+    for (let pass = 1; pass <= 3; pass++) { const seen = {}; sCand.forEach(si => { (seen[sTx[si]] = seen[sTx[si]] || []).push(si); }); let any = false;
+      Object.keys(seen).forEach(t => { if (seen[t].length > 1 && t.slice(-1) === '…') { any = true; seen[t].forEach(si => { sTx[si] = this.cut(D.s.n[si], lim + 14 * pass); }); } }); if (!any) break; }
+    sCand.map(si => [si, hvS[si] ? 1e4 : deg(si)]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).forEach(([si]) => {
+      const text = sTx[si], m = dim(text, 's'), l = { x: px(this.X[si]), y: py(this.Y[si]), text: text, kind: 's', w: m.w, h: m.h };
+      const b = lab(l, zi === 1 ? ring(m.w, m.h, [6]).slice(0, 2) : ring(m.w, m.h, zi === 0 ? [6, 12] : [6])); if (b) mk(l, b); });
+    // 7) temanavn i bakgrunnen der det er plass
+    const themeLabs = [];
+    const bth = {}; R.B.concat(R.FO).forEach(b => { if (b.k < 1000) bth[b.k] = 1; });
+    const tcand = [];
+    if (drawMap) D.reg.forEach((g, k) => { const th = D.th[k]; if (!th[2] || TC['t:' + k] || bth[k]) return;
+      const lines = th[1], fs = th[2] >= 60 ? 12.5 : 11.5;
+      const w = Math.max.apply(null, lines.map(l => this.tw(l.toUpperCase(), fs) * 1.1 + l.length * fs * 0.06)) + 6, h = lines.length * fs * 1.25 + 2;
+      if ((g[4] - g[3] + 26) * MW / VW.vw < w * 0.8 && th[2] < 30) return;
+      tcand.push({ k: k, x: px(g[0]), y: py(g[1]), w: w, h: h, lines: lines, fs: fs, pr: th[2] + (R.T[k] ? 5000 : 0) }); });
+    tcand.sort((a, b) => b.pr - a.pr).forEach(t => {
+      const b = { x0: t.x - t.w / 2, y0: t.y - t.h / 2, x1: t.x + t.w / 2, y1: t.y + t.h / 2, t: t.lines.join(' '), kind: 'T' };
+      if (!free(b)) return;
+      take(b);
+      themeLabs.push({ l1: t.lines[0], l2: t.lines[1] || '', l3: t.lines[2] || '', has2: !!t.lines[1], has3: !!t.lines[2],
+        style: 'position: absolute; ' + pp(t.x, t.y) + '; transform: translate(-50%, -50%); text-align: center; pointer-events: none; white-space: nowrap; font-size: ' + t.fs + 'px; line-height: 1.25; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); opacity: ' + (R.T[t.k] || !hasSel ? 1 : 0.6) + '; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 6px var(--surface); z-index: 3' });
+    });
+
+    // ---------- lenker: synlige når begge ender er synlige; skjult mellomledd gir direkte lenke ----------
+    const vl = [], br = {};
+    // en rolle med svært mange pakker (Daglig leder: 124): pakkene står som noder og i skuffen, uten hver sin strek
+    const manyRp = R.L.filter(l => l.kind === 'rp' && l.a === selK).length > 30;
+    if (drawMap) R.L.forEach(l => { if (manyRp && l.kind === 'rp' && l.a === selK) return;
+      const ao = nOn(l.a), bo = nOn(l.b);
+      if (ao && bo) { vl.push(l); return; }
+      // bro over skjult tjeneste (pakke/rolle -> leverandør) eller skjult pakke (område -> tjeneste)
+      if (l.kind === 'se' && !ao && bo) { br[l.a] = br[l.a] || { up: [], dn: [] }; br[l.a].dn.push(l.b); }
+      if ((l.kind === 'ps' || l.kind === 'rs') && ao && !bo && l.b[0] === 's') { br[l.b] = br[l.b] || { up: [], dn: [] }; br[l.b].up.push(l.a); }
+      if (l.kind === 'pt' && !ao && bo) { br[l.a] = br[l.a] || { up: [], dn: [] }; br[l.a].dn.push(l.b); }
+      if (l.kind === 'ps' && !ao && bo) { br[l.a] = br[l.a] || { up: [], dn: [] }; br[l.a].up.push(l.b); }
+    });
+    const bagg = {};
+    Object.keys(br).forEach(m => { const b = br[m]; b.up.forEach(u => b.dn.forEach(d => { if (u[0] === d[0]) return; const id = u + '>' + d; if (!bagg[id]) bagg[id] = { id: id, a: u, b: d, acts: -1, kind: 'b', n: 0 }; bagg[id].n++; })); });
+    Object.keys(bagg).forEach(id => vl.push(bagg[id]));
+    // bobler: én lenke fra hver stor kilde til temaboblen, tykkelse etter antall
+    if (drawMap) R.B.forEach(b => Object.keys(b.src).forEach(k => { if (nOn(k)) vl.push({ id: k + '>B:' + b.k, a: k, b: 'B:' + b.k, acts: -1, kind: 'bu', n: b.src[k] }); }));
+
+    // ---------- lenkegeometri, mål og merkelapp ----------
+    const PK = 'var(--accent)', EK = 'var(--ok)', RK = 'var(--text2)';
+    const bendOf = { ps: 0.12, se: 0.16, rs: -0.1, rp: -0.08, pt: 0.06, st: 0.06, b: 0.1, bu: 0.08 };
+    const tgtOf = l => { if (l.kind === 'bu') return l.b; if (l.a === selK) return l.b; if (l.b === selK) return l.a; const la = lvl(l.a), lb = lvl(l.b); if (la !== lb) return la > lb ? l.a : l.b; return l.a[0] === 's' ? l.a : l.b; };
+    const kindWord = k => ({ p: 'pakken', r: 'rollen', e: 'leverandøren', t: 'området', s: 'tjenesten', B: 'temaet' })[k[0]];
+    const lk = [];
+    vl.forEach(l => { const A = this.pos(l.a), B = this.pos(l.b); if (!A || !B) return;
+      const bend = bendOf[l.kind] || 0.1, d = this.cubic(A[0], A[1], B[0], B[1], bend);
+      const dx = B[0] - A[0], dy = B[1] - A[1], LL = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / LL, ny = dx / LL, k = bend * LL;
+      const mx = (A[0] + 3 * (A[0] + dx * 0.3 + nx * k) + 3 * (A[0] + dx * 0.7 + nx * k * 0.55) + B[0]) / 8, my = (A[1] + 3 * (A[1] + dy * 0.3 + ny * k) + 3 * (A[1] + dy * 0.7 + ny * k * 0.55) + B[1]) / 8;
+      const tg = tgtOf(l), an = tg === l.a ? l.b : l.a, T = this.pos(tg);
+      lk.push({ id: l.id, a: l.a, b: l.b, k: tg, an: an, kind: l.kind, acts: l.acts, actTxt: l.acts >= 0 ? this.acts(l.acts) : '', n: l.n || 0, d: d, mx: mx, my: my, ex: T[0], ey: T[1], len: LL,
+        root: an === selK || (lvl(an) <= 1 && lvl(tg) <= 1) }); });
+    const lkLabel = l => l.kind === 'bu' ? 'Tema (samlet): ' + this.label(l.k) + ' · ' + this.tj(l.n) + ' fra ' + this.label(l.an) : this.kind(l.k) + ': ' + this.label(l.k) + (l.actTxt ? ' · ' + l.actTxt : '') + (l.kind === 'b' ? ' (' + this.tj(l.n) + ')' : '');
+    const colOf = l => l.kind === 'se' || ((l.kind === 'b' || l.kind === 'bu') && (l.b[0] === 'e' || l.a[0] === 'e')) ? EK : (l.kind === 'rs' || l.kind === 'rp' || l.a[0] === 'r' ? RK : PK);
+
+    // tegnes i klasser etter farge og tykkelse
+    const cls = {};
+    const addC = (key, d, stroke, w, op, dash) => { const c = cls[key] || (cls[key] = { d: '', stroke: stroke, w: w, op: op, dash: dash || 'none' }); c.d += d; };
+    const big = R.svc.length > 120;
+    lk.forEach(l => { const n = l.acts >= 0 ? D.acts[l.acts][1] : 1, w = [1, 1.7, 2.5, 3.4][Math.min(n, 4) - 1], col = colOf(l);
+      const op = l.root ? (big ? 0.5 : 0.75) : (big ? 0.3 : 0.5);
+      const dash = (l.kind === 'rs' || l.kind === 'rp') ? '5 3' : ((l.kind === 'pt' || l.kind === 'st') ? '2 3' : 'none');
+      const ww = l.kind === 'bu' ? Math.min(1 + Math.sqrt(l.n) * 0.45, 7) : l.kind === 'b' ? Math.min(1 + Math.sqrt(l.n) * 0.5, 4) : (l.kind === 'se' ? (st === 's' ? 2.2 : 1) : (l.kind === 'pt' || l.kind === 'st' ? 1.2 : w));
+      addC(col + ww + op + dash, l.d, col, ww, op, dash); });
+    const edges = Object.keys(cls).map(k => cls[k]);
+    if (lead) edges.push({ d: lead, stroke: 'var(--muted)', w: 1, op: 0.9, dash: '2 2' });
+    const E = (d, stroke, w, op, dash) => { if (d) edges.push({ d: d, stroke: stroke, w: w, op: op, dash: dash || 'none' }); };
+    // knytningen pekeren (eller fokus) står på
+    const hvA = hv.slice(0, 2) === 'A:', hvL = hv ? (lk.find(l => l.id === (hvA ? hv.slice(2) : hv)) || lk.find(l => l.k === hv && (l.an === selK || l.root)) || null) : null;
+    const hvSet = hv && hv.indexOf('>') < 0 && hv[0] !== 'S' ? lk.filter(l => l.k === hv) : (hvL ? [hvL] : []);
+    hvSet.slice(0, 60).forEach(l => { E(l.d, 'var(--surface)', 8, 1); E(l.d, colOf(l) === PK ? 'var(--accentInk)' : colOf(l), 4, 1); });
+
+    // ---------- tjenesteprikker og perler ----------
+    let dS = '', dRing = '', dPerl = '', dPerlH = '';
+    if (drawMap) R.svc.forEach(si => { if (svcOn(si)) dS += 'M' + this.X[si] + ' ' + this.Y[si] + 'h0'; });
+    if (drawMap && (st === 's' || st === 'a')) dRing = 'M' + this.X[si0] + ' ' + this.Y[si0] + 'h0';
+    let dHv = ''; if (drawMap && hv[0] === 'S' && R.sv.has(Number(hv.slice(2)))) { const si = Number(hv.slice(2)); dHv = 'M' + this.X[si] + ' ' + this.Y[si] + 'h0'; }
+    const perls = [];
+    if (V.t) lk.forEach(l => { if (l.acts < 0 || l.k === l.an) return; const seg = 'M' + f1(l.mx) + ' ' + f1(l.my) + 'h0'; if (st === 'a' || hvSet.indexOf(l) >= 0) dPerlH += seg; else dPerl += seg; perls.push(l); });
+    const dots = [
+      { d: dS, stroke: 'var(--ink)', w: st === 's' ? 6.5 : 7 },
+      { d: dPerl, stroke: 'var(--surface)', w: 8.5 }, { d: dPerl, stroke: 'var(--accent)', w: 5 },
+      { d: dPerlH, stroke: 'var(--surface)', w: 11 }, { d: dPerlH, stroke: 'var(--accentInk)', w: 7.5 },
+      { d: dRing, stroke: 'var(--surface)', w: 22 }, { d: dRing, stroke: 'var(--accent)', w: 16 }, { d: dRing, stroke: 'var(--surface)', w: 6 },
+      { d: dHv, stroke: 'var(--accent)', w: 15 }, { d: dHv, stroke: 'var(--surface)', w: 10 }, { d: dHv, stroke: 'var(--ink)', w: 6 }
+    ].filter(x => x.d);
+
+    // ---------- treffsoner for lenkene (innenfor utsnittet, høyst 500; korteste øverst) ----------
+    const lkIn = lk.filter(l => inView(l.ex, l.ey, 0) || inView(l.mx, l.my, 0)).sort((p, q) => (q.an === selK) - (p.an === selK) || q.len - p.len).slice(0, 500).sort((p, q) => q.len - p.len);
+    const goL = l => { if (l.kind === 'bu') self.fold(Number(l.k.slice(2))); else self.pick(l.k); };
+    const hoverAt = (e, id) => { let hx = -1, hy = -1; try { const sv = e.currentTarget.ownerSVGElement, rc = sv.getBoundingClientRect(); const v = self.view(); hx = v.vx + (e.clientX - rc.left) / rc.width * v.vw; hy = v.vy + (e.clientY - rc.top) / rc.height * v.vh; if (!isFinite(hx) || !isFinite(hy)) { hx = -1; hy = -1; } } catch (er) { hx = -1; hy = -1; } if (self.state.hv !== id || self.state.hx !== hx) self.setState({ hv: id, hx: hx, hy: hy }); };
+    const links = lkIn.map(l => ({ k: l.k, id: l.id, d: l.d, label: lkLabel(l) + (l.kind === 'bu' ? '. Fold ut temaet' : '. Gå til ' + kindWord(l.k)),
+      pick: () => goL(l), key: (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) { if (e.preventDefault) e.preventDefault(); goL(l); } },
+      enter: (e) => hoverAt(e, l.id),
+      leave: () => { if (self.state.hv === l.id) self.setState({ hv: '', hx: -1, hy: -1 }); },
+      focus: () => { if (self.state.hv !== l.id) self.setState({ hv: l.id, hx: -1, hy: -1 }); },
+      blur: () => { if (self.state.hv === l.id) self.setState({ hv: '', hx: -1, hy: -1 }); } }));
+
+    // ---------- perler som knapper: en tilgang er én handling på én tjeneste; klikk velger den mest spesifikke handlingen på lenken ----------
+    const pIn = perls.filter(l => inView(l.mx, l.my, 0));
+    const perlBtns = pIn.length <= 300 ? pIn.map(l => { const sk = l.a[0] === 's' ? l.a : l.b, si = Number(sk.slice(2)), pk = l.a[0] === 's' ? l.b : l.a, id = 'A:' + l.id, j = this.one(si, l.acts, S.a2), a = 'a:' + si + '.' + j;
+      return { k: id, label: 'Tilgang: ' + this.AN[j] + ' på ' + D.s.n[si] + ', fra ' + this.kind(pk).toLowerCase() + ' ' + this.label(pk) + (this.cA[l.acts].length > 1 ? ' (lenken gir ' + l.actTxt + ')' : '') + '. Velg tilgangen og se alle som gir den', pick: () => self.pick(a),
+        enter: () => { if (self.state.hv !== id) self.setState({ hv: id, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === id) self.setState({ hv: '' }); },
+        style: 'position: absolute; ' + pc(l.mx, l.my) + '; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 4' }; }) : [];
+
+    // ---------- merkelapp (lenke eller tjeneste under pekeren) ----------
+    let tip = null;
+    const tipBox = (tx, ty, border, extra) => { const fx = (tx - VW.vx) / VW.vw, fy = (ty - VW.vy) / VW.vh;
+      const tX = fx > 0.5 ? 'calc(-100% - 14px)' : '16px', up = extra.up != null ? extra.up : fy > 0.55, tY = up ? 'calc(-100% - 12px)' : '16px';
+      return 'position: absolute; ' + pc(Math.min(Math.max(tx, VW.vx), VW.vx + VW.vw), Math.min(Math.max(ty, VW.vy), VW.vy + VW.vh)) + '; transform: translate(' + tX + ', ' + tY + '); z-index: 20; pointer-events: none; width: max-content; max-width: min(420px, calc(50% - 28px)); padding: 7px 11px 8px; box-sizing: border-box; background: var(--surface); border: 1.5px solid ' + border + '; border-radius: 8px; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; line-height: 1.3; color: var(--ink)'; };
+    if (hvL) {
+      const tx = S.hx >= 0 ? S.hx : hvL.mx, ty = S.hy >= 0 ? S.hy : hvL.my;
+      const fy = (ty - VW.vy) / VW.vh, sk = hvL.k[0] === 's' ? hvL.k : hvL.an, j1 = hvA ? this.one(Number(sk.slice(2)), hvL.acts, S.a2) : -1;
+      const hint = hvA ? 'Klikk perlen for å velge «' + this.AN[j1] + '» og se alle pakker og roller som gir samme tilgang' : (S.hx >= 0 ? 'Klikk på lenken' : 'Klikk eller trykk Enter') + (hvL.kind === 'bu' ? ' for å folde ut temaet' : ' for å gå til ' + kindWord(hvL.k)) + (hvL.an !== selK ? '. Knytning til ' + this.kind(hvL.an).toLowerCase() + ' ' + this.label(hvL.an) : '');
+      tip = { text: hvA ? 'Tilgang: ' + this.AN[j1] : (hvL.kind === 'bu' ? lkLabel(hvL) : this.kind(hvL.k) + ': ' + this.label(hvL.k)), acts: hvA ? 'på ' + this.label(sk) + (this.cA[hvL.acts].length > 1 ? ' · lenken gir ' + hvL.actTxt : '') : hvL.actTxt, hasActs: hvA || !!hvL.actTxt, hint: hint, ext: [], hasExt: false,
+        style: tipBox(tx, ty, colOf(hvL) === EK ? 'var(--ok)' : (colOf(hvL) === RK ? 'var(--text2)' : 'var(--accent)'), { up: S.hx >= 0 ? null : (fy > 0.85 || (fy >= 0.15 && hvL.ey < hvL.my)) }) };
+    } else if (hv && hv[0] === 'S' && drawMap) {
+      const si = Number(hv.slice(2)), ex = this.ext(si), e = D.s.e[si];
+      tip = { text: 'Tjeneste: ' + D.s.n[si], acts: '', hasActs: false, hint: (e >= 0 ? D.e[e][0] + ' · ' : '') + D.th[D.s.t[si]][0] + '. Klikk for å velge tjenesten',
+        ext: ex.map(x => ({ text: x.text + ' ↗ · ' + x.host })), hasExt: ex.length > 0, style: tipBox(this.X[si], this.Y[si], 'var(--ink)', {}) };
+    }
+
+    // ---------- noder (knapper) ----------
+    const nodes = [];
+    const isRel = k => hvSet.some(l => l.k === k);
+    const hov = k => ({ enter: () => { if (self.state.hv !== k) self.setState({ hv: k, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === k) self.setState({ hv: '' }); } });
+    Object.keys(ND).forEach(k => { if (hid[k]) return; const d = ND[k], t = d.t, i = d.i, isSel = k === selK, root = lvl(k) <= 1, z = isSel ? 9 : (isRel(k) ? 8 : (root ? 6 : 5)), sz = d.sz, P = d.P;
+      const base = (hit, zz) => 'position: absolute; ' + pc(P[0], P[1]) + '; width: ' + hit + 'px; height: ' + hit + 'px; margin: ' + (-hit / 2) + 'px 0 0 ' + (-hit / 2) + 'px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: ' + zz;
+      const o = Object.assign({ k: k, pick: () => self.pick(k), pressed: isSel }, hov(k));
+      if (t === 'p') nodes.push(Object.assign(o, { label: 'Tilgangspakke: ' + this.pn[i] + ', ' + this.tj(d.n), style: base(Math.max(sz + 8, 24), z),
+        shape: 'display: block; width: ' + sz + 'px; height: ' + sz + 'px; transform: rotate(45deg); box-sizing: border-box; background: ' + (isSel ? 'var(--accent)' : (root ? 'var(--ab2)' : 'var(--accentSoft)')) + '; border: 1.5px solid ' + (isSel ? 'var(--accentInk)' : 'var(--accent)') + '; box-shadow: 0 0 0 2px var(--surface)', inner: 'display: none' }));
+      if (t === 'r') nodes.push(Object.assign(o, { label: 'Rolle: ' + this.rn[i] + ', ' + this.tj(d.n) + (d.np ? ', ' + d.np + (d.np === 1 ? ' tilgangspakke' : ' tilgangspakker') : ''), style: base(Math.max(sz + 6, 24), z),
+        shape: 'display: flex; align-items: center; justify-content: center; width: ' + sz + 'px; height: ' + Math.round(sz * 0.88) + 'px; background: ' + (isSel ? 'var(--ink)' : 'var(--text2)') + '; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%)',
+        inner: 'display: block; width: ' + (sz - 5) + 'px; height: ' + Math.round(sz * 0.88 - 4.4) + 'px; background: ' + (isSel ? 'var(--text2)' : (root ? 'var(--l6)' : 'var(--surface)')) + '; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%)' }));
+      if (t === 'e') nodes.push(Object.assign(o, { label: 'Leverandør: ' + D.e[i][0] + ', ' + this.tj(d.n), style: base(Math.max(sz, 24), z - 2),
+        shape: 'display: block; width: ' + sz + 'px; height: ' + sz + 'px; border-radius: 50%; box-sizing: border-box; background: ' + (isSel ? 'var(--ok)' : (root ? 'var(--okB)' : 'var(--okSoft)')) + '; border: 2px solid var(--ok); box-shadow: 0 0 0 3px var(--surface), 0 0 0 4.5px ' + (isSel ? 'var(--okInk)' : 'var(--okB)') + '; opacity: 0.92', inner: 'display: none' })); });
+    Object.keys(TC).forEach(k => { const c = TC[k], i = c.i, isSel = k === selK;
+      nodes.push(Object.assign({ k: k, label: 'Fullmaktsområde: ' + D.th[i][0] + ', ' + this.tj(this.areaN(i, S.a2)), pick: () => self.pick(k), pressed: isSel,
+        style: 'position: absolute; ' + pp(c.x, c.y) + '; transform: translate(-50%, -50%); width: ' + c.w + 'px; min-height: 28px; padding: 2px 10px; box-sizing: border-box; border: 1.5px ' + (isSel ? 'solid var(--ink)' : 'dashed var(--text2)') + '; border-radius: 14px; background: ' + (isSel ? 'var(--text2)' : 'var(--surface)') + '; color: ' + (isSel ? 'var(--surface)' : 'var(--text2)') + '; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; cursor: pointer; z-index: ' + (isSel ? 9 : (isRel(k) ? 8 : 6)),
+        shape: 'display: none', inner: 'display: none', text: D.th[i][0] }, hov(k))); });
+    Object.keys(BP).forEach(k => { const c = BP[k], b = c.b, r = c.r, s0 = Object.keys(b.src)[0][0], col = s0 === 'e' ? 'var(--ok)' : (s0 === 'r' ? 'var(--text2)' : 'var(--accent)'), hot = isRel(k);
+      nodes.push(Object.assign({ k: k, label: 'Tema ' + this.label(k) + ': ' + this.tj(b.n) + ' samlet i en boble. Fold ut', pick: () => self.fold(b.k), pressed: false,
+        style: 'position: absolute; ' + pp(c.x, c.y) + '; width: ' + 2 * r + 'px; height: ' + 2 * r + 'px; margin: ' + (-r) + 'px 0 0 ' + (-r) + 'px; padding: 0; box-sizing: border-box; border: ' + (hot ? 3 : 2) + 'px solid ' + col + '; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 3px var(--surface); font: inherit; font-size: ' + (r >= 20 ? 15 : 12.5) + 'px; font-weight: 700; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: ' + (hot ? 8 : 6),
+        shape: 'display: none', inner: 'display: none', text: this.fmt(b.n) }, hov(k))); });
+    Object.keys(FC).forEach(k => { const c = FC[k], f = c.f;
+      nodes.push({ k: k, label: 'Fold sammen temaet ' + this.label('B:' + f.k) + ' (' + this.tj(f.n) + ')', pick: () => self.fold(f.k), pressed: true, enter: nop, leave: nop,
+        style: 'position: absolute; ' + pp(c.x, c.y) + '; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; width: ' + c.w + 'px; min-height: 28px; padding: 1px 10px; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 14px; background: var(--surface); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accentInk); white-space: nowrap; cursor: pointer; z-index: 9',
+        shape: 'display: none', inner: 'display: none', text: c.text + ' · Fold sammen' }); });
+    nodes.forEach(n => { n.hasText = !!n.text; if (!n.text) n.text = ''; });
+
+    // ---------- tjenesteknapper (når få nok er synlige) ----------
+    const cand = drawMap ? R.svc.filter(si => svcOn(si) && inView(this.X[si], this.Y[si], 0)) : [];
+    const svcBtns = cand.length <= 360 ? cand.map(si => { const hk = 'S:' + si, ex = this.ext(si);
+      return { k: 'S:' + si, label: 'Tjeneste: ' + this.SF[si] + (ex.length ? ' (har ' + ex.map(x => x.text.toLowerCase()).join(' og ') + ')' : ''), pick: () => self.pick('s:' + si),
+        enter: () => { if (self.state.hv !== hk) self.setState({ hv: hk, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === hk) self.setState({ hv: '' }); },
+        style: 'position: absolute; ' + pc(this.X[si], this.Y[si]) + '; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 2' }; }) : [];
+
+    // ---------- Velg klynge: rammene vises i kartflaten (over kartet), myke rammer per pakke (Altinns underinndeling), leverandør eller ressurstype ----------
+    let klFrames = [], klLabs = [], klDots = [], klInner = 'display: none', klSum = '', uiBtns = [], klTip = [];
+    const KW = (drOpen ? MW - 384 - 12 : MW - 24) - 26;
+    this.klW = KW;
+    if (klOpen) { const F = this.frames(si0, S.ui, S.a2, R.all, KW);
+      klFrames = F.fr.map(f => ({ style: 'position: absolute; left: ' + f.x + 'px; top: ' + f.y + 'px; width: ' + f.w + 'px; height: ' + f.h + 'px; box-sizing: border-box; border-radius: 14px; border: 1.5px ' + (f.dash ? 'dashed var(--i2); background: var(--surface)' : 'solid var(--ab2); background: color-mix(in srgb, var(--ab1) 30%, transparent)') }));
+      klLabs = F.lb.map(l => ({ text: l.t, bx: [l.x, l.y, l.x + l.w, l.y + 16], style: 'position: absolute; left: ' + l.x + 'px; top: ' + l.y + 'px; white-space: nowrap; font-size: ' + (l.note ? 12.5 : 13) + 'px; line-height: 16px; font-weight: ' + (l.note ? 400 : 700) + '; color: ' + (l.dash ? 'var(--muted)' : 'var(--accentInk)') }));
+      klDots = F.dt.map(d => { const si = d[0], hk = 'S:' + si, a = F.also[si], on = hv === hk || selK === 's:' + si;
+        return { label: 'Tjeneste: ' + this.SF[si] + (a ? ', også i ' + a.join(', ') : '') + '. Velg tjenesten', pick: () => self.pick('s:' + si), si: si, x: d[1], y: d[2],
+          enter: () => { if (self.state.hv !== hk) self.setState({ hv: hk, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === hk) self.setState({ hv: '' }); },
+          style: 'position: absolute; left: ' + (d[1] - 10) + 'px; top: ' + (d[2] - 10) + 'px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: ' + (on ? 'var(--ab1)' : 'none') + '; cursor: pointer; display: flex; align-items: center; justify-content: center',
+          dot: 'display: block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; ' + (a ? 'background: var(--surface); border: 2.5px solid var(--ink)' : 'background: var(--ink)') }; });
+      const hd = hv[0] === 'S' ? klDots.find(d => 'S:' + d.si === hv) : null;
+      if (hd) { const ex = this.ext(hd.si), e = D.s.e[hd.si], left = hd.x > KW * 0.6;
+        klTip = [{ text: 'Tjeneste: ' + D.s.n[hd.si], hint: (e >= 0 ? D.e[e][0] : 'Ukjent leverandør') + (F.also[hd.si] ? ' · også i ' + F.also[hd.si].join(', ') : '') + (ex.length ? ' · har ' + ex.map(x => x.text.toLowerCase()).join(' og ') : '') + '. Klikk for å velge',
+          style: 'position: absolute; left: ' + hd.x + 'px; top: ' + hd.y + 'px; transform: translate(' + (left ? 'calc(-100% - 14px)' : '14px') + ', ' + (hd.y > 120 ? 'calc(-100% - 10px)' : '12px') + '); z-index: 5; pointer-events: none; width: max-content; max-width: 380px; padding: 6px 10px 7px; box-sizing: border-box; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; line-height: 1.3' }]; }
+      klInner = 'position: relative; height: ' + Math.ceil(F.h + 4) + 'px; width: ' + KW + 'px';
+      const nP = this.aPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x))).length;
+      klSum = this.tj(R.all.length) + (S.ui === 'p' ? ' i ' + nP + ' pakker. Delte tjenester ligger i overlappet mellom to rammer' + (Object.keys(F.also).length ? '; ring = også i en tredje pakke' : '') + '.' : ' i ' + F.n + (S.ui === 'e' ? ' leverandører' : ' ressurstyper') + ' (fra dataene).') + ' Hver tjeneste står én gang.'; }
+    if (klOn) uiBtns = [['p', 'Pakke (Altinn)'], ['e', 'Leverandør'], ['y', 'Ressurstype']].map(u => ({ text: u[1], on: S.ui === u[0], pick: () => self.setState({ ui: u[0] }),
+      style: 'min-height: 36px; padding: 0 12px; border: 1px solid var(--accentInk); border-radius: 6px; background: ' + (S.ui === u[0] ? 'var(--accentInk)' : 'var(--surface)') + '; font: inherit; font-size: 14px; font-weight: 600; color: ' + (S.ui === u[0] ? 'var(--surface)' : 'var(--accentInk)') + '; cursor: pointer' }));
+
+    // handlinger som merker ved perlene (Vis: Handlinger)
+    const actLabs = [];
+    if (V.h) lk.forEach(l => { if (actLabs.length >= 30 || l.acts < 0 || l.k === l.an) return; if (!inView(l.mx, l.my, 0)) return;
+      const text = D.acts[l.acts][0], x = px(l.mx), y = py(l.my) + (V.t ? 13 : 0), w = text.length * 11 * 0.62 + 14, b = { x0: x - w / 2, y0: y - 8, x1: x + w / 2, y1: y + 8, t: text, kind: 'h' };
+      if (!free(b)) return; take(b);
+      actLabs.push({ text: text, style: 'position: absolute; ' + pp(b.x0, b.y0) + '; width: ' + Math.round(w) + 'px; box-sizing: border-box; overflow: hidden; text-align: center; white-space: nowrap; pointer-events: none; font-family: Source Code Pro, monospace; font-size: 11px; line-height: 14px; padding: 0 4px; border-radius: 8px; background: var(--accentSoft); color: var(--accentInk); border: 1px solid var(--ab2); z-index: 6' }); });
+    // ---------- kontroller ----------
+    const small = 'display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 10px; border: 0; background: var(--surface); font: inherit; font-size: 15px; color: var(--ink); cursor: pointer';
+    const pan = (dx, dy) => () => { const v = self.view(); self.setState({ cx: v.cx + dx * v.vw * 0.3, cy: v.cy + dy * v.vh * 0.3 }); };
+    const zoomTo = (nz, x, y) => { const v = self.view(); self.setState({ z: Math.max(0, Math.min(3, nz)), cx: x == null ? v.cx : x, cy: y == null ? v.cy : y }); };
+    let fit = null;
+    if (sel) { const xs = [], ys = [];
+      R.svc.forEach(si => { if (svcOn(si)) { xs.push(this.X[si]); ys.push(this.Y[si]); } });
+      nk.concat(R.B.map(b => 'B:' + b.k)).forEach(k => { const P = this.pos(k); if (P) { xs.push(P[0]); ys.push(P[1]); } });
+      if (xs.length) { const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+        const fw = S.dr ? DX / MW : 1; let z = 0; [1, 1.6, 2.5, 4].forEach((Z, k) => { if ((x1 - x0 + 80) <= D.W / Z * fw && (y1 - y0 + 80) <= VW.HF / Z) z = k; });
+        fit = { z: z, x: (x0 + x1) / 2 + (S.dr ? 0.14 * D.W / [1, 1.6, 2.5, 4][z] : 0), y: (y0 + y1) / 2, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; } }
+    // «Zoom inn» går mot det valgte (midten av det som er tegnet), ellers mot midten av utsnittet
+    const zoomIn = () => { const nz = Math.min(3, S.z + 1); if (fit) zoomTo(nz, fit.cx + (S.dr ? 0.14 * D.W / [1, 1.6, 2.5, 4][nz] : 0), fit.cy); else zoomTo(nz); };
+    const visBtns = this.VK.map(k => { const on = !!V[k];
+      return { text: this.VL[k], on: on, pick: () => { const nv = Object.assign({}, self.state.V); nv[k] = !nv[k]; self.setState({ V: nv, hv: '' }); },
+        style: 'display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 6px; border: 0; border-radius: 20px; background: none; font: inherit; font-size: 15px; color: ' + (on ? 'var(--ink)' : 'var(--muted)') + '; cursor: pointer',
+        track: 'position: relative; display: inline-block; width: 34px; height: 20px; border-radius: 10px; box-sizing: border-box; flex: none; background: ' + (on ? 'var(--accent)' : 'var(--surface)') + '; border: 1.5px solid ' + (on ? 'var(--accent)' : 'var(--i2)'),
+        knob: 'position: absolute; top: 2.5px; left: ' + (on ? 16.5 : 2.5) + 'px; width: 12px; height: 12px; border-radius: 50%; background: ' + (on ? 'var(--surface)' : 'var(--i2)') }; });
+
+    // ---------- søk: treff gruppert per type ----------
+    const q = S.q.trim();
+    const H = this.search(q, S.a2);
+    const sw = { p: 'display: inline-block; flex: none; width: 9px; height: 9px; margin: 0 3px; transform: rotate(45deg); background: var(--ab2); border: 1.5px solid var(--accentInk)',
+      s: 'display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--ink)',
+      e: 'display: inline-block; flex: none; width: 12px; height: 12px; margin: 0 2px; border-radius: 50%; box-sizing: border-box; background: var(--okSoft); border: 2px solid var(--ok)',
+      r: 'display: inline-block; flex: none; width: 13px; height: 11px; margin: 0 2px; background: var(--text2); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%)',
+      t: 'display: inline-block; flex: none; width: 14px; height: 9px; margin: 0 1px; border-radius: 4px; box-sizing: border-box; border: 1.5px dashed var(--text2)' };
+    const hitItem = (t, i) => { const k = t + ':' + i, ex = t === 's' ? this.ext(i) : [];
+      let sub = '';
+      if (t === 'p') sub = this.tj(D.p[i][4].filter(x => this.vis(x)).length);
+      if (t === 's') sub = D.s.e[i] >= 0 ? D.e[D.s.e[i]][0] : '';
+      if (t === 'e') sub = this.tj(this.eS[i].filter(x => this.vis(x)).length);
+      if (t === 'r') sub = this.tj(this.rS[i].filter(x => this.vis(x[0])).length);
+      if (t === 't') sub = this.tj(this.areaN(i, S.a2));
+      return { text: t === 'p' ? this.pn[i] : (t === 'r' ? this.rn[i] : (t === 'e' ? D.e[i][0] : (t === 't' ? D.th[i][0] : D.s.n[i]))), sub: sub, sw: sw[t], pick: () => self.pick(k), k: k,
+        ext: this.extT(ex), hasExt: ex.length > 0 }; };
+    const hitGroups = [['p', 'Tilgangspakker'], ['s', 'Tjenester'], ['e', 'Leverandører'], ['r', 'Roller'], ['t', 'Fullmaktsområder']].map(g => { const l = H[g[0]];
+      return { label: g[1] + ' (' + this.fmt(l.length) + ')', n: l.length, items: l.slice(0, 6).map(i => hitItem(g[0], i)), more: l.length > 6 ? '+ ' + (l.length - 6) + ' til' : '', hasMore: l.length > 6 }; }).filter(g => g.n);
+    const hitEmpty = [['p', 'Tilgangspakker'], ['s', 'Tjenester'], ['e', 'Leverandører'], ['r', 'Roller'], ['t', 'Områder']].filter(g => !H[g[0]].length).map(g => g[1] + ' (0)').join(' · ');
+    const nHits = H.p.length + H.s.length + H.e.length + H.r.length + H.t.length;
+    const showAll = () => self.go({ sel: 'q:' + q.toLowerCase() });
+
+    // ---------- start: pakker gruppert etter fullmaktsområde, og «Velg klynge» ----------
+    const areaOk = D.th.map((t, k) => t[3] >= 0 && this.aPf[k].some(pi => D.p[pi][4].some(si => this.vis(si))));
+    const startGroups = D.gr.map((g, gi) => ({ label: g, areas: D.th.map((t, k) => k).filter(k => D.th[k][3] === gi && areaOk[k]).sort((a, b) => D.th[a][0].localeCompare(D.th[b][0], 'nb')).map(k => {
+      const open = S.ao.indexOf(k) >= 0, ps = this.aPf[k].filter(pi => D.p[pi][4].some(si => this.vis(si)));
+      return { text: D.th[k][0], n: ps.length, open: open, exp: open ? 'true' : 'false',
+        toggle: () => { const a = self.state.ao.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else a.push(k); self.setState({ ao: a }); },
+        chev: 'display: inline-block; flex: none; width: 7px; height: 7px; border-right: 1.6px solid var(--text2); border-bottom: 1.6px solid var(--text2); transform: rotate(' + (open ? 45 : -45) + 'deg); margin: 0 4px ' + (open ? 3 : 0) + 'px 2px',
+        pk: open ? ps.map(pi => ({ k: 'p:' + pi, text: this.pn[pi], n: D.p[pi][4].filter(si => this.vis(si)).length, pick: () => self.pick('p:' + pi), cur: sel === 'p:' + pi,
+          style: 'display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 4px 8px 4px 26px; box-sizing: border-box; border: 0; border-radius: 6px; background: ' + (sel === 'p:' + pi ? 'var(--accentSoft)' : 'none') + '; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer' })) : [] }; }) })).filter(g => g.areas.length);
+    const klGroups = startGroups.map(g => ({ label: g.label, opts: g.areas.map(a => { const k = D.th.findIndex(t => t[0] === a.text); return { v: 't:' + k, text: a.text + ' (' + this.areaN(k, S.a2) + ')' }; }) }));
+
+    // ---------- detaljskuff ----------
+    const row = (text, sub, k, n, aria) => ({ text: text, sub: sub || '', n: n == null ? '' : self.fmt(n), pick: () => self.pick(k), cur: k === sel, k: k, aria: aria || (text + (sub ? ', ' + sub : '')) });
+    const lkBy = {}; lk.forEach(l => { if (l.an === selK && !lkBy[l.k]) lkBy[l.k] = l; });
+    const allSel = R.L.filter(l => l.a === selK || l.b === selK);   // alle knytninger fra det valgte, også typer som er skjult i kartet
+    const selL = {}; allSel.forEach(l => { const o = l.a === selK ? l.b : l.a; if (!selL[o]) selL[o] = l; });
+    const lkK = new Set(lk.map(l => l.k)), inL = new Set(links.map(l => l.k));
+    const relLabel = (k, acts) => this.kind(k) + ': ' + this.label(k) + (acts >= 0 ? ' · ' + this.acts(acts) : '');
+    const lkRow = (text, sub, k, n) => { const l = lkBy[k]; const a = selL[k]; return row(text, sub, k, n, l ? lkLabel(l) : (a ? relLabel(k, a.acts) : null)); };
+    const groups = [];
+    const byCount = (obj) => Object.keys(obj).map(Number).sort((a, b) => obj[b] - obj[a]);
+    const eName = e => e >= 0 ? D.e[e][0] : 'Ukjent leverandør';
+    const thName = k => D.th[k][0];
+    let title = '', kind = '', facts = [], note = '';
+    const svcRow = (si, sub) => lkRow(D.s.n[si], sub, 's:' + si);
+    if (sel) {
+      title = this.label(sel); kind = this.kind(sel);
+      const mem = 'per'.indexOf(st) >= 0 ? this.members(sel, S.a2) : [];
+      if (st === 'p') { const p = D.p[si0], sl = R.all;
+        const nT = mem.reduce((a, m) => a + D.acts[m[1]][1], 0);
+        facts = [{ k: 'Fullmaktsområde', v: p[3] }, { k: 'Tjenester', v: this.fmt(sl.length) }, { k: 'Tilganger', v: this.fmt(nT) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
+        groups.push({ title: 'Tjenester med tilganger', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
+        groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester i pakken', 'e:' + e, R.E[e])) });
+        const prs = this.pR[si0].filter(r => this.rVis(r) && (S.a2 || this.rA3[r]));
+        if (prs.length) groups.push({ title: 'Roller som gir pakken', n: prs.length, items: prs.map(r => lkRow(this.rn[r], D.rk[D.r[r][4]], 'r:' + r)) });
+        groups.push({ title: 'Fullmaktsområde', n: 1, items: [lkRow(p[3], '', 't:' + p[6], this.areaN(p[6], S.a2))] });
+        note = 'Pakkens tjenester er tegnet på sine faste plasser; perlene på lenkene er tilgangene.'; }
+      if (st === 'e') { const nup = R.all.filter(si => !this.sP[si].length).length;
+        facts = [{ k: 'Tjenester', v: this.fmt(R.all.length) }, { k: 'Uten pakke', v: this.fmt(nup) }, { k: 'Tilgangspakker', v: String(Object.keys(R.P).length) }, { k: 'Temaer', v: String(Object.keys(R.T).length) }];
+        groups.push({ title: 'Tjenester', n: R.all.length, items: R.all.map(si => svcRow(si, thName(D.s.t[si]) + (this.sPf[si].length ? ' · ' + this.sPf[si].length + ' pakker' : (this.sP[si].length ? ' · ingen pakke med innstillingene' : ' · ingen pakke')))) });
+        groups.push({ title: 'Tilgangspakker som gir tjenestene', n: Object.keys(R.P).length, items: byCount(R.P).map(p => row(this.pn[p], 'av leverandørens tjenester', 'p:' + p, R.P[p])) });
+        groups.push({ title: 'Temaer', n: Object.keys(R.T).length, items: byCount(R.T).map(k => row(thName(k), '', 't:' + k, R.T[k])) });
+        note = 'Leverandørens tjenester står på sine faste plasser.'; }
+      if (st === 's') { const ps = this.sPf[si0], rs = this.sR[si0].filter(x => this.rVis(x[0]));
+        facts = [{ k: 'Leverandør', v: eName(D.s.e[si0]) }, { k: 'Tema', v: thName(D.s.t[si0]) + ['', ' (fra tekst)', ''][D.s.src[si0]] }, { k: 'Ressurstype', v: D.ty[D.s.ty[si0]] }, { k: 'Tilgangspakker', v: String(ps.length) }, { k: 'Roller direkte', v: String(rs.length) }];
+        const kn = allSel.filter(l => l.kind !== 'st').map(l => { const k = l.a === selK ? l.b : l.a; const r = row(relLabel(k, l.acts), typeOn(k[0]) ? '' : 'skjult i kartet (Vis: ' + this.VL[{ p: 'p', r: 'r', e: 'e' }[k[0]]] + ')', k, null, relLabel(k, l.acts)); return r; });
+        groups.push({ title: 'Lenker – klikk for å gå dit', n: kn.length, items: kn });
+        groups.push({ title: 'Fullmaktsområde (tema)', n: 1, items: [row(thName(D.s.t[si0]), '', 't:' + D.s.t[si0], this.areaN(D.s.t[si0], S.a2))] });
+        note = (kn.length ? 'Hold pekeren over en lenke i kartet for å se hva den er, og klikk for å gå dit.' : 'Tjenesten har ingen knytninger.'); }
+      if (st === 'r') { const r = D.r[si0], rp = this.rPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x)));
+        facts = [{ k: 'Kilde', v: D.rk[r[4]] }, { k: 'Tjenester direkte', v: this.fmt(mem.length) }, { k: 'Tilgangspakker', v: String(rp.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
+        groups.push({ title: 'Tjenester rollen gir direkte', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
+        groups.push({ title: 'Tilgangspakker rollen gir', n: rp.length, items: rp.map(pi => lkRow(this.pn[pi], D.p[pi][3], 'p:' + pi, D.p[pi][4].filter(x => this.vis(x)).length)) });
+        groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester fra rollen', 'e:' + e, R.E[e])) });
+        note = 'Rollen gir tjenestene direkte (regel uten pakke), og pakkene i listen.'; }
+      if (st === 't') { const ps = this.aPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x)));
+        facts = [{ k: 'Gruppe', v: D.gr[D.th[si0][3]] || '–' }, { k: 'Tilgangspakker', v: String(ps.length) }, { k: 'Tjenester', v: this.fmt(R.all.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
+        groups.push({ title: 'Tilgangspakker i området', n: ps.length, items: ps.map(pi => lkRow(this.pn[pi], '', 'p:' + pi, D.p[pi][4].filter(x => this.vis(x)).length)) });
+        groups.push({ title: 'Tjenester', n: R.all.length, items: R.all.map(si => row(D.s.n[si], eName(D.s.e[si]) + (this.sP[si].length ? '' : ' · uten pakke, tema fra tekst'), 's:' + si)) });
+        groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], '', 'e:' + e, R.E[e])) });
+        note = 'Tjenestene i pakkene i fullmaktsområdet, og tjenester uten pakke som har området som tema. En tjeneste i flere pakker står én gang, med én lenke per pakke.' + (klOpen ? ' Underinndelingen vises i kartflaten; «Vis på kartet» viser tjenestene på de faste plassene.' : ''); }
+      if (st === 'a') { const pr = this.aProv(si0, aSel.w, S.a2), nm = aSel.w.map(j => this.AN[j]).join(' · '); title = nm;
+        facts = [{ k: 'Handling', v: nm }, { k: 'Tjeneste', v: D.s.n[si0] }, { k: 'Pakker', v: String(pr.p.length) }, { k: 'Roller', v: String(pr.r.length) }];
+        groups.push({ title: 'Samme tilgang (' + nm + ') gis av ' + pr.p.length + (pr.p.length === 1 ? ' pakke' : ' pakker') + ' og ' + pr.r.length + (pr.r.length === 1 ? ' rolle' : ' roller'), n: pr.p.length + pr.r.length,
+          items: pr.p.map(x => row(relLabel('p:' + x[0], x[1]), '', 'p:' + x[0])).concat(pr.r.map(x => row(relLabel('r:' + x[0], x[1]), typeOn('r') ? '' : 'vises i kartet selv om Roller er av', 'r:' + x[0]))) });
+        // de andre handlingene på tjenesten, hver for seg (lenkene kan gi flere)
+        if (aSel.w.length === 1) { const all = {}; this.sPf[si0].concat(this.sR[si0].filter(x => this.rVis(x[0]))).forEach(x => this.cA[x[1]].forEach(j => { all[j] = 1; }));
+          const oth = Object.keys(all).map(Number).filter(j => j !== aSel.w[0]).sort((a, b) => a - b);
+          if (oth.length) groups.push({ title: 'Andre handlinger på tjenesten', n: oth.length, items: oth.map(j => { const q = this.aProv(si0, [j], S.a2); return row('«' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); }) }); }
+        if (aSel.w.length > 1) groups.push({ title: 'Én handling om gangen', n: aSel.w.length, items: aSel.w.map(j => { const q = this.aProv(si0, [j], S.a2), it = row('Bare «' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); return it; }) });
+        groups.push({ title: 'Tjenesten', n: 1, items: [row(D.s.n[si0], eName(D.s.e[si0]), 's:' + si0)] });
+        note = 'En tilgang er én handling på én tjeneste. Her er alle pakker og roller som gir den, tegnet med lenker og perler til tjenesten.'; }
+      // store utvalg: bobler per tema; og noder som er utvidet med «+»
+      if (R.B.length || R.FO.length) { const it = R.B.map(b => { const r = row(this.label('B:' + b.k), 'samlet – klikk for å folde ut', 'B:' + b.k, b.n); r.pick = () => self.fold(b.k); return r; })
+          .concat(R.FO.map(f => { const r = row(this.label('B:' + f.k), 'foldet ut – klikk for å folde sammen', 'F:' + f.k, f.n); r.pick = () => self.fold(f.k); return r; }));
+        groups.unshift({ title: 'Temaer (bobler)', n: it.length, items: it });
+        note = 'Over ' + this.BIG + ' tjenester fra samme kilde samles i bobler per tema; klikk en boble for å folde den ut. ' + note; }
+      if (S.xp.length) groups.unshift({ title: 'Utvidet med «+»', n: S.xp.length, items: S.xp.map(k => row(this.kind(k) + ': ' + this.label(k), '', k)) });
+      if (st === 'q') { const h = R.N[sel].hits;
+        facts = [{ k: 'Treff', v: this.fmt(h.p.length + h.s.length + h.e.length + h.r.length + h.t.length) }, { k: 'Tjenester tegnet', v: this.fmt(R.svc.length) }];
+        [['p', 'Tilgangspakker'], ['s', 'Tjenester'], ['e', 'Leverandører'], ['r', 'Roller'], ['t', 'Fullmaktsområder']].forEach(g => { const l = h[g[0]]; if (l.length) groups.push({ title: 'Treff: ' + g[1], n: l.length, items: l.map(i => { const it = hitItem(g[0], i); return row(it.text, it.sub, it.k); }) }); });
+        note = (h.s.length > 300 ? 'Alle ' + this.fmt(h.s.length) + ' tjenestetreff er med, samlet i bobler per tema; klikk en boble for å folde den ut. ' : 'Alle treffene er lagt i kartet. ') + 'En tjeneste som er med i flere av pakkene står én gang, med lenke fra hver pakke.' + (R.N[sel].cut ? ' ' + R.N[sel].cut + ' av treffene er så store at de bare står som noder; velg dem for å se tjenestene.' : ''); }
+    }
+    if (selOff) note = this.VL[st] + ' er slått av i Vis: den valgte noden og lenkene til den er skjult i kartet. ' + note;
+    if (nHid) note += ' ' + nHid + (nHid === 1 ? ' node' : ' noder') + ' uten plass til navnet står bare her i skuffen (zoom inn for å se dem i kartet).';
+    groups.forEach(g => { if (g.items.length > 400) g.items = g.items.filter(it => inL.has(it.k)).concat(g.items.filter(it => !inL.has(it.k))); g.items = g.items.slice(0, 500); g.items.forEach(it => { const on = it.k === S.hv;
+      it.style = 'display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 5px 10px; box-sizing: border-box; border: 0; background: ' + (it.cur || on ? 'var(--accentSoft)' : 'none') + (on ? '; box-shadow: inset 0 0 0 2px var(--accent)' : '') + '; font: inherit; color: inherit; text-align: left; cursor: pointer'; it.hasSub = !!it.sub;
+      const k = it.k, isS = k[0] === 's', ex = isS ? this.ext(Number(k.slice(2))) : [];
+      it.ext = this.extT(ex); it.hasExt = ex.length > 0;
+      const pl = 'per'.indexOf(k[0]) >= 0 && k !== selK && st !== 'a' ? plusFor(k) : null; it.plus = pl ? [{ text: pl.on ? '−' : '+', aria: pl.aria, pick: pl.pick }] : [];
+      const drawn = lkK.has(k);
+      it.enter = drawn ? () => { if (self.state.hv !== k) self.setState({ hv: k, hx: -1, hy: -1 }); } : nop;
+      it.leave = drawn ? () => { if (self.state.hv === k) self.setState({ hv: '', hx: -1, hy: -1 }); } : nop; }); g.label = g.title + ' (' + self.fmt(g.n) + ')'; });
+    const selExt = st === 's' ? this.ext(si0) : [];
+
+    // ---------- sti ----------
+    const trail = [];
+    S.hist.forEach(h => { if (h.sel && (!trail.length || trail[trail.length - 1] !== h.sel)) trail.push(h.sel); });
+    const crumbs = trail.filter(x => x !== sel).slice(-4).map(x => ({ text: self.kind(x) === 'Søk' ? self.label(x) : self.kind(x) + ': ' + self.label(x), pick: () => self.pick(x) }));
+    // ---------- eksempler ----------
+    const pers = this.PERS;
+    const ex = [
+      { label: 'Søk «lønn»', go: () => self.sokFra('lønn') },
+      { label: 'Regnskapsfører lønn', go: () => self.pick('p:' + self.RL) },
+      { label: 'Alle treff for «lønn»', go: () => self.pick('q:lønn') },
+      { label: 'Klynge: Personale', go: () => self.pick('t:' + pers) },
+      { label: 'Skatteetaten', go: () => self.pick('e:' + self.SKE) }
+    ];
+
+    const nDrawn = R.svc.filter(svcOn).length;
+    const selText = sel ? (st === 'q' ? this.label(sel) : this.kind(sel) + ': ' + this.label(sel)) : 'Ingenting valgt';
+    const shareUrl = this.shareUrl();
+    return {
+      vb: f1(VW.vx) + ' ' + f1(VW.vy) + ' ' + f1(VW.vw) + ' ' + f1(VW.vh),
+      mapStyle: 'height: ' + MH + 'px',
+      regOp: hasSel ? 0.8 : 1,
+      band: 'position: absolute; left: 0; right: 0; bottom: 0; top: ' + ((D.H + 12 - VW.vy) / VW.vh * 100).toFixed(3) + '%; background: var(--okSoft); border-top: 1px dashed var(--okB)',
+      a2: S.a2, MW: MW, MH: MH, selK: selK, st: st,
+      perlBtns: perlBtns, plus: plus, _lb: LB.concat(klLabs.map(l => ({ x0: l.bx[0], y0: l.bx[1], x1: l.bx[2], y1: l.bx[3], t: l.text, kind: 'K' }))),
+      klOpen: klOpen, klClosed: klOn && !klOpen, klFrames: klFrames, klLabs: klLabs, klDots: klDots, klInner: klInner, klSum: klSum, uiBtns: uiBtns, klTip: klTip, under1: under1 ? [under1] : [], klTitle: st === 't' ? D.th[si0][0] + ' · underinndelt etter ' + ({ p: 'pakke', e: 'leverandør', y: 'ressurstype' }[S.ui] || 'pakke') : '',
+      klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
+      klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
+      dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
+      empty: !sel, emptyStyle: 'position: absolute; top: 38%; left: ' + (S.lp ? 344 : 0) + 'px; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 4',
+      zoomHint: svcBtns.length || !nDrawn ? '' : 'Zoom inn for å klikke enkelttjenester i kartet.', hasZoomHint: !svcBtns.length && nDrawn > 0,
+      visBtns: visBtns,
+      links: links, hasTip: !!tip, tipStyle: tip ? tip.style : 'display: none', tipText: tip ? tip.text : '', tipActs: tip ? tip.acts : '', tipHasActs: tip ? tip.hasActs : false, tipHint: tip ? tip.hint : '', tipExt: tip ? tip.ext : [], tipHasExt: tip ? tip.hasExt : false,
+      zoomIn: zoomIn, zoomOut: () => zoomTo(S.z - 1), zoomAll: () => self.setState({ z: 0, cx: D.W / 2, cy: VW.HF / 2 }),
+      zoomSel: () => { if (fit) zoomTo(fit.z, fit.x, fit.y); }, zoomSelOff: !fit, zoomInOff: S.z >= 3, zoomOutOff: S.z <= 0,
+      zoomTxt: 'Zoom ' + ['1', '1,6', '2,5', '4'][S.z] + '×',
+      panL: pan(-1, 0), panR: pan(1, 0), panU: pan(0, -1), panD: pan(0, 1), small: small,
+      back: () => self.back(), backOff: !S.hist.length,
+      clear: () => self.go({ sel: '', lp: true }), clearOff: !sel,
+      q: S.q, setQ: (e) => self.setState({ q: e && e.target && e.target.value != null ? e.target.value : '' }),
+      qKey: (e) => { if (e && e.key === 'ArrowDown') { try { const b = e.target.parentNode.querySelector('[role="region"] button'); if (b) { if (e.preventDefault) e.preventDefault(); b.focus(); } } catch (er) {} } if (e && e.key === 'Escape') self.setState({ q: '' }); if (e && e.key === 'Enter' && self.state.q.trim().length >= 2) { if (e.preventDefault) e.preventDefault(); self.go({ sel: 'q:' + self.state.q.trim().toLowerCase() }); } },
+      hitKey: (e) => { if (!e || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return; try { const rg = e.target.closest('[role="region"]'), bs = [].slice.call(rg.querySelectorAll('button')), n = bs.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1); if (e.preventDefault) e.preventDefault(); if (n < 0) rg.parentNode.querySelector('input').focus(); else if (bs[n]) bs[n].focus(); } catch (er) {} },
+      hitGroups: hitGroups, hitEmpty: hitEmpty, hasHitEmpty: !!hitEmpty, hasResults: nHits > 0, noResults: q.length >= 2 && !nHits, showAll: showAll, showAllTxt: 'Vis alle ' + this.fmt(nHits) + ' treff i kartet' + (H.s.length > 300 ? ' (tjenestene samlet i bobler)' : ''),
+      startGroups: startGroups, lp: S.lp, lpToggle: () => self.setState({ lp: !self.state.lp }), lpClose: () => self.setState({ lp: false }), lpOn: S.lp,
+      klGroups: klGroups, klVal: st === 't' ? sel : '', klPick: (e) => { const v = e && e.target ? e.target.value : ''; if (v) self.pick(v); },
+      drOpen: !!sel && S.dr, drClosed: !!sel && !S.dr, drClose: () => self.setState({ dr: false, hv: '' }), drShow: () => self.setState({ dr: true }),
+      title: title, kind: kind, facts: facts, groups: groups, note: note, selText: selText, selExt: selExt.map(x => ({ url: x.url, aria: x.aria, text: x.text, host: x.host })), hasSelExt: selExt.length > 0,
+      crumbs: crumbs, ex: ex,
+      sh: S.sh, shareToggle: () => self.setState({ sh: !self.state.sh, cp: 0 }), shareUrl: shareUrl, shareHash: '#' + this.hashStr(),
+      shareCopy: () => { let ok = false; try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(self.shareUrl()); ok = true; } } catch (e) { ok = false; } self.setState({ cp: ok ? 1 : 2 }); },
+      cpTxt: S.cp === 1 ? 'Kopiert.' : (S.cp === 2 ? 'Kunne ikke kopiere automatisk; merk lenken og kopier den.' : 'Lenken gjenoppretter valget, synlige typer og zoom.'),
+      status: (sel ? selText + '. ' : '') + (sel ? this.tj(nDrawn).replace(/^\d+/, this.fmt(nDrawn)) + ' tegnet på faste plasser' + (R.B.length ? ', ' + this.fmt(R.B.reduce((a, b) => a + b.n, 0)) + ' samlet i ' + R.B.length + ' bobler per tema' : '') + ', resten av kartet er tomt.' + (selOff ? ' ' + this.VL[st] + ' er slått av i Vis.' : '') + (nHid ? ' ' + nHid + (nHid === 1 ? ' node' : ' noder') + ' uten plass til navn står bare i skuffen.' : '') + (under1 ? ' ' + under1.aria + '.' : '') : 'Ingen tjenester tegnet ennå.')
+    };
+  }
+}
+
+/* ======================================================================
+ * Tegning: verdiene fra renderVals() blir HTML, som flettes inn i den
+ * eksisterende DOM-en (elementer med data-key beholdes, så fokus, rulling
+ * og pekerens plass overlever en ny tegning). Hendelser delegeres fra roten.
+ * ====================================================================== */
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const IKON = {
+  globus: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"></circle><ellipse cx="8" cy="8" rx="2.6" ry="6"></ellipse><path d="M2 8 H14"></path></svg>',
+  ut: '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 8 L8 2 M4 2 H8 V6"></path></svg>',
+  lenke: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 9.5 L9.5 6.5"></path><path d="M7.5 4.5 L9 3 A2.8 2.8 0 0 1 13 7 L11.5 8.5"></path><path d="M8.5 11.5 L7 13 A2.8 2.8 0 0 1 3 9 L4.5 7.5"></path></svg>',
+  venstre: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 L4 7 L9 12"></path></svg>',
+  hoyre: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2 L10 7 L5 12"></path></svg>',
+  opp: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 L7 4 L12 9"></path></svg>',
+  ned: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5 L7 10 L12 5"></path></svg>',
+  minus: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7 H12"></path></svg>',
+  pluss: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7 H12 M7 2 V12"></path></svg>',
+  lukk: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2 L12 12 M12 2 L2 12"></path></svg>',
+  pil: '<svg aria-hidden="true" class="kart-pil" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 H12 M8 3 L12 7 L8 11"></path></svg>',
+  liste: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 3.5 H12.5 M4.5 7 H12.5 M4.5 10.5 H12.5"></path><path d="M1.5 3.5 h0.5 M1.5 7 h0.5 M1.5 10.5 h0.5"></path></svg>',
+};
+const LISTERUTE = { p: 'pakke', s: 'tjeneste', e: 'eier', r: 'rolle', t: 'omrade' };
+
+/* ---------- fletting av ny HTML inn i eksisterende DOM ---------- */
+function morfInn(el, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  morfBarn(el, tpl.content);
+}
+function morfBarn(g, n) {
+  const nye = Array.from(n.childNodes);
+  const nokler = new Map();
+  for (let c = g.firstChild; c; c = c.nextSibling) { if (c.nodeType === 1) { const k = c.getAttribute('data-key'); if (k) nokler.set(k, c); } }
+  let ref = g.firstChild;
+  for (const c of nye) {
+    let m = null;
+    if (c.nodeType === 1 && c.hasAttribute('data-key')) {
+      m = nokler.get(c.getAttribute('data-key')) || null;
+      if (m && m.tagName !== c.tagName) m = null;
+      if (m) nokler.delete(c.getAttribute('data-key'));
+    } else if (ref && ref.nodeType === c.nodeType && (c.nodeType !== 1 || (ref.tagName === c.tagName && !ref.hasAttribute('data-key')))) m = ref;
+    if (m) {
+      if (m === ref) ref = ref.nextSibling; else g.insertBefore(m, ref);
+      if (c.nodeType !== 1 || !c.hasAttribute('data-behold')) oppdater(m, c);   // data-behold: står urørt
+    } else g.insertBefore(c, ref);
+  }
+  while (ref) { const nx = ref.nextSibling; g.removeChild(ref); ref = nx; }
+}
+function oppdater(g, n) {
+  if (g.nodeType !== 1) { if (g.nodeValue !== n.nodeValue) g.nodeValue = n.nodeValue; return; }
+  const ga = g.attributes, na = n.attributes;
+  for (let i = ga.length - 1; i >= 0; i--) { const a = ga[i]; if (!n.hasAttribute(a.name)) g.removeAttribute(a.name); }
+  for (let i = 0; i < na.length; i++) { const a = na[i]; if (g.getAttribute(a.name) !== a.value) g.setAttribute(a.name, a.value); }
+  morfBarn(g, n);
+}
+
+/* ---------- Datakart: kobler Kart-klassen til navigatoren ---------- */
+export class Datakart {
+  /**
+   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i navigatorens søkepanel).
+   * opt: { a2-fil følger dataene; sektor, for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
+   */
+  constructor(rot, data, opt) {
+    const t0 = performance.now();
+    this.rot = rot;
+    this.opt = opt || {};
+    this.K = new Kart(data, { sektor: this.opt.sektor, for: this.opt.for });
+    this.K.sokFra = (q) => this.sokFra(q);
+    this.sokBoks = this.opt.sokBoks || null;
+    this.H = [];
+    this.maaling = { prep: performance.now() - t0, forste: 0, siste: 0, maks: 0, antall: 0 };
+    this.regSvg = '<g style="stroke: var(--surface)" stroke-width="3" stroke-linejoin="round">' + data.regd.map((d, k) => `<path d="${d}" class="kart-tone-${data.regt[k] || 0}"></path>`).join('') + '</g>';
+    this.K.etterSett = () => this.planlegg();
+    this.lyttere();
+  }
+  // ---------- offentlige metoder for app.js ----------
+  hash() { return this.K.hashStr(); }
+  settHash(qs) { if (String(qs || '') === this.K.hashStr()) { this.tegn(); return; } this.K.settHash(qs); this.tegnNa(); }
+  settFiltre(f) { this.K.settFiltre(f); this.tegnNa(); }
+  /** Det valgte som { type, id } i listens begreper, eller null. */
+  valgt() {
+    const sel = this.K.state.sel; if (!sel) return null;
+    const x = this.K.tilId(sel), j = x.indexOf(':'); if (j < 0) return null;
+    return { type: x.slice(0, j), id: x.slice(j + 1) };
+  }
+  /** Adressen i listevisningen for det valgte (eller forsiden). */
+  listeHref(sel) {
+    const K = this.K, D = K.D; sel = sel == null ? K.state.sel : sel; if (!sel) return '#/';
+    const t = sel[0], enc = encodeURIComponent;
+    if (t === 'q') return '#/sok/' + enc(sel.slice(2));
+    if (t === 'a') { const a = K.aParse(sel); return a ? '#/tjeneste/' + enc(D.id.s[a.si]) : '#/'; }
+    const i = Number(sel.slice(2)), ids = D.id[t === 't' ? 'th' : t];
+    return LISTERUTE[t] && ids && ids[i] != null ? '#/' + LISTERUTE[t] + '/' + enc(ids[i]) : '#/';
+  }
+  sok(q) {
+    this.K.setState({ q: String(q || '') });
+    this.tegnNa();
+    if (String(q || '').trim().length >= 2) { if (this.opt.apneSok) this.opt.apneSok(); } else if (this.opt.lukkSok) this.opt.lukkSok();
+  }
+  sokFra(q) {
+    const f = this.opt.sokFelt; if (f) { f.value = q; f.focus(); }
+    this.sok(q);
+  }
+  /** Taster i navigatorens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
+  sokTast(e) {
+    const q = String(this.K.state.q || '').trim();
+    if (e.key === 'ArrowDown') { const b = this.sokBoks && this.sokBoks.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
+    if (e.key === 'Enter') { e.preventDefault(); if (q.length >= 2) { this.fokusEtter = 'skuff'; this.K.go({ sel: 'q:' + q.toLowerCase() }); } return true; }
+    return false;
+  }
+  fjern() { window.removeEventListener('resize', this.vedResize); clearTimeout(this.rTimer); }
+
+  // ---------- tegning ----------
+  planlegg() { if (this.planlagt) return; this.planlagt = true; queueMicrotask(() => { if (this.planlagt) this.tegnNa(); }); }
+  tegnNa() { this.planlagt = false; this.tegn(); }
+  tegn() {
+    this.planlagt = false;
+    if (!this.rot.isConnected) return;
+    const t0 = performance.now(), K = this.K;
+    // kartflaten har 1 px ramme; på smal skjerm (under 640 px) følger kartet bredden, og skuffen legges under kartet
+    const bredde = Math.floor((this.rot.clientWidth || 1382) - 2);
+    K.smal = bredde < 638;
+    K.MW = K.smal ? Math.max(280, bredde) : Math.max(560, bredde);
+    const v = K.renderVals();
+    this.v = v; this.vFv = K.fv;   // filterversjonen v er tegnet med
+    this.H = [];
+    // Skuffen kan ha hundrevis av rader. Er HTML-en dens uendret (typisk ved pekeren over kartet, zoom og
+    // panorering), beholdes DOM-en og hendelsene dens; bare markeringen av raden under pekeren flyttes.
+    this.HDny = [];
+    const skuff = v.drOpen ? this.skuffHtml(v) : '', skuffEl = this.rot.querySelector('.kart-skuff');
+    const behold = !!skuff && skuff === this.sistSkuff && !!skuffEl && this.sistSmal === K.smal;
+    if (!behold) { this.HD = this.HDny; this.sistSkuff = skuff; this.sistSmal = K.smal; }
+    this.HDny = null;
+    this.skuffInn = behold ? '<aside class="kart-panel kart-skuff" data-key="skuff" data-behold></aside>' : skuff;
+    morfInn(this.rot, this.html(v));
+    this.markerRad();
+    if (this.sokBoks) morfInn(this.sokBoks, this.treffHtml(v));
+    const sel = this.rot.querySelector('#kart-klynge'); if (sel && sel.value !== (v.klVal || '')) sel.value = v.klVal || '';
+    const f = this.opt.sokFelt;
+    if (f && this.sistQ !== K.state.q) { if (!K.state.q && f.value) { f.value = ''; if (this.opt.lukkSok) this.opt.lukkSok(); } this.sistQ = K.state.q; }
+    if (this.fokusEtter) {
+      const mal = this.fokusEtter === 'skuff' ? this.rot.querySelector('#kart-skuff-tittel') : null;
+      this.fokusEtter = null;
+      (mal || this.rot.querySelector('.kart-status')).focus({ preventScroll: !!mal });
+    }
+    this.skrivHash();
+    const dt = performance.now() - t0, m = this.maaling;
+    if (!m.antall) m.forste = dt;
+    m.siste = dt; m.antall++; if (m.antall > 1 && dt > m.maks) m.maks = dt;
+    if (this.opt.endret) this.opt.endret();
+  }
+  skrivHash() {
+    const h = this.K.hashStr(), mal = '#/datakart' + (h ? '?' + h : '');
+    if (!/^#\/datakart(\?|$)/.test(location.hash) || location.hash === mal) return;
+    try { history.replaceState(history.state, '', mal); } catch (e) { /* ignorer */ }
+  }
+  lyttere() {
+    const kall = (el, attr, e) => { const f = this.handler(el.getAttribute(attr)); if (f) f({ currentTarget: el, target: e.target, clientX: e.clientX, clientY: e.clientY, key: e.key, preventDefault: () => e.preventDefault() }); };
+    const deleger = (rot) => {
+      rot.addEventListener('click', (e) => { const el = e.target.closest('[data-klikk]'); if (el && rot.contains(el)) kall(el, 'data-klikk', e); });
+      rot.addEventListener('mouseover', (e) => { const el = e.target.closest('[data-inn]'); if (el && rot.contains(el) && !el.contains(e.relatedTarget)) kall(el, 'data-inn', e); });
+      rot.addEventListener('mouseout', (e) => { const el = e.target.closest('[data-ut]'); if (el && rot.contains(el) && !el.contains(e.relatedTarget)) kall(el, 'data-ut', e); });
+      rot.addEventListener('focusin', (e) => { const el = e.target.closest('[data-fokus]'); if (el && el === e.target) kall(el, 'data-fokus', e); });
+      rot.addEventListener('focusout', (e) => { const el = e.target.closest('[data-blur]'); if (el && el === e.target) kall(el, 'data-blur', e); });
+      rot.addEventListener('keydown', (e) => { const el = e.target.closest('[data-tast]'); if (el && rot.contains(el)) kall(el, 'data-tast', e); });
+      rot.addEventListener('change', (e) => { const el = e.target.closest('[data-endre]'); if (el) { const f = this.handler(el.getAttribute('data-endre')); if (f) f({ target: el }); } });
+    };
+    deleger(this.rot);
+    if (this.sokBoks) {
+      deleger(this.sokBoks);
+      // piltaster mellom treffene; pil opp fra det første går tilbake til søkefeltet
+      this.sokBoks.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const bs = [...this.sokBoks.querySelectorAll('button')], n = bs.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+        e.preventDefault();
+        if (n < 0 && this.opt.sokFelt) this.opt.sokFelt.focus(); else if (bs[n]) bs[n].focus();
+      });
+      this.sokBoks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.opt.sokFelt) { e.preventDefault(); this.opt.sokFelt.focus(); if (this.opt.lukkSok) this.opt.lukkSok(); } });
+    }
+    this.vedResize = () => { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => this.tegn(), 120); };
+    window.addEventListener('resize', this.vedResize);
+  }
+  /** Registrerer hendelser og gir data-attributtene som peker på dem. Skuffen har eget register (prefiks «d»),
+   *  så en uendret skuff kan stå urørt i DOM-en med hendelsene sine når resten av kartet tegnes på nytt. */
+  on(o, skuff) {
+    const H = skuff ? (this.HDny || (this.HDny = [])) : this.H, pre = skuff ? 'd' : '';
+    let s = '';
+    for (const k in o) { const f = o[k]; if (typeof f !== 'function') continue; H.push(f); s += ` data-${k}="${pre}${H.length - 1}"`; }
+    return s;
+  }
+  handler(a) { a = String(a || ''); return a[0] === 'd' ? this.HD[Number(a.slice(1))] : this.H[Number(a)]; }
+
+  // ---------- søketreff (i navigatorens søkepanel) ----------
+  treffHtml(v) {
+    if (!v.hasResults && !v.noResults) return '';
+    if (v.noResults) return '<p class="kart-treff-tom">Ingen treff i kartet.</p>';
+    const ut = ['<div class="kart-treff">'];
+    for (const g of v.hitGroups) {
+      ut.push(`<h3 class="kart-treff-gruppe">${esc(g.label)}</h3><ul class="kart-treff-liste">`);
+      for (const r of g.items) {
+        const velg = () => { this.fokusEtter = 'skuff'; r.pick(); };
+        ut.push(`<li data-key="T${esc(r.k)}"><button type="button" class="kart-treff-b"${this.on({ klikk: velg })}><span aria-hidden="true" style="${esc(r.sw)}"></span><span class="kart-treff-navn">${esc(r.text)}</span><span class="kart-treff-under">${esc(r.sub)}</span></button>${r.ext.map((x) => `<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}">${IKON.globus}${IKON.ut}${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`).join('')}</li>`);
+      }
+      ut.push('</ul>');
+      if (g.hasMore) ut.push(`<p class="kart-treff-mer">${esc(g.more)}</p>`);
+    }
+    if (v.hasHitEmpty) ut.push(`<p class="kart-treff-null">${esc(v.hitEmpty)}</p>`);
+    ut.push(`<button type="button" class="kart-knapp kart-knapp-aksent kart-treff-alle"${this.on({ klikk: () => { this.fokusEtter = 'skuff'; v.showAll(); } })}>${esc(v.showAllTxt)}</button>`);
+    ut.push('<p class="kart-treff-fot">Pil ned for treffene, Enter for å legge alle i kartet, Esc for å lukke.</p></div>');
+    return ut.join('');
+  }
+
+  // ---------- hele visningen ----------
+  html(v) {
+    const K = this.K, S = K.state, D = K.D, o = (x) => this.on(x);
+    const ut = [];
+    // Vis: av/på per objekttype
+    ut.push(`<div class="kart-vis" role="group" aria-label="Vis i kartet"><span class="kart-vis-tittel" aria-hidden="true">Vis</span>`);
+    for (const b of v.visBtns) ut.push(`<button type="button" class="kart-bryter" aria-pressed="${b.on}"${o({ klikk: b.pick })}><span aria-hidden="true" class="kart-bryter-spor"><span></span></span>${esc(b.text)}</button>`);
+    ut.push(`<span class="kart-fyll"></span><div class="kart-del"><button type="button" class="kart-knapp kart-knapp-aksent" aria-expanded="${!!v.sh}"${o({ klikk: v.shareToggle })}>${IKON.lenke}Del lenke</button>`);
+    if (v.sh) {
+      ut.push(`<div class="kart-del-panel"><label for="kart-del-felt">Delbar lenke til denne visningen</label><div class="kart-del-rad"><input id="kart-del-felt" class="kart-felt mono" type="text" readonly value="${esc(K.shareUrl())}">
+<button type="button" class="kart-knapp kart-knapp-fylt"${o({ klikk: v.shareCopy })}>Kopier</button></div><p aria-live="polite" class="kart-del-tekst">${esc(v.cpTxt)}</p></div>`);
+    }
+    ut.push('</div></div>');
+    // verktøylinje: klynge, pakkeliste, tilbake, fjern valg, zoom
+    ut.push(`<div class="kart-verktoy"><div class="kart-klynge"><label for="kart-klynge">Velg klynge</label><select id="kart-klynge" class="kart-felt"${o({ endre: v.klPick })}><option value="">Gruppe → fullmaktsområde …</option>`);
+    for (const g of v.klGroups) ut.push(`<optgroup label="${esc(g.label)}">${g.opts.map((x) => `<option value="${esc(x.v)}"${x.v === v.klVal ? ' selected' : ''}>${esc(x.text)}</option>`).join('')}</optgroup>`);
+    ut.push(`</select></div>
+<button type="button" class="kart-knapp" aria-pressed="${!!v.lpOn}"${o({ klikk: v.lpToggle })}><span aria-hidden="true" class="kart-tegn-pakke"></span>Pakker etter område</button>
+<button type="button" class="kart-knapp"${v.backOff ? ' disabled' : ''}${o({ klikk: v.back })}>${IKON.venstre} Tilbake</button>
+<button type="button" class="kart-knapp"${v.clearOff ? ' disabled' : ''}${o({ klikk: v.clear })}>Fjern valg</button>
+<div class="kart-zoom" role="group" aria-label="Zoom og panorering">
+<button type="button" aria-label="Zoom ut"${v.zoomOutOff ? ' disabled' : ''}${o({ klikk: v.zoomOut })}>${IKON.minus}</button>
+<span class="kart-zoom-tall" aria-live="polite">${esc(v.zoomTxt)}</span>
+<button type="button" aria-label="Zoom inn"${v.zoomInOff ? ' disabled' : ''}${o({ klikk: v.zoomIn })}>${IKON.pluss}</button>
+<button type="button" aria-label="Flytt utsnittet mot venstre"${o({ klikk: v.panL })}>${IKON.venstre}</button>
+<button type="button" aria-label="Flytt utsnittet opp"${o({ klikk: v.panU })}>${IKON.opp}</button>
+<button type="button" aria-label="Flytt utsnittet ned"${o({ klikk: v.panD })}>${IKON.ned}</button>
+<button type="button" aria-label="Flytt utsnittet mot høyre"${o({ klikk: v.panR })}>${IKON.hoyre}</button>
+<button type="button"${o({ klikk: v.zoomAll })}>Hele kartet</button>
+<button type="button"${v.zoomSelOff ? ' disabled' : ''}${o({ klikk: v.zoomSel })}>Zoom til valgt</button></div></div>`);
+    // sti og status (tekstalternativ for kartet)
+    ut.push('<nav class="kart-sti" aria-label="Sti i kartet"><span class="kart-sti-tittel">Sti:</span>');
+    v.crumbs.forEach((c, i) => ut.push(`<button type="button" class="kart-smule" data-key="C${i}"${o({ klikk: c.pick })}>${esc(c.text)}</button><span aria-hidden="true">›</span>`));
+    const ugyldig = K.ugyldig ? ' ' + K.ugyldig : '';
+    ut.push(`<span class="kart-sti-valgt">${esc(v.selText)}</span><span class="kart-status" tabindex="-1" aria-live="polite">${esc(v.status + ugyldig)}${v.hasZoomHint ? ' ' + esc(v.zoomHint) : ''}</span></nav>`);
+    // knapper over kartet
+    ut.push('<div class="kart-over">');
+    if (v.klClosed) ut.push(`<button type="button" class="kart-knapp kart-knapp-aksent" data-key="klv"${o({ klikk: v.klShow })}>Vis underinndeling</button>`);
+    for (const u of v.under1) ut.push(`<button type="button" class="kart-knapp kart-knapp-aksent" data-key="u1" aria-label="${esc(u.aria)}"${o({ klikk: u.pick })}>${esc(u.text)}${IKON.hoyre}</button>`);
+    if (v.drClosed) ut.push(`<button type="button" class="kart-knapp kart-knapp-aksent" data-key="drv"${o({ klikk: v.drShow })}>${IKON.venstre}Vis detaljer</button>`);
+    ut.push('</div>');
+    // kartflaten
+    ut.push(`<div class="kart-flate" style="${esc(v.mapStyle)}">`);
+    if (v.a2) ut.push(`<div aria-hidden="true" class="kart-band" style="${esc(v.band)}"><span>Altinn 2 · egen kantsone, ordnet etter tema fra venstre mot høyre</span></div>`);
+    ut.push(`<svg class="kart-svg" viewBox="${v.vb}" preserveAspectRatio="none" aria-hidden="true"><g style="opacity: ${v.regOp}">${this.regSvg}</g>`);
+    for (const e of v.edges) ut.push(`<path d="${e.d}" fill="none" style="stroke: ${e.stroke}" stroke-width="${e.w}" stroke-opacity="${e.op}" stroke-dasharray="${e.dash}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);
+    for (const d of v.dots) ut.push(`<path d="${d.d}" fill="none" style="stroke: ${d.stroke}" stroke-width="${d.w}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);
+    ut.push(`</svg><svg class="kart-svg kart-svg-lenker" viewBox="${v.vb}" preserveAspectRatio="none">`);
+    for (const l of v.links) ut.push(`<path class="kart-l" data-key="L${esc(l.id)}" d="${l.d}" role="button" tabindex="0" aria-label="${esc(l.label)}"${o({ klikk: l.pick, tast: l.key, inn: l.enter, ut: l.leave, fokus: l.focus, blur: l.blur })} fill="none" stroke-opacity="0" stroke-width="16" vector-effect="non-scaling-stroke" pointer-events="stroke"></path>`);
+    ut.push('</svg>');
+    for (const t of v.themeLabs) ut.push(`<div aria-hidden="true" class="kart-tema" style="${esc(t.style)}">${esc(t.l1)}${t.has2 ? '<br>' + esc(t.l2) : ''}${t.has3 ? '<br>' + esc(t.l3) : ''}</div>`);
+    for (const b of v.svcBtns) ut.push(`<button type="button" class="kart-s" data-key="${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
+    for (const b of v.perlBtns) ut.push(`<button type="button" class="kart-s" data-key="P${esc(b.k)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"></button>`);
+    for (const n of v.nodes) ut.push(`<button type="button" class="kart-n" data-key="N${esc(n.k)}"${o({ klikk: n.pick, inn: n.enter, ut: n.leave })} aria-pressed="${!!n.pressed}" aria-label="${esc(n.label)}" style="${esc(n.style)}"><span style="${esc(n.shape)}"><span style="${esc(n.inner)}"></span></span>${n.hasText ? esc(n.text) : ''}</button>`);
+    for (const x of v.plus) ut.push(`<button type="button" class="kart-pluss" data-key="X${esc(x.aria)}"${o({ klikk: x.pick })} aria-label="${esc(x.aria)}" style="${esc(x.style)}">${esc(x.text)}</button>`);
+    for (const a of v.actLabs) ut.push(`<span aria-hidden="true" class="kart-hl" style="${esc(a.style)}">${esc(a.text)}</span>`);
+    for (const l of v.nodeLabs) ut.push(`<span aria-hidden="true" class="kart-navn" style="${esc(l.style)}">${esc(l.text)}</span>`);
+    for (const x of v.extAt) ut.push(`<a class="kart-ext" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}" style="${esc(x.style)}">${IKON.globus}${IKON.ut}</a>`);
+    if (v.hasTip) {
+      ut.push(`<div aria-hidden="true" class="kart-tip" style="${esc(v.tipStyle)}"><span class="kart-tip-tittel">${esc(v.tipText)}</span>${v.tipHasActs ? `<span class="kart-tip-hl">${esc(v.tipActs)}</span>` : ''}${v.tipExt.map((x) => `<span class="kart-tip-ext">${IKON.globus}${esc(x.text)}</span>`).join('')}<span class="kart-tip-hint">${esc(v.tipHint)}</span></div>`);
+    }
+    if (v.empty) ut.push(`<div class="kart-tom" style="${esc(v.emptyStyle)}"><div><p class="kart-tom-tittel">Ingen tjenester tegnet ennå</p><p>Velg en pakke, et søketreff eller en klynge; temafeltene ligger klare som bakgrunn.</p></div></div>`);
+    if (v.lp) ut.push(this.pakkelisteHtml(v));
+    if (v.klOpen) ut.push(this.klyngeHtml(v));
+    if (v.drOpen && !K.smal) ut.push(this.skuffInn);
+    ut.push('</div>');
+    if (v.drOpen && K.smal) ut.push(this.skuffInn);   // smal skjerm: skuffen under kartflaten
+    // eksempler
+    ut.push(`<div class="kart-prov"><span class="kart-prov-tittel">Prøv</span>${v.ex.map((x, i) => `<button type="button" class="kart-knapp" data-key="E${i}"${o({ klikk: x.go })}>${esc(x.label)}</button>`).join('')}</div>`);
+    ut.push(this.forklaring());
+    return ut.join('');
+  }
+  pakkelisteHtml(v) {
+    const o = (x) => this.on(x), ut = [];
+    ut.push(`<section class="kart-panel kart-lp" aria-labelledby="kart-lp-t" data-key="lp"><div class="kart-panel-hode"><h2 id="kart-lp-t">Tilgangspakker etter fullmaktsområde</h2>
+<button type="button" class="kart-ikonknapp" aria-label="Lukk pakkelisten"${o({ klikk: v.lpClose })}>${IKON.lukk}</button></div><div class="kart-panel-innhold">`);
+    for (const g of v.startGroups) {
+      ut.push(`<h3 class="kart-lp-gruppe">${esc(g.label)}</h3><ul class="kart-lp-liste">`);
+      for (const a of g.areas) {
+        ut.push(`<li data-key="A${esc(a.text)}"><button type="button" class="kart-lp-omrade" aria-expanded="${a.exp}"${o({ klikk: a.toggle })}><span aria-hidden="true" class="kart-chevron${a.open ? ' apen' : ''}"></span><span class="kart-lp-navn">${esc(a.text)}</span><span class="kart-lp-tall">${a.n}</span></button>`);
+        if (a.open) ut.push(`<ul class="kart-lp-liste">${a.pk.map((p) => `<li data-key="${esc(p.k)}"><button type="button" class="kart-lp-pakke"${p.cur ? ' aria-current="true"' : ''}${o({ klikk: p.pick })}><span aria-hidden="true" class="kart-tegn-pakke"></span><span class="kart-lp-navn">${esc(p.text)}</span><span class="kart-lp-tall mono">${p.n}</span></button></li>`).join('')}</ul>`);
+        ut.push('</li>');
+      }
+      ut.push('</ul>');
+    }
+    if (!v.startGroups.length) ut.push('<p class="kart-lp-tom">Ingen tilgangspakker passer med innstillingene dine.</p>');
+    ut.push('</div></section>');
+    return ut.join('');
+  }
+  klyngeHtml(v) {
+    const o = (x) => this.on(x), ut = [];
+    ut.push(`<section class="kart-panel kart-kl" aria-labelledby="kart-kl-t" data-key="kl" style="${esc(v.klPanel)}"><div class="kart-panel-hode kart-kl-hode"><h2 id="kart-kl-t">${esc(v.klTitle)}</h2>
+<span id="kart-ui" class="kart-kl-etikett">Underinndeling</span><div role="group" aria-labelledby="kart-ui" class="kart-kl-valg">${v.uiBtns.map((u) => `<button type="button" class="kart-kl-knapp" aria-pressed="${u.on}"${o({ klikk: u.pick })}>${esc(u.text)}</button>`).join('')}</div>
+<span class="kart-fyll"></span><button type="button" class="kart-knapp liten"${o({ klikk: v.klClose })}>Vis på kartet (faste plasser)</button><p class="kart-kl-sum">${esc(v.klSum)}</p></div>
+<div class="kart-panel-innhold"><div style="${esc(v.klInner)}">`);
+    for (const f of v.klFrames) ut.push(`<div aria-hidden="true" style="${esc(f.style)}"></div>`);
+    for (const l of v.klLabs) ut.push(`<span aria-hidden="true" style="${esc(l.style)}">${esc(l.text)}</span>`);
+    for (const d of v.klDots) ut.push(`<button type="button" class="kart-s" data-key="K${d.si}"${o({ klikk: d.pick, inn: d.enter, ut: d.leave, fokus: d.enter, blur: d.leave })} aria-label="${esc(d.label)}" style="${esc(d.style)}"><span style="${esc(d.dot)}"></span></button>`);
+    for (const t of v.klTip) ut.push(`<div aria-hidden="true" class="kart-tip" style="${esc(t.style)}"><span class="kart-tip-tittel">${esc(t.text)}</span><span class="kart-tip-hint">${esc(t.hint)}</span></div>`);
+    ut.push('</div></div></section>');
+    return ut.join('');
+  }
+  /** Raden for det pekeren eller fokus står på (state.hv) markeres i skuffen uten å tegne skuffen på nytt. */
+  markerRad() {
+    const sk = this.rot.querySelector('.kart-skuff'); if (!sk) return;
+    const hv = this.K.state.hv, mal = hv ? sk.querySelector(`li[data-key="${CSS.escape('I' + hv)}"] > .kart-rad`) : null;
+    sk.querySelectorAll('.kart-rad.over').forEach((b) => { if (b !== mal) b.classList.remove('over'); });
+    if (mal) mal.classList.add('over');
+  }
+  skuffHtml(v) {
+    const o = (x) => this.on(x, true), ut = [];
+    ut.push(`<aside class="kart-panel kart-skuff" aria-labelledby="kart-skuff-tittel" data-key="skuff"><div class="kart-panel-hode kart-skuff-hode"><div class="kart-skuff-topp">
+<div class="kart-skuff-type">${esc(v.kind)}</div><h2 id="kart-skuff-tittel" tabindex="-1">${esc(v.title)}</h2>`);
+    if (v.hasSelExt) ut.push(`<div class="kart-skuff-ext">${v.selExt.map((x) => `<a class="kart-ext-knapp" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}">${IKON.globus}${esc(x.text)}${IKON.ut}<span class="kart-ext-vert">${esc(x.host)}</span></a>`).join('')}</div>`);
+    ut.push(`<a class="kart-til-liste" href="${esc(this.listeHref())}">${IKON.liste}Åpne i liste</a></div>
+<button type="button" class="kart-ikonknapp kart-ikonknapp-ramme" aria-label="Lukk detaljpanelet"${o({ klikk: v.drClose })}>${IKON.lukk}</button></div><div class="kart-panel-innhold">`);
+    ut.push(`<dl class="kart-fakta">${v.facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl><p class="kart-skuff-note">${esc(v.note)}</p>`);
+    v.groups.forEach((g, gi) => {
+      ut.push(`<section class="kart-gruppe" data-key="G${gi}${esc(g.title)}"><h3>${esc(g.label)}</h3><ul>`);
+      for (const it of g.items) {
+        ut.push(`<li data-key="I${esc(it.k)}"><button type="button" class="kart-rad${it.cur ? ' valgt' : ''}"${o({ klikk: it.pick, inn: it.enter, ut: it.leave, fokus: it.enter, blur: it.leave })} aria-label="${esc(it.aria)}"><span class="kart-rad-tekst"><span class="kart-rad-navn">${esc(it.text)}</span>${it.hasSub ? `<span class="kart-rad-under">${esc(it.sub)}</span>` : ''}</span><span class="kart-rad-tall mono">${esc(it.n)}</span><span aria-hidden="true" class="kart-ik kart-ik-pil"></span></button>`);
+        for (const pl of it.plus) ut.push(`<button type="button" class="kart-rad-pluss" aria-label="${esc(pl.aria)}" title="${esc(pl.aria)}"${o({ klikk: pl.pick })}>${esc(pl.text)}</button>`);
+        for (const x of it.ext) ut.push(`<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}"><span aria-hidden="true" class="kart-ik kart-ik-globus"></span><span aria-hidden="true" class="kart-ik kart-ik-ut"></span>${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`);
+        ut.push('</li>');
+      }
+      ut.push('</ul></section>');
+    });
+    ut.push('</div></aside>');
+    return ut.join('');
+  }
+  forklaring() {
+    if (this.forklaringHtml) return this.forklaringHtml;
+    const t = this.K.D.tema || {}, f = (n) => String(n ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+    const rad = (tegn, tekst) => `<li><span aria-hidden="true" class="kart-ft-tegn">${tegn}</span><span>${tekst}</span></li>`;
+    this.forklaringHtml = `<section class="kart-forklaring" aria-labelledby="kart-ft-t" data-key="ft"><h2 id="kart-ft-t">Tegnforklaring</h2><ul>
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M5 8h0M15 8h0M25 8h0" style="stroke: var(--i2)" stroke-width="6.5" stroke-linecap="round"></path></svg>', 'Tjeneste, fast plass i sitt tema')}
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 8 H33" style="stroke: var(--accent)" stroke-width="1.4"></path><path d="M17 8h0" style="stroke: var(--surface)" stroke-width="8.5" stroke-linecap="round"></path><path d="M17 8h0" style="stroke: var(--accent)" stroke-width="5" stroke-linecap="round"></path></svg>', 'Tilgang = én handling på én tjeneste: perle midt på lenken pakke/rolle → tjeneste. Klikk perlen for å velge handlingen og se alle pakker og roller som gir den')}
+${rad('<span class="kart-ft-boble">26</span>', 'Boble: over 80 tjenester fra én kilde samles per tema. Klikk folder ut, «Fold sammen» tar dem bort')}
+${rad('<span class="kart-ft-pluss">+</span>', '«+ hent … til» henter naboene til en node ett steg (også fra skuffen); «− Fold sammen» fjerner dem')}
+${rad('<span class="kart-ft-ramme"></span>', 'Velg klynge: myke rammer per pakke (Altinns inndeling), leverandør eller ressurstype. Delte tjenester står i overlappet')}
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><rect x="1" y="1" width="32" height="14" class="kart-tone-0"></rect><rect x="17" y="1" width="16" height="14" class="kart-tone-2"></rect><path d="M17 1V15" style="stroke: var(--surface)" stroke-width="2"></path></svg>', 'Temafelt (fullmaktsområde), skilt med en renne')}
+${rad('<span class="kart-tegn-pakke stor"></span>', 'Tilgangspakke, plassert i tyngdepunktet av tjenestene sine')}
+${rad('<span class="kart-ft-lev"></span>', 'Leverandør (tjenesteeier); størrelse = antall tjenester')}
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 12 C10 2 22 2 33 6" fill="none" style="stroke: var(--accent)" stroke-width="1"></path><path d="M1 15 C10 7 22 7 33 12" fill="none" style="stroke: var(--accent)" stroke-width="3"></path></svg>', 'Pakke til tjeneste: lenken bærer tilgangene, tykkelse = antall handlinger')}
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 8 C12 0 22 16 33 8" fill="none" style="stroke: var(--ok)" stroke-width="1.4"></path></svg>', 'Tjeneste til leverandør')}
+${rad('<span class="kart-ft-rolle"><span></span></span>', 'Rolle (sekskant), plassert i tyngdepunktet av tjenestene den gir direkte')}
+${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 12 C10 2 22 2 33 8" fill="none" style="stroke: var(--text2)" stroke-width="1.6" stroke-dasharray="5 3"></path></svg>', 'Rolle til tjeneste (regel uten pakke), stiplet')}
+${rad('<span class="kart-ft-merke">Rolle</span>', 'Merkelapp når pekeren eller fokus står på en lenke; klikk eller Enter går dit')}
+${rad('<span class="kart-ft-ext">' + IKON.globus + IKON.ut + '</span>', 'Ekstern adresse (nettside eller skjema i Altinn), åpnes i ny fane. Lenkene i kartet navigerer internt')}
+${rad('<span class="kart-ft-hl mono">Les</span>', 'Handlinger som merker ved perlene (Vis: Handlinger)')}
+</ul>
+<p class="kart-ft-tema"><strong>Tema</strong> er vår egen inndeling: fullmaktsområdet tjenesten hører til via pakkene sine, altså området med flest av tjenestens pakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. ${f(t.pakke)} tjenester får tema fra pakkene, ${f(t.tekst)} uten pakke får det fra enkel ordmatch av tittel, beskrivelse og nøkkelord, og ${f(t.uten)} står i «Uten tema». ${f(t.antall)} temafelt; like temaer ligger inntil hverandre. Mer om dette under <a href="#/om/datakart">Om tjenesten og dataene</a>.</p></section>`;
+    return this.forklaringHtml;
+  }
+}

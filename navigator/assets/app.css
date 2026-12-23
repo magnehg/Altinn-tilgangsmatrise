@@ -33,7 +33,7 @@ svg { flex: none; }
 .topp { background: var(--surface); border-bottom: 1px solid var(--l3); }
 .topp-indre {
   max-width: 1440px; margin: 0 auto; padding: 22px 40px 20px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 20px 24px;
 }
 .merke { display: flex; align-items: center; gap: 14px; flex: none; color: var(--ink); text-decoration: none; }
 .merke:hover { color: var(--ink); }
@@ -44,7 +44,7 @@ svg { flex: none; }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 
-.sok { flex: 1 1 260px; min-width: 0; max-width: 520px; }
+.sok { flex: 1 1 220px; min-width: 0; max-width: 520px; }
 .sok-boks { position: relative; }
 .sok-ikon { position: absolute; left: 16px; top: 15px; stroke: var(--muted); pointer-events: none; }
 .felt {
@@ -80,7 +80,7 @@ svg { flex: none; }
 .sok-tom { padding: 14px 12px; color: var(--muted); font-size: 14px; }
 
 .nokkeltall { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; gap: 4px 0; }
-.nokkeltall > div { padding: 0 18px; border-left: 1px solid var(--l3); display: flex; flex-direction: column-reverse; }
+.nokkeltall > div { padding: 0 14px; border-left: 1px solid var(--l3); display: flex; flex-direction: column-reverse; }
 .nokkeltall dt { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
 .nokkeltall dd { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
@@ -584,3 +584,39 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .om-lenke { display: none; }
 }
 [data-felt="resourceReferences"] .tabell td:first-child { white-space: nowrap; }
+
+/* ---------- Liste | Datakart ---------- */
+.visning { display: inline-flex; flex: none; padding: 3px; background: var(--surface); border: 1px solid var(--l5); border-radius: 8px; }
+.visning-valg {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 6px;
+  font-size: 15px; color: var(--text2); text-decoration: none;
+}
+.visning-valg svg { stroke: currentColor; }
+.visning-valg:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
+.visning-valg[aria-current] { background: var(--ink); color: var(--surface); font-weight: 600; }
+.visning-valg[aria-current]:hover { color: var(--surface); }
+.til-kart { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; }
+.kart-lenke {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 10px;
+  border: 1px solid var(--ab2); border-radius: 18px; background: var(--surface);
+  font-size: 14px; font-weight: 600; color: var(--accentInk); text-decoration: none;
+}
+.kart-lenke svg { stroke: currentColor; }
+.kart-lenke:hover { background: var(--accentSoft); color: var(--accentInk); }
+.panel .til-kart { margin: 10px 0 4px; }
+
+/* Datakart: hele bredden; venstre og høyre kolonne og filterraden skjules (kartet har egne paneler). */
+#kart-sok { display: none; }
+.kart-modus #kart-sok { display: block; }
+.kart-modus #sok-liste, .kart-modus #sok-fot { display: none; }
+.kart-modus .omrader, .kart-modus .hoyre { display: none; }
+.kart-modus .midt { flex-basis: 100%; }
+.kart-modus .kolonner { margin-top: 18px; }
+@media (max-width: 900px) {
+  .visning { order: 2; }
+}
+@media (max-width: 520px) {
+  .visning { order: 3; }
+}
+/* søketreffene i kartet har to kolonner (navn og under-tekst): panelet får bredde nok selv når søkefeltet er smalt */
+.kart-modus #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }

@@ -31,6 +31,8 @@ Skriptet bruker bare Pythons standardbibliotek og skriver `altinn-data.js` på n
 
 En egen nettapplikasjon i `navigator/` der du kan bla i hele kjeden fra fullmaktsområde til tilgangspakke, tilgang, tjeneste og tjenesteeier, i begge retninger. Den har søk, rolle- og eiervisning, filtre for sektor og «Gjelder for», og 11 fargetemaer. Siden «Om tjenesten og dataene» (`#/om`) forklarer kildene og behandlingen. Altinn er bare datakilden. Navigatoren er ikke laget av Altinn og ligner ikke Altinns grensesnitt.
 
+**Datakart (`#/datakart`).** Bryteren «Liste | Datakart» øverst bytter mellom listevisningen og et nettverkskart over de samme dataene, og beholder det valgte (pakke, tjeneste, eier, rolle eller område) begge veier. Listesidene har «Vis i datakart», og skuffen i kartet har «Åpne i liste». Kartet starter tomt med tre innganger: søk, pakkelisten etter område og «Velg klynge». Tjenestene har faste plasser i temafelt (vår egen inndeling, ikke Altinns), med lenker til pakker, tjenesteeiere og roller, og tilgangene som perler på lenkene. Over 80 tjenester fra én kilde samles i bobler per tema. Hele visningen står i adressen (`#/datakart?valgt=pakke:<id>&vis=…&z=…&x=…`), så lenken kan deles. Kartet følger fargetemaet, sektor, «Gjelder for» og Altinn 2-valget i Innstillinger, og alt kan nås med tastaturet via skuffen og Tab. Koden ligger i `assets/kart.js` og `assets/kart.css` og lastes først når kartet åpnes. Plasseringene regnes ut på forhånd av `verktoy/kartlayout.py` (kalles av `bygg-data.py`) til `data/kart.json` og `data/kart-altinn2.json`, som leveres av `GET /api/kart` (`versjon=begge` gir Altinn 2-fila; `versjon=2` gir den samme fila, så «Bare Altinn 2» viser hele kartet med Altinn 2 i kantsonen, fordi kartet er bygd rundt tilgangspakkene). Sektor og «Gjelder for» filtreres i nettleseren, men ugyldige verdier gir 400 som på de andre rutene. På smal skjerm følger kartet bredden, og detaljskuffen står under kartet.
+
 **Altinn 2 vises bare når det bes om.** I standardtilstanden finnes det ingen spor av Altinn 2, verken i API-svar eller i grensesnittet: ingen Altinn 2-tjenester, -roller eller -tilganger, ingen tellere av skjulte elementer, ingen felt som heter `altinn2`, og ingen Altinn 2-referanser i tjenestedetaljene. Med `?alle=1` er `raa` da posten uten Altinn 2-referanser. Det eneste stedet Altinn 2 nevnes, er valget «Vis Altinn 2 (utfases)» i Innstillinger. Når det er slått på (eller lenken har `versjon=2`/`versjon=begge`), vises alt som før, med chipen «Altinn 2 vises» for å slå det av igjen. I API-et er `versjon=3` standard; `versjon=2|begge` eller `a2=1` tar Altinn 2 med. Definisjonen er den samme overalt: en rolle er Altinn 2 når kilden (provider) er «Altinn 2»; en tjeneste er Altinn 2 når typen er MigratedApp, id-en inneholder «migratedcorrespondence» eller tittelen inneholder «migrert fra Altinn 2»; en referanse er Altinn 2 når kilden er Altinn2 eller typen er ServiceCode, ServiceEditionCode eller ServiceEditionVersion. I standardtilstanden skjules også ukjente rollekoder (kilde «Ukjent») som bare finnes fordi Altinn 2-tjenester har regler for dem (i dag «sens»). Lenker som er lagt inn av tjenesteeieren (f.eks. en skjemalenke med `serviceCode=` i adressen) er kildedata og vises uendret. En `versjon`- eller `a2`-parameter i lenken lagres som valg og fjernes deretter fra adressen, så valget kan slås av igjen.
 
 **Krav:** Apache 2.4 med `mod_rewrite` (`mod_headers` og `mod_deflate` er valgfrie) og PHP 8.1 eller nyere (mod_php eller PHP-FPM). Det trengs ingen database: API-et (`api/index.php`) leser flate JSON-filer i `navigator/data/`. APCu brukes hvis det er installert.
@@ -52,7 +54,7 @@ python3 navigator/verktoy/bygg-data.py                                  # hent a
 python3 navigator/verktoy/bygg-data.py --fra-mappe <mappe> --altinn-data altinn-data.js   # bygg fra lagrede filer
 ```
 
-Skriptet bruker bare Pythons standardbibliotek (3.10 eller nyere). Det skriver `navigator/data/*.json` og sjekker at alle id-er som det vises til, finnes. Policy-reglene hentes per tjeneste, så en full henting tar noen minutter. Ingenting skrives tilbake til Altinn, og API-et leser bare filer.
+Skriptet bruker bare Pythons standardbibliotek (3.10 eller nyere). Det skriver `navigator/data/*.json` og sjekker at alle id-er som det vises til, finnes. Policy-reglene hentes per tjeneste, så en full henting tar noen minutter. Kartlayouten (`kart.json` og `kart-altinn2.json`) bygges til slutt og tar 10–20 sekunder ekstra. Ingenting skrives tilbake til Altinn, og API-et leser bare filer.
 
 **Tester:** Start utviklingsserveren og kjør:
 
@@ -61,6 +63,14 @@ php navigator/verktoy/test-api.php [basis-URL]
 ```
 
 Skriptet sjekker status, svarformat, kjente fakta, validering, 405 og 304 i API-et, og at standardsvarene fra alle ruter (alle pakker, roller, eiere og Altinn 3-tjenester med `alle=1`, meta, områder og søk) ikke inneholder «Altinn 2» eller Altinn 2-id-er, mens de samme rutene med `versjon=begge` gir Altinn 2-innhold. Eneste kjente unntak er én Altinn 3-tjeneste (`altinn-broker-test-resource-2`) der tjenesteeierens egen beskrivelse nevner Altinn 2. Ukjente rollekoder som bare finnes på grunn av Altinn 2 (som «sens») skal gi 404 i standardmodus. Det avslutter med kode 0 når alt er grønt.
+
+Datakartet har en røyktest i nettleser (Node og Playwright med Chromium):
+
+```bash
+node navigator/verktoy/test-datakart.js [basis-URL] [mappe-for-skjermbilder]
+```
+
+Den sjekker tom start, søk, valg av pakke, merkelapp og klikk på en lenke, bytte til liste og tilbake, fargetema, Altinn 2 av og på i Innstillinger (ingen spor når det er av), sektor og «Gjelder for», at delt lenke gir samme visning, at tekst i kartet ikke overlapper, at konsollen er uten feil, og ytelsen (første tegning under 500 ms etter at dataene er lastet, interaksjoner under 100 ms).
 
 ## Kilder
 

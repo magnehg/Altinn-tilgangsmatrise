@@ -5,6 +5,7 @@
  *   php -S 127.0.0.1:8765 -t navigator navigator/router.php
  * og kjør så:
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
+ * Dekker også /api/kart (Datakart): form, standard uten Altinn 2-spor, versjon=begge med, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -485,6 +486,78 @@ $rb = hent('GET', '/api/tjeneste/skd-maskinportenschemaid-18?versjon=begge&alle=
 $r3 = hent('GET', '/api/tjeneste/skd-maskinportenschemaid-18?alle=1')['json']['raa']['post'] ?? [];
 sjekk('raa: uendret med versjon=begge, uten Altinn 2-referanser i standardmodus', count($rb['resourceReferences'] ?? []) === 4 && !isset($r3['resourceReferences'])
     && array_diff_key($rb, ['resourceReferences' => 1]) === $r3);
+
+echo "kart (Datakart)\n";
+/** Dekoder varint-strengene i kartdataene (5 bit per tegn i base64-alfabetet, fortsettelsesbit 32). */
+function kart_dec(string $s): array
+{
+    $b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    $ut = [];
+    $v = 0;
+    $sh = 0;
+    for ($i = 0, $n = strlen($s); $i < $n; $i++) {
+        $g = strpos($b64, $s[$i]);
+        $v |= ($g & 31) << $sh;
+        $sh += 5;
+        if ($g < 32) {
+            $ut[] = $v;
+            $v = 0;
+            $sh = 0;
+        }
+    }
+    return $ut;
+}
+$k = hent('GET', '/api/kart');
+$kj = $k['json'];
+sjekk('status 200', $k['status'] === 200, (string) $k['status']);
+sjekk('Content-Type JSON utf-8', ($k['hoder']['content-type'] ?? '') === 'application/json; charset=utf-8');
+sjekk('Cache-Control og ETag', ($k['hoder']['cache-control'] ?? '') === 'public, max-age=300' && isset($k['hoder']['etag']));
+sjekk('Content-Length stemmer', (int) ($k['hoder']['content-length'] ?? -1) === strlen((string) $k['kropp']));
+sjekk('form', har_nokler($kj, ['nA3', 'W', 'H', 'th', 'gr', 'reg', 's', 'ty', 'e', 'p', 'acts', 'x', 'rca', 'rd', 'rk', 'r', 'id', 'regd', 'regt', 'thg', 'ps', 'tema'])
+    && har_nokler($kj['s'] ?? null, ['n', 'xy', 't', 'e', 'ty']) && har_nokler($kj['id'] ?? null, ['s', 'p', 'e', 'r', 'th']));
+$ns = count($kj['s']['n'] ?? []);
+sjekk('standard: 1 986 tjenester, alle med plass i hovedkartet', $ns === 3364 - 1378 && ($kj['nA3'] ?? 0) === $ns && count($kj['id']['s']) === $ns
+    && count(kart_dec($kj['s']['xy'])) === 2 * $ns
+    && array_filter(array_chunk(kart_dec($kj['s']['xy']), 2), fn($q) => $q[0] > $kj['W'] * 10 || $q[1] > $kj['H'] * 10) === []);
+sjekk('id-listene har samme lengde som dataene', count($kj['id']['p']) === count($kj['p']) && count($kj['id']['e']) === count($kj['e'])
+    && count($kj['id']['r']) === count($kj['r']) && count($kj['id']['th']) === count($kj['th']) && count($kj['regd']) === count($kj['reg'])
+    && count($kj['regt']) === count($kj['reg']) && count($kj['ps']) === count($kj['p']) && count($kj['thg']) === count($kj['th']));
+sjekk('kjente fakta: pakken regnskapsforer-lonn og eieren skatteetaten finnes, 34 temafelt', in_array('regnskapsforer-lonn', $kj['id']['p'], true)
+    && in_array('skatteetaten', $kj['id']['e'], true) && count($kj['reg']) === 34 && ($kj['tema']['antall'] ?? 0) === 34);
+sjekk('standard: ingen Altinn 2-spor (tekst, id-er, Altinn 2-sone, rolleflagg)', a2_spor($k, $a2ider, $UNNTAK['altinn-broker-test-resource-2']) === ''
+    && !isset($kj['HB']) && !str_contains((string) $k['kropp'], '"altinn2"') && !in_array('Migrert app', $kj['ty'], true)
+    && array_filter($kj['r'], fn($r) => ($r[3] & 1) === 1) === [] && !in_array('Altinn 2', $kj['rk'], true),
+    a2_spor($k, $a2ider, $UNNTAK['altinn-broker-test-resource-2']));
+foreach (['sektor=offentlig', 'for=person', 'versjon=3'] as $q) {
+    $x = hent('GET', "/api/kart?$q");
+    sjekk("standard også med $q (samme innhold)", $x['status'] === 200 && $x['kropp'] === $k['kropp']);
+}
+$kb = hent('GET', '/api/kart?versjon=begge');
+$kbj = $kb['json'];
+sjekk('versjon=begge: 3 364 tjenester med Altinn 2-sonen', $kb['status'] === 200 && count($kbj['s']['n'] ?? []) === 3364 && ($kbj['nA3'] ?? 0) === 3364 - 1378
+    && isset($kbj['HB']) && count($kbj['id']['s']) === 3364);
+sjekk('versjon=begge: Altinn 2-innhold', a2_spor($kb, $a2ider) !== '' && array_filter($kbj['r'], fn($r) => ($r[3] & 1) === 1) !== []);
+sjekk('Altinn 3-plassene er de samme i begge svarene', array_slice(kart_dec($kbj['s']['xy']), 0, 2 * $ns) === kart_dec($kj['s']['xy'])
+    && array_slice($kbj['id']['s'], 0, $ns) === $kj['id']['s'] && $kbj['regd'] === $kj['regd']);
+sjekk('versjon=2 og a2=1 gir det samme som versjon=begge', hent('GET', '/api/kart?versjon=2')['kropp'] === $kb['kropp']
+    && hent('GET', '/api/kart?a2=1')['kropp'] === $kb['kropp']);
+sjekk('ulik ETag for standard og begge', ($k['hoder']['etag'] ?? '') !== ($kb['hoder']['etag'] ?? ''));
+$e = $k['hoder']['etag'] ?? '"x"';
+$x = hent('GET', '/api/kart', ['If-None-Match: ' . $e]);
+sjekk('304 ved If-None-Match', $x['status'] === 304 && ($x['kropp'] === '' || $x['kropp'] === false), (string) $x['status']);
+sjekk('304 ved svak ETag og -gzip-hale', hent('GET', '/api/kart', ['If-None-Match: W/' . $e])['status'] === 304
+    && hent('GET', '/api/kart', ['If-None-Match: ' . substr($e, 0, -1) . '-gzip"'])['status'] === 304);
+sjekk('304 ved If-None-Match: *', hent('GET', '/api/kart', ['If-None-Match: *'])['status'] === 304);
+sjekk('standard-ETag gir 200 for versjon=begge', hent('GET', '/api/kart?versjon=begge', ['If-None-Match: ' . $e])['status'] === 200);
+$x = hent('HEAD', '/api/kart');
+sjekk('HEAD gir 200 uten kropp', $x['status'] === 200 && ($x['kropp'] === '' || $x['kropp'] === false));
+foreach (['versjon=4', 'versjon=x', 'versjon[]=2', 'a2=2', 'sektor=xx', 'for=xx', 'sektor=%3Cscript%3E'] as $q) {
+    $x = hent('GET', "/api/kart?$q");
+    sjekk("ugyldig $q gir 400", $x['status'] === 400 && ($x['json']['status'] ?? 0) === 400 && ($x['hoder']['cache-control'] ?? '') === 'no-store');
+}
+sjekk('/api/kart/x gir 404', hent('GET', '/api/kart/x')['status'] === 404);
+sjekk('POST /api/kart gir 405', hent('POST', '/api/kart')['status'] === 405);
+sjekk('data/kart.json er stengt', hent('GET', '/data/kart.json')['status'] === 403);
 
 echo "ruting og metoder\n";
 $r = hent('POST', '/api/meta');

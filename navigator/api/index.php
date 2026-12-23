@@ -11,6 +11,10 @@
  *   GET /api/rolle/{id}
  *   GET /api/eier/{id}
  *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
+ *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.py).
+ *     Standard: uten Altinn 2. versjon=2|begge eller a2=1 gir data/kart-altinn2.json (alt, med Altinn 2-sonen).
+ *     sektor= og for= filtreres i klienten (feltene ps og thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
+ *     versjon=2 gir også hele kartet (med Altinn 3): pakkene, som kartet er bygd rundt, finnes bare i Altinn 3.
  * Felles parametre:
  *   versjon=3|2|begge  Altinn 3 (standard), bare Altinn 2, eller begge. a2=1 er alias for versjon=begge.
  *     Altinn 2 vises bare når det eksplisitt bes om (versjon=2|begge eller a2=1). I standardmodus (versjon=3)
@@ -42,6 +46,9 @@ const DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 
 // \z (ikke $) så et avsluttende linjeskift ikke slipper gjennom.
 const ID_RE = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\z/';
 const DETALJFIL = 'tjenester-detaljer';
+// Datakart: ferdig serialisert JSON som sendes som den er. Standardfila er uten Altinn 2.
+const KARTFIL = 'kart';
+const KARTFIL_A2 = 'kart-altinn2';
 // Økes når strukturen i de bufrede indeksene endres (f.eks. meta3), så gamle cachefiler ikke brukes.
 const INDEKSVERSJON = 4;
 // Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
@@ -910,9 +917,56 @@ function rute_sok(array $D): array
     return $ut;
 }
 
+/* ---------- Datakart ---------- */
+
+/** Stien til kartfila for valgt versjon: kart.json (standard, uten Altinn 2) eller kart-altinn2.json (versjon=2|begge, a2=1). */
+function kartfil(string $versjon): string
+{
+    return DATAMAPPE . '/' . ($versjon === '3' ? KARTFIL : KARTFIL_A2) . '.json';
+}
+
+/** Endres når kartfilene skrives på nytt (inngår i ETag-en for /api/kart). */
+function kartversjon(): string
+{
+    clearstatcache();
+    $v = '';
+    foreach ([KARTFIL, KARTFIL_A2] as $f) {
+        $sti = DATAMAPPE . "/$f.json";
+        $v .= $f . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0) . ';';
+    }
+    return $v;
+}
+
+/**
+ * GET /api/kart: sender kartfila uendret (den er allerede JSON, så den verken dekodes eller kodes på nytt).
+ * Samme versjonsregler, ETag/304 og Cache-Control som de andre rutene.
+ */
+function rute_kart(string $etag, bool $hode): void
+{
+    // sektor= og for= filtreres i klienten, men valideres som på de andre rutene (ugyldige verdier gir 400)
+    $tekst = @file_get_contents(kartfil(filtre()['versjon']));
+    if ($tekst === false || $tekst === '') {
+        throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.py.', 503);
+    }
+    if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === '*') {
+        http_response_code(304);
+        header('ETag: ' . $etag);
+        header('Cache-Control: public, max-age=300');
+        return;
+    }
+    send_tekst(200, $tekst, $hode, $etag);
+}
+
 /* ---------- utsending ---------- */
 
 function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null): void
+{
+    $tekst = (string) json_encode($innhold, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    send_tekst($status, $tekst, $hode, $etag);
+}
+
+/** Sender ferdig JSON-tekst med felles hoder (Cache-Control og ETag bare for 200). */
+function send_tekst(int $status, string $tekst, bool $hode, ?string $etag = null): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -925,7 +979,6 @@ function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null
     } else {
         header('Cache-Control: no-store');
     }
-    $tekst = json_encode($innhold, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     header('Content-Length: ' . strlen($tekst));
     if (!$hode) {
         echo $tekst;
@@ -985,14 +1038,19 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
-        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)) . '"';
+        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
+            . ($navn === 'kart' ? '|' . kartversjon() : '')) . '"';
         if (etag_treffer($etag, (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) {
             http_response_code(304);
             header('ETag: ' . $etag);
             header('Cache-Control: public, max-age=300');
+            return;
+        }
+        if ($navn === 'kart') {
+            rute_kart($etag, $hode); // leser bare kartfila, ikke de andre datafilene
             return;
         }
         $D = data();

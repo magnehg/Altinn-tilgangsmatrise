@@ -1,7 +1,8 @@
 /* Datanavigator – grensesnitt. Vanilla ES-modul uten byggesteg.
  * Henter alt fra API-et i api/ (relativt, så siden virker i en undermappe) og tegner tre kolonner:
  * fullmaktsområder/pakker, valgt pakke (eller rolle/eier/tjeneste/søk) og valgt tjeneste.
- * #/om er en egen dokumentasjonsside som bygges fra /api/meta. */
+ * #/om er en egen dokumentasjonsside som bygges fra /api/meta.
+ * #/datakart er nettverkskartet; koden ligger i kart.js og kart.css og lastes først når kartet åpnes. */
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
@@ -83,6 +84,7 @@ const ikon = {
   kopier: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8 V5.5 A1.5 1.5 0 0 0 14.5 4 H5.5 A1.5 1.5 0 0 0 4 5.5 V14.5 A1.5 1.5 0 0 0 5.5 16 H8"></path></svg>',
   last: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V15 M7 10 L12 15 L17 10 M5 20 H19"></path></svg>',
   info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5 V13 M12 16.5 V16.6"></path></svg>',
+  kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
 };
 
@@ -197,13 +199,47 @@ const versjonParentes = () => (visA2() ? ` (${VERSJONER[tilstand.versjon]})` : '
 /* ---------- ruting ---------- */
 function lesRute() {
   const hs = location.hash.replace(/^#\/?/, '');
+  const km = /^datakart(?:\?(.*))?$/s.exec(hs);
+  if (km) return { type: 'datakart', q: km[1] || '' };
   const deler = hs.split('/').map((d) => { try { return decodeURIComponent(d); } catch { return d; } });
   const [type, a, b] = deler;
   if (type === 'pakke' && a) return { type, id: a, tj: b || null };
-  if (['tjeneste', 'rolle', 'eier'].includes(type) && a) return { type, id: a };
+  if (['tjeneste', 'rolle', 'eier', 'omrade'].includes(type) && a) return { type, id: a };
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'om') return { type, del: a || null };
   return { type: 'start' };
+}
+
+/* ---------- Liste | Datakart ---------- */
+const kart = { mod: null, inst: null, nokkel: null, filtre: null, seksjon: null };
+const kartAktiv = () => !!kart.inst && lesRute().type === 'datakart';
+/** Adressen til datakartet med et valgt objekt (type: pakke, tjeneste, eier, rolle, omrade, sok). Synlige typer følger med. */
+function kartHref(type, id) {
+  const v = encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
+  const vis = kart.inst ? (/(?:^|&)(vis=[^&]*)/.exec(kart.inst.hash()) || [])[1] : null;
+  return '#/datakart?valgt=' + v + (vis ? '&' + vis : '');
+}
+const kartLenke = (type, id, tekst = 'Vis i datakart') => `<a class="kart-lenke" href="${esc(kartHref(type, id))}">${ikon.kart}<span>${esc(tekst)}</span></a>`;
+const kartLenkeEl = (type, id, tekst = 'Vis i datakart') => h('a', { class: 'kart-lenke', href: kartHref(type, id) }, ikonEl('kart'), h('span', {}, tekst));
+/** Oppdaterer bryteren «Liste | Datakart» slik at begge visninger beholder det valgte. */
+function oppdaterBryter() {
+  const rute = lesRute();
+  const iKart = rute.type === 'datakart';
+  const liste = $('#vb-liste');
+  const kartV = $('#vb-kart');
+  if (iKart) {
+    liste.href = kart.inst ? kart.inst.listeHref() : '#/';
+    kartV.href = location.hash || '#/datakart';
+  } else {
+    liste.href = location.hash || '#/';
+    const valg = rute.type === 'pakke' ? (rute.tj ? ['tjeneste', rute.tj] : ['pakke', rute.id])
+      : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id]
+        : rute.type === 'sok' && rute.q.trim().length >= 2 ? ['sok', rute.q.trim()] : null;
+    kartV.href = valg ? kartHref(valg[0], valg[1]) : '#/datakart' + (kart.inst && kart.inst.hash() ? '?' + kart.inst.hash() : '');
+  }
+  liste.removeAttribute('aria-current');
+  kartV.removeAttribute('aria-current');
+  (iKart ? kartV : liste).setAttribute('aria-current', 'page');
 }
 
 /* ---------- tema ---------- */
@@ -587,6 +623,7 @@ async function visPakke(rute, nr) {
 <h1 class="h1" tabindex="-1">${esc(pk.navn)}</h1>
 ${skjult}
 <p class="ingress">${esc(pk.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
+<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}</p>
 ${fakta([[d.antall.tjenester, d.antall.tjenester === 1 ? 'Tjeneste' : 'Tjenester'], [d.antall.tilganger, d.antall.tilganger === 1 ? 'Tilgang' : 'Tilganger'], [d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller']])}
 <div class="blokk"><h2 class="blokk-tittel">Gis av roller <span class="tall">· ${fmt(d.roller.length)}</span></h2>
 ${roller ? `<ul class="brikker">${roller}</ul>` : '<p class="tomt">Ingen roller gir denne pakken automatisk. Den må deles ut av en administrator.</p>'}
@@ -742,6 +779,7 @@ function tjenestePanel(d, ktx) {
       ? h('p', { class: 'panel-tittel panel-tittel-liten', lang: 'nb' }, 'Detaljer')
       : h('h2', { class: 'panel-tittel', tabindex: '-1' }, tittel, t.altinn2 ? ' ' : null, a2MerkeEl(t.altinn2)),
     beskr ? h('p', { class: 'panel-beskrivelse tekstverdi' }, beskr) : null,
+    ktx.utenTittel ? null : h('p', { class: 'til-kart' }, kartLenkeEl('tjeneste', t.id)),
     kilde,
     h('dl', { class: 'egenskaper' }, rader.map(feltRad)),
     ktx.pakke && ktx.utenfor ? h('p', { class: 'varsel' }, ikonEl('info'), h('span', {}, ktx.utenfor)) : null,
@@ -857,6 +895,29 @@ function alleDataEl(d) {
     h('div', { class: 'ad-tre' }, tre));
 }
 
+/** #/omrade/{id}: fullmaktsområdet med pakkene (med innstillingene), og lenke til datakartet. */
+async function visOmrade(rute) {
+  const o = tilstand.omrader.find((x) => x.id === rute.id);
+  if (!o) {
+    const f = new Error('Fullmaktsområdet finnes ikke, eller er skjult med innstillingene dine.');
+    f.status = 404;
+    throw f;
+  }
+  tilstand.apne.add(o.id);
+  tegnOmrader(null);
+  const nTj = o.pakker.reduce((n, p) => n + p.antallTjenester, 0);
+  $('#innhold').innerHTML = `<div class="inn">
+<p class="etikett"><span>Fullmaktsområde · ${esc(o.gruppetype === 'Person' ? 'Person' : 'Virksomhet')} · ${esc(o.gruppe)}</span></p>
+<h1 class="h1" tabindex="-1">${esc(o.navn)}</h1>
+<p class="til-kart">${kartLenke('omrade', o.id)}</p>
+${fakta([[o.pakker.length, o.pakker.length === 1 ? 'Tilgangspakke' : 'Tilgangspakker'], [nTj, 'Tjenester i pakkene (med gjentak)']])}
+<section class="kort" aria-labelledby="op-t"><div class="kort-hode"><h2 id="op-t">Tilgangspakker</h2><span class="sum">${pl(o.pakker.length, 'pakke', 'pakker')}</span></div>
+${o.pakker.length ? `<ul class="radliste">${o.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen pakker med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
+</section></div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Fullmaktsområder' }, { tekst: o.navn }]);
+}
+
 async function visTjeneste(rute, nr) {
   const d = await hentTjeneste(rute.id);
   if (nr !== tilstand.teller) return;
@@ -866,6 +927,7 @@ async function visTjeneste(rute, nr) {
 <p class="etikett"><span>Tjeneste${d.eier ? ' · ' + esc(d.eier.navn) : ''}</span></p>
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${a2Merke(t.altinn2)}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
+<p class="til-kart">${kartLenke('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [d.gisAv.roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger']])}
 <section class="kort" aria-labelledby="gp-t"><div class="kort-hode"><h2 id="gp-t">Gis av tilgangspakker</h2><span class="sum">${pl(d.gisAv.pakker.length, 'pakke', 'pakker')}</span>${forklaring}</div>
 ${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id, t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span><span class="handlinger">${hlBrikker(p.handlinger)}</span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen tilgangspakker gir denne tjenesten med innstillingene du har valgt.</p>`}
@@ -886,6 +948,7 @@ async function visRolle(rute, nr) {
 <p class="etikett"><span>Rolle · ${esc(r.kilde || 'Ukjent kilde')}</span></p>
 <h1 class="h1" tabindex="-1">${esc(r.navn)}${a2Merke(r.altinn2)}</h1>
 <p class="ingress">${esc(r.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
+<p class="til-kart">${kartLenke('rolle', r.id)}</p>
 ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direkte tilganger'], [r.kilde || 'Ukjent', 'Kilde', true]])}
 <section class="kort" aria-labelledby="rp-t"><div class="kort-hode"><h2 id="rp-t">Gir tilgangspakker</h2><span class="sum">${pl(d.pakker.length, 'pakke', 'pakker')}</span></div>
 ${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Rollen gir ingen tilgangspakker med innstillingene du har valgt.</p>`}
@@ -913,6 +976,7 @@ async function visEier(rute, nr) {
 <p class="etikett"><span>Tjenesteeier</span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
 ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.orgnr)}</span></p>` : ''}
+<p class="til-kart">${kartLenke('eier', e.id)}</p>
 ${fakta(medSkjulte ? [[d.antall.tjenester, 'Tjenester vist'], [e.antallTjenester, 'Tjenester i alt'], [skjulte, 'Skjult av innstillingene']] : [[d.antall.tjenester, 'Tjenester']])}
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}${skjulte ? ` · ${fmt(skjulte)} skjult` : ''}</span></div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${a2Merke(t.altinn2)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
@@ -943,6 +1007,68 @@ ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${typ
   tegnSmuler([{ tekst: 'Søk' }, { tekst: q }]);
 }
 
+/* ---------- #/datakart: nettverkskartet (kart.js lastes første gang) ---------- */
+function lastKart() {
+  if (!kart.mod) {
+    const css = new Promise((ok) => {
+      const l = h('link', { rel: 'stylesheet', href: 'assets/kart.css' });
+      l.addEventListener('load', ok);
+      l.addEventListener('error', ok);
+      document.head.append(l);
+    });
+    kart.mod = Promise.all([import('./kart.js'), css]).then(([m]) => m);
+    kart.mod.catch(() => { kart.mod = null; });
+  }
+  return kart.mod;
+}
+async function visDatakart(rute, nr) {
+  // Kartfila med Altinn 2 hentes bare når Altinn 2 er slått på; sektor og «Gjelder for» filtreres i kartet.
+  const nokkel = visA2() ? 'begge' : '3';
+  const [mod, data] = await Promise.all([lastKart(), api('kart', { filtre: false, ekstra: nokkel === '3' ? {} : { versjon: 'begge' } })]);
+  if (nr !== tilstand.teller) return;
+  const tData = performance.now();
+  const midt = $('#innhold');
+  let ny = false;
+  let q = rute.q;
+  if (!kart.inst || kart.nokkel !== nokkel) {
+    // Et valg som den forrige kartfila ikke kunne vise (f.eks. en delt lenke før Altinn 2 ble slått på), prøves på nytt i den nye.
+    const vent = kart.inst && kart.inst.K.ventende;
+    if (vent && rute.q === kart.inst.hash()) q = vent.hash;
+    if (kart.inst) kart.inst.fjern();
+    const rot = h('div', { class: 'kart', id: 'kart-rot' });
+    kart.seksjon = h('div', { class: 'inn kart-side' },
+      h('div', { class: 'kart-hode' },
+        h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
+        h('p', { class: 'kart-ingress' }, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.'),
+        h('p', { class: 'kart-merknad', id: 'kart-merknad' })),
+      rot);
+    midt.replaceChildren(kart.seksjon);
+    kart.inst = new mod.Datakart(rot, structuredClone(data), {
+      sektor: tilstand.sektor, for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), apneSok, lukkSok, meld, endret: oppdaterBryter,
+    });
+    kart.nokkel = nokkel;
+    kart.filtre = tilstand.sektor + '|' + tilstand.for;
+    if (navigator.webdriver) window.__datakart = kart.inst; // bare for røyktesten (verktoy/test-datakart.js, Playwright)
+    ny = true;
+  } else if (!midt.contains(kart.seksjon)) {
+    midt.replaceChildren(kart.seksjon);
+  }
+  $('#hoyre').innerHTML = '';
+  // «Bare Altinn 2» gjelder listene; kartet er bygd rundt tilgangspakkene (Altinn 3) og viser da alt, med Altinn 2 i kantsonen.
+  const merknad = $('#kart-merknad');
+  if (merknad) {
+    merknad.textContent = tilstand.versjon === '2' ? 'Innstillingen «Bare Altinn 2» gjelder listene. Kartet er bygd rundt tilgangspakkene og viser derfor alt, med Altinn 2 i en egen kantsone nederst.' : '';
+    merknad.hidden = tilstand.versjon !== '2';
+  }
+  const f = tilstand.sektor + '|' + tilstand.for;
+  // Ved endret sektor eller «Gjelder for» mens adressen er kartets egen, er kartets tilstand fasit: valget som filteret skjuler,
+  // huskes i kartet og kommer tilbake når filteret tillater det igjen (adressen er da skrevet om uten valget).
+  const egen = rute.q === kart.inst.hash();
+  if (kart.filtre !== f) { kart.filtre = f; kart.inst.settFiltre({ sektor: tilstand.sektor, for: tilstand.for }); if (!egen) kart.inst.settHash(q); } else kart.inst.settHash(q);
+  if (ny) kart.inst.maaling.fraData = performance.now() - tData;
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Datakart' }]);
+}
+
 /* ---------- #/om: Om tjenesten og dataene ---------- */
 const KILDETITLER = [
   [/accesspackages\/export/, 'Tilgangspakker og fullmaktsområder'],
@@ -953,13 +1079,17 @@ const KILDETITLER = [
   [/policy\/rules/, 'Policy-regler per tjeneste'],
 ];
 const OM_DELER = [
-  ['hva', 'Hva navigatoren er'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['mangler', 'Kjente mangler'],
+  ['hva', 'Hva navigatoren er'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['datakart', 'Datakart'], ['mangler', 'Kjente mangler'],
   ['personvern', 'Personvern'], ['oppdatering', 'Oppdatering'], ['teknisk', 'Teknisk'], ['lisenser', 'Lisenser'],
 ];
 async function visOm(rute) {
   // Om-siden bruker tall for hele datasettet, uten filtre.
   // Altinn 2-tallene og -avsnittene kommer bare med når Altinn 2 er slått på.
-  const m = await api('meta', { filtre: false, ekstra: visA2() ? { versjon: 'begge' } : {} });
+  const [m, kartData] = await Promise.all([
+    api('meta', { filtre: false, ekstra: visA2() ? { versjon: 'begge' } : {} }),
+    api('kart', { filtre: false, ekstra: visA2() ? { versjon: 'begge' } : {} }).catch(() => null),
+  ]);
+  const kt = (kartData && kartData.tema) || {};
   const a = m.antall;
   const km = m.kjenteMangler || {};
   const sek = m.sektor || {};
@@ -995,6 +1125,7 @@ async function visOm(rute) {
     ['/api/rolle/{id}', 'Rolle med pakker og direkte tilganger'],
     ['/api/eier/{id}', 'Tjenesteeier med tjenester'],
     ['/api/sok?q=…', 'Søk i pakker, tjenester, roller og eiere'],
+    ['/api/kart', 'Plasseringer og koblinger for Datakart (tema, koordinater og temafelt, i kompakt koding)'],
   ];
   const tittelFor = (url) => (KILDETITLER.find(([re]) => re.test(url)) || [null, 'Kilde'])[1];
   const behandling = [
@@ -1025,19 +1156,29 @@ ${seksjon('kilder', 2, 'Kilder', `<p>Alt hentes fra Altinns åpne API-er under <
 <div class="om-kilder">${kilder.map((k) => `<div><div class="om-kilde-tittel">${esc(tittelFor(k.url))}</div><code class="mono om-url">${esc(k.url)}</code>${k.beskrivelse ? `<div class="om-kilde-tekst">${esc(k.beskrivelse)}</div>` : ''}</div>`).join('')}</div>`)}
 ${seksjon('behandling', 3, 'Behandling', `<p>Skriptet <code class="mono kodeord">verktoy/bygg-data.py</code> slår sammen kildene til flate JSON-filer i <code class="mono kodeord">data/</code>.</p>
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
-${seksjon('mangler', 4, 'Kjente mangler', `<ul class="om-mangler">${mangler.map((x) => `<li>${ikon.info}<span>${x}</span></li>`).join('')}</ul>`)}
-${seksjon('personvern', 5, 'Personvern', `<p>Navigatoren bruker kun offentlige metadata om tilganger og tjenester. Den inneholder ingen personopplysninger og krever ingen innlogging. Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${seksjon('datakart', 4, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne kartet</a>) viser de samme dataene som et nettverk. Kartet starter tomt. Når du velger en tilgangspakke, en tjeneste, en tjenesteeier, en rolle, et fullmaktsområde eller et søk, tegnes bare det som hører til valget. Bryteren «Liste | Datakart» øverst bytter visning og beholder det du har valgt.</p>
+<dl class="om-dl">
+<div><dt>Faste plasser</dt><dd>Hver tjeneste har en fast plass i kartet, så kartet flytter seg aldri: det er lenkene og markeringene som endres. Plassene regnes ut én gang av byggeskriptet (<code class="mono kodeord">verktoy/kartlayout.py</code>), og de er de samme uansett hva du velger.</dd></div>
+<div><dt>Tema</dt><dd>Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema». Kartet har ${fmt(kt.antall)} temafelt.` : ''} Like temaer (som deler pakker og tjenesteeiere) ligger inntil hverandre.</dd></div>
+<div><dt>Noder og lenker</dt><dd>Tjenester er prikker. Tilgangspakker er ruter, tjenesteeiere er sirkler, og roller er sekskanter. De plasseres i tyngdepunktet av tjenestene sine. En lenke fra en pakke eller rolle til en tjeneste er tykkere jo flere handlinger den gir. Rolle til tjeneste (regel uten pakke) er stiplet.</dd></div>
+<div><dt>Perler</dt><dd>En tilgang er én handling på én tjeneste. Den vises som en perle midt på lenken fra pakken eller rollen til tjenesten. Klikk på perlen for å velge tilgangen og se alle pakker og roller som gir den samme tilgangen.</dd></div>
+<div><dt>Bobler</dt><dd>Kommer det over 80 tjenester fra én kilde (for eksempel en stor tjenesteeier eller rollen Daglig leder), samles de i bobler med antall per tema. Klikk på en boble for å folde den ut, og på «Fold sammen» for å ta tjenestene bort igjen.</dd></div>
+<div><dt>Uten mus</dt><dd>Alle noder, lenker og perler kan nås med Tab og velges med Enter. Detaljskuffen til høyre lister alt som er tegnet, med lenker videre, så kartet kan brukes som en liste. Statuslinjen over kartet sier hva som er tegnet.</dd></div>
+<div><dt>Innstillinger</dt><dd>Sektor og «Gjelder for» gjelder også i kartet: pakker som er filtrert bort, tegnes ikke.${visA2() ? ' Altinn 2 følger valget «Vis Altinn 2» og ligger i en egen kantsone under kartet. Med «Bare Altinn 2» viser kartet likevel alt, fordi det er bygd rundt tilgangspakkene.' : ''} Synlige typer, zoom og utvidelser står i adressen, så en lenke til kartet viser det samme for den du deler den med.</dd></div>
+</dl>`)}
+${seksjon('mangler', 5, 'Kjente mangler', `<ul class="om-mangler">${mangler.map((x) => `<li>${ikon.info}<span>${x}</span></li>`).join('')}</ul>`)}
+${seksjon('personvern', 6, 'Personvern', `<p>Navigatoren bruker kun offentlige metadata om tilganger og tjenester. Den inneholder ingen personopplysninger og krever ingen innlogging. Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 <table class="tabell om-tabell"><caption class="skjult">Lagrede innstillinger</caption><thead><tr><th scope="col">Nøkkel</th><th scope="col">Innstilling</th></tr></thead>
 <tbody>${nokler.map(([k, x]) => `<tr><td class="mono">${k}</td><td>${x}</td></tr>`).join('')}</tbody></table>`)}
-${seksjon('oppdatering', 6, 'Oppdatering', `<p>Dataene hentes på nytt ved å kjøre byggeskriptet, som skriver nye filer til <code class="mono kodeord">data/</code>:</p>
+${seksjon('oppdatering', 7, 'Oppdatering', `<p>Dataene hentes på nytt ved å kjøre byggeskriptet, som skriver nye filer til <code class="mono kodeord">data/</code>:</p>
 <pre class="kommando mono">python3 verktoy/bygg-data.py</pre>
 <p>Fra lagrede filer i stedet for direkte fra kilden:</p>
 <pre class="kommando mono">python3 verktoy/bygg-data.py --fra-mappe &lt;mappe&gt; --altinn-data &lt;fil&gt;</pre>
 <p>API-et henter aldri noe fra kilden selv. Det leser bare de ferdige filene.</p>`)}
-${seksjon('teknisk', 7, 'Teknisk', `<p>Løsningen kjører på LAP (Linux, Apache og PHP) uten database: dataene ligger i flate JSON-filer, og et lite PHP-API svarer på disse rutene (kun GET):</p>
+${seksjon('teknisk', 8, 'Teknisk', `<p>Løsningen kjører på LAP (Linux, Apache og PHP) uten database: dataene ligger i flate JSON-filer, og et lite PHP-API svarer på disse rutene (kun GET):</p>
 <ul class="om-ruter">${ruter.map(([p, x]) => `<li><code class="mono">${esc(p)}</code><span>${esc(x)}</span></li>`).join('')}</ul>
 <p>Alle ruter tar parametrene ${visA2() ? '<code class="mono kodeord">versjon=3|2|begge</code> (Altinn 2 tas bare med når det bes om), ' : ''}<code class="mono kodeord">sektor=offentlig|privat|begge</code> og <code class="mono kodeord">for=person|virksomhet</code>.</p>`)}
-${seksjon('lisenser', 8, 'Lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
+${seksjon('lisenser', 9, 'Lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til navigatoren</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
@@ -1051,8 +1192,13 @@ async function vis({ filterEndring = false } = {}) {
   const forrige = tilstand.forrige;
   const sammePakke = forrige && forrige.type === 'pakke' && rute.type === 'pakke' && forrige.id === rute.id;
   const sammeOm = forrige && forrige.type === 'om' && rute.type === 'om';
+  const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   document.body.classList.toggle('om-modus', rute.type === 'om');
+  document.body.classList.toggle('kart-modus', rute.type === 'datakart');
+  sokFelt.placeholder = rute.type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder' : 'Søk i pakker, tjenester, roller og eiere';
+  if (rute.type !== 'datakart' && $('#kart-sok').childNodes.length) { lukkSok(); }
+  oppdaterBryter();
   tegnFiltre();
   const midt = $('#innhold');
   try {
@@ -1079,7 +1225,7 @@ async function vis({ filterEndring = false } = {}) {
   if (!filterEndring && matchMedia('(max-width: 900px)').matches) {
     $('#omrader-bryter').setAttribute('aria-expanded', 'false');
   }
-  if (!sammePakke && !filterEndring && !sammeOm) {
+  if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && kart.inst && kart.nokkel === (visA2() ? 'begge' : '3'))) {
     midt.innerHTML = skjelett(3);
     $('#hoyre').innerHTML = '';
   }
@@ -1091,6 +1237,8 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'eier') await visEier(rute, nr);
     else if (rute.type === 'sok') await visSok(rute, nr);
     else if (rute.type === 'om') await visOm(rute, nr);
+    else if (rute.type === 'datakart') await visDatakart(rute, nr);
+    else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else await visStart();
   } catch (f) {
     if (nr !== tilstand.teller) return;
@@ -1106,7 +1254,7 @@ async function vis({ filterEndring = false } = {}) {
   if (rute.type === 'om' && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
     if (hd) { hd.scrollIntoView({ block: 'start' }); if (!tilstand.forsteVisning) hd.focus({ preventScroll: true }); }
-  } else if (!tilstand.forsteVisning && !filterEndring && !$('.sok').contains(document.activeElement)) {
+  } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');
       if (pt) pt.focus({ preventScroll: !smal });
@@ -1118,6 +1266,7 @@ async function vis({ filterEndring = false } = {}) {
   }
   tilstand.forsteVisning = false;
   tilstand.forrige = rute;
+  oppdaterBryter();
 }
 
 function initHandlinger() {
@@ -1213,9 +1362,18 @@ function gaTil(href) {
 function initSok() {
   sokFelt.addEventListener('input', () => {
     clearTimeout(sokTimer);
+    // I datakartet søker feltet i kartets egne data (treff per type, «Vis alle treff i kartet»).
+    if (kartAktiv()) { kart.inst.sok(sokFelt.value); return; }
     sokTimer = setTimeout(kjorSok, 200);
   });
   sokFelt.addEventListener('keydown', (e) => {
+    if (kartAktiv()) {
+      if (kart.inst.sokTast(e)) return;
+      if (e.key === 'Escape') {
+        if (!sokPanel.hidden) { e.preventDefault(); lukkSok(); } else if (sokFelt.value) { e.preventDefault(); sokFelt.value = ''; kart.inst.sok(''); }
+      }
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (sokPanel.hidden) { if (sokFelt.value.trim().length >= 2) kjorSok(); return; }
@@ -1232,9 +1390,14 @@ function initSok() {
       if (!sokPanel.hidden) { e.preventDefault(); lukkSok(); } else if (sokFelt.value) { e.preventDefault(); sokFelt.value = ''; }
     }
   });
-  sokFelt.addEventListener('focus', () => { if (sokFelt.value.trim().length >= 2 && sokListe.innerHTML) apneSok(); });
-  // Fokus blir alltid i feltet (valgene nås med piltaster), så panelet lukkes når feltet mister fokus.
-  sokFelt.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== sokFelt) lukkSok(); }, 120));
+  sokFelt.addEventListener('focus', () => {
+    if (kartAktiv()) { if (sokFelt.value.trim().length >= 2) kart.inst.sok(sokFelt.value); return; }
+    if (sokFelt.value.trim().length >= 2 && sokListe.innerHTML) apneSok();
+  });
+  // I listen blir fokus alltid i feltet (valgene nås med piltaster), så panelet lukkes når feltet mister fokus.
+  // I datakartet er treffene knapper som kan få fokus; da lukkes panelet når fokus forlater søket.
+  sokFelt.addEventListener('blur', () => setTimeout(() => { if (!$('.sok').contains(document.activeElement)) lukkSok(); }, 120));
+  $('#kart-sok').addEventListener('focusout', () => setTimeout(() => { if (!$('.sok').contains(document.activeElement)) lukkSok(); }, 120));
   // Panelet kan rulles; uten tabindex=-1 gjør Chromium det til et eget tabulatorstopp uten navn.
   sokPanel.tabIndex = -1;
   sokPanel.addEventListener('mousedown', (e) => e.preventDefault());

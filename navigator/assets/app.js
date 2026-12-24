@@ -1,6 +1,7 @@
 /* Navigatøren – grensesnitt. Vanilla ES-modul uten byggesteg.
  * Henter alt fra API-et i api/ (relativt, så siden virker i en undermappe) og tegner tre kolonner:
  * fullmaktsområder/pakker, valgt pakke (eller rolle/eier/tjeneste/søk) og valgt tjeneste.
+ * Forsiden (#/, skissen F01) har bare midtkolonnen, med søkefeltet fra toppfeltet flyttet inn i innholdet.
  * #/om er en egen dokumentasjonsside som bygges fra /api/meta.
  * #/datakart er nettverkskartet; koden ligger i kart.js og kart.css og lastes først når kartet åpnes.
  * #/enkelttilganger lister tjenestene som kan delegeres enkeltvis, gruppert per tjenesteeier, med søk og filter.
@@ -262,7 +263,8 @@ function oppdaterBryter() {
     liste.href = kart.inst ? kart.inst.listeHref() : '#/';
     kartV.href = location.hash || '#/datakart';
   } else {
-    liste.href = location.hash || '#/';
+    // I Utforsk fører knappen alltid tilbake til forsiden (fra kartet beholder den det valgte, se over).
+    liste.href = '#/';
     const valg = rute.type === 'pakke' ? (rute.tj ? ['tjeneste', rute.tj] : ['pakke', rute.id])
       : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id]
         : rute.type === 'sok' && rute.q.trim().length >= 2 ? ['sok', rute.q.trim()] : null;
@@ -271,7 +273,8 @@ function oppdaterBryter() {
   }
   liste.removeAttribute('aria-current');
   kartV.removeAttribute('aria-current');
-  (iKart ? kartV : liste).setAttribute('aria-current', 'page');
+  // «page» bare når lenken peker på siden som vises; ellers markerer «true» at man står i denne delen.
+  (iKart ? kartV : liste).setAttribute('aria-current', iKart || rute.type === 'start' ? 'page' : 'true');
 }
 
 /* ---------- tema ---------- */
@@ -625,6 +628,19 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
+/* Forsiden (skissen F01) har verken områdelisten til venstre eller detaljkolonnen til høyre. Søkefeltet fra
+ * toppfeltet flyttes inn i forsidens innhold mens forsiden vises (samme felt med forslag og tastatur), og settes
+ * tilbake i toppfeltet før hver ny visning, slik at det aldri blir borte når #innhold tegnes på nytt. */
+function sokTilTopp() {
+  const sok = $('.sok');
+  const topp = $('.topp-indre');
+  if (sok && topp && sok.parentNode !== topp) topp.insertBefore(sok, $('.topp-indre > .visning'));
+}
+function sokTilForside() {
+  const plass = $('#forside-sokplass');
+  if (plass) plass.replaceWith($('.sok'));
+}
+
 async function visStart() {
   const meta = tilstand.meta;
   const u = meta.utvalg;
@@ -638,29 +654,39 @@ async function visStart() {
   const boks = (tittel, d, tekst) => `<div class="kort boks"><h2>${tittel}</h2><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl>
 <p>${d.grupper.length ? d.grupper.map(esc).join(' · ') : 'Ingen med innstillingene du har valgt.'}</p></div>`;
-  $('#innhold').innerHTML = `<div class="inn">
+  // «Utforsk fullmaktsområdene» åpner det første området med innstillingene som er valgt; da vises områdelisten igjen.
+  const utforsk = alle[0] ? lenke('omrade', alle[0].id) : '#/om';
+  sokTilTopp();
+  $('#innhold').innerHTML = `<div class="inn forside">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Hvem får gjøre hva</h1>
 <p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
-<p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Velg et område til venstre, eller søk etter en pakke, tjeneste, rolle eller tjenesteeier.</p>
+<p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Søk etter en pakke, tjeneste, rolle eller tjenesteeier, eller utforsk fullmaktsområdene.</p>
+<div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
+<nav class="forside-snarveier" aria-label="Snarveier">
+<a class="knapp sekundar" href="${utforsk}">Utforsk fullmaktsområdene</a>
+<a class="knapp sekundar" href="#/datakart">Åpne Datakart</a>
+<a class="knapp sekundar" href="#/enkelttilganger">Enkelttilganger</a>
+</nav>
 ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<div class="kort"><div class="kort-hode"><h2>Slik gis tilgang</h2></div>
+<div class="kort forside-figur"><div class="kort-hode"><h2>Slik gis tilgang</h2></div>
 ${tilgangsfigur(u)}</div>
-</div>`;
-  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Kom i gang</span></p>
-<div class="ogsa" style="margin-top:0"><div class="ogsa-hode"><h2 style="margin:0;font-size:16px;font-weight:700">Eksempler</h2></div>
+<section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
 <li><a class="ogsa-lenke" href="${lenke('pakke', 'a-ordning', 'ske-innrapportering-amelding')}"><span class="navn">A-meldingen i pakken A-ordningen</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="${lenke('pakke', 'sykefravaer', 'nav_forebygge-og-redusere-sykefravar_sykefravarsstatistikk')}"><span class="navn">Sykefraværsstatistikk i pakken Sykefravær</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="${lenke('rolle', 'daglig-leder')}"><span class="navn">Daglig leder</span><span class="hvor">Rolle</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="${lenke('eier', 'skatteetaten')}"><span class="navn">Skatteetaten</span><span class="hvor">Tjenesteeier</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="#/enkelttilganger"><span class="navn">Tjenester som kan delegeres enkeltvis</span><span class="hvor">Enkelttilganger</span>${ikon.hoyre}</a></li>
-</ul></div>
-<p class="side-merknad"><a href="#/om">Om tjenesten og dataene</a>: kilder, behandling og kjente mangler.</p></div>`;
+</ul></section>
+<p class="side-merknad"><a href="#/om">Om tjenesten og dataene</a>: kilder, behandling og kjente mangler.</p>
+</div>`;
+  $('#hoyre').innerHTML = '';
+  sokTilForside();
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -1407,8 +1433,11 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('om-modus', rute.type === 'om');
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
+  document.body.classList.toggle('forside-modus', rute.type === 'start');
+  // Ved filterendring på forsiden blir feltet stående til forsiden tegnes på nytt (visStart flytter det selv).
+  if (!(rute.type === 'start' && filterEndring)) sokTilTopp();
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
-  sokFelt.placeholder = rute.type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder' : 'Søk i pakker, tjenester, roller og eiere';
+  settPlassholder(rute.type);
   if (rute.type !== 'datakart' && $('#kart-sok').childNodes.length) { lukkSok(); }
   oppdaterBryter();
   tegnFiltre();
@@ -1428,6 +1457,7 @@ async function vis({ filterEndring = false } = {}) {
     tegnOmrader(rute.type === 'pakke' ? rute.id : null);
     $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <a href="#/om">Om tjenesten og dataene</a>`;
   } catch (f) {
+    sokTilTopp();
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
     $('#omrader-innhold').innerHTML = '';
@@ -1457,6 +1487,7 @@ async function vis({ filterEndring = false } = {}) {
     else await visStart();
   } catch (f) {
     if (nr !== tilstand.teller) return;
+    sokTilTopp();
     midt.innerHTML = feilBoks(f, true);
     $('#hoyre').innerHTML = '';
     tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: f.status === 404 || f.status === 400 ? 'Ikke funnet' : 'Feil' }]);
@@ -1488,11 +1519,24 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
+    if (e.target.closest('#forside-sokknapp')) {
+      // «Søk» på forsiden gir alle treff; med under to tegn flyttes fokus bare til feltet.
+      const q = sokFelt.value.trim();
+      if (q.length >= 2) { clearTimeout(sokTimer); gaTil(lenke('sok', q)); } else sokFelt.focus();
+    }
   });
 }
 
 /* ---------- søk ---------- */
 const sokFelt = $('#sok-felt');
+/* Plassholderen i søkefeltet. På smal skjerm får forsiden en kortere tekst, så den ikke kuttes midt i et ord. */
+const smalSkjerm = window.matchMedia('(max-width: 520px)');
+function settPlassholder(type) {
+  sokFelt.placeholder = type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder'
+    : type === 'start' ? (smalSkjerm.matches ? 'Pakke, tjeneste, rolle eller eier' : 'Søk etter pakke, tjeneste, rolle eller tjenesteeier')
+      : 'Søk i pakker, tjenester, roller og eiere';
+}
+smalSkjerm.addEventListener('change', () => settPlassholder(lesRute().type));
 const sokPanel = $('#sok-panel');
 const sokListe = $('#sok-liste');
 let sokTimer = 0;
@@ -1537,6 +1581,13 @@ function lukkSok() {
 function apneSok() {
   sokPanel.hidden = false;
   sokFelt.setAttribute('aria-expanded', 'true');
+  // På forsiden står søkefeltet langt nede: rull så mye at forslagslisten får plass i vinduet, men aldri så langt
+  // at selve feltet forsvinner over kanten.
+  if (document.body.classList.contains('forside-modus')) {
+    const over = sokPanel.getBoundingClientRect().bottom - window.innerHeight + 12;
+    const rom = sokFelt.getBoundingClientRect().top - 12;
+    if (over > 0 && rom > 0) window.scrollBy(0, Math.min(over, rom));
+  }
 }
 async function kjorSok() {
   const q = sokFelt.value.trim();

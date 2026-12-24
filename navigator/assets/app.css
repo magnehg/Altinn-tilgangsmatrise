@@ -58,6 +58,7 @@ svg { flex: none; }
   border: 1px solid var(--muted); border-radius: 8px; background: var(--input); /* ≥ 3:1 mot feltet i alle tema (WCAG 1.4.11) */
   font: inherit; font-size: 15px; color: var(--ink); outline: none;
 }
+.felt { text-overflow: ellipsis; } /* en for lang plassholder slutter med «…», ikke midt i et ord */
 .felt::placeholder { color: var(--muted); opacity: 1; }
 .felt:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .felt::-webkit-search-cancel-button { cursor: pointer; }
@@ -700,3 +701,30 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 
 /* Innstillinger → Full sidebredde: ingen grense på 1440 piksler */
 html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
+
+/* ---------- forsiden (skissen F01): uten områdeliste og detaljkolonne ---------- */
+/* Bare midtkolonnen, sentrert og høyst 1000 piksler bred. Nøkkeltallene i toppfeltet skjules, for de står i innholdet,
+   og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
+.forside-modus .omrader, .forside-modus .hoyre, .forside-modus .topp .nokkeltall { display: none; }
+.forside-modus .midt { flex-basis: 100%; }
+.forside { max-width: 1000px; margin: 0 auto; }
+.forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }
+.forside-sokrad .sok { order: 0; flex: 1 1 0; min-width: 0; max-width: none; }
+.forside-sokrad .felt { border: 1.5px solid var(--accent); border-radius: 10px; font-size: 16px; }
+.forside-sokknapp { height: 48px; padding: 0 18px; border-radius: 10px; font-size: 15px; }
+.forside-snarveier { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+.forside-snarveier .knapp { border-width: 1.5px; border-radius: 10px; font-size: 15px; }
+.forside-figur { margin-top: 32px; }
+.forside-figur .tilgangsfigur svg { max-width: 700px; margin: 0 auto; }
+.forside-eksempler { margin-top: 32px; }
+.forside-eksempler h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.forside-eksempler ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 24px; }
+@media (max-width: 520px) {
+  .forside-sokknapp { padding: 0 14px; }
+  .forside-snarveier .knapp { flex: 1 1 auto; justify-content: center; }
+}
+/* Uten søkefelt og nøkkeltall i toppfeltet får verktøyene plass på første linje, ved siden av visningsvalgene. */
+@media (min-width: 901px) { .forside-modus .topp-indre::after { display: none; } }
+/* Under omtrent 1040 piksler er det ikke plass til navn, visningsvalg og verktøy på én linje. Da brytes verktøyene
+   ned og høyrejusteres under visningsvalgene i stedet for å bli stående alene til venstre. */
+@media (min-width: 901px) and (max-width: 1039px) { .forside-modus .topp-indre > .verktoy { margin-left: auto; } }

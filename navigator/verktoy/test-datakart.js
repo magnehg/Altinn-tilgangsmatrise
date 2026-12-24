@@ -8,7 +8,8 @@
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
  * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
- * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for»,
+ * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
+ * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde),
  * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
@@ -550,11 +551,52 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const topp = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, (d.querySelector('a') || {}).getAttribute ? d.querySelector('a').getAttribute('href') : null]));
   const tEnk = topp.find((x) => x[0] === 'Enkelttilganger');
-  sjekk('toppfeltet: Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
+  sjekk('toppfeltet (skjult på forsiden): Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
   const start = await side.$$eval('#innhold .fakta > div', (d) => d.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent, x.querySelector('a') ? x.querySelector('a').getAttribute('href') : null]));
   sjekk('oversikten: fem nøkkeltall, det femte er Enkelttilganger (1 699) og klikkbart', start.length === 5 && start[4][0] === 'Enkelttilganger' && start[4][1] === '1\u00a0699' && start[4][2] === '#/enkelttilganger',
     start.map((x) => x[0] + ' ' + x[1]).join(' · '));
   sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#innhold .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomhet,Privatperson');
+  // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
+  const fs = await side.evaluate(() => {
+    const synlig = (sel) => { const e = document.querySelector(sel); return !!e && e.checkVisibility(); };
+    const sok = document.querySelector('.sok');
+    const midt = document.querySelector('#innhold .forside').getBoundingClientRect();
+    return {
+      venstre: synlig('#omrader'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall'), modus: document.body.classList.contains('forside-modus'),
+      sokIForside: !!sok && !!sok.closest('#innhold .forside-sokrad') && !!document.querySelector('#innhold #sok-felt'), knapp: (document.querySelector('#forside-sokknapp') || {}).textContent,
+      plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
+      etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
+      snarveier: [...document.querySelectorAll('.forside-snarveier a')].map((x) => [x.textContent, x.getAttribute('href')]),
+      rekkefolge: [...document.querySelector('#innhold .forside').children].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
+      figur: !!document.querySelector('.forside-figur .tilgangsfigur svg #tf-tittel') && document.querySelector('.forside-figur .kort-hode h2').textContent,
+      eksempler: document.querySelectorAll('.forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#innhold .side-merknad a[href="#/om"]'),
+    };
+  });
+  sjekk('forsiden: ingen områdeliste til venstre, ingen detaljkolonne til høyre og ingen nøkkeltall i toppfeltet', fs.modus && !fs.venstre && !fs.hoyre && !fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
+  sjekk('forsiden: innholdet er sentrert og høyst 1000 piksler bredt', fs.bredde <= 1000 && fs.bredde > 900, String(fs.bredde));
+  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, nøkkeltall, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
+    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,fakta,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
+  sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
+  sjekk('forsiden: snarveiene Utforsk fullmaktsområdene, Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && /^#\/omrade\//.test(fs.snarveier[0][1])
+    && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
+  sjekk('forsiden: figuren «Slik gis tilgang», fem eksempler og lenke til Om', fs.figur === 'Slik gis tilgang' && fs.eksempler === 5 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
+  await side.fill('#sok-felt', 'lønn');
+  await side.waitForSelector('#sok-panel:not([hidden]) .sok-treff');
+  sjekk('forsiden: søkefeltet i innholdet gir forslag under feltet', await side.evaluate(() => !!document.querySelector('#sok-panel').closest('#innhold .forside-sokrad')));
+  await side.click('#forside-sokknapp');
+  // Vent til forsiden faktisk er byttet ut: rett etter adresseendringen står forsidens overskrift ennå i innholdet.
+  await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/sok/lønn' && document.querySelector('#innhold .h1') && !document.querySelector('#innhold .forside') && !document.querySelector('#innhold[aria-busy]'));
+  const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#omrader').checkVisibility(), tall: document.querySelector('#nokkeltall').checkVisibility(), modus: document.body.classList.contains('forside-modus') }));
+  sjekk('forsiden: «Søk» viser alle treff, og søkefeltet, områdelisten og nøkkeltallene er tilbake i vanlig oppsett', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
+  await side.fill('#sok-felt', '');
+  await side.evaluate(() => { location.hash = '#/'; });
+  await side.waitForSelector('#innhold .forside-sokrad .sok');
+  await side.click('#gjelder-for button[data-for="virksomhet"]');
+  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 1 && document.querySelector('#innhold .forside-sokrad .sok'));
+  const enBoks = await side.evaluate(() => { const b = document.querySelector('#innhold .boks'), t = document.querySelector('#innhold .todelt'); return { navn: b.querySelector('h2').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) < 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
+  sjekk('forsiden: «Gjelder for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomhet' && enBoks.full && enBoks.etikett === 'Oversikt · gjelder for virksomhet', JSON.stringify(enBoks));
+  await side.click('#gjelder-for button[data-for="alle"]');
+  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 2);
   await side.click('#innhold .fakta a[href="#/enkelttilganger"]');
   await side.waitForSelector('#enk-liste .enk-gruppe');
   await rolig(side);

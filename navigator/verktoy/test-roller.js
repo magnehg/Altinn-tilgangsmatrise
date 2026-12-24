@@ -906,7 +906,12 @@ let server;
   await side.click('#vb-liste');
   await side.waitForFunction(() => location.hash === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
-  sjekk('Utforsk: søk og områder vises igjen', await side.isVisible('.sok') && await side.isVisible('.omrader') && !(await side.isVisible('#roller-konto')));
+  // Forsiden (skissen F01) har søkefeltet i innholdet og ingen områdeliste; områdelisten kommer tilbake på områdesidene.
+  sjekk('Utforsk: forsiden med søkefeltet vises igjen, uten arbeidsområdets konto', await side.isVisible('#innhold .forside-sokrad .sok') && !(await side.isVisible('.omrader')) && !(await side.isVisible('#roller-konto')));
+  await side.click('.forside-snarveier a[href^="#/omrade/"]');
+  await side.waitForFunction(() => /^#\/omrade\//.test(location.hash) && !document.querySelector('#innhold[aria-busy]'));
+  await klar(side);
+  sjekk('Utforsk: søk i toppfeltet og områdelisten vises igjen på områdesiden', await side.isVisible('.topp-indre > .sok') && await side.isVisible('.omrader') && !(await side.isVisible('#roller-konto')));
   await gaa(side, '#/roller/mine');
   sjekk('mine arbeidsområder (RS06)', /Mine arbeidsområder/.test(await tekst(side, '#innhold .h1')) && /oppvekst/.test(await tekst(side, '.r-wsliste')));
   await bilde(side, 'RS06-mine', false);

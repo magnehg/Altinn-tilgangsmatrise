@@ -29,9 +29,14 @@ Om dataene:
     utelatt), detaljer (ordnet feltliste med norske etiketter for tjenestepanelet), raa (posten slik den kom fra
     tjenesteregisteret eller pakke-API-et), regler (alle subjekter i policyen med handlinger)}}.
 
-  - data/kart.json og data/kart-altinn2.json: plasseringene i Datakart-visningen (tema per tjeneste, fast plass i et
-    sekskantgitter, temafelt, tjenesteeiere, pakker og roller), regnet ut i kartlayout.py. kart.json er uten Altinn 2;
-    kart-altinn2.json har alt (Altinn 2-tjenestene i en egen sone under kartet). Ingen numpy; tar 10–20 sekunder.
+  - data/kart.json: plasseringene i Datakart-visningen (tema per tjeneste, fast plass i et sekskantgitter, temafelt,
+    tjenesteeiere, pakker og roller), regnet ut i kartlayout.py. Ingen numpy; tar 10–20 sekunder.
+  - Utfasede tjenester og roller tas ikke med: tjenester som er migrert fra den gamle plattformen (ressurstypen
+    MigratedApp, migrert korrespondanse eller merket som migrert i tittelen), roller med den gamle plattformen som
+    kilde, og ukjente rollekoder som bare finnes på grunn av slike tjenester. Referanser til de gamle tjenestekodene
+    fjernes fra tjenesteregisterpostene, og regler for de utfasede rollene fra reglene.
+  - data/fjernede.json: {"roller": [...], "tjenester": [...]}, id-ene som er tatt ut. Egne roller bruker lista til å
+    fjerne slike valg stille fra eldre lagrede roller og pakker (de vises ikke som «finnes ikke lenger»).
 
 Valgfritt: --ut <mappe> (standard: data/ ved siden av verktoy/), --lagre-kilder <mappe>
 (lagrer rådata ved henting, slik at bygget kan gjentas med --fra-mappe).
@@ -87,7 +92,7 @@ KILDEBESKRIVELSER = [
 # Norske etiketter for tjenesteregisterets koder.
 RESSURSTYPE = {
     'AltinnApp': 'Altinn 3-app', 'GenericAccessResource': 'Generisk tilgangsressurs',
-    'MaskinportenSchema': 'Maskinporten-skjema', 'MigratedApp': 'Migrert Altinn 2-tjeneste', 'Consent': 'Samtykke',
+    'MaskinportenSchema': 'Maskinporten-skjema', 'Consent': 'Samtykke',
     'CorrespondenceService': 'Korrespondanse', 'Systemresource': 'Systemressurs', 'BrokerService': 'Formidlingstjeneste',
     'Default': 'Standard',
 }
@@ -101,11 +106,15 @@ PARTSTYPE = {
 }
 TILGANGSLISTE = {'Disabled': 'Av', 'Enabled': 'På'}
 REFERANSETYPE = {
-    'ServiceCode': 'Altinn 2 tjenestekode', 'ServiceEditionCode': 'Altinn 2 utgavekode',
-    'ServiceEditionVersion': 'Altinn 2 utgaveversjon', 'ApplicationId': 'App-id', 'MaskinportenScope': 'Maskinporten-scope',
+    'ApplicationId': 'App-id', 'MaskinportenScope': 'Maskinporten-scope',
     'Uri': 'URI', 'DelegationSchemeId': 'Delegeringsskjema-id', 'Default': 'Standard',
 }
-REFERANSEKILDE = {'Altinn2': 'Altinn 2', 'Altinn3': 'Altinn 3', 'ExternalPlatform': 'Ekstern plattform', 'Default': 'Standard'}
+REFERANSEKILDE = {'Altinn3': 'Altinn 3', 'ExternalPlatform': 'Ekstern plattform', 'Default': 'Standard'}
+# Utfasede tjenester og roller tas ikke med (se utfaset() i bygg()): roller med denne kilden (provider), og
+# referanser i tjenesteregisteret med denne kilden eller disse typene (kodene fra den gamle plattformen).
+UTFASET_ROLLEKILDE = 'Altinn 2'
+UTFASET_REFERANSEKILDE = 'Altinn2'
+UTFASEDE_REFERANSETYPER = ('ServiceCode', 'ServiceEditionCode', 'ServiceEditionVersion')
 SUBJEKTTYPE = {
     'org': 'Tjenesteeier (orgkode)', 'partytype': 'Partstype', 'access-list': 'Tilgangsliste',
     'delegation': 'Delegering', 'identifier-no': 'Fødselsnummer', 'organizationnumber': 'Organisasjonsnummer',
@@ -191,6 +200,21 @@ def html_til_tekst(h):
     h = re.sub(r'(?i)<\s*li[^>]*>', '• ', h)
     h = _html.unescape(re.sub(r'<[^>]+>', '', h))
     return '\n'.join(x.strip() for x in h.splitlines() if x.strip())
+
+
+def uten_utfasede_referanser(post):
+    """Tjenesteregisterposten uten referanser til utfasede tjenester (resourceReferences, se UTFASEDE_REFERANSETYPER)."""
+    refs = post.get('resourceReferences') if isinstance(post, dict) else None
+    if not isinstance(refs, list):
+        return post
+    post = dict(post)
+    refs = [r for r in refs if not isinstance(r, dict) or (r.get('referenceSource') != UTFASET_REFERANSEKILDE
+                                                           and r.get('referenceType') not in UTFASEDE_REFERANSETYPER)]
+    if refs:
+        post['resourceReferences'] = refs
+    else:
+        del post['resourceReferences']
+    return post
 
 
 def ja_nei(b):
@@ -440,7 +464,8 @@ def bygg(altinn, rules, rlist, extra):
             if rid:
                 ekstra.setdefault(rid, s)
 
-    def er_a2(rid, tittel, typ):
+    def utfaset(rid, tittel, typ):
+        # Utfasede tjenester (migrert fra den gamle plattformen) tas ikke med i dataene.
         return typ == 'MigratedApp' or 'migratedcorrespondence' in rid or re.search(r'migrert fra altinn ?2', tittel or '', re.I) is not None
 
     # Områder
@@ -470,12 +495,14 @@ def bygg(altinn, rules, rlist, extra):
     pk = {p['id']: p for p in pakker}
 
     # Roller
-    roller, rolle_for_kode = [], {}
+    roller, rolle_for_kode, utfasede_roller = [], {}, set()
     for r in altinn['roles']:
         rid = (r.get('code') or r['id']).lower()
         rp = [pakke_for_urn[u] for u in r.get('pk') or [] if u in pakke_for_urn]
         roller.append({'id': rid, 'urn': r.get('urn') or '', 'navn': r['name'], 'beskrivelse': r.get('desc') or '',
-                       'kilde': r.get('provider') or '', 'altinn2': r.get('provider') == 'Altinn 2', 'pakker': rp})
+                       'kilde': r.get('provider') or '', 'pakker': rp})
+        if r.get('provider') == UTFASET_ROLLEKILDE:
+            utfasede_roller.add(rid)
         for k in (r.get('code'), r.get('legacy')):
             if k:
                 rolle_for_kode.setdefault(k.lower(), rid)
@@ -509,7 +536,7 @@ def bygg(altinn, rules, rlist, extra):
             return navn_for_orgkode[kode]
         kandidater = navn_for_orgnr.get(ca.get('organization') or '') or set()
         return next(iter(kandidater)) if len(kandidater) == 1 else ''
-    tjenester, eiere = {}, {}
+    tjenester, eiere, utfasede_tjenester = {}, {}, set()
     for tid in sorted(altinn['resources']):
         tittel, eier, typ = altinn['resources'][tid]
         r = rl.get(tid) or {}
@@ -533,9 +560,11 @@ def bygg(altinn, rules, rlist, extra):
         enkeltvis = bool(kilde_post.get('delegable'))
         synlig = bool(r.get('visible')) if r else None
         tjenester[tid] = {'tittel': tittel, 'beskrivelse': kort(nb(r.get('description')) or e.get('description') or ''),
-                          'eier': eier, 'eierId': eid, 'type': typ, 'altinn2': er_a2(tid, tittel, typ), 'lenke': lenke,
+                          'eier': eier, 'eierId': eid, 'type': typ, 'lenke': lenke,
                           'altinnApp': app, 'gjelderFor': list(r.get('availableForType') or []),
                           'enkeltvis': enkeltvis, 'synlig': synlig}
+        if utfaset(tid, tittel, typ):
+            utfasede_tjenester.add(tid)
         if eid:
             eiere.setdefault(eid, {'id': eid, 'navn': eier, 'orgnr': orgnr_for_navn.get(eier), 'tjenester': []})['tjenester'].append(tid)
 
@@ -564,7 +593,7 @@ def bygg(altinn, rules, rlist, extra):
                     rid = kode
                     if rid not in rl_by_id:
                         rl_by_id[rid] = {'id': rid, 'urn': '', 'navn': verdi, 'beskrivelse': '', 'kilde': 'Ukjent',
-                                         'altinn2': False, 'pakker': []}
+                                         'pakker': []}
                         roller.append(rl_by_id[rid])
                     ukjente_roller[verdi] = ukjente_roller.get(verdi, 0) + 1
                 n = 'rolle:' + rid
@@ -573,6 +602,41 @@ def bygg(altinn, rules, rlist, extra):
             m[n] = sorted(set(m.get(n, [])) | set(akt))
         if m:
             tilganger[tid] = m
+    # Utfasede tjenester og roller tas ikke med. Ukjente rollekoder (kilde «Ukjent») som bare finnes fordi utfasede
+    # tjenester har regler for dem (ingen pakker, og alle direkte tilganger gjelder utfasede tjenester), tas heller ikke med.
+    per_rolle = {}
+    for tid, m in tilganger.items():
+        for n in m:
+            if n.startswith('rolle:'):
+                per_rolle.setdefault(n[6:], []).append(tid)
+    avledet = {r['id'] for r in roller if r['kilde'] == 'Ukjent' and not r['pakker'] and per_rolle.get(r['id'])
+               and r['id'] not in utfasede_roller and all(t in utfasede_tjenester for t in per_rolle[r['id']])}
+    fjern_roller = utfasede_roller | avledet
+    fjernede = {'roller': sorted(fjern_roller), 'tjenester': sorted(utfasede_tjenester)}
+    for tid in utfasede_tjenester:
+        del tjenester[tid]
+        tilganger.pop(tid, None)
+    for tid in list(tilganger):
+        m = {n: a for n, a in tilganger[tid].items() if not (n.startswith('rolle:') and n[6:] in fjern_roller)}
+        if m:
+            tilganger[tid] = m
+        else:
+            del tilganger[tid]
+    roller = [r for r in roller if r['id'] not in fjern_roller]
+    for p in pakker:
+        p['tjenester'] = [t for t in p['tjenester'] if t not in utfasede_tjenester]
+        p['roller'] = [r for r in p['roller'] if r not in fjern_roller]
+    for e in eiere.values():
+        e['tjenester'] = [t for t in e['tjenester'] if t not in utfasede_tjenester]
+    eiere = {k: e for k, e in eiere.items() if e['tjenester']}
+    # Reglene: uten subjekter som er utfasede roller (rolecode:<kode> der koden er id-en til en slik rolle).
+    regler_for = {tid: {s_: a for s_, a in rules[tid].items()
+                        if not (s_.startswith('rolecode:') and s_[9:].lower() in utfasede_roller)}
+                  for tid in rules if tid in tjenester}
+    brukte_roller = {n[6:] for m in tilganger.values() for n in m if n.startswith('rolle:')}
+    ukjente_roller = {k: v for k, v in ukjente_roller.items() if k.lower() in brukte_roller}
+    ukjente_pakker = {v: n for v, n in ukjente_pakker.items()
+                      if any(s_.partition(':')[2] == v for t in regler_for for s_ in regler_for[t] if s_.startswith('accesspackage:'))}
     for v, n in sorted(ukjente_pakker.items()):
         advarsler.append('Ukjent pakke i regler hoppet over: %s (%d tjenester)' % (v, n))
     if ukjente_roller:
@@ -584,7 +648,7 @@ def bygg(altinn, rules, rlist, extra):
     detaljer, uten_regler, fra_pakke_api = {}, 0, 0
     for tid, t in tjenester.items():
         if tid in rl:
-            kilde, raa = 'tjenesteregisteret', rl[tid]
+            kilde, raa = 'tjenesteregisteret', uten_utfasede_referanser(rl[tid])
             felt = flat_nb(raa)
         elif tid in ekstra:
             kilde, raa = 'pakke-API', ekstra[tid]
@@ -593,7 +657,7 @@ def bygg(altinn, rules, rlist, extra):
         else:
             kilde, raa, felt = 'ingen', None, {'identifier': tid, 'title': t['tittel']}
         felt.setdefault('identifier', tid)
-        regler = rules.get(tid)
+        regler = regler_for.get(tid)
         if regler is None:
             uten_regler += 1
         detaljer[tid] = {'kilde': kilde, 'felt': felt,
@@ -606,7 +670,7 @@ def bygg(altinn, rules, rlist, extra):
     alle_handlinger = sorted({a for m in tilganger.values() for x in m.values() for a in x})
     handlinger = {a: HANDLINGER.get(a.lower(), a) for a in alle_handlinger}
     # Alle (tjeneste, handling)-par i reglene, uansett hvem som får dem (pakke, rolle, org …)
-    par = sum(len({a.strip() for x in rules[t].values() for a in x if a and a.strip()}) for t in rules if t in tjenester)
+    par = sum(len({a.strip() for x in regler_for[t].values() for a in x if a and a.strip()}) for t in regler_for)
 
     meta = {
         'hentet': altinn.get('fetched'),
@@ -614,10 +678,7 @@ def bygg(altinn, rules, rlist, extra):
         'kilder': KILDER,
         'antall': {'omrader': len(omrader), 'pakker': len(pakker), 'roller': len(roller), 'tilganger': par,
                    'tjenester': len(tjenester), 'eiere': len(eierliste),
-                   'enkelttilganger': sum(1 for t in tjenester.values() if t['enkeltvis']),
-                   'altinn2Roller': sum(1 for r in roller if r['altinn2']),
-                   'altinn2Tjenester': sum(1 for t in tjenester.values() if t['altinn2']),
-                   'altinn2Enkelttilganger': sum(1 for t in tjenester.values() if t['altinn2'] and t['enkeltvis'])},
+                   'enkelttilganger': sum(1 for t in tjenester.values() if t['enkeltvis'])},
         'handlinger': handlinger,
         'kildebeskrivelser': [{'url': u, 'beskrivelse': b} for u, b in KILDEBESKRIVELSER],
         'kjenteMangler': {
@@ -631,7 +692,7 @@ def bygg(altinn, rules, rlist, extra):
     }
     data = {'meta': meta, 'omrader': omrader, 'pakker': pakker, 'roller': roller,
             'tjenester': tjenester, 'eiere': eierliste, 'tilganger': tilganger,
-            'tjenester-detaljer': detaljer}
+            'tjenester-detaljer': detaljer, 'fjernede': fjernede}
     valider(data)
     return data, advarsler
 
@@ -686,10 +747,6 @@ def valider(d):
         sys.exit('Validering feilet:\n  ' + '\n  '.join(feil[:50]))
 
 
-# Kjent unntak (samme som i test-api.php): tittel som tjenesteeieren selv har skrevet på en Altinn 3-tjeneste.
-KJENT_A2_TEKST = 'Test-ressurs for Broker overgangsløsning mellom Altinn 2 og Altinn 3'
-
-
 def kart_dec(s):
     """Dekoder varint-strengene i kartdataene (motsatt av kartlayout.enc). Ugyldige tegn gir ValueError."""
     ut, v, sh = [], 0, 0
@@ -726,69 +783,78 @@ def kart_dec_set(s):
 
 
 def valider_kart(d):
-    """Sjekker at kartdataene peker på id-er som finnes, at plassene er gyldige, og at standardfila er uten Altinn 2
-    (heller ingen tjenesteeiere eller roller som bare finnes på grunn av Altinn 2)."""
+    """Sjekker at kartdataene peker på id-er som finnes, og at plassene er gyldige. Tjenesteeiere og roller i kartet
+    må ha innhold (tjenester eller pakker)."""
     tj = d['tjenester']
     kjent = {'p': {x['id'] for x in d['pakker']}, 'e': {x['id'] for x in d['eiere']}, 'r': {x['id'] for x in d['roller']},
              'th': {x['id'] for x in d['omrader']} | {'uten'}}
     feil = []
-    for navn, k in (('kart', d['kart']), ('kart-altinn2', d['kart-altinn2'])):
-        ids = k['id']
-        n = len(k['s']['n'])
-        if len(ids['s']) != n or len(ids['p']) != len(k['p']) or len(ids['e']) != len(k['e']) \
-                or len(ids['r']) != len(k['r']) or len(ids['th']) != len(k['th']):
-            feil.append(navn + ': id-listene har feil lengde')
-        feil += ['%s: ukjent tjeneste %s' % (navn, i) for i in ids['s'] if i not in tj]
-        for t, tekst in (('p', 'pakke'), ('e', 'tjenesteeier'), ('r', 'rolle'), ('th', 'tema')):
-            feil += ['%s: ukjent %s %s' % (navn, tekst, i) for i in ids[t] if i not in kjent[t]]
-            if len(set(ids[t])) != len(ids[t]):
-                feil.append('%s: doble id-er for %s' % (navn, tekst))
-        try:
-            xy = kart_dec(k['s']['xy'])
-            hoyde = (k['H'] + (k.get('HB') or 0)) * 10
-            if len(xy) != 2 * n or any(not (0 <= xy[j] <= k['W'] * 10 and 0 <= xy[j + 1] <= hoyde) for j in range(0, len(xy), 2)):
-                feil.append(navn + ': tjenesteplassene (s.xy) mangler eller ligger utenfor kartet')
-            for felt in ('t', 'e', 'ty'):
-                if len(kart_dec(k['s'][felt])) != n:
-                    feil.append('%s: s.%s har feil lengde' % (navn, felt))
-            ei = kart_dec_set(k['s']['i'])
-            if any(not 0 <= si < n for si in ei) or len(ei) != sum(1 for i in ids['s'] if tj[i].get('enkeltvis')):
-                feil.append(navn + ': enkelttilgangene (s.i) stemmer ikke med tjenestene')
-            if any(not 0 <= t < len(k['th']) for t in kart_dec(k['s']['t'])):
-                feil.append(navn + ': tjeneste med ukjent tema')
-            for p in k['p']:
-                if any(not 0 <= si < n for si in kart_dec_set(p[4])):
-                    feil.append('%s: pakken %s peker på ukjent tjeneste' % (navn, p[0]))
-            for r in k['r']:
-                if any(not 0 <= si < n for si in kart_dec_set(r[6])) or any(not 0 <= pi < len(k['p']) for pi in kart_dec_set(r[5])):
-                    feil.append('%s: rollen %s peker på ukjent tjeneste eller pakke' % (navn, r[0]))
-        except (ValueError, KeyError, IndexError, TypeError) as x:
-            feil.append('%s: kan ikke dekode kartdataene (%s)' % (navn, x))
     k = d['kart']
-    a2 = {r['id'] for r in d['roller'] if r['altinn2']}
-    if any(tj[i]['altinn2'] for i in k['id']['s']) or a2 & set(k['id']['r']) or 'HB' in k \
-            or any(r[3] & 1 for r in k['r']):
-        feil.append('kart: standardfila inneholder Altinn 2')
-    # tjenesteeiere og roller i standardfila må ha noe i Altinn 3 (ellers finnes de bare på grunn av Altinn 2)
+    ids = k['id']
+    n = len(k['s']['n'])
+    if len(ids['s']) != n or len(ids['p']) != len(k['p']) or len(ids['e']) != len(k['e']) \
+            or len(ids['r']) != len(k['r']) or len(ids['th']) != len(k['th']):
+        feil.append('kart: id-listene har feil lengde')
+    feil += ['kart: ukjent tjeneste %s' % i for i in ids['s'] if i not in tj]
+    if set(ids['s']) != set(tj):
+        feil.append('kart: %d tjenester mangler i kartet' % len(set(tj) - set(ids['s'])))
+    for t, tekst in (('p', 'pakke'), ('e', 'tjenesteeier'), ('r', 'rolle'), ('th', 'tema')):
+        feil += ['kart: ukjent %s %s' % (tekst, i) for i in ids[t] if i not in kjent[t]]
+        if len(set(ids[t])) != len(ids[t]):
+            feil.append('kart: doble id-er for ' + tekst)
     try:
+        xy = kart_dec(k['s']['xy'])
+        if len(xy) != 2 * n or any(not (0 <= xy[j] <= k['W'] * 10 and 0 <= xy[j + 1] <= k['H'] * 10) for j in range(0, len(xy), 2)):
+            feil.append('kart: tjenesteplassene (s.xy) mangler eller ligger utenfor kartet')
+        for felt in ('t', 'e', 'ty'):
+            if len(kart_dec(k['s'][felt])) != n:
+                feil.append('kart: s.%s har feil lengde' % felt)
+        ei = kart_dec_set(k['s']['i'])
+        if any(not 0 <= si < n for si in ei) or len(ei) != sum(1 for i in ids['s'] if tj[i].get('enkeltvis')):
+            feil.append('kart: enkelttilgangene (s.i) stemmer ikke med tjenestene')
+        if any(not 0 <= t < len(k['th']) for t in kart_dec(k['s']['t'])):
+            feil.append('kart: tjeneste med ukjent tema')
+        for p in k['p']:
+            if any(not 0 <= si < n for si in kart_dec_set(p[4])):
+                feil.append('kart: pakken %s peker på ukjent tjeneste' % p[0])
+        for r in k['r']:
+            if any(not 0 <= si < n for si in kart_dec_set(r[6])) or any(not 0 <= pi < len(k['p']) for pi in kart_dec_set(r[5])):
+                feil.append('kart: rollen %s peker på ukjent tjeneste eller pakke' % r[0])
         eier_n = {}
         for e in kart_dec(k['s']['e']):
             eier_n[e - 1] = eier_n.get(e - 1, 0) + 1
-        tomme = [k['id']['e'][i] for i in range(len(k['e'])) if not eier_n.get(i)]
-        tomme += [k['id']['r'][i] for i, r in enumerate(k['r']) if not kart_dec_set(r[5]) and not kart_dec_set(r[6])]
+        tomme = [ids['e'][i] for i in range(len(k['e'])) if not eier_n.get(i)]
+        tomme += [ids['r'][i] for i, r in enumerate(k['r']) if not kart_dec_set(r[5]) and not kart_dec_set(r[6])]
         if tomme:
-            feil.append('kart: tjenesteeiere eller roller uten innhold i Altinn 3: ' + ', '.join(tomme[:10]))
+            feil.append('kart: tjenesteeiere eller roller uten innhold: ' + ', '.join(tomme[:10]))
     except (ValueError, KeyError, IndexError, TypeError) as x:
         feil.append('kart: kan ikke dekode kartdataene (%s)' % x)
-    tekst = json.dumps(k, ensure_ascii=False).replace(KJENT_A2_TEKST, '')
-    if re.search(r'altinn\s?-?2', tekst, re.I):
-        feil.append('kart: teksten «Altinn 2» i standardfila')
     if feil:
         sys.exit('Validering av kartdata feilet:\n  ' + '\n  '.join(feil[:50]))
 
 
+def valider_uten_utfasede(d):
+    """Sjekker at ingen utfasede tjenester eller roller er med, og at ingen post har feltet altinn2."""
+    fj = d['fjernede']
+    feil = ['tjeneste %s er utfaset' % t for t in fj['tjenester'] if t in d['tjenester']]
+    feil += ['rolle %s er utfaset' % r['id'] for r in d['roller'] if r['id'] in set(fj['roller'])]
+
+    def har_felt(v):
+        if isinstance(v, dict):
+            return 'altinn2' in v or any(har_felt(x) for x in v.values())
+        if isinstance(v, list):
+            return any(har_felt(x) for x in v)
+        return False
+    feil += ['%s: har feltet altinn2' % navn for navn, v in d.items() if navn != 'fjernede' and har_felt(v)]
+    if feil:
+        sys.exit('Validering feilet:\n  ' + '\n  '.join(feil[:50]))
+
+
 def skriv(data, ut):
     os.makedirs(ut, exist_ok=True)
+    gammel = os.path.join(ut, 'kart-altinn2.json')  # fra eldre bygg (før utfasede tjenester ble tatt ut)
+    if os.path.exists(gammel):
+        os.remove(gammel)
     for navn, innhold in data.items():
         sti = os.path.join(ut, navn + '.json')
         tmp = sti + '.tmp'
@@ -811,8 +877,9 @@ def main():
     else:
         kilder = hent_alt(a.lagre_kilder)
     data, advarsler = bygg(*kilder)
-    data['kart'], data['kart-altinn2'] = lag_kart(data)
+    data['kart'] = lag_kart(data)
     valider_kart(data)
+    valider_uten_utfasede(data)
     for x in advarsler:
         print('Merk:', x, file=sys.stderr)
     skriv(data, os.path.normpath(a.ut))

@@ -20,8 +20,9 @@
  * før avkrysning, husk på enheten, sikkerhetskopi
  * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
  * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
- * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på (også at søk i rolleoversikten, hovedsøket, Altinn-roller, enkelttilganger
- * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px, uten lagring, ingen
+ * ikke lagre, Endrede tekster, Tilbakestill), at Altinn 2 er fjernet (ingen valg i Innstillinger; hovedsøket, Altinn-roller, enkelttilganger
+ * og pakkens tjenester treffer ikke utfasede roller og tjenester; utfasede valg sendt til API-et eller lagret i en eldre rolle eller pakke
+ * fjernes stille, som i roller.php), fargetema, mobilbredde 390 px, uten lagring, ingen
  * alert/confirm/prompt, ingen nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
 'use strict';
 const { chromium } = require('playwright');
@@ -680,36 +681,24 @@ let nettleser;
   sjekk('uten «husk»: koden er glemt etter ny lasting', /ikke åpnet/i.test(await tekst(les, '#innhold')), await tekst(les, '#innhold'));
   await kC.close();
 
-  // ---------- Altinn 2 ----------
-  console.log('Altinn 2, Rediger tekster, tema og mobil');
+  // ---------- Altinn 2 er fjernet ----------
+  console.log('Altinn 2 fjernet, Rediger tekster, tema og mobil');
   const rid2 = await side.evaluate(async (a) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).roller[0].id, aid);
   await gaa(side, `#/roller/${aid}/innstillinger`);
-  await side.check('#r-vis-a2');
-  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
-  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
-  await side.click('#r-legg-til-rolle');
-  await side.fill('#r-rollesok-felt', 'Taushetsbelagt post - oppvekst');
-  await side.waitForSelector('#r-sek-roller .r-treff button');
-  await side.click('#r-sek-roller .r-treff button');
-  await side.click('#r-lagre-rolle');
-  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
-  await klar(side);
-  sjekk('Altinn 2 på: Altinn 2-rollen er lagret', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')));
-  await gaa(side, `#/roller/${aid}/innstillinger`);
-  await side.uncheck('#r-vis-a2');
-  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
-  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
-  sjekk('Altinn 2 av: Altinn 2-rollen vises ikke', !/Taushetsbelagt/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
-  await side.fill('#r-rolle-behov', 'Endret med Altinn 2 av.');
-  await side.click('#r-lagre-rolle');
-  await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
-  await gaa(side, `#/roller/${aid}/innstillinger`);
-  await side.check('#r-vis-a2');
-  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
-  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
-  sjekk('Altinn 2 på igjen: valget er beholdt etter lagring med Altinn 2 av', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')));
-  // Søkene treffer Altinn 2-titler bare når Altinn 2 er på (som i PHP-utgaven).
-  const rolleTreff = async (q) => { await side.fill('#r-rollesok', q); return side.$$eval('#r-rolleliste [data-rolle]', (l) => l.length); };
+  sjekk('innstillinger: ingen valg eller tekst om Altinn 2', !(await finnes(side, '#r-vis-a2')) && !/Altinn ?2|Altinn-versjon/.test(await tekst(side, '#innhold')));
+  await side.click('#innst-knapp');
+  sjekk('Innstillinger i toppfeltet: ingen bryter for Altinn 2', !(await finnes(side, '#a2-bryter')) && !/Altinn ?2/.test(await tekst(side, '#innst-panel')));
+  await side.keyboard.press('Escape');
+  // Utfasede valg sendt til API-et (f.eks. fra en eldre fane) fjernes stille, også med versjon=begge.
+  const utSvar = await side.evaluate(async ([a, r]) => {
+    const s = await fetch(`api/arbeidsomrade/${a}/roller/${r}?versjon=begge`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Nokkel': 'x' },
+      body: JSON.stringify({ altinnRoller: ['a0236', 'sens'], enkelttilganger: [{ tjeneste: 'acn-migratedcorrespondence-3008-102', handlinger: ['read'] }] }) });
+    const j = await s.json();
+    const rolle = (j.roller || []).find((x) => x.id === r) || {};
+    return { status: s.status, roller: rolle.altinnRoller, enk: (rolle.enkelttilganger || []).map((e) => e.tjeneste), tekst: JSON.stringify(j) };
+  }, [aid, rid2]);
+  sjekk('API (lokalt): utfasede roller og tjenester i en lagring fjernes stille (200, ikke lagret)', utSvar.status === 200 && JSON.stringify(utSvar.roller) === '[]'
+    && JSON.stringify(utSvar.enk) === '[]' && !/a0236|acn-migratedcorrespondence|"sens"/.test(utSvar.tekst), JSON.stringify({ ...utSvar, tekst: utSvar.tekst.slice(0, 200) }));
   const hovedsok = async (q) => {
     await side.fill('#sok-felt', q);
     await side.waitForFunction((x) => !document.querySelector('#sok-panel').hidden && /«/.test(document.querySelector('#sok-liste').textContent) && document.querySelector('#sok-felt').value === x, q);
@@ -718,66 +707,34 @@ let nettleser;
     await side.fill('#sok-felt', ''); await side.keyboard.press('Escape');
     return t;
   };
-  await gaa(side, `#/roller/${aid}`);
-  sjekk('Altinn 2 på: søket i rolleoversikten finner rollen på Altinn 2-rollen', await rolleTreff('Taushetsbelagt') === 1);
-  await side.fill('#r-rollesok', '');
-  await gaa(side, '#/');
-  sjekk('Altinn 2 på: hovedsøket finner Altinn 2-rollen', /Taushetsbelagt post - oppvekst/.test(await hovedsok('Taushetsbelagt')));
-  await gaa(side, `#/roller/${aid}/innstillinger`);
-  await side.uncheck('#r-vis-a2');
-  await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
-  await gaa(side, `#/roller/${aid}`);
-  sjekk('Altinn 2 av: søket i rolleoversikten treffer ikke Altinn 2-rollen', await rolleTreff('Taushetsbelagt') === 0);
-  sjekk('Altinn 2 av: søket i rolleoversikten finner fortsatt rollen på navnet', await rolleTreff((await tekst(side, '#r-rolleliste [data-rolle] h2')).slice(0, 6)) >= 1);
-  await side.fill('#r-rollesok', '');
   await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  sjekk('rollen: ingen spor av de utfasede valgene', !/Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn 2/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
   await side.click('#r-legg-til-rolle');
   await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
   await side.waitForSelector('#r-sek-roller .r-treffliste li');
-  sjekk('Altinn 2 av: «Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
+  sjekk('«Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
   await side.press('#r-rollesok-felt', 'Escape');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
   await side.waitForSelector('#r-enkelttreff li');
-  sjekk('Altinn 2 av: søket etter enkelttilganger finner ikke migrerte Altinn 2-tjenester', !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
+  sjekk('søket etter enkelttilganger finner ikke utfasede tjenester', !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
   await side.fill('#r-enkeltsok', '');
   await gaa(side, '#/');
-  const hovedA2Av = await hovedsok('Taushetsbelagt');
-  sjekk('Altinn 2 av: hovedsøket treffer ikke Altinn 2-roller', !/Taushetsbelagt post - oppvekst/.test(hovedA2Av), hovedA2Av);
-  const hovedTjA2Av = await hovedsok('Correspondence Sanity');
-  sjekk('Altinn 2 av: hovedsøket treffer ikke migrerte Altinn 2-tjenester', !/Correspondence Sanity/.test(hovedTjA2Av.replace(/«[^»]*»/g, '')), hovedTjA2Av);
-  // Treff og pakkedata hentet med Altinn 2 på skal ikke bli stående når Altinn 2 slås av i samme utkast.
-  const a2Panel = async (paa) => {
-    await side.click('#innst-knapp');
-    await side.evaluate((p) => { const b = document.querySelector('#a2-bryter'); if (b) { if (b.checked !== p) b.click(); } else document.querySelector(`#innst-panel input[name="versjon"][value="${p ? 'begge' : '3'}"]`).click(); }, paa);
-    await side.keyboard.press('Escape');
-    await side.waitForFunction((v) => localStorage.getItem('navigator-versjon') === v, paa ? 'begge' : '3');
-    await klar(side);
-  };
-  await a2Panel(true);
-  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
-  await side.fill('#r-enkeltsok', 'Correspondence Sanity');
-  await side.waitForFunction(() => /Correspondence Sanity/.test(document.querySelector('#r-enkelttreff').textContent));
-  await a2Panel(false);
-  await side.waitForFunction(() => document.querySelector('#r-enkelttreff li'));
-  sjekk('Altinn 2 slått av i utkastet: søket etter enkelttilganger kjøres på nytt uten Altinn 2', (await side.inputValue('#r-enkeltsok')) === 'Correspondence Sanity'
-    && !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
-  await side.fill('#r-enkeltsok', '');
-  await a2Panel(true);
+  const hovedRolle = await hovedsok('Taushetsbelagt');
+  sjekk('hovedsøket treffer ikke Altinn 2-roller', !/Taushetsbelagt post - oppvekst/.test(hovedRolle), hovedRolle);
+  const hovedTj = await hovedsok('Correspondence Sanity');
+  sjekk('hovedsøket treffer ikke utfasede tjenester', !/Correspondence Sanity/.test(hovedTj.replace(/«[^»]*»/g, '')), hovedTj);
   await gaa(side, `#/roller/${aid}/pakke/ny`);
   await side.selectOption('#r-velg-omrade', 'forhold-ved-virksomheten');
   await klar(side);
   await side.click('#r-apne-aksjer-og-eierforhold');
-  await side.waitForSelector('.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]');
-  sjekk('Altinn 2 på: pakken i pakkeredigeringen har Altinn 2-tjenesten', await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'));
-  await side.fill('#r-velg-sok', 'Tidligere melding');
-  await a2Panel(false);
   await side.waitForSelector('.r-gruppe-hode');
   await side.waitForTimeout(200);
-  sjekk('Altinn 2 slått av i pakkeutkastet: søket i pakkens tjenester treffer ikke Altinn 2-tjenesten', !(await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'))
-    && !/Tidligere melding/.test(await tekst(side, '.r-grupper')), await tekst(side, '.r-grupper'));
-  await side.fill('#r-velg-sok', '');
+  sjekk('pakkens tjenester: ingen utfasede tjenester (2 tjenester i Aksjer og eierforhold)', !(await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'))
+    && /\b2 tjenester\b/.test(await tekst(side, '.r-gruppe-hode')), await tekst(side, '.r-gruppe-hode'));
+  await side.fill('#r-velg-sok', 'Tidligere melding');
   await side.waitForTimeout(200);
-  sjekk('Altinn 2 slått av i pakkeutkastet: pakken teller bare tjenester uten Altinn 2', /\b2 tjenester\b/.test(await tekst(side, '.r-gruppe-hode')), await tekst(side, '.r-gruppe-hode'));
+  sjekk('søket i pakkens tjenester treffer ikke den utfasede tjenesten', !/Tidligere melding/.test(await tekst(side, '.r-grupper')), await tekst(side, '.r-grupper'));
+  await side.fill('#r-velg-sok', '');
 
   // ---------- Rediger tekster ----------
   await gaa(side, '#/');
@@ -938,7 +895,38 @@ let nettleser;
     && (muligeSt.includes('sign') ? enk.nav_rekruttering_stillingsannonser.includes('sign') : JSON.stringify(enk.nav_rekruttering_stillingsannonser) === JSON.stringify(muligeSt)) && muligeSt.length > 0,
     JSON.stringify({ har: enk.nav_rekruttering_stillingsannonser, mulige: muligeSt }));
   sjekk('eksempel: ingen Altinn 2 og ingen personnavn', Object.keys(rektor.enkelttilganger || []).length === 2
-    && Object.values(eksWs.oppslag.tjenester).every((t) => !t.altinn2 && !t.skjult) && !/Eva|Lars|Tora|Mona|user_/.test(JSON.stringify(eksWs)));
+    && Object.values(eksWs.oppslag.tjenester).every((t) => !('altinn2' in t) && !('skjult' in t)) && !/Eva|Lars|Tora|Mona|user_/.test(JSON.stringify(eksWs)));
+  // Eldre lagret rolle og pakke med utfasede Altinn 2-valg: fjernes stille (vises ikke, ingen feil, borte etter neste lagring).
+  const A2TJ = 'acn-migratedcorrespondence-3008-102';
+  const lagtInn = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggUtfasedeValgIEksempel('rrektorer', ['a0236', 'sens'], [{ tjeneste: t, handlinger: ['read'] }]), A2TJ);
+  const utPid = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggEldrePakkeIEksempel({ navn: 'Eldre pakke med gammel post',
+    tilganger: [{ tjeneste: t, handlinger: ['read'], kilde: 'enkelttilgang' }, { tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'rolle:a0236' },
+      { tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }), A2TJ);
+  sjekk('eksempel: utfasede valg er lagt inn i minnet (som i en eldre lagret rolle og pakke)', !!lagtInn && lagtInn.altinnRoller.includes('a0236') && lagtInn.enkelttilganger.some((e) => e.tjeneste === A2TJ) && !!utPid);
+  const utSpor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn 2|skjult/;
+  const eksUt = await ex.evaluate(async () => { const s = await fetch('api/arbeidsomrade/eksempel'); return [s.status, await s.text()]; });
+  const eksUtJ = JSON.parse(eksUt[1]);
+  const pUt = (eksUtJ.pakker || []).find((p) => p.id === utPid) || {};
+  sjekk('eksempel: API-et viser ikke de utfasede valgene, heller ikke i tallene for pakken', eksUt[0] === 200 && !/a0236|acn-migratedcorrespondence|"sens"|"skjult"|"altinn2"/.test(eksUt[1])
+    && ((eksUtJ.roller || []).find((r) => r.id === 'rrektorer') || {}).altinnRoller.length === 0 && (pUt.tilganger || []).length === 1 && (pUt.antall || {}).tjenester === 1,
+    JSON.stringify(pUt).slice(0, 300));
+  await gaa(ex, '#/roller/eksempel/rolle/rrektorer');
+  sjekk('eksempel: rollen med utfasede valg åpnes uten feil, og valgene vises ikke', /Rektorer/.test(await tekst(ex, '#innhold .h1')) && !utSpor.test(await ex.evaluate(() => document.querySelector('#innhold').innerText))
+    && !(await finnes(ex, `#r-enkeltliste [data-tjeneste="${A2TJ}"]`)));
+  await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
+  sjekk('eksempel: samlet tilgang uten de utfasede valgene', !(await finnes(ex, `tr[data-tjeneste="${A2TJ}"]`)) && !utSpor.test(await ex.evaluate(() => document.querySelector('#innhold').innerText)));
+  await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${utPid}`);
+  sjekk('eksempel: den eldre pakken viser bare tilgangen som ikke er utfaset', !utSpor.test(await ex.evaluate(() => document.querySelector('#innhold').innerText))
+    && !(await finnes(ex, `#r-ipakken-liste [data-tjeneste="${A2TJ}"]`)), await tekst(ex, '.r-ipakken'));
+  await ex.click('#r-lagre-pakke');
+  await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
+  await klar(ex);
+  const iMinnet = await ex.evaluate(async () => { const m = await import('./assets/roller-lokal.js'); return { r: await m.testLeggUtfasedeValgIEksempel('rrektorer'), p: await m.testEksempelPakker() }; });
+  const utPakke = (iMinnet.p || []).find((p) => p.id === utPid) || { tilganger: [] };
+  sjekk('eksempel: etter neste lagring er de utfasede valgene borte (rolle og pakke)', !iMinnet.r.altinnRoller.includes('a0236') && !iMinnet.r.altinnRoller.includes('sens')
+    && !iMinnet.r.enkelttilganger.some((e) => e.tjeneste === A2TJ) && utPakke.tilganger.map((t) => t.tjeneste).join() === 'nav_tiltak_arbeidstrening', JSON.stringify(iMinnet).slice(0, 300));
+  const slettUt = await ex.evaluate(async (p) => (await fetch('api/arbeidsomrade/eksempel/pakker/' + p, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, utPid);
+  sjekk('eksempel: den eldre pakken kan slettes igjen', slettUt === 200, String(slettUt));
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
   sjekk('eksempel: samlet tilgang viser Skoleleder og de to enkelttilgangene', await finnes(ex, 'tr[data-tjeneste="nav_tiltak_arbeidstrening"]')
     && await finnes(ex, 'tr[data-tjeneste="nav_rekruttering_stillingsannonser"]') && /Skoleleder/.test(await tekst(ex, '#innhold')) && await finnes(ex, '#tu-eksempel-varsel'));

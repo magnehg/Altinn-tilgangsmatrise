@@ -544,8 +544,6 @@ function visInnst(ws) {
     try { await rapi('PUT', 'arbeidsomrade/' + aid, { navn }); C.meld(T.navnLagret); C.vis(); } catch (f) { visFeil(navnFeil, f); }
   } }, h('h2', { class: 'r-h2' }, T.navnPaaWs), felt({ id: 'r-wsnavn', etikett: T.navn, verdi: ws.arbeidsomrade.navn, hjelp: T.wsNavnHjelp }), navnFeil,
   h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-lagre-wsnavn' }, h('span', {}, T.lagreNavnet)));
-  const a2 = h('input', { type: 'checkbox', id: 'r-vis-a2', 'aria-describedby': 'r-vis-a2-hjelp', onchange: () => C.endreFilter('versjon', a2.checked ? 'begge' : '3') });
-  a2.checked = C.tilstand.versjon !== '3';
 
   const sikFeil = feilboks('r-sikkerhet-feil');
   const husk = h('input', { type: 'checkbox', id: 'r-innst-husk', onchange: async () => { await TU.settHusk(aid, husk.checked); C.meld(husk.checked ? 'Koden huskes på denne enheten.' : 'Koden huskes ikke lenger på denne enheten.'); } });
@@ -610,8 +608,6 @@ function visInnst(ws) {
     h('h1', { class: 'h1', tabindex: '-1' }, T.innstTittel), avsnitt(T.innstIngress, 'r-tekst'),
     h('div', { class: 'r-innst' },
       navnSkjema,
-      h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-visning-t' }, h('h2', { class: 'r-h2', id: 'r-visning-t' }, T.visning),
-        h('div', { class: 'r-avkryssrad' }, a2, h('label', { for: 'r-vis-a2' }, T.visA2)), h('p', { class: 'r-hjelp', id: 'r-vis-a2-hjelp' }, T.visA2Hjelp)),
       h('section', { class: 'r-kort r-seksjon', id: 'r-sikkerhet', 'aria-labelledby': 'r-sikkerhet-t' }, h('h2', { class: 'r-h2', id: 'r-sikkerhet-t' }, 'Delingskode og sikkerhet'),
         avsnitt('Arbeidsområdet er kryptert i nettleseren med delingskoden som nøkkel. Den som har koden, kan lese. Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen. Ta derfor vare på koden, og ta sikkerhetskopi.', 'r-tekst'),
         kodeFelt('r-innst-kode', ws.delingslenke, T.delingslenke),
@@ -643,14 +639,10 @@ function visInnstEksempel(ws) {
     try { await rapi('PUT', 'arbeidsomrade/' + ws.arbeidsomrade.id, { navn }); C.meld(T.navnLagret); C.vis(); } catch (f) { visFeil(navnFeil, f); }
   } }, h('h2', { class: 'r-h2' }, T.navnPaaWs), felt({ id: 'r-wsnavn', etikett: T.navn, verdi: ws.arbeidsomrade.navn, hjelp: 'I eksemplet endres navnet bare i denne fanen.' }), navnFeil,
   h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-lagre-wsnavn' }, h('span', {}, T.lagreNavnet)));
-  const a2 = h('input', { type: 'checkbox', id: 'r-vis-a2', 'aria-describedby': 'r-vis-a2-hjelp', onchange: () => C.endreFilter('versjon', a2.checked ? 'begge' : '3') });
-  a2.checked = C.tilstand.versjon !== '3';
   sett(wsLinje(ws, 'innstillinger'),
     h('h1', { class: 'h1', tabindex: '-1' }, T.innstTittel), avsnitt(TU_EKS_INNST, 'r-tekst'),
     h('div', { class: 'r-innst' },
       navnSkjema,
-      h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-visning-t' }, h('h2', { class: 'r-h2', id: 'r-visning-t' }, T.visning),
-        h('div', { class: 'r-avkryssrad' }, a2, h('label', { for: 'r-vis-a2' }, T.visA2)), h('p', { class: 'r-hjelp', id: 'r-vis-a2-hjelp' }, T.visA2Hjelp)),
       h('section', { class: 'r-kort r-seksjon', id: 'r-eksempel-innst', 'aria-labelledby': 'r-eksempel-innst-t' }, h('h2', { class: 'r-h2', id: 'r-eksempel-innst-t' }, 'Om eksemplet'),
         avsnitt(TU_EKS_VARSEL, 'r-tekst'),
         punkter([

@@ -2,8 +2,8 @@
 /**
  * Tester Egne roller og skreddersydde tilgangspakker (api/roller.php) over HTTP, med hele flyten:
  * innlogging med e-post (engangslenke), arbeidsområde, roller, skreddersydde pakker, samlet tilgang og eksport,
- * delingslenke (lesetilgang) og fornying, redaktører og invitasjoner, endringslogg, sletting, Altinn 2-regelen for lagrede valg
- * (vises ikke i noen form når Altinn 2 er av, beholdes på serveren), e-postene (navn og bunntekst som siste linje), og feiltilfeller
+ * delingslenke (lesetilgang) og fornying, redaktører og invitasjoner, endringslogg, sletting, utfasede Altinn 2-roller og -tjenester
+ * i eldre lagrede valg (fjernes stille: vises ikke, gir ingen feil, og er borte etter neste lagring), e-postene (navn og bunntekst som siste linje), og feiltilfeller
  * (ugyldige/utløpte/brukte lenker, validering, størrelsesgrenser, rate-begrensning, sperret lagring, ingen e-post i svar).
  *
  * Skriptet starter selv en egen utviklingsserver med en midlertidig lagringsmappe og testkonfig (e-post i logg-modus),
@@ -193,6 +193,26 @@ function archimate(string $xml): array
     return $ut;
 }
 
+/** Det lagrede arbeidsområdet slik det ligger på disken. */
+function lagret(string $aid): array
+{
+    global $LAGRING;
+    return json_decode((string) file_get_contents("$LAGRING/arbeidsomrader/$aid.json"), true);
+}
+
+/** Endrer det lagrede arbeidsområdet direkte på disken, som om det var lagret før de utfasede valgene ble tatt ut av dataene. */
+function endre_lagret(string $aid, callable $f): void
+{
+    global $LAGRING;
+    file_put_contents("$LAGRING/arbeidsomrader/$aid.json", json_encode($f(lagret($aid)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+/** Rollen med id-en i en liste av roller (eller []). */
+function rolle_i(array $roller, string $id): array
+{
+    return array_column($roller, null, 'id')[$id] ?? [];
+}
+
 function lenkefil(string $token): string
 {
     global $LAGRING;
@@ -346,38 +366,39 @@ sjekk('ugyldig pakke-id gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller",
 sjekk('pakker som tekst gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => 'lonn'], n($NE))['status'] === 400);
 sjekk('for mange pakker gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => array_fill(0, 251, 'lonn')], n($NE))['status'] === 400);
 sjekk('ukjent skreddersydd pakke gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'skreddersydde' => ['pfinnes']], n($NE))['status'] === 400);
-sjekk('Altinn 2-rolle gir 400 når Altinn 2 er av', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'altinnRoller' => ['a0236']], n($NE))['status'] === 400);
 sjekk('for langt behov gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'behov' => str_repeat('a', 1001)], n($NE))['status'] === 400);
+// Altinn 2 er fjernet: utfasede roller (data/fjernede.json, f.eks. a0236 og den ukjente koden sens) fjernes stille.
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller?versjon=begge", ['navn' => 'Arkivleder', 'altinnRoller' => ['a0236', 'daglig-leder'], 'pakker' => ['lonn']], n($NE));
-sjekk('Altinn 2-rolle godtas med versjon=begge', $x['status'] === 201, vis($x));
+sjekk('utfaset Altinn 2-rolle fjernes stille ved opprettelse (også med versjon=begge fra en eldre klient)', $x['status'] === 201
+    && (rolle_i($x['json']['roller'] ?? [], $x['json']['rolle'] ?? '')['altinnRoller'] ?? null) === ['daglig-leder'] && !str_contains($x['kropp'], 'a0236'), vis($x));
 $R_ARK = $x['json']['rolle'] ?? '';
+$lagretRoller = fn() => rolle_i(lagret($AID)['roller'] ?? [], $R_ARK)['altinnRoller'] ?? null;
+sjekk('den utfasede rollen er ikke lagret', $lagretRoller() === ['daglig-leder'], json_encode($lagretRoller()));
+endre_lagret($AID, function (array $ws) use ($R_ARK): array {
+    foreach ($ws['roller'] as &$r) {
+        if ($r['id'] === $R_ARK) {
+            $r['altinnRoller'] = ['a0236', 'daglig-leder', 'sens'];
+        }
+    }
+    return $ws;
+});
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
-sjekk('Altinn 2-regelen: lagret Altinn 2-rolle vises ikke i noen form når Altinn 2 er av', !str_contains($x['kropp'], 'a0236') && !str_contains($x['kropp'], '"skjult"')
-    && (array_column($x['json']['roller'], 'altinnRoller', 'id')[$R_ARK] ?? null) === ['daglig-leder'], vis($x));
-$A2NAVN = (string) (hent('GET', '/api/rolle/a0236?versjon=begge')['json']['rolle']['navn'] ?? hent('GET', '/api/rolle/a0236?versjon=begge')['json']['navn'] ?? '');
-sjekk('Altinn 2-rollens navn finnes (versjon=begge)', $A2NAVN !== '', $A2NAVN);
-sjekk('Altinn 2-regelen: navnet på Altinn 2-rollen står ikke i svaret når Altinn 2 er av', $A2NAVN !== '' && !str_contains($x['kropp'], $A2NAVN));
-sjekk('ingen altinn2-felt i standardmodus', !str_contains($x['kropp'], '"altinn2"'));
-$x2 = hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE));
-sjekk('med versjon=begge: altinn2=true og ikke skjult', ($x2['json']['oppslag']['roller']['a0236']['altinn2'] ?? null) === true && !isset($x2['json']['oppslag']['roller']['a0236']['skjult']));
+sjekk('eldre lagret rolle med utfasede roller: åpnes uten feil, og de vises ikke i noen form', $x['status'] === 200 && !str_contains($x['kropp'], 'a0236')
+    && !str_contains($x['kropp'], '"sens"') && !str_contains($x['kropp'], '"skjult"') && !str_contains($x['kropp'], '"altinn2"') && !str_contains($x['kropp'], 'finnesIkke')
+    && (rolle_i($x['json']['roller'] ?? [], $R_ARK)['altinnRoller'] ?? null) === ['daglig-leder'], vis($x));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet", null, n($NE));
+sjekk('… heller ikke i samlet tilgang', $xs['status'] === 200 && !str_contains($xs['kropp'], 'a0236') && array_column($xs['json']['kilder'] ?? [], 'id') === ['lonn', 'daglig-leder'],
+    json_encode(array_column($xs['json']['kilder'] ?? [], 'id')));
+sjekk('visningen alene lagrer ikke (valget står i fila til neste lagring)', $lagretRoller() === ['a0236', 'daglig-leder', 'sens'], json_encode($lagretRoller()));
 $x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['navn' => 'Arkivleder', 'behov' => 'Arkiv.'], n($NE));
-sjekk('PUT på rolle med Altinn 2-valg virker når Altinn 2 er av (svaret uten Altinn 2)', $x['status'] === 200 && !str_contains($x['kropp'], 'a0236'), vis($x));
-$rb = fn() => array_column(hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE))['json']['roller'] ?? [], 'altinnRoller', 'id')[$R_ARK] ?? [];
-sjekk('serveren beholder Altinn 2-valget (vises igjen med versjon=begge)', in_array('a0236', $rb(), true), json_encode($rb()));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['altinnRoller' => ['daglig-leder']], n($NE));
-sjekk('PUT med bare de synlige rollene når Altinn 2 er av: Altinn 2-rollen beholdes', $x['status'] === 200 && in_array('a0236', $rb(), true) && in_array('daglig-leder', $rb(), true), json_encode($rb()));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['altinnRoller' => []], n($NE));
-sjekk('PUT som fjerner alle synlige roller når Altinn 2 er av: bare Altinn 2-rollen står igjen på serveren', $x['status'] === 200 && $rb() === ['a0236'], json_encode($rb()));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK?versjon=begge", ['altinnRoller' => ['a0236', 'daglig-leder']], n($NE));
-sjekk('med versjon=begge kan Altinn 2-rollen endres som vanlig', $x['status'] === 200 && $rb() === ['a0236', 'daglig-leder'], json_encode($rb()));
+sjekk('neste lagring fjerner de utfasede rollene stille', $x['status'] === 200 && $lagretRoller() === ['daglig-leder'], vis($x) . ' ' . json_encode($lagretRoller()));
 $lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE));
-$lgb = hent('GET', "/api/arbeidsomrade/$AID/logg?versjon=begge", null, n($NE));
-sjekk('Altinn 2-regelen: endringsloggen nevner ikke Altinn 2-rollen når Altinn 2 er av', $lg['status'] === 200 && !str_contains($lg['kropp'], $A2NAVN) && !str_contains($lg['kropp'], 'a0236'), substr($lg['kropp'], 0, 400));
-sjekk('endringsloggen nevner Altinn 2-rollen med versjon=begge', str_contains($lgb['kropp'], $A2NAVN), substr($lgb['kropp'], 0, 400));
+sjekk('endringsloggen nevner ikke de utfasede rollene (bare endringen brukeren gjorde)', $lg['status'] === 200 && !str_contains($lg['kropp'], 'a0236')
+    && ($lg['json']['logg'][0]['detaljer'] ?? '') === 'Endret tjenestelig behov.', substr($lg['kropp'], 0, 400));
 $lgc = hent('GET', "/api/arbeidsomrade/$AID/logg?format=csv", null, n($NE));
-sjekk('Altinn 2-regelen: endringsloggen som CSV nevner ikke Altinn 2-rollen når Altinn 2 er av', $lgc['status'] === 200 && !str_contains($lgc['kropp'], $A2NAVN));
+sjekk('endringsloggen som CSV nevner heller ikke de utfasede rollene', $lgc['status'] === 200 && !str_contains($lgc['kropp'], 'a0236'));
 $x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ARK", ['altinnRoller' => ['a0236', 'daglig-leder']], n($NE));
-sjekk('Altinn 2-valg som allerede er lagret kan sendes tilbake når Altinn 2 er av', $x['status'] === 200, vis($x));
+sjekk('utfaset rolle sendt fra en eldre klient fjernes stille (200, ikke lagret)', $x['status'] === 200 && $lagretRoller() === ['daglig-leder'], vis($x));
 sjekk('PUT ukjent rolle gir 404', hent('PUT', "/api/arbeidsomrade/$AID/roller/rfinnes", ['navn' => 'x'], n($NE))['status'] === 404);
 sjekk('rolle i annet arbeidsområde gir 404', hent('PUT', "/api/arbeidsomrade/$AID2/roller/$R_PL", ['navn' => 'x'], n($NE))['status'] === 404);
 
@@ -573,9 +594,9 @@ sjekk('ugyldig format gir 400', hent('GET', "/api/arbeidsomrade/$AID/roller/$R_S
 sjekk('samlet for ukjent rolle gir 404', hent('GET', "/api/arbeidsomrade/$AID/roller/rfinnes/samlet", null, n($NE))['status'] === 404);
 sjekk('samlet uten nøkkel og delingslenke gir 404', in_array(hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet")['status'], [401, 404], true));
 $xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet", null, n($NE));
-$xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet?versjon=begge", null, n($NE));
-sjekk('samlet regner bare med Altinn 2 når det er slått på', count($xb['json']['tilganger'] ?? []) > count($xa['json']['tilganger'] ?? [])
-    && !in_array('a0236', array_column($xa['json']['kilder'] ?? [], 'id'), true), count($xa['json']['tilganger'] ?? []) . ' / ' . count($xb['json']['tilganger'] ?? []));
+$xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet?versjon=begge&a2=1", null, n($NE));
+sjekk('samlet tilgang: versjon= og a2= ignoreres', $xa['status'] === 200 && $xb['status'] === 200 && ($xa['json']['tilganger'] ?? null) === ($xb['json']['tilganger'] ?? [])
+    && ($xa['json']['kilder'] ?? null) === ($xb['json']['kilder'] ?? []), count($xa['json']['tilganger'] ?? []) . ' / ' . count($xb['json']['tilganger'] ?? []));
 
 echo "enkelttilganger (tjenester valgt enkeltvis)\n";
 $x = hent('GET', '/api/tjeneste/nav_syfo_dialog');
@@ -591,7 +612,11 @@ sjekk('ukjent tjeneste gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", 
 sjekk('ugyldig form gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => ['nav_syfo_dialog']], n($NE))['status'] === 400);
 sjekk('over 500 enkelttilganger gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => array_fill(0, 501, $e('nav_syfo_dialog', ['read']))], n($NE))['status'] === 400);
 sjekk('tjeneste uten kjente regler kan ikke få handlinger', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('altinn-support-dashboard-production', ['read'])]], n($NE))['status'] === 400);
-sjekk('Altinn 2-tjeneste gir 400 når Altinn 2 er av', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE))['status'] === 400);
+$UT = 'acn-migratedcorrespondence-3008-102'; // utfaset Altinn 2-tjeneste (data/fjernede.json)
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e($UT, ['read'])]], n($NE));
+sjekk('utfaset Altinn 2-tjeneste som enkelttilgang fjernes stille (201, uten enkelttilganger)', $x['status'] === 201
+    && (rolle_i($x['json']['roller'] ?? [], $x['json']['rolle'] ?? '')['enkelttilganger'] ?? null) === [] && !str_contains($x['kropp'], $UT), vis($x));
+hent('DELETE', "/api/arbeidsomrade/$AID/roller/" . ($x['json']['rolle'] ?? 'rx'), null, n($NE));
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Sykefraværskontakt', 'pakker' => ['sykefravaer-personopplysninger-saerlig-kategori'],
     'enkelttilganger' => [$e('nav_syfo_dialog', ['read']), $e('nav_syfo_dialog', ['write']), $e('udir-tilsyn-les', ['access']), $e('altinn-support-dashboard-production', [])]], n($NE));
 sjekk('opprett rolle med pakke og enkelttilganger', $x['status'] === 201, vis($x));
@@ -623,33 +648,29 @@ $sv = array_values(array_filter($A['rel'], fn($r) => $r[0] === 'Serving' && $r[1
 sjekk('ArchiMate: enkelttilgang er Serving fra tjenesten til rollen, med handlingen og «kan delegeres enkeltvis»', $A['feil'] === '' && count($sv) === 1
     && ($sv[0][3]['Handlinger'] ?? '') === 'Tilgang' && ($A['el'][$udir][2]['Kan delegeres enkeltvis'] ?? '') === 'ja'
     && isset(array_column(array_map(fn($e) => [$e[2]['Tjeneste-id'] ?? '', 1], $A['el']), 1, 0)['altinn-support-dashboard-production']), $A['feil'] . ' ' . json_encode($sv, JSON_UNESCAPED_UNICODE));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK?versjon=begge", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE));
-sjekk('PUT: Altinn 2-tjeneste godtas med versjon=begge', $x['status'] === 200, vis($x));
-$xa = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
-$xb = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?versjon=begge", null, n($NE));
-sjekk('Altinn 2-enkelttilgang regnes bare med når Altinn 2 er slått på', !in_array('acn-migratedcorrespondence-3008-102', array_map(fn($t) => $t['tjeneste']['id'], $xa['json']['tilganger'] ?? []), true)
-    && in_array('acn-migratedcorrespondence-3008-102', array_map(fn($t) => $t['tjeneste']['id'], $xb['json']['tilganger'] ?? []), true));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e('acn-migratedcorrespondence-3008-102', ['read'])]], n($NE));
-sjekk('lagret Altinn 2-enkelttilgang kan sendes tilbake når Altinn 2 er av', $x['status'] === 200, vis($x));
-sjekk('Altinn 2-regelen: svaret har ikke Altinn 2-tjenesten når Altinn 2 er av', !str_contains($x['kropp'], 'acn-migratedcorrespondence'), vis($x));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe'])]], n($NE));
-$eb = array_column(array_column(hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE))['json']['roller'] ?? [], 'enkelttilganger', 'id')[$R_ENK] ?? [], 'tjeneste');
-sjekk('PUT med bare synlige enkelttilganger når Altinn 2 er av: Altinn 2-tjenesten beholdes på serveren', $x['status'] === 200 && in_array('acn-migratedcorrespondence-3008-102', $eb, true), json_encode($eb));
+endre_lagret($AID, function (array $ws) use ($R_ENK, $UT): array {
+    foreach ($ws['roller'] as &$r) {
+        if ($r['id'] === $R_ENK) {
+            $r['enkelttilganger'][] = ['tjeneste' => $UT, 'handlinger' => ['read']];
+        }
+    }
+    return $ws;
+});
+$lagretEnk = fn() => array_column(rolle_i(lagret($AID)['roller'] ?? [], $R_ENK)['enkelttilganger'] ?? [], 'tjeneste');
 foreach (['' => 'JSON', '?format=csv' => 'CSV', '?format=integrasjon' => 'integrasjons-JSON', '?format=archimate' => 'ArchiMate'] as $q => $f) {
     $xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet$q", null, n($NE));
-    sjekk("Altinn 2-regelen: samlet tilgang ($f) uten Altinn 2-tjenesten når Altinn 2 er av", $xs['status'] === 200 && !str_contains($xs['kropp'], 'acn-migratedcorrespondence'), substr($xs['kropp'], 0, 200));
+    sjekk("eldre lagret rolle med utfaset enkelttilgang: samlet tilgang ($f) uten den, uten feil", $xs['status'] === 200 && !str_contains($xs['kropp'], 'acn-migratedcorrespondence'), substr($xs['kropp'], 0, 200));
 }
-$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=integrasjon&versjon=begge", null, n($NE));
-sjekk('integrasjons-JSON med versjon=begge har Altinn 2-tjenesten', str_contains($xs['kropp'], 'acn-migratedcorrespondence-3008-102'));
-$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=archimate&versjon=begge", null, n($NE));
-sjekk('ArchiMate med versjon=begge har Altinn 2-tjenesten', str_contains($xs['kropp'], 'acn-migratedcorrespondence-3008-102') && archimate($xs['kropp'])['feil'] === '');
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+sjekk('… og arbeidsområdet viser bare de tre andre enkelttilgangene', $x['status'] === 200 && !str_contains($x['kropp'], 'acn-migratedcorrespondence')
+    && count(rolle_i($x['json']['roller'] ?? [], $R_ENK)['enkelttilganger'] ?? []) === 3, vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_ENK", ['enkelttilganger' => [$e('nav_syfo_dialog', ['read', 'subscribe']), $e($UT, ['read'])]], n($NE));
+sjekk('PUT der en eldre klient sender den utfasede tjenesten tilbake: 200, og den lagres ikke', $x['status'] === 200 && !str_contains($x['kropp'], 'acn-migratedcorrespondence')
+    && $lagretEnk() === ['nav_syfo_dialog'], vis($x) . ' ' . json_encode($lagretEnk()));
 $lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
-$lgb = hent('GET', "/api/arbeidsomrade/$AID/logg?versjon=begge", null, n($NE))['json']['logg'] ?? [];
-$A2TJ = (string) (hent('GET', '/api/tjeneste/acn-migratedcorrespondence-3008-102?versjon=begge')['json']['tjeneste']['tittel'] ?? '');
-sjekk('endringsloggen nevner enkelttilgangene (versjon=begge: også Altinn 2-tjenesten)', (bool) array_filter($lgb, fn($l) => $l['type'] === 'rolle.endret'
-    && str_contains($l['detaljer'], 'enkelttilgangen') && $A2TJ !== '' && str_contains($l['detaljer'], $A2TJ)), json_encode(array_slice($lgb, 0, 3)));
-sjekk('Altinn 2-regelen: endringsloggen nevner ikke Altinn 2-tjenesten når Altinn 2 er av', $A2TJ !== '' && !str_contains(json_encode($lg, JSON_UNESCAPED_UNICODE), $A2TJ)
-    && (bool) array_filter($lg, fn($l) => $l['type'] === 'rolle.endret' && str_contains($l['detaljer'], 'Endret handlinger for')), json_encode(array_slice($lg, 0, 3), JSON_UNESCAPED_UNICODE));
+sjekk('endringsloggen nevner enkelttilgangene og handlingene, ikke den utfasede tjenesten', (bool) array_filter($lg, fn($l) => $l['type'] === 'rolle.endret'
+    && str_contains($l['detaljer'], 'enkelttilgangene') && str_contains($l['detaljer'], 'Endret handlinger for'))
+    && !str_contains(json_encode($lg, JSON_UNESCAPED_UNICODE), 'acn-migratedcorrespondence'), json_encode(array_slice($lg, 0, 3), JSON_UNESCAPED_UNICODE));
 sjekk('opprettelsen i loggen nevner enkelttilgangene', (bool) array_filter($lg, fn($l) => $l['type'] === 'rolle.opprettet' && $l['objekt'] === 'Sykefraværskontakt' && str_contains($l['detaljer'], 'enkelttilgangene')));
 $x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'minid-i-skolen', 'handlinger' => ['scopeaccess'], 'kilde' => 'enkelttilgang']]], n($NE));
 sjekk('skreddersydd pakke: enkelttilgang til tjeneste som ikke kan delegeres enkeltvis gir 400', $x['status'] === 400, vis($x));
@@ -663,30 +684,59 @@ $P_ENK = $x['json']['pakke'] ?? '';
 $pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_ENK] ?? [];
 sjekk('pakken med enkelttilganger: 2 tjenester, 3 tilganger', ($pk['antall']['tjenester'] ?? 0) === 2 && ($pk['antall']['tilganger'] ?? 0) === 3, json_encode($pk['antall'] ?? null));
 $PT = [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'enkelttilgang'], ['tjeneste' => 'app_staf_melding-bedrift', 'handlinger' => ['read', 'delete'], 'kilde' => 'enkelttilgang']];
-$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK?versjon=begge", ['tilganger' => array_merge($PT, [['tjeneste' => 'acn-migratedcorrespondence-3008-102', 'handlinger' => ['read'], 'kilde' => 'enkelttilgang']])], n($NE));
-sjekk('skreddersydd pakke: Altinn 2-tilgang godtas med versjon=begge', $x['status'] === 200, vis($x));
+endre_lagret($AID, function (array $ws) use ($P_ENK, $UT): array {
+    foreach ($ws['pakker'] as &$p) {
+        if ($p['id'] === $P_ENK) {
+            $p['tilganger'][] = ['tjeneste' => $UT, 'handlinger' => ['read'], 'kilde' => 'enkelttilgang'];
+            $p['tilganger'][] = ['tjeneste' => 'ske-innrapportering-amelding', 'handlinger' => ['read'], 'kilde' => 'rolle:a0236'];
+        }
+    }
+    return $ws;
+});
+$lagretPk = fn() => count(array_column(lagret($AID)['pakker'] ?? [], null, 'id')[$P_ENK]['tilganger'] ?? []);
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
 $pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_ENK] ?? [];
-sjekk('Altinn 2-regelen: Altinn 2-tilgangen i pakken vises ikke når Altinn 2 er av (heller ikke i tallene)', !str_contains($x['kropp'], 'acn-migratedcorrespondence')
-    && count($pk['tilganger'] ?? []) === 2 && ($pk['antall']['tjenester'] ?? 0) === 2, json_encode($pk['antall'] ?? null));
+sjekk('eldre lagret skreddersydd pakke med utfasede tilganger (tjeneste og rolle som kilde): vises ikke, heller ikke i tallene', $x['status'] === 200
+    && !str_contains($x['kropp'], 'acn-migratedcorrespondence') && !str_contains($x['kropp'], 'a0236')
+    && count($pk['tilganger'] ?? []) === 2 && ($pk['antall']['tjenester'] ?? 0) === 2 && ($pk['antall']['tilganger'] ?? 0) === 3 && $lagretPk() === 4, json_encode($pk['antall'] ?? null));
 $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK", ['tilganger' => $PT, 'beskrivelse' => 'Enkelttilganger.'], n($NE));
-$pkb = array_column(hent('GET', "/api/arbeidsomrade/$AID?versjon=begge", null, n($NE))['json']['pakker'] ?? [], null, 'id')[$P_ENK] ?? [];
-sjekk('PUT på pakken med bare synlige tilganger når Altinn 2 er av: Altinn 2-tilgangen beholdes på serveren', $x['status'] === 200 && count($pkb['tilganger'] ?? []) === 3, json_encode(array_column($pkb['tilganger'] ?? [], 'tjeneste')));
+sjekk('neste lagring av pakken fjerner de utfasede tilgangene stille', $x['status'] === 200 && $lagretPk() === 2, vis($x));
 $lgp = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE));
-sjekk('Altinn 2-regelen: loggen for pakken nevner ikke Altinn 2-tjenesten når Altinn 2 er av', !str_contains($lgp['kropp'], 'acn-migratedcorrespondence')
-    && !str_contains($lgp['kropp'], (string) (hent('GET', '/api/tjeneste/acn-migratedcorrespondence-3008-102?versjon=begge')['json']['tjeneste']['tittel'] ?? 'x-x')), substr($lgp['kropp'], 0, 300));
-$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK?versjon=begge", ['tilganger' => $PT], n($NE));
-sjekk('med versjon=begge kan Altinn 2-tilgangen fjernes fra pakken', $x['status'] === 200 && count(array_column($x['json']['pakker'] ?? [], null, 'id')[$P_ENK]['tilganger'] ?? []) === 2, vis($x));
+sjekk('loggen for pakken nevner bare endringen brukeren gjorde', ($lgp['json']['logg'][0]['detaljer'] ?? '') === 'Endret beskrivelse. Gjelder 1 rolle.'
+    && !str_contains($lgp['kropp'], 'acn-migratedcorrespondence'), substr($lgp['kropp'], 0, 300));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK?versjon=begge", ['tilganger' => array_merge($PT, [['tjeneste' => $UT, 'handlinger' => ['read'], 'kilde' => 'enkelttilgang']])], n($NE));
+sjekk('utfaset tilgang sendt fra en eldre klient fjernes stille (200, ikke lagret)', $x['status'] === 200 && $lagretPk() === 2
+    && count(array_column($x['json']['pakker'] ?? [], null, 'id')[$P_ENK]['tilganger'] ?? []) === 2, vis($x));
+// En eldre pakke der alle tilgangene var utfasede, blir tom og fjernes stille, også fra rollen som brukte den.
+endre_lagret($AID, function (array $ws) use ($R_ENK, $UT): array {
+    $ws['pakker'][] = ['id' => 'pa2only0001', 'navn' => 'Bare utfasede', 'beskrivelse' => '', 'lagetFor' => null,
+        'tilganger' => [['tjeneste' => $UT, 'handlinger' => ['read'], 'kilde' => 'enkelttilgang']], 'opprettet' => time(), 'endret' => time(), 'endretAv' => 'test'];
+    foreach ($ws['roller'] as &$r) {
+        if ($r['id'] === $R_ENK) {
+            $r['skreddersydde'][] = 'pa2only0001';
+        }
+    }
+    return $ws;
+});
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+sjekk('eldre pakke med bare utfasede tilganger: vises ikke (heller ikke i rollen), uten feil', $x['status'] === 200
+    && !str_contains($x['kropp'], 'pa2only0001') && !str_contains($x['kropp'], 'Bare utfasede'), vis($x));
+$xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
+sjekk('… og samlet tilgang for rollen er uten den, uten feil', $xs['status'] === 200 && !str_contains($xs['kropp'], 'pa2only0001') && !str_contains($xs['kropp'], 'acn-migratedcorrespondence'), substr($xs['kropp'], 0, 200));
+$x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK", ['beskrivelse' => 'Enkelttilganger igjen.'], n($NE));
+$lw = lagret($AID);
+sjekk('neste lagring fjerner den tomme pakken stille fra pakkene og rollene', $x['status'] === 200
+    && !in_array('pa2only0001', array_column($lw['pakker'] ?? [], 'id'), true)
+    && !in_array('pa2only0001', rolle_i($lw['roller'] ?? [], $R_ENK)['skreddersydde'] ?? [], true), vis($x));
 $S = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE))['json'];
 $mb = array_values(array_filter($S['tilganger'] ?? [], fn($t) => $t['tjeneste']['id'] === 'app_staf_melding-bedrift'))[0] ?? [];
 sjekk('samlet: enkelttilgang fra den skreddersydde pakken har pakken som kilde', ($mb['kilder'][0]['type'] ?? '') === 'skreddersydd' && ($mb['handlinger'] ?? []) === ['read', 'delete'], json_encode($mb));
 $x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
 $rd = array_column($x['json']['roller'] ?? [], null, 'id')[$R_ENK] ?? [];
-sjekk('lesevisningen viser enkelttilgangene i rollen (uten Altinn 2-tjenesten når Altinn 2 er av)', count($rd['enkelttilganger'] ?? []) === 1
+sjekk('lesevisningen viser enkelttilgangene i rollen (uten utfasede tjenester og roller)', count($rd['enkelttilganger'] ?? []) === 1
     && !str_contains($x['kropp'], 'acn-migratedcorrespondence') && !str_contains($x['kropp'], 'a0236'), vis($x));
 $xb = hent('GET', '/api/delt?versjon=begge', null, ['X-Delingslenke: ' . $DEL]);
-$rdb = array_column($xb['json']['roller'] ?? [], null, 'id')[$R_ENK] ?? [];
-sjekk('lesevisningen med versjon=begge viser også Altinn 2-tjenesten', count($rdb['enkelttilganger'] ?? []) === 2, vis($xb));
+sjekk('lesevisningen: versjon=begge ignoreres', $xb['status'] === 200 && ($xb['json']['roller'] ?? null) === ($x['json']['roller'] ?? []), vis($xb));
 sjekk('slett pakken og rollen med enkelttilganger', hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_ENK", [], n($NE))['status'] === 200
     && hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_ENK", [], n($NE))['status'] === 200);
 
@@ -795,7 +845,7 @@ $alle = json_decode((string) file_get_contents("$NAV/data/tilganger.json"), true
 $tj = json_decode((string) file_get_contents("$NAV/data/tjenester.json"), true);
 $par = [];
 foreach ($alle as $tid => $m) {
-    if ($tj[$tid]['altinn2'] ?? true) {
+    if (!isset($tj[$tid])) {
         continue;
     }
     foreach ($m as $kilde => $h) {

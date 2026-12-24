@@ -1,4 +1,4 @@
-"""Plasseringene i Datakart-visningen (data/kart.json og data/kart-altinn2.json).
+"""Plasseringene i Datakart-visningen (data/kart.json).
 
 Brukes av bygg-data.py. Ren Python (bare standardbiblioteket), deterministisk.
 
@@ -15,9 +15,7 @@ Hva som regnes ut:
     (kapasitetsbalansert power-diagram), og fast plass for hver tjeneste i feltet;
   - omrisset av temafeltene (SVG-sti), etikettpunkt og tone (naboer får ulik tone);
   - plassering av tjenesteeiere, tilgangspakker og roller (kraftutlegging rundt tjenestene deres).
-Altinn 2-tjenestene får egne plasser i en kantsone under kartet. Hele utlegget regnes med alt, så
-plassene er de samme uansett hva som vises; standardfila (kart.json) inneholder bare det som ikke er
-Altinn 2, og kart-altinn2.json inneholder alt.
+Utlegget regnes med tjenestene og rollene i dataene (bygg-data.py har allerede tatt ut de utfasede).
 """
 import collections
 import hashlib
@@ -67,8 +65,6 @@ def _r1(x):
 
 W, H = 1380.0, 1000.0
 X0, Y0, X1, Y1 = 14.0, 14.0, W - 14, H - 14
-HB = 300.0
-BY0, BY1 = H + 34, H + HB - 12
 GR = ['Allment', 'Bransje', 'Innbygger', 'Særskilt', 'Vergemål']
 TINTER = 5  # antall toner for temafeltene (fargene settes i assets/kart.css per fargetema)
 
@@ -106,7 +102,7 @@ WORD_NB = {'fetch': 'hent', 'get': 'hent', 'search': 'søk', 'lookup': 'slå opp
   'user': 'bruker', 'approval': 'godkjenning', 'aarlig': 'årlig', 'soke': 'søke', 'soeker': 'søker'}
 ORD = ['read', 'write', 'sign', 'subscribe', 'instantiate', 'confirm', 'delete', 'access', 'scopeaccess']
 TY = {'MaskinportenSchema': 'Maskinporten-skjema', 'GenericAccessResource': 'Generisk tilgangsressurs', 'CorrespondenceService': 'Korrespondanse',
-      'BrokerService': 'Formidlingstjeneste', 'Systemresource': 'Systemressurs', 'MigratedApp': 'Migrert app', 'AltinnApp': 'Altinn-app', 'Consent': 'Samtykke'}
+      'BrokerService': 'Formidlingstjeneste', 'Systemresource': 'Systemressurs', 'AltinnApp': 'Altinn-app', 'Consent': 'Samtykke'}
 B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 
 
@@ -364,8 +360,7 @@ def beregn(d):
         THEME[t] = 'uten'
         KILDE[t] = 2
 
-    A3 = sorted([t for t in tj if not tj[t]['altinn2']], key=lambda t: _h01(t))
-    A2 = sorted([t for t in tj if tj[t]['altinn2']], key=lambda t: _h01(t))
+    A3 = sorted(tj, key=lambda t: _h01(t))
     cnt = collections.Counter(THEME[t] for t in A3)
     TH = sorted(cnt, key=lambda o: -cnt[o])
     K = len(TH)
@@ -379,7 +374,7 @@ def beregn(d):
                 sim[a][TI[b]] += 1
                 sim[TI[b]][a] += 1
     for e in ei:
-        v = collections.Counter(TI[THEME[t]] for t in e['tjenester'] if not tj[t]['altinn2'])
+        v = collections.Counter(TI[THEME[t]] for t in e['tjenester'])
         ks = list(v)
         for i in ks:
             for j in ks:
@@ -645,55 +640,33 @@ def beregn(d):
         usedc = {tint[j] for j in adj[k] if j in tint}
         tint[k] = next((c for c in range(TINTER) if c not in usedc), 0)
 
-    # ---- Altinn 2: egen kantsone under hovedkartet ----
-    thx = {o: REG[TI[o]]['cx'] for o in TH}
-    a2s = sorted(A2, key=lambda t: (thx.get(THEME[t], W + 1), _h01(t)))
-    nA2 = len(a2s)
-    if nA2:
-        s2 = math.sqrt((X1 - X0) * (BY1 - BY0) / (nA2 * 1.04))
-        rows = max(1, int((BY1 - BY0) / (s2 * 0.866)))
-        cols = math.ceil(nA2 / rows)
-        sx = (X1 - X0) / cols
-        sy = (BY1 - BY0) / rows
-        for i, t in enumerate(a2s):
-            c, r_ = divmod(i, rows)
-            x = X0 + sx * (c + 0.5) + (sx * 0.25 if r_ % 2 else -sx * 0.25) * 0.0 + (_h01(t, 'jx') - 0.5) * sx * 0.3
-            y = BY0 + sy * (r_ + 0.5) + (_h01(t, 'jy') - 0.5) * sy * 0.3
-            pos[t] = (round(x, 1), round(y, 1))
-
     # ---- dimensjoner: tjenesteeiere og pakker ----
-    SV = A3 + a2s
-    SI = {t: i for i, t in enumerate(SV)}
+    SV = A3
     EV = [e for e in ei if e['tjenester']]
-    EV.sort(key=lambda e: -len([t for t in e['tjenester'] if not tj[t]['altinn2']]))
+    EV.sort(key=lambda e: -len(e['tjenester']))
     pk_svcs = collections.defaultdict(list)
     for t in SV:
         for s_, a in ti.get(t, {}).items():
             if s_.startswith('pakke:'):
                 pk_svcs[s_[6:]].append((t, a))
     PV = [p for p in pa if pk_svcs[p['id']]]
-    PV.sort(key=lambda p: -len([1 for t, a in pk_svcs[p['id']] if not tj[t]['altinn2']]))
+    PV.sort(key=lambda p: -len(pk_svcs[p['id']]))
 
     def cen_(ts):
-        # I N6 var plassene til Altinn 3-tjenester numpy-tall (vanlig summering i sum()) og plassene til
-        # Altinn 2-tjenester Python-tall (kompensert summering); ts er alltid bare den ene sorten.
-        sm = _py_sum if tj[ts[0]]['altinn2'] else _plain_sum
-        return sm(pos[t][0] for t in ts) / len(ts), sm(pos[t][1] for t in ts) / len(ts)
-    nodes = []  # [type, id, x, y, r, i hovedkartet]
+        return _plain_sum(pos[t][0] for t in ts) / len(ts), _plain_sum(pos[t][1] for t in ts) / len(ts)
+    nodes = []  # [type, id, x, y, r]
     for e in EV:
-        a3 = [t for t in e['tjenester'] if not tj[t]['altinn2']]
-        ts = a3 or e['tjenester']
+        ts = e['tjenester']
         x, y = cen_(ts)
-        nodes.append(['e', e['id'], x, y, 5 + 1.5 * math.sqrt(len(ts)), bool(a3)])
+        nodes.append(['e', e['id'], x, y, 5 + 1.5 * math.sqrt(len(ts))])
     for p in PV:
-        a3 = [t for t, a in pk_svcs[p['id']] if not tj[t]['altinn2']]
-        ts = a3 or [t for t, a in pk_svcs[p['id']]]
+        ts = [t for t, a in pk_svcs[p['id']]]
         x, y = cen_(ts)
-        nodes.append(['p', p['id'], x, y, 5 + 0.75 * math.sqrt(len(ts)), bool(a3)])
+        nodes.append(['p', p['id'], x, y, 5 + 0.75 * math.sqrt(len(ts))])
     NP = [[n[2], n[3]] for n in nodes]
     NR = [n[4] for n in nodes]
     NP0 = [list(q) for q in NP]
-    klem = [((Y0 + NR[i], Y1 - NR[i]) if n[5] else (BY0 + NR[i], BY1 - NR[i])) for i, n in enumerate(nodes)]
+    klem = [(Y0 + NR[i], Y1 - NR[i]) for i in range(len(nodes))]
     NP = _frastot(NP, NR, NP0, 500, 7, 0.35, klem)
     for i, n in enumerate(nodes):
         n[2], n[3] = round(NP[i][0], 1), round(NP[i][1], 1)
@@ -706,41 +679,25 @@ def beregn(d):
             if s_.startswith('rolle:'):
                 r_svcs[s_[6:]].append((t, a))
     RV = [r_ for r_ in ro if r_svcs[r_['id']] or any(p in PI for p in r_['pakker'])]
-
-    def r_a3(r_):
-        return [t for t, a in r_svcs[r_['id']] if not tj[t]['altinn2']]
-    RV.sort(key=lambda r_: (r_['altinn2'], -len(r_a3(r_)), -len(r_svcs[r_['id']]), r_['navn']))
+    RV.sort(key=lambda r_: (-len(r_svcs[r_['id']]), r_['navn']))
     rnodes = []
     for r_ in RV:
-        a3 = r_a3(r_)
         al = [t for t, a in r_svcs[r_['id']]]
-        pp = [nodes[len(EV) + PI[p]] for p in r_['pakker'] if p in PI]
-        pm = [q for q in pp if q[5]]
-        if a3:
-            x, y = cen_(a3)
-            main = True
-            n_ = len(a3)
-        elif pm:
-            x = _py_sum(q[2] for q in pm) / len(pm)
-            y = _py_sum(q[3] for q in pm) / len(pm)
-            main = True
-            n_ = len(al) or len(pm)
-        elif al:
+        if al:
             x, y = cen_(al)
-            main = False
             n_ = len(al)
         else:
+            pp = [nodes[len(EV) + PI[p]] for p in r_['pakker'] if p in PI]
             x = _py_sum(q[2] for q in pp) / len(pp)
             y = _py_sum(q[3] for q in pp) / len(pp)
-            main = False
             n_ = len(pp)
-        rnodes.append([x, y, 5 + 0.75 * math.sqrt(n_), main])
+        rnodes.append([x, y, 5 + 0.75 * math.sqrt(n_)])
     FP = [[n[2], n[3]] for n in nodes]
     FR = [n[4] for n in nodes]
     RP = [[n[0], n[1]] for n in rnodes]
     RR = [n[2] for n in rnodes]
     RP0 = [list(q) for q in RP]
-    klem = [((Y0 + RR[i], Y1 - RR[i]) if n[3] else (BY0 + RR[i], BY1 - RR[i])) for i, n in enumerate(rnodes)]
+    klem = [(Y0 + RR[i], Y1 - RR[i]) for i in range(len(rnodes))]
     RGAP = 44  # romslig avstand mellom rollenoder, så lenkene til nabo-roller kan treffes hver for seg
     if RP:
         RP = _frastot(RP, RR, RP0, 600, RGAP, 0.35, klem, fast=(FP, FR), fast_gap=8, fast_styrke=0.5)
@@ -757,51 +714,34 @@ def beregn(d):
         return (t[:1].upper() + t[1:]) if t else a
 
     return {
-        'd': d, 'P': P, 'O': O, 'THEME': THEME, 'KILDE': KILDE, 'TH': TH, 'cnt': cnt, 'A3': A3, 'a2s': a2s,
+        'd': d, 'P': P, 'O': O, 'THEME': THEME, 'KILDE': KILDE, 'TH': TH, 'cnt': cnt, 'A3': A3,
         'pos': pos, 'REG': REG, 'tint': tint, 'EV': EV, 'PV': PV, 'RV': RV, 'nodes': nodes, 'rnodes': rnodes,
         'RP': RP, 'pk_svcs': pk_svcs, 'r_svcs': r_svcs, 'readable': readable, 's': s, 'NC': NC,
     }
 
 
 # ---------------- data til klienten ----------------
-def lag_data(L, med_a2):
-    """Kartdata i samme form som i N6 (pluss id-er, omriss og filterfelt).
-    med_a2=False: bare det som ikke er Altinn 2 (ingen Altinn 2-tjenester, -roller, -tilganger eller felt).
-    med_a2=True: alt, identisk med N6s data."""
+def lag_data(L):
+    """Kartdata i samme form som i N6 (pluss id-er, omriss og filterfelt)."""
     d = L['d']
-    tj, ti, ro, om = d['tjenester'], d['tilganger'], d['roller'], d['omrader']
+    tj, ti, om = d['tjenester'], d['tilganger'], d['omrader']
     P, O, THEME, TH, cnt, pos = L['P'], L['O'], L['THEME'], L['TH'], L['cnt'], L['pos']
     readable = L['readable']
     A3 = L['A3']
-    SV = A3 + L['a2s'] if med_a2 else list(A3)
+    SV = list(A3)
     SI = {t: i for i, t in enumerate(SV)}
     nodes = L['nodes']
     nE = len(L['EV'])
     ecoord = {n[1]: n for n in nodes[:nE]}
     pcoord = {n[1]: n for n in nodes[nE:]}
-    rcoord = {r_['id']: (L['RP'][j], L['rnodes'][j][3]) for j, r_ in enumerate(L['RV'])}
-
-    def i_sv(t):
-        return t in SI
-    pk_svcs = {p: [x for x in v if i_sv(x[0])] for p, v in L['pk_svcs'].items()}
-    EV = [e for e in L['EV'] if any(i_sv(t) for t in e['tjenester'])]
-    PV = [p for p in L['PV'] if pk_svcs.get(p['id'])]
+    rcoord = {r_['id']: L['RP'][j] for j, r_ in enumerate(L['RV'])}
+    pk_svcs = L['pk_svcs']
+    EV = L['EV']
+    PV = L['PV']
     PI = {p['id']: j for j, p in enumerate(PV)}
-    if med_a2:
-        RV = list(L['RV'])
-    else:
-        # Som i API-et: Altinn 2-roller og ukjente rollekoder som bare finnes på grunn av Altinn 2-tjenester er ikke med.
-        alle = collections.defaultdict(list)
-        for t, m in ti.items():
-            for k in m:
-                if k.startswith('rolle:'):
-                    alle[k[6:]].append(t)
-        a2avledet = {r_['id'] for r_ in ro if not r_['altinn2'] and r_['kilde'] == 'Ukjent' and not r_.get('pakker')
-                     and alle[r_['id']] and all(tj.get(t, {}).get('altinn2') for t in alle[r_['id']])}
-        RV = [r_ for r_ in L['RV'] if not r_['altinn2'] and r_['id'] not in a2avledet
-              and (any(i_sv(t) for t, a in L['r_svcs'][r_['id']]) or any(p in PI for p in r_['pakker']))]
+    RV = L['RV']
     RIDS = {r_['id'] for r_ in RV}
-    r_svcs = {r_['id']: [x for x in L['r_svcs'][r_['id']] if i_sv(x[0])] for r_ in RV}
+    r_svcs = {r_['id']: L['r_svcs'][r_['id']] for r_ in RV}
 
     # handlinger
     acts_brukt = set(x for t in SV for s_ in ti.get(t, {}) for x in ti[t][s_]
@@ -822,8 +762,6 @@ def lag_data(L, med_a2):
     TYL = sorted(set(TY.get(tj[t]['type'], tj[t]['type']) for t in SV))
     TYI = {x: i for i, x in enumerate(TYL)}
     TH2 = list(TH)
-    if med_a2:
-        TH2 += sorted(set(THEME[t] for t in L['a2s']) - set(TH))
     TH2 += sorted(set(P[p['id']]['omrade'] for p in PV) - set(TH2), key=lambda o: O[o]['navn'])
     TI2 = {o: i for i, o in enumerate(TH2)}
 
@@ -849,9 +787,7 @@ def lag_data(L, med_a2):
     EXT = {'w': fcode(WLs), 'wi': enc_set(wsv), 'wu': enc([WLSI[stripw(tj[SV[i]]['lenke'])] for i in wsv]),
            'ai': enc_set(asv), 'a': fcode(ASs), 'au': enc([ASI[tj[SV[i]]['altinnApp']] for i in asv])}
     REG = L['REG']
-    DATA = {'nA3': len(A3), 'W': W, 'H': H}
-    if med_a2:
-        DATA['HB'] = HB
+    DATA = {'W': W, 'H': H}
     DATA.update({
         'th': [[tname(o), _wrap(tname(o), 22 if cnt.get(o, 0) >= 60 else 16), cnt.get(o, 0), GR.index(O[o]['gruppe']) if o in O else -1] for o in TH2],
         'gr': GR,
@@ -900,8 +836,9 @@ def lag_data(L, med_a2):
             if c_ != svc_def[t]:
                 exc += [k - prev - 1, RCI[c_]]
                 prev = k
-        (rx, ry), main = rcoord[r_['id']]
-        DATA['r'].append([r_['navn'], round(rx, 1), round(ry, 1), (1 if r_['altinn2'] else 0) + (2 if main else 0),
+        rx, ry = rcoord[r_['id']]
+        # r[3] = 2: rollen ligger i kartet (fast verdi, beholdt så formatet er det samme)
+        DATA['r'].append([r_['navn'], round(rx, 1), round(ry, 1), 2,
                           RKI[r_['kilde']], enc_set([PI[p] for p in r_['pakker'] if p in PI]), enc_set([SI[t] for t, a in lst]), enc(exc)])
 
     # ---- tillegg for Navigatøren (ikke i N6) ----
@@ -916,6 +853,5 @@ def lag_data(L, med_a2):
 
 
 def lag_kart(d):
-    """Returnerer (standard, med Altinn 2) som dict-er klare for json.dump."""
-    L = beregn(d)
-    return lag_data(L, False), lag_data(L, True)
+    """Returnerer kartdataene som en dict klar for json.dump."""
+    return lag_data(beregn(d))

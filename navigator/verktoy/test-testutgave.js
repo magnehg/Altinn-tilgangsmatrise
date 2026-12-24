@@ -21,13 +21,15 @@
  * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
  * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
  * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på (også at søk i rolleoversikten, hovedsøket, Altinn-roller, enkelttilganger
- * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px, uten lagring, ingen
+ * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px,
+ * mobil og nettbrett med berøring (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema, se mobil.js), uten lagring, ingen
  * alert/confirm/prompt, rapporter (utskriftsvisning; nedlasting via downloads-stubben, .odt/.ods via reserven; Datakart PNG/SVG;
  * eksempelarbeidsområdet), ingen andre nedlastinger, ingen hemmeligheter i adressen, tilgjengelighet (axe-core når AXE_CORE er satt,
  * og egne sjekker) på hvert skjermbildepunkt, ingen konsollfeil. */
 'use strict';
 const { chromium } = require('playwright');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
+const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -205,8 +207,8 @@ let nettleser;
   const dialoger = [];
   const nedlastinger = [];
   const adresser = [];
-  const nyKontekst = async (cfg, viewport = { width: 1440, height: 1000 }) => {
-    const k = await nettleser.newContext({ viewport, acceptDownloads: true });
+  const nyKontekst = async (cfg, viewport = { width: 1440, height: 1000 }, enhet = null) => {
+    const k = await nettleser.newContext(enhet ? { ...enhet, acceptDownloads: true } : { viewport, acceptDownloads: true });
     await k.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASIS });
     await k.exposeFunction('tuTestDb', dbKall);
     await k.addInitScript(falskClaude, cfg);
@@ -1091,6 +1093,36 @@ let nettleser;
   await klar(exm);
   await bilde(exm, 'T53-eksempel-mobil');
   await kXm.close();
+
+  // Mobil og nettbrett med berøring (iPhone 13, iPad Mini, 360 px; lyst og mørkt tema): banneret, Utforsk, Datakart og
+  // eksempelarbeidsområdet (oversikt, rolle, samlet tilgang, ny skreddersydd pakke, endringslogg, innstillinger og rapporten).
+  // Ingen vannrett rulling, ingenting utenfor skjermkanten, ingen tekst oppå annen tekst og 44 px trykkflate (se mobil.js).
+  for (const [enhet, tema] of [['iPhone 13', 'petrol'], ['iPhone 13', 'kontrollrom'], ['iPad Mini', 'petrol'], ['iPad Mini', 'kontrollrom'], ['360 px', 'petrol']]) {
+    const kD = await nyKontekst({ id: null, eier: false }, null, ENHETER[enhet]);
+    await kD.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+    const md = lytt(await kD.newPage(), 'mobil ' + enhet);
+    const avvik = [];
+    const mål = async (navn) => { const a = await mobilsjekk(md); if (a.length) avvik.push(`${navn}: ${beskrivMobil(a)}`); };
+    await md.goto(BASIS + '/');
+    await klar(md);
+    await mål('Utforsk med banneret');
+    for (const h of ['#/pakke/a-ordning', '#/datakart?valgt=pakke:a-ordning', '#/roller', '#/roller/logg-inn', '#/roller/eksempel', '#/roller/eksempel/rolle/rrektorer',
+      '#/roller/eksempel/rolle/rrektorer/samlet', '#/roller/eksempel/logg', '#/roller/eksempel/innstillinger']) {
+      await gaa(md, h);
+      if (h.startsWith('#/datakart')) { await md.waitForSelector('.kart-skuff h2'); await md.waitForTimeout(200); }
+      await mål(h);
+    }
+    await gaa(md, '#/roller/eksempel/pakke/ny');
+    await md.waitForSelector('.r-velg-verktoy');
+    await mål('ny skreddersydd pakke (pakkevelgeren)');
+    await gaa(md, '#/roller/eksempel');
+    await md.tap('#r-rapport-ws');
+    await md.waitForSelector('#rapport-visning');
+    await mål('rapport for arbeidsområdet');
+    await md.keyboard.press('Escape');
+    sjekk(`mobil ${enhet} [${tema}]: banneret og eksempelarbeidsområdet uten vannrett rulling, kuttet eller overlappende tekst, og med 44 px trykkflate`, avvik.length === 0, avvik.join(' || '));
+    await kD.close();
+  }
 
   const nyeKall = dbLogg.slice(dbFor);
   const skrivinger = nyeKall.filter(([op]) => op === 'set' || op === 'delete');

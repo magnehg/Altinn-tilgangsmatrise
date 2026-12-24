@@ -359,3 +359,24 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .kart-tidlig strong { color: var(--okInk); }
 .kart-hode::after { content: ''; order: 8; flex-basis: 100%; height: 0; }
 .kart-hode .kart-tidlig { order: 9; margin: 2px 0 0; }
+
+/* ---------- berøringsskjerm: større trykkflate i Datakart ---------- */
+/* Knappene i verktøylinjen, bryterne og skuffen får minst 44 px. Punktene i selve kartet (tjenester, perler, noder,
+   «+ flere» og nettsidelenker) beholder tegningen, men får en usynlig trykkflate rundt seg på minst 44 × 44 px. */
+@media (pointer: coarse) {
+  .kart-knapp, .kart-knapp.liten, .kart-bryter, .kart-smule, .kart-til-liste, .kart-ext-knapp, .kart-lp-omrade, .kart-lp-pakke,
+  .kart-treff-b, .kart-over .kart-knapp, .kart-kl-knapp { min-height: 44px; }
+  .kart-felt { height: 44px; }
+  .kart-zoom button { min-width: 44px; height: 44px; }
+  .kart-ikonknapp { width: 44px; height: 44px; }
+  .kart-maks-knapp { min-width: 44px; }
+  .kart-rad-pluss { width: 44px; height: 44px; border-radius: 22px; }
+  .kart-ext-liten { height: 44px; min-width: 44px; justify-content: center; }
+  /* Punktene i kartet får ikke usynlige, forstørrede trykkflater her: de ville overlappe nabopunktene og lenkene i lister.
+     Et trykk som bommer litt, sendes i stedet til nærmeste punkt i kart.js (lyttere). */
+}
+/* Smal skjerm: zoom- og panoreringsknappene deler bredden jevnt i stedet for å brytes med et tomt felt bak seg. */
+@media (max-width: 520px) {
+  .kart-zoom { display: flex; width: 100%; box-sizing: border-box; }
+  .kart-zoom > * { flex: 1 1 auto; }
+}

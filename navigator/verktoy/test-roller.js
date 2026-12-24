@@ -17,11 +17,14 @@
  * og serveren beholder dem; søkene i oversikten, «Legg til eksisterende», Altinn-roller, enkelttilganger og pakkens tjenester treffer
  * ikke Altinn 2 når det er av, heller ikke med treff og pakkedata hentet før Altinn 2 ble slått av i samme utkast), navn «Navigatøren», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
- * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt, ingen konsollfeil.
+ * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt,
+ * mobil og nettbrett (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema: ingen vannrett rulling, ingen tekst oppå annen tekst,
+ * 44 px trykkflate, se mobil.js), ingen konsollfeil.
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
+const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -945,6 +948,58 @@ let server;
   await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
   await klar(side);
   sjekk('den felles pakken er slettet', /\(1\)/.test(await tekst(side, '#r-skr-t')) && !/Felles lederstøtte/.test(await tekst(side, '#r-skrliste')));
+
+  // ---------- mobil og nettbrett (iPhone 13, iPad Mini, 360 px; lyst og mørkt tema) ----------
+  // Innlogget med samme nøkkel som eieren. Ingen vannrett rulling, ingenting utenfor skjermkanten, ingen tekst oppå
+  // annen tekst, og minst 44 × 44 px trykkflate på knapper og faner (se mobil.js).
+  console.log('Mobil og nettbrett');
+  {
+    const nokkel = await side.evaluate(() => localStorage.getItem('navigator-roller-nokkel'));
+    const skrHref = await side.evaluate((a) => { const x = [...document.querySelectorAll('a[href]')].map((e) => e.getAttribute('href')).find((h) => h.startsWith(`#/roller/${a}/`) && h.includes('/pakke/') && !h.endsWith('/ny')); return x || null; }, aid);
+    const ruter = [['arbeidsområdet', `#/roller/${aid}`], ['rollen', `#/roller/${aid}/rolle/${rid}`], ['samlet tilgang', `#/roller/${aid}/rolle/${rid}/samlet`],
+      ['ny skreddersydd pakke', `#/roller/${aid}/pakke/ny`], ['endringsloggen', `#/roller/${aid}/logg`], ['innstillinger', `#/roller/${aid}/innstillinger`], ['mine arbeidsområder', '#/roller/mine']];
+    if (skrHref) ruter.splice(3, 0, ['skreddersydd pakke', skrHref]);
+    for (const [enhet, tema] of [['iPhone 13', 'petrol'], ['iPhone 13', 'kontrollrom'], ['iPad Mini', 'petrol'], ['iPad Mini', 'kontrollrom'], ['360 px', 'petrol']]) {
+      const km = await nettleser.newContext({ ...ENHETER[enhet] });
+      await km.addInitScript(([t, n]) => { if (!sessionStorage.getItem('mob-init')) { localStorage.clear(); localStorage.setItem('navigator-tema', t); if (n) localStorage.setItem('navigator-roller-nokkel', n); sessionStorage.setItem('mob-init', '1'); } }, [tema, nokkel]);
+      const ms = await km.newPage();
+      lytt(ms, 'mobil ' + enhet);
+      await ms.goto(BASIS + '/#/roller/' + aid);
+      await klar(ms);
+      const avvik = [];
+      for (const [navn, hash] of ruter) {
+        await gaa(ms, hash);
+        const a = await mobilsjekk(ms);
+        if (a.length) avvik.push(`${navn}: ${beskrivMobil(a)}`);
+      }
+      // rapporten for rollen (utskriftsvisningen) og bekreftelsesdialogen
+      await gaa(ms, `#/roller/${aid}/rolle/${rid}`);
+      await ms.tap('#r-rapport-rolle');
+      await ms.waitForSelector('#rapport-visning');
+      let a = await mobilsjekk(ms);
+      if (a.length) avvik.push(`rapport: ${beskrivMobil(a)}`);
+      await ms.keyboard.press('Escape');
+      await ms.tap('#r-slett-rolle');
+      await ms.waitForSelector('dialog.r-bekreft[open]');
+      a = await mobilsjekk(ms);
+      const dlg = await ms.evaluate(() => { const r = document.querySelector('dialog.r-bekreft[open]').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; });
+      if (a.length || !dlg) avvik.push(`bekreftelse: ${beskrivMobil(a)}${dlg ? '' : ' dialogen går utenfor skjermen'}`);
+      await ms.tap('#r-b-avbryt');
+      sjekk(`mobil ${enhet} [${tema}]: Egne roller uten vannrett rulling, kuttet eller overlappende tekst, og med 44 px trykkflate`, avvik.length === 0, avvik.join(' || '));
+      await km.close();
+    }
+    // forsiden og innloggingen uten nøkkel (kontolinjen «Ikke innlogget» / «Logg inn» ligger ikke oppå navnet)
+    for (const enhet of ['iPhone 13', '360 px']) {
+      const km = await nettleser.newContext({ ...ENHETER[enhet] });
+      const ms = await km.newPage();
+      lytt(ms, 'mobil uten nøkkel');
+      const avvik = [];
+      for (const hash of ['#/roller', '#/roller/logg-inn']) { await ms.goto(BASIS + '/' + hash); await klar(ms); const a = await mobilsjekk(ms); if (a.length) avvik.push(`${hash}: ${beskrivMobil(a)}`); }
+      sjekk(`mobil ${enhet}: forsiden og innloggingen i Egne roller (kontolinjen ligger under visningsvalgene)`, avvik.length === 0, avvik.join(' || '));
+      if (enhet === 'iPhone 13') await bilde(ms, 'RS40-mobil-forside', false);
+      await km.close();
+    }
+  }
 
   // ---------- slett rollen og pakken ----------
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);

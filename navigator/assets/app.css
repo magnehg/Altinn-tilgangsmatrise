@@ -648,6 +648,14 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 
 /* Smal skjerm: innstillingspanelet festes til hele toppfeltet, ikke til tannhjulet, så det aldri havner utenfor
    skjermkanten (verktøyknappene kan ligge til venstre, for eksempel når «Rediger tekster» vises). */
+/* Mellombredde (nettbrett, 701–900 px): tannhjulet står til venstre på andre linje (eller midt på første linje på
+   forsiden), så et panel festet til høyre kant av knappen ville gått ut over venstre skjermkant. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .topp-indre { position: relative; }
+  .innst { position: static; }
+  .innst-panel { left: 20px; right: auto; top: auto; margin-top: 8px; width: min(420px, calc(100% - 40px)); }
+  .forside-modus .innst-panel { left: auto; right: 20px; }
+}
 @media (max-width: 700px) {
   .topp-indre { position: relative; }
   .innst { position: static; }
@@ -702,6 +710,9 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
 }
 @media (max-width: 400px) { .visning-valg svg { display: none; } }
+/* smal skjerm: kontolinjen i Egne roller («Ikke innlogget» / «Logg inn», arbeidsområdet) får en egen rad under
+   visningsvalgene, så den aldri ligger oppå navnet og undertittelen. */
+@media (max-width: 520px) { .topp-indre > .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; } }
 /* «Gjelder for» får plass på 320 px (WCAG 1.4.10): knappene brytes til ny linje i stedet for å gå ut av skjermen. */
 @media (max-width: 400px) { .segment { flex-wrap: wrap; max-width: 100%; } .segment button { padding: 0 10px; } }
 
@@ -760,3 +771,25 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Under omtrent 1040 piksler er det ikke plass til navn, visningsvalg og verktøy på én linje. Da brytes verktøyene
    ned og høyrejusteres under visningsvalgene i stedet for å bli stående alene til venstre. */
 @media (min-width: 901px) and (max-width: 1039px) { .forside-modus .topp-indre > .verktoy { margin-left: auto; } }
+
+/* ---------- berøringsskjerm (mobil og nettbrett) ---------- */
+/* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
+   Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
+@media (pointer: coarse) {
+  .knapp, .segment button, .visning-valg, .kart-lenke, .om-lenke, .innst-knapp, .omrader-bryter,
+  .bredde-valg button, .forside-sokknapp { min-height: 44px; }
+  .knapp, .knapp.liten { height: auto; }
+  a.brikke.liten, button.brikke.liten { min-height: 44px; }
+  .segment button { height: 44px; }
+  .brikke { min-height: 44px; }
+  .lukk, .ikonknapp { width: 44px; height: 44px; }
+  .radio { min-height: 44px; }
+  /* brødsmuler og lenken i bunnteksten: høyere trykkflate uten at teksten flytter seg */
+  .smuler a, .smuler .smule-knapp { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .smuler, .smuler ol { row-gap: 0; }
+  .bunn-data a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* søkeforslagene */
+  #sok-liste [role="option"] { min-height: 44px; }
+  .om-toc a { min-height: 44px; }
+  .eier-verdi .med-ikon > a { display: inline-flex; align-items: center; min-height: 44px; }
+}

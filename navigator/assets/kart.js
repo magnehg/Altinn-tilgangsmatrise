@@ -1218,6 +1218,40 @@ export class Datakart {
     // Et klikk der pekeren har flyttet seg mer enn noen få px siden den ble trykket ned, regnes som dra og gjør ingenting.
     const oyAv = (e) => { const el = e.target && e.target.closest ? e.target.closest('path[data-oy]') : null; return el && this.rot.contains(el) && !this.K.state.sel ? el : null; };
     this.rot.addEventListener('pointerdown', (e) => { this.trykk = { x: e.clientX, y: e.clientY }; });
+    // Berøring: punktene i kartet er små (18–24 px) og ligger ofte tett, og på berøringsskjerm er det ingen pekerhover
+    // som viser hvilket punkt som ligger øverst. Et trykk på eller like ved punktene (innenfor 44 × 44 px rundt et punkt)
+    // går derfor til punktet som er nærmest der man trykket: først avstanden til punktets kant, så avstanden til midten.
+    // Dette gjøres her og ikke med usynlige, forstørrede trykkflater i CSS, fordi slike flater overlapper nabopunktene
+    // (og lenker i lister) og stjeler trykk som treffer midt på et synlig punkt.
+    const PUNKT = '.kart-s, .kart-n, .kart-pluss, a.kart-ext';
+    const grov = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+    this.rot.addEventListener('click', (e) => {
+      if (e.detail === 0) return;   // tastatur og programmatiske klikk (også best.click() under) går rett til målet
+      if (!(e.pointerType === 'touch' || e.pointerType === 'pen' || (grov && grov.matches && !e.pointerType))) return;
+      const mal = e.target && e.target.closest ? e.target : null, fl = mal && mal.closest('.kart-flate');
+      if (!fl || !this.rot.contains(fl)) return;
+      const traff = mal.closest(PUNKT);
+      if (!traff && mal.closest('button, a[href], input, select, textarea, label, [role="dialog"]')) return;   // andre knapper: som vanlig
+      const t = this.trykk;
+      if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) return;   // dra, ikke trykk
+      const x = e.clientX, y = e.clientY;
+      let best = null, bestD = Infinity, bestM = Infinity;
+      for (const el of fl.querySelectorAll(PUNKT)) {
+        const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if (Math.abs(x - cx) > Math.max(r.width, 44) / 2 || Math.abs(y - cy) > Math.max(r.height, 44) / 2) continue;
+        const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)), m = Math.hypot(x - cx, y - cy);
+        if (d > bestD || (d === bestD && m >= bestM)) continue;
+        // punktet må ikke være dekket av noe annet enn andre punkter (skuffen, pakkelisten e.l.)
+        const synlig = document.elementFromPoint(cx, cy), over = synlig && synlig.closest(PUNKT);
+        if (!over || !fl.contains(over)) continue;
+        best = el; bestD = d; bestM = m;
+      }
+      if (!best || best === traff) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      this.trykk = null;
+      best.click();
+    }, true);
     const pek = (e) => {
       const el = oyAv(e), fl = el && el.closest('.kart-flate');
       if (!el || !fl) { if (this.oyPek) { this.oyPek = null; this.oyVis(); } return; }

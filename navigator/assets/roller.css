@@ -198,7 +198,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-treffliste > .r-tom { padding: 10px 12px; }
 .r-valgt-tekst { color: var(--accentInk); font-weight: 700; padding-right: 6px; }
 .r-sek-skr { border-color: var(--okB); }
-.r-skrkort-rad { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.r-skrkort-rad { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .r-skrkort { background: var(--okSoft); border: 1px dashed var(--ok); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .r-skrkort-hode { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .r-eksisterende { display: flex; flex-direction: column; gap: 6px; }
@@ -341,3 +341,30 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
 .r-merknad[hidden] { display: none; }
 .r-tjrad-tekst .merkelapp { align-self: flex-start; margin-top: 2px; }
 .r-ulagret-tall { font-weight: 600; }
+
+/* ---------- smal skjerm og berøringsskjerm ---------- */
+/* Lange knappetekster («Ny skreddersydd pakke for rollen …») brytes i stedet for å gå ut over skjermkanten. */
+@media (max-width: 520px) {
+  .r-knapp { white-space: normal; height: auto; min-height: 40px; padding-top: 6px; padding-bottom: 6px; text-align: left; max-width: 100%; box-sizing: border-box; }
+  /* verktøylinjen i pakkevelgeren: søk, fullmaktsområde og fanene får hver sin rad i full bredde */
+  .r-velg-verktoy > * { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+  .r-inline { flex-wrap: wrap; gap: 4px 8px; }
+  .r-inline:not(.r-sokboks) > .r-felt { flex: 1 1 100%; min-width: 0; width: 100%; box-sizing: border-box; }
+  .r-velg-verktoy .r-sokboks .r-felt { min-width: 0; }
+  .r-segment { display: flex; flex-wrap: wrap; box-sizing: border-box; }
+  .r-segment-valg { flex: 1 1 auto; height: auto; min-height: 38px; }
+}
+/* Med grov peker (finger) får knapper, faner og små ikonknapper minst 44 × 44 px trykkflate. */
+@media (pointer: coarse) {
+  .r-knapp, .r-fane, .r-hl { min-height: 44px; }
+  .r-hl { height: 44px; min-width: 44px; justify-content: center; }
+  .r-ikonknapp { width: 44px; height: 44px; }
+  .r-chip-x { position: relative; }
+  .r-chip-x::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; }
+  .r-lenkeknapp { min-height: 44px; }
+  .r-filterknapp { height: 44px; }
+  .r-segment-valg { min-height: 44px; }
+  a.r-chip, button.r-chip { min-height: 44px; }
+  .r-smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .r-smuler ol { row-gap: 0; }
+}

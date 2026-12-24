@@ -19,10 +19,14 @@
  * Tilgjengelighet (WCAG 2.1 AA): axe-core (når AXE_CORE peker på axe.min.js) og egne sjekker på alle ruter i lyst og mørkt tema,
  * Innstillinger, søkeforslag, utskriftsvisningen og klyngegrafen; tastatur og synlig fokus, fokus etter rutebytte, reflow på 320 og
  * 640 px og prefers-reduced-motion.
+ * Mobil og nettbrett (iPhone 13 og iPad Mini i lyst og mørkt tema, og 360 px): ingen vannrett rulling, ingenting utenfor
+ * skjermkanten, ingen tekst oppå annen tekst og 44 px trykkflate på alle ruter og åpne paneler (se mobil.js), og Datakart med
+ * berøring (zoom, et trykk like ved et punkt i kartet, skuffen).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
+const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const path = require('path');
 
@@ -1262,6 +1266,162 @@ const grafen = (side) => side.evaluate(() => {
       return lang(cs.transitionDuration) || (cs.animationName !== 'none' && lang(cs.animationDuration)); }).map((e) => e.tagName + '.' + e.className).slice(0, 5));
     sjekk('prefers-reduced-motion: ingen animasjoner eller overganger', bev.length === 0, bev.join(', '));
     await rm.close();
+  }
+
+  // ---------- mobil og nettbrett: iPhone 13 og iPad Mini i lyst og mørkt tema, og 360 px ----------
+  // Alle sidene fra tilgjengelighetslisten, med Innstillinger, søkeforslag, utskriftsvisningen og områdemenyen åpne:
+  // ingen vannrett rulling, ingenting utenfor skjermkanten (brede tabeller ligger i egen rullboks), ingen tekst oppå annen
+  // tekst og minst 44 × 44 px trykkflate på knapper, brikker og faner (se mobil.js).
+  console.log('Mobil og nettbrett (iPhone 13, iPad Mini, 360 px)');
+  for (const [enhet, tema] of [['iPhone 13', 'petrol'], ['iPhone 13', 'kontrollrom'], ['iPad Mini', 'petrol'], ['iPad Mini', 'kontrollrom'], ['360 px', 'petrol']]) {
+    const mk = await nettleser.newContext({ ...ENHETER[enhet] });
+    await mk.addInitScript((t) => { try { if (!sessionStorage.getItem('mob')) { localStorage.setItem('navigator-tema', t); sessionStorage.setItem('mob', '1'); } } catch { /* */ } }, tema);
+    const ms = await mk.newPage();
+    ms.on('pageerror', (e) => konsoll.push('mobil: ' + e.message));
+    await ms.goto(BASIS + '/#/');
+    await ms.waitForSelector('#innhold:not([aria-busy])');
+    const avvik = [];
+    const mål = async (navn) => { const a = await mobilsjekk(ms); if (a.length) avvik.push(`${navn}: ${beskrivMobil(a)}`); };
+    for (const [navn, hash] of TILGJ_RUTER) {
+      await ms.evaluate((h) => { location.hash = h; }, hash);
+      await ms.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold .h1, #innhold h1'), null, { timeout: 20000 });
+      if (hash.startsWith('#/datakart')) { await ms.waitForSelector('.kart-flate'); if (hash.includes('valgt=')) await ms.waitForSelector('.kart-skuff h2'); await ms.waitForTimeout(200); await rolig(ms); }
+      await mål(navn);
+    }
+    await ms.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+    await ms.waitForSelector('#rapport-knapp');
+    await ms.tap('#innst-knapp');
+    await ms.waitForSelector('#innst-panel:not([hidden])');
+    const ip = await ms.evaluate(() => { const r = document.querySelector('#innst-panel').getBoundingClientRect(); return { v: Math.round(r.left), h: Math.round(r.right), vb: document.documentElement.clientWidth }; });
+    if (ip.v < 0 || ip.h > ip.vb) avvik.push(`Innstillinger: panelet går utenfor skjermen (${ip.v}–${ip.h} px av ${ip.vb})`);
+    await mål('Innstillinger');
+    await ms.keyboard.press('Escape');
+    await ms.fill('#sok-felt', 'lønn');
+    await ms.waitForSelector('#sok-liste [role=option]');
+    await mål('søkeforslag');
+    await ms.keyboard.press('Escape');
+    if (await ms.isVisible('#omrader-bryter')) { await ms.tap('#omrader-bryter'); await rolig(ms); await mål('områdemenyen åpen'); await ms.tap('#omrader-bryter'); }
+    await ms.tap('#rapport-knapp');
+    await ms.waitForSelector('#rapport-visning');
+    await mål('utskriftsvisningen (rapport)');
+    await ms.keyboard.press('Escape');
+    sjekk(`mobil ${enhet} [${tema}]: ingen vannrett rulling, kuttet eller overlappende tekst, og 44 px trykkflate på alle sidene`, avvik.length === 0, avvik.join(' || '));
+    await mk.close();
+  }
+  {
+    // Datakart med berøring (iPhone 13): verktøyknappene, punktene i kartet (trykk litt ved siden av et punkt) og skuffen
+    const tk = await nettleser.newContext({ ...ENHETER['iPhone 13'] });
+    const ts = await tk.newPage();
+    ts.on('pageerror', (e) => konsoll.push('berøring: ' + e.message));
+    await ts.goto(BASIS + '/#/datakart?valgt=pakke:a-ordning');
+    await ts.waitForSelector('.kart-skuff h2');
+    await rolig(ts);
+    const zoom0 = await ts.evaluate(() => document.querySelector('.kart-zoom-tall').textContent);
+    await ts.tap('.kart-zoom button[aria-label="Zoom inn"]');
+    await rolig(ts);
+    const zoom1 = await ts.evaluate(() => document.querySelector('.kart-zoom-tall').textContent);
+    await ts.tap('.kart-zoom button:text("Hele kartet")');
+    await rolig(ts);
+    sjekk('berøring: «Zoom inn» og «Hele kartet» virker med et trykk', zoom0 !== zoom1 && await ts.evaluate((z) => document.querySelector('.kart-zoom-tall').textContent === z, zoom0), JSON.stringify({ zoom0, zoom1 }));
+    const zone = await ts.evaluate(() => {
+      const vb = document.documentElement.clientWidth;
+      const ut = { verktoy: [], punkt: null };
+      for (const e of document.querySelectorAll('.kart-verktoy button, .kart-verktoy select, .kart-vis button, .kart-skuff button, .kart-skuff a[href]')) {
+        if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect();
+        if (r.width < 43.5 || r.height < 43.5 || r.right > vb + 1) ut.verktoy.push(`${e.className || e.tagName} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      }
+      return ut;
+    });
+    sjekk('berøring: verktøylinjen, bryterne og skuffen har minst 44 × 44 px trykkflate og får plass i bredden', zone.verktoy.length === 0, zone.verktoy.slice(0, 6).join(', '));
+    // et punkt (tjeneste) i kartet: trykk 14 px til høyre for midten, utenfor selve tegningen (18 px), men innenfor 44 px.
+    // Trykket skal gå til punktet nærmest (målt til kanten), ikke til et nabopunkt.
+    await ts.evaluate(() => document.querySelector('.kart-flate').scrollIntoView({ block: 'center' }));
+    await rolig(ts);
+    const pt = await ts.evaluate(() => {
+      const alle = [...document.querySelectorAll('.kart-flate .kart-s, .kart-flate .kart-n, .kart-flate .kart-pluss, .kart-flate a.kart-ext')].filter((e) => e.getClientRects().length);
+      const naermest = (x, y) => { let b = null, bd = Infinity; for (const e of alle) { const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if (Math.abs(x - cx) > Math.max(r.width, 44) / 2 || Math.abs(y - cy) > Math.max(r.height, 44) / 2) continue;
+        const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d < bd) { b = e; bd = d; } } return b; };
+      for (const e of document.querySelectorAll('.kart-s[data-key^="S:"]')) {
+        const r = e.getBoundingClientRect(), x = r.left + r.width / 2 + 14, y = r.top + r.height / 2;
+        if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== e) continue;
+        const t = document.elementFromPoint(x, y);
+        if (!t || !t.closest('.kart-flate') || t.closest('button, a[href]')) continue;
+        if (naermest(x, y) === e) return { x, y, key: e.dataset.key, navn: e.getAttribute('aria-label') };
+      }
+      return null;
+    });
+    const for1 = await tilstand(ts);
+    if (pt) { await ts.touchscreen.tap(pt.x, pt.y); await rolig(ts); }
+    const etter1 = await tilstand(ts);
+    sjekk('berøring: et trykk like ved et tjenestepunkt i kartet (innenfor 44 px) velger nettopp den tjenesten og oppdaterer skuffen', !!pt && String(etter1.sel).toLowerCase() === pt.key.toLowerCase() && etter1.sel !== for1.sel && etter1.tittel !== for1.tittel && /valgt=tjeneste:/.test(etter1.hash), JSON.stringify({ pt, for: for1.sel, etter: etter1.sel, tittel: etter1.tittel }));
+    // Tett kart: et trykk midt på et punkt som delvis ligger under et nabopunkt, velger punktet man traff midt på (ikke naboen øverst)
+    await ts.goto(BASIS + '/#/datakart?valgt=pakke:regnskapsforer-lonn');
+    await ts.waitForSelector('.kart-skuff h2');
+    await rolig(ts);
+    await ts.evaluate(() => document.querySelector('.kart-flate').scrollIntoView({ block: 'center' }));
+    await rolig(ts);
+    const dekket = await ts.evaluate(() => {
+      for (const e of document.querySelectorAll('.kart-flate .kart-s[data-key^="S:"]')) {
+        const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (y < 0 || y > innerHeight) continue;
+        const t = document.elementFromPoint(x, y), o = t && t.closest('.kart-s, .kart-n');
+        if (o && o !== e) return { x, y, key: e.dataset.key, over: o.dataset.key };
+      }
+      return null;
+    });
+    if (dekket) { await ts.touchscreen.tap(dekket.x, dekket.y); await rolig(ts); }
+    const etterD = await tilstand(ts);
+    sjekk('berøring: i et tett kart velger et trykk midt på et punkt det punktet, selv om et nabopunkt ligger over', !!dekket && String(etterD.sel).toLowerCase() === dekket.key.toLowerCase(), JSON.stringify({ dekket, etter: etterD.sel }));
+    // Et trykk midt på et synlig element (punkt i kartet, rad i skuffen, søketreff) skal treffe et element som faktisk dekker
+    // det punktet – ikke en usynlig, forstørret trykkflate fra et naboelement (f.eks. en globuslenke til et eksternt nettsted).
+    const feiltreff = (side, sel) => side.evaluate((sel) => {
+      const ut = { n: 0, feil: [] };
+      for (const e of document.querySelectorAll(sel)) {
+        if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        ut.n++;
+        const t = document.elementFromPoint(x, y), k = t && t.closest('button, a[href]');
+        if (!k || k === e || e.contains(k)) continue;
+        // elementet (eller noe synlig inni det, f.eks. en rotert rute) må dekke punktet
+        const dekker = [k, ...k.querySelectorAll('*')].some((d) => { const kr = d.getBoundingClientRect(); return x >= kr.left - 1 && x <= kr.right + 1 && y >= kr.top - 1 && y <= kr.bottom + 1; });   // 1 px slingringsmonn for avrunding
+        if (!dekker) ut.feil.push((e.getAttribute('aria-label') || e.textContent).slice(0, 40) + ' → ' + k.className);
+      }
+      return ut;
+    }, sel);
+    const ftKart = await feiltreff(ts, '.kart-flate .kart-s, .kart-flate .kart-n');
+    sjekk('berøring: et trykk midt på et punkt i kartet treffer ikke en usynlig trykkflate fra et nabopunkt', ftKart.n > 0 && ftKart.feil.length === 0, JSON.stringify({ n: ftKart.n, feil: ftKart.feil.slice(0, 4) }));
+    await ts.tap('.kart-skuff .kart-skuff-hode button.kart-ikonknapp');
+    await rolig(ts);
+    const etter2 = await tilstand(ts);
+    const skuffVises = await ts.evaluate(() => { const h = document.querySelector('.kart-skuff h2'); return !!h && h.checkVisibility(); });
+    sjekk('berøring: «Lukk detaljpanelet» i skuffen virker med et trykk (skuffen skjules, valget står)', etter2.sel === etterD.sel && /[?&]d=0/.test(etter2.hash) && !skuffVises, JSON.stringify({ sel: etter2.sel, hash: etter2.hash, skuffVises }));
+    // skuffen med tjenesterader som har nettsidelenke, og søketreff med globuslenke
+    await ts.goto(BASIS + '/#/datakart?valgt=pakke:regnskapsforer-lonn');
+    await ts.waitForSelector('.kart-skuff h2');
+    await rolig(ts);
+    const forsteRad = await ts.$('.kart-skuff li:has(a.kart-ext-liten) > button.kart-rad');
+    if (forsteRad) { await forsteRad.scrollIntoViewIfNeeded(); await rolig(ts); }
+    const ftSkuff = await feiltreff(ts, '.kart-skuff li:has(a.kart-ext-liten) > button.kart-rad');
+    const radTrykk = await ts.evaluate(() => { const b = [...document.querySelectorAll('.kart-skuff li:has(a.kart-ext-liten) > button.kart-rad')].find((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; });
+      if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2, navn: b.querySelector('.kart-rad-navn').textContent }; });
+    let faner = 0; const fane = () => faner++; tk.on('page', fane);
+    if (radTrykk) { await ts.touchscreen.tap(radTrykk.x, radTrykk.y); await rolig(ts); await ts.waitForTimeout(150); }
+    tk.off('page', fane);
+    const etter3 = await tilstand(ts);
+    sjekk('berøring: et trykk på en tjenesterad med nettsidelenke i skuffen velger tjenesten (åpner ikke nettsiden)', ftSkuff.n > 0 && ftSkuff.feil.length === 0 && !!radTrykk && faner === 0 && /valgt=tjeneste:/.test(etter3.hash) && etter3.tittel.includes(radTrykk.navn),
+      JSON.stringify({ n: ftSkuff.n, feil: ftSkuff.feil.slice(0, 3), radTrykk, faner, hash: etter3.hash, tittel: etter3.tittel }));
+    const sokFelt = await ts.$('#sok-felt');
+    let ftSok = null;
+    if (sokFelt && await sokFelt.isVisible()) {
+      await sokFelt.fill('lønn');
+      await ts.waitForSelector('.kart-treff-b', { state: 'visible' }).catch(() => {});
+      await rolig(ts);
+      ftSok = await feiltreff(ts, '.kart-treff-b');
+    }
+    sjekk('berøring: et trykk på et søketreff treffer treffknappen, ikke globuslenken ved siden av', !!ftSok && ftSok.n > 0 && ftSok.feil.length === 0, JSON.stringify(ftSok && { n: ftSok.n, feil: ftSok.feil.slice(0, 3) }));
+    await bilde(ts, '40-mobil-datakart-beroring');
+    await tk.close();
   }
 
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));

@@ -13,7 +13,8 @@
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (Altinn 2 av og på: lagrede og ulagrede Altinn 2-valg vises ikke i noen form når det er av,
- * og serveren beholder dem), navn «Navigatøren», kompasslogo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
+ * og serveren beholder dem; søkene i oversikten, «Legg til eksisterende», Altinn-roller, enkelttilganger og pakkens tjenester treffer
+ * ikke Altinn 2 når det er av, heller ikke med treff og pakkedata hentet før Altinn 2 ble slått av i samme utkast), navn «Navigatøren», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
  * Utforsk / Datakart / Roller, ingen konsollfeil. Avslutter med kode 0 når alt er grønt. */
 'use strict';
@@ -79,12 +80,12 @@ async function gaa(side, hash) {
 }
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
-/** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo («Grønn rute»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
-  if (!document.querySelector('.topp .merke svg .merke-skive') || !document.querySelector('.topp .merke svg .merke-nord') || document.querySelector('.merke-fjell, .merke-sjo')) avvik.push('kompasslogo');
+  if (['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
   if (!b || b.textContent.trim() !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
@@ -132,7 +133,7 @@ let server;
   sjekk('forsiden har tittel og «Logg inn med e-post»', /Egne roller/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
-  sjekk('forsiden: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));
   sjekk('toppfeltet: Utforsk / Datakart / Ditt arbeidsområde, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Datakart|Ditt arbeidsområde*', topp.join('|'));
@@ -145,7 +146,7 @@ let server;
   console.log('Innlogging');
   await side.click('#r-til-logg-inn');
   await klar(side);
-  sjekk('logg inn: navn, kompasslogo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('logg inn: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   await side.fill('#r-epost', 'ikke-en-adresse');
   await side.click('#r-send-lenke');
   sjekk('ugyldig adresse gir feilmelding (role=alert)', /gyldig e-postadresse/i.test(await tekst(side, '#r-logginn-feil')), await tekst(side, '#r-logginn-feil'));
@@ -480,7 +481,7 @@ let server;
   sjekk('lesevisning: ingen endringsknapper', !(await finnes(les, '#r-ny-rolle, #r-lagre-rolle, #r-del, #r-slett-rolle, a[href$="/innstillinger"], a[href$="/logg"], .r-fane[href$="/logg"]')));
   sjekk('lesevisning: rollen med seksjonen Enkelttilganger', /Skoleleder/.test(await tekst(les, '#r-les-h1')) && /Enkelttilganger \(1\)/.test(await tekst(les, '.r-lesdetalj')) && /Meldinger om sykefraværsoppfølging/.test(await tekst(les, '.r-lesdetalj')));
   sjekk('lesevisning: ingen nøkkel lagret i nettleseren', await les.evaluate(() => !localStorage.getItem('navigator-roller-nokkel')));
-  sjekk('lesevisning: navn, kompasslogo, tittel og bunntekst', (await merkevare(les)).length === 0, (await merkevare(les)).join(', '));
+  sjekk('lesevisning: navn, logo, tittel og bunntekst', (await merkevare(les)).length === 0, (await merkevare(les)).join(', '));
   await bilde(les, 'RS14-lesevisning');
   const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
     [aid, delt.split('/delt/')[1]]);
@@ -546,6 +547,29 @@ let server;
   sjekk('Altinn 2 på: Altinn 2-rolle og migrert tjeneste lagret', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')) && await finnes(side, '#r-enkeltliste [data-tjeneste="acn-migratedcorrespondence-3008-102"]'));
   await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
   sjekk('Altinn 2 på: samlet tilgang tar med den migrerte tjenesten', await finnes(side, 'tr[data-tjeneste="acn-migratedcorrespondence-3008-102"]'));
+  // En felles skreddersydd pakke med bare den migrerte Altinn 2-tjenesten (lagret med Altinn 2 på), til søkene under.
+  const a2pakke = await side.evaluate(async ([a, r]) => {
+    const hoder = { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), Accept: 'application/json', 'Content-Type': 'application/json' };
+    const ws = await (await fetch(`api/arbeidsomrade/${a}?versjon=begge`, { headers: hoder })).json();
+    const e = ws.roller.find((x) => x.id === r).enkelttilganger.find((x) => x.tjeneste === 'acn-migratedcorrespondence-3008-102');
+    const svar = await fetch(`api/arbeidsomrade/${a}/pakker?versjon=begge`, { method: 'POST', headers: hoder,
+      body: JSON.stringify({ navn: 'Fellespakke for gammel post', beskrivelse: 'Brukes i testen av søk.', tilganger: [{ tjeneste: e.tjeneste, handlinger: e.handlinger, kilde: 'enkelttilgang' }] }) });
+    return svar.status === 201 ? (await svar.json()).pakke : 'status ' + svar.status;
+  }, [aid, rid]);
+  sjekk('Altinn 2 på: skreddersydd pakke med Altinn 2-tjeneste lagret', /^[A-Za-z0-9_-]+$/.test(a2pakke) && !/^status/.test(a2pakke), a2pakke);
+  /** Antall roller og skreddersydde pakker i oversikten som søkene treffer. */
+  const oversiktSok = async (q) => {
+    await side.fill('#r-rollesok', q);
+    await side.fill('#r-skrsok', q);
+    return { roller: await side.$$eval('#r-rolleliste [data-rolle]', (l) => l.length), pakker: await side.$$eval('#r-skrliste [data-pakke]', (l) => l.length) };
+  };
+  await gaa(side, `#/roller/${aid}`);
+  for (const q of ['Taushetsbelagt', 'Correspondence Sanity']) {
+    const n = await oversiktSok(q);
+    sjekk(`Altinn 2 på: søket i oversikten finner rollen på «${q}»`, n.roller === 1, JSON.stringify(n));
+  }
+  const nSkrA2 = await oversiktSok('Correspondence Sanity');
+  sjekk('Altinn 2 på: søket i de skreddersydde pakkene finner pakken på Altinn 2-tjenesten', nSkrA2.pakker === 1, JSON.stringify(nSkrA2));
   await gaa(side, `#/roller/${aid}/innstillinger`);
   await side.uncheck('#r-vis-a2');
   await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
@@ -562,6 +586,32 @@ let server;
   sjekk('Altinn 2 av: lagring virker og viser fortsatt ingen Altinn 2-valg', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
   await gaa(side, `#/roller/${aid}`);
   sjekk('Altinn 2 av: ingen Altinn 2-spor i oversikten over roller', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
+  // Søkene skal ikke treffe på Altinn 2-titler når Altinn 2 er av, selv om valgene er lagret i rollen og pakken.
+  for (const q of ['Taushetsbelagt', 'Correspondence Sanity', 'acn-migratedcorrespondence']) {
+    const n = await oversiktSok(q);
+    sjekk(`Altinn 2 av: søket i oversikten treffer ikke Altinn 2 («${q}»)`, n.roller === 0 && n.pakker === 0, JSON.stringify(n));
+  }
+  const nVanlig = await oversiktSok('gammel post');
+  sjekk('Altinn 2 av: søket finner fortsatt den skreddersydde pakken på navnet', nVanlig.pakker === 1, JSON.stringify(nVanlig));
+  await side.fill('#r-rollesok', '');
+  await side.fill('#r-skrsok', '');
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  await side.click('#r-vis-eksisterende');
+  await side.fill('#r-eks-sok', 'Correspondence Sanity');
+  sjekk('Altinn 2 av: «Legg til eksisterende» treffer ikke pakken på Altinn 2-tjenesten', !(await finnes(side, `#r-eks-treff [data-pakke="${a2pakke}"]`)));
+  await side.fill('#r-eks-sok', 'gammel post');
+  sjekk('Altinn 2 av: «Legg til eksisterende» finner pakken på navnet', await finnes(side, `#r-eks-treff [data-pakke="${a2pakke}"]`));
+  await side.fill('#r-eks-sok', '');
+  await side.click('#r-legg-til-rolle');
+  await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
+  await side.waitForSelector('#r-sek-roller .r-treffliste li');
+  sjekk('Altinn 2 av: «Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
+  await side.press('#r-rollesok-felt', 'Escape');
+  await side.fill('#r-enkeltsok', 'Correspondence Sanity');
+  await side.waitForSelector('#r-enkelttreff li');
+  sjekk('Altinn 2 av: søket etter enkelttilganger finner ikke migrerte Altinn 2-tjenester', !(await finnes(side, '#r-enkelttreff button')) && !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
+  await side.fill('#r-enkeltsok', '');
+  await gaa(side, `#/roller/${aid}`);
   await gaa(side, `#/roller/${aid}/logg`);
   sjekk('Altinn 2 av: endringsloggen nevner ikke Altinn 2-valgene', !a2spor.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
   await gaa(side, `#/roller/${aid}/innstillinger`);
@@ -570,6 +620,8 @@ let server;
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
   sjekk('Altinn 2 på igjen: serveren har beholdt valgene, også etter lagring med Altinn 2 av', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller'))
     && await finnes(side, '#r-enkeltliste [data-tjeneste="acn-migratedcorrespondence-3008-102"]'));
+  sjekk('testpakken for søk er slettet igjen', await side.evaluate(async ([a, p]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${p}?versjon=begge`,
+    { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), Accept: 'application/json' } })).ok, [aid, a2pakke]));
   // Ulagret utkast med et Altinn 2-valg: når Altinn 2 slås av i Innstillinger i toppfeltet, vises det ikke og sendes ikke.
   await side.click('#r-legg-til-rolle');
   await side.fill('#r-rollesok-felt', 'Post/arkiv');
@@ -586,11 +638,87 @@ let server;
   await side.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
   const lagretRoller = await side.evaluate(async ([a, r]) => (await (await fetch(`api/arbeidsomrade/${a}?versjon=begge`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()).roller.find((x) => x.id === r).altinnRoller, [aid, rid]);
   sjekk('Altinn 2 av: lagring sender ikke det skjulte utkastvalget, men beholder det lagrede', !lagretRoller.includes('a0236') && lagretRoller.length >= 1, JSON.stringify(lagretRoller));
+  // Søketreff og pakkedata som ble hentet mens Altinn 2 var på, skal ikke bli stående når Altinn 2 slås av i samme utkast.
+  const a2Panel = async (paa) => {
+    await side.click('#innst-knapp');
+    await side.evaluate((p) => { const b = document.querySelector('#a2-bryter'); if (b) { if (b.checked !== p) b.click(); } else document.querySelector(`#innst-panel input[name="versjon"][value="${p ? 'begge' : '3'}"]`).click(); }, paa);
+    await side.keyboard.press('Escape');
+    await side.waitForFunction((v) => localStorage.getItem('navigator-versjon') === v, paa ? 'begge' : '3');
+    await klar(side);
+  };
+  const A2TJ = 'acn-migratedcorrespondence-3008-102';
+  await a2Panel(true);
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  await side.fill('#r-enkeltsok', 'Correspondence Sanity');
+  await side.waitForFunction(() => /Correspondence Sanity/.test(document.querySelector('#r-enkelttreff').textContent));
+  sjekk('Altinn 2 på: søket etter enkelttilganger finner den migrerte tjenesten', true);
+  await a2Panel(false);
+  await side.waitForFunction(() => document.querySelector('#r-enkelttreff li'));
+  sjekk('Altinn 2 slått av i utkastet: søket etter enkelttilganger kjøres på nytt uten Altinn 2', (await side.inputValue('#r-enkeltsok')) === 'Correspondence Sanity'
+    && !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
+  // Et sent svar på et søk som ble sendt mens Altinn 2 var på, skal ikke skrive Altinn 2-treff inn i utkastet etter at
+  // Altinn 2 er slått av – heller ikke når siden tegnes på nytt (her: «Gjelder for» endres) etter at svaret kom.
+  const gjelderFor = async (v) => {
+    await side.click('#innst-knapp');
+    await side.click(`#innst-panel input[name="for"][value="${v}"]`);
+    await side.keyboard.press('Escape');
+    await klar(side);
+  };
+  const forsink = async (rute) => { await new Promise((ok) => setTimeout(ok, 1500)); await rute.continue(); };
+  const sentSok = async (feltId, treffId, q) => {
+    await side.fill(feltId, '');
+    await a2Panel(true);
+    await side.route(/api\/(enkelttilganger|sok)\?.*versjon=begge/, forsink);
+    await side.fill(feltId, q);
+    await a2Panel(false);
+    await side.waitForTimeout(2200);
+    await side.unroute(/api\/(enkelttilganger|sok)\?.*versjon=begge/, forsink);
+    const rett = await tekst(side, treffId);
+    await gjelderFor('virksomhet');
+    const etter = await tekst(side, treffId);
+    await gjelderFor('alle');
+    return [rett, etter];
+  };
+  const [sentEnk1, sentEnk2] = await sentSok('#r-enkeltsok', '#r-enkelttreff', 'Sanity PROD');
+  sjekk('Altinn 2 slått av mens søket etter enkelttilganger ventet: sent svar gir ikke Altinn 2-treff', !/Correspondence Sanity/.test(sentEnk1 + sentEnk2), sentEnk1 + ' | ' + sentEnk2);
+  await side.fill('#r-enkeltsok', '');
+  await a2Panel(true);
+  await gaa(side, `#/roller/${aid}/pakke/ny`);
+  await side.selectOption('#r-velg-omrade', 'forhold-ved-virksomheten');
+  await klar(side);
+  await side.click('#r-apne-aksjer-og-eierforhold');
+  await side.waitForSelector('.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]');
+  await side.fill('#r-velg-sok', 'Tidligere melding');
+  await side.waitForTimeout(200);
+  sjekk('Altinn 2 på: søket i pakkens tjenester finner Altinn 2-tjenesten', await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'));
+  const hodeA2 = await tekst(side, '.r-gruppe-hode');
+  await side.click('#r-fane-tjenester');
+  await side.fill('#r-velg-tjsok', 'Correspondence Sanity');
+  await side.waitForFunction(() => /Correspondence Sanity/.test(document.querySelector('#r-velg-treff').textContent));
+  sjekk('Altinn 2 på: tjenestesøket i pakken finner den migrerte tjenesten', true);
+  await a2Panel(false);
+  await side.waitForFunction(() => document.querySelector('#r-velg-treff li'));
+  sjekk('Altinn 2 slått av i pakkeutkastet: tjenestesøket kjøres på nytt uten Altinn 2', (await side.inputValue('#r-velg-tjsok')) === 'Correspondence Sanity'
+    && !/Correspondence Sanity/.test(await tekst(side, '#r-velg-treff')), await tekst(side, '#r-velg-treff'));
+  const [sentTj1, sentTj2] = await sentSok('#r-velg-tjsok', '#r-velg-treff', 'Correspondence Sanity');
+  sjekk('Altinn 2 slått av mens tjenestesøket i pakken ventet: sent svar gir ikke Altinn 2-treff', !/Correspondence Sanity/.test(sentTj1 + sentTj2), sentTj1 + ' | ' + sentTj2);
+  await side.fill('#r-velg-tjsok', '');
+  await a2Panel(false);
+  await side.click('#r-fane-pakker');
+  await side.waitForSelector('.r-gruppe-hode');
+  await side.waitForTimeout(200);
+  sjekk('Altinn 2 slått av i pakkeutkastet: søket i pakkens tjenester treffer ikke Altinn 2-tjenesten', !(await finnes(side, `.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]`))
+    && !/Tidligere melding/.test(await tekst(side, '.r-grupper')), await tekst(side, '.r-grupper'));
+  await side.fill('#r-velg-sok', '');
+  await side.waitForTimeout(200);
+  const hodeA3 = await tekst(side, '.r-gruppe-hode');
+  sjekk('Altinn 2 slått av i pakkeutkastet: pakken teller bare tjenester uten Altinn 2', /\b2 tjenester\b/.test(hodeA3) && !/\b3 tjenester\b/.test(hodeA3) && (await side.$$eval('.r-grupper .r-tjrad', (l) => l.length)) === 2, hodeA3 + ' | ' + hodeA2);
+  await gaa(side, `#/roller/${aid}`);
   for (const [navn, h] of [['arbeidsområdet', `#/roller/${aid}`], ['rolle', `#/roller/${aid}/rolle/${rid}`], ['samlet tilgang', `#/roller/${aid}/rolle/${rid}/samlet`],
     ['endringslogg', `#/roller/${aid}/logg`], ['innstillinger', `#/roller/${aid}/innstillinger`], ['ukjent rolle (feilside)', `#/roller/${aid}/rolle/rfinnesikke`]]) {
     await gaa(side, h);
     const avvik = await merkevare(side);
-    sjekk(`${navn}: navn, kompasslogo, tittel og bunntekst`, avvik.length === 0, avvik.join(', '));
+    sjekk(`${navn}: navn, logo, tittel og bunntekst`, avvik.length === 0, avvik.join(', '));
   }
 
   // ---------- RS17 bekreftelser ----------

@@ -9,7 +9,7 @@
  * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for»,
- * navn «Navigatøren», kompasslogo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
+ * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
  * ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
@@ -40,14 +40,14 @@ const allTekst = (side) => side.evaluate(() => {
   });
   return deler.join('\n') + '\n' + location.href;
 });
-/** Navn, kompasslogo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo («Grønn rute»: bunn, startstrek og startpunkt, rute, mål og målpunkt), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
   if (!/^Navigatøren/.test((document.querySelector('.topp .merke') || { getAttribute: () => '' }).getAttribute('aria-label') || '')) avvik.push('aria-label på merket');
-  if (!document.querySelector('.topp .merke svg[aria-hidden="true"] .merke-skive') || !document.querySelector('.topp .merke svg .merke-nord') || document.querySelector('.merke-fjell, .merke-sjo')) avvik.push('kompasslogo');
+  if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][type="image/svg+xml"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
   if (!b || b.textContent.trim() !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
@@ -655,7 +655,7 @@ const grafen = (side) => side.evaluate(() => {
     // «Fant ikke»-rutene gir 404 fra API-et med vilje; nettleseren logger det som en ressursfeil.
     if (/^Fant ikke/.test(navn)) for (let i = konsoll.length - 1; i >= forKonsoll; i--) if (/status of 404/.test(konsoll[i])) konsoll.splice(i, 1);
     const avvik = await merkevare(side);
-    sjekk(`${navn}: navn «Navigatøren», kompasslogo, favicon, sidetittel og bunntekst`, avvik.length === 0, avvik.join(', '));
+    sjekk(`${navn}: navn «Navigatøren», logo, favicon, sidetittel og bunntekst`, avvik.length === 0, avvik.join(', '));
   }
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && /Hvem får gjøre hva/.test(document.querySelector('#innhold .h1').textContent));
@@ -668,18 +668,18 @@ const grafen = (side) => side.evaluate(() => {
     && /^Navigatøren viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva Navigatøren er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet/.test(document.querySelector('#innhold .om-tekst').innerText), SLAGORD));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
-  sjekk('favicon.svg finnes og er et kompass i SVG', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /circle/.test(fav.tekst), fav.status + ' ' + fav.type);
+  sjekk('favicon.svg finnes og er logoen «Grønn rute» i SVG (grønn rute, kobberfarget mål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M18 17L46 47/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
   const gammel = await kontekst.newPage();
   gammel.on('pageerror', (e) => konsoll.push('pageerror (gammel oversikt): ' + e.message));
   await gammel.goto('file://' + path.resolve(__dirname, '../../index.html') + '#pakker');
   await gammel.waitForSelector('.merke-navn');
   const go = await gammel.evaluate((bunn) => ({ navn: document.querySelector('.merke-navn').textContent, slagord: (document.querySelector('.merke-slagord') || {}).textContent,
-    logo: !!document.querySelector('.merke svg[aria-hidden="true"] .merke-skive') && !!document.querySelector('.merke svg .merke-nord'),
-    bunn: (document.querySelector('footer.bunn') || {}).textContent === bunn, fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || ''),
+    logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav'),
+    bunn: (document.querySelector('footer.bunn') || {}).textContent === bunn, fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
-  sjekk('gammel oversikt: navn, kompasslogo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)
+  sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)
     && go.desc.startsWith(SLAGORD) && !go.gammelt, JSON.stringify(go));
   if (BILDER) await gammel.screenshot({ path: path.join(BILDER, '21-gammel-oversikt.png') });
   await gammel.close();

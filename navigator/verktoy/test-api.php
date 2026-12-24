@@ -5,7 +5,8 @@
  *   php -S 127.0.0.1:8765 -t navigator navigator/router.php
  * og kjør så:
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
- * Dekker også navn («Navigatøren»), kompasslogo, favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, standard uten Altinn 2-spor, versjon=begge med, ETag/304 og 400.
+ * Søk på titlene til alle Altinn 2-roller og et utvalg Altinn 2-tjenester gir ingen Altinn 2-treff i standardmodus (søk og enkelttilganger).
+ * Dekker også navn («Navigatøren»), logoen «Grønn rute», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, standard uten Altinn 2-spor, versjon=begge med, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -47,6 +48,17 @@ function sjekk(string $navn, bool $vilkar, string $detalj = ''): void
         $feil++;
         echo "  FEIL  $navn" . ($detalj !== '' ? " — $detalj" : '') . "\n";
     }
+}
+
+/** Logoen «Grønn rute»: alle seks delene (bunn, startstrek, startpunkt, rute, mål, målpunkt) og ingen klasser fra kompass- eller fjell-logoen. */
+function har_logo(string $html): bool
+{
+    foreach (['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'] as $del) {
+        if (!str_contains($html, 'class="merke-' . $del . '"')) {
+            return false;
+        }
+    }
+    return !preg_match('/merke-(fjell|sjo|skive|nord|sor|strek|ramme|nav)\b(?!n)/', $html);
 }
 
 function har_nokler(?array $a, array $nokler): bool
@@ -554,6 +566,41 @@ foreach (['altinn', 'altinn 2', 'altinn2', 'migrert', 'migrert fra altinn', 'a2'
     }
 }
 sjekk('søk med ord som treffer Altinn 2-tjenester og -roller', $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+// Søk på selve titlene: alle Altinn 2-roller og hver 12. Altinn 2-tjeneste. Ingen treff skal være Altinn 2 når det er av,
+// og med versjon=begge skal søket finne elementet (kontroll av at søket faktisk treffer).
+$a2tj = array_keys(array_filter($tj, fn($t) => $t['altinn2']));
+$a2ro = array_values(array_filter($ro, fn($x) => $x['altinn2'] || isset($a2avledet[$x['id']])));
+$prover = [];
+foreach ($a2ro as $x) {
+    $prover[] = ['rolle', $x['id'], $x['navn']];
+}
+foreach ($a2tj as $i => $tid) {
+    if ($i % 12 === 0) {
+        $prover[] = ['tjeneste', (string) $tid, $tj[$tid]['tittel']];
+    }
+}
+$lekker = [];
+$funnet = 0;
+foreach ($prover as [$typ, $id, $tittel]) {
+    $q = rawurlencode(mb_substr($tittel, 0, 100));
+    foreach (hent('GET', "/api/sok?q=$q&grense=200")['json'] ?? [] as $t) {
+        if (($t['type'] === 'tjeneste' && ($tj[$t['id']]['altinn2'] ?? false)) || ($t['type'] === 'rolle' && in_array($t['id'], array_column($a2ro, 'id'), true))) {
+            $lekker[] = "«{$tittel}» → {$t['type']} {$t['id']}";
+        }
+    }
+    if ($typ === 'tjeneste') {
+        foreach (hent('GET', "/api/enkelttilganger?enkeltvis=alle&q=$q")['json']['eiere'] ?? [] as $g) {
+            foreach ($g['tjenester'] as $t) {
+                if ($tj[$t['id']]['altinn2'] ?? false) {
+                    $lekker[] = "enkelttilganger «{$tittel}» → {$t['id']}";
+                }
+            }
+        }
+    }
+    $funnet += in_array($id, array_column(hent('GET', "/api/sok?q=$q&type=$typ&grense=200&versjon=begge")['json'] ?? [], 'id'), true) ? 1 : 0;
+}
+sjekk('søk på titlene til ' . count($prover) . ' Altinn 2-roller og -tjenester treffer ikke Altinn 2 når det er av (søk og enkelttilganger)', $lekker === [], implode('; ', array_slice($lekker, 0, 5)));
+sjekk('… og med versjon=begge finner søket dem (' . $funnet . ' av ' . count($prover) . ')', $funnet === count($prover));
 $skitne = [];
 foreach (['', '?enkeltvis=0', '?enkeltvis=alle', '?enkeltvis=alle&for=person', '?enkeltvis=alle&q=altinn', '?enkeltvis=alle&q=migrert', '?enkeltvis=alle&eier=bronnoysundregistrene'] as $q) {
     $sjekkRen('/api/enkelttilganger' . $q);
@@ -665,13 +712,14 @@ $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
 sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. Navigatøren #u', $html));
-sjekk('index.html: kompasslogo (aria-hidden) og navnet ved siden av, ikke fjell-logoen', str_contains($html, 'class="merke-skive"') && str_contains($html, 'class="merke-nord"')
-    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>') && !str_contains($html, 'merke-fjell'));
+sjekk('index.html: logoen «Grønn rute» (aria-hidden, alle seks deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
+    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>'));
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', str_contains($html, ">$BUNN</p>"));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
 $f = hent('GET', '/assets/favicon.svg');
-sjekk('favicon.svg: 200, SVG med kompass', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg') && str_contains($f['kropp'], '<circle'));
+sjekk('favicon.svg: 200, SVG med logoen «Grønn rute» (grønn rute, kobberfarget mål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
+    && str_contains($f['kropp'], 'M18 17L46 47') && str_contains($f['kropp'], '#5fb0a3') && str_contains($f['kropp'], '#c9822f'));
 $NAVDIR = dirname(__DIR__);
 $synlig = '';
 foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-tekster.js', 'api/roller.php'] as $fil) {
@@ -686,7 +734,8 @@ sjekk('ingen «Datanavigator» eller «navigatoren» i tekstene (app, kart, roll
 $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
 sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
-sjekk('gammel oversikt: navn, kompasslogo, slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && str_contains($gammel, 'class="merke-skive"')
+sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && har_logo($gammel)
+    && str_contains($gammel, "M18 17L46 47' stroke='%235fb0a3'")
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && str_contains($gammel, ">$BUNN</p>"));
 
 echo "\n$ok ok, $feil feil\n";

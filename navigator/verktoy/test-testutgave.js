@@ -20,7 +20,8 @@
  * før avkrysning, husk på enheten, sikkerhetskopi
  * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
  * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
- * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på, fargetema, mobilbredde 390 px, uten lagring, ingen
+ * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på (også at søk i rolleoversikten, hovedsøket, Altinn-roller, enkelttilganger
+ * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px, uten lagring, ingen
  * alert/confirm/prompt, ingen nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
 'use strict';
 const { chromium } = require('playwright');
@@ -79,7 +80,7 @@ const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Alti
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
-  if (!document.querySelector('.topp .merke svg .merke-skive') || !document.querySelector('.topp .merke svg .merke-nord')) avvik.push('kompasslogo');
+  if (['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   const b = document.querySelector('#bunn-privat');
   if (!b || b.textContent.trim() !== bunn) avvik.push('bunntekst');
   if (!/Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
@@ -209,7 +210,7 @@ let nettleser;
   await klar(side);
   sjekk('Utforsk: områdene vises (lokalt API)', (await side.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
   sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
-  sjekk('navn, kompasslogo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('navn, logo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
   sjekk('banneret: claude-bruker for egne roller, under utvikling, data slettes ved flytting til produksjon', /^Du må være innlogget med claude-bruker for å lage egne roller\. Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
@@ -707,9 +708,76 @@ let nettleser;
   await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === 'begge');
   await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
   sjekk('Altinn 2 på igjen: valget er beholdt etter lagring med Altinn 2 av', /Taushetsbelagt post/.test(await tekst(side, '#r-sek-roller')));
+  // Søkene treffer Altinn 2-titler bare når Altinn 2 er på (som i PHP-utgaven).
+  const rolleTreff = async (q) => { await side.fill('#r-rollesok', q); return side.$$eval('#r-rolleliste [data-rolle]', (l) => l.length); };
+  const hovedsok = async (q) => {
+    await side.fill('#sok-felt', q);
+    await side.waitForFunction((x) => !document.querySelector('#sok-panel').hidden && /«/.test(document.querySelector('#sok-liste').textContent) && document.querySelector('#sok-felt').value === x, q);
+    await side.waitForTimeout(150);
+    const t = await tekst(side, '#sok-liste');
+    await side.fill('#sok-felt', ''); await side.keyboard.press('Escape');
+    return t;
+  };
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('Altinn 2 på: søket i rolleoversikten finner rollen på Altinn 2-rollen', await rolleTreff('Taushetsbelagt') === 1);
+  await side.fill('#r-rollesok', '');
+  await gaa(side, '#/');
+  sjekk('Altinn 2 på: hovedsøket finner Altinn 2-rollen', /Taushetsbelagt post - oppvekst/.test(await hovedsok('Taushetsbelagt')));
   await gaa(side, `#/roller/${aid}/innstillinger`);
   await side.uncheck('#r-vis-a2');
   await side.waitForFunction(() => localStorage.getItem('navigator-versjon') === '3');
+  await gaa(side, `#/roller/${aid}`);
+  sjekk('Altinn 2 av: søket i rolleoversikten treffer ikke Altinn 2-rollen', await rolleTreff('Taushetsbelagt') === 0);
+  sjekk('Altinn 2 av: søket i rolleoversikten finner fortsatt rollen på navnet', await rolleTreff((await tekst(side, '#r-rolleliste [data-rolle] h2')).slice(0, 6)) >= 1);
+  await side.fill('#r-rollesok', '');
+  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  await side.click('#r-legg-til-rolle');
+  await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
+  await side.waitForSelector('#r-sek-roller .r-treffliste li');
+  sjekk('Altinn 2 av: «Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
+  await side.press('#r-rollesok-felt', 'Escape');
+  await side.fill('#r-enkeltsok', 'Correspondence Sanity');
+  await side.waitForSelector('#r-enkelttreff li');
+  sjekk('Altinn 2 av: søket etter enkelttilganger finner ikke migrerte Altinn 2-tjenester', !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
+  await side.fill('#r-enkeltsok', '');
+  await gaa(side, '#/');
+  const hovedA2Av = await hovedsok('Taushetsbelagt');
+  sjekk('Altinn 2 av: hovedsøket treffer ikke Altinn 2-roller', !/Taushetsbelagt post - oppvekst/.test(hovedA2Av), hovedA2Av);
+  const hovedTjA2Av = await hovedsok('Correspondence Sanity');
+  sjekk('Altinn 2 av: hovedsøket treffer ikke migrerte Altinn 2-tjenester', !/Correspondence Sanity/.test(hovedTjA2Av.replace(/«[^»]*»/g, '')), hovedTjA2Av);
+  // Treff og pakkedata hentet med Altinn 2 på skal ikke bli stående når Altinn 2 slås av i samme utkast.
+  const a2Panel = async (paa) => {
+    await side.click('#innst-knapp');
+    await side.evaluate((p) => { const b = document.querySelector('#a2-bryter'); if (b) { if (b.checked !== p) b.click(); } else document.querySelector(`#innst-panel input[name="versjon"][value="${p ? 'begge' : '3'}"]`).click(); }, paa);
+    await side.keyboard.press('Escape');
+    await side.waitForFunction((v) => localStorage.getItem('navigator-versjon') === v, paa ? 'begge' : '3');
+    await klar(side);
+  };
+  await a2Panel(true);
+  await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
+  await side.fill('#r-enkeltsok', 'Correspondence Sanity');
+  await side.waitForFunction(() => /Correspondence Sanity/.test(document.querySelector('#r-enkelttreff').textContent));
+  await a2Panel(false);
+  await side.waitForFunction(() => document.querySelector('#r-enkelttreff li'));
+  sjekk('Altinn 2 slått av i utkastet: søket etter enkelttilganger kjøres på nytt uten Altinn 2', (await side.inputValue('#r-enkeltsok')) === 'Correspondence Sanity'
+    && !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
+  await side.fill('#r-enkeltsok', '');
+  await a2Panel(true);
+  await gaa(side, `#/roller/${aid}/pakke/ny`);
+  await side.selectOption('#r-velg-omrade', 'forhold-ved-virksomheten');
+  await klar(side);
+  await side.click('#r-apne-aksjer-og-eierforhold');
+  await side.waitForSelector('.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]');
+  sjekk('Altinn 2 på: pakken i pakkeredigeringen har Altinn 2-tjenesten', await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'));
+  await side.fill('#r-velg-sok', 'Tidligere melding');
+  await a2Panel(false);
+  await side.waitForSelector('.r-gruppe-hode');
+  await side.waitForTimeout(200);
+  sjekk('Altinn 2 slått av i pakkeutkastet: søket i pakkens tjenester treffer ikke Altinn 2-tjenesten', !(await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'))
+    && !/Tidligere melding/.test(await tekst(side, '.r-grupper')), await tekst(side, '.r-grupper'));
+  await side.fill('#r-velg-sok', '');
+  await side.waitForTimeout(200);
+  sjekk('Altinn 2 slått av i pakkeutkastet: pakken teller bare tjenester uten Altinn 2', /\b2 tjenester\b/.test(await tekst(side, '.r-gruppe-hode')), await tekst(side, '.r-gruppe-hode'));
 
   // ---------- Rediger tekster ----------
   await gaa(side, '#/');

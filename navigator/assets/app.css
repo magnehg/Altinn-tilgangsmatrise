@@ -39,12 +39,14 @@ svg { flex: none; }
 .merke:hover { color: var(--ink); }
 .merke > span { display: block; }
 .merke-logo { flex: none; }
-.merke-ramme { fill: #0b3b3c; stroke: var(--l5); }  /* logo 03A «Grønn rute»: faste merkefarger i alle temaer */
-.merke-skive { stroke: #eef5f3; }
-.merke-strek { stroke: #5fb0a3; }
-.merke-nord { stroke: #c9822f; }
-.merke-sor { fill: #c9822f; stroke: none; }
-.merke-nav { fill: #eef5f3; stroke: none; }
+/* Logo 03A «Grønn rute» med faste merkefarger i alle temaer: petrol bunn, lys startstrek og startpunkt,
+   grønn rute (skråstreken) og kobbernål som mål (stamme og hode). */
+.merke-bunn { fill: #0b3b3c; stroke: var(--l5); }
+.merke-start { stroke: #eef5f3; }
+.merke-rute { stroke: #5fb0a3; }
+.merke-mal { stroke: #c9822f; }
+.merke-malpunkt { fill: #c9822f; stroke: none; }
+.merke-startpunkt { fill: #eef5f3; stroke: none; }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 

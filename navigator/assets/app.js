@@ -547,8 +547,8 @@ ${boks(285, 0, 265, 112)}<text class="tf-t" x="299" y="26">Manuell tildeling</te
 ${boks(0, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="16" y="192">Tilgangspakke</text><text class="tf-l" x="16" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="16" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="16" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="16" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
 ${pil('M110 112 L110 163')}<text class="tf-etikett" x="102" y="141" text-anchor="end">AUTOMATISK</text>
 ${pil('M340 112 L340 131 Q340 139 332 139 L258 139 Q250 139 250 147 L250 163')}<text class="tf-etikett" x="348" y="134">MANUELT</text>
-${pil('M450 112 L450 337', 'tf-enk')}${pil('M450 282 L450 290 Q450 298 442 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}
-<text class="tf-etikett tf-enk" x="460" y="196">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="460" y="211">ENKELTTILGANG</text>
+${pil('M421 112 L421 290 Q421 298 413 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}${pil('M421 282 L421 290 Q421 298 429 298 L442 298 Q450 298 450 306 L450 337', 'tf-enk')}
+<text class="tf-etikett tf-enk" x="431" y="196">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="431" y="211">ENKELTTILGANG</text>
 ${rad}
 </svg></div>
 <ol class="steg tf-liste">

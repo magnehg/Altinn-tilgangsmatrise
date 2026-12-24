@@ -83,7 +83,9 @@
 .r-feltgruppe { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .r-etikett { font-weight: 600; font-size: 15px; }
 .r-etikett-inline { font-size: 14px; color: var(--muted); margin-right: 8px; }
-.r-felt { height: 44px; width: 100%; padding: 0 14px; border-radius: 8px; border: 1px solid var(--l6); background: var(--input); color: var(--ink); font: inherit; font-size: 16px; outline: none; }
+.r-felt { height: 44px; width: 100%; padding: 0 14px; border-radius: 8px; border: 1px solid var(--muted); background: var(--input); color: var(--ink); font: inherit; font-size: 16px; outline: none; } /* rammen ≥ 3:1 (WCAG 1.4.11) */
+.r-felt:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; outline-offset: 1px; } /* synlig fokus (WCAG 2.4.7); den gjennomsiktige outline blir synlig i tvungne farger, der box-shadow fjernes */
+.r-felt::placeholder { color: var(--muted); opacity: 1; }
 textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: vertical; }
 .r-velger { width: auto; min-width: 220px; max-width: 100%; }
 .r-mono { font-family: 'Source Code Pro', ui-monospace, monospace; font-size: 13px; }

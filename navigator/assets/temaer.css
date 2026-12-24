@@ -193,6 +193,7 @@
   --i2: #555555;
   --muted: #4d4d4d;
   --text2: #262626;
+  --bryter-knott: var(--surface); /* sporet (--l5) er svart, så knotten i en avslått bryter må være lys */
   --ink: #0a0a0a;
   --accent: #0a0a0a;
   --accentInk: #0a0a0a;

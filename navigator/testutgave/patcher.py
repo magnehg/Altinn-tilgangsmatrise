@@ -11,13 +11,14 @@ INDEX = [
      '<script src="assets/testutgave.js"></script>\n'
      '<script type="module" src="assets/app.js"></script>'),
     # Merket «Testutgave» ved navnet (navnet selv er uendret).
-    ('<a class="merke" href="#/" aria-label="Navigatøren, til forsiden">',
-     '<a class="merke" href="#/" aria-label="Navigatøren (testutgave), til forsiden">'),
+    # Det synlige slagordet står først i navnet, i samme rekkefølge som på skjermen (WCAG 2.5.3).
+    ('<a class="merke" href="#/" aria-label="Navigatøren – Skaper oversikt over dine Altinn-tilganger. Til forsiden">',
+     '<a class="merke" href="#/" aria-label="Navigatøren Testutgave – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
     ('        <span class="merke-navn">Navigatøren</span>\n',
-     '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span><span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
+     '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span> <span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
-     '<div class="tu-banner tu-ui" role="note" id="tu-banner">Du må være innlogget med claude-bruker for å lage egne roller. '
+     '<div class="tu-banner tu-ui" role="region" aria-label="Varsel om testutgaven" id="tu-banner">Du må være innlogget med claude-bruker for å lage egne roller. '
      '<strong>Tjenesten er under utvikling.</strong> Funksjoner vil endres fortløpende. '
      'Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren.</div>\n'
      '<header class="topp">\n'),

@@ -105,6 +105,14 @@ node navigator/verktoy/test-datakart.js [basis-URL] [mappe-for-skjermbilder]
 
 Den sjekker tom start, søk, valg av pakke, merkelapp og klikk på en lenke, bytte til liste og tilbake, fargetema, Altinn 2 av og på i Innstillinger (ingen spor når det er av), «Gjelder for» (som heter «Privatperson», ikke «Person»), at det ikke finnes noe sektorvalg, enkelttilganger (valget «Enkelttilganger» i Vis gir ringer og antall i skuffen, listen `#/enkelttilganger` med søk, filtre og adresse, tallet i toppfeltet og på oversikten, tjenestesiden og Om-siden), at delt lenke gir samme visning, at tekst i kartet ikke overlapper, at konsollen er uten feil, og ytelsen (første tegning under 500 ms etter at dataene er lastet, interaksjoner under 100 ms).
 
+**Tilgjengelighet (WCAG 2.1 AA):** `test-datakart.js`, `test-roller.js` og `test-testutgave.js` kjører en automatisk tilgjengelighetssjekk (`navigator/verktoy/tilgjengelighet.js`): `test-datakart.js` på alle ruter i lyst (Petrol) og mørkt (Kontrollrom) tema, med Innstillinger, søkeforslag, utskriftsvisningen og klyngegrafen åpne, pluss tastatur (hopp-lenken, synlig fokus, Escape), fokus etter rutebytte, reflow på 320 og 640 px og `prefers-reduced-motion`; de to andre på hvert skjermbildepunkt i Egne roller og testutgaven. Sjekken bruker [axe-core](https://github.com/dequelabs/axe-core) når miljøvariabelen `AXE_CORE` peker på `axe.min.js` (installer den utenfor repoet, for eksempel `npm i axe-core` i en egen mappe; axe-core har lisensen MPL-2.0 og ligger derfor ikke i repoet, og den hentes aldri fra nettet under testen):
+
+```bash
+AXE_CORE=/sti/til/node_modules/axe-core/axe.min.js node navigator/verktoy/test-datakart.js
+```
+
+Uten `AXE_CORE` kjøres bare de egne sjekkene: kontrast for all synlig tekst (også utenfor vinduet), navn og etiketter, synlig tekst først i navnet, overskrifter, landemerket `main`, unike id-er og alternativtekst. To kjente axe-funn er vurdert som ikke-brudd og unntatt: søkeforslagene (`#sok-panel`) kan rulles uten å kunne få fokus, men er en combobox-liste som betjenes med piltastene fra søkefeltet; og tjenesteboksene i klyngegrafen viser lange navn delt med bindestrek eller kuttet med «…», mens navnet til skjermlesere og talestyring har hele tjenestenavnet først.
+
 ## Kilder
 
 Alle endepunktene under er åpne og krever ingen innlogging.

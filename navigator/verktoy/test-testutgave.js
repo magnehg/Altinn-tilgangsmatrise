@@ -23,9 +23,11 @@
  * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på (også at søk i rolleoversikten, hovedsøket, Altinn-roller, enkelttilganger
  * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px, uten lagring, ingen
  * alert/confirm/prompt, rapporter (utskriftsvisning; nedlasting via downloads-stubben, .odt/.ods via reserven; Datakart PNG/SVG;
- * eksempelarbeidsområdet), ingen andre nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
+ * eksempelarbeidsområdet), ingen andre nedlastinger, ingen hemmeligheter i adressen, tilgjengelighet (axe-core når AXE_CORE er satt,
+ * og egne sjekker) på hvert skjermbildepunkt, ingen konsollfeil. */
 'use strict';
 const { chromium } = require('playwright');
+const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -50,7 +52,16 @@ const feil = [];
 const sjekk = (navn, betingelse, detalj = '') => {
   if (betingelse) { ok++; console.log('  ok   ' + navn); } else { feil.push(navn + (detalj ? ' – ' + detalj : '')); console.log('  FEIL ' + navn + (detalj ? ' – ' + String(detalj).slice(0, 400) : '')); }
 };
+/* Tilgjengelighet (WCAG 2.1 AA): på hvert skjermbildepunkt kjøres axe-core (når AXE_CORE peker på axe.min.js, se
+   tilgjengelighet.js) og de egne sjekkene (kontrast for all tekst, navn og etiketter, overskrifter, alternativtekst). */
+const tilgjSjekket = [];
+const tilgj = async (side, navn) => {
+  const brudd = await tilgjengelighet(side);
+  tilgjSjekket.push(navn);
+  sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
+};
 const bilde = async (side, navn, helside = true) => {
+  await tilgj(side, navn);
   if (!BILDER) return;
   await side.waitForTimeout(400);
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
@@ -1267,6 +1278,7 @@ let nettleser;
     .filter((f) => /tuTestDb|falskClaude/.test(fs.readFileSync(path.join(UT, f === 'index.html' ? '' : 'assets', f), 'utf8'))).join(', ');
   sjekk('den falske claude.use finnes ikke i testutgavens filer', filer === '', filer);
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.join(' | '));
+  console.log(`  (tilgjengelighet sjekket på ${tilgjSjekket.length} skjermer, ${axeKilde() ? 'med axe-core fra ' + axeKilde() : 'uten axe-core (sett AXE_CORE for full sjekk); bare de egne sjekkene'})`);
   await kA.close();
   await nettleser.close();
 })().catch((e) => {

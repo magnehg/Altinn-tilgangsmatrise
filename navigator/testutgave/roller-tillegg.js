@@ -352,8 +352,8 @@ function visLoggInn(melding = '') {
       C.meld(`Åpnet «${r.navn}».`);
       location.hash = r.rediger && kanLagre() !== 'nei' ? rlenke(r.aid) : rlenke('delt', r.aid);
     } catch (f) {
-      visFeil(kodeFeil, f);
       btn.disabled = false;
+      visFeil(kodeFeil, f, apne.querySelector('#r-kode'));
     }
   } },
   h('h2', { class: 'r-h2' }, 'Åpne med delingskode'),
@@ -369,7 +369,7 @@ function visLoggInn(melding = '') {
   const nytt = h('form', { class: 'r-kort r-smalt', id: 'r-nytt', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const navn = nytt.querySelector('#r-nytt-navn').value.trim();
-    if (!navn) { visFeil(nyFeil, 'Arbeidsområdet må ha et navn.'); return; }
+    if (!navn) { visFeil(nyFeil, 'Arbeidsområdet må ha et navn.', nytt.querySelector('#r-nytt-navn')); return; }
     const btn = nytt.querySelector('button[type=submit]');
     btn.disabled = true;
     try {

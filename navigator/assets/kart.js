@@ -631,7 +631,7 @@ export class Kart {
       if (!free(b)) return;
       take(b);
       themeLabs.push({ l1: t.lines[0], l2: t.lines[1] || '', l3: t.lines[2] || '', has2: !!t.lines[1], has3: !!t.lines[2],
-        style: 'position: absolute; ' + pp(t.x, t.y) + '; transform: translate(-50%, -50%); text-align: center; pointer-events: none; white-space: nowrap; font-size: ' + t.fs + 'px; line-height: 1.25; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); opacity: ' + (R.T[t.k] || !hasSel ? 1 : 0.6) + '; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 6px var(--surface); z-index: 3' });
+        style: 'position: absolute; ' + pp(t.x, t.y) + '; transform: translate(-50%, -50%); text-align: center; pointer-events: none; white-space: nowrap; font-size: ' + t.fs + 'px; line-height: 1.25; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ' + (R.T[t.k] || !hasSel ? 'var(--text2)' : 'var(--muted)') + '; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 6px var(--surface); z-index: 3' });
     });
 
     // ---------- lenker: synlige når begge ender er synlige; skjult mellomledd gir direkte lenke ----------
@@ -800,10 +800,10 @@ export class Kart {
             pick: ent ? () => self.pick(g.sel) : () => self.setState({ kg: valgt ? '' : String(g.j) }) }, hovK(k)); }),
         ss: F.ss.map(s => { const k = 'S:' + s.si;
           return Object.assign({ key: k, si: s.si, lines: s.lines, style: box(s), cls: 'kart-g-boks kart-g-tjeneste' + (act ? (sOn(s) ? ' on' : ' dim') : ''),
-            label: 'Tjeneste: ' + this.SF[s.si] + ', i ' + s.gj.map(gName).join(', ') + '. Velg tjenesten', pick: () => self.pick('s:' + s.si) }, hovK(k)); }),
+            label: this.SF[s.si] + '. Tjeneste i ' + s.gj.map(gName).join(', ') + '. Velg tjenesten', pick: () => self.pick('s:' + s.si) }, hovK(k)); }),
         more: F.more.map(m => { const g = F.gs.find(x => x.j === m.j), hva = m.kind === 'p' ? 'pakken' : 'leverandøren';
           return { key: 'M:' + m.j, text: m.text, style: box(m), cls: 'kart-g-boks kart-g-flere' + (act ? (gOn(m.j) ? ' on' : ' dim') : ''), pick: m.sel ? () => self.pick(m.sel) : null,
-            label: this.tj(m.n) + ' til i ' + (g ? g.name : 'gruppen') + (m.sel ? '. Velg ' + hva + ' for å se alle' : '. Åpne hele lista') }; })
+            label: m.text + ' i ' + (g ? g.name : 'gruppen') + ' (' + this.tj(m.n) + ')' + (m.sel ? '. Velg ' + hva + ' for å se alle' : '. Åpne hele lista') }; })
       };
       klInner = klG.style;
       const ord = { p: 'pakker', e: 'leverandører', y: 'ressurstyper' }[S.ui] || 'grupper';
@@ -1149,7 +1149,7 @@ export class Datakart {
     if (e.key === 'Enter') { e.preventDefault(); if (q.length >= 2) { this.fokusEtter = 'skuff'; this.K.go({ sel: 'q:' + q.toLowerCase() }); } return true; }
     return false;
   }
-  fjern() { this.veksleMaks(false); window.removeEventListener('resize', this.vedResize); clearTimeout(this.rTimer); }
+  fjern() { this.veksleMaks(false); window.removeEventListener('resize', this.vedResize); document.removeEventListener('keydown', this.vedTipEsc, true); clearTimeout(this.rTimer); }
 
   // ---------- tegning ----------
   planlegg() { if (this.planlagt) return; this.planlagt = true; queueMicrotask(() => { if (this.planlagt) this.tegnNa(); }); }
@@ -1250,6 +1250,18 @@ export class Datakart {
     }
     this.vedResize = () => { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => this.tegn(), 120); };
     window.addEventListener('resize', this.vedResize);
+    // Merkelappene ved pekeren og fokus kan lukkes med Escape uten å flytte pekeren eller fokus (WCAG 1.4.13). De kommer
+    // tilbake ved neste bevegelse med pekeren eller nytt fokus. Første Escape lukker bare merkelappen (ikke maksimert visning e.l.).
+    this.vedTipEsc = (e) => {
+      if (e.key !== 'Escape' || this.rot.classList.contains('kart-tip-av')) return;
+      if (![...this.rot.querySelectorAll('.kart-tip')].some((t) => !t.hidden && t.getClientRects().length)) return;
+      this.rot.classList.add('kart-tip-av');
+      e.preventDefault(); e.stopPropagation();
+    };
+    document.addEventListener('keydown', this.vedTipEsc, true);
+    const tipPaa = (e) => { if (e.type === 'focusin' || e.movementX || e.movementY) this.rot.classList.remove('kart-tip-av'); };
+    this.rot.addEventListener('pointermove', tipPaa);
+    this.rot.addEventListener('focusin', tipPaa);
   }
   /** Registrerer hendelser og gir data-attributtene som peker på dem. Skuffen har eget register (prefiks «d»),
    *  så en uendret skuff kan stå urørt i DOM-en med hendelsene sine når resten av kartet tegnes på nytt. */
@@ -1288,7 +1300,7 @@ export class Datakart {
       ut.push(`<h3 class="kart-treff-gruppe">${esc(g.label)}</h3><ul class="kart-treff-liste">`);
       for (const r of g.items) {
         const velg = () => { this.fokusEtter = 'skuff'; r.pick(); };
-        ut.push(`<li data-key="T${esc(r.k)}"><button type="button" class="kart-treff-b"${this.on({ klikk: velg })}><span aria-hidden="true" style="${esc(r.sw)}"></span><span class="kart-treff-navn">${esc(r.text)}</span><span class="kart-treff-under">${esc(r.sub)}</span></button>${r.ext.map((x) => `<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}">${IKON.globus}${IKON.ut}${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`).join('')}</li>`);
+        ut.push(`<li data-key="T${esc(r.k)}"><button type="button" class="kart-treff-b"${this.on({ klikk: velg })}><span aria-hidden="true" style="${esc(r.sw)}"></span><span class="kart-treff-navn">${esc(r.text)}</span><span class="kart-treff-under">${esc(r.sub)}</span></button>${r.ext.map((x) => `<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.t ? x.t + ': ' + x.aria : x.aria)}" title="${esc(x.aria)}">${IKON.globus}${IKON.ut}${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`).join('')}</li>`);
       }
       ut.push('</ul>');
       if (g.hasMore) ut.push(`<p class="kart-treff-mer">${esc(g.more)}</p>`);
@@ -1430,14 +1442,14 @@ export class Datakart {
 <div class="kart-panel-innhold"><div style="${esc(v.klInner)}">`);
     const g = v.klG;
     if (g) {
-      const lin = (l) => l.map((x) => `<span class="kart-g-linje">${esc(x)}</span>`).join('');
+      const lin = (l) => l.map((x) => `<span class="kart-g-linje">${esc(x)}</span>`).join(' ');
       const hode = (id) => `<marker id="kart-g-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10z" class="kart-g-hode kart-g-hode-${id}"></path></marker>`;
       ut.push(`<svg class="kart-g-svg" width="${g.w}" height="${g.h}" viewBox="${g.vb}" aria-hidden="true"><defs>${hode('p')}${hode('e')}${hode('n')}</defs>`);
       for (const a of g.ar) ut.push(`<path class="${a.cls}" d="${a.d}" marker-end="url(#kart-g-p)"></path>`);
       for (const e of g.ed) ut.push(`<path class="${e.cls}" d="${e.d}" marker-end="${e.m}"></path>`);
       ut.push('</svg>');
       ut.push(`<div class="kart-g-boks kart-g-omrade" style="${esc(g.area.style)}"><span class="kart-g-navn">${lin(g.area.lines)}</span><span class="kart-g-tall">${esc(g.area.sub)}</span></div>`);
-      for (const b of g.gs) ut.push(`<button type="button" class="${b.cls}" data-key="${esc(b.key)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}"${b.pressed ? ` aria-pressed="${b.pressed}"` : ''} style="${esc(b.style)}"><span class="kart-g-navn">${lin(b.lines)}</span><span class="kart-g-tall">${esc(b.n)}</span></button>`);
+      for (const b of g.gs) ut.push(`<button type="button" class="${b.cls}" data-key="${esc(b.key)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}"${b.pressed ? ` aria-pressed="${b.pressed}"` : ''} style="${esc(b.style)}"><span class="kart-g-navn">${lin(b.lines)}</span> <span class="kart-g-tall">${esc(b.n)}</span></button>`);
       for (const b of g.ss) ut.push(`<button type="button" class="${b.cls}" data-key="${esc(b.key)}"${o({ klikk: b.pick, inn: b.enter, ut: b.leave, fokus: b.enter, blur: b.leave })} aria-label="${esc(b.label)}" style="${esc(b.style)}"><span class="kart-g-navn">${lin(b.lines)}</span></button>`);
       for (const m of g.more) ut.push(m.pick ? `<button type="button" class="${m.cls}" data-key="${esc(m.key)}"${o({ klikk: m.pick })} aria-label="${esc(m.label)}" style="${esc(m.style)}">${esc(m.text)}</button>`
         : `<a class="${m.cls}" data-key="${esc(m.key)}" href="${esc(this.listeHref())}" aria-label="${esc(m.label)}" style="${esc(m.style)}">${esc(m.text)}</a>`);
@@ -1454,18 +1466,29 @@ export class Datakart {
   }
   skuffHtml(v) {
     const o = (x) => this.on(x, true), ut = [];
+    /* Tilgjengelig navn på en rad i skuffen: den synlige teksten først og i samme rekkefølge (WCAG 2.5.3, «etikett i navn»,
+       så talestyring treffer), deretter det som bare skjermlesere trenger (type, handlinger, hva et klikk gjør). */
+    const radNavn = (it) => {
+      const synlig = [it.text, it.sub, it.n].filter(Boolean).join(', ');
+      let ekstra = it.aria || '';
+      if (ekstra === it.text + (it.sub ? ', ' + it.sub : '')) ekstra = '';
+      else if (ekstra.startsWith(it.text)) ekstra = ekstra.slice(it.text.length);
+      else { const m = /^([^:]{1,40}): (.*)$/s.exec(ekstra); if (m && m[2].startsWith(it.text)) ekstra = m[1] + m[2].slice(it.text.length); }
+      ekstra = ekstra.replace(/^[\s,.·]+/, '').replace(/\s·\s/g, ', ');
+      return synlig + (ekstra ? '. ' + ekstra : '');
+    };
     ut.push(`<aside class="kart-panel kart-skuff" aria-labelledby="kart-skuff-tittel" data-key="skuff"><div class="kart-panel-hode kart-skuff-hode"><div class="kart-skuff-topp">
 <div class="kart-skuff-type">${esc(v.kind)}</div><h2 id="kart-skuff-tittel" tabindex="-1">${esc(v.title)}</h2>`);
-    if (v.hasSelExt) ut.push(`<div class="kart-skuff-ext">${v.selExt.map((x) => `<a class="kart-ext-knapp" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}">${IKON.globus}${esc(x.text)}${IKON.ut}<span class="kart-ext-vert">${esc(x.host)}</span></a>`).join('')}</div>`);
+    if (v.hasSelExt) ut.push(`<div class="kart-skuff-ext">${v.selExt.map((x) => `<a class="kart-ext-knapp" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.text + ' ' + x.host + '. ' + x.aria)}">${IKON.globus}${esc(x.text)}${IKON.ut} <span class="kart-ext-vert">${esc(x.host)}</span></a>`).join('')}</div>`);
     ut.push(`<a class="kart-til-liste" href="${esc(this.listeHref())}">${IKON.liste}Åpne i liste</a></div>
 <button type="button" class="kart-ikonknapp kart-ikonknapp-ramme" aria-label="Lukk detaljpanelet"${o({ klikk: v.drClose })}>${IKON.lukk}</button></div><div class="kart-panel-innhold">`);
     ut.push(`<dl class="kart-fakta">${v.facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl><p class="kart-skuff-note">${esc(v.note)}</p>`);
     v.groups.forEach((g, gi) => {
       ut.push(`<section class="kart-gruppe" data-key="G${gi}${esc(g.title)}"><h3>${esc(g.label)}</h3><ul>`);
       for (const it of g.items) {
-        ut.push(`<li data-key="I${esc(it.k)}"><button type="button" class="kart-rad${it.cur ? ' valgt' : ''}"${o({ klikk: it.pick, inn: it.enter, ut: it.leave, fokus: it.enter, blur: it.leave })} aria-label="${esc(it.aria)}"><span class="kart-rad-tekst"><span class="kart-rad-navn">${esc(it.text)}</span>${it.hasSub ? `<span class="kart-rad-under">${esc(it.sub)}</span>` : ''}</span><span class="kart-rad-tall mono">${esc(it.n)}</span><span aria-hidden="true" class="kart-ik kart-ik-pil"></span></button>`);
+        ut.push(`<li data-key="I${esc(it.k)}"><button type="button" class="kart-rad${it.cur ? ' valgt' : ''}"${it.cur ? ' aria-current="true"' : ''}${o({ klikk: it.pick, inn: it.enter, ut: it.leave, fokus: it.enter, blur: it.leave })} aria-label="${esc(radNavn(it))}"><span class="kart-rad-tekst"><span class="kart-rad-navn">${esc(it.text)}</span>${it.hasSub ? ` <span class="kart-rad-under">${esc(it.sub)}</span>` : ''}</span> <span class="kart-rad-tall mono">${esc(it.n)}</span><span aria-hidden="true" class="kart-ik kart-ik-pil"></span></button>`);
         for (const pl of it.plus) ut.push(`<button type="button" class="kart-rad-pluss" aria-label="${esc(pl.aria)}" title="${esc(pl.aria)}"${o({ klikk: pl.pick })}><span aria-hidden="true" class="kart-ik kart-ik-${pl.ikon}"></span></button>`);
-        for (const x of it.ext) ut.push(`<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.aria)}" title="${esc(x.aria)}"><span aria-hidden="true" class="kart-ik kart-ik-globus"></span><span aria-hidden="true" class="kart-ik kart-ik-ut"></span>${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`);
+        for (const x of it.ext) ut.push(`<a class="kart-ext kart-ext-liten" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.t ? x.t + ': ' + x.aria : x.aria)}" title="${esc(x.aria)}"><span aria-hidden="true" class="kart-ik kart-ik-globus"></span><span aria-hidden="true" class="kart-ik kart-ik-ut"></span>${x.t ? `<span>${esc(x.t)}</span>` : ''}</a>`);
         ut.push('</li>');
       }
       ut.push('</ul></section>');

@@ -1791,5 +1791,13 @@ initOmrader();
 initSmuler();
 initSok();
 initHandlinger();
+// «Hopp til innholdet»: adressen brukes til ruting, så lenken flytter fokus selv i stedet for å endre adressen til #innhold
+// (som ellers ville gitt «Fant ikke»).
+$('.hopp').addEventListener('click', (e) => {
+  e.preventDefault();
+  const m = $('#innhold');
+  m.focus({ preventScroll: true });
+  m.scrollIntoView({ block: 'start' });
+});
 window.addEventListener('hashchange', () => { ryddSektor(); vis(); });
 vis();

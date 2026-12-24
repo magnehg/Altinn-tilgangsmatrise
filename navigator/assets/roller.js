@@ -173,12 +173,27 @@ async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = fals
   return d;
 }
 function glemLokalt() { fjernLs(LS.nokkel); fjernLs(LS.maskert); }
-/** Feilmelding i et skjema (role=alert), eller fjern den. */
-function visFeil(boks, f) {
+/** Feilmelding i et skjema (role=alert), eller fjern den. felt: feltet feilen gjelder; det merkes med aria-invalid, peker på
+ *  meldingen med aria-describedby og får fokus (WCAG 3.3.1). Merkingen fjernes igjen når meldingen fjernes eller byttes. */
+function visFeil(boks, f, felt = null) {
   boks.replaceChildren();
+  const forrige = boks.feltMedFeil;
+  if (forrige && forrige !== felt) {
+    forrige.removeAttribute('aria-invalid');
+    const rest = (forrige.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== boks.id).join(' ');
+    if (rest) forrige.setAttribute('aria-describedby', rest); else forrige.removeAttribute('aria-describedby');
+    boks.feltMedFeil = null;
+  }
   if (!f) { boks.hidden = true; return; }
   boks.hidden = false;
   boks.append(h('p', {}, typeof f === 'string' ? f : f.message || T.ukjentFeil));
+  if (felt) {
+    felt.setAttribute('aria-invalid', 'true');
+    const ider = (felt.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    if (boks.id && !ider.includes(boks.id)) felt.setAttribute('aria-describedby', ider.concat(boks.id).join(' '));
+    boks.feltMedFeil = felt;
+    felt.focus();
+  }
 }
 const feilboks = (id) => h('div', { class: 'r-feil', id, role: 'alert', hidden: true });
 
@@ -338,7 +353,7 @@ function visLoggInn(melding = '') {
   const skjema = h('form', { class: 'r-kort r-smalt', id: 'r-logginn', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const epost = skjema.querySelector('#r-epost').value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost); skjema.querySelector('#r-epost').focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost, skjema.querySelector('#r-epost')); return; }
     await sendLenke(epost, feil, skjema.querySelector('button[type=submit]'));
   } },
   h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, T.loggInnTittel),
@@ -424,7 +439,7 @@ function visLenkeFeil(f) {
   const skjema = h('form', { class: 'r-kort r-smalt r-lenkefeil', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const epost = skjema.querySelector('#r-epost').value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost, skjema.querySelector('#r-epost')); return; }
     await sendLenke(epost, feil, skjema.querySelector('button[type=submit]'));
   } },
   h('h1', { class: 'h1 h1-liten feil-tittel', tabindex: '-1' }, v[0]), avsnitt(v[1], 'r-tekst'),
@@ -449,7 +464,7 @@ function visMineInnhold(k) {
   const skjema = h('form', { class: 'r-kort', id: 'r-nytt', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const navn = skjema.querySelector('#r-nytt-navn').value.trim();
-    if (!navn) { visFeil(feil, T.navnPaakrevd.replace('Rollen', 'Arbeidsområdet')); return; }
+    if (!navn) { visFeil(feil, T.navnPaakrevd.replace('Rollen', 'Arbeidsområdet'), skjema.querySelector('#r-nytt-navn')); return; }
     try {
       const ws = await rapi('POST', 'arbeidsomrade', { navn });
       location.hash = rlenke(ws.arbeidsomrade.id);
@@ -612,7 +627,7 @@ function visRolle(ws, rid) {
   const feil = feilboks('r-rolle-feil');
   const lagre = async () => {
     visFeil(feil, null);
-    if (!u.navn.trim()) { visFeil(feil, T.navnPaakrevd); midt().querySelector('#r-rolle-navn').focus(); return; }
+    if (!u.navn.trim()) { visFeil(feil, T.navnPaakrevd, midt().querySelector('#r-rolle-navn')); return; }
     const kropp = { navn: u.navn.trim(), ansvarlig: u.ansvarlig.trim(), behov: u.behov.trim(), pakker: u.pakker,
       altinnRoller: u.altinnRoller.filter((id) => !erA2(u.info.roller[id])), skreddersydde: u.skreddersydde,
       enkelttilganger: u.enkelttilganger.filter((e) => !erA2(u.info.tjenester[e.tjeneste])) };
@@ -769,7 +784,7 @@ function visRolle(ws, rid) {
         h('div', { class: 'r-knapperad' },
           u.rid ? lenkeKnapp(T.redigerPakken, rlenke(aid, 'rolle', u.rid, 'pakke', p.id), { ikon: 'blyant', onclick: (e) => forlat(e, rlenke(aid, 'rolle', u.rid, 'pakke', p.id)) })
             : lenkeKnapp(T.redigerPakken, rlenke(aid, 'pakke', p.id), { ikon: 'blyant', onclick: (e) => forlat(e, rlenke(aid, 'pakke', p.id)) }),
-          h('button', { type: 'button', class: 'r-lenkeknapp', 'aria-label': `${T.fjernFraRollen(p.navn)}`, onclick: () => { u.skreddersydde = u.skreddersydde.filter((x) => x !== id); endre(); tegnSkr(); } }, 'Fjern fra rollen')));
+          h('button', { type: 'button', class: 'r-lenkeknapp', 'aria-label': `Fjern fra rollen: ${p.navn}`, onclick: () => { u.skreddersydde = u.skreddersydde.filter((x) => x !== id); endre(); tegnSkr(); } }, 'Fjern fra rollen')));
     });
     // «Legg til eksisterende»: søk på tvers av alle skreddersydde pakker i arbeidsområdet som ikke alt er i rollen.
     const andre = ws.pakker.filter((p) => !u.skreddersydde.includes(p.id));
@@ -953,7 +968,7 @@ async function visPakke(ws, pid, rid) {
   };
   const lagre = async () => {
     visFeil(feil, null);
-    if (!u.navn.trim()) { visFeil(feil, T.pakkeTrengerNavn); midt().querySelector('#r-pakke-navn').focus(); return; }
+    if (!u.navn.trim()) { visFeil(feil, T.pakkeTrengerNavn, midt().querySelector('#r-pakke-navn')); return; }
     const tilganger = [...u.tilganger.values()].filter((x) => (x.handlinger.size || x.tomOk) && !skjultA2(x)).map((x) => ({ tjeneste: x.tjeneste, kilde: x.kilde, handlinger: sorterHl([...x.handlinger]) }));
     if (!tilganger.length) { visFeil(feil, T.pakkeTrengerTilgang); return; }
     const btn = midt().querySelector('#r-lagre-pakke');
@@ -1512,7 +1527,7 @@ function delDialog(ws) {
     const inv = h('form', { class: 'r-inviter', novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const epost = inv.querySelector('#r-ny-redaktor').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost, inv.querySelector('#r-ny-redaktor')); return; }
       try {
         const svar = await rapi('POST', `arbeidsomrade/${aid}/redaktorer`, { epost });
         ws.medlemmer.push(svar.medlem);

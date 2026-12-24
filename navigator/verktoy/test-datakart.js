@@ -16,9 +16,13 @@
  * rapporter («Skriv ut og last ned» for tilgangspakke, tjeneste/enkelttilgang, tjenesteeier og Altinn-rolle, og i Datakart med
  * PNG og SVG av kartet: utskriftsvisning med alle seksjoner, PDF, Word, ODT, HTML, Markdown, CSV og ODS med riktig signatur,
  * navnet og æøå, gyldig zip, Altinn 2-merking bare når Altinn 2 er på), ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
+ * Tilgjengelighet (WCAG 2.1 AA): axe-core (når AXE_CORE peker på axe.min.js) og egne sjekker på alle ruter i lyst og mørkt tema,
+ * Innstillinger, søkeforslag, utskriftsvisningen og klyngegrafen; tastatur og synlig fokus, fokus etter rutebytte, reflow på 320 og
+ * 640 px og prefers-reduced-motion.
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
+const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
 const fs = require('fs');
 const path = require('path');
 
@@ -1140,6 +1144,125 @@ const grafen = (side) => side.evaluate(() => {
   const csvL = csv.replace(/^\ufeff/, '').split('\r\n');
   sjekk('rapport CSV: vern mot formelinjeksjon', csvL[0] === `Egen rolle;"'=HYPERLINK(""https://example.invalid"";""Klikk"")"` && csvL[1] === "A;'+1+1" && csvL[2] === "B;'@SUM(A1)" && csvL[3] === 'C;-12' && csvL[4] === 'D;+47 22 00 00 00' && csvL[5] === "E;' =1" && csvL.includes("'-2+3"), csvL.slice(0, 9).join(' | '));
   await rk.close();
+
+  // ---------- tilgjengelighet (WCAG 2.1 AA): axe-core når AXE_CORE er satt, ellers de egne sjekkene i tilgjengelighet.js ----------
+  console.log(`Tilgjengelighet (${axeKilde() ? 'axe-core og egne sjekker' : 'bare egne sjekker; sett AXE_CORE til axe.min.js for axe-core'})`);
+  const TILGJ_RUTER = [
+    ['forsiden', '#/'], ['fullmaktsområde', '#/omrade/personale'], ['tilgangspakke', '#/pakke/a-ordning'],
+    ['tjeneste i pakken', '#/pakke/a-ordning/ske-innrapportering-amelding'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'],
+    ['tjenesteeier', '#/eier/skatteetaten'], ['Altinn-rolle', '#/rolle/daglig-leder'], ['søk', '#/sok/lønn'], ['enkelttilganger', '#/enkelttilganger?q=a-melding'],
+    ['Datakart', '#/datakart'], ['Datakart: pakke', '#/datakart?valgt=pakke:a-ordning'], ['Datakart: klyngegraf', '#/datakart?valgt=omrade:skatt-avgift-regnskap-og-toll'],
+    ['Datakart: tjenesteeier', '#/datakart?valgt=eier:skatteetaten'], ['Datakart: tjeneste', '#/datakart?valgt=tjeneste:ske-innrapportering-amelding'],
+    ['Datakart: søk', '#/datakart?valgt=sok:lønn'], ['Egne roller', '#/roller'], ['Om', '#/om'], ['Fant ikke', '#/finnesikke'],
+  ];
+  for (const tema of ['petrol', 'kontrollrom']) {
+    const tk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await tk.addInitScript((t) => { try { if (!sessionStorage.getItem('tilgj')) { localStorage.setItem('navigator-tema', t); sessionStorage.setItem('tilgj', '1'); } } catch { /* */ } }, tema);
+    const ts = await tk.newPage();
+    ts.on('pageerror', (e) => konsoll.push('tilgjengelighet: ' + e.message));
+    await ts.goto(BASIS + '/#/');
+    await ts.waitForSelector('#innhold:not([aria-busy])');
+    for (const [navn, hash] of TILGJ_RUTER) {
+      await ts.evaluate((h) => { location.hash = h; }, hash);
+      await ts.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold .h1, #innhold h1'), null, { timeout: 20000 });
+      if (hash.startsWith('#/datakart')) { await ts.waitForSelector('.kart-flate'); if (hash.includes('valgt=')) await ts.waitForSelector('.kart-skuff h2'); await ts.waitForTimeout(200); await rolig(ts); }
+      const brudd = await tilgjengelighet(ts);
+      sjekk(`tilgjengelighet [${tema}]: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
+    }
+    // Åpne paneler og dialoger: Innstillinger, søkeforslag, rapport (utskriftsvisning), markert boks i klyngegrafen
+    await ts.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+    await ts.waitForSelector('#rapport-knapp');
+    await ts.click('#innst-knapp');
+    await ts.waitForSelector('#innst-panel:not([hidden])');
+    let brudd = await tilgjengelighet(ts);
+    sjekk(`tilgjengelighet [${tema}]: Innstillinger`, brudd.length === 0, beskrivBrudd(brudd));
+    await ts.keyboard.press('Escape');
+    sjekk(`tastatur [${tema}]: Escape lukker Innstillinger og fokus går tilbake til knappen`, await ts.evaluate(() => document.querySelector('#innst-panel').hidden && document.activeElement === document.querySelector('#innst-knapp')));
+    await ts.fill('#sok-felt', 'lønn');
+    await ts.waitForSelector('#sok-liste [role=option]');
+    brudd = await tilgjengelighet(ts);
+    sjekk(`tilgjengelighet [${tema}]: søkeforslag`, brudd.length === 0, beskrivBrudd(brudd));
+    await ts.keyboard.press('Escape');
+    await ts.click('#rapport-knapp');
+    await ts.waitForSelector('#rapport-visning');
+    brudd = await tilgjengelighet(ts);
+    sjekk(`tilgjengelighet [${tema}]: utskriftsvisningen (rapport)`, brudd.length === 0, beskrivBrudd(brudd));
+    sjekk(`tastatur [${tema}]: utskriftsvisningen er modal (resten av siden er inert, fokus i dialogen)`, await ts.evaluate(() => [...document.body.children].filter((e) => e.id !== 'rapport-visning' && !['SCRIPT', 'STYLE', 'LINK'].includes(e.tagName)).every((e) => e.inert)
+      && document.querySelector('#rapport-visning').contains(document.activeElement)));
+    await ts.keyboard.press('Escape');
+    sjekk(`tastatur [${tema}]: Escape lukker utskriftsvisningen, siden er ikke lenger inert og fokus er tilbake på knappen`, await ts.evaluate(() => !document.querySelector('#rapport-visning') && ![...document.body.children].some((e) => e.inert) && document.activeElement === document.querySelector('#rapport-knapp')));
+    await ts.evaluate(() => { location.hash = '#/datakart?valgt=omrade:skatt-avgift-regnskap-og-toll'; });
+    await ts.waitForSelector('.kart-g-gruppe');
+    await rolig(ts);
+    await ts.hover('.kart-g-gruppe');
+    brudd = await tilgjengelighet(ts);
+    sjekk(`tilgjengelighet [${tema}]: klyngegrafen med en boks markert (de andre tonet ned)`, brudd.length === 0, beskrivBrudd(brudd));
+    await tk.close();
+  }
+  {
+    // Tastatur og fokus: hopp-lenken, fokus til overskriften etter rutebytte, synlig fokus på alle stopp i toppfeltet og menyen
+    const fk = await nettleser.newContext({ viewport: { width: 1280, height: 900 } });
+    const fs1 = await fk.newPage();
+    await fs1.goto(BASIS + '/#/pakke/a-ordning');
+    await fs1.waitForSelector('#innhold:not([aria-busy]) .h1');
+    await fs1.keyboard.press('Tab');
+    const hopp = await fs1.evaluate(() => { const e = document.activeElement; const r = e.getBoundingClientRect(); return e.classList.contains('hopp') && r.top >= 0 && r.height > 0; });
+    await fs1.keyboard.press('Enter');
+    sjekk('tastatur: første Tab gir synlig «Hopp til innholdet», og Enter flytter fokus til hovedinnholdet', hopp && await fs1.evaluate(() => document.activeElement === document.querySelector('#innhold')));
+    const utenRing = [];
+    await fs1.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+    for (let i = 0; i < 60; i++) {
+      await fs1.keyboard.press('Tab');
+      const d = await fs1.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const cs = getComputedStyle(e);
+        const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+        const nabo = e.nextElementSibling && getComputedStyle(e.nextElementSibling).outlineStyle !== 'none';
+        return { ring: ring || nabo, navn: e.tagName + (e.id ? '#' + e.id : '') + ' ' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 30) }; });
+      if (d && !d.ring) utenRing.push(d.navn);
+    }
+    sjekk('tastatur: synlig fokus på de 60 første tabulatorstoppene', utenRing.length === 0, utenRing.join(' | '));
+    await fs1.evaluate(() => { const a = document.querySelector('.omrader a[href^="#/pakke/"]:not([aria-current])'); a.focus(); a.click(); });
+    await fs1.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.activeElement && document.activeElement.matches('#innhold .h1'), null, { timeout: 10000 }).catch(() => {});
+    sjekk('fokus: etter rutebytte står fokus på den nye overskriften, og sidetittelen er oppdatert', await fs1.evaluate(() => document.activeElement.matches('#innhold .h1') && document.title.startsWith(document.activeElement.textContent.trim())));
+    // Merkelappen ved en lenke i kartet (vist ved fokus) lukkes med Escape uten å flytte fokus, og kommer igjen ved nytt fokus (WCAG 1.4.13)
+    await fs1.evaluate(() => { location.hash = '#/datakart?valgt=pakke:a-ordning'; });
+    await fs1.waitForSelector('.kart-l');
+    await rolig(fs1);
+    await fs1.evaluate(() => document.querySelector('.kart-l').focus());
+    await fs1.keyboard.press('Shift+Tab'); await fs1.keyboard.press('Tab');
+    const tipVises = () => fs1.evaluate(() => [...document.querySelectorAll('.kart-tip')].some((t) => !t.hidden && t.getClientRects().length));
+    const tip1 = await tipVises();
+    await fs1.keyboard.press('Escape');
+    const tip2 = await tipVises();
+    const etter = await fs1.evaluate(() => ({ hash: location.hash, l: document.activeElement.matches('.kart-l') }));
+    await fs1.keyboard.press('Shift+Tab'); await fs1.keyboard.press('Tab');
+    sjekk('tastatur: merkelappen ved en lenke i kartet lukkes med Escape (fokus og valg står), og kommer igjen ved nytt fokus', tip1 && !tip2 && etter.l && etter.hash === '#/datakart?valgt=pakke:a-ordning' && await tipVises(), JSON.stringify({ tip1, tip2, etter }));
+    await fk.close();
+    // 320 px (tilsvarer 400 % zoom) og 640 px (200 % zoom): ingen sideveis rulling
+    for (const [bredde, navn] of [[320, '320 px / 400 % zoom'], [640, '200 % zoom']]) {
+      const rk2 = await nettleser.newContext({ viewport: { width: bredde, height: 800 } });
+      const rs2 = await rk2.newPage();
+      const over = [];
+      for (const [rn, hash] of TILGJ_RUTER) {
+        await rs2.goto(BASIS + '/' + hash);
+        await rs2.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold .h1, #innhold h1'), null, { timeout: 20000 });
+        if (hash.startsWith('#/datakart')) { await rs2.waitForSelector('.kart-flate'); await rs2.waitForTimeout(200); await rolig(rs2); }
+        const b = await rs2.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (b > 0) over.push(`${rn} (+${b} px)`);
+      }
+      sjekk(`reflow: ingen sideveis rulling på ${navn} (WCAG 1.4.10)`, over.length === 0, over.join(', '));
+      await rk2.close();
+    }
+    // prefers-reduced-motion: ingen animasjon eller overgang med varighet
+    const rm = await nettleser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const rms = await rm.newPage();
+    await rms.goto(BASIS + '/#/pakke/a-ordning');
+    await rms.waitForSelector('#innhold:not([aria-busy]) .h1');
+    const bev = await rms.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const cs = getComputedStyle(e);
+      const lang = (v) => v.split(',').some((x) => parseFloat(x) * (x.includes('ms') ? 1 : 1000) > 1);
+      return lang(cs.transitionDuration) || (cs.animationName !== 'none' && lang(cs.animationDuration)); }).map((e) => e.tagName + '.' + e.className).slice(0, 5));
+    sjekk('prefers-reduced-motion: ingen animasjoner eller overganger', bev.length === 0, bev.join(', '));
+    await rm.close();
+  }
 
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));
 

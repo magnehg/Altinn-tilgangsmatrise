@@ -17,9 +17,11 @@
  * og serveren beholder dem; søkene i oversikten, «Legg til eksisterende», Altinn-roller, enkelttilganger og pakkens tjenester treffer
  * ikke Altinn 2 når det er av, heller ikke med treff og pakkedata hentet før Altinn 2 ble slått av i samme utkast), navn «Navigatøren», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
- * Utforsk / Datakart / Roller, ingen konsollfeil. Avslutter med kode 0 når alt er grønt. */
+ * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt, ingen konsollfeil.
+ * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
+const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -44,7 +46,13 @@ const feil = [];
 const sjekk = (navn, betingelse, detalj = '') => {
   if (betingelse) { ok++; console.log('  ok   ' + navn); } else { feil.push(navn + (detalj ? ' – ' + detalj : '')); console.log('  FEIL ' + navn + (detalj ? ' – ' + String(detalj).slice(0, 400) : '')); }
 };
+/* Tilgjengelighet (WCAG 2.1 AA): på hvert skjermbildepunkt kjøres axe-core (når AXE_CORE peker på axe.min.js, se
+   tilgjengelighet.js) og de egne sjekkene (kontrast for all tekst, navn og etiketter, overskrifter, alternativtekst). */
+let tilgjSjekket = 0;
 const bilde = async (side, navn, helside = true) => {
+  const brudd = await tilgjengelighet(side);
+  tilgjSjekket++;
+  sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
   if (!BILDER) return;
   await side.waitForTimeout(500); // innfadingen er ferdig
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
@@ -974,6 +982,7 @@ let server;
   await k4.close();
 
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.join(' | '));
+  console.log(`  (tilgjengelighet sjekket på ${tilgjSjekket} skjermer, ${axeKilde() ? 'med axe-core' : 'uten axe-core (sett AXE_CORE for full sjekk); bare de egne sjekkene'})`);
   await nettleser.close();
 })().catch((e) => { feil.push('Unntak: ' + (e && e.stack || e)); console.log('  FEIL ' + (e && e.stack || e)); }).finally(() => {
   if (server) server.kill();

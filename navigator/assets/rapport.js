@@ -945,8 +945,9 @@ const MELD = { lagret: (f) => `${f} er lastet ned.`,
 
 export function lukkRapport() {
   if (!aktiv) return;
-  const { rot, tilbake, vedTast, vedAdresse } = aktiv;
+  const { rot, tilbake, vedTast, vedAdresse, inerte } = aktiv;
   aktiv = null;
+  for (const e of inerte || []) e.inert = false;
   document.removeEventListener('keydown', vedTast, true);
   window.removeEventListener('hashchange', vedAdresse);
   window.removeEventListener('popstate', vedAdresse);
@@ -1024,7 +1025,10 @@ export function apneRapport(m, opt = {}) {
   window.addEventListener('popstate', vedAdresse);
   document.documentElement.classList.add('rapport-aapen');
   document.body.append(rot);
-  aktiv = { m, rot, tilbake, vedTast, vedAdresse, sist: null };
+  // Resten av siden er utilgjengelig mens visningen er åpen (også for skjermlesere og Tab), som i en modal dialog.
+  const inerte = [...document.body.children].filter((e) => e !== rot && !e.inert && !['SCRIPT', 'STYLE', 'LINK'].includes(e.tagName));
+  for (const e of inerte) e.inert = true;
+  aktiv = { m, rot, tilbake, vedTast, vedAdresse, inerte, sist: null };
   rot.querySelector('#rapport-dialog-t').focus();
   return rot;
 }

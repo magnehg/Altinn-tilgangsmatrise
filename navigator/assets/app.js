@@ -534,8 +534,8 @@ function tilgangsfigur(u) {
     const x = X[i], m = x + 62.5;
     rad += boks(x, 340, 125, 52) + `<text class="tf-t2" x="${x + 12}" y="${361}">Enkelttilgang ${b}</text><text class="tf-l" x="${x + 12}" y="${380}">${h}</text>`;
     rad += boks(x, 420, 125, 42) + `<text class="tf-l tf-mork" x="${m}" y="${446}" text-anchor="middle">Tjeneste ${b}</text>`;
-    const v = m < 265 ? -8 : 8;
-    rad += pil(`M265 286 L265 305 Q265 313 ${265 + v} 313 L${m - v} 313 Q${m} 313 ${m} 321 L${m} 337`) + pil(`M${m} 392 L${m} 417`);
+    const v = m < 155 ? -8 : 8;
+    rad += pil(`M155 286 L155 305 Q155 313 ${155 + v} 313 L${m - v} 313 Q${m} 313 ${m} 321 L${m} 337`) + pil(`M${m} 392 L${m} 417`);
   });
   return `<figure class="tilgangsfigur">
 <div class="tf-rull"><svg viewBox="-2 -2 564 474" role="img" aria-labelledby="tf-tittel tf-besk">
@@ -544,11 +544,11 @@ function tilgangsfigur(u) {
 <defs><marker id="tf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode"></path></marker><marker id="tf-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode tf-enk"></path></marker></defs>
 ${boks(0, 0, 265, 112)}<text class="tf-t" x="14" y="26">Rolle i Enhetsregisteret</text><text class="tf-l" x="14" y="48">For eksempel daglig leder,</text><text class="tf-l" x="14" y="66">styreleder eller regnskapsfører</text><text class="tf-l tf-kursiv" x="14" y="92">Følger rollen, uten at noen gjør noe</text>
 ${boks(285, 0, 265, 112)}<text class="tf-t" x="299" y="26">Manuell tildeling</text><text class="tf-l" x="299" y="48">Gis av en som har rettighet til</text><text class="tf-l tf-uth" x="299" y="66">tilgangsstyring</text><text class="tf-l tf-kursiv" x="299" y="92">En hel pakke, eller én enkelttilgang</text>
-${boks(110, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="126" y="192">Tilgangspakke</text><text class="tf-l" x="126" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="126" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="126" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="126" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
-${pil('M140 112 L140 131 Q140 139 148 139 L207 139 Q215 139 215 147 L215 163')}<text class="tf-etikett" x="132" y="134" text-anchor="end">AUTOMATISK</text>
-${pil('M395 112 L395 131 Q395 139 387 139 L338 139 Q330 139 330 147 L330 163')}<text class="tf-etikett" x="403" y="134">MANUELT</text>
-${pil('M545 112 L545 337', 'tf-enk')}${pil('M545 282 L545 290 Q545 298 537 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}
-<text class="tf-etikett tf-enk" x="536" y="196" text-anchor="end">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="536" y="211" text-anchor="end">ENKELTTILGANG</text>
+${boks(0, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="16" y="192">Tilgangspakke</text><text class="tf-l" x="16" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="16" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="16" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="16" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
+${pil('M110 112 L110 163')}<text class="tf-etikett" x="102" y="141" text-anchor="end">AUTOMATISK</text>
+${pil('M340 112 L340 131 Q340 139 332 139 L258 139 Q250 139 250 147 L250 163')}<text class="tf-etikett" x="348" y="134">MANUELT</text>
+${pil('M450 112 L450 337', 'tf-enk')}${pil('M450 282 L450 290 Q450 298 442 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}
+<text class="tf-etikett tf-enk" x="460" y="196">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="460" y="211">ENKELTTILGANG</text>
 ${rad}
 </svg></div>
 <ol class="steg tf-liste">

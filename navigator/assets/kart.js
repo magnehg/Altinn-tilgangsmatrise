@@ -1,8 +1,7 @@
 /* Datakart – det fortløpende nettverkskartet i Navigatøren (#/datakart).
  * Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
  *
- * Dataene kommer fra GET /api/kart (data/kart.json, eller kart-altinn2.json når Altinn 2 er slått på i
- * Innstillinger). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.py.
+ * Dataene kommer fra GET /api/kart (data/kart.json). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.php.
  * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
  * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er Navigatørens CSS-variabler,
  * så kartet følger fargetemaet.
@@ -17,7 +16,7 @@ export class Kart {
     this.D = D;
     this.prep();
     this.MW = 1380;
-    this.state = { sel: '', hist: [], q: '', a2: D.HB != null, V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, hv: '', hx: -1, hy: -1, dr: true, lp: true, ao: [this.PERS], sh: false, cp: 0, xp: [], fo: [], ui: 'p', kg: '' };
+    this.state = { sel: '', hist: [], q: '', V: this.defV(), z: 0, cx: D.W / 2, cy: D.H / 2, hv: '', hx: -1, hy: -1, dr: true, lp: true, ao: [this.PERS], sh: false, cp: 0, xp: [], fo: [], ui: 'p', kg: '' };
     this.etterSett = null;
     this.settFiltre(valg || {}, true);
   }
@@ -27,7 +26,7 @@ export class Kart {
   }
   prep(){
     const D = this.D, s = D.s, n = s.n.length;
-    this.N = n; this.nA3 = D.nA3;
+    this.N = n;
     // kompakt koding: varint, 5 bit per tegn i base64-alfabet; mengder som deltaer ('d') eller løp ('r')
     const AL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', CV = {};
     for (let k = 0; k < 64; k++) CV[AL[k]] = k;
@@ -45,13 +44,12 @@ export class Kart {
     // roller: regler rolle -> tjeneste (uten pakke) med handlinger, og pakkene rollen gir
     const rd = dec(D.rd);
     this.sR = []; for (let i = 0; i < n; i++) this.sR.push([]);
-    this.rS = []; this.rP = []; this.pR = D.p.map(() => []); this.rA3 = [];
+    this.rS = []; this.rP = []; this.pR = D.p.map(() => []);
     D.r.forEach((r, ri) => {
       const ss = decSet(r[6]), ex = dec(r[7]), cs = ss.map(si => D.rca[rd[si] - 1]);
       let k = -1; for (let j = 0; j < ex.length; j += 2) { k += ex[j] + 1; cs[k] = D.rca[ex[j + 1]]; }
       this.rS.push(ss.map((si, j) => [si, cs[j]])); ss.forEach((si, j) => this.sR[si].push([ri, cs[j]]));
       const ps = decSet(r[5]); this.rP.push(ps); ps.forEach(pi => this.pR[pi].push(ri));
-      this.rA3.push(!(r[3] & 1) && (ss.some(si => si < D.nA3) || (ps.length > 0 && !!(r[3] & 2))));
     });
     this.X = new Float64Array(n); this.Y = new Float64Array(n);
     for (let i = 0; i < n; i++) { this.X[i] = xy[2 * i] / 10; this.Y[i] = xy[2 * i + 1] / 10; }
@@ -59,7 +57,6 @@ export class Kart {
     D.p.forEach((p, pi) => p[4].forEach((si, k) => this.sP[si].push([pi, p[5][k]])));
     this.eS = D.e.map(() => []); for (let i = 0; i < n; i++) if (s.e[i] >= 0) this.eS[s.e[i]].push(i);
     this.tS = D.th.map(() => []); for (let i = 0; i < n; i++) this.tS[s.t[i]].push(i);
-    this.eA3 = D.e.map((e, i) => this.eS[i].some(x => x < this.nA3));
     // fullmaktsområder: pakkene i området, og tjenester uten pakke som har området som tema (fra tekst)
     this.aP = D.th.map(() => []); D.p.forEach((p, i) => this.aP[p[6]].push(i));
     this.aTx = this.tS.map(l => l.filter(si => !this.sP[si].length));
@@ -84,7 +81,7 @@ export class Kart {
     this.cA = D.acts.map(a => a[0].split(' · ').map(nm => { if (ai[nm] == null) { ai[nm] = this.AN.length; this.AN.push(nm); } return ai[nm]; }));
     this.BIG = 80;   // over så mange tjenester fra én kilde samles de i bobler per tema
     this.memo = {};
-    // id-er (delbare lenker bruker id-er: indeksene er ulike i kartfila med og uten Altinn 2)
+    // id-er (delbare lenker bruker id-er, så de tåler at dataene bygges på nytt)
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
@@ -100,7 +97,7 @@ export class Kart {
     this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
     this.fv = (this.fv || 0) + 1; this.memo = {}; this.fmemo = null;
     if (stille) return;
-    const S = this.state, a2 = S.a2, ok = k => this.valid(k, a2);
+    const S = this.state, ok = k => this.valid(k);
     // Valget som innstillingene skjuler, huskes (med hele visningen) og kommer tilbake når innstillingene tillater det igjen,
     // så lenge ingenting annet er valgt i mellomtiden.
     if (S.sel && !ok(S.sel)) this.husk(this.tilId(S.sel), this.hashStr());
@@ -116,22 +113,22 @@ export class Kart {
     this.ventende = id ? { id: id, hash: hash } : null;
     const sel = this.fraId(id), typ = String(id || '').split(':')[0];
     if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Gjelder for»).';
-    else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + ' finnes ikke i kartet med innstillingene dine.';
+    else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + (sel ? ' finnes ikke i kartet med innstillingene dine.' : ' finnes ikke i dataene. Lenken kan være gammel, eller det valgte kan være tatt ut.');
   }
   glem(){ this.ventende = null; this.ugyldig = ''; }
   // naboene til en node: [tjeneste, handlinger, lenketype]
-  members(k, a2){
-    const t = k[0], i = Number(k.slice(2)), D = this.D, o = [], v = si => si < this.nA3 || a2;
-    if (t === 'p') { if (this.pOk[i]) D.p[i][4].forEach((si, j) => { if (v(si)) o.push([si, D.p[i][5][j], 'ps']); }); }
-    else if (t === 'e') this.eS[i].forEach(si => { if (v(si)) o.push([si, -1, 'se']); });
-    else if (t === 'r') this.rS[i].forEach(x => { if (v(x[0])) o.push([x[0], x[1], 'rs']); });
+  members(k){
+    const t = k[0], i = Number(k.slice(2)), D = this.D, o = [];
+    if (t === 'p') { if (this.pOk[i]) D.p[i][4].forEach((si, j) => o.push([si, D.p[i][5][j], 'ps'])); }
+    else if (t === 'e') this.eS[i].forEach(si => o.push([si, -1, 'se']));
+    else if (t === 'r') this.rS[i].forEach(x => o.push([x[0], x[1], 'rs']));
     return o;
   }
   // tilgang: 'a:<tjeneste>.<handling>-<handling>'
   aParse(sel){ const m = /^a:(\d+)\.(\d+(?:-\d+)*)$/.exec(sel || ''); if (!m) return null; return { si: Number(m[1]), w: m[2].split('-').map(Number) }; }
   aHas(c, w){ const s = this.cA[c]; return w.every(j => s.indexOf(j) >= 0); }
-  aProv(si, w, a2){ const D = this.D;
-    return { p: this.sPf[si].filter(x => this.aHas(x[1], w)), r: this.sR[si].filter(x => (a2 || !(D.r[x[0]][3] & 1)) && this.aHas(x[1], w)) }; }
+  aProv(si, w){
+    return { p: this.sPf[si].filter(x => this.aHas(x[1], w)), r: this.sR[si].filter(x => this.aHas(x[1], w)) }; }
   tw(s, fs){ let w = 0; for (let k = 0; k < s.length; k++) { const ch = s[k]; w += ch === ' ' ? 0.26 : /[il.,:;'|!()\[\]ftjrI1·]/.test(ch) ? 0.32 : /[mwMWÆ]/.test(ch) ? 0.86 : /[A-ZÆØÅ0-9«»]/.test(ch) ? 0.64 : 0.54; } return w * fs; }
   defV(){ return { s: true, t: true, p: true, e: true, r: false, o: false, h: false, i: false }; }
   cut(t, n){ return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '…'; }
@@ -145,15 +142,13 @@ export class Kart {
     return this.mc.measureText(s).width;
   }
   fmt(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
-  vis(si){ return si < this.nA3 || this.state.a2; }
-  rVis(i){ return this.state.a2 || !(this.D.r[i][3] & 1); }
   label(sel){
     if (!sel) return '';
     const t = sel[0], D = this.D;
     if (t === 'q') return 'Søk «' + sel.slice(2) + '»';
     if (t === 'a') { const a = this.aParse(sel); return a ? a.w.map(j => this.AN[j]).join(' · ') + ' på ' + D.s.n[a.si] : ''; }
     const i = Number(sel.slice(2));
-    if (t === 'B') return D.th[i % 1000][0] + (i >= 1000 ? ' (Altinn 2)' : '');
+    if (t === 'B') return D.th[i][0];
     if (t === 'p') return this.pn[i];
     if (t === 'e') return D.e[i][0];
     if (t === 'r') return this.rn[i];
@@ -175,22 +170,22 @@ export class Kart {
     return o;
   }
   extT(ex){ return ex.map(x => ({ url: x.url, aria: x.aria, t: ex.length > 1 ? (x.text === 'Nettside' ? 'Nettside' : 'Skjema') : '' })); }
-  areaN(k, a2){ const v = si => si < this.nA3 || a2; let n = this.aTx[k].filter(v).length; const seen = {}; this.aPf[k].forEach(pi => this.D.p[pi][4].forEach(si => { if (v(si) && !seen[si]) { seen[si] = 1; n++; } })); return n; }
-  valid(sel, a2){
+  areaN(k){ let n = this.aTx[k].length; const seen = {}; this.aPf[k].forEach(pi => this.D.p[pi][4].forEach(si => { if (!seen[si]) { seen[si] = 1; n++; } })); return n; }
+  valid(sel){
     if (!sel) return true;
     const t = sel[0], D = this.D;
     if (t === 'q') return sel[1] === ':' && sel.slice(2).trim().length >= 2;
-    if (t === 'a') { const a = this.aParse(sel); if (!a || !(a.si < this.N) || !(a2 || a.si < this.nA3) || !a.w.every(j => j < this.AN.length)) return false; const pr = this.aProv(a.si, a.w, a2); return pr.p.length + pr.r.length > 0; }
+    if (t === 'a') { const a = this.aParse(sel); if (!a || !(a.si < this.N) || !a.w.every(j => j < this.AN.length)) return false; const pr = this.aProv(a.si, a.w); return pr.p.length + pr.r.length > 0; }
     const i = Number(sel.slice(2)); if (!(i >= 0) || Math.floor(i) !== i || sel[1] !== ':') return false;
-    if (t === 's') return i < this.N && (a2 || i < this.nA3);
-    if (t === 'e') return i < D.e.length && (a2 || this.eA3[i]);
-    if (t === 'r') return i < D.r.length && (a2 || this.rA3[i]);
-    if (t === 'p') return i < D.p.length && this.pOk[i] && D.p[i][4].some(si => a2 || si < this.nA3);
-    if (t === 't') return i < D.th.length && this.thOk[i] && this.areaN(i, a2) > 0;
+    if (t === 's') return i < this.N;
+    if (t === 'e') return i < D.e.length;
+    if (t === 'r') return i < D.r.length;
+    if (t === 'p') return i < D.p.length && this.pOk[i] && D.p[i][4].length > 0;
+    if (t === 't') return i < D.th.length && this.thOk[i] && this.areaN(i) > 0;
     return false;
   }
   // ---------- delbar lenke: tilstanden står i adressen (#/datakart?valgt=pakke:<id>&…), med id-er ----------
-  // Indeksene er ulike i kartfila med og uten Altinn 2, så lenken bruker id-er fra D.id.
+  // Lenken bruker id-er fra D.id (indeksene kan endres når dataene bygges på nytt).
   tilId(sel){
     if (!sel) return '';
     const t = sel[0], D = this.D;
@@ -208,9 +203,9 @@ export class Kart {
     const m = { pakke: ['p', 'p'], eier: ['e', 'e'], rolle: ['r', 'r'], tjeneste: ['s', 's'], omrade: ['t', 'th'] }[typ];
     if (!m) return ''; const i = this.IX[m[1]].get(v); return i == null ? '' : m[0] + ':' + i;
   }
-  // foldet ut tema: tema-id, og for Altinn 2-sonen «a2.» foran (finnes bare når Altinn 2 er slått på)
-  foTilId(k){ const t = this.D.id.th[k % 1000]; return t == null ? '' : (k >= 1000 ? 'a2.' : '') + t; }
-  foFraId(x){ const a = x.indexOf('a2.') === 0, i = this.IX.th.get(a ? x.slice(3) : x); return i == null ? -1 : i + (a ? 1000 : 0); }
+  // foldet ut tema: tema-id
+  foTilId(k){ const t = this.D.id.th[k]; return t == null ? '' : t; }
+  foFraId(x){ const i = this.IX.th.get(x); return i == null ? -1 : i; }
   hashStr(S){
     S = S || this.state;
     const e = v => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%7E/gi, '~'), p = [], sel = this.tilId(S.sel);
@@ -226,14 +221,14 @@ export class Kart {
   readHash(h){
     h = String(h || '').replace(/^[#?]/, ''); if (!h) return {};
     const kv = {}; h.split('&').forEach(x => { const j = x.indexOf('='); if (j > 0) { try { kv[x.slice(0, j)] = decodeURIComponent(x.slice(j + 1)); } catch (e) {} } });
-    const o = {}, a2 = this.state.a2;
+    const o = {};
     if (kv.vis != null && (kv.vis === '-' || /^[stperohi]+$/.test(kv.vis))) { const V = {}; this.VK.forEach(k => { V[k] = kv.vis.indexOf(k) >= 0; }); o.V = V; }
     if (kv.z) { const z = Number(kv.z); if (z >= 0 && z <= 3) { o.z = Math.floor(z); const c = (kv.c || '').split(',').map(Number); if (c.length === 2 && isFinite(c[0]) && isFinite(c[1])) { o.cx = c[0]; o.cy = c[1]; } } }
     if (kv.d === '0') o.dr = false;
     const sel = this.fraId(kv.valgt);
-    if (sel && this.valid(sel, a2)) { o.sel = sel; o.lp = false;
-      const xs = (kv.x || '').split(',').map(x => this.fraId(x)).filter(k => /^[per]:\d+$/.test(k) && k !== sel && this.valid(k, a2)); if (xs.length) o.xp = xs.filter((k, j) => xs.indexOf(k) === j).slice(0, 12);
-      const fs = (kv.f || '').split(',').map(x => this.foFraId(x)).filter(k => k >= 0 && (a2 || k < 1000)); if (fs.length) o.fo = fs.filter((k, j) => fs.indexOf(k) === j); }
+    if (sel && this.valid(sel)) { o.sel = sel; o.lp = false;
+      const xs = (kv.x || '').split(',').map(x => this.fraId(x)).filter(k => /^[per]:\d+$/.test(k) && k !== sel && this.valid(k)); if (xs.length) o.xp = xs.filter((k, j) => xs.indexOf(k) === j).slice(0, 12);
+      const fs = (kv.f || '').split(',').map(x => this.foFraId(x)).filter(k => k >= 0); if (fs.length) o.fo = fs.filter((k, j) => fs.indexOf(k) === j); }
     else if (kv.valgt) o.ugyldig = kv.valgt;
     if (/^[pey0]$/.test(kv.u || '')) o.ui = kv.u;
     return o;
@@ -252,17 +247,16 @@ export class Kart {
     if (o.ugyldig) this.husk(o.ugyldig, String(h || '').replace(/^[#?]/, '')); else this.glem();
     this.setState(ny);
   }
-  shareUrl(){ let b = ''; try { b = location.origin + location.pathname; } catch (e) {} const h = this.hashStr(); return b + (this.state.a2 ? '?versjon=begge' : '') + '#/datakart' + (h ? '?' + h : ''); }
+  shareUrl(){ let b = ''; try { b = location.origin + location.pathname; } catch (e) {} const h = this.hashStr(); return b + '#/datakart' + (h ? '?' + h : ''); }
   // ---------- søk: treff per type ----------
-  search(q, a2){
+  search(q){
     q = (q || '').trim().toLowerCase(); const D = this.D, r = { p: [], s: [], e: [], r: [], t: [] };
     if (q.length < 2) return r;
-    const v = si => si < this.nA3 || a2;
-    D.p.forEach((p, i) => { if (this.pOk[i] && p[0].toLowerCase().indexOf(q) >= 0 && p[4].some(v)) r.p.push(i); });
-    for (let i = 0; i < this.N; i++) if (v(i) && this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
-    D.e.forEach((e, i) => { if ((a2 || this.eA3[i]) && e[0].toLowerCase().indexOf(q) >= 0) r.e.push(i); });
-    D.r.forEach((x, i) => { if ((a2 || this.rA3[i]) && (a2 || !(x[3] & 1)) && x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
-    D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i, a2) > 0) r.t.push(i); });
+    D.p.forEach((p, i) => { if (this.pOk[i] && p[0].toLowerCase().indexOf(q) >= 0 && p[4].length) r.p.push(i); });
+    for (let i = 0; i < this.N; i++) if (this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
+    D.e.forEach((e, i) => { if (e[0].toLowerCase().indexOf(q) >= 0) r.e.push(i); });
+    D.r.forEach((x, i) => { if (x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
+    D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i) > 0) r.t.push(i); });
     return r;
   }
   // nytt valg = ny visning (som en ny side): det som var utvidet eller foldet ut for det forrige valget, følger ikke med,
@@ -276,29 +270,29 @@ export class Kart {
     const t = (nx.sel || '')[0]; if (t && 'per'.indexOf(t) >= 0 && !S.V[t]) { nx.V = Object.assign({}, S.V); nx.V[t] = true; }
     this.setState(nx);
   }
-  pick(sel){ if (sel === this.state.sel) { this.setState({ q: '', dr: true }); return; } if (!this.valid(sel, this.state.a2)) return; this.go({ sel: sel }); }
+  pick(sel){ if (sel === this.state.sel) { this.setState({ q: '', dr: true }); return; } if (!this.valid(sel)) return; this.go({ sel: sel }); }
   back(){
     const S = this.state; if (!S.hist.length) return;
     if (this.nettleserTilbake && this.nettleserTilbake()) return;   // forrige visning står i nettleserens historikk: gå dit
     this.glem();
     const h = S.hist.slice(); const last = h.pop();
-    const ok = this.valid(last.sel, S.a2), t = ok ? (last.sel || '')[0] : '', V = t && 'per'.indexOf(t) >= 0 && !S.V[t] ? Object.assign({}, S.V, { [t]: true }) : S.V;
-    this.setState({ V: V, hist: h, sel: ok ? last.sel : '', xp: ok ? (last.xp || []).filter(k => this.valid(k, S.a2)) : [], fo: ok ? (last.fo || []) : [], q: '', hv: '', hx: -1, hy: -1, dr: true, lp: !last.sel });
+    const ok = this.valid(last.sel), t = ok ? (last.sel || '')[0] : '', V = t && 'per'.indexOf(t) >= 0 && !S.V[t] ? Object.assign({}, S.V, { [t]: true }) : S.V;
+    this.setState({ V: V, hist: h, sel: ok ? last.sel : '', xp: ok ? (last.xp || []).filter(k => this.valid(k)) : [], fo: ok ? (last.fo || []) : [], q: '', hv: '', hx: -1, hy: -1, dr: true, lp: !last.sel });
   }
   // pluss henter naboene til en node, minus fjerner dem; bobler foldes ut/sammen per tema
   // hver utvidelse og utfolding er et eget steg i Tilbake (og i nettleserens historikk); h = adressen til visningen
   step(){ const S = this.state; return S.hist.concat([{ sel: S.sel, xp: S.xp, fo: S.fo, h: this.hashStr(S) }]).slice(-30); }
-  expand(k){ const a = this.state.xp.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else if (this.valid(k, this.state.a2)) a.push(k); else return; this.nyttSteg = true; this.setState({ xp: a, hv: '', hist: this.step() }); }
+  expand(k){ const a = this.state.xp.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else if (this.valid(k)) a.push(k); else return; this.nyttSteg = true; this.setState({ xp: a, hv: '', hist: this.step() }); }
   fold(t){ const a = this.state.fo.slice(), j = a.indexOf(t); if (j >= 0) a.splice(j, 1); else a.push(t); this.nyttSteg = true; this.setState({ fo: a, hv: '', hist: this.step() }); }
   // temaraden i skuffen blar: viser bare dette temaet foldet ut (de andre foldes sammen); er det alt det eneste, foldes det sammen.
   // Å folde ut flere samtidig gjøres med «+» ved raden (fold).
   visTema(t){ const fo = this.state.fo; this.nyttSteg = true; this.setState({ fo: fo.length === 1 && fo[0] === t ? [] : [t], hv: '', hist: this.step() }); }
   // perle: lenken kan gi flere handlinger; klikk velger den mest spesifikke (den færrest pakker og roller gir på tjenesten)
-  one(si, c, a2){ let bj = this.cA[c][0], bn = 1e9; this.cA[c].forEach(j => { const p = this.aProv(si, [j], a2), n = p.p.length + p.r.length; if (n < bn) { bn = n; bj = j; } }); return bj; }
+  one(si, c){ let bj = this.cA[c][0], bn = 1e9; this.cA[c].forEach(j => { const p = this.aProv(si, [j]), n = p.p.length + p.r.length; if (n < bn) { bn = n; bj = j; } }); return bj; }
   view(S){
     S = S || this.state; const D = this.D;
     const Z = [1, 1.6, 2.5, 4][S.z] || 1;
-    const HF = S.a2 ? D.H + D.HB : D.H;
+    const HF = D.H;
     const vw = D.W / Z, vh = HF / Z;
     const cx = Math.min(Math.max(S.cx, vw / 2), D.W - vw / 2);
     const cy = Math.min(Math.max(S.cy, vh / 2), HF - vh / 2);
@@ -317,15 +311,14 @@ export class Kart {
   }
   // ---------- innholdet for det valgte: noder (nivå 0 valgt, 1 utgangspunkt, 2 kontekst), tegnede tjenester, bobler og lenker ----------
   derive(){
-    const S = this.state, D = this.D, xp = S.xp || [], fo = S.fo || [], key = [S.sel, S.a2, xp.join(','), fo.join(','), this.fv].join('|');
+    const S = this.state, D = this.D, xp = S.xp || [], fo = S.fo || [], key = [S.sel, xp.join(','), fo.join(','), this.fv].join('|');
     if (this.memo.k === key) return this.memo.v;
-    const a2 = S.a2, vis = si => si < this.nA3 || a2, rVis = i => a2 || !(D.r[i][3] & 1);
     const N = {}, svc = [], sv = new Set(), all = new Set(), L = [], LK = {};
     const addN = (k, lvl) => { const o = N[k]; if (!o) N[k] = { k: k, lvl: lvl }; else if (lvl < o.lvl) o.lvl = lvl; };
     const got = new Set(), addS = (si, lvl, xo) => { if (!xo) all.add(si); got.add(si); if (!sv.has(si)) { sv.add(si); svc.push(si); } addN('s:' + si, lvl); };
     const addL = (a, b, acts, kind) => { const id = a + '>' + b; if (LK[id]) return; LK[id] = 1; L.push({ id: id, a: a, b: b, acts: acts, kind: kind }); };
     const linkM = (k, m) => { if (m[2] === 'qs') return; if (m[2] === 'se') addL('s:' + m[0], k, -1, 'se'); else addL(k, 's:' + m[0], m[1], m[2]); };
-    const pHas = pi => D.p[pi][4].some(vis);
+    const pHas = pi => D.p[pi][4].length > 0;
     const srcs = [];   // kilder: [nodenøkkel, nivå, aldri bobler]
     const sel = S.sel, t0 = sel[0], i0 = Number(sel.slice(2));
     let qInfo = null, qM = null;
@@ -333,17 +326,17 @@ export class Kart {
       if (t0 === 'p' || t0 === 'e' || t0 === 'r') srcs.push([sel, 0, false]);
       if (t0 === 's') { addS(i0, 0);
         this.sPf[i0].forEach(x => { addN('p:' + x[0], 2); addL('p:' + x[0], sel, x[1], 'ps'); });
-        this.sR[i0].forEach(x => { if (rVis(x[0])) { addN('r:' + x[0], 2); addL('r:' + x[0], sel, x[1], 'rs'); } });
+        this.sR[i0].forEach(x => { { addN('r:' + x[0], 2); addL('r:' + x[0], sel, x[1], 'rs'); } });
         const e = D.s.e[i0]; if (e >= 0) { addN('e:' + e, 2); addL(sel, 'e:' + e, -1, 'se'); }
         addN('t:' + D.s.t[i0], 2); addL(sel, 't:' + D.s.t[i0], -1, 'st'); }
-      if (t0 === 't') { addN(sel, 0); this.aPf[i0].forEach(pi => { if (pHas(pi)) { srcs.push(['p:' + pi, 1, true]); addL('p:' + pi, sel, -1, 'pt'); } }); this.aTx[i0].forEach(si => { if (vis(si)) addS(si, 1); }); }
-      if (t0 === 'a') { const a = this.aParse(sel), sk = 's:' + a.si, pr = this.aProv(a.si, a.w, a2); addS(a.si, 0);
+      if (t0 === 't') { addN(sel, 0); this.aPf[i0].forEach(pi => { if (pHas(pi)) { srcs.push(['p:' + pi, 1, true]); addL('p:' + pi, sel, -1, 'pt'); } }); this.aTx[i0].forEach(si => addS(si, 1)); }
+      if (t0 === 'a') { const a = this.aParse(sel), sk = 's:' + a.si, pr = this.aProv(a.si, a.w); addS(a.si, 0);
         pr.p.forEach(x => { N['p:' + x[0]] = { k: 'p:' + x[0], lvl: 1, f: 1 }; addL('p:' + x[0], sk, x[1], 'ps'); });
         pr.r.forEach(x => { N['r:' + x[0]] = { k: 'r:' + x[0], lvl: 1, f: 1 }; addL('r:' + x[0], sk, x[1], 'rs'); });
         const e = D.s.e[a.si]; if (e >= 0) { addN('e:' + e, 2); addL(sk, 'e:' + e, -1, 'se'); } }
-      if (t0 === 'q') { const h = this.search(sel.slice(2), a2), qs = new Set(); let cut = 0;
+      if (t0 === 'q') { const h = this.search(sel.slice(2)), qs = new Set(); let cut = 0;
         // svært brede søk: når over 600 tjenester er hentet, legges resten av treffene inn som noder uten å foldes ut
-        [].concat(h.p.map(i => 'p:' + i), h.e.map(i => 'e:' + i), h.r.map(i => 'r:' + i)).forEach(k => { if (qs.size > 600) { addN(k, 1); cut++; } else { srcs.push([k, 1, false]); this.members(k, a2).forEach(m => qs.add(m[0])); } });
+        [].concat(h.p.map(i => 'p:' + i), h.e.map(i => 'e:' + i), h.r.map(i => 'r:' + i)).forEach(k => { if (qs.size > 600) { addN(k, 1); cut++; } else { srcs.push([k, 1, false]); this.members(k).forEach(m => qs.add(m[0])); } });
         // mange tjenestetreff (over 300) samles i bobler per tema i stedet for å kuttes
         if (h.s.length > 300) { qM = h.s.map(si => [si, -1, 'qs']); srcs.push([sel, 1, false]); } else h.s.forEach(si => addS(si, 1));
         h.t.forEach(ti => addN('t:' + ti, 1));
@@ -351,47 +344,47 @@ export class Kart {
     }
     xp.forEach(k => { if (k !== sel && !srcs.some(x => x[0] === k)) srcs.push([k, 1, false, true]); });   // utvidelser teller ikke i det valgte
     // små kilder tegnes helt; store (over BIG) samles i bobler per tema, unntatt tjenester som alt er tegnet og temaer som er foldet ut
-    const M = srcs.map(x => x[0] === sel && qM ? qM : this.members(x[0], a2));
+    const M = srcs.map(x => x[0] === sel && qM ? qM : this.members(x[0]));
     srcs.forEach((x, j) => { addN(x[0], x[1]); if (x[0][0] === 'r') this.rPf[Number(x[0].slice(2))].forEach(pi => { if (pHas(pi)) { addN('p:' + pi, 2); addL(x[0], 'p:' + pi, -1, 'rp'); } });
       if (x[2] || M[j].length <= this.BIG) M[j].forEach(m => { addS(m[0], 1, x[3]); linkM(x[0], m); }); });
     const B = {}, FO = {}, big = [];
     srcs.forEach((x, j) => { if (x[2] || M[j].length <= this.BIG) return; big.push(x[0]);
-      M[j].forEach(m => { const si = m[0], bk = D.s.t[si] + (si >= this.nA3 ? 1000 : 0); if (!x[3]) all.add(si); got.add(si);
+      M[j].forEach(m => { const si = m[0], bk = D.s.t[si]; if (!x[3]) all.add(si); got.add(si);
         if (fo.indexOf(bk) >= 0) { FO[bk] = FO[bk] || { k: bk, n: 0, set: {} }; if (!FO[bk].set[si]) { FO[bk].set[si] = 1; FO[bk].n++; } }
         if (sv.has(si) || fo.indexOf(bk) >= 0) { addS(si, 1, x[3]); linkM(x[0], m); return; }
         const b = B[bk] || (B[bk] = { k: bk, n: 0, set: {}, src: {}, xs: 0, ys: 0 });
         if (!b.set[si]) { b.set[si] = 1; b.n++; b.xs += this.X[si]; b.ys += this.Y[si]; } b.src[x[0]] = (b.src[x[0]] || 0) + 1; }); });
     const bp = {};
     const bl = Object.keys(B).map(k => B[k]).sort((p, q) => q.n - p.n);
-    bl.forEach(b => { const t = b.k % 1000; bp[b.k] = b.k < 1000 && t < D.reg.length ? [D.reg[t][0], D.reg[t][1]] : [b.xs / b.n, b.ys / b.n]; });
+    bl.forEach(b => { const t = b.k; bp[b.k] = t < D.reg.length ? [D.reg[t][0], D.reg[t][1]] : [b.xs / b.n, b.ys / b.n]; });
     const fol = Object.keys(FO).map(k => FO[k]);
-    fol.forEach(f => { if (!bp[f.k]) { const t = f.k % 1000; if (f.k < 1000 && t < D.reg.length) bp[f.k] = [D.reg[t][0], D.reg[t][1]]; else { let x = 0, y = 0, n = 0; Object.keys(f.set).forEach(si => { x += this.X[si]; y += this.Y[si]; n++; }); bp[f.k] = [x / n, y / n - 14]; } } });
+    fol.forEach(f => { if (!bp[f.k]) { const t = f.k; if (t < D.reg.length) bp[f.k] = [D.reg[t][0], D.reg[t][1]]; else { let x = 0, y = 0, n = 0; Object.keys(f.set).forEach(si => { x += this.X[si]; y += this.Y[si]; n++; }); bp[f.k] = [x / n, y / n - 14]; } } });
     if (qInfo) N[sel] = qInfo;
     // kontekst: leverandører for tjenestene, roller (til pakker og direkte til tjenester), fullmaktsområder for pakkene
     svc.forEach(si => { const e = D.s.e[si]; if (e >= 0) { addN('e:' + e, 2); addL('s:' + si, 'e:' + e, -1, 'se'); }
-      if (svc.length <= 300) this.sR[si].forEach(x => { if (rVis(x[0])) { addN('r:' + x[0], 2); addL('r:' + x[0], 's:' + si, x[1], 'rs'); } }); });
+      if (svc.length <= 300) this.sR[si].forEach(x => { { addN('r:' + x[0], 2); addL('r:' + x[0], 's:' + si, x[1], 'rs'); } }); });
     Object.keys(N).forEach(k => { if (k[0] !== 'p') return; const pi = Number(k.slice(2));
-      if (N[k].lvl <= 1 && t0 !== 'a') this.pR[pi].forEach(ri => { if (rVis(ri)) { addN('r:' + ri, 2); addL('r:' + ri, k, -1, 'rp'); } });
+      if (N[k].lvl <= 1 && t0 !== 'a') this.pR[pi].forEach(ri => { { addN('r:' + ri, 2); addL('r:' + ri, k, -1, 'rp'); } });
       addN('t:' + D.p[pi][6], 2); addL(k, 't:' + D.p[pi][6], -1, 'pt'); });
     // tellinger over hele utvalget (også det som ligger i bobler)
     const E = {}, P = {}, T = {}, Rr = {}, al = [...all];
     al.forEach(si => { const e = D.s.e[si]; if (e >= 0) E[e] = (E[e] || 0) + 1; T[D.s.t[si]] = (T[D.s.t[si]] || 0) + 1;
-      this.sPf[si].forEach(x => { P[x[0]] = (P[x[0]] || 0) + 1; }); this.sR[si].forEach(x => { if (rVis(x[0])) Rr[x[0]] = (Rr[x[0]] || 0) + 1; }); });
+      this.sPf[si].forEach(x => { P[x[0]] = (P[x[0]] || 0) + 1; }); this.sR[si].forEach(x => { Rr[x[0]] = (Rr[x[0]] || 0) + 1; }); });
     const r = { N: N, svc: svc, sv: sv, all: al, allS: all, got: got, L: L, E: E, P: P, T: T, Rr: Rr, B: bl, FO: fol, big: big, bp: bp, srcs: srcs.map(x => x[0]) };
     this.memo = { k: key, v: r };
     return r;
   }
   // ---------- Velg klynge: forenklet graf. Fullmaktsområdet øverst, gruppene (pakker, leverandører eller ressurstyper) i en rad under
   // (flere rader når de ikke får plass), og tjenestene under gruppen sin. En tjeneste i flere grupper står én gang, med en pil fra hver gruppe ----------
-  graf(ti, mode, a2, list, PW){
-    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + a2 + list.length + ',' + PW + ',' + this.fv + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
-    const v = si => si < this.nA3 || a2, MAXS = 30, GAP = 28, LH = 17, IN = 18;
+  graf(ti, mode, list, PW){
+    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + list.length + ',' + PW + ',' + this.fv + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
+    const MAXS = 30, GAP = 28, LH = 17, IN = 18;
     // gruppene: navn, tjenestene og hva et klikk velger
     const gs = [];
     if (mode === 'p') {
-      this.aPf[ti].map(pi => [pi, D.p[pi][4].filter(v)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length || a[0] - b[0])
+      this.aPf[ti].map(pi => [pi, D.p[pi][4].slice()]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length || a[0] - b[0])
         .forEach(([pi, l]) => gs.push({ name: this.pn[pi], sv: l, kind: 'p', sel: 'p:' + pi }));
-      const tx = this.aTx[ti].filter(v); if (tx.length) gs.push({ name: 'Uten pakke (tema fra tekst)', sv: tx, kind: 'x', sel: '' });
+      const tx = this.aTx[ti].slice(); if (tx.length) gs.push({ name: 'Uten pakke (tema fra tekst)', sv: tx, kind: 'x', sel: '' });
     } else {
       const g = {}; list.forEach(si => { const k = mode === 'e' ? D.s.e[si] : D.s.ty[si]; (g[k] || (g[k] = [])).push(si); });
       Object.keys(g).sort((a, b) => g[b].length - g[a].length || a - b).forEach(k => gs.push(mode === 'e'
@@ -505,7 +498,6 @@ export class Kart {
     const DX = MW - 384;
     if (drOpen) pnl.push({ x0: DX, y0: 0, x1: MW, y1: MH, big: 1 });   // detaljskuffen (knappene «Vis detaljer» og «Vis underinndeling» står over kartet)
     if (S.lp) pnl.push({ x0: 0, y0: 0, x1: 344, y1: MH, big: 1 });
-    if (S.a2) { const y = py(D.H + 12); if (y > -30 && y < MH) pnl.push({ x0: 0, y0: y - 2, x1: 470, y1: y + 32 }); }   // overskriften på Altinn 2-sonen
     if (!hasSel) { const c = ((S.lp ? 344 : 0) + MW) / 2; pnl.push({ x0: c - 186, y0: MH * 0.38 - 6, x1: c + 186, y1: MH * 0.38 + 124 }); }   // kortet «Ingen tjenester tegnet ennå»
     const underP = (x, y) => pnl.find(o => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1), underN = (x, y) => pnl.some(o => o.big && x > o.x0 + 12 && x < o.x1 - 12 && y > o.y0 + 12 && y < o.y1 - 12);
     // geometri for pakker, roller og leverandører i utsnittet
@@ -513,9 +505,9 @@ export class Kart {
     const ND = {}, nbx = [];
     nk.forEach(k => { const t = k[0], i = Number(k.slice(2)), P = this.pos(k); if (t === 't' || !inView(P[0], P[1], 40)) return;
       let sz, h, n, text, np = 0;
-      if (t === 'p') { n = D.p[i][4].filter(si => this.vis(si)).length; sz = Math.round((5 + 0.75 * Math.sqrt(n)) * 1.5); h = sz * 0.71; text = this.pn[i]; }
-      if (t === 'r') { n = this.rS[i].filter(x => this.vis(x[0])).length; np = this.rPf[i].length; sz = Math.max(16, Math.round((5 + 0.75 * Math.sqrt(n || np)) * 1.8)); h = sz / 2; text = this.rn[i]; }
-      if (t === 'e') { n = this.eS[i].filter(si => this.vis(si)).length; sz = Math.round(Math.min(5 + 1.5 * Math.sqrt(n), 44) * 2); h = sz / 2 + 4; text = D.e[i][0] + ' · ' + (R.E[i] || n); }
+      if (t === 'p') { n = D.p[i][4].length; sz = Math.round((5 + 0.75 * Math.sqrt(n)) * 1.5); h = sz * 0.71; text = this.pn[i]; }
+      if (t === 'r') { n = this.rS[i].length; np = this.rPf[i].length; sz = Math.max(16, Math.round((5 + 0.75 * Math.sqrt(n || np)) * 1.8)); h = sz / 2; text = this.rn[i]; }
+      if (t === 'e') { n = this.eS[i].length; sz = Math.round(Math.min(5 + 1.5 * Math.sqrt(n), 44) * 2); h = sz / 2 + 4; text = D.e[i][0] + ' · ' + (R.E[i] || n); }
       const x = px(P[0]), y = py(P[1]), box = { x0: x - h - 2, y0: y - h - 2, x1: x + h + 2, y1: y + h + 2 };
       ND[k] = { k: k, t: t, i: i, P: P, x: x, y: y, sz: sz, n: n, np: np, text: text, box: box, under: underN(x, y), off: h + 4 }; nbx.push(box); });
     // det som ligger under detaljskuffen, sies fra om (skuffen kan skjules)
@@ -586,7 +578,7 @@ export class Kart {
       if (!got) return;
       take(got); GN.add(got); const cx = (got.x0 + got.x1) / 2, cy = (got.y0 + got.y1) / 2; this.bpos[f.k] = [mx_(cx), my_(cy)]; FC[k] = { f: f, x: cx, y: cy, w: w, text: text }; });
     // 5) navn på pakker, leverandører og roller: utvidede og nivå 1 først; en node som ikke får navn, tegnes ikke (den står i skuffen)
-    const xtra = {}, extra = k => { if (xtra[k] == null) xtra[k] = this.members(k, S.a2).filter(m => !R.got.has(m[0])).length; return xtra[k]; };
+    const xtra = {}, extra = k => { if (xtra[k] == null) xtra[k] = this.members(k).filter(m => !R.got.has(m[0])).length; return xtra[k]; };
     const plusFor = k => { const on = S.xp.indexOf(k) >= 0, n = on ? 0 : extra(k), nm = this.kind(k).toLowerCase() + ' ' + this.label(k);
       return on ? { t: '', ikon: 'mindre', aria: 'Fold sammen: fjern tjenestene som ble hentet fra ' + nm, pick: () => self.expand(k), on: true } : (n > 0 ? { t: this.fmt(n), ikon: 'mer', aria: 'Hent ' + this.tj(n) + ' til fra ' + nm, pick: () => self.expand(k), on: false, n: n } : null); };
     const plusK = {};
@@ -619,7 +611,7 @@ export class Kart {
       const b = lab(l, zi === 1 ? ring(m.w, m.h, [6]).slice(0, 2) : ring(m.w, m.h, zi === 0 ? [6, 12] : [6])); if (b) mk(l, b); });
     // 7) temanavn i bakgrunnen der det er plass
     const themeLabs = [];
-    const bth = {}; R.B.concat(R.FO).forEach(b => { if (b.k < 1000) bth[b.k] = 1; });
+    const bth = {}; R.B.concat(R.FO).forEach(b => { bth[b.k] = 1; });
     const tcand = [];
     if (drawMap) D.reg.forEach((g, k) => { const th = D.th[k]; if (!th[2] || TC['t:' + k] || bth[k]) return;
       const lines = th[1], fs = th[2] >= 60 ? 12.5 : 11.5;
@@ -716,7 +708,7 @@ export class Kart {
 
     // ---------- perler som knapper: en tilgang er én handling på én tjeneste; klikk velger den mest spesifikke handlingen på lenken ----------
     const pIn = perls.filter(l => inView(l.mx, l.my, 0));
-    const perlBtns = pIn.length <= 300 ? pIn.map(l => { const sk = l.a[0] === 's' ? l.a : l.b, si = Number(sk.slice(2)), pk = l.a[0] === 's' ? l.b : l.a, id = 'A:' + l.id, j = this.one(si, l.acts, S.a2), a = 'a:' + si + '.' + j;
+    const perlBtns = pIn.length <= 300 ? pIn.map(l => { const sk = l.a[0] === 's' ? l.a : l.b, si = Number(sk.slice(2)), pk = l.a[0] === 's' ? l.b : l.a, id = 'A:' + l.id, j = this.one(si, l.acts), a = 'a:' + si + '.' + j;
       return { k: id, label: 'Tilgang: ' + this.AN[j] + ' på ' + D.s.n[si] + ', fra ' + this.kind(pk).toLowerCase() + ' ' + this.label(pk) + (this.cA[l.acts].length > 1 ? ' (lenken gir ' + l.actTxt + ')' : '') + '. Velg tilgangen og se alle som gir den', pick: () => self.pick(a),
         enter: () => { if (self.state.hv !== id) self.setState({ hv: id, hx: -1, hy: -1 }); }, leave: () => { if (self.state.hv === id) self.setState({ hv: '' }); },
         style: 'position: absolute; ' + pc(l.mx, l.my) + '; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 4' }; }) : [];
@@ -728,7 +720,7 @@ export class Kart {
       return 'position: absolute; ' + pc(Math.min(Math.max(tx, VW.vx), VW.vx + VW.vw), Math.min(Math.max(ty, VW.vy), VW.vy + VW.vh)) + '; transform: translate(' + tX + ', ' + tY + '); z-index: 20; pointer-events: none; width: max-content; max-width: min(420px, calc(50% - 28px)); padding: 7px 11px 8px; box-sizing: border-box; background: var(--surface); border: 1.5px solid ' + border + '; border-radius: 8px; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; line-height: 1.3; color: var(--ink)'; };
     if (hvL) {
       const tx = S.hx >= 0 ? S.hx : hvL.mx, ty = S.hy >= 0 ? S.hy : hvL.my;
-      const fy = (ty - VW.vy) / VW.vh, sk = hvL.k[0] === 's' ? hvL.k : hvL.an, j1 = hvA ? this.one(Number(sk.slice(2)), hvL.acts, S.a2) : -1;
+      const fy = (ty - VW.vy) / VW.vh, sk = hvL.k[0] === 's' ? hvL.k : hvL.an, j1 = hvA ? this.one(Number(sk.slice(2)), hvL.acts) : -1;
       const hint = hvA ? 'Klikk perlen for å velge «' + this.AN[j1] + '» og se alle pakker og roller som gir samme tilgang' : (S.hx >= 0 ? 'Klikk på lenken' : 'Klikk eller trykk Enter') + (hvL.kind === 'bu' ? ' for å folde ut temaet' : ' for å gå til ' + kindWord(hvL.k)) + (hvL.an !== selK ? '. Knytning til ' + this.kind(hvL.an).toLowerCase() + ' ' + this.label(hvL.an) : '');
       tip = { text: hvA ? 'Tilgang: ' + this.AN[j1] : (hvL.kind === 'bu' ? lkLabel(hvL) : this.kind(hvL.k) + ': ' + this.label(hvL.k)), acts: hvA ? 'på ' + this.label(sk) + (this.cA[hvL.acts].length > 1 ? ' · lenken gir ' + hvL.actTxt : '') : hvL.actTxt, hasActs: hvA || !!hvL.actTxt, hint: hint, ext: [], hasExt: false,
         style: tipBox(tx, ty, colOf(hvL) === EK ? 'var(--ok)' : (colOf(hvL) === RK ? 'var(--text2)' : 'var(--accent)'), { up: S.hx >= 0 ? null : (fy > 0.85 || (fy >= 0.15 && hvL.ey < hvL.my)) }) };
@@ -753,7 +745,7 @@ export class Kart {
       if (t === 'e') nodes.push(Object.assign(o, { label: 'Leverandør: ' + D.e[i][0] + ', ' + this.tj(d.n), style: base(Math.max(sz, 24), z - 2),
         shape: 'display: block; width: ' + sz + 'px; height: ' + sz + 'px; border-radius: 50%; box-sizing: border-box; background: ' + (isSel ? 'var(--ok)' : (root ? 'var(--okB)' : 'var(--okSoft)')) + '; border: 2px solid var(--ok); box-shadow: 0 0 0 3px var(--surface), 0 0 0 4.5px ' + (isSel ? 'var(--okInk)' : 'var(--okB)') + '; opacity: 0.92', inner: 'display: none' })); });
     Object.keys(TC).forEach(k => { const c = TC[k], i = c.i, isSel = k === selK;
-      nodes.push(Object.assign({ k: k, label: 'Fullmaktsområde: ' + D.th[i][0] + ', ' + this.tj(this.areaN(i, S.a2)), pick: () => self.pick(k), pressed: isSel,
+      nodes.push(Object.assign({ k: k, label: 'Fullmaktsområde: ' + D.th[i][0] + ', ' + this.tj(this.areaN(i)), pick: () => self.pick(k), pressed: isSel,
         style: 'position: absolute; ' + pp(c.x, c.y) + '; transform: translate(-50%, -50%); width: ' + c.w + 'px; min-height: 28px; padding: 2px 10px; box-sizing: border-box; border: 0; border-radius: 14px; background: none; color: ' + (isSel ? 'var(--ink)' : 'var(--text2)') + '; font: inherit; font-size: 12px; font-weight: ' + (isSel ? 700 : 600) + '; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 6px var(--surface); white-space: nowrap; cursor: pointer; z-index: ' + (isSel ? 9 : (isRel(k) ? 8 : 6)),
         shape: 'display: none', inner: 'display: none', text: D.th[i][0] }, hov(k))); });
     Object.keys(BP).forEach(k => { const c = BP[k], b = c.b, r = c.r, s0 = Object.keys(b.src)[0][0], col = s0 === 'e' ? 'var(--ok)' : (s0 === 'r' ? 'var(--text2)' : 'var(--accent)'), hot = isRel(k);
@@ -777,7 +769,7 @@ export class Kart {
     let klG = null, klInner = 'display: none', klSum = '', uiBtns = [];
     const KW = (drOpen ? MW - 384 - 12 : MW - 24) - 26;
     this.klW = KW;
-    if (klOpen) { const F = this.graf(si0, S.ui, S.a2, R.all, KW), px2 = v => Math.round(v) + 'px';
+    if (klOpen) { const F = this.graf(si0, S.ui, R.all, KW), px2 = v => Math.round(v) + 'px';
       const box = b => 'left: ' + px2(b.x) + '; top: ' + px2(b.y) + '; width: ' + px2(b.w) + '; height: ' + px2(b.h);
       // det som er pekt på eller markert: en gruppe (G:j) eller en tjeneste (S:si); resten tones ned
       const gA = hv.slice(0, 2) === 'G:' ? Number(hv.slice(2)) : (!hv && S.kg !== '' ? Number(S.kg) : -1), sA = hv.slice(0, 2) === 'S:' ? Number(hv.slice(2)) : -1;
@@ -839,7 +831,7 @@ export class Kart {
 
     // ---------- søk: treff gruppert per type ----------
     const q = S.q.trim();
-    const H = this.search(q, S.a2);
+    const H = this.search(q);
     const sw = { p: 'display: inline-block; flex: none; width: 9px; height: 9px; margin: 0 3px; transform: rotate(45deg); background: var(--ab2); border: 1.5px solid var(--accentInk)',
       s: 'display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--ink)',
       e: 'display: inline-block; flex: none; width: 12px; height: 12px; margin: 0 2px; border-radius: 50%; box-sizing: border-box; background: var(--okSoft); border: 2px solid var(--ok)',
@@ -847,11 +839,11 @@ export class Kart {
       t: 'display: inline-block; flex: none; width: 14px; height: 9px; margin: 0 1px; border-radius: 4px; box-sizing: border-box; border: 1.5px dashed var(--text2)' };
     const hitItem = (t, i) => { const k = t + ':' + i, ex = t === 's' ? this.ext(i) : [];
       let sub = '';
-      if (t === 'p') sub = this.tj(D.p[i][4].filter(x => this.vis(x)).length);
+      if (t === 'p') sub = this.tj(D.p[i][4].length);
       if (t === 's') sub = D.s.e[i] >= 0 ? D.e[D.s.e[i]][0] : '';
-      if (t === 'e') sub = this.tj(this.eS[i].filter(x => this.vis(x)).length);
-      if (t === 'r') sub = this.tj(this.rS[i].filter(x => this.vis(x[0])).length);
-      if (t === 't') sub = this.tj(this.areaN(i, S.a2));
+      if (t === 'e') sub = this.tj(this.eS[i].length);
+      if (t === 'r') sub = this.tj(this.rS[i].length);
+      if (t === 't') sub = this.tj(this.areaN(i));
       return { text: t === 'p' ? this.pn[i] : (t === 'r' ? this.rn[i] : (t === 'e' ? D.e[i][0] : (t === 't' ? D.th[i][0] : D.s.n[i]))), sub: sub, sw: sw[t], pick: () => self.pick(k), k: k,
         ext: this.extT(ex), hasExt: ex.length > 0 }; };
     const hitGroups = [['p', 'Tilgangspakker'], ['s', 'Tjenester'], ['e', 'Leverandører'], ['r', 'Roller'], ['t', 'Fullmaktsområder']].map(g => { const l = H[g[0]];
@@ -861,15 +853,15 @@ export class Kart {
     const showAll = () => self.go({ sel: 'q:' + q.toLowerCase() });
 
     // ---------- start: pakker gruppert etter fullmaktsområde, og «Velg klynge» ----------
-    const areaOk = D.th.map((t, k) => t[3] >= 0 && this.aPf[k].some(pi => D.p[pi][4].some(si => this.vis(si))));
+    const areaOk = D.th.map((t, k) => t[3] >= 0 && this.aPf[k].some(pi => D.p[pi][4].length > 0));
     const startGroups = D.gr.map((g, gi) => ({ label: g, areas: D.th.map((t, k) => k).filter(k => D.th[k][3] === gi && areaOk[k]).sort((a, b) => D.th[a][0].localeCompare(D.th[b][0], 'nb')).map(k => {
-      const open = S.ao.indexOf(k) >= 0, ps = this.aPf[k].filter(pi => D.p[pi][4].some(si => this.vis(si)));
+      const open = S.ao.indexOf(k) >= 0, ps = this.aPf[k].filter(pi => D.p[pi][4].length > 0);
       return { text: D.th[k][0], n: ps.length, open: open, exp: open ? 'true' : 'false',
         toggle: () => { const a = self.state.ao.slice(), j = a.indexOf(k); if (j >= 0) a.splice(j, 1); else a.push(k); self.setState({ ao: a }); },
         chev: 'display: inline-block; flex: none; width: 7px; height: 7px; border-right: 1.6px solid var(--text2); border-bottom: 1.6px solid var(--text2); transform: rotate(' + (open ? 45 : -45) + 'deg); margin: 0 4px ' + (open ? 3 : 0) + 'px 2px',
-        pk: open ? ps.map(pi => ({ k: 'p:' + pi, text: this.pn[pi], n: D.p[pi][4].filter(si => this.vis(si)).length, pick: () => self.pick('p:' + pi), cur: sel === 'p:' + pi,
+        pk: open ? ps.map(pi => ({ k: 'p:' + pi, text: this.pn[pi], n: D.p[pi][4].length, pick: () => self.pick('p:' + pi), cur: sel === 'p:' + pi,
           style: 'display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 4px 8px 4px 26px; box-sizing: border-box; border: 0; border-radius: 6px; background: ' + (sel === 'p:' + pi ? 'var(--accentSoft)' : 'none') + '; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer' })) : [] }; }) })).filter(g => g.areas.length);
-    const klGroups = startGroups.map(g => ({ label: g.label, opts: g.areas.map(a => { const k = D.th.findIndex(t => t[0] === a.text); return { v: 't:' + k, text: a.text + ' (' + this.areaN(k, S.a2) + ')' }; }) }));
+    const klGroups = startGroups.map(g => ({ label: g.label, opts: g.areas.map(a => { const k = D.th.findIndex(t => t[0] === a.text); return { v: 't:' + k, text: a.text + ' (' + this.areaN(k) + ')' }; }) }));
 
     // ---------- detaljskuff ----------
     const row = (text, sub, k, n, aria) => ({ text: text, sub: sub || '', n: n == null ? '' : self.fmt(n), pick: () => self.pick(k), cur: k === sel, k: k, aria: aria || (text + (sub ? ', ' + sub : '')) });
@@ -887,15 +879,15 @@ export class Kart {
     const svcRow = (si, sub) => lkRow(D.s.n[si], sub, 's:' + si);
     if (sel) {
       title = this.label(sel); kind = this.kind(sel);
-      const mem = 'per'.indexOf(st) >= 0 ? this.members(sel, S.a2) : [];
+      const mem = 'per'.indexOf(st) >= 0 ? this.members(sel) : [];
       if (st === 'p') { const p = D.p[si0], sl = R.all;
         const nT = mem.reduce((a, m) => a + D.acts[m[1]][1], 0);
         facts = [{ k: 'Fullmaktsområde', v: p[3] }, { k: 'Tjenester', v: this.fmt(sl.length) }, { k: 'Tilganger', v: this.fmt(nT) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
         groups.push({ title: 'Tjenester med tilganger', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester i pakken', 'e:' + e, R.E[e])) });
-        const prs = this.pR[si0].filter(r => this.rVis(r) && (S.a2 || this.rA3[r]));
+        const prs = this.pR[si0];
         if (prs.length) groups.push({ title: 'Roller som gir pakken', n: prs.length, items: prs.map(r => lkRow(this.rn[r], D.rk[D.r[r][4]], 'r:' + r)) });
-        groups.push({ title: 'Fullmaktsområde', n: 1, items: [lkRow(p[3], '', 't:' + p[6], this.areaN(p[6], S.a2))] });
+        groups.push({ title: 'Fullmaktsområde', n: 1, items: [lkRow(p[3], '', 't:' + p[6], this.areaN(p[6]))] });
         note = 'Pakkens tjenester er tegnet på sine faste plasser; perlene på lenkene er tilgangene.'; }
       if (st === 'e') { const nup = R.all.filter(si => !this.sP[si].length).length;
         facts = [{ k: 'Tjenester', v: this.fmt(R.all.length) }, { k: 'Uten pakke', v: this.fmt(nup) }, { k: 'Tilgangspakker', v: String(Object.keys(R.P).length) }, { k: 'Temaer', v: String(Object.keys(R.T).length) }];
@@ -903,33 +895,33 @@ export class Kart {
         groups.push({ title: 'Tilgangspakker som gir tjenestene', n: Object.keys(R.P).length, items: byCount(R.P).map(p => row(this.pn[p], 'av leverandørens tjenester', 'p:' + p, R.P[p])) });
         groups.push({ title: 'Temaer', n: Object.keys(R.T).length, items: byCount(R.T).map(k => row(thName(k), '', 't:' + k, R.T[k])) });
         note = 'Leverandørens tjenester står på sine faste plasser.'; }
-      if (st === 's') { const ps = this.sPf[si0], rs = this.sR[si0].filter(x => this.rVis(x[0]));
+      if (st === 's') { const ps = this.sPf[si0], rs = this.sR[si0];
         facts = [{ k: 'Leverandør', v: eName(D.s.e[si0]) }, { k: 'Tema', v: thName(D.s.t[si0]) + ['', ' (fra tekst)', ''][D.s.src[si0]] }, { k: 'Ressurstype', v: D.ty[D.s.ty[si0]] }, { k: 'Tilgangspakker', v: String(ps.length) }, { k: 'Roller direkte', v: String(rs.length) }, { k: 'Kan delegeres enkeltvis', v: this.EI[si0] ? 'Ja' : 'Nei' }];
         const kn = allSel.filter(l => l.kind !== 'st').map(l => { const k = l.a === selK ? l.b : l.a; const r = row(relLabel(k, l.acts), typeOn(k[0]) ? '' : 'skjult i kartet (Vis: ' + this.VL[{ p: 'p', r: 'r', e: 'e' }[k[0]]] + ')', k, null, relLabel(k, l.acts)); return r; });
         groups.push({ title: 'Lenker – klikk for å gå dit', n: kn.length, items: kn });
-        groups.push({ title: 'Fullmaktsområde (tema)', n: 1, items: [row(thName(D.s.t[si0]), '', 't:' + D.s.t[si0], this.areaN(D.s.t[si0], S.a2))] });
+        groups.push({ title: 'Fullmaktsområde (tema)', n: 1, items: [row(thName(D.s.t[si0]), '', 't:' + D.s.t[si0], this.areaN(D.s.t[si0]))] });
         note = (kn.length ? 'Hold pekeren over en lenke i kartet for å se hva den er, og klikk for å gå dit.' : 'Tjenesten har ingen knytninger.'); }
-      if (st === 'r') { const r = D.r[si0], rp = this.rPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x)));
+      if (st === 'r') { const r = D.r[si0], rp = this.rPf[si0].filter(pi => D.p[pi][4].length > 0);
         facts = [{ k: 'Kilde', v: D.rk[r[4]] }, { k: 'Tjenester direkte', v: this.fmt(mem.length) }, { k: 'Tilgangspakker', v: String(rp.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
         groups.push({ title: 'Tjenester rollen gir direkte', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
-        groups.push({ title: 'Tilgangspakker rollen gir', n: rp.length, items: rp.map(pi => lkRow(this.pn[pi], D.p[pi][3], 'p:' + pi, D.p[pi][4].filter(x => this.vis(x)).length)) });
+        groups.push({ title: 'Tilgangspakker rollen gir', n: rp.length, items: rp.map(pi => lkRow(this.pn[pi], D.p[pi][3], 'p:' + pi, D.p[pi][4].length)) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester fra rollen', 'e:' + e, R.E[e])) });
         note = 'Rollen gir tjenestene direkte (regel uten pakke), og pakkene i listen.'; }
-      if (st === 't') { const ps = this.aPf[si0].filter(pi => D.p[pi][4].some(x => this.vis(x)));
+      if (st === 't') { const ps = this.aPf[si0].filter(pi => D.p[pi][4].length > 0);
         facts = [{ k: 'Gruppe', v: D.gr[D.th[si0][3]] || '–' }, { k: 'Tilgangspakker', v: String(ps.length) }, { k: 'Tjenester', v: this.fmt(R.all.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
-        groups.push({ title: 'Tilgangspakker i området', n: ps.length, items: ps.map(pi => lkRow(this.pn[pi], '', 'p:' + pi, D.p[pi][4].filter(x => this.vis(x)).length)) });
+        groups.push({ title: 'Tilgangspakker i området', n: ps.length, items: ps.map(pi => lkRow(this.pn[pi], '', 'p:' + pi, D.p[pi][4].length)) });
         groups.push({ title: 'Tjenester', n: R.all.length, items: R.all.map(si => row(D.s.n[si], eName(D.s.e[si]) + (this.sP[si].length ? '' : ' · uten pakke, tema fra tekst'), 's:' + si)) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], '', 'e:' + e, R.E[e])) });
         note = 'Tjenestene i pakkene i fullmaktsområdet, og tjenester uten pakke som har området som tema. En tjeneste i flere pakker står én gang, med én lenke per pakke.' + (klOpen ? ' Grafen i kartflaten viser underinndelingen; «Vis på kartet» viser tjenestene på de faste plassene.' : ''); }
-      if (st === 'a') { const pr = this.aProv(si0, aSel.w, S.a2), nm = aSel.w.map(j => this.AN[j]).join(' · '); title = nm;
+      if (st === 'a') { const pr = this.aProv(si0, aSel.w), nm = aSel.w.map(j => this.AN[j]).join(' · '); title = nm;
         facts = [{ k: 'Handling', v: nm }, { k: 'Tjeneste', v: D.s.n[si0] }, { k: 'Pakker', v: String(pr.p.length) }, { k: 'Roller', v: String(pr.r.length) }];
         groups.push({ title: 'Samme tilgang (' + nm + ') gis av ' + pr.p.length + (pr.p.length === 1 ? ' pakke' : ' pakker') + ' og ' + pr.r.length + (pr.r.length === 1 ? ' rolle' : ' roller'), n: pr.p.length + pr.r.length,
           items: pr.p.map(x => row(relLabel('p:' + x[0], x[1]), '', 'p:' + x[0])).concat(pr.r.map(x => row(relLabel('r:' + x[0], x[1]), typeOn('r') ? '' : 'vises i kartet selv om Roller er av', 'r:' + x[0]))) });
         // de andre handlingene på tjenesten, hver for seg (lenkene kan gi flere)
-        if (aSel.w.length === 1) { const all = {}; this.sPf[si0].concat(this.sR[si0].filter(x => this.rVis(x[0]))).forEach(x => this.cA[x[1]].forEach(j => { all[j] = 1; }));
+        if (aSel.w.length === 1) { const all = {}; this.sPf[si0].concat(this.sR[si0]).forEach(x => this.cA[x[1]].forEach(j => { all[j] = 1; }));
           const oth = Object.keys(all).map(Number).filter(j => j !== aSel.w[0]).sort((a, b) => a - b);
-          if (oth.length) groups.push({ title: 'Andre handlinger på tjenesten', n: oth.length, items: oth.map(j => { const q = this.aProv(si0, [j], S.a2); return row('«' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); }) }); }
-        if (aSel.w.length > 1) groups.push({ title: 'Én handling om gangen', n: aSel.w.length, items: aSel.w.map(j => { const q = this.aProv(si0, [j], S.a2), it = row('Bare «' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); return it; }) });
+          if (oth.length) groups.push({ title: 'Andre handlinger på tjenesten', n: oth.length, items: oth.map(j => { const q = this.aProv(si0, [j]); return row('«' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); }) }); }
+        if (aSel.w.length > 1) groups.push({ title: 'Én handling om gangen', n: aSel.w.length, items: aSel.w.map(j => { const q = this.aProv(si0, [j]), it = row('Bare «' + this.AN[j] + '»', q.p.length + ' pakker og ' + q.r.length + ' roller', 'a:' + si0 + '.' + j); return it; }) });
         groups.push({ title: 'Tjenesten', n: 1, items: [row(D.s.n[si0], eName(D.s.e[si0]), 's:' + si0)] });
         note = 'En tilgang er én handling på én tjeneste. Her er alle pakker og roller som gir den, tegnet med lenker og perler til tjenesten.'; }
       // store utvalg: bobler per tema; og noder som er utvidet med «+»
@@ -983,15 +975,14 @@ export class Kart {
       vb: f1(VW.vx) + ' ' + f1(VW.vy) + ' ' + f1(VW.vw) + ' ' + f1(VW.vh),
       mapStyle: 'height: ' + (klOpen && this.smal ? Math.max(MH, 640) : MH) + 'px',   // smal skjerm: grafen trenger mer høyde enn kartet
       regOp: hasSel ? 0.8 : 1,
-      band: 'position: absolute; left: 0; right: 0; bottom: 0; top: ' + ((D.H + 12 - VW.vy) / VW.vh * 100).toFixed(3) + '%; background: var(--okSoft); border-top: 1px dashed var(--okB)',
-      a2: S.a2, MW: MW, MH: MH, selK: selK, st: st,
+      MW: MW, MH: MH, selK: selK, st: st,
       perlBtns: perlBtns, plus: plus, _lb: LB,
       klOpen: klOpen, klClosed: klOn && !klOpen, klG: klG, klInner: klInner, klSum: klSum, uiBtns: uiBtns, under1: under1 ? [under1] : [], klTitle: st === 't' ? D.th[si0][0] + ' · underinndelt etter ' + ({ p: 'pakke', e: 'leverandør', y: 'ressurstype' }[S.ui] || 'pakke') : '',
       klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
       klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
       dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
-      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Gjelder for» og Altinn 2-valg)
-      oyer: !sel && drawMap ? D.reg.map((g, k) => this.valid('t:' + k, S.a2)) : null,
+      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Gjelder for»)
+      oyer: !sel && drawMap ? D.reg.map((g, k) => this.valid('t:' + k)) : null,
       empty: !sel, emptyStyle: 'position: absolute; top: 38%; left: ' + (S.lp ? 344 : 0) + 'px; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 4',
       zoomHint: svcBtns.length || !nDrawn ? '' : 'Zoom inn for å klikke enkelttjenester i kartet.', hasZoomHint: !svcBtns.length && nDrawn > 0,
       visBtns: visBtns,
@@ -1087,7 +1078,7 @@ function oppdater(g, n) {
 export class Datakart {
   /**
    * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i Navigatørens søkepanel).
-   * opt: { a2-fil følger dataene; for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
+   * opt: { for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
    */
   constructor(rot, data, opt) {
     const t0 = performance.now();
@@ -1267,7 +1258,7 @@ export class Datakart {
       const t = this.trykk; this.trykk = null;
       if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) return;   // dra, ikke klikk
       const k = Number(el.getAttribute('data-oy'));
-      if (!this.K.valid('t:' + k, this.K.state.a2)) return;
+      if (!this.K.valid('t:' + k)) return;
       this.oyPek = null;
       this.K.pick('t:' + k);
     });
@@ -1317,7 +1308,7 @@ export class Datakart {
     if (!p || !oy || K.state.sel) { omr.setAttribute('d', ''); tip.hidden = true; return; }
     omr.setAttribute('d', this.regd[p.k]);
     const fl = this.rot.querySelector('.kart-flate'), W = fl.clientWidth, H = fl.clientHeight;
-    tip.querySelector('.kart-tip-tittel').textContent = K.D.th[p.k][0] + ' · ' + K.tj(K.areaN(p.k, K.state.a2)).replace(/^\d+/, (n) => K.fmt(Number(n)));
+    tip.querySelector('.kart-tip-tittel').textContent = K.D.th[p.k][0] + ' · ' + K.tj(K.areaN(p.k)).replace(/^\d+/, (n) => K.fmt(Number(n)));
     tip.querySelector('.kart-tip-hint').textContent = 'Klikk for å vise alle tjenestene i temaet';
     tip.hidden = false;
     tip.style.left = p.x + 'px'; tip.style.top = p.y + 'px';
@@ -1420,7 +1411,6 @@ export class Datakart {
     ut.push('</div>');
     // kartflaten
     ut.push(`<div class="kart-flate" style="${esc(v.mapStyle)}">`);
-    if (v.a2) ut.push(`<div aria-hidden="true" class="kart-band" style="${esc(v.band)}"><span>Altinn 2 · egen kantsone, ordnet etter tema fra venstre mot høyre</span></div>`);
     ut.push(`<svg class="kart-svg" viewBox="${v.vb}" preserveAspectRatio="none" aria-hidden="true"><g style="opacity: ${v.regOp}">${this.regSvg(v.oyer)}</g>`);
     for (const e of v.edges) ut.push(`<path d="${e.d}" fill="none" style="stroke: ${e.stroke}" stroke-width="${e.w}" stroke-opacity="${e.op}" stroke-dasharray="${e.dash}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);
     for (const d of v.dots) ut.push(`<path d="${d.d}" fill="none" style="stroke: ${d.stroke}" stroke-width="${d.w}" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`);

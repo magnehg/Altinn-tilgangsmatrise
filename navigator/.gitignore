@@ -1,5 +1,11 @@
 # Filcache som API-et lager selv (se api/index.php)
 data/.cache/
+# Data hentet av oppdateringssiden: versjonsmapper, pekerfil og halvferdige mapper (se verktoy/datamappe.php)
+data/.aktiv
+data/.aktiv.*
+data/.v-*/
+data/.ny-*/
+data/.bygg.laas
 # Egne roller: lagring (e-postadresser, arbeidsområder, nøkler) og lokal konfig skal aldri i git
 lagring/
 konfig/roller.php

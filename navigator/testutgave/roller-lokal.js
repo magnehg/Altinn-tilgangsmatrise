@@ -2,7 +2,7 @@
  *
  * Svarer på de samme kallene som api/roller.php (arbeidsomrade…, delt, konto) slik at roller.js virker nesten uendret,
  * men lagrer i claude.ai-lagringen (capability db) og bruker claude-bruker-id (capability user) i stedet for e-post.
- * Logikken for roller, skreddersydde pakker, Altinn 2-regelen, samlet tilgang, eksport og endringslogg er portert fra
+ * Logikken for roller, skreddersydde pakker, fjerning av utfasede valg, samlet tilgang, eksport og endringslogg er portert fra
  * roller.php (samme grenser: navn 80 tegn, tekst 1000, 500 tilganger per pakke, bare delegable enkelttilganger,
  * CSV med ; og formelvern, integrasjonsformatet datanavigator.egen-rolle.v1, ArchiMate-modell i XML).
  *
@@ -298,11 +298,9 @@ async function loggDokumenter(aid) {
   const s = await db.collection(loggSti(aid)).get();
   return s.docs.filter((d) => /^\d{6}$/.test(d.id)).map((d) => ({ id: d.id, data: d.data() })).sort((a, b) => (a.id < b.id ? -1 : 1));
 }
-async function logg(ws, av, type, objekt, detaljer, detaljerA2 = null) {
+async function logg(ws, av, type, objekt, detaljer) {
   if (erEks(ws.id)) {
-    const x = { tid: na(), av, type, objekt, detaljer };
-    if (detaljerA2 !== null && detaljerA2 !== detaljer) x.detaljerA2 = detaljerA2;
-    (await eksempel()).logg.push(x);
+    (await eksempel()).logg.push({ tid: na(), av, type, objekt, detaljer });
     return;
   }
   const n = ring.get(ws.id);
@@ -314,9 +312,7 @@ async function logg(ws, av, type, objekt, detaljer, detaljerA2 = null) {
     try { liste = await pakkUt(sist.data, n, `navigator:${ws.id}:logg:${sist.id}`); id = sist.id; } catch { liste = []; id = String(Number(sist.id) + 1).padStart(6, '0'); }
     if (liste.length >= R_LOGG_PER_DOK) { liste = []; id = String(Number(sist.id) + 1).padStart(6, '0'); }
   }
-  const x = { tid: na(), av, type, objekt, detaljer };
-  if (detaljerA2 !== null && detaljerA2 !== detaljer) x.detaljerA2 = detaljerA2;
-  liste.push(x);
+  liste.push({ tid: na(), av, type, objekt, detaljer });
   await skrivDok(`${loggSti(ws.id)}/${id}`, await pakkInn(liste, n, `navigator:${ws.id}:logg:${id}`));
   const alle = docs.map((d) => d.id).concat(docs.some((d) => d.id === id) ? [] : [id]);
   for (const gammel of alle.slice(0, Math.max(0, alle.length - R_LOGG_MAKS_DOK))) await slettDok(`${loggSti(ws.id)}/${gammel}`);
@@ -330,12 +326,12 @@ async function lesLogg(aid) {
   }
   return ut;
 }
-function loggvisning(liste, versjon) {
+function loggvisning(liste) {
   const grense = na() - R_LOGG_BEHOLD;
   return liste.filter((x) => Number(x.tid) >= grense).reverse().map((x) => {
     const [navn, kat] = LOGGTYPER[x.type] || [x.type, 'annet'];
     return { tid: iso(Number(x.tid)), av: x.av, type: x.type, handling: navn, kategori: kat, objekt: x.objekt,
-      detaljer: versjon !== '3' && x.detaljerA2 !== undefined ? x.detaljerA2 : x.detaljer };
+      detaljer: x.detaljer };
   });
 }
 
@@ -361,45 +357,48 @@ function rListe(v, felt, maks) {
 }
 const diff = (a, b) => a.filter((x) => !b.includes(x));
 
-/* ---------- Altinn-oppslag og Altinn 2-regelen (som roller.php) ---------- */
+/* ---------- Altinn-oppslag og fjerning av utfasede valg (som roller.php) ---------- */
 function lagLogikk(D, H) {
   const tj = (tid) => D.tjenester.get(tid);
-  const erA2Rolle = (rid) => H.erA2Rolle(D, rid);
-  const tjA2 = (tid) => D.tjenester.has(tid) && !H.tjenesteSynlig(D, tid, '3');
   const kildeDel = (k) => { const i = String(k).indexOf(':'); return i < 0 ? [String(k), ''] : [k.slice(0, i), k.slice(i + 1)]; };
-  const tilgangA2 = (t) => { const [kt, kid] = kildeDel(t.kilde); return tjA2(String(t.tjeneste)) || (kt === 'rolle' && erA2Rolle(kid)); };
-  const rolleUtenA2 = (r) => ({ ...r, altinnRoller: r.altinnRoller.filter((id) => !erA2Rolle(String(id))), enkelttilganger: (r.enkelttilganger || []).filter((e) => !tjA2(String(e.tjeneste))) });
-  const pakkeUtenA2 = (s) => ({ ...s, tilganger: s.tilganger.filter((t) => !tilgangA2(t)) });
-  const wsUtenA2 = (ws) => ({ ...ws, roller: ws.roller.map(rolleUtenA2), pakker: ws.pakker.map(pakkeUtenA2) });
-  function beholdA2Rolle(ny, gammel, b) {
-    if ('altinnRoller' in b) for (const id of gammel.altinnRoller) if (erA2Rolle(String(id)) && !ny.altinnRoller.includes(id)) ny.altinnRoller.push(id);
-    if ('enkelttilganger' in b) {
-      const har = ny.enkelttilganger.map((e) => e.tjeneste);
-      for (const e of gammel.enkelttilganger || []) if (tjA2(String(e.tjeneste)) && !har.includes(e.tjeneste)) ny.enkelttilganger.push(e);
-    }
-    return ny;
+  // Utfasede roller og tjenester som er tatt ut av dataene (data/fjernede.json, som r_fjernede i roller.php).
+  const utgattRolle = (rid) => D.fjernede.roller.has(mbLower(String(rid)));
+  const utgattTjeneste = (tid) => D.fjernede.tjenester.has(String(tid));
+  const utgattTilgang = (t) => { const [kt, kid] = kildeDel(t.kilde ?? ''); return utgattTjeneste(t.tjeneste ?? '') || (kt === 'rolle' && utgattRolle(kid)); };
+  const rolleUtenUtgatte = (r) => ({ ...r, altinnRoller: (r.altinnRoller || []).filter((id) => !utgattRolle(id)),
+    enkelttilganger: (r.enkelttilganger || []).filter((e) => !utgattTjeneste(e.tjeneste)) });
+  /**
+   * Fjerner utfasede valg i rollene og de skreddersydde pakkene («fjern stille», som r_fjern_utgatte). En pakke der
+   * alle tilgangene var utfasede, blir tom og fjernes også stille, fra pakkene og fra rollene som brukte den. Endrer ws.
+   */
+  function fjernUtgatte(ws) {
+    const tomme = new Set();
+    ws.pakker = (ws.pakker || []).map((s) => {
+      const tilganger = (s.tilganger || []).filter((t) => !utgattTilgang(t));
+      if ((s.tilganger || []).length && !tilganger.length) tomme.add(s.id);
+      return { ...s, tilganger };
+    }).filter((s) => !tomme.has(s.id));
+    ws.roller = (ws.roller || []).map((r) => {
+      const r2 = rolleUtenUtgatte(r);
+      return tomme.size && Array.isArray(r2.skreddersydde) ? { ...r2, skreddersydde: r2.skreddersydde.filter((id) => !tomme.has(id)) } : r2;
+    });
+    return ws;
   }
-  function beholdA2Tilganger(ny, gamle) {
-    const har = ny.map((t) => t.tjeneste + '|' + t.kilde);
-    for (const t of gamle) if (tilgangA2(t) && !har.includes(t.tjeneste + '|' + t.kilde)) ny.push(t);
-    return ny;
-  }
-  const loggUtenA2 = (uten, full, tom) => (uten === tom && full !== tom ? 'Ingen endringer i innholdet som vises med innstillingene dine.' : uten);
-  const enkeltHandlinger = (tid, versjon) => H.enkeltHandlinger(D, tid, versjon);
-  function kildeGir(tid, kilde, versjon) {
-    if (kilde === R_KILDE_ENKELT) return H.tjenesteSynlig(D, tid, versjon) && H.sann((tj(tid) || {}).enkeltvis) ? enkeltHandlinger(tid, versjon) : null;
+  const enkeltHandlinger = (tid) => H.enkeltHandlinger(D, tid);
+  function kildeGir(tid, kilde) {
+    if (kilde === R_KILDE_ENKELT) return D.tjenester.has(tid) && H.sann((tj(tid) || {}).enkeltvis) ? enkeltHandlinger(tid) : null;
     const m = D.tilganger.get(tid);
     const x = m ? m.find(([k]) => k === kilde) : null;
     return x ? x[1] : null;
   }
-  function girNa(tid, kilde, h, versjon) {
-    const gir = kildeGir(tid, kilde, versjon);
+  function girNa(tid, kilde, h) {
+    const gir = kildeGir(tid, kilde);
     if (gir === null) return null;
     if (!gir.length || !h.length) return !gir.length && !h.length ? [] : null;
     const x = h.filter((a) => gir.includes(a));
     return x.length ? x : null;
   }
-  function sjekkEnkelt(tid, h0, gammel, versjon, felt) {
+  function sjekkEnkelt(tid, h0, gammel, felt) {
     const h = [...new Set(h0)];
     const nye = gammel === null ? h : diff(h, gammel);
     const t = tj(tid);
@@ -407,8 +406,8 @@ function lagLogikk(D, H) {
       if (gammel === null || nye.length) throw new RFeil(`Fant ikke tjenesten «${tid}».`, 400, 'felt', { felt });
       return handlingssort(h);
     }
-    if (gammel === null && (!H.sann(t.enkeltvis) || !H.tjenesteSynlig(D, tid, versjon))) throw new RFeil(`Tjenesten «${t.tittel}» kan ikke delegeres enkeltvis.`, 400, 'felt', { felt });
-    const tillatt = enkeltHandlinger(tid, versjon === '3' ? '3' : 'begge');
+    if (gammel === null && !H.sann(t.enkeltvis)) throw new RFeil(`Tjenesten «${t.tittel}» kan ikke delegeres enkeltvis.`, 400, 'felt', { felt });
+    const tillatt = enkeltHandlinger(tid);
     if (!tillatt.length) {
       if (nye.length) throw new RFeil(`Tjenesten «${t.tittel}» har ingen kjente handlinger og lagres uten handlinger.`, 400, 'felt', { felt });
     } else {
@@ -418,7 +417,7 @@ function lagLogikk(D, H) {
     }
     return handlingssort(h);
   }
-  function validerEnkelttilganger(v, gamle, versjon) {
+  function validerEnkelttilganger(v, gamle) {
     const gm = new Map(gamle.map((g) => [g.tjeneste, g.handlinger]));
     const ut = new Map();
     for (const x of rListe(v, 'enkelttilganger', R_MAKS_ENKELT_I_ROLLE)) {
@@ -428,25 +427,28 @@ function lagLogikk(D, H) {
       const h = rListe(x.handlinger, 'handlinger', 50);
       if (h.some((a) => typeof a !== 'string')) throw new RFeil('Ugyldig handling i «enkelttilganger».', 400, 'felt', { felt: 'enkelttilganger' });
       const tid = x.tjeneste;
+      if (utgattTjeneste(tid)) continue; // utfaset tjeneste: fjernes stille
       const alle = [...((ut.get(tid) || {}).handlinger || []), ...h];
-      ut.set(tid, { tjeneste: tid, handlinger: sjekkEnkelt(tid, alle, gm.has(tid) ? gm.get(tid) : null, versjon, 'enkelttilganger') });
+      ut.set(tid, { tjeneste: tid, handlinger: sjekkEnkelt(tid, alle, gm.has(tid) ? gm.get(tid) : null, 'enkelttilganger') });
     }
     return [...ut.values()];
   }
-  function validerIder(v, felt, maks, type, gamle, versjon) {
+  /** Id-er som allerede var lagret, beholdes selv om de nå er borte. Utfasede roller fjernes stille. */
+  function validerIder(v, felt, maks, type, gamle) {
     const ut = new Set();
     for (let id of rListe(v, felt, maks)) {
       if (typeof id !== 'string' || !ID_RE.test(id)) throw new RFeil(`Ugyldig id i «${felt}».`, 400, 'felt', { felt });
       id = id.toLowerCase();
+      if (type === 'rolle' && utgattRolle(id)) continue;
       if (!gamle.includes(id)) {
         if (type === 'pakke' && !D.pakker.has(id)) throw new RFeil(`Fant ikke Altinn-pakken «${id}».`, 400, 'felt', { felt });
-        if (type === 'rolle' && (!D.roller.has(id) || (versjon === '3' && erA2Rolle(id)))) throw new RFeil(`Fant ikke Altinn-rollen «${id}».`, 400, 'felt', { felt });
+        if (type === 'rolle' && !D.roller.has(id)) throw new RFeil(`Fant ikke Altinn-rollen «${id}».`, 400, 'felt', { felt });
       }
       ut.add(id);
     }
     return [...ut];
   }
-  function validerTilganger(v, gamle, versjon) {
+  function validerTilganger(v, gamle) {
     const gamleN = new Map(gamle.map((g) => [g.tjeneste + '|' + g.kilde, g.handlinger]));
     const ut = new Map();
     for (const x of rListe(v, 'tilganger', R_MAKS_TILGANGER_I_PAKKE)) {
@@ -457,12 +459,13 @@ function lagLogikk(D, H) {
       const kilde = x.kilde.toLowerCase();
       const km = /^(pakke|rolle):([A-Za-z0-9][A-Za-z0-9_.:-]{0,200})$/.exec(kilde);
       if (!ID_RE.test(tid) || (kilde !== R_KILDE_ENKELT && !km)) throw new RFeil('Ugyldig tjeneste eller kilde i «tilganger».', 400, 'felt', { felt: 'tilganger' });
+      if (utgattTilgang({ tjeneste: tid, kilde })) continue; // utfaset tjeneste eller rolle: fjernes stille
       const nokkel = tid + '|' + kilde;
       if (kilde === R_KILDE_ENKELT) {
         const h = rListe(x.handlinger, 'handlinger', 50);
         if (h.some((a) => typeof a !== 'string')) throw new RFeil('Ugyldig handling i «tilganger».', 400, 'felt', { felt: 'tilganger' });
         const alle = [...((ut.get(nokkel) || {}).handlinger || []), ...h];
-        ut.set(nokkel, { tjeneste: tid, handlinger: sjekkEnkelt(tid, alle, gamleN.has(nokkel) ? gamleN.get(nokkel) : null, versjon, 'tilganger'), kilde });
+        ut.set(nokkel, { tjeneste: tid, handlinger: sjekkEnkelt(tid, alle, gamleN.has(nokkel) ? gamleN.get(nokkel) : null, 'tilganger'), kilde });
         continue;
       }
       let h = rListe(x.handlinger, 'handlinger', 50);
@@ -484,10 +487,6 @@ function lagLogikk(D, H) {
         const nye = gammel === null ? h : diff(h, gammel);
         const ekstra = diff(nye, tillatt);
         if (ekstra.length) throw new RFeil(`En skreddersydd pakke kan ikke gi mer enn Altinn-kilden: «${tid}» får ikke ${ekstra.join(', ')} fra ${kilde}.`, 400, 'felt', { felt: 'tilganger' });
-        if (gammel === null && versjon === '3') {
-          const kildeA2 = km[1] === 'rolle' ? erA2Rolle(km[2]) : false;
-          if (!H.tjenesteSynlig(D, tid, '3') || kildeA2) throw new RFeil(`Kilden gir ikke tjenesten «${tid}».`, 400, 'felt', { felt: 'tilganger' });
-        }
         if ((km[1] === 'pakke' && !D.pakker.has(km[2])) || (km[1] === 'rolle' && !D.roller.has(km[2]))) throw new RFeil(`Ukjent kilde «${kilde}».`, 400, 'felt', { felt: 'tilganger' });
       }
       if (ut.has(nokkel)) ut.get(nokkel).handlinger = handlingssort([...ut.get(nokkel).handlinger, ...h]);
@@ -496,7 +495,7 @@ function lagLogikk(D, H) {
     return [...ut.values()];
   }
 
-  function samlet(ws, rolle, versjon) {
+  function samlet(ws, rolle) {
     const u = new Map();
     const kilder = [];
     const legg = (tid, h, k) => {
@@ -513,15 +512,15 @@ function lagLogikk(D, H) {
       if (!p) continue;
       const k = { type: 'pakke', id: pid, navn: p.navn };
       kilder.push(k);
-      for (const [tid, h] of H.pakkeTilganger(D, p, versjon)) legg(tid, h, k);
+      for (const [tid, h] of H.pakkeTilganger(D, p)) legg(tid, h, k);
     }
     for (const rid of rolle.altinnRoller) {
       const r = D.roller.get(rid);
-      if (!r || !H.rolleSynlig(D, r, versjon === '2' ? 'begge' : versjon)) continue;
+      if (!r) continue;
       const k = { type: 'rolle', id: rid, navn: r.navn };
       kilder.push(k);
-      for (const [tid, h] of D.perRolle.get(rid) || []) if (H.tjenesteSynlig(D, tid, versjon)) legg(tid, h, k);
-      for (const pid of r.pakker || []) if (D.pakker.has(pid)) for (const [tid, h] of H.pakkeTilganger(D, D.pakker.get(pid), versjon)) legg(tid, h, k);
+      for (const [tid, h] of D.perRolle.get(rid) || []) legg(tid, h, k);
+      for (const pid of r.pakker || []) if (D.pakker.has(pid)) for (const [tid, h] of H.pakkeTilganger(D, D.pakker.get(pid))) legg(tid, h, k);
     }
     const skr = new Map(ws.pakker.map((p) => [p.id, p]));
     for (const sid of rolle.skreddersydde) {
@@ -530,18 +529,17 @@ function lagLogikk(D, H) {
       const k = { type: 'skreddersydd', id: sid, navn: s.navn };
       kilder.push(k);
       for (const t of s.tilganger) {
-        const [kt, kid] = kildeDel(t.kilde);
-        if (!H.tjenesteSynlig(D, t.tjeneste, versjon) || (kt === 'rolle' && versjon === '3' && erA2Rolle(kid))) continue;
-        const h = girNa(t.tjeneste, t.kilde, t.handlinger, versjon);
+        if (!D.tjenester.has(t.tjeneste)) continue;
+        const h = girNa(t.tjeneste, t.kilde, t.handlinger);
         if (h !== null) legg(t.tjeneste, h, k);
       }
     }
-    const synlige = (rolle.enkelttilganger || []).filter((e) => versjon !== '3' || !tjA2(String(e.tjeneste)));
+    const synlige = rolle.enkelttilganger || [];
     if (synlige.length) {
       const k = { type: R_KILDE_ENKELT, id: R_KILDE_ENKELT, navn: 'Enkelttilgang' };
       kilder.push(k);
       for (const e of synlige) {
-        const h = girNa(e.tjeneste, R_KILDE_ENKELT, e.handlinger, versjon);
+        const h = girNa(e.tjeneste, R_KILDE_ENKELT, e.handlinger);
         if (h !== null) legg(e.tjeneste, h, k);
       }
     }
@@ -560,12 +558,12 @@ function lagLogikk(D, H) {
     liste.sort((a, b) => sammenlignNorsk(String(a.tjeneste.eier ?? ''), String(b.tjeneste.eier ?? '')) || sammenlignNorsk(a.tjeneste.tittel, b.tjeneste.tittel));
     return { tilganger: liste, kilder, antall: { tjenester: liste.length, tilganger: antTilganger, tjenesteeiere: eiere.size, kilder: kilder.length, overlapp } };
   }
-  function pakkeAntall(s, versjon) {
+  function pakkeAntall(s) {
     const t = new Map();
     const eiere = new Set();
     for (const x of s.tilganger) {
-      if (!H.tjenesteSynlig(D, x.tjeneste, versjon)) continue;
-      const h = girNa(x.tjeneste, x.kilde, x.handlinger, versjon);
+      if (!D.tjenester.has(x.tjeneste)) continue;
+      const h = girNa(x.tjeneste, x.kilde, x.handlinger);
       if (h === null) continue;
       t.set(x.tjeneste, [...new Set([...(t.get(x.tjeneste) || []), ...h])]);
       eiere.add(String((tj(x.tjeneste) || {}).eierId ?? ''));
@@ -574,17 +572,17 @@ function lagLogikk(D, H) {
     for (const h of t.values()) n += h.length;
     return { tjenester: t.size, tilganger: n, tjenesteeiere: eiere.size };
   }
-  function visning(ws0, meg, versjon, megId) {
-    const ws = versjon === '3' ? wsUtenA2(ws0) : ws0;
+  function visning(ws0, meg, megId) {
+    const ws = fjernUtgatte(ws0); // utfasede valg i eldre lagrede roller og pakker fjernes stille
     const rediger = meg !== null;
     const opp = { pakker: {}, roller: {}, tjenester: {} };
-    const merk = (a2, finnes) => (!finnes ? { finnesIkke: true } : versjon === '3' && a2 ? { skjult: true } : versjon !== '3' ? { altinn2: a2 } : {});
+    const finnesIkke = { finnesIkke: true };
     const tjOpp = (tid) => {
       const t = tj(tid);
-      return !t ? { tittel: tid, ...merk(false, false) } : { tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: H.sann(t.enkeltvis), enkeltHandlinger: enkeltHandlinger(tid, versjon), ...merk(!!t.altinn2, true) };
+      return !t ? { tittel: tid, ...finnesIkke } : { tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: H.sann(t.enkeltvis), enkeltHandlinger: enkeltHandlinger(tid) };
     };
-    const pakkeOpp = (pid) => { const p = D.pakker.get(pid); return !p ? { navn: pid, ...merk(false, false) } : { navn: p.navn, omrade: p.omrade, omradeNavn: (D.omrader.get(p.omrade) || {}).navn ?? '', tjenester: H.pakkeTilganger(D, p, versjon).size, ...merk(false, true) }; };
-    const rolleOpp = (rid) => { const x = D.roller.get(rid); return !x ? { navn: rid, ...merk(false, false) } : { navn: x.navn, kilde: versjon === '3' && erA2Rolle(rid) ? '' : x.kilde, ...merk(erA2Rolle(rid), true) }; };
+    const pakkeOpp = (pid) => { const p = D.pakker.get(pid); return !p ? { navn: pid, ...finnesIkke } : { navn: p.navn, omrade: p.omrade, omradeNavn: (D.omrader.get(p.omrade) || {}).navn ?? '', tjenester: H.pakkeTilganger(D, p).size }; };
+    const rolleOpp = (rid) => { const x = D.roller.get(rid); return !x ? { navn: rid, ...finnesIkke } : { navn: x.navn, kilde: x.kilde }; };
     const brukesI = {};
     for (const r of ws.roller) {
       for (const sid of r.skreddersydde) (brukesI[sid] ||= []).push(r.id);
@@ -601,13 +599,13 @@ function lagLogikk(D, H) {
         else opp.roller[kid] ??= rolleOpp(kid);
       }
       const p = { id: s.id, navn: s.navn, beskrivelse: s.beskrivelse, lagetFor: s.lagetFor, tilganger: s.tilganger, brukesI: brukesI[s.id] || [],
-        antall: pakkeAntall(s, versjon), opprettet: iso(s.opprettet), endret: iso(s.endret) };
+        antall: pakkeAntall(s), opprettet: iso(s.opprettet), endret: iso(s.endret) };
       if (rediger) p.endretAv = s.endretAv ?? null;
       return p;
     });
     const roller = ws.roller.map((r) => {
       const x = { id: r.id, navn: r.navn, behov: r.behov, ansvarlig: r.ansvarlig, pakker: r.pakker, altinnRoller: r.altinnRoller, skreddersydde: r.skreddersydde,
-        enkelttilganger: r.enkelttilganger || [], antall: samlet(ws, r, versjon).antall, opprettet: iso(r.opprettet), endret: iso(r.endret) };
+        enkelttilganger: r.enkelttilganger || [], antall: samlet(ws, r).antall, opprettet: iso(r.opprettet), endret: iso(r.endret) };
       if (rediger) x.endretAv = r.endretAv ?? null;
       return x;
     });
@@ -625,14 +623,14 @@ function lagLogikk(D, H) {
     if (erEks(ws.id)) ut.eksempel = true;
     return ut;
   }
-  function rolleFra(ws, b, gammel, versjon) {
+  function rolleFra(ws, b, gammel) {
     const r = { ...(gammel ?? { navn: '', behov: '', ansvarlig: '', pakker: [], altinnRoller: [], skreddersydde: [] }) };
     if (!('enkelttilganger' in r)) r.enkelttilganger = [];
     if (gammel === null || 'navn' in b) r.navn = rTekst(b.navn ?? '', 'navn', R_NAVN_MAKS, true);
     if ('behov' in b) r.behov = rTekst(b.behov, 'behov', R_TEKST_MAKS, false, true);
     if ('ansvarlig' in b) r.ansvarlig = rTekst(b.ansvarlig, 'ansvarlig', R_NAVN_MAKS);
-    if ('pakker' in b) r.pakker = validerIder(b.pakker, 'pakker', R_MAKS_PAKKER_I_ROLLE, 'pakke', (gammel || {}).pakker || [], versjon);
-    if ('altinnRoller' in b) r.altinnRoller = validerIder(b.altinnRoller, 'altinnRoller', R_MAKS_ALTINNROLLER_I_ROLLE, 'rolle', (gammel || {}).altinnRoller || [], versjon);
+    if ('pakker' in b) r.pakker = validerIder(b.pakker, 'pakker', R_MAKS_PAKKER_I_ROLLE, 'pakke', (gammel || {}).pakker || []);
+    if ('altinnRoller' in b) r.altinnRoller = validerIder(b.altinnRoller, 'altinnRoller', R_MAKS_ALTINNROLLER_I_ROLLE, 'rolle', (gammel || {}).altinnRoller || []);
     if ('skreddersydde' in b) {
       const ider = new Set();
       for (const sid of rListe(b.skreddersydde, 'skreddersydde', R_MAKS_SKR_I_ROLLE)) {
@@ -641,8 +639,8 @@ function lagLogikk(D, H) {
       }
       r.skreddersydde = [...ider];
     }
-    if ('enkelttilganger' in b) r.enkelttilganger = validerEnkelttilganger(b.enkelttilganger, (gammel || {}).enkelttilganger || [], versjon);
-    return versjon === '3' && gammel !== null ? beholdA2Rolle({ ...r, altinnRoller: [...r.altinnRoller], enkelttilganger: [...r.enkelttilganger] }, gammel, b) : r;
+    if ('enkelttilganger' in b) r.enkelttilganger = validerEnkelttilganger(b.enkelttilganger, (gammel || {}).enkelttilganger || []);
+    return r;
   }
   function rolleEndringer(ws, f, t) {
     const deler = [];
@@ -682,9 +680,8 @@ function lagLogikk(D, H) {
     if ((r.enkelttilganger || []).length) deler.push((r.enkelttilganger.length > 1 ? 'enkelttilgangene ' : 'enkelttilgangen ') + sitat(r.enkelttilganger.map((e) => (tj(e.tjeneste) || {}).tittel ?? e.tjeneste)));
     return deler.length ? forste(deler.join(' og ')) + '.' : 'Tom rolle.';
   }
-  function pakkeEndringer(gammel, s, antRoller, full = null) {
+  function pakkeEndringer(gammel, s, antRoller) {
     const slutt = ' Gjelder ' + antRoller + (antRoller === 1 ? ' rolle.' : ' roller.');
-    const tomt = 'Ingen endringer i innholdet.' + slutt;
     const deler = [];
     const fn = (l) => JSON.stringify(l.map((t) => t.tjeneste + '|' + t.kilde + '|' + t.handlinger.join(',')));
     const tittel = (tid) => (tj(tid) || {}).tittel ?? tid;
@@ -695,9 +692,9 @@ function lagLogikk(D, H) {
     if (!lagt.length && !fjernet.length && fn(s.tilganger) !== fn(gammel.tilganger)) deler.push('Endret handlinger');
     if (s.navn !== gammel.navn) deler.push(`Nytt navn (var «${gammel.navn}»)`);
     if (s.beskrivelse !== gammel.beskrivelse) deler.push('Endret beskrivelse');
-    return (deler.length ? deler.join('. ') + '.' : (full !== null && full !== tomt ? 'Ingen endringer i innholdet som vises med innstillingene dine.' : 'Ingen endringer i innholdet.')) + slutt;
+    return (deler.length ? deler.join('. ') + '.' : 'Ingen endringer i innholdet.') + slutt;
   }
-  return { samlet, pakkeAntall, visning, rolleFra, rolleEndringer, rolleInnhold, pakkeEndringer, validerTilganger, rolleUtenA2, pakkeUtenA2, wsUtenA2, beholdA2Tilganger, loggUtenA2 };
+  return { samlet, pakkeAntall, visning, rolleFra, rolleEndringer, rolleInnhold, pakkeEndringer, validerTilganger, fjernUtgatte };
 }
 
 function medlemsvisning(m, meg, megId) {
@@ -721,7 +718,7 @@ const xmlTekst = (v) => String(v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
 /** Gyldig xs:ID som r_xml_id i roller.php: «id-» + nøkkelen, der alt utenom A–Z, a–z, 0–9, . og - blir _ og byteverdien i heks. */
 const xmlId = (nokkel) => 'id-' + [...enc.encode(String(nokkel))].map((b) => (/[A-Za-z0-9.-]/.test(String.fromCharCode(b)) && b < 128 ? String.fromCharCode(b) : '_' + b.toString(16).padStart(2, '0'))).join('');
 /** Samlet tilgang som ArchiMate-modell (Open Group Model Exchange File Format), likt r_archimate i roller.php. */
-function archimate(D, ws, rolle, sam, versjon) {
+function archimate(D, ws, rolle, sam) {
   const hl = D.meta.handlinger || {};
   const hn = (h) => h.map((x) => String(hl[x] ?? x)).join(', ');
   const el = new Map(); // id → { type, navn, dok, eg, kol }
@@ -761,7 +758,7 @@ function archimate(D, ws, rolle, sam, versjon) {
     if (eier !== '') nyRel('Association', nyEl(xmlId('eier.' + (tj.eierId ?? eier)), 'BusinessActor', eier, 4, { kildetype: 'Tjenesteeier' }), tid, {}, 'Tjenesteeier', true);
   }
   const defs = { kildetype: 'Type', ansvarlig: 'Ansvarlig', urn: 'URN', tjenesteid: 'Tjeneste-id', handlinger: 'Handlinger',
-    handlingsnokler: 'Handlingsnøkler', enkeltvis: 'Kan delegeres enkeltvis', altinnversjon: 'Altinn-versjon', generert: 'Generert' };
+    handlingsnokler: 'Handlingsnøkler', enkeltvis: 'Kan delegeres enkeltvis', generert: 'Generert' };
   const navn = (v, tag = 'name') => `<${tag} xml:lang="nb">${xmlTekst(v)}</${tag}>`;
   const egenskaper = (eg, inn) => {
     const par = Object.entries(eg).filter(([, v]) => v !== '');
@@ -774,7 +771,7 @@ function archimate(D, ws, rolle, sam, versjon) {
     + ' xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd"'
     + ` identifier="${xmlId('modell.' + ws.id + '.' + rolle.id)}">\n`
     + `  ${navn('Samlet tilgang for ' + rolle.navn)}\n  ${navn(R_MERKNAD, 'documentation')}\n`
-    + egenskaper({ altinnversjon: versjon, generert: iso(na()) }, '  ')
+    + egenskaper({ generert: iso(na()) }, '  ')
     + '  <elements>\n';
   for (const [id, e] of elementer) {
     x += `    <element identifier="${id}" xsi:type="${e.type}">\n      ${navn(e.navn)}\n` + (e.dok !== '' ? `      ${navn(e.dok, 'documentation')}\n` : '') + egenskaper(e.eg, '      ') + '    </element>\n';
@@ -797,10 +794,10 @@ function archimate(D, ws, rolle, sam, versjon) {
   for (const [id, r] of rel) x += `        <connection identifier="id-v-${id.slice(3)}" relationshipRef="${id}" xsi:type="Relationship" source="id-v-${r.fra.slice(3)}" target="id-v-${r.til.slice(3)}"/>\n`;
   return x + '      </view>\n    </diagrams>\n  </views>\n</model>\n';
 }
-function eksport(D, ws, rolle, sam, format, versjon) {
+function eksport(D, ws, rolle, sam, format) {
   const hl = D.meta.handlinger || {};
   const navn = filnavn(rolle.navn);
-  if (format === 'archimate') return { tekst: archimate(D, ws, rolle, sam, versjon), type: 'application/xml; charset=utf-8', fil: `samlet-tilgang-${navn}.xml` };
+  if (format === 'archimate') return { tekst: archimate(D, ws, rolle, sam), type: 'application/xml; charset=utf-8', fil: `samlet-tilgang-${navn}.xml` };
   if (format === 'csv') {
     const linjer = [['tjeneste_id', 'tjeneste', 'tjenesteeier', 'handling', 'handlingsnavn', 'kilder', 'overlapp', 'kan_delegeres_enkeltvis'].map(csvCelle).join(';')];
     const typeNavn = { pakke: 'Altinn-pakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke' };
@@ -815,7 +812,7 @@ function eksport(D, ws, rolle, sam, format, versjon) {
   }
   if (format === 'integrasjon') {
     const ut = {
-      format: 'datanavigator.egen-rolle.v1', generert: iso(na()), merknad: R_MERKNAD, altinnVersjon: versjon,
+      format: 'datanavigator.egen-rolle.v1', generert: iso(na()), merknad: R_MERKNAD,
       rolle: { navn: rolle.navn, tjenesteligBehov: rolle.behov, ansvarlig: rolle.ansvarlig,
         enkelttilganger: (rolle.enkelttilganger || []).map((e) => ({ tjenesteId: e.tjeneste, urn: 'urn:altinn:resource:' + e.tjeneste, handlinger: e.handlinger })) },
       kilder: sam.kilder.map((k) => ({ type: k.type, id: k.id, navn: k.navn,
@@ -847,8 +844,8 @@ async function eksempel() {
   // «access»; finnes «sign», er den med). Bare tjenester som finnes og kan delegeres enkeltvis, tas med.
   const enkelt = (tid) => {
     const tj = D.tjenester.get(tid);
-    if (!tj || !H.sann(tj.enkeltvis) || !H.tjenesteSynlig(D, tid, '3')) return null;
-    return { tjeneste: tid, handlinger: handlingssort(H.enkeltHandlinger(D, tid, '3')) };
+    if (!tj || !H.sann(tj.enkeltvis)) return null;
+    return { tjeneste: tid, handlinger: handlingssort(H.enkeltHandlinger(D, tid)) };
   };
   const rolle = {
     id: 'rrektorer', navn: 'Rektorer',
@@ -885,6 +882,19 @@ export async function testLeggEldrePakkeIEksempel(pakke, rid = null) {
   if (r) r.skreddersydde.push(p.id);
   return p.id;
 }
+
+/** Bare for verktoy/test-testutgave.js: legger utfasede valg (roller og tjenester som er tatt ut av dataene) rett inn i
+ * en rolle i eksemplet i minnet, som om rollen var lagret før de ble tatt ut. Gir rollen slik den ligger i minnet (uten å vise den
+ * gjennom API-et, som fjerner utfasede valg stille). «Tilbakestill eksemplet» eller omlasting fjerner dem. */
+export async function testLeggUtfasedeValgIEksempel(rid, altinnRoller = [], enkelttilganger = []) {
+  const r = (await eksempel()).ws.roller.find((x) => x.id === rid);
+  if (!r) return null;
+  r.altinnRoller.push(...altinnRoller);
+  r.enkelttilganger.push(...klon(enkelttilganger));
+  return klon(r);
+}
+/** Bare for verktoy/test-testutgave.js: eksemplets skreddersydde pakker slik de ligger i minnet. */
+export async function testEksempelPakker() { return klon((await eksempel()).ws.pakker); }
 
 /* ---------- ruting (samme kall som api/roller.php) ---------- */
 export const erRute = (navn) => ['konto', 'arbeidsomrade', 'delt'].includes(navn);
@@ -1039,7 +1049,6 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
     for (const x of d) if (x === '' || x.length > 100) throw new RFeil('Ukjent rute.', 404, 'rute');
     const { api, D, L } = await grunnlag();
     const P = api.lagParam(q);
-    const v = () => P.versjon();
     if (m === 'HEAD') m = 'GET';
     const ok = (status, data) => ({ status, tekst: JSON.stringify(data), hoder: { 'Content-Type': 'application/json; charset=utf-8' } });
     const fil = (e) => ({ status: 200, tekst: e.tekst, hoder: { 'Content-Type': e.type, 'Content-Disposition': `attachment; filename="${e.fil}"` } });
@@ -1070,7 +1079,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       const aid = hode('X-Delingslenke');
       if (!/^[0-9a-f]{20}$/.test(aid)) throw new RFeil('Delingskoden er ufullstendig eller ugyldig.', 404, 'ugyldig');
       const ws = await lesWs(aid, true);
-      return ok(200, L.visning(ws, null, v(), null));
+      return ok(200, L.visning(ws, null, null));
     }
     // arbeidsomrade
     if (n === 1) {
@@ -1088,7 +1097,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
         await lagreWs(ws);
       } catch (e) { ring.delete(aid); throw e; }
       await logg(ws, MERKE_BRUKER(id), 'arbeidsomrade.opprettet', navn, 'Kryptert med en ny nøkkel. Bare de som har delingskoden, kan lese.');
-      return ok(201, { ...L.visning(ws, ws.medlemmer[0], v(), id), delingskode: nk.kode });
+      return ok(201, { ...L.visning(ws, ws.medlemmer[0], id), delingskode: nk.kode });
     }
     const aid = d[1];
     if (!/^[0-9a-f]{20}$/.test(aid) && !erEks(aid)) throw new RFeil('Fant ikke arbeidsområdet.', 404, 'ikke-funnet');
@@ -1102,9 +1111,9 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       if (m === 'GET') {
         if (hode('X-Nokkel') !== '' || erEks(aid)) {
           const { ws, meg, id } = await wsRedaktor(aid);
-          return ok(200, L.visning(ws, meg, v(), id));
+          return ok(200, L.visning(ws, meg, id));
         }
-        if (hode('X-Delingslenke') !== '') return ok(200, L.visning(await lesWs(aid, true), null, v(), null));
+        if (hode('X-Delingslenke') !== '') return ok(200, L.visning(await lesWs(aid, true), null, null));
         throw new RFeil('Åpne arbeidsområdet med delingskoden.', 401, 'ikke-innlogget');
       }
       return await iKø(aid, async () => {
@@ -1118,7 +1127,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
             await lagreWs(ws);
             await logg(ws, MERKE_BRUKER(id), 'arbeidsomrade.endret', navn, `Fra «${gammelt}».`);
           }
-          return ok(200, L.visning(ws, meg, v(), id));
+          return ok(200, L.visning(ws, meg, id));
         }
         if (typeof b.bekreft !== 'string' || b.bekreft.trim() !== ws.navn) throw new RFeil('Skriv navnet på arbeidsområdet for å bekrefte.', 400, 'bekreft');
         for (const x of await loggDokumenter(aid)) await slettDok(`${loggSti(aid)}/${x.id}`);
@@ -1131,7 +1140,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
     if (del === 'logg' && n === 3) {
       metode(m, ['GET']);
       const { ws } = await wsRedaktor(aid);
-      const liste = loggvisning(await lesLogg(aid), v());
+      const liste = loggvisning(await lesLogg(aid));
       const format = P.param('format');
       if (format === 'csv') {
         const linjer = [['tidspunkt', 'redaktor', 'endring', 'objekt', 'detaljer'].map(csvCelle).join(';')];
@@ -1219,8 +1228,8 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
         return ok(200, { medlemmer: ws.medlemmer.map((x) => medlemsvisning(x, { ...meg, rolle: 'redaktor' }, id)) });
       });
     }
-    if (del === 'roller') return await rollerRute(aid, d.slice(3), m, { D, L, P, v, ok, fil, hode, kropp });
-    if (del === 'pakker') return await pakkerRute(aid, d.slice(3), m, { D, L, v, ok, kropp });
+    if (del === 'roller') return await rollerRute(aid, d.slice(3), m, { D, L, P, ok, fil, hode, kropp });
+    if (del === 'pakker') return await pakkerRute(aid, d.slice(3), m, { D, L, ok, kropp });
     throw new RFeil('Ukjent rute.', 404, 'rute');
   } catch (f) {
     if (f instanceof RFeil) {
@@ -1235,9 +1244,8 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
   }
 }
 
-async function rollerRute(aid, rest, m, { D, L, P, v, ok, fil, hode, kropp }) {
+async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
   const n = rest.length;
-  const versjon = v();
   if (n === 2 && rest[1] === 'samlet') {
     metode(m, ['GET']);
     let ws;
@@ -1245,12 +1253,12 @@ async function rollerRute(aid, rest, m, { D, L, P, v, ok, fil, hode, kropp }) {
     else ws = await lesWs(aid, true);
     const i = finn(ws.roller, rest[0]);
     if (i === null) throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
-    let r = ws.roller[i];
-    if (versjon === '3') { ws = L.wsUtenA2(ws); r = L.rolleUtenA2(r); }
-    const sam = L.samlet(ws, r, versjon);
+    ws = L.fjernUtgatte(ws);
+    const r = ws.roller[i];
+    const sam = L.samlet(ws, r);
     const format = P.param('format');
     if (!['', 'json', 'integrasjon', 'csv', 'archimate'].includes(format)) throw new RFeil('Ugyldig format. Bruk json, integrasjon, csv eller archimate.', 400, 'format');
-    const e = eksport(D, ws, r, sam, format, versjon);
+    const e = eksport(D, ws, r, sam, format);
     if (e) return fil(e);
     const brukte = new Set(sam.tilganger.flatMap((t) => t.handlinger));
     const hn = {};
@@ -1258,19 +1266,19 @@ async function rollerRute(aid, rest, m, { D, L, P, v, ok, fil, hode, kropp }) {
     return ok(200, { rolle: { id: r.id, navn: r.navn, behov: r.behov, ansvarlig: r.ansvarlig, enkelttilganger: r.enkelttilganger || [] }, merknad: R_MERKNAD, handlingsnavn: hn, ...sam });
   }
   return iKø(aid, async () => {
-    const { ws, meg, id } = await wsRedaktor(aid);
+    const { ws: ws0, meg, id } = await wsRedaktor(aid);
+    const ws = L.fjernUtgatte(ws0); // utfasede valg lagres ikke igjen
     const av = MERKE_BRUKER(id);
     if (n === 0) {
       metode(m, ['POST']);
       if (ws.roller.length >= R_MAKS_ROLLER) throw new RFeil(`Et arbeidsområde kan ha høyst ${R_MAKS_ROLLER} roller.`, 409, 'grense');
-      const r0 = L.rolleFra(ws, kroppen(kropp), null, versjon);
+      const r0 = L.rolleFra(ws, kroppen(kropp), null);
       unikt(ws.roller, r0.navn, null, 'en rolle');
       const r = { id: 'r' + tilfeldigHex(6), ...r0, opprettet: na(), endret: na(), endretAv: av };
       ws.roller.push(r);
       await lagreWs(ws);
-      const full = L.rolleInnhold(ws, r);
-      await logg(ws, av, 'rolle.opprettet', r.navn, L.loggUtenA2(L.rolleInnhold(L.wsUtenA2(ws), L.rolleUtenA2(r)), full, 'Tom rolle.'), full);
-      return ok(201, { rolle: r.id, ...L.visning(ws, meg, versjon, id) });
+      await logg(ws, av, 'rolle.opprettet', r.navn, L.rolleInnhold(ws, r));
+      return ok(201, { rolle: r.id, ...L.visning(ws, meg, id) });
     }
     if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
     metode(m, ['PUT', 'DELETE']);
@@ -1283,27 +1291,26 @@ async function rollerRute(aid, rest, m, { D, L, P, v, ok, fil, hode, kropp }) {
       const skr = Object.fromEntries(ws.pakker.map((p) => [p.id, p.navn]));
       const beholdt = gammel.skreddersydde.map((x) => skr[x] ?? x);
       await logg(ws, av, 'rolle.slettet', gammel.navn, beholdt.length ? 'De skreddersydde pakkene ' + sitat(beholdt) + ' er beholdt.' : 'Rollen er fjernet.');
-      return ok(200, L.visning(ws, meg, versjon, id));
+      return ok(200, L.visning(ws, meg, id));
     }
-    const r = L.rolleFra(ws, kroppen(kropp), gammel, versjon);
+    const r = L.rolleFra(ws, kroppen(kropp), gammel);
     unikt(ws.roller, r.navn, gammel.id, 'en rolle');
     r.endret = na();
     r.endretAv = av;
     ws.roller[i] = r;
     await lagreWs(ws);
-    const full = L.rolleEndringer(ws, gammel, r);
-    await logg(ws, av, 'rolle.endret', r.navn, L.loggUtenA2(L.rolleEndringer(L.wsUtenA2(ws), L.rolleUtenA2(gammel), L.rolleUtenA2(r)), full, 'Ingen endringer i innholdet.'), full);
-    return ok(200, L.visning(ws, meg, versjon, id));
+    await logg(ws, av, 'rolle.endret', r.navn, L.rolleEndringer(ws, gammel, r));
+    return ok(200, L.visning(ws, meg, id));
   });
 }
 function unikt(liste, navn, unntak, hva) {
   for (const x of liste) if (x.id !== unntak && mbLower(x.navn) === mbLower(navn)) throw new RFeil(`Det finnes allerede ${hva} med navnet «${navn}».`, 409, 'navn');
 }
-async function pakkerRute(aid, rest, m, { L, v, ok, kropp }) {
+async function pakkerRute(aid, rest, m, { L, ok, kropp }) {
   const n = rest.length;
-  const versjon = v();
   return iKø(aid, async () => {
-    const { ws, meg, id } = await wsRedaktor(aid);
+    const { ws: ws0, meg, id } = await wsRedaktor(aid);
+    const ws = L.fjernUtgatte(ws0); // utfasede valg lagres ikke igjen
     const av = MERKE_BRUKER(id);
     if (n === 0) {
       metode(m, ['POST']);
@@ -1321,7 +1328,7 @@ async function pakkerRute(aid, rest, m, { L, v, ok, kropp }) {
       }
       const navn = rTekst(b.navn ?? '', 'navn', R_NAVN_MAKS, true);
       unikt(ws.pakker, navn, null, 'en skreddersydd pakke');
-      const t = L.validerTilganger(b.tilganger ?? null, [], versjon);
+      const t = L.validerTilganger(b.tilganger ?? null, []);
       if (!t.length) throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', { felt: 'tilganger' });
       const s = { id: 'p' + tilfeldigHex(6), navn, beskrivelse: rTekst(b.beskrivelse ?? '', 'beskrivelse', R_TEKST_MAKS, false, true),
         lagetFor: ri === null ? null : ws.roller[ri].id, tilganger: t, opprettet: na(), endret: na(), endretAv: av };
@@ -1332,13 +1339,11 @@ async function pakkerRute(aid, rest, m, { L, v, ok, kropp }) {
         ws.roller[ri].endretAv = av;
       }
       await lagreWs(ws);
-      const a = L.pakkeAntall(s, 'begge');
-      const a3 = L.pakkeAntall(s, '3');
+      const a = L.pakkeAntall(s);
       const hvor = ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen rolle ennå.' : `Laget for rollen ${ws.roller[ri].navn}.`;
-      await logg(ws, av, 'pakke.opprettet', navn, `${hvor} ${a3.tjenester} tjenester, ${a3.tilganger} tilganger.`,
-        `${hvor} ${a.tjenester} tjenester, ${a.tilganger} tilganger.`);
+      await logg(ws, av, 'pakke.opprettet', navn, `${hvor} ${a.tjenester} tjenester, ${a.tilganger} tilganger.`);
       if (ri !== null) await logg(ws, av, 'rolle.endret', ws.roller[ri].navn, `La til den skreddersydde pakken «${navn}».`);
-      return ok(201, { pakke: s.id, ...L.visning(ws, meg, versjon, id) });
+      return ok(201, { pakke: s.id, ...L.visning(ws, meg, id) });
     }
     if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
     metode(m, ['PUT', 'DELETE']);
@@ -1351,24 +1356,22 @@ async function pakkerRute(aid, rest, m, { L, v, ok, kropp }) {
       for (const r of ws.roller) r.skreddersydde = r.skreddersydde.filter((x) => x !== gammel.id);
       await lagreWs(ws);
       await logg(ws, av, 'pakke.slettet', gammel.navn, brukes.length ? 'Fjernet fra ' + (brukes.length > 1 ? 'rollene ' : 'rollen ') + sitat(brukes.map((r) => r.navn)) + '.' : 'Pakken var ikke i bruk.');
-      return ok(200, L.visning(ws, meg, versjon, id));
+      return ok(200, L.visning(ws, meg, id));
     }
     const b = kroppen(kropp);
     const s = { ...gammel };
     if ('navn' in b) { s.navn = rTekst(b.navn, 'navn', R_NAVN_MAKS, true); unikt(ws.pakker, s.navn, s.id, 'en skreddersydd pakke'); }
     if ('beskrivelse' in b) s.beskrivelse = rTekst(b.beskrivelse, 'beskrivelse', R_TEKST_MAKS, false, true);
     if ('tilganger' in b) {
-      s.tilganger = L.validerTilganger(b.tilganger, gammel.tilganger, versjon);
+      s.tilganger = L.validerTilganger(b.tilganger, gammel.tilganger);
       if (!s.tilganger.length) throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', { felt: 'tilganger' });
-      if (versjon === '3') s.tilganger = L.beholdA2Tilganger(s.tilganger, gammel.tilganger);
     }
     s.endret = na();
     s.endretAv = av;
     ws.pakker[i] = s;
     await lagreWs(ws);
-    const full = L.pakkeEndringer(gammel, s, brukes.length);
-    await logg(ws, av, 'pakke.endret', s.navn, L.pakkeEndringer(L.pakkeUtenA2(gammel), L.pakkeUtenA2(s), brukes.length, full), full);
-    return ok(200, L.visning(ws, meg, versjon, id));
+    await logg(ws, av, 'pakke.endret', s.navn, L.pakkeEndringer(gammel, s, brukes.length));
+    return ok(200, L.visning(ws, meg, id));
   });
 }
 

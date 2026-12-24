@@ -95,12 +95,10 @@ export function kildeSeksjon(type, urler, hentet) {
 }
 
 /* ---------- modeller for hver visning ---------- */
-/* x (kontekst fra app.js): { hl(navn) → norsk handlingsnavn, a2: Altinn 2 er slått på, omradeNavn(id), hentet: tekst,
- *   utvalg: «Alle · Altinn 3» o.l., kilder: [url] } */
+/* x (kontekst fra app.js): { hl(navn) → norsk handlingsnavn, omradeNavn(id), hentet: tekst,
+ *   utvalg: «Alle» o.l., kilder: [url] } */
 const hlListe = (x, liste) => (liste && liste.length ? [...liste].sort((a, b) => (({ read: 0, write: 1 })[a] ?? 9) - (({ read: 0, write: 1 })[b] ?? 9)).map((h) => x.hl(h)).join(', ') : 'Uten regel');
-const a2Kol = (x, kol) => (x.a2 ? [...kol, 'Altinn 2'] : kol);
-const a2Celle = (x, rad, erA2) => (x.a2 ? [...rad, erA2 ? 'Altinn 2' : ''] : rad);
-const grunn = (type, x, rest) => ({ type, laget: new Date().toISOString(), hentet: x.hentet, a2: !!x.a2, ...rest });
+const grunn = (type, x, rest) => ({ type, laget: new Date().toISOString(), hentet: x.hentet, ...rest });
 
 export function modellPakke(d, x) {
   const pk = d.pakke;
@@ -113,11 +111,11 @@ export function modellPakke(d, x) {
     ],
     seksjoner: [
       { tittel: 'Tjenester og handlinger', tekst: 'Tjenestene pakken gir tilgang til, og handlingene (les, skriv, signer …) tilgangen gir i hver tjeneste.',
-        kolonner: a2Kol(x, ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang']),
-        rader: d.tilganger.map((t) => a2Celle(x, [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : ''], t.tjeneste.altinn2)),
+        kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang'],
+        rader: d.tilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : '']),
         tom: 'Ingen tjenester med innstillingene som er valgt.' },
-      { tittel: 'Gis av roller', tekst: 'Rollene som gir tilgangspakken automatisk.', kolonner: a2Kol(x, ['Rolle', 'Kilde']),
-        rader: d.roller.map((r) => a2Celle(x, [r.navn, r.kilde || ''], r.altinn2)),
+      { tittel: 'Gis av roller', tekst: 'Rollene som gir tilgangspakken automatisk.', kolonner: ['Rolle', 'Kilde'],
+        rader: d.roller.map((r) => [r.navn, r.kilde || '']),
         tom: 'Ingen roller gir denne pakken automatisk. Den må deles ut av en administrator.' },
       kildeSeksjon('pakke', x.kilder, x.hentet),
     ],
@@ -168,8 +166,8 @@ export function modellTjeneste(d, x) {
     { tittel: 'Gis av tilgangspakker', kolonner: ['Tilgangspakke', 'Fullmaktsområde', 'Handlinger'],
       rader: d.gisAv.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade), hlListe(x, p.handlinger)]),
       tom: 'Ingen tilgangspakker gir denne tjenesten med innstillingene som er valgt.' },
-    { tittel: 'Roller med direkte tilgang', kolonner: a2Kol(x, ['Rolle', 'Kilde', 'Handlinger']),
-      rader: d.gisAv.roller.map((r) => a2Celle(x, [r.navn, r.kilde || '', hlListe(x, r.handlinger)], r.altinn2)), tom: 'Ingen roller gir tjenesten direkte.' },
+    { tittel: 'Roller med direkte tilgang', kolonner: ['Rolle', 'Kilde', 'Handlinger'],
+      rader: d.gisAv.roller.map((r) => [r.navn, r.kilde || '', hlListe(x, r.handlinger)]), tom: 'Ingen roller gir tjenesten direkte.' },
   ];
   if (t.enkeltvis) {
     s.push({ tittel: 'Enkelttilgang', tekst: 'Tjenesten kan delegeres enkeltvis, uten en tilgangspakke. Handlingene en enkelttilgang kan gi:',
@@ -185,7 +183,6 @@ export function modellTjeneste(d, x) {
     ['Kan delegeres enkeltvis (enkelttilgang)', t.enkeltvis ? 'Ja' : 'Nei'], ['Tilgangspakker', fmt(d.gisAv.pakker.length)],
     ['Roller med direkte tilgang', fmt(d.gisAv.roller.length)], ['Ulike handlinger', fmt(handlinger.size)]];
   if (t.lenke) felt.push(['Nettside', t.lenke]);
-  if (x.a2) felt.push(['Altinn-versjon', t.altinn2 ? 'Altinn 2' : 'Altinn 3']);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('tjeneste', x, { id: t.id, typeNavn: t.enkeltvis ? 'Tjeneste (enkelttilgang)' : 'Tjeneste', tittel: t.tittel, ingress: t.beskrivelse || 'Ingen beskrivelse i kilden.', felt, seksjoner: s });
 }
@@ -193,14 +190,13 @@ export function modellTjeneste(d, x) {
 export function modellEier(d, x) {
   const e = d.eier;
   const felt = [['Organisasjonsnummer', e.orgnr || 'Ikke oppgitt'], ['Tjenester', fmt(d.antall.tjenester)]];
-  if (x.a2 && d.antall.skjulte !== undefined) felt.push(['Tjenester i alt', fmt(e.antallTjenester)], ['Skjult av innstillingene', fmt(d.antall.skjulte)]);
   felt.push(['Kan delegeres enkeltvis', fmt(d.tjenester.filter((t) => t.enkeltvis).length)], ['Utvalg', x.utvalg]);
   return grunn('eier', x, {
     id: e.id, typeNavn: 'Tjenesteeier', tittel: e.navn, ingress: `Tjenestene ${e.navn} eier i Altinn, med antall tilgangspakker som gir hver tjeneste og om tjenesten kan delegeres enkeltvis.`,
     felt,
     seksjoner: [
-      { tittel: 'Tjenester', kolonner: a2Kol(x, ['Tjeneste', 'Tjeneste-id', 'Tilgangspakker', 'Enkelttilgang']),
-        rader: d.tjenester.map((t) => a2Celle(x, [t.tittel, t.id, t.antallPakker ? fmt(t.antallPakker) : 'Ingen', t.enkeltvis ? 'Ja' : ''], t.altinn2)),
+      { tittel: 'Tjenester', kolonner: ['Tjeneste', 'Tjeneste-id', 'Tilgangspakker', 'Enkelttilgang'],
+        rader: d.tjenester.map((t) => [t.tittel, t.id, t.antallPakker ? fmt(t.antallPakker) : 'Ingen', t.enkeltvis ? 'Ja' : '']),
         tom: 'Ingen tjenester med innstillingene som er valgt.' },
       kildeSeksjon('eier', x.kilder, x.hentet),
     ],
@@ -210,7 +206,6 @@ export function modellEier(d, x) {
 export function modellRolle(d, x) {
   const r = d.rolle;
   const felt = [['Kilde', r.kilde || 'Ukjent'], ['URN', r.urn || r.id], ['Tilgangspakker', fmt(d.antall.pakker)], ['Direkte tilganger', fmt(d.antall.direkteTilganger)]];
-  if (x.a2) felt.push(['Altinn-versjon', r.altinn2 ? 'Altinn 2' : 'Altinn 3']);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('rolle', x, {
     id: r.id, typeNavn: 'Altinn-rolle', tittel: r.navn, ingress: r.beskrivelse || 'Ingen beskrivelse i kilden.', felt,
@@ -248,12 +243,11 @@ export function modellEgenRolle(sam, ws, x) {
   });
 }
 
-/** Tilgangene i en skreddersydd pakke som rader (det som er skjult med valgt Altinn-versjon, er utelatt). */
+/** Tilgangene i en skreddersydd pakke som rader (tjenester og roller som ikke finnes i dataene lenger, er utelatt). */
 function skrRader(p, ws, x) {
   const opp = ws.oppslag;
-  const ok = (o) => o && !o.skjult && !o.finnesIkke;
-  return p.tilganger.filter((t) => ok(opp.tjenester[t.tjeneste]) && (!t.kilde.startsWith('rolle:') || ok(opp.roller[t.kilde.slice(6)]))
-    && (!t.kilde.startsWith('pakke:') || !opp.pakker[t.kilde.slice(6)] || !opp.pakker[t.kilde.slice(6)].skjult)).map((t) => {
+  const ok = (o) => o && !o.finnesIkke;
+  return p.tilganger.filter((t) => ok(opp.tjenester[t.tjeneste]) && (!t.kilde.startsWith('rolle:') || ok(opp.roller[t.kilde.slice(6)]))).map((t) => {
     const tj = opp.tjenester[t.tjeneste] || { tittel: t.tjeneste };
     const [kt, kid] = [t.kilde.split(':')[0], t.kilde.slice(t.kilde.indexOf(':') + 1)];
     const kilde = kt === 'enkelttilgang' ? 'Enkelttilgang' : `${((kt === 'pakke' ? opp.pakker : opp.roller)[kid] || { navn: kid }).navn} (${kt === 'pakke' ? 'tilgangspakke' : 'Altinn-rolle'})`;

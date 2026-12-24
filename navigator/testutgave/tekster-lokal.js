@@ -28,6 +28,8 @@ const S = {
   id: null,
 };
 const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
+/** Som norm, men en tom linje (dobbelt linjeskift) beholdes som avsnittsskille. */
+const normAvsnitt = (t) => String(t).split(/\n[ \t]*\n/).map(norm).filter(Boolean).join('\n\n');
 const h = (tag, attr = {}, ...barn) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attr)) {
@@ -98,7 +100,7 @@ function delFor(p) {
 const brukertekst = (n) => { const b = globalThis.__tuBrukertekster; return !!(b && b.has(n)); };
 function behandle(node) {
   const p = node.parentElement;
-  if (!p || HOPP.has(p.tagName) || p.closest('.tu-ui')) return;
+  if (!p || HOPP.has(p.tagName) || p.closest('.tu-ui, [data-tu-delt], [data-tu-ekstra]')) return;
   const t = node.nodeValue;
   const n = norm(t);
   if (!n || S.utelatt.has(n)) return;
@@ -107,9 +109,26 @@ function behandle(node) {
   if (!nokkel || brukertekst(n)) return;
   const e = S.endret.get(nokkel);
   const mal = e ? e.tekst : S.katalog.get(nokkel).tekst;
-  if (n !== mal) {
+  const deler = mal.split('\n\n');
+  const alene = [...p.childNodes].every((c) => c === node || (c.nodeType === Node.TEXT_NODE && !c.nodeValue.trim()));
+  if (deler.length > 1 && p.tagName === 'P' && alene) {
+    // Flere avsnitt: første avsnitt i det opprinnelige elementet, resten som nye avsnitt med samme klasse rett etter.
+    node.nodeValue = deler[0];
+    p.dataset.tuDelt = nokkel;
+    let forrige = p;
+    for (const d of deler.slice(1)) {
+      const q = p.cloneNode(false);
+      delete q.dataset.tuDelt; q.removeAttribute('id');
+      q.dataset.tuEkstra = nokkel;
+      if (S.rediger) { q.dataset.tuTekst = nokkel; q.classList.add('tu-redigerbar'); }
+      q.textContent = d;
+      forrige.after(q);
+      forrige = q;
+    }
+  } else if (n !== mal || t.includes('\n') !== mal.includes('\n')) {
     const m = /^(\s*)[\s\S]*?(\s*)$/.exec(t);
     node.nodeValue = m[1] + mal + m[2];
+    p.classList.toggle('tu-avsnitt', deler.length > 1);
   }
   if (S.rediger) { p.dataset.tuTekst = nokkel; p.classList.add('tu-redigerbar'); }
 }
@@ -146,8 +165,18 @@ function oppdaterNy() {
   S.vedNy = { roller: new Map(), nav: new Map() };
   for (const [nk, k] of tidligere) { const i = nk.indexOf('|'); S.vedNy[nk.slice(0, i)].set(nk.slice(i + 1), k); }
 }
+/** Setter avsnitt som er delt opp, tilbake til originalteksten, så de kan tegnes på nytt med gjeldende tekst. */
+function samleDelte() {
+  for (const el of document.querySelectorAll('[data-tu-ekstra]')) el.remove();
+  for (const el of document.querySelectorAll('[data-tu-delt]')) {
+    const k = S.katalog.get(el.dataset.tuDelt);
+    delete el.dataset.tuDelt;
+    if (k) el.textContent = k.tekst;
+  }
+}
 function settEndret(nokkel, data) {
   if (data) S.endret.set(nokkel, data); else S.endret.delete(nokkel);
+  samleDelte();
   oppdaterNy();
   gjennomga(document.body);
   tegnBryter();
@@ -177,11 +206,12 @@ function lytt(db) {
       const ny = new Map();
       for (const d of s.docs) {
         const x = d.data() || {};
-        if (S.katalog.has(d.id) && typeof x.tekst === 'string' && x.tekst.trim()) ny.set(d.id, { tekst: norm(x.tekst).slice(0, 2000), endret: String(x.endret || ''), av: String(x.av || '') });
+        if (S.katalog.has(d.id) && typeof x.tekst === 'string' && x.tekst.trim()) ny.set(d.id, { tekst: normAvsnitt(x.tekst).slice(0, 2000), endret: String(x.endret || ''), av: String(x.av || '') });
       }
       // Tekster som er tilbakestilt, settes tilbake til originalen i siden.
       S.endret = ny;
       oppdaterNy();
+      samleDelte();
       gjennomga(document.body);
       tegnBryter();
     }, () => { /* ikke tilgjengelig: originaltekstene står */ });
@@ -199,7 +229,7 @@ function settRediger(paa) {
   S.rediger = paa;
   document.body.classList.toggle('tu-rediger', paa);
   if (!paa) document.querySelectorAll('[data-tu-tekst]').forEach((e) => { delete e.dataset.tuTekst; e.classList.remove('tu-redigerbar'); });
-  else gjennomga(document.body);
+  else { samleDelte(); gjennomga(document.body); }
   tegnBryter();
   meld(paa ? 'Rediger tekster er på. Klikk på en tekst for å endre den.' : 'Rediger tekster er av.');
 }
@@ -215,17 +245,18 @@ function dialog(tittel, ...innhold) {
 function redigerDialog(nokkel) {
   const k = S.katalog.get(nokkel);
   const e = S.endret.get(nokkel);
-  const felt = h('textarea', { id: 'tu-tekstfelt', class: 'felt', rows: '4', maxlength: '2000' });
+  const felt = h('textarea', { id: 'tu-tekstfelt', class: 'felt', rows: '6', maxlength: '2000', 'aria-describedby': 'tu-tekstfelt-hjelp' });
   felt.value = e ? e.tekst : k.tekst;
   const feil = h('p', { class: 'tu-feil', role: 'alert', hidden: true });
   const vis = (f) => { feil.hidden = !f; feil.textContent = f || ''; };
   const dlg = dialog('Rediger tekst',
     h('p', { class: 'tu-liten' }, 'Fil: ', h('code', {}, k.fil), ' · nøkkel ', h('code', {}, nokkel)),
     h('p', { class: 'tu-liten' }, 'Original: ', h('span', { class: 'tu-original' }, k.tekst)),
-    h('label', { for: 'tu-tekstfelt', class: 'tu-etikett' }, 'Ny tekst'), felt, feil,
+    h('label', { for: 'tu-tekstfelt', class: 'tu-etikett' }, 'Ny tekst'), felt,
+    h('p', { id: 'tu-tekstfelt-hjelp', class: 'tu-liten' }, 'En tom linje (to linjeskift) starter et nytt avsnitt.'), feil,
     h('div', { class: 'tu-knapper' },
       h('button', { type: 'button', class: 'knapp primar', id: 'tu-lagre-tekst', onclick: async () => {
-        const t = norm(felt.value);
+        const t = normAvsnitt(felt.value);
         if (!t) { vis('Teksten kan ikke være tom. Bruk «Tilbakestill» for å gå tilbake til originalen.'); return; }
         try { if (t === k.tekst) await tilbakestill(nokkel); else await lagre(nokkel, t); meld('Teksten er lagret og vises for alle.'); dlg.close(); } catch (f) { vis(f.message); }
       } }, 'Lagre'),

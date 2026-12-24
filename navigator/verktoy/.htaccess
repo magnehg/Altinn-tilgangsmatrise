@@ -1,0 +1,2 @@
+# Verktøy og tester (kommandolinje) skal aldri kunne hentes eller kjøres over HTTP, heller ikke uten mod_rewrite.
+Require all denied

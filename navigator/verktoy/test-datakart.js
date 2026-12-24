@@ -5,8 +5,8 @@
  *
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
  * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
- * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
- * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
+ * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at Altinn 2 er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
+ * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
  * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde),
@@ -15,7 +15,7 @@
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
  * rapporter («Skriv ut og last ned» for tilgangspakke, tjeneste/enkelttilgang, tjenesteeier og Altinn-rolle, og i Datakart med
  * PNG og SVG av kartet: utskriftsvisning med alle seksjoner, PDF, Word, ODT, HTML, Markdown, CSV og ODS med riktig signatur,
- * navnet og æøå, gyldig zip, Altinn 2-merking bare når Altinn 2 er på), ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
+ * navnet og æøå, gyldig zip, ingen felt eller kolonner for Altinn-versjon), ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
  * Tilgjengelighet (WCAG 2.1 AA): axe-core (når AXE_CORE peker på axe.min.js) og egne sjekker på alle ruter i lyst og mørkt tema,
  * Innstillinger, søkeforslag, utskriftsvisningen og klyngegrafen; tastatur og synlig fokus, fokus etter rutebytte, reflow på 320 og
  * 640 px og prefers-reduced-motion.
@@ -43,7 +43,7 @@ const bilde = async (side, navn) => { if (!BILDER) return; await side.waitForTim
 
 /** All tekst brukeren kan møte i siden: synlig tekst, aria-label, title, alt, placeholder og verdier. */
 const allTekst = (side) => side.evaluate(() => {
-  // #melding er den korte skjermlesermeldingen om brukerens eget valg («Altinn 2 er skjult.»), og tømmes etter 5 s.
+  // #melding er den korte skjermlesermeldingen om brukerens eget valg, og tømmes etter 5 s.
   const m = document.querySelector('#melding'); const mt = m ? m.textContent : '';
   const deler = [mt ? document.body.innerText.split(mt).join('') : document.body.innerText, document.title];
   document.querySelectorAll('[aria-label],[title],[alt],[placeholder],input[value]').forEach((el) => {
@@ -73,7 +73,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
 const rolig = (side) => side.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const tilstand = (side) => side.evaluate(() => {
   const k = window.__datakart; const S = k.K.state;
-  return { sel: S.sel, valgt: k.valgt(), a2: S.a2, svc: document.querySelectorAll('.kart-s[data-key^="S:"]').length, lenker: document.querySelectorAll('.kart-l').length,
+  return { sel: S.sel, valgt: k.valgt(), svc: document.querySelectorAll('.kart-s[data-key^="S:"]').length, lenker: document.querySelectorAll('.kart-l').length,
     noder: document.querySelectorAll('.kart-n').length, hash: location.hash, tittel: (document.querySelector('#kart-skuff-tittel') || {}).textContent || '',
     status: (document.querySelector('.kart-status') || {}).textContent || '', maaling: k.maaling };
 });
@@ -123,8 +123,11 @@ const grafen = (side) => side.evaluate(() => {
   const nettleser = await chromium.launch();
   const kontekst = await nettleser.newContext({ viewport: { width: 1440, height: 1100 } });
   await kontekst.addInitScript(() => {
-    // Første besøk: en gammel lagret sektor (fra før sektorvalget ble fjernet) skal ignoreres og ryddes bort.
-    if (!sessionStorage.getItem('test-init')) { localStorage.clear(); localStorage.setItem('navigator-sektor', 'offentlig'); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('test-init', '1'); }
+    // Første besøk: gamle lagrede valg (sektor og Altinn-versjon, fra før de ble fjernet) skal ignoreres og ryddes bort.
+    if (!sessionStorage.getItem('test-init')) {
+      localStorage.clear(); localStorage.setItem('navigator-sektor', 'offentlig'); localStorage.setItem('navigator-versjon', 'begge'); localStorage.setItem('navigator-a2', '1');
+      localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('test-init', '1');
+    }
   });
   const side = await kontekst.newPage();
   const konsoll = [];
@@ -134,12 +137,14 @@ const grafen = (side) => side.evaluate(() => {
 
   console.log('Datakart: ' + BASIS);
   // ---------- 1) tom start ----------
-  // gammel lenke med sektor= i kartadressen: tåles, og parameteren fjernes fra adressen
-  await side.goto(BASIS + '/#/datakart?sektor=offentlig');
+  // gammel lenke med versjon= og a2= foran # og sektor= i kartadressen: tåles, og parameterne fjernes fra adressen
+  await side.goto(BASIS + '/?versjon=begge&a2=1#/datakart?sektor=offentlig');
   await side.waitForSelector('.kart-flate', { timeout: 15000 });
   await rolig(side);
   sjekk('ingen sektor: gammel lagret sektor er slettet og sektor= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-sektor') === null && !/sektor/.test(location.href)),
     await side.evaluate(() => location.href));
+  sjekk('ingen Altinn 2: gamle lagrede valg er slettet og versjon=/a2= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-versjon') === null
+    && localStorage.getItem('navigator-a2') === null && !/versjon=|a2=/.test(location.href) && !('a2' in window.__datakart.K.state)), await side.evaluate(() => location.href));
   sjekk('ingen sektor: ingen velkomstdialog og ingen sektorvalg i Innstillinger', await side.evaluate(() => !document.querySelector('dialog')
     && !document.querySelector('#innst-panel input[name="sektor"]') && !document.querySelector('#ig-sektor')));
   const tStart = await side.evaluate(() => document.body.innerText + '\n' + document.querySelector('#innst-panel').textContent);
@@ -157,7 +162,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('ytelse: første tegning < 500 ms etter at dataene er lastet', m0.fraData < 500, m0.fraData.toFixed(1) + ' ms (dekoding ' + m0.prep.toFixed(1) + ' ms, tegning ' + m0.forste.toFixed(1) + ' ms)');
   await bilde(side, '01-tom-start');
   const t0 = await allTekst(side);
-  sjekk('standard: ingen Altinn 2-spor i kartet', !/Altinn ?2|altinn2|migrert/i.test(t0), (t0.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  sjekk('ingen Altinn 2-spor i kartet', !/Altinn ?2|altinn2|migrert/i.test(t0), (t0.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
 
   // ---------- 2) søk ----------
   await side.click('#sok-felt');
@@ -195,17 +200,26 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('ingen overlappende tekst (Regnskapsfører lønn, 1×)', ov1.n === 0, ov1.n + ' av ' + ov1.antall + ': ' + ov1.eks.join(' | '));
 
   // ---------- 4) merkelapp når pekeren står på en lenke ----------
-  const punkt = await side.evaluate(() => {
+  // Rull lenken fram først og vent på at kartet er tegnet på nytt (perleknappene lages for det som er i visningen).
+  await side.evaluate(() => {
     const el = [...document.querySelectorAll('.kart-l')].find((p) => /^Leverandør: Skatteetaten/.test(p.getAttribute('aria-label')));
-    if (!el) return null;
-    el.scrollIntoView({ block: 'center' });
-    const L = el.getTotalLength();
-    // et punkt på lenken der ingen annen lenke, node eller perle ligger over
-    for (let i = 1; i < 40; i++) {
-      const f = i / 40, q = el.getPointAtLength(L * f), m = el.getScreenCTM(), x = m.a * q.x + m.c * q.y + m.e, y = m.b * q.x + m.d * q.y + m.f;
-      if (document.elementFromPoint(x, y) === el) return { id: el.getAttribute('data-key'), f };
+    if (el) el.scrollIntoView({ block: 'center' });
+  });
+  await rolig(side);
+  await side.waitForTimeout(100);
+  await rolig(side);
+  const punkt = await side.evaluate(() => {
+    const alle = [...document.querySelectorAll('.kart-l')].filter((p) => /^Leverandør: Skatteetaten/.test(p.getAttribute('aria-label')));
+    if (!alle.length) return null;
+    // et punkt på en av lenkene til Skatteetaten der ingen annen lenke, node eller perle ligger over (lenkene kan gå i bunt)
+    for (const el of alle) {
+      const L = el.getTotalLength();
+      for (let i = 1; i < 80; i++) {
+        const f = i / 80, q = el.getPointAtLength(L * f), m = el.getScreenCTM(), x = m.a * q.x + m.c * q.y + m.e, y = m.b * q.x + m.d * q.y + m.f;
+        if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === el) return { id: el.getAttribute('data-key'), f };
+      }
     }
-    return { id: el.getAttribute('data-key'), f: 0.7 };
+    return { id: alle[0].getAttribute('data-key'), f: 0.7 };
   });
   sjekk('lenke til Skatteetaten finnes i kartet', !!punkt);
   let klikkMal = null;
@@ -374,27 +388,19 @@ const grafen = (side) => side.evaluate(() => {
   await velg(side, '#innst-panel input[name="tema"][value="petrol"]');
   await side.evaluate(() => window.scrollTo(0, 0));
 
-  // ---------- 8) Altinn 2 på og av i Innstillinger ----------
+  // ---------- 8) Altinn 2 er fjernet: ingen bryter i Innstillinger, ingen kantsone, ingen versjon i delbar lenke ----------
   await side.click('#innst-knapp');
-  await side.click('label.bryter:has(#a2-bryter)');
+  const innst = await side.evaluate(() => document.querySelector('#innst-panel').textContent);
+  sjekk('Innstillinger: ingen bryter eller tekst om Altinn 2', !(await side.$('#a2-bryter')) && !(await side.$('#a2-valg')) && !/Altinn ?2|Altinn-versjon/i.test(innst));
   await side.keyboard.press('Escape');
-  sjekk('Innstillinger: Altinn 2 slås på med bryteren', await side.isChecked('#a2-bryter'));
-  await side.waitForFunction(() => window.__datakart && window.__datakart.K.state.a2 === true, null, { timeout: 15000 });
-  await rolig(side);
-  t = await tilstand(side);
-  sjekk('Altinn 2 på: kartfila med Altinn 2 er lastet, valget beholdes', t.a2 && t.valgt && t.valgt.id === 'regnskapsforer-lonn', JSON.stringify(t.valgt));
-  sjekk('Altinn 2 på: kantsonen vises', await side.isVisible('.kart-band'));
-  sjekk('Altinn 2 på: ingen egen avkrysning i kartet', (await side.$$('.kart input[type="checkbox"]')).length === 0);
-  await bilde(side, '10-altinn2-pa');
-  const delA2 = await side.evaluate(() => window.__datakart.K.shareUrl());
-  sjekk('Altinn 2 på: delbar lenke tar med versjon=begge', /\?versjon=begge#\/datakart\?/.test(delA2), delA2);
-  await side.click('#statuschips [data-a2-av]');
-  await side.waitForFunction(() => window.__datakart && window.__datakart.K.state.a2 === false, null, { timeout: 15000 });
-  await rolig(side);
   t = await tilstand(side);
   const ta = await allTekst(side);
-  sjekk('Altinn 2 av: valget beholdes', t.valgt && t.valgt.id === 'regnskapsforer-lonn');
-  sjekk('Altinn 2 av: ingen spor av Altinn 2 i siden', !/Altinn ?2|altinn2|migrert/i.test(ta) && !(await side.isVisible('.kart-band')), (ta.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  sjekk('ingen statuschips, ingen kantsone og ingen egen avkrysning i kartet', !(await side.$('#statuschips')) && !(await side.$('.kart-band'))
+    && (await side.$$('.kart input[type="checkbox"]')).length === 0);
+  sjekk('valget står, og ingen spor av Altinn 2 i siden', t.valgt && t.valgt.id === 'regnskapsforer-lonn' && !/Altinn ?2|altinn2|migrert/i.test(ta),
+    (ta.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  const delUten = await side.evaluate(() => window.__datakart.K.shareUrl());
+  sjekk('delbar lenke uten versjon= og a2=', !/versjon=|a2=/.test(delUten) && /#\/datakart\?/.test(delUten), delUten);
 
   // ---------- «Gjelder for» (Altinns eget skille; ingen sektor) ----------
   await side.evaluate(() => { location.hash = '#/datakart'; });
@@ -557,14 +563,12 @@ const grafen = (side) => side.evaluate(() => {
 
   // ---------- enkelttilganger i listen ----------
   await side.evaluate(() => { location.hash = '#/'; });
-  await side.waitForSelector('#innhold .fakta');
+  await side.waitForSelector('#innhold .forside');
   await rolig(side);
   const topp = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, (d.querySelector('a') || {}).getAttribute ? d.querySelector('a').getAttribute('href') : null]));
   const tEnk = topp.find((x) => x[0] === 'Enkelttilganger');
-  sjekk('toppfeltet (skjult på forsiden): Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
-  const start = await side.$$eval('#innhold .fakta > div', (d) => d.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent, x.querySelector('a') ? x.querySelector('a').getAttribute('href') : null]));
-  sjekk('oversikten: fem nøkkeltall, det femte er Enkelttilganger (1 699) og klikkbart', start.length === 5 && start[4][0] === 'Enkelttilganger' && start[4][1] === '1\u00a0699' && start[4][2] === '#/enkelttilganger',
-    start.map((x) => x[0] + ' ' + x[1]).join(' · '));
+  sjekk('toppfeltet: Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
+  sjekk('oversikten: nøkkeltallene står bare i toppfeltet, ikke en gang til i innholdet', !(await side.$('#innhold .forside .fakta')));
   sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#innhold .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomhet,Privatperson');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
@@ -582,10 +586,10 @@ const grafen = (side) => side.evaluate(() => {
       eksempler: document.querySelectorAll('.forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#innhold .side-merknad a[href="#/om"]'),
     };
   });
-  sjekk('forsiden: ingen områdeliste til venstre, ingen detaljkolonne til høyre og ingen nøkkeltall i toppfeltet', fs.modus && !fs.venstre && !fs.hoyre && !fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
+  sjekk('forsiden: ingen områdeliste til venstre, ingen detaljkolonne til høyre, og nøkkeltallene i toppfeltet vises', fs.modus && !fs.venstre && !fs.hoyre && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
   sjekk('forsiden: innholdet er sentrert og høyst 1000 piksler bredt', fs.bredde <= 1000 && fs.bredde > 900, String(fs.bredde));
-  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, nøkkeltall, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
-    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,fakta,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
+  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
+    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
   sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
   sjekk('forsiden: snarveiene Utforsk fullmaktsområdene, Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && /^#\/omrade\//.test(fs.snarveier[0][1])
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
@@ -607,7 +611,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: «Gjelder for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomhet' && enBoks.full && enBoks.etikett === 'Oversikt · gjelder for virksomhet', JSON.stringify(enBoks));
   await side.click('#gjelder-for button[data-for="alle"]');
   await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 2);
-  await side.click('#innhold .fakta a[href="#/enkelttilganger"]');
+  await side.click('#nokkeltall a[href="#/enkelttilganger"]');
   await side.waitForSelector('#enk-liste .enk-gruppe');
   await rolig(side);
   const el = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, status: document.querySelector('#enk-status').textContent,
@@ -863,7 +867,7 @@ const grafen = (side) => side.evaluate(() => {
     const f = document.querySelector('#forside-figur'), r = f.getBoundingClientRect(), g = f.querySelector('#figur-bredde'), svg = f.querySelector('.tf-rull svg').getBoundingClientRect();
     return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight,
       aria: g.getAttribute('aria-label'), rolle: g.getAttribute('role'), trykket: [...g.querySelectorAll('button')].map((k) => k.getAttribute('aria-pressed')), lagret: localStorage.getItem('navigator-figur-bredde'),
-      forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), fakta: Math.round(document.querySelector('#innhold .fakta').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), snarveier: Math.round(document.querySelector('#innhold .forside-snarveier').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
   const f0 = await figurInfo(br);
   sjekk('bredde: figuren på forsiden har bryteren, med standard bredde i forsidens kolonne', f0.rolle === 'group' && f0.aria === 'Bredde på figuren' && f0.trykket.join('|') === 'true|false' && f0.hoyre - f0.venstre <= 1000 && f0.svg <= 700, JSON.stringify(f0));
@@ -871,7 +875,7 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(br);
   const f1 = await figurInfo(br);
   sjekk('bredde: «Hele bredden» gir figuren hele vinduet, større tegning som får plass i høyden, og resten av forsiden står som før',
-    f1.venstre === 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.fakta === f0.fakta && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
+    f1.venstre === 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
   await bilde(br, '26-bredde-figur-hel');
   // Nullstill innstillinger setter begge tilbake til standard bredde
   await br.click('#innst-knapp');
@@ -913,7 +917,7 @@ const grafen = (side) => side.evaluate(() => {
   await oy.evaluate(() => { const f = document.querySelector('.kart-flate'); window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 10); });
   await rolig(oy);
   const oyInfo = await oy.evaluate(() => { const K = window.__datakart.K; return { pers: K.D.th.findIndex((t) => t[0] === 'Personale'), uten: K.D.th.findIndex((t) => t[0] === 'Uten tema'),
-    n: document.querySelectorAll('.kart-svg path[data-oy]').length, reg: K.D.reg.length, gyldige: K.D.reg.filter((g, k) => K.valid('t:' + k, K.state.a2)).length };
+    n: document.querySelectorAll('.kart-svg path[data-oy]').length, reg: K.D.reg.length, gyldige: K.D.reg.filter((g, k) => K.valid('t:' + k)).length };
   });
   sjekk('temaøy: i tomt kart kan alle temaøyer med tjenester klikkes, og ingen øy er et fokusstopp', oyInfo.n === oyInfo.gyldige && oyInfo.n > 20
     && await oy.evaluate(() => !document.querySelector('.kart-svg [tabindex], .kart-oy-lag [tabindex]') && document.querySelector('.kart-svg').getAttribute('aria-hidden') === 'true'), JSON.stringify(oyInfo));
@@ -927,7 +931,7 @@ const grafen = (side) => side.evaluate(() => {
   await oy.waitForTimeout(80);
   const oyHv = await oy.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), tip = document.querySelector('.kart-oy-tip'), K = window.__datakart.K;
     return { cursor: getComputedStyle(e).cursor, omriss: (document.querySelector('.kart-oy-omriss').getAttribute('d') || '').length, tip: tip && !tip.hidden && tip.checkVisibility() ? tip.innerText : '',
-      n: K.areaN(K.D.th.findIndex((t) => t[0] === 'Personale'), K.state.a2), farge: getComputedStyle(document.querySelector('.kart-oy-omriss')).stroke };
+      n: K.areaN(K.D.th.findIndex((t) => t[0] === 'Personale')), farge: getComputedStyle(document.querySelector('.kart-oy-omriss')).stroke };
   }, pPers);
   sjekk('temaøy: pekeren over øya gir håndpeker, omriss og merkelapp med temanavn og antall tjenester',
     oyHv.cursor === 'pointer' && oyHv.omriss > 10 && oyHv.tip.indexOf('Personale · ' + oyHv.n + ' tjenester') === 0 && /Klikk for å vise alle tjenestene/.test(oyHv.tip) && oyHv.farge && oyHv.farge !== 'none', JSON.stringify(oyHv));
@@ -974,13 +978,19 @@ const grafen = (side) => side.evaluate(() => {
   await oy.click('.kart-verktoy button:has-text("Fjern valg")');
   await oy.click('#gjelder-for button[data-for="person"]');
   await rolig(oy);
-  const tom = await oy.evaluate(() => { const K = window.__datakart.K, k = K.D.th.findIndex((t) => t[0] === 'Personale'); return { k, gyldig: K.valid('t:' + k, K.state.a2), n: K.areaN(k, K.state.a2), oy: !!document.querySelector('path[data-oy="' + k + '"]'), sel: K.state.sel }; });
-  const pTom = (await oyPunkter(oy, true))[tom.k];
+  // Øya som prøves: Personale når den er synlig i visningen, ellers en annen temaøy uten tjenester for Privatperson
+  // (kortet «Ingen tjenester tegnet ennå» kan dekke en øy, avhengig av hvor temaene ligger i kartet).
+  const alleOyer = await oyPunkter(oy, true);
+  const tomK = await oy.evaluate((synlige) => { const K = window.__datakart.K, pers = K.D.th.findIndex((t) => t[0] === 'Personale');
+    const uten = K.D.th.map((t, k) => k).filter((k) => !K.valid('t:' + k) && K.areaN(k) > 0 && synlige.includes(String(k)));
+    return uten.includes(pers) ? pers : (uten.length ? uten[0] : pers); }, Object.keys(alleOyer));
+  const tom = await oy.evaluate((k) => { const K = window.__datakart.K; return { k, navn: K.D.th[k][0], gyldig: K.valid('t:' + k), n: K.areaN(k), oy: !!document.querySelector('path[data-oy="' + k + '"]'), sel: K.state.sel }; }, tomK);
+  const pTom = alleOyer[tom.k];
   if (pTom) { await oy.mouse.move(pTom[1][0], pTom[1][1]); await oy.waitForTimeout(80); }
   const tomHv = pTom ? await oy.evaluate(([x, y]) => ({ cursor: getComputedStyle(document.elementFromPoint(x, y)).cursor, tip: !document.querySelector('.kart-oy-tip').hidden }), pTom[1]) : null;
   if (pTom) { await oy.mouse.click(pTom[1][0], pTom[1][1]); await rolig(oy); }
   t = await tilstand(oy);
-  sjekk('temaøy: øy uten tjenester (Personale for Privatperson) har ingen håndpeker og klikk gjør ingenting', !tom.gyldig && !tom.oy && !tom.sel && !!pTom && tomHv && tomHv.cursor !== 'pointer' && !tomHv.tip && t.sel === '',
+  sjekk('temaøy: øy uten tjenester for Privatperson (' + tom.navn + ') har ingen håndpeker og klikk gjør ingenting', !tom.gyldig && !tom.oy && !tom.sel && !!pTom && tomHv && tomHv.cursor !== 'pointer' && !tomHv.tip && t.sel === '',
     JSON.stringify({ tom, tomHv, sel: t.sel }));
   await oy.click('#gjelder-for button[data-for="alle"]');
   await oy.close();
@@ -1037,7 +1047,7 @@ const grafen = (side) => side.evaluate(() => {
     const m = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { type: x.type, id: x.id, tittel: x.tittel, seksjoner: x.seksjoner.map((s) => s.tittel), kol: x.seksjoner.map((s) => s.kolonner || []) }; });
     sjekk(`rapport ${type}: modellen gjelder objektet (${navn}), og fokus står i dialogen`, m.type === type && m.id === id && m.tittel === navn && fokus === 'rapport-dialog-t', JSON.stringify({ m: [m.type, m.id, m.tittel], fokus }));
     sjekk(`rapport ${type}: seksjonene ${m.seksjoner.join(', ')}`, m.seksjoner.includes('Kilder') && m.seksjoner.length >= 2 && (type !== 'tjeneste' || m.seksjoner.includes('Enkelttilgang')));
-    sjekk(`rapport ${type}: ingen Altinn 2-merking når Altinn 2 er av`, !m.kol.flat().includes('Altinn 2') && !(await rs.textContent('#rapport-dok')).includes('Altinn 2'));
+    sjekk(`rapport ${type}: ingen Altinn 2-merking`, !m.kol.flat().includes('Altinn 2') && !(await rs.textContent('#rapport-dok')).includes('Altinn 2'));
     const u = await RS.utskrift(rs);
     sjekk(`rapport ${type}: utskriftsvisningen viser alle seksjonene, bunnteksten og «Data hentet …», og bare rapporten skrives ut`, u.length === 0, u.join('; '));
     if (type === 'pakke') {
@@ -1057,27 +1067,20 @@ const grafen = (side) => side.evaluate(() => {
     await rs.waitForSelector('#rapport-visning', { state: 'detached' });
     sjekk(`rapport ${type}: Escape lukker visningen og gir fokus tilbake til knappen`, await rs.evaluate(() => document.activeElement && document.activeElement.id === 'rapport-knapp' && !document.documentElement.classList.contains('rapport-aapen')));
   }
-  // Altinn 2 på: rapportene får kolonnen «Altinn 2» (og rollen feltet «Altinn-versjon»); av igjen: borte.
+  // Altinn 2 er fjernet: heller ikke et gammelt lagret valg (navigator-versjon=begge) gir felt eller kolonner for Altinn-versjon i rapportene.
   await rs.evaluate(() => { localStorage.setItem('navigator-versjon', 'begge'); location.hash = '#/rolle/daglig-leder'; location.reload(); });
   await rs.waitForLoadState('load');
   await rKlar();
   await rs.click('#rapport-knapp');
   await rs.waitForSelector('#rapport-visning');
-  const a2 = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { a2: x.a2, felt: x.felt.map((f) => f[0]) }; });
-  sjekk('rapport med Altinn 2 på: feltet «Altinn-versjon» er med', a2.a2 && a2.felt.includes('Altinn-versjon'), JSON.stringify(a2));
+  const ra = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { harA2: 'a2' in x, felt: x.felt.map((f) => f[0]), lagret: localStorage.getItem('navigator-versjon') }; });
+  sjekk('rapport for rolle med gammelt lagret valg: ingen Altinn-versjon i modellen, og valget er ryddet bort', !ra.harA2 && !ra.felt.includes('Altinn-versjon') && ra.lagret === null, JSON.stringify(ra));
   await rs.keyboard.press('Escape');
   await rs.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
   await rKlar();
   await rs.click('#rapport-knapp');
   await rs.waitForSelector('#rapport-visning');
-  sjekk('rapport med Altinn 2 på: tabellene har kolonnen «Altinn 2»', await rs.evaluate(() => [...document.querySelectorAll('#rapport-dok th')].some((t) => t.textContent === 'Altinn 2')));
-  await rs.keyboard.press('Escape');
-  await rs.evaluate(() => { localStorage.setItem('navigator-versjon', '3'); location.reload(); });
-  await rs.waitForLoadState('load');
-  await rKlar();
-  await rs.click('#rapport-knapp');
-  await rs.waitForSelector('#rapport-visning');
-  sjekk('rapport med Altinn 2 av igjen: ingen kolonne «Altinn 2»', await rs.evaluate(() => ![...document.querySelectorAll('#rapport-dok th')].some((t) => t.textContent === 'Altinn 2') && !document.querySelector('#rapport-dok').textContent.includes('Altinn 2')));
+  sjekk('rapport for pakke: ingen kolonne eller tekst om Altinn 2', await rs.evaluate(() => ![...document.querySelectorAll('#rapport-dok th')].some((t) => /Altinn ?2/.test(t.textContent)) && !/Altinn ?2|Altinn-versjon/.test(document.querySelector('#rapport-dok').textContent)));
   await rs.keyboard.press('Escape');
 
   // Datakart: rapport for det valgte objektet, og kartet som PNG og SVG.

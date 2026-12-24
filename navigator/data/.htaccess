@@ -1,0 +1,2 @@
+# Datafilene leses av API-et direkte fra disk og skal ikke hentes over HTTP (heller ikke uten mod_rewrite).
+Require all denied

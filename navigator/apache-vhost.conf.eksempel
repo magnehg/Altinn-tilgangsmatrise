@@ -43,6 +43,9 @@
     # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700. API-et nekter (503)
     # hvis lagringen ligger inne i navigator/, hvis konfig/roller.php mangler eller hvis basisUrl ikke er https://.
 
+    # Oppdateringssiden (/api/oppdater, kalt av en ekstern tjeneste) fortsetter hentingen etter svaret. Med PHP-FPM må
+    # request_terminate_timeout i poolen være 0 eller minst 600; med mod_fcgid må FcgidIOTimeout og FcgidBusyTimeout
+    # være minst 600. Se README, «Oppdatere dataene».
     # Med PHP-FPM i stedet for mod_php:
     # <FilesMatch "\.php$">
     #     SetHandler "proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost"

@@ -29,12 +29,11 @@ DETALJDELER = 64
 MERKE = '.navigator-testutgave'
 
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
-DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'kart-altinn2']
+DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede']
 # Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
 APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'favicon.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).
 EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tekster-lokal.js', 'tilkobling.js']
-TRIM = ' \t\n\r\0\x0b'  # PHPs trim()
 
 
 def detaljdel(tid: str) -> str:
@@ -63,27 +62,6 @@ def patch(tekst: str, bytter, navn: str) -> str:
             sys.exit(f'bygg-testutgave: bytte {i + 1} i {navn} treffer {n} ganger (skal være 1):\n{finn[:200]}')
         tekst = tekst.replace(finn, erstatt)
     return tekst
-
-
-def regelsammendrag(detaljer: dict, roller: list) -> dict:
-    """Per tjeneste: kilde for detaljene og antall ulike handlinger i reglene uten Altinn 2-roller (null = ingen regler).
-    Samme definisjon som meta_altinn3() og a3_regler() i api/index.php; brukes av api-lokal.js til meta i standardmodus."""
-    a2roller = {r['id'] for r in roller if r.get('altinn2')}
-    ut = {}
-    for tid, x in detaljer.items():
-        regler = x.get('regler')
-        antall = None
-        if regler is not None:
-            h = set()
-            for subj, akt in (regler.items() if isinstance(regler, dict) else []):
-                if str(subj).startswith('rolecode:') and str(subj)[9:].lower() in a2roller:
-                    continue
-                for a in akt:
-                    if isinstance(a, str) and a.strip(TRIM) != '':
-                        h.add(a.strip(TRIM))
-            antall = len(h)
-        ut[tid] = {'k': x.get('kilde', 'ingen'), 'h': antall}
-    return ut
 
 
 def tekstkatalog(appjs: str, indeks: str, kartjs: str) -> dict:
@@ -155,7 +133,7 @@ def altinntekster(katalogtekster: set) -> list:
     """Tekster i katalogene som også står som tekst fra Altinn i dataene: navn, titler og beskrivelser av områder,
     pakker, roller, tjenesteeiere og tjenester, og alle tekstfeltene fra ressursregisteret (detaljene). Slike tekster kan
     ikke redigeres, for «Rediger tekster» bytter tekst etter ordlyd og ville ellers endret data fra Altinn.
-    Etiketter og koder som bygg-data.py lager (f.eks. «Gjelder for», «Privatperson»), regnes ikke som Altinn-tekst."""
+    Etiketter og koder som bygg-data.php lager (f.eks. «Gjelder for», «Privatperson»), regnes ikke som Altinn-tekst."""
     funnet = set()
 
     def sjekk(v):
@@ -247,9 +225,6 @@ def bygg(ut: str) -> None:
         shutil.copyfile(os.path.join(DATA, f + '.json'), os.path.join(ut, 'data', f + '.json'))
     with open(os.path.join(DATA, 'tjenester-detaljer.json'), encoding='utf-8') as f:
         detaljer = json.load(f)
-    with open(os.path.join(DATA, 'roller.json'), encoding='utf-8') as f:
-        roller = json.load(f)
-    skriv(os.path.join(ut, 'data', 'regelsammendrag.json'), json_tekst(regelsammendrag(detaljer, roller)))
     deler = {}
     for tid, x in detaljer.items():
         # «felt» (rå feltliste) brukes ikke av API-et; resten tas med uendret.

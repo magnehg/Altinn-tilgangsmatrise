@@ -6,7 +6,8 @@
  * Uten testutgave-mappe bygges testutgaven først i en midlertidig mappe (verktoy/bygg-testutgave.py), og JS-porten
  * leser datafilene derfra, slik den gjør på nettstedet (med detaljene delt i 64 filer). Skriptet starter selv php -S
  * på porten (standard 8797) og stopper den etterpå.
- * Kjører et representativt utvalg kall (alle ruter, Altinn 2 av/på, «Gjelder for», enkeltvis, søk, ugyldige verdier,
+ * Kjører et representativt utvalg kall (alle ruter, gamle parametre versjon= og a2= som skal ignoreres, utfasede Altinn 2-roller og
+ * -tjenester fra data/fjernede.json som skal gi 404, «Gjelder for», enkeltvis, søk, ugyldige verdier,
  * feil metode, ukjente ruter, HEAD) og krever samme statuskode og samme JSON (objektnøklenes rekkefølge teller ikke). Unntak:
  * personlige e-postadresser i kontaktpunktene, som testutgaven maskerer (maskerEpost brukes på PHP-svaret).
  * Avslutter med kode 0 når alt er likt. */
@@ -88,8 +89,10 @@ function forskjell(a, b, sti = '') {
   const tjenester = data('tjenester');
   const eiere = data('eiere');
   const tids = Object.keys(tjenester);
-  const a2 = tids.filter((t) => tjenester[t].altinn2);
-  const a3 = tids.filter((t) => !tjenester[t].altinn2);
+  // Utfasede (Altinn 2) id-er som er tatt ut av dataene: begge skal gi 404 for dem.
+  const fjernede = data('fjernede');
+  const a2 = fjernede.tjenester.map(String);
+  const a3 = tids;
   const hvert = (liste, n) => liste.filter((_, i) => i % Math.max(1, Math.floor(liste.length / n)) === 0).slice(0, n);
   const V = ['', 'versjon=begge', 'versjon=2', 'a2=1'];
 
@@ -107,7 +110,8 @@ function forskjell(a, b, sti = '') {
   const medPersonlig = Object.keys(detaljer).filter((t) => (JSON.stringify(detaljer[t].felt || {}).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).some(personligEpost));
   for (const t of medPersonlig.slice(0, 15)) legg('tjeneste/' + encodeURIComponent(t), 'versjon=begge&alle=1');
   legg('tjeneste/' + a3[5].toUpperCase()); legg('tjeneste/' + a2[0], 'versjon=2&alle=ja');
-  for (const r of roller) legg('rolle/' + encodeURIComponent(r.id), r.altinn2 || r.kilde === 'Ukjent' ? (kall.length % 2 ? '' : 'versjon=begge') : (kall.length % 3 ? '' : 'enkeltvis=1'));
+  for (const r of roller) legg('rolle/' + encodeURIComponent(r.id), r.kilde === 'Ukjent' ? (kall.length % 2 ? '' : 'versjon=begge') : (kall.length % 3 ? '' : 'enkeltvis=1'));
+  for (const rid of fjernede.roller) legg('rolle/' + encodeURIComponent(rid), kall.length % 2 ? '' : 'versjon=begge');
   for (const r of hvert(roller, 15)) legg('rolle/' + encodeURIComponent(r.id), 'versjon=2&for=person');
   for (const e of eiere) legg('eier/' + e.id, kall.length % 2 ? '' : 'versjon=begge');
   for (const e of hvert(eiere, 12)) legg('eier/' + e.id, 'versjon=2&enkeltvis=1');

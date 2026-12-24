@@ -92,3 +92,5 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
 .tu-lesevarsel p { margin: 0; overflow-wrap: anywhere; }
 .tu-last-kort h2 { display: flex; align-items: center; gap: 8px; }
 .tu-last-kort { border-style: dashed; }
+/* Endret tekst med flere avsnitt i et element som ikke er et avsnitt: vis skillet som en tom linje. */
+.tu-avsnitt { white-space: pre-line; }

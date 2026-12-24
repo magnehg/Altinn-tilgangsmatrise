@@ -437,18 +437,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .innst-fot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--l2); }
 .innst-fot a { font-weight: 600; }
 
-/* statuschips i filterlinjen */
-.statuschips { display: flex; flex-wrap: wrap; gap: 8px; }
-.statuschips[hidden] { display: none; }
-.statuschip {
-  display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 19px; cursor: pointer;
-  border: 1px solid var(--ab2); background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600;
-}
-.statuschip:hover { box-shadow: inset 0 0 0 1px var(--ab3); }
-.a2-chip { gap: 8px; }
-.a2-chip .chip-x { font-size: 18px; line-height: 1; font-weight: 400; }
-#a2-valg { margin-left: 60px; }
-.om-under { margin: 18px 0 6px; font-size: 16px; font-weight: 700; }
 
 /* ---------- tjenestepanelet ---------- */
 .panel-tittel { hyphens: auto; overflow-wrap: break-word; }
@@ -748,7 +736,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* ---------- forsiden (skissen F01): uten områdeliste og detaljkolonne ---------- */
 /* Bare midtkolonnen, sentrert og høyst 1000 piksler bred. Nøkkeltallene i toppfeltet skjules, for de står i innholdet,
    og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
-.forside-modus .omrader, .forside-modus .hoyre, .forside-modus .topp .nokkeltall { display: none; }
+.forside-modus .omrader, .forside-modus .hoyre { display: none; }
 .forside-modus .midt { flex-basis: 100%; }
 .forside { max-width: 1000px; margin: 0 auto; }
 .forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }

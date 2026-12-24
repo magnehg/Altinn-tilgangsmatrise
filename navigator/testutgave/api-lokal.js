@@ -1,6 +1,6 @@
 /* Navigatøren, testutgaven – lese-API-et uten PHP.
  * En ren JS-port av navigator/api/index.php (alle GET-rutene appen bruker): meta, omrader, pakke/{id}, tjeneste/{id},
- * rolle/{id}, eier/{id}, sok, enkelttilganger og kart, med Altinn 2-regelen, filtrene (versjon, a2, for, enkeltvis)
+ * rolle/{id}, eier/{id}, sok, enkelttilganger og kart, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
  * og de samme feilmeldingene (400/404/405). Svarene skal være lik JSON som PHP-API-et gir; det sjekkes av
  * verktoy/test-testutgave-api.js, som kjører begge side om side.
  *
@@ -9,9 +9,7 @@
  * I nettleseren kobles den inn av testutgave.js (fetch-omkobling for stier som begynner på api/).
  *
  * Forskjeller fra PHP som ikke påvirker svaret: ingen ETag/304 og ingen filcache (HEAD gir tom kropp, som i PHP).
- * Tjenestedetaljene (17 MB i PHP-utgaven) er delt i 64 filer etter FNV-1a-hash av tjeneste-id-en (se detaljdel()).
- * Tallene i meta for standardmodus som krever alle reglene (tjenester uten regler, antall tilganger) er regnet ut
- * på forhånd av bygg-testutgave.py i data/regelsammendrag.json, med samme definisjon som meta_altinn3() i PHP. */
+ * Tjenestedetaljene (17 MB i PHP-utgaven) er delt i 64 filer etter FNV-1a-hash av tjeneste-id-en (se detaljdel()). */
 
 export const DETALJDELER = 64;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/;
@@ -21,10 +19,6 @@ const TEMAER = [
   ['avis', 'Avis'], ['raster', 'Raster'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['bento', 'Bento'], ['kartotek', 'Kartotek'],
 ].map(([id, navn]) => ({ id, navn }));
 const ROLLE_TILGANG_GRENSE = 500;
-const A2_REFERANSEKILDE = 'Altinn2';
-const A2_REFERANSETYPER = ['ServiceCode', 'ServiceEditionCode', 'ServiceEditionVersion'];
-const A2_KILDEETIKETT = 'Altinn 2';
-const A2_TYPEETIKETTER = ['Altinn 2 tjenestekode', 'Altinn 2 utgavekode', 'Altinn 2 utgaveversjon'];
 export const HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 
 export class ApiFeil extends Error {
@@ -145,7 +139,7 @@ export function lagApi({ hent }) {
   const deler = new Map();
 
   async function bygg() {
-    const navn = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'regelsammendrag'];
+    const navn = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'fjernede'];
     const filer = await Promise.all(navn.map((n) => hent(n)));
     const d = Object.fromEntries(navn.map((n, i) => [n, somPhp(filer[i])]));
     const omr = new Map(d.omrader.map((o) => [o.id, o]));
@@ -166,16 +160,10 @@ export function lagApi({ hent }) {
         mal.get(id).set(tid, h);
       }
     }
-    const a2roller = new Set(d.roller.filter((r) => r.altinn2).map((r) => r.id));
-    const a2avledet = new Set();
-    for (const r of d.roller) {
-      const tids = [...(perRolle.get(r.id) || new Map()).keys()];
-      const pakker = r.pakker ?? [];
-      if (!r.altinn2 && r.kilde === 'Ukjent' && (!Array.isArray(pakker) || pakker.length === 0) && tids.length
-        && tids.every((tid) => !!(tjenester.get(tid) || {}).altinn2)) a2avledet.add(r.id);
-    }
-    const D = { meta: d.meta, a2roller, a2avledet, omradeliste: d.omrader, omrader: omr, pakker: pak, roller: rol, tjenester, eiere: eie, tilganger, perPakke, perRolle };
-    D.meta3 = metaAltinn3(D, d.regelsammendrag);
+    // Utfasede roller og tjenester som er tatt ut av dataene; brukes av Egne roller til å fjerne dem stille fra eldre lagrede valg.
+    const fj = d.fjernede && typeof d.fjernede === 'object' && !Array.isArray(d.fjernede) ? d.fjernede : {};
+    const fjernede = { roller: new Set((fj.roller || []).map((x) => mbLower(String(x)))), tjenester: new Set((fj.tjenester || []).map(String)) };
+    const D = { meta: d.meta, fjernede, omradeliste: d.omrader, omrader: omr, pakker: pak, roller: rol, tjenester, eiere: eie, tilganger, perPakke, perRolle };
     return D;
   }
   const data = () => (dataLofte ||= bygg().catch((f) => { dataLofte = null; throw f; }));
@@ -191,53 +179,6 @@ export function lagApi({ hent }) {
     return x && typeof x === 'object' && !Array.isArray(x) ? x : null;
   }
 
-  /* ----- meta for standardmodus ----- */
-  function metaAltinn3(D, sammendrag) {
-    const m = structuredClone(D.meta);
-    let tjenester = 0, utenRegler = 0, utenRegisterpost = 0, bareIPakkeApi = 0, utenEier = 0, par = 0;
-    const brukteHandlinger = new Set();
-    const brukteRoller = new Set();
-    for (const [tid, t] of D.tjenester) {
-      if (t.altinn2) continue;
-      tjenester++;
-      const x = sammendrag[tid] || null;
-      const kilde = x ? x.k : 'ingen';
-      utenRegisterpost += kilde !== 'tjenesteregisteret' ? 1 : 0;
-      bareIPakkeApi += kilde === 'pakke-API' ? 1 : 0;
-      utenEier += sann(t.eier) ? 0 : 1;
-      if (!x || x.h === null) utenRegler++;
-      else par += x.h;
-      for (const [nokkel, akt] of D.tilganger.get(tid) || []) {
-        const i = nokkel.indexOf(':');
-        const typ = nokkel.slice(0, i), id = nokkel.slice(i + 1);
-        if (typ === 'rolle' && D.a2roller.has(id)) continue;
-        if (typ === 'rolle') brukteRoller.add(id);
-        for (const a of akt) brukteHandlinger.add(a);
-      }
-    }
-    let roller = 0;
-    for (const r of D.roller.values()) roller += r.altinn2 || D.a2avledet.has(r.id) ? 0 : 1;
-    let eiere = 0;
-    for (const e of D.eiere.values()) if (e.tjenester.some((tid) => D.tjenester.has(tid) && !D.tjenester.get(tid).altinn2)) eiere++;
-    let enkelt = 0;
-    for (const t of D.tjenester.values()) enkelt += !t.altinn2 && sann(t.enkeltvis) ? 1 : 0;
-    const antall = { ...m.antall };
-    delete antall.altinn2Roller; delete antall.altinn2Tjenester; delete antall.altinn2Enkelttilganger;
-    m.antall = { roller, tilganger: par, tjenester, eiere, enkelttilganger: enkelt };
-    for (const [k, v] of Object.entries(antall)) if (!(k in m.antall)) m.antall[k] = v;
-    const hl = {};
-    for (const [k, v] of Object.entries(m.handlinger || {})) if (brukteHandlinger.has(k)) hl[k] = v;
-    m.handlinger = hl;
-    const km = Array.isArray(m.kjenteMangler) ? {} : { ...(m.kjenteMangler || {}) };
-    km.tjenesterUtenRegler = utenRegler;
-    km.tjenesterUtenRegisterpost = utenRegisterpost;
-    km.tjenesterBareIPakkeApi = bareIPakkeApi;
-    km.tjenesterUtenEier = utenEier;
-    km.rollekoderUtenTreff = (km.rollekoderUtenTreff || []).filter((k) => brukteRoller.has(mbLower(String(k))));
-    m.kjenteMangler = km;
-    return m;
-  }
-
   /* ----- parametre ----- */
   function lagParam(q) {
     const param = (navn, standard = '') => {
@@ -250,14 +191,6 @@ export function lagApi({ hent }) {
       if (['', '0', 'false', 'nei'].includes(v)) return false;
       if (['1', 'true', 'ja'].includes(v)) return true;
       throw new ApiFeil(`Ugyldig verdi for «${navn}». Bruk 1 eller 0.`, 400);
-    };
-    const versjon = () => {
-      const v = param('versjon').toLowerCase();
-      if (v === '') return bryter('a2') ? 'begge' : '3';
-      if (v === '3' || v === 'altinn3') return '3';
-      if (v === '2' || v === 'altinn2') return '2';
-      if (v === 'begge' || v === 'alle') return 'begge';
-      throw new ApiFeil('Ugyldig verdi for «versjon». Bruk 3, 2 eller begge.', 400);
     };
     const gruppefilter = () => {
       const f = param('for').toLowerCase();
@@ -274,12 +207,11 @@ export function lagApi({ hent }) {
       if (['0', 'false', 'nei'].includes(v)) return false;
       throw new ApiFeil('Ugyldig verdi for «enkeltvis». Bruk 1, 0 eller alle.', 400);
     };
-    const filtre = () => ({ versjon: versjon(), gruppe: gruppefilter(), enkeltvis: enkeltvisfilter() });
-    return { param, bryter, versjon, gruppefilter, enkeltvisfilter, filtre };
+    const filtre = () => ({ gruppe: gruppefilter(), enkeltvis: enkeltvisfilter() });
+    return { param, bryter, gruppefilter, enkeltvisfilter, filtre };
   }
 
   /* ----- felles oppslag ----- */
-  const versjonPasser = (a2, versjon) => versjon === 'begge' || (versjon === '2' ? a2 : !a2);
   const enkeltvisPasser = (t, ev) => ev === null || sann(t.enkeltvis) === ev;
   function tjenesteGjelder(t, gruppe) {
     const g = Array.isArray(t.gjelderFor) ? t.gjelderFor : [];
@@ -291,79 +223,28 @@ export function lagApi({ hent }) {
     if (!ID_RE.test(id)) throw new ApiFeil('Ugyldig id.', 400);
     return id;
   }
-  const tjenesteSynlig = (D, tid, versjon) => D.tjenester.has(tid) && versjonPasser(!!D.tjenester.get(tid).altinn2, versjon);
-  function rolleSynlig(D, r, versjon) {
-    if (versjon === '3' && D.a2avledet.has(r.id)) return false;
-    return versjonPasser(!!r.altinn2, versjon);
-  }
-  function pakkeTilganger(D, p, versjon) {
+  function pakkeTilganger(D, p) {
     const ut = new Map();
     const regler = D.perPakke.get(p.id) || new Map();
     for (const tid of p.tjenester) {
-      if (tjenesteSynlig(D, String(tid), versjon)) ut.set(String(tid), regler.get(String(tid)) ?? []);
+      if (D.tjenester.has(String(tid))) ut.set(String(tid), regler.get(String(tid)) ?? []);
     }
     return ut;
   }
   function pakkeSynlig(D, p, f) {
-    if (f.gruppe !== null && ((D.omrader.get(p.omrade) || {}).gruppetype ?? '') !== f.gruppe) return false;
-    return f.versjon !== '2' || pakkeTilganger(D, p, '2').size > 0;
+    return f.gruppe === null || ((D.omrader.get(p.omrade) || {}).gruppetype ?? '') === f.gruppe;
   }
   function tjenesteKort(D, tid) {
     const t = D.tjenester.get(tid);
-    return { id: tid, tittel: t.tittel, eier: t.eier, eierId: t.eierId, altinn2: t.altinn2, enkeltvis: sann(t.enkeltvis) };
+    return { id: tid, tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: sann(t.enkeltvis) };
   }
-  const erA2Rolle = (D, rid) => { const r = D.roller.get(rid); return !!r && !rolleSynlig(D, r, '3'); };
   /** Handlingene tjenesten kan velges med som enkelttilgang (r_enkelt_handlinger i roller.php). */
-  function enkeltHandlinger(D, tid, versjon) {
+  function enkeltHandlinger(D, tid) {
     const h = [];
-    for (const [k, l] of D.tilganger.get(tid) || []) {
-      const i = k.indexOf(':');
-      const typ = i < 0 ? k : k.slice(0, i), id = i < 0 ? '' : k.slice(i + 1);
-      if (typ === 'rolle' && versjon === '3' && erA2Rolle(D, id)) continue;
-      h.push(...l);
-    }
+    for (const [, l] of D.tilganger.get(tid) || []) h.push(...l);
     return handlingssort(h);
   }
-  const eierTjenesterA3 = (D, e) => e.tjenester.filter((tid) => tjenesteSynlig(D, String(tid), '3'));
   const antallPakker = (D, tid) => (D.tilganger.get(tid) || []).filter(([k]) => k.startsWith('pakke:')).length;
-
-  function a3Regler(regler, a2roller) {
-    if (Array.isArray(regler)) return regler; // tom liste: ingen subjekter
-    const ut = {};
-    for (const [subj, akt] of Object.entries(regler)) {
-      if (subj.startsWith('rolecode:') && a2roller.has(mbLower(subj.slice(9)))) continue;
-      ut[subj] = akt;
-    }
-    return ut;
-  }
-  function a3Post(post) {
-    if (post === null || typeof post !== 'object' || Array.isArray(post) || !Array.isArray(post.resourceReferences)) return post;
-    const p = { ...post };
-    p.resourceReferences = p.resourceReferences.filter((r) => r === null || typeof r !== 'object'
-      || ((r.referenceSource ?? '') !== A2_REFERANSEKILDE && !A2_REFERANSETYPER.includes(r.referenceType ?? '')));
-    if (!p.resourceReferences.length) delete p.resourceReferences;
-    return p;
-  }
-  function a3Detaljer(detaljer) {
-    const ut = [];
-    for (const f0 of detaljer) {
-      let f = f0;
-      if ((f.felt ?? '') === 'resourceReferences' && f.verdi && typeof f.verdi === 'object' && !Array.isArray(f.verdi) && f.verdi.rader != null) {
-        const rader = f.verdi.rader.filter((r) => (r[0] ?? '') !== A2_KILDEETIKETT && !A2_TYPEETIKETTER.includes(r[1] ?? ''));
-        if (!rader.length) continue;
-        f = { ...f, verdi: { ...f.verdi, rader } };
-      }
-      ut.push(f);
-    }
-    return ut;
-  }
-  function utenAltinn2Felt(v) {
-    if (Array.isArray(v)) return v.map(utenAltinn2Felt);
-    if (v === null || typeof v !== 'object') return v;
-    const ut = {};
-    for (const [k, x] of Object.entries(v)) if (k !== 'altinn2') ut[k] = utenAltinn2Felt(x);
-    return ut;
-  }
 
   /* ----- rutene ----- */
   function utvalg(D, f) {
@@ -376,24 +257,22 @@ export function lagApi({ hent }) {
         const p = D.pakker.get(pid);
         if (!pakkeSynlig(D, p, f)) continue;
         n++;
-        for (const [tid, h] of pakkeTilganger(D, p, f.versjon)) { iPakker.add(tid); tilganger += h.length; }
+        for (const [tid, h] of pakkeTilganger(D, p)) { iPakker.add(tid); tilganger += h.length; }
       }
       pakker += n;
       omrader += n > 0 ? 1 : 0;
     }
-    let tjenester = 0, roller = 0, enkelt = 0;
-    for (const t of D.tjenester.values()) tjenester += versjonPasser(!!t.altinn2, f.versjon) ? 1 : 0;
-    for (const r of D.roller.values()) roller += rolleSynlig(D, r, f.versjon) ? 1 : 0;
-    for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && versjonPasser(!!t.altinn2, f.versjon) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
+    const tjenester = D.tjenester.size, roller = D.roller.size;
+    let enkelt = 0;
+    for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
     return {
-      versjon: f.versjon, for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
+      for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
       omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt,
     };
   }
   function ruteMeta(D, P) {
     const f = P.filtre();
-    const meta = f.versjon === '3' ? D.meta3 : D.meta;
-    return { ...meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f) };
+    return { ...D.meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f) };
   }
   function ruteOmrader(D, P) {
     const f = P.filtre();
@@ -404,12 +283,11 @@ export function lagApi({ hent }) {
       for (const pid of o.pakker) {
         const p = D.pakker.get(pid);
         if (!pakkeSynlig(D, p, f)) continue;
-        const t = pakkeTilganger(D, p, f.versjon);
+        const t = pakkeTilganger(D, p);
         let n = 0;
         for (const h of t.values()) n += h.length;
         pakker.push({ id: pid, navn: p.navn, antallTjenester: t.size, antallTilganger: n });
       }
-      if (!pakker.length && f.versjon === '2') continue;
       ut.push({ id: o.id, navn: o.navn, gruppe: o.gruppe, gruppetype: o.gruppetype, beskrivelse: o.beskrivelse, ikon: o.ikon, pakker });
     }
     return ut;
@@ -422,20 +300,16 @@ export function lagApi({ hent }) {
     const roller = [];
     for (const rid of p.roller) {
       const r = D.roller.get(rid);
-      if (rolleSynlig(D, r, f.versjon)) roller.push({ id: rid, navn: r.navn, kilde: r.kilde, altinn2: r.altinn2 });
+      roller.push({ id: rid, navn: r.navn, kilde: r.kilde });
     }
     const tilganger = [];
     let antall = 0;
-    for (const [tid, h] of pakkeTilganger(D, p, f.versjon)) {
+    for (const [tid, h] of pakkeTilganger(D, p)) {
       if (!enkeltvisPasser(D.tjenester.get(tid), f.enkeltvis)) continue;
       tilganger.push({ tjeneste: tjenesteKort(D, tid), handlinger: h });
       antall += h.length;
     }
     const o = D.omrader.get(p.omrade);
-    if (f.versjon === '3') {
-      p.tjenester = p.tjenester.filter((tid) => tjenesteSynlig(D, String(tid), '3'));
-      p.roller = p.roller.filter((rid) => rolleSynlig(D, D.roller.get(rid), '3'));
-    }
     return {
       pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller, tilganger,
       antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
@@ -450,9 +324,7 @@ export function lagApi({ hent }) {
     }
     if (t === null) throw new ApiFeil('Fant ikke tjenesten.', 404);
     const f = P.filtre();
-    if (f.versjon === '3' && t.altinn2) throw new ApiFeil('Fant ikke tjenesten.', 404);
     const alle = P.bryter('alle');
-    const fp = { ...f, versjon: 'begge' };
     const pakker = [], roller = [];
     const sett = new Set();
     for (const [nokkel, h] of D.tilganger.get(id) || []) {
@@ -461,33 +333,27 @@ export function lagApi({ hent }) {
       if (typ === 'pakke') {
         const p = D.pakker.get(sid);
         sett.add(sid);
-        if (pakkeSynlig(D, p, fp)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h });
+        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h });
       } else if (typ === 'rolle') {
         const r = D.roller.get(sid);
-        if (rolleSynlig(D, r, f.versjon)) roller.push({ id: sid, navn: r.navn, kilde: r.kilde, altinn2: r.altinn2, handlinger: h });
+        roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h });
       }
     }
     for (const [pid, p] of D.pakker) {
-      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, fp)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [] });
+      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [] });
     }
     pakker.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
     roller.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
     const eier = t.eierId !== null && t.eierId !== undefined ? { id: t.eierId, navn: t.eier } : null;
     const det = await tjenestedetaljer(id);
-    const a3 = f.versjon === '3';
     const ut = {
       tjeneste: { id, ...t }, eier, gisAv: { pakker, roller },
-      enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id, f.versjon) : [],
-      detaljer: a3 ? a3Detaljer((det && det.detaljer) ?? []) : ((det && det.detaljer) ?? []),
+      enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id) : [],
+      detaljer: (det && det.detaljer) ?? [],
       detaljkilde: (det && det.kilde) ?? 'ingen',
     };
     if (alle) {
-      const regler = (det && det.regler) ?? null;
-      ut.raa = {
-        kilde: (det && det.kilde) ?? 'ingen',
-        post: a3 ? a3Post((det && det.raa) ?? null) : ((det && det.raa) ?? null),
-        regler: a3 && regler !== null && typeof regler === 'object' ? a3Regler(regler, D.a2roller) : regler,
-      };
+      ut.raa = { kilde: (det && det.kilde) ?? 'ingen', post: (det && det.raa) ?? null, regler: (det && det.regler) ?? null };
     }
     return ut;
   }
@@ -495,7 +361,6 @@ export function lagApi({ hent }) {
     const r = D.roller.get(sjekkId(id).toLowerCase());
     if (!r) throw new ApiFeil('Fant ikke rollen.', 404);
     const f = P.filtre();
-    if (f.versjon === '3' && !rolleSynlig(D, r, '3')) throw new ApiFeil('Fant ikke rollen.', 404);
     const pakker = [];
     for (const pid of r.pakker) {
       const p = D.pakker.get(pid);
@@ -503,7 +368,7 @@ export function lagApi({ hent }) {
     }
     const direkte = [];
     for (const [tid, h] of D.perRolle.get(r.id) || []) {
-      if (tjenesteSynlig(D, tid, f.versjon) && enkeltvisPasser(D.tjenester.get(tid), f.enkeltvis)) {
+      if (D.tjenester.has(tid) && enkeltvisPasser(D.tjenester.get(tid), f.enkeltvis)) {
         const t = D.tjenester.get(tid);
         direkte.push({ tjeneste: { id: tid, tittel: t.tittel, eier: t.eier, enkeltvis: sann(t.enkeltvis) }, handlinger: h });
       }
@@ -518,28 +383,18 @@ export function lagApi({ hent }) {
     const e = D.eiere.get(sjekkId(id).toLowerCase());
     if (!e) throw new ApiFeil('Fant ikke tjenesteeieren.', 404);
     const f = P.filtre();
-    const a3 = f.versjon === '3';
-    const egne = a3 ? eierTjenesterA3(D, e) : e.tjenester;
-    if (a3 && !egne.length) throw new ApiFeil('Fant ikke tjenesteeieren.', 404);
     const tjenester = [];
-    let skjult = 0, skjultA2 = 0;
     for (const tid of e.tjenester) {
-      if (!tjenesteSynlig(D, tid, f.versjon)) {
-        skjult++;
-        skjultA2 += (D.tjenester.get(tid) || {}).altinn2 ? 1 : 0;
-        continue;
-      }
       const n = antallPakker(D, tid);
       const t = D.tjenester.get(tid);
       if (!enkeltvisPasser(t, f.enkeltvis)) continue;
-      tjenester.push({ id: tid, tittel: t.tittel, altinn2: t.altinn2, enkeltvis: sann(t.enkeltvis), antallPakker: n });
+      tjenester.push({ id: tid, tittel: t.tittel, enkeltvis: sann(t.enkeltvis), antallPakker: n });
     }
     tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
     const eier = { ...e };
     delete eier.tjenester;
-    eier.antallTjenester = egne.length;
-    const antall = a3 ? { tjenester: tjenester.length } : { tjenester: tjenester.length, skjulte: skjult, skjulteAltinn2: skjultA2 };
-    return { eier, tjenester, antall };
+    eier.antallTjenester = e.tjenester.length;
+    return { eier, tjenester, antall: { tjenester: tjenester.length } };
   }
   function ruteSok(D, P) {
     const q = P.param('q');
@@ -577,18 +432,17 @@ export function lagApi({ hent }) {
       }
     }
     if (type === 'alle' || type === 'rolle') {
-      for (const r of D.roller.values()) if (rolleSynlig(D, r, f.versjon)) legg('rolle', r.id, r.navn, sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
+      for (const r of D.roller.values()) legg('rolle', r.id, r.navn, sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
     }
     if (type === 'alle' || type === 'eier') {
       for (const e of D.eiere.values()) {
-        const egne = f.versjon === '3' ? eierTjenesterA3(D, e) : e.tjenester;
-        if (!egne.length) continue;
+        const egne = e.tjenester;
         legg('eier', e.id, e.navn, egne.length + ' tjenester' + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
       }
     }
     if (type === 'alle' || type === 'tjeneste') {
       for (const [tid, t] of D.tjenester) {
-        if (versjonPasser(!!t.altinn2, f.versjon) && enkeltvisPasser(t, f.enkeltvis)) {
+        if (enkeltvisPasser(t, f.enkeltvis)) {
           legg('tjeneste', tid, t.tittel, (sann(t.eier) ? t.eier : 'Ukjent eier') + ' · ' + tid, rang(t.tittel, tid), { enkeltvis: sann(t.enkeltvis) });
         }
       }
@@ -611,7 +465,7 @@ export function lagApi({ hent }) {
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0, ikkeEnkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if (!versjonPasser(!!t.altinn2, f.versjon) || !tjenesteGjelder(t, f.gruppe)) continue;
+      if (!tjenesteGjelder(t, f.gruppe)) continue;
       if (eier !== '' && t.eierId !== eier) continue;
       if (nq !== '' && !norm(t.tittel).includes(nq) && !norm(tid).includes(nq)) continue;
       const e = sann(t.enkeltvis);
@@ -621,7 +475,7 @@ export function lagApi({ hent }) {
       const gid = t.eierId ?? '';
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
-        id: tid, tittel: t.tittel, type: t.type, altinn2: t.altinn2, enkeltvis: e, synlig: t.synlig ?? null,
+        id: tid, tittel: t.tittel, type: t.type, enkeltvis: e, synlig: t.synlig ?? null,
         gjelderFor: t.gjelderFor ?? [], antallPakker: antallPakker(D, tid),
       });
     }
@@ -632,7 +486,7 @@ export function lagApi({ hent }) {
     return {
       filter: {
         enkeltvis: ev === null ? 'alle' : ev ? '1' : '0', q, eier,
-        for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle', versjon: f.versjon,
+        for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
       },
       antall, eiere: liste,
     };
@@ -662,9 +516,9 @@ export function lagApi({ hent }) {
       if (['pakke', 'tjeneste', 'rolle', 'eier'].includes(navn) && (arg === null || arg === '')) throw new ApiFeil('Id mangler.', 400);
       if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
       if (navn === 'kart') {
-        const v = P.filtre().versjon;
-        const tekst = await hent(v === '3' ? 'kart' : 'kart-altinn2', true);
-        if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.py.', 503);
+        P.filtre(); // for= valideres som på de andre rutene
+        const tekst = await hent('kart', true);
+        if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
       }
       const D = await data();
@@ -680,7 +534,6 @@ export function lagApi({ hent }) {
         case 'enkelttilganger': ut = ruteEnkelttilganger(D, P); break;
         default: throw new ApiFeil('Ukjent rute.', 404);
       }
-      if (P.versjon() === '3') ut = utenAltinn2Felt(ut);
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };
     } catch (f) {
       if (f instanceof ApiFeil) return { status: f.status, json: JSON.stringify({ feil: f.message, status: f.status }) };
@@ -692,7 +545,7 @@ export function lagApi({ hent }) {
   return {
     svar, data, tjenestedetaljer,
     // Til Egne roller (roller-lokal.js): samme oppslag som roller.php bruker fra index.php.
-    hjelp: { versjonPasser, tjenesteSynlig, rolleSynlig, pakkeTilganger, pakkeSynlig, erA2Rolle, enkeltHandlinger, sann, ID_RE },
+    hjelp: { pakkeTilganger, pakkeSynlig, enkeltHandlinger, sann, ID_RE },
     lagParam,
   };
 }

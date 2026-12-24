@@ -6,8 +6,6 @@
 .kart-hode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 28px; margin-bottom: 14px; }
 .kart-h1 { flex: none; font-size: 40px; }
 .kart-ingress { flex: 1 1 520px; margin: 0; max-width: 980px; font-size: 16px; color: var(--text2); }
-.kart-merknad { flex: 1 1 100%; margin: 0; max-width: 980px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accentSoft); font-size: 15px; color: var(--ink); }
-.kart-merknad[hidden] { display: none; }
 .kart { position: relative; font-size: 16px; line-height: 1.45; color: var(--ink); }
 .kart .mono { font-family: 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; }
 .kart-fyll { flex: 1 1 20px; }
@@ -134,7 +132,6 @@
 }
 .kart-oy-tip[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .kart-oy { transition: fill .12s ease-out; } }
-.kart-band > span { position: absolute; left: 14px; top: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--okInk); }
 .kart-s:hover { background: color-mix(in srgb, var(--accent) 25%, transparent) !important; }
 .kart-n { color: var(--ink); }
 .kart-n:hover > span { outline: 2px solid var(--ink); outline-offset: 3px; }

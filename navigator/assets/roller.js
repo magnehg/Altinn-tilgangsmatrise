@@ -21,6 +21,7 @@
  * Innloggingen lagres som en nøkkel i localStorage (navigator-roller-nokkel) og sendes i X-Nokkel.
  * Delingslenken står bare i adressen (etter #, sendes aldri til serveren som del av adressen) og sendes i X-Delingslenke. */
 import { T } from './roller-tekster.js';
+import * as R from './rapport.js';
 
 let C = null; // hjelpere fra app.js (h, api, tilstand, meld, kartHref …)
 const LS = { nokkel: 'navigator-roller-nokkel', maskert: 'navigator-roller-maskert', sist: 'navigator-roller-sist' };
@@ -568,7 +569,7 @@ function visOversikt(ws) {
     innhold = h('div', { class: 'r-hovedkolonne' },
       h('div', { class: 'r-tittelrad' }, h('div', {}, h('h1', { class: 'h1', tabindex: '-1' }, T.rollerTittel, h('span', { class: 'r-antall' }, ` (${ws.roller.length})`)),
         avsnitt(T.rollerIngress, 'r-tekst')),
-      lenkeKnapp(T.nyRolle, rlenke(aid, 'rolle', 'ny'), { klasse: 'primar', ikon: 'pluss', id: 'r-ny-rolle' })),
+      h('div', { class: 'r-knapperad r-hoyrestilt' }, rapportKnappR('ws', ws), lenkeKnapp(T.nyRolle, rlenke(aid, 'rolle', 'ny'), { klasse: 'primar', ikon: 'pluss', id: 'r-ny-rolle' }))),
       h('div', { class: 'r-sokrad' }, h('label', { for: 'r-rollesok', class: 'skjult' }, T.sokRoller), sokFelt, h('span', { class: 'r-liten r-dempet' }, T.sortertEtter(dato(sist)))),
       listeEl);
   }
@@ -650,6 +651,7 @@ function visRolle(ws, rid) {
       h('div', { class: 'r-knapperad r-hoyrestilt' },
         lagret ? knapp(T.slettRolle, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-rolle', onclick: slett }) : null,
         lagret ? lenkeKnapp(T.samletTilgang, rlenke(aid, 'rolle', lagret.id, 'samlet'), { ikon: 'liste', onclick: (e) => forlat(e, rlenke(aid, 'rolle', lagret.id, 'samlet')) }) : null,
+        lagret ? rapportKnappR('rolle', ws, { rid: lagret.id }) : null,
         knapp(T.lagre, { klasse: 'primar', ikon: 'hake', id: 'r-lagre-rolle', onclick: lagre }))),
     feil,
     h('div', { class: 'r-feltrad' },
@@ -990,6 +992,7 @@ async function visPakke(ws, pid, rid) {
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, tittel), h('span', { class: 'r-obs' }, T.skreddersyddMerke)),
       h('div', { class: 'r-knapperad r-hoyrestilt' },
         lagret ? knapp(T.slettPakken, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-pakke', onclick: slett }) : null,
+        lagret ? rapportKnappR('pakke', ws, { pid: lagret.id }) : null,
         lenkeKnapp(T.avbryt, tilbake, { id: 'r-avbryt-pakke', onclick: (e) => { if (!u.endret) { S.pakke = null; return; } forlat(e, tilbake); } }),
         knapp(T.lagrePakken, { klasse: 'primar', ikon: 'hake', id: 'r-lagre-pakke', onclick: lagre }))),
     !lagret ? avsnitt(rolle ? T.nyPakkeIngress : T.nyPakkeIngressFelles, 'r-tekst') : null,
@@ -1198,6 +1201,30 @@ async function visPakke(ws, pid, rid) {
   await tegnVelg();
 }
 
+/* ---------- rapporter: én rolle, én skreddersydd pakke eller hele arbeidsområdet (rapport.js) ---------- */
+function rapportX() {
+  const m = C.tilstand.meta;
+  return { hl, a2: C.tilstand.versjon !== '3', omradeNavn: (id) => id || '', hentet: R.hentetTekst(m && m.hentet), utvalg: '', kilder: (m && m.kilder) || [] };
+}
+const hentSamlet = (ws, rid, deling) => rapi('GET', `arbeidsomrade/${ws.arbeidsomrade.id}/roller/${rid}/samlet`, undefined, { deling });
+/** Knappen «Skriv ut og last ned» i Egne roller. hva: 'rolle' (rid), 'pakke' (pid) eller 'ws'. */
+function rapportKnappR(hva, ws, { rid = null, pid = null, deling = null, tekst = null } = {}) {
+  const t = tekst || { rolle: T.rapportRolle, pakke: T.rapportPakke, ws: T.rapportWs }[hva];
+  return R.rapportKnapp(async () => {
+    try {
+      if (hva === 'rolle') R.apneRapport(R.modellEgenRolle(await hentSamlet(ws, rid, deling), ws, rapportX()));
+      else if (hva === 'pakke') {
+        const p = ws.pakker.find((x) => x.id === pid);
+        if (p) R.apneRapport(R.modellSkreddersydd(p, ws, rapportX()));
+      } else {
+        const samlet = {};
+        for (const r of ws.roller) samlet[r.id] = await hentSamlet(ws, r.id, deling);
+        R.apneRapport(R.modellArbeidsomrade(ws, samlet, rapportX()));
+      }
+    } catch (f) { C.meld(`${T.eksportFeil} ${f.message}`); }
+  }, { id: 'r-rapport-' + hva, klasse: 'knapp r-knapp sekundar liten', tekst: t });
+}
+
 /* ---------- RS12 samlet tilgang ---------- */
 function kartForRolle(r, ws) {
   const opp = ws.oppslag;
@@ -1316,7 +1343,7 @@ async function visSamlet(ws, rid, deling) {
   sett(wsLinje(ws, 'roller', !!deling), smuler(sm),
     h('div', { class: 'r-samlet-hode' },
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', tabindex: '-1' }, T.samletTittel(r.navn)), obs()),
-      h('div', { class: 'r-knapperad r-hoyrestilt' }, eksportKnapper(ws, rid, deling),
+      h('div', { class: 'r-knapperad r-hoyrestilt' }, rapportKnappR('rolle', ws, { rid, deling }), eksportKnapper(ws, rid, deling),
         h('a', { class: 'knapp r-knapp primar liten', href: kartForRolle(r, ws), id: 'r-vis-kart', title: T.datakartTittel }, ik('kart'), h('span', {}, T.visIDatakart)))),
     h('p', { class: 'r-mini r-formater' }, ...T.formatForklaring.flatMap(([b, t]) => [h('strong', {}, b), ' ' + t + '  '])),
     avsnitt(T.union(T.unionDeler(typer.pakke, typer.rolle, typer.skreddersydd, typer.enkelttilgang)), 'r-tekst'),
@@ -1366,11 +1393,13 @@ async function visDelt(token, rid, samlet) {
       seksjon(T.seksjonEnkeltLes(r.enkelttilganger.length), r.enkelttilganger.map((e) => { const t = opp.tjenester[e.tjeneste] || { tittel: e.tjeneste }; return h('li', {}, chip('enkelt', t.tittel, t), h('span', { class: 'r-liten' }, e.handlinger.length ? e.handlinger.map(hl).join(' · ') : T.utenHandlinger)); }), T.ingenEnkeltLes),
       h('div', { class: 'r-samletlinje' }, h('strong', {}, T.samletLinje), tallPar(r.antall.tjenester, T.tall.tjenester), tallPar(r.antall.tilganger, T.tall.tilganger), tallPar(r.antall.tjenesteeiere, T.tall.tjenesteeiere), tallPar(r.antall.overlapp, T.tall.overlapp)),
       h('div', { class: 'r-knapperad' }, lenkeKnapp(T.seSamlet, rlenke('delt', token, 'rolle', r.id, 'samlet'), { klasse: 'primar', ikon: 'liste', id: 'r-se-samlet' }),
-        h('a', { class: 'knapp r-knapp sekundar', href: kartForRolle(r, ws), id: 'r-vis-kart', title: T.datakartTittel }, ik('kart'), h('span', {}, T.visIDatakart))),
+        h('a', { class: 'knapp r-knapp sekundar', href: kartForRolle(r, ws), id: 'r-vis-kart', title: T.datakartTittel }, ik('kart'), h('span', {}, T.visIDatakart)),
+        rapportKnappR('rolle', ws, { rid: r.id, deling: token })),
       eksportKnapper(ws, r.id, token));
   }
   sett(wsLinje(ws, 'roller', true),
     h('p', { class: 'r-banner', role: 'note' }, ik('laas'), h('span', {}, T.lesBanner(ws.arbeidsomrade.navn), h('a', { href: rlenke('logg-inn') }, T.lesBannerLenke), T.lesBannerSlutt)),
+    roller.length || ws.pakker.length ? h('div', { class: 'rapport-rad' }, rapportKnappR('ws', ws, { deling: token })) : null,
     roller.length ? h('div', { class: 'r-lesrutenett' }, h('div', {}, h('h2', { class: 'r-h2' }, T.rollerTittel, h('span', { class: 'r-antall' }, ` (${roller.length})`)), liste), detalj)
       : h('div', {}, h('h1', { class: 'h1', tabindex: '-1' }, T.rollerTittel), avsnitt(T.ingenRollerLes, 'r-tekst')),
     tegnforklaring());

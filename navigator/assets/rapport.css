@@ -1,0 +1,75 @@
+/* Navigatøren – utskriftsvisning og knappen «Skriv ut og last ned» (rapport.js).
+ * Rapporten (.rapport-dok) har faste farger, ikke tema, så utskriften blir lik uansett tema. Stilen for selve rapporten
+ * står også i RAPPORT_CSS i rapport.js (den følger med i HTML-filen som lastes ned); hold dem i takt. */
+
+.rapport-knapp { display: inline-flex; align-items: center; gap: 6px; }
+.rapport-knapp svg { flex: none; }
+button.kart-lenke.rapport-knapp { font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+button.kart-lenke.rapport-knapp svg { stroke: currentColor; }
+.rapport-knapp[aria-busy="true"] { cursor: progress; opacity: 0.7; }
+.kart-hode .kart-rapport { margin: 6px 0 0; }
+.rapport-rad { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+
+html.rapport-aapen, html.rapport-aapen body { overflow: hidden; }
+.rapport-visning {
+  position: fixed; inset: 0; z-index: 1000; overflow: auto;
+  background: color-mix(in srgb, var(--bg, #eef3f1) 92%, #000 8%);
+  color: var(--ink, #0d2b27);
+}
+.rapport-verktoy {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--surface, #fff); border-bottom: 1px solid var(--l2, #bfd0cb);
+  padding: 14px clamp(14px, 3vw, 32px) 10px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+}
+.rapport-verktoy-topp { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; }
+.rapport-dialog-tittel { margin: 0 0 2px; font-size: 1.25rem; }
+.rapport-dialog-tittel:focus { outline: none; }
+.rapport-dialog-tittel:focus-visible { outline: 2px solid var(--accent, #1f5f5b); outline-offset: 3px; }
+.rapport-hjelp { margin: 0; max-width: 60em; color: var(--text2, #4a605d); font-size: 0.92rem; }
+.rapport-merknad { margin-top: 6px; }
+.rapport-knapper { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 10px; align-items: center; }
+.rapport-gruppe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rapport-gruppe .knapp { display: inline-flex; align-items: center; gap: 6px; }
+.rapport-etikett { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2, #4a605d); margin-right: 2px; }
+.rapport-status { margin: 8px 0 0; min-height: 1.3em; font-size: 0.9rem; color: var(--text2, #4a605d); }
+.rapport-ark {
+  max-width: 210mm; margin: 24px auto 48px; background: #fff; color: #0d2b27;
+  padding: 18mm 16mm; box-shadow: 0 4px 24px rgb(0 0 0 / 0.18);
+}
+
+/* selve rapporten (samme som RAPPORT_CSS i rapport.js) */
+.rapport-dok { font-family: 'Source Sans 3', Calibri, Arial, sans-serif; color: #0d2b27; background: #fff; font-size: 10.5pt; line-height: 1.4; }
+.rapport-dok .rp-over { font-size: 8.5pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1f5f5b; margin: 0 0 4px; }
+.rapport-dok h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 22pt; line-height: 1.15; margin: 0 0 8px; color: #0d2b27; }
+.rapport-dok h2 { font-size: 13.5pt; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #1f5f5b; color: #0d2b27; break-after: avoid; page-break-after: avoid; }
+.rapport-dok h3 { font-size: 11.5pt; margin: 16px 0 4px; color: #0d2b27; break-after: avoid; page-break-after: avoid; }
+.rapport-dok p { margin: 0 0 8px; }
+.rapport-dok .rp-ingress { font-size: 11.5pt; margin: 0 0 12px; max-width: 52em; }
+.rapport-dok dl.rp-felt { display: grid; grid-template-columns: minmax(9em, auto) 1fr; gap: 3px 14px; margin: 8px 0 6px; padding: 8px 10px; border: 1px solid #bfd0cb; background: #f3f8f6; }
+.rapport-dok dl.rp-felt dt { font-weight: 700; }
+.rapport-dok dl.rp-felt dd { margin: 0; overflow-wrap: break-word; }
+.rapport-dok table { border-collapse: collapse; width: 100%; margin: 6px 0 4px; }
+.rapport-dok thead { display: table-header-group; }
+.rapport-dok tr { break-inside: avoid; page-break-inside: avoid; }
+.rapport-dok th, .rapport-dok td { border: 1px solid #bfd0cb; padding: 3px 6px; text-align: left; vertical-align: top; font-size: 9pt; overflow-wrap: break-word; color: #0d2b27; }
+.rapport-dok th { background: #e2eee8; }
+.rapport-dok .rp-tom, .rapport-dok .rp-merknad { color: #4a605d; font-size: 9.5pt; }
+.rapport-dok footer { margin-top: 24px; padding-top: 6px; border-top: 1px solid #bfd0cb; color: #4a605d; font-size: 8.5pt; }
+.rapport-dok footer p { margin: 2px 0; }
+
+@media (max-width: 640px) {
+  .rapport-ark { padding: 16px 14px; margin: 12px 6px 32px; overflow-x: auto; }
+  .rapport-verktoy { position: static; }
+  .rapport-dok dl.rp-felt { grid-template-columns: 1fr; }
+}
+
+/* Utskrift: bare rapporten, uten meny, toppfelt eller knapper. */
+@media print {
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  html.rapport-aapen, html.rapport-aapen body { overflow: visible !important; background: #fff !important; height: auto !important; }
+  html.rapport-aapen body > :not(.rapport-visning) { display: none !important; }
+  html.rapport-aapen .rapport-visning { position: static; overflow: visible; background: #fff; inset: auto; }
+  html.rapport-aapen .rapport-verktoy { display: none !important; }
+  html.rapport-aapen .rapport-ark { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .rapport-dok { font-size: 10pt; }
+}

@@ -13,7 +13,9 @@
  * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
- * ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
+ * rapporter («Skriv ut og last ned» for tilgangspakke, tjeneste/enkelttilgang, tjenesteeier og Altinn-rolle, og i Datakart med
+ * PNG og SVG av kartet: utskriftsvisning med alle seksjoner, PDF, Word, ODT, HTML, Markdown, CSV og ODS med riktig signatur,
+ * navnet og æøå, gyldig zip, Altinn 2-merking bare når Altinn 2 er på), ingen konsollfeil, og ytelse (første tegning < 500 ms etter at dataene er lastet, interaksjon < 100 ms).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
@@ -993,6 +995,152 @@ const grafen = (side) => side.evaluate(() => {
     && await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth), JSON.stringify({ k: mbest && mbest[0], sel: t.sel, hash: t.hash }));
   await bilde(mob, '25-temaoy-smal');
   await oyM.close();
+
+  // ---------- rapporter: skriv ut og last ned (rapport.js) ----------
+  console.log('Rapporter: utskriftsvisning og nedlasting i alle formater');
+  const RS = require('./rapport-sjekk.js');
+  const rk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  await rk.addInitScript(() => { if (!sessionStorage.getItem('rapport-init')) { localStorage.clear(); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('rapport-init', '1'); } });
+  const rs = await rk.newPage();
+  rs.on('pageerror', (e) => konsoll.push('pageerror (rapport): ' + e.message));
+  rs.on('console', (m) => { if (m.type() === 'error') konsoll.push('rapport: ' + m.text()); });
+  const rKlar = async () => { await rs.waitForTimeout(60); await rs.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold .h1')); await rs.waitForTimeout(60); };
+  /** Et ord med æøå fra dataene i rapporten (ikke fra faste tekster), så æøå i selve dataene sjekkes i alle formatene. */
+  const aeoaOrd = () => rs.evaluate(async () => {
+    const m = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell();
+    for (const s of m.seksjoner) for (const r of s.rader || []) for (const c of r) { const o = String(c).split(/\s+/).find((w) => /[æøåÆØÅ]/.test(w) && w.length > 3); if (o) return o.replace(/[,.;:()«»]/g, ''); }
+    return null;
+  });
+  const OBJEKTER = [
+    ['pakke', 'a-ordning', 'A-ordningen'],
+    ['tjeneste', 'ske-innrapportering-amelding', 'Innrapportering A-melding'], // kan delegeres enkeltvis (enkelttilgang)
+    ['eier', 'skatteetaten', 'Skatteetaten'],
+    ['rolle', 'daglig-leder', 'Daglig leder'],
+  ];
+  await rs.goto(BASIS + '/#/');
+  await rKlar();
+  for (const [type, id, navn] of OBJEKTER) {
+    await rs.evaluate((h) => { location.hash = h; }, `#/${type}/${id}`);
+    await rKlar();
+    sjekk(`rapport ${type}: knappen «Skriv ut og last ned» står på siden`, await rs.isVisible('#rapport-knapp') && /Skriv ut og last ned/.test(await rs.textContent('#rapport-knapp')));
+    await rs.click('#rapport-knapp');
+    await rs.waitForSelector('#rapport-visning');
+    const fokus = await rs.evaluate(() => document.activeElement && document.activeElement.id);
+    const m = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { type: x.type, id: x.id, tittel: x.tittel, seksjoner: x.seksjoner.map((s) => s.tittel), kol: x.seksjoner.map((s) => s.kolonner || []) }; });
+    sjekk(`rapport ${type}: modellen gjelder objektet (${navn}), og fokus står i dialogen`, m.type === type && m.id === id && m.tittel === navn && fokus === 'rapport-dialog-t', JSON.stringify({ m: [m.type, m.id, m.tittel], fokus }));
+    sjekk(`rapport ${type}: seksjonene ${m.seksjoner.join(', ')}`, m.seksjoner.includes('Kilder') && m.seksjoner.length >= 2 && (type !== 'tjeneste' || m.seksjoner.includes('Enkelttilgang')));
+    sjekk(`rapport ${type}: ingen Altinn 2-merking når Altinn 2 er av`, !m.kol.flat().includes('Altinn 2') && !(await rs.textContent('#rapport-dok')).includes('Altinn 2'));
+    const u = await RS.utskrift(rs);
+    sjekk(`rapport ${type}: utskriftsvisningen viser alle seksjonene, bunnteksten og «Data hentet …», og bare rapporten skrives ut`, u.length === 0, u.join('; '));
+    if (type === 'pakke') {
+      await bilde(rs, '30-rapport-pakke-utskriftsvisning');
+      await rs.emulateMedia({ media: 'print' });
+      if (BILDER) await rs.screenshot({ path: path.join(BILDER, '31-rapport-pakke-utskrift.png'), fullPage: true });
+      await rs.emulateMedia({ media: 'screen' });
+    }
+    const aeoa = await aeoaOrd();
+    const filer = await RS.lastNedAlle(rs);
+    for (const f of filer) {
+      const avvik = RS.sjekkFil(f.format, f.buf, { navn, aeoa });
+      sjekk(`rapport ${type} ${f.format.toUpperCase()}: ${f.filnavn} har riktig signatur, navnet og æøå («${aeoa || 'Fullmaktsområde'}»)`, f.filnavn === `navigatoren-${type}-${id}.${f.format}` && avvik.length === 0, avvik.join('; ') || f.filnavn);
+    }
+    sjekk(`rapport ${type}: statuslinjen melder nedlastingen`, /er lastet ned/.test(await rs.textContent('#rapport-status')));
+    await rs.keyboard.press('Escape');
+    await rs.waitForSelector('#rapport-visning', { state: 'detached' });
+    sjekk(`rapport ${type}: Escape lukker visningen og gir fokus tilbake til knappen`, await rs.evaluate(() => document.activeElement && document.activeElement.id === 'rapport-knapp' && !document.documentElement.classList.contains('rapport-aapen')));
+  }
+  // Altinn 2 på: rapportene får kolonnen «Altinn 2» (og rollen feltet «Altinn-versjon»); av igjen: borte.
+  await rs.evaluate(() => { localStorage.setItem('navigator-versjon', 'begge'); location.hash = '#/rolle/daglig-leder'; location.reload(); });
+  await rs.waitForLoadState('load');
+  await rKlar();
+  await rs.click('#rapport-knapp');
+  await rs.waitForSelector('#rapport-visning');
+  const a2 = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { a2: x.a2, felt: x.felt.map((f) => f[0]) }; });
+  sjekk('rapport med Altinn 2 på: feltet «Altinn-versjon» er med', a2.a2 && a2.felt.includes('Altinn-versjon'), JSON.stringify(a2));
+  await rs.keyboard.press('Escape');
+  await rs.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+  await rKlar();
+  await rs.click('#rapport-knapp');
+  await rs.waitForSelector('#rapport-visning');
+  sjekk('rapport med Altinn 2 på: tabellene har kolonnen «Altinn 2»', await rs.evaluate(() => [...document.querySelectorAll('#rapport-dok th')].some((t) => t.textContent === 'Altinn 2')));
+  await rs.keyboard.press('Escape');
+  await rs.evaluate(() => { localStorage.setItem('navigator-versjon', '3'); location.reload(); });
+  await rs.waitForLoadState('load');
+  await rKlar();
+  await rs.click('#rapport-knapp');
+  await rs.waitForSelector('#rapport-visning');
+  sjekk('rapport med Altinn 2 av igjen: ingen kolonne «Altinn 2»', await rs.evaluate(() => ![...document.querySelectorAll('#rapport-dok th')].some((t) => t.textContent === 'Altinn 2') && !document.querySelector('#rapport-dok').textContent.includes('Altinn 2')));
+  await rs.keyboard.press('Escape');
+
+  // Datakart: rapport for det valgte objektet, og kartet som PNG og SVG.
+  await rs.evaluate(() => { location.hash = '#/datakart?valgt=pakke:a-ordning'; });
+  await rs.waitForFunction(() => window.__datakart && document.querySelector('.kart-flate .kart-n'));
+  await rolig(rs);
+  sjekk('rapport i Datakart: knappen står i kartets hode', await rs.isVisible('#kart-rapport'));
+  await rs.click('#kart-rapport');
+  await rs.waitForSelector('#rapport-visning');
+  const km = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return [x.type, x.id]; });
+  sjekk('rapport i Datakart: rapporten gjelder det valgte (tilgangspakken A-ordningen), med knapper for PNG og SVG', km.join(':') === 'pakke:a-ordning' && await rs.isVisible('#rapport-bilde-png') && await rs.isVisible('#rapport-bilde-svg'), km.join(':'));
+  const kb = await RS.lastNedAlle(rs, ['png', 'svg'], 'rapport-bilde-');
+  for (const f of kb) {
+    const avvik = RS.sjekkFil(f.format, f.buf, f.format === 'svg' ? { navn: 'A-ordningen' } : {});
+    sjekk(`rapport i Datakart ${f.format.toUpperCase()}: ${f.filnavn} har riktig signatur${f.format === 'svg' ? ', navnene i kartet som tekst' : ''}`, /^navigatoren-pakke-a-ordning\.(png|svg)$/.test(f.filnavn) && avvik.length === 0, avvik.join('; ') || f.filnavn);
+    if (BILDER) require('fs').writeFileSync(path.join(BILDER, '32-rapport-datakart.' + f.format), f.buf);
+  }
+  const svgTekst = kb[1].buf.toString('utf8');
+  sjekk('rapport i Datakart SVG: lenkene (stier) og nodene er med, uten skript og hendelser', (svgTekst.match(/<path/g) || []).length > 10 && (svgTekst.match(/<rect/g) || []).length > 5 && !/<script|\son[a-z]+=/i.test(svgTekst));
+  const kp = await RS.lastNedAlle(rs, ['pdf']);
+  sjekk('rapport i Datakart PDF: rapporten for den valgte pakken', RS.sjekkFil('pdf', kp[0].buf, { navn: 'A-ordningen' }).length === 0);
+  await rs.keyboard.press('Escape');
+  await rs.evaluate(() => { location.hash = '#/datakart'; });
+  await rs.waitForFunction(() => location.hash === '#/datakart' && window.__datakart && !window.__datakart.valgt());
+  await rolig(rs);
+  await rs.click('#kart-rapport');
+  await rs.waitForSelector('#rapport-visning');
+  const km2 = await rs.evaluate(async () => (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell().type);
+  const kf = await RS.lastNedAlle(rs, ['png'], 'rapport-bilde-');
+  const kh = await RS.lastNedAlle(rs, ['html']);
+  sjekk('rapport i Datakart uten valg: rapport for utsnittet og PNG av hele kartet', km2 === 'datakart' && RS.sjekkFil('png', kf[0].buf).length === 0 && RS.sjekkFil('html', kh[0].buf, { navn: 'Datakart' }).length === 0, km2);
+  await rs.keyboard.press('Escape');
+  // Fullmaktsområde valgt i Datakart og på siden #/omrade/{id}: rapporten har tabellen over pakkene i området.
+  const OMR = 'skatt-avgift-regnskap-og-toll';
+  await rs.evaluate((o) => { location.hash = '#/datakart?valgt=omrade:' + o; }, OMR);
+  await rs.waitForFunction((o) => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === o, OMR);
+  await rolig(rs);
+  await rs.click('#kart-rapport');
+  await rs.waitForSelector('#rapport-visning');
+  const omR = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); const t = x.seksjoner.find((s) => s.tittel === 'Tilgangspakker'); return { type: x.type, id: x.id, rader: t ? t.rader.length : 0 }; });
+  sjekk('rapport i Datakart for et fullmaktsområde: tabellen over tilgangspakkene i området', omR.type === 'omrade' && omR.id === OMR && omR.rader > 0, JSON.stringify(omR));
+  await rs.keyboard.press('Escape');
+  await rs.evaluate((o) => { location.hash = '#/omrade/' + o; }, OMR);
+  await rs.waitForSelector('#rapport-knapp[data-rapport="omrade"]');
+  await rs.click('#rapport-knapp');
+  await rs.waitForSelector('#rapport-visning');
+  const oh = await RS.lastNedAlle(rs, ['html']);
+  sjekk('rapport på siden for fullmaktsområdet: knappen finnes, og HTML-filen har pakkene', oh[0].filnavn === `navigatoren-omrade-${OMR}.html` && /<th scope="col">Tilgangspakke<\/th>/.test(oh[0].buf.toString('utf8')), oh[0].filnavn);
+  await rs.keyboard.press('Escape');
+
+  // Tilbake i nettleseren lukker utskriftsvisningen (den skal ikke bli stående over den forrige siden).
+  await rs.evaluate(() => { location.hash = '#/'; });
+  await rKlar();
+  await rs.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+  await rs.waitForSelector('#rapport-knapp[data-rapport="pakke"]');
+  await rs.click('#rapport-knapp');
+  await rs.waitForSelector('#rapport-visning');
+  await rs.goBack();
+  await rs.waitForSelector('#rapport-visning', { state: 'detached', timeout: 5000 }).catch(() => {});
+  const tb = await rs.evaluate(() => ({ hash: location.hash, apen: !!document.querySelector('#rapport-visning'), laas: document.documentElement.classList.contains('rapport-aapen') }));
+  sjekk('rapport: Tilbake i nettleseren lukker utskriftsvisningen og låser ikke rullingen', (tb.hash === '#/' || tb.hash === '') && !tb.apen && !tb.laas, JSON.stringify(tb));
+
+  // CSV: celler som begynner med =, +, - eller @ får en apostrof foran (formelinjeksjon), tall skrives som før.
+  const csv = await rs.evaluate(async () => {
+    const R = await import(new URL('assets/rapport.js', document.baseURI).href);
+    return R.tilCsv({ typeNavn: 'Egen rolle', tittel: '=HYPERLINK("https://example.invalid";"Klikk")', felt: [['A', '+1+1'], ['B', '@SUM(A1)'], ['C', '-12'], ['D', '+47 22 00 00 00'], ['E', ' =1']], seksjoner: [{ tittel: 'T', kolonner: ['K'], rader: [['-2+3']] }], hentet: 'Data hentet', laget: '2026-01-01T00:00:00Z' });
+  });
+  const csvL = csv.replace(/^\ufeff/, '').split('\r\n');
+  sjekk('rapport CSV: vern mot formelinjeksjon', csvL[0] === `Egen rolle;"'=HYPERLINK(""https://example.invalid"";""Klikk"")"` && csvL[1] === "A;'+1+1" && csvL[2] === "B;'@SUM(A1)" && csvL[3] === 'C;-12' && csvL[4] === 'D;+47 22 00 00 00' && csvL[5] === "E;' =1" && csvL.includes("'-2+3"), csvL.slice(0, 9).join(' | '));
+  await rk.close();
+
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));
 
   await nettleser.close();

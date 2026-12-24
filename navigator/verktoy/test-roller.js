@@ -10,7 +10,8 @@
  * ikke rolle-tilgangene, viser merknaden og kan lagres), enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
- * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, «Vis i datakart»,
+ * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
+ * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (Altinn 2 av og på: lagrede og ulagrede Altinn 2-valg vises ikke i noen form når det er av,
  * og serveren beholder dem; søkene i oversikten, «Legg til eksisterende», Altinn-roller, enkelttilganger og pakkens tjenester treffer
@@ -449,6 +450,45 @@ let server;
   await klar(side);
   sjekk('tilbake til samlet tilgang', /Samlet tilgang/.test(await tekst(side, '#innhold .h1')));
 
+  // ---------- rapporter: én rolle, én skreddersydd pakke og hele arbeidsområdet ----------
+  console.log('Rapporter (skriv ut og last ned)');
+  const RS = require('./rapport-sjekk.js');
+  const rapportModell = () => side.evaluate(async () => { const m = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { type: m.type, id: m.id, tittel: m.tittel, seksjoner: m.seksjoner.map((x) => x.tittel), rader: m.seksjoner.map((x) => (x.rader || []).length) }; });
+  const rapportAlle = async (navn, type, id, aeoa, bildenavn, maa = '') => {
+    await side.waitForSelector('#rapport-visning');
+    const m = await rapportModell();
+    if (maa) sjekk(`rapport ${type}: «${maa}» står i utskriftsvisningen`, (await tekst(side, '#rapport-dok')).includes(maa));
+    sjekk(`rapport ${type}: modellen gjelder «${navn}» (${m.seksjoner.join(', ')})`, m.type === type && m.id === id && m.tittel === navn, JSON.stringify(m));
+    const u = await RS.utskrift(side);
+    sjekk(`rapport ${type}: utskriftsvisningen viser alle seksjonene, bunnteksten og «Data hentet …»`, u.length === 0, u.join('; '));
+    if (bildenavn) await bilde(side, bildenavn, false);
+    for (const f of await RS.lastNedAlle(side)) {
+      const avvik = RS.sjekkFil(f.format, f.buf, { navn, aeoa });
+      sjekk(`rapport ${type} ${f.format.toUpperCase()}: ${f.filnavn} har riktig signatur, navnet og æøå`, f.filnavn === `navigatoren-${type}-${id}.${f.format}` && avvik.length === 0, avvik.join('; ') || f.filnavn);
+    }
+    await side.keyboard.press('Escape');
+    await side.waitForSelector('#rapport-visning', { state: 'detached' });
+    return m;
+  };
+  sjekk('samlet: knappen «Skriv ut og last ned» står ved eksporten, og de gamle eksportknappene er beholdt', await side.isVisible('#r-rapport-rolle') && await side.isVisible('#r-eksport-pdf') && await side.isVisible('#r-eksport-word') && await side.isVisible('#r-eksport-archimate'));
+  await side.click('#r-rapport-rolle');
+  const mr = await rapportAlle('Skoleleder', 'egen-rolle', rid, 'Arbeidsområde', 'RS17-rapport-rolle', 'nav_syfo_dialog');
+  sjekk('rapport egen rolle: kildene og tjenestene er med (også enkelttilgangen)', mr.seksjoner.includes('Kilder til tilgangen') && mr.seksjoner.includes('Tjenester og handlinger') && mr.rader[0] === 3);
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  sjekk('rollesiden: «Skriv ut og last ned» for den lagrede rollen', await side.isVisible('#r-rapport-rolle'));
+  await gaa(side, `#/roller/${aid}`);
+  const skrHref = await side.getAttribute('.r-skrliste a', 'href');
+  const skrPid = skrHref.split('/').pop();
+  await gaa(side, skrHref);
+  await side.click('#r-rapport-pakke');
+  const mp = await rapportAlle('Skoleleder standard', 'skreddersydd', skrPid, 'Arbeidsområde');
+  sjekk('rapport skreddersydd pakke: tilgangene i pakken er med', mp.seksjoner[0] === 'Tilganger i pakken' && mp.rader[0] > 0, JSON.stringify(mp));
+  await gaa(side, `#/roller/${aid}`);
+  await side.click('#r-rapport-ws');
+  const mw = await rapportAlle('Eksempel kommune – oppvekst', 'arbeidsomrade', aid, 'Skreddersydde', 'RS17-rapport-arbeidsomrade');
+  sjekk('rapport hele arbeidsområdet: hver rolle og hver skreddersydde pakke har egen seksjon', mw.seksjoner.includes('Rolle: Skoleleder') && mw.seksjoner.includes('Tjenester og handlinger: Skoleleder')
+    && mw.seksjoner.includes('Skreddersydd pakke: Skoleleder standard') && mw.seksjoner.includes('Roller'), mw.seksjoner.join(' | '));
+
   // ---------- RS13 deling ----------
   console.log('Deling, lesetilgang og redaktør');
   await gaa(side, `#/roller/${aid}`);
@@ -494,6 +534,18 @@ let server;
   sjekk('lesevisning: CSV-eksport virker', csvLes.innhold.includes('nav_syfo_dialog'));
   const archiLes = await lastNed(les, '#r-eksport-archimate');
   sjekk('lesevisning: ArchiMate-eksport virker', /\.xml$/.test(archiLes.navn) && archiLes.innhold.includes('nav_syfo_dialog') && archiLes.innhold.includes('xsi:type="ApplicationService"'));
+  await les.click('#r-rapport-rolle');
+  await les.waitForSelector('#rapport-visning');
+  const lesPdf = (await RS.lastNedAlle(les, ['pdf']))[0];
+  sjekk('lesevisning: rapporten for rollen kan lastes ned som PDF', RS.sjekkFil('pdf', lesPdf.buf, { navn: 'Skoleleder' }).length === 0 && /^navigatoren-egen-rolle-/.test(lesPdf.filnavn), lesPdf.filnavn);
+  await les.keyboard.press('Escape');
+  await les.goBack();
+  await klar(les);
+  await les.click('#r-rapport-ws');
+  await les.waitForSelector('#rapport-visning');
+  const lesOdt = (await RS.lastNedAlle(les, ['odt']))[0];
+  sjekk('lesevisning: rapporten for hele arbeidsområdet kan lastes ned (ODT)', RS.sjekkFil('odt', lesOdt.buf, { navn: 'Skoleleder' }).length === 0, lesOdt.filnavn);
+  await les.keyboard.press('Escape');
 
   // ---------- redaktør via invitasjon ----------
   const k4 = await nyKontekst();

@@ -1,4 +1,4 @@
-"""Testutgavens eksakte tekstbytter i index.html, assets/app.js og assets/roller.js.
+"""Testutgavens eksakte tekstbytter i index.html, assets/app.js, assets/roller.js og assets/rapport.js.
 
 Hvert bytte er (gammel, ny) og må treffe nøyaktig én gang, ellers stopper bygg-testutgave.py. Slik merkes det med en
 gang om repoets filer er endret på en måte testutgaven må følge opp. Repoets filer endres aldri; byttene gjøres i kopien.
@@ -126,3 +126,17 @@ ROLLER = [
     ("T.steg.map(([t, x], i) =>",
      "(kanLagre() === 'nei' ? [TU_STEG1_LES, ...T.steg.slice(1)] : T.steg).map(([t, x], i) =>"),
 ] + [(x, _omdop(x)) for x in _ERSTATTES]
+
+
+# Rapportene (assets/rapport.js) laster ned via tilkobling.js (capability downloads, med Blob som reserve).
+RAPPORT = [
+    ("const TESTUTGAVE_NEDLASTER = null;",
+     "import { lastNedFil as TESTUTGAVE_NEDLASTER } from './tilkobling.js';"),
+    # ODT og ODS står ikke på listen over filendelser claude.ai tar imot; da brukes en nedlastingslenke som kan være blokkert.
+    ("const NEDLASTING_MERKNAD = null;",
+     "const NEDLASTING_MERKNAD = 'I testutgaven kan ODT og ODS ikke lastes ned gjennom claude.ai. Navigatøren prøver da en vanlig nedlastingslenke, som kan være blokkert her. Velg PDF, Word eller CSV hvis ingen fil kommer.';"),
+    ("tittel: 'OpenDocument-tekst (.odt), for LibreOffice og andre' }",
+     "tittel: 'OpenDocument-tekst (.odt), for LibreOffice og andre. I testutgaven kan nedlastingen være blokkert' }"),
+    ("tittel: 'OpenDocument-regneark (.ods), ett ark per tabell' }",
+     "tittel: 'OpenDocument-regneark (.ods), ett ark per tabell. I testutgaven kan nedlastingen være blokkert' }"),
+]

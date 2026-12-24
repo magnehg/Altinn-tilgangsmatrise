@@ -61,30 +61,38 @@ export async function mittNavn() {
   if (!t.id) return null;
   return (await navnFor([t.id]))[t.id];
 }
-/** Laster ned en tekstfil (capability downloads i claude.ai: brukeren bekrefter nedlastingen). Utenfor claude.ai, eller
- *  når kapabiliteten ikke er tilgjengelig, brukes en vanlig nedlastingslenke. Gir 'lagret', 'avslatt', 'opptatt' eller 'feil'. */
+/** Laster ned en fil (capability downloads i claude.ai: brukeren bekrefter nedlastingen). data er tekst, bytes
+ *  (Uint8Array/ArrayBuffer) eller en Blob. Utenfor claude.ai, når kapabiliteten ikke er tilgjengelig, eller når claude.ai
+ *  ikke tar imot filtypen (for eksempel .odt og .ods, som ikke står på listen over tillatte filendelser), brukes en vanlig
+ *  nedlastingslenke (Blob); den kan være blokkert i rammen i claude.ai. Gir 'lagret', 'avslatt', 'opptatt' eller 'feil', og
+ *  'reserve' når nedlastingslenken ble brukt i claude.ai: da vet vi ikke om filen faktisk ble lastet ned, og brukeren skal
+ *  ikke få beskjed om at den ble det. */
 let nedlast = null;
-export async function lastNedTekst(filnavn, tekst) {
+export async function lastNedFil(filnavn, data, mime = 'application/octet-stream') {
   const claude = globalThis.claude && typeof globalThis.claude.use === 'function' ? globalThis.claude : null;
   if (claude) {
     nedlast ||= claude.use('downloads').catch(() => null);
     const d = await nedlast;
     if (d) {
-      try { await d.save({ filename: filnavn, data: tekst }); return 'lagret'; } catch (e) {
+      try { await d.save({ filename: filnavn, data }); return 'lagret'; } catch (e) {
         const k = e && e.code;
         if (k === 'declined') return 'avslatt';
         if (k === 'rate_limited') return 'opptatt';
-        if (k !== 'unavailable' && k !== 'not_granted' && k !== 'capability_disabled' && k !== 'capability_removed' && k !== 'host_unavailable') return 'feil';
+        if (!['unavailable', 'not_granted', 'capability_disabled', 'capability_removed', 'host_unavailable', 'rejected_extension', 'extension_not_enabled'].includes(k)) return 'feil';
       }
     }
   }
   try {
-    const url = URL.createObjectURL(new Blob([tekst], { type: 'text/plain;charset=utf-8' }));
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mime }));
     const a = Object.assign(document.createElement('a'), { href: url, download: filnavn });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    return 'lagret';
+    return claude ? 'reserve' : 'lagret';
   } catch { return 'feil'; }
+}
+/** Laster ned en tekstfil (se lastNedFil). */
+export function lastNedTekst(filnavn, tekst) {
+  return lastNedFil(filnavn, tekst, 'text/plain;charset=utf-8');
 }
 /** Søk etter personer i organisasjonen (capability user, search()), til å velge en redaktør. Gir [{ id, navn }]. */
 export async function sokPersoner(q) {

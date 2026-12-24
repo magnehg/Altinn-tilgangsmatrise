@@ -340,6 +340,9 @@ export const T = {
   /* ---------- RS12 samlet tilgang ---------- */
   samletTittel: (r) => `Samlet tilgang for ${r}`,
   eksporter: 'Eksporter',
+  rapportRolle: 'Skriv ut og last ned',
+  rapportPakke: 'Skriv ut og last ned',
+  rapportWs: 'Rapport for hele arbeidsområdet',
   pdf: 'PDF',
   word: 'Word',
   csv: 'CSV',

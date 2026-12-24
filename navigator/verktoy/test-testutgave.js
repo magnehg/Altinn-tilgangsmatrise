@@ -22,7 +22,8 @@
  * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
  * ikke lagre, Endrede tekster, Tilbakestill), Altinn 2 av/på (også at søk i rolleoversikten, hovedsøket, Altinn-roller, enkelttilganger
  * og pakkens tjenester ikke treffer Altinn 2 når det er av, heller ikke etter at det er slått av i et utkast), fargetema, mobilbredde 390 px, uten lagring, ingen
- * alert/confirm/prompt, ingen nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
+ * alert/confirm/prompt, rapporter (utskriftsvisning; nedlasting via downloads-stubben, .odt/.ods via reserven; Datakart PNG/SVG;
+ * eksempelarbeidsområdet), ingen andre nedlastinger, ingen hemmeligheter i adressen, ingen konsollfeil. */
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -162,7 +163,25 @@ function falskClaude(cfg) {
   const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: kan, can: kan,
     profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => [id, profil(id)])),
     search: async (q) => Object.keys(KATALOG).filter((id) => KATALOG[id].toLowerCase().includes(String(q).toLowerCase())).slice(0, 8).map(profil) };
-  window.claude = { use: async (navn) => (navn === 'db' ? db : navn === 'user' ? user : null) };
+  // Nedlasting (capability downloads) bare når testen ber om det: lagrer filene i window.__tuNedlastinger og avviser filendelser
+  // som claude.ai ikke tar imot (samme liste som i claude.ai, så .odt og .ods går til reserven med en vanlig nedlastingslenke).
+  const TILLATT = 'gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig ics mp3 m4a tif tiff otf woff2 psd ai sketch step stp stl 3mf'.split(' ');
+  const downloads = cfg.nedlasting ? { save: async ({ filename, data }) => {
+    const ext = ((/\.([A-Za-z0-9]+)$/.exec(String(filename)) || [])[1] || '').toLowerCase();
+    if (!TILLATT.includes(ext)) { const e = new Error('Filtypen er ikke tillatt.'); e.code = 'rejected_extension'; throw e; }
+    let b;
+    if (typeof data === 'string') b = new TextEncoder().encode(data);
+    else if (data instanceof Blob) b = new Uint8Array(await data.arrayBuffer());
+    else if (data instanceof ArrayBuffer) b = new Uint8Array(data);
+    else if (ArrayBuffer.isView(data)) b = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    else { const e = new Error('Ugyldige data.'); e.code = 'bad_request'; throw e; }
+    if (!b.length) { const e = new Error('Tom fil.'); e.code = 'bad_request'; throw e; }
+    let bin = '';
+    for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    (window.__tuNedlastinger ||= []).push({ filename, b64: btoa(bin) });
+    return { status: 'saved' };
+  } } : null;
+  window.claude = { use: async (navn) => (navn === 'db' ? db : navn === 'user' ? user : navn === 'downloads' ? downloads : null) };
 }
 
 let server;
@@ -1159,6 +1178,65 @@ let nettleser;
   await bilde(ur, 'T56b-avvist-rolleredigering');
   await kUr.close();
 
+  // ---------- rapporter: nedlasting via tilkobling.js (capability downloads) ----------
+  console.log('Rapporter: nedlasting via downloads i claude.ai');
+  {
+    const RS = require('./rapport-sjekk.js');
+    const kR = await nyKontekst({ id: 'user_tredje_00c3', eier: false, nedlasting: true });
+    const rs = lytt(await kR.newPage(), 'rapport');
+    const lagrede = () => rs.evaluate(() => (window.__tuNedlastinger || []).map((x) => x.filename));
+    const hentLagret = async (sel) => {
+      const n = (await lagrede()).length;
+      await rs.click(sel);
+      await rs.waitForFunction((n) => (window.__tuNedlastinger || []).length > n, n, { timeout: 15000 });
+      const x = await rs.evaluate(() => window.__tuNedlastinger[window.__tuNedlastinger.length - 1]);
+      return { filnavn: x.filename, buf: Buffer.from(x.b64, 'base64') };
+    };
+    await rs.goto(BASIS + '/#/pakke/a-ordning');
+    await klar(rs);
+    await rs.click('#rapport-knapp');
+    await rs.waitForSelector('#rapport-visning');
+    const u = await RS.utskrift(rs);
+    sjekk('rapport: utskriftsvisningen i testutgaven viser alle seksjonene', u.length === 0, u.join('; '));
+    await bilde(rs, '40-rapport-testutgave', false);
+    for (const f of ['pdf', 'docx', 'html', 'md', 'csv']) {
+      const x = await hentLagret('#rapport-fil-' + f);
+      const avvik = RS.sjekkFil(f, x.buf, { navn: 'A-ordningen', aeoa: 'Fullmaktsområde' });
+      sjekk(`rapport ${f.toUpperCase()}: lastes ned via downloads.save (${x.filnavn}) med riktig innhold`, x.filnavn === 'navigatoren-pakke-a-ordning.' + f && avvik.length === 0, avvik.join('; ') || x.filnavn);
+    }
+    sjekk('rapport: statuslinjen melder nedlastingen', /er lastet ned/.test(await tekst(rs, '#rapport-status')));
+    // .odt og .ods tar ikke claude.ai imot: da brukes en vanlig nedlastingslenke (Blob) som reserve.
+    for (const f of ['odt', 'ods']) {
+      const for1 = (await lagrede()).length;
+      const [d] = await Promise.all([rs.waitForEvent('download', { timeout: 10000 }), rs.click('#rapport-fil-' + f)]);
+      const buf = fs.readFileSync(await d.path());
+      const avvik = RS.sjekkFil(f, buf, { navn: 'A-ordningen', aeoa: 'Fullmaktsområde' });
+      sjekk(`rapport ${f.toUpperCase()}: avvist filendelse i downloads gir reserven (Blob) med gyldig fil`, (await lagrede()).length === for1 && d.suggestedFilename() === 'navigatoren-pakke-a-ordning.' + f && avvik.length === 0, avvik.join('; '));
+    }
+    const st = await tekst(rs, '#rapport-status');
+    sjekk('rapport: reserven for .odt/.ods sier ikke at filen er lastet ned, men gir et forbehold', !/er lastet ned/.test(st) && /kan være blokkert/.test(st), st);
+    sjekk('rapport: testutgaven har en merknad om ODT og ODS ved nedlastingsknappene', /ODT og ODS/.test(await tekst(rs, '#rapport-merknad')));
+    await rs.keyboard.press('Escape');
+    await gaa(rs, '#/datakart?valgt=pakke:a-ordning');
+    await rs.waitForSelector('.kart-flate .kart-n', { timeout: 20000 });
+    await rs.waitForTimeout(300);
+    await rs.click('#kart-rapport');
+    await rs.waitForSelector('#rapport-visning');
+    for (const f of ['png', 'svg']) {
+      const x = await hentLagret('#rapport-bilde-' + f);
+      const avvik = RS.sjekkFil(f, x.buf, f === 'svg' ? { navn: 'A-ordningen' } : {});
+      sjekk(`rapport i Datakart ${f.toUpperCase()}: lastes ned via downloads.save`, x.filnavn === 'navigatoren-pakke-a-ordning.' + f && avvik.length === 0, avvik.join('; ') || x.filnavn);
+    }
+    await rs.keyboard.press('Escape');
+    await gaa(rs, '#/roller/eksempel');
+    await rs.click('#r-rapport-ws');
+    await rs.waitForSelector('#rapport-visning');
+    const ws = await hentLagret('#rapport-fil-pdf');
+    sjekk('rapport for eksempelarbeidsområdet: PDF via downloads.save, med rollene', ws.filnavn === 'navigatoren-arbeidsomrade-eksempel.pdf' && RS.sjekkFil('pdf', ws.buf, { navn: 'Rektorer' }).length === 0, ws.filnavn + ' ' + RS.sjekkFil('pdf', ws.buf, { navn: 'Rektorer' }).join('; '));
+    await rs.keyboard.press('Escape');
+    await kR.close();
+  }
+
   // ---------- Om testutgaven: eksemplet og hvem som har opprettet arbeidsområder ----------
   await gaa(side, '#/om');
   await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
@@ -1181,8 +1259,9 @@ let nettleser;
   // ---------- generelt ----------
   sjekk('ingen alert/confirm/prompt eller popup', dialoger.length === 0, dialoger.join(' | '));
   // Den eneste tillatte nedlastingen er nøkkelfilen fra nøkkelskjermen (brukeren ba om den).
-  const andre = nedlastinger.filter((x) => !/^eier: krypteringsnokkel-[a-z0-9-]+\.txt$/.test(x));
-  sjekk('ingen andre nedlastinger enn nøkkelfilen', andre.length === 0, andre.join(' | '));
+  // Rapportene går via downloads.save; bare .odt og .ods (som claude.ai ikke tar imot) bruker reserven med en nedlastingslenke.
+  const andre = nedlastinger.filter((x) => !/^eier: krypteringsnokkel-[a-z0-9-]+\.txt$/.test(x) && !/^rapport: navigatoren-pakke-a-ordning\.(odt|ods)$/.test(x));
+  sjekk('ingen andre nedlastinger enn nøkkelfilen (og reserven for .odt og .ods i rapportene)', andre.length === 0, andre.join(' | '));
   sjekk('ingen delingskode i adressen', !adresser.some((a) => /NAV1-/.test(a)), adresser.filter((a) => /NAV1-/.test(a)).join(' '));
   const filer = fs.readdirSync(path.join(UT, 'assets')).concat(['index.html']).filter((f) => /\.(js|html|css)$/.test(f))
     .filter((f) => /tuTestDb|falskClaude/.test(fs.readFileSync(path.join(UT, f === 'index.html' ? '' : 'assets', f), 'utf8'))).join(', ');

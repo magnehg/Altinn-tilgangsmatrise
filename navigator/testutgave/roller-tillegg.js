@@ -237,7 +237,7 @@ function tuLasFelt() {
 /** Knapper som skriver til lagringen utenfor redigeringssidene (innstillinger, deling, rolle- og pakkesletting). */
 const TU_ENDRINGSKNAPPER = '#r-slett-ws, #r-slett-rolle, #r-slett-pakke, #r-overfor, #r-overfor-ok, #r-forny-lenke, #r-innst-forny, #r-gjenopprett, #r-gjenopprett-ok, #r-lagre-rolle, #r-lagre-pakke';
 /** Knapper som bare viser eller kopierer, og som virker også når feltene er skrivebeskyttet. */
-const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-]';
+const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-], [id^=r-rapport-]';
 
 /** Banneret i lesevisningen. Den som står i redaktørlisten, men ikke kan lagre, får vite at hinderet er tilgangen i claude.ai. */
 function tuLesBanner(ws, aid) {
@@ -431,7 +431,7 @@ function visNokkel(ws) {
     lastNed.disabled = true;
     const r = await tuLastNedTekst(filnavn, filtekst);
     lastNed.disabled = false;
-    if (C) C.meld({ lagret: `Nøkkelen er lastet ned som ${filnavn}.`, avslatt: 'Nedlastingen ble avbrutt.', opptatt: 'Vent litt, og prøv igjen.', feil: 'Kunne ikke laste ned filen. Kopier nøkkelen i stedet.' }[r] || '');
+    if (C) C.meld({ lagret: `Nøkkelen er lastet ned som ${filnavn}.`, reserve: `Prøvde å laste ned nøkkelen som ${filnavn}. Kommer det ingen fil, kopier nøkkelen i stedet.`, avslatt: 'Nedlastingen ble avbrutt.', opptatt: 'Vent litt, og prøv igjen.', feil: 'Kunne ikke laste ned filen. Kopier nøkkelen i stedet.' }[r] || '');
   } });
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt tu-nokkelkort', id: 'r-nokkelside' },
     overlinje(`Arbeidsområdet «${ws.arbeidsomrade.navn}» er opprettet`),

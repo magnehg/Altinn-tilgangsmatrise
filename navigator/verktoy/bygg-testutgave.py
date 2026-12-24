@@ -5,7 +5,7 @@
 
 Lager UTMAPPE med index.html i rota, assets/ (appens filer + testutgavens egne fra navigator/testutgave/) og data/
 (datafilene, med tjenester-detaljer.json delt i 64 filer under data/detaljer/). Kildene i repoet endres ikke:
-testutgavens tilpasninger av app.js, roller.js og index.html er eksakte tekstbytter i navigator/testutgave/patcher.py,
+testutgavens tilpasninger av app.js, roller.js, rapport.js og index.html er eksakte tekstbytter i navigator/testutgave/patcher.py,
 og hvert bytte må treffe nøyaktig én gang (ellers stopper bygget, så endringer i kildene ikke glipper i stillhet).
 
 Bygget er reproduserbart: ingen tidsstempler, faste rekkefølger, samme utdata for samme repo.
@@ -30,8 +30,8 @@ MERKE = '.navigator-testutgave'
 
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
 DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'kart-altinn2']
-# Appens filer som kopieres (app.js, roller.js og index.html får testutgavens bytter).
-APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'favicon.svg']
+# Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
+APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'favicon.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).
 EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tekster-lokal.js', 'tilkobling.js']
 TRIM = ' \t\n\r\0\x0b'  # PHPs trim()
@@ -223,6 +223,8 @@ def bygg(ut: str) -> None:
         tekst = les(NAV, 'assets', f)
         if f == 'app.js':
             tekst = patch(tekst, patcher.APP, f)
+        elif f == 'rapport.js':
+            tekst = patch(tekst, patcher.RAPPORT, f)
         elif f == 'roller.js':
             tekst = patch(tekst, patcher.ROLLER, f) + '\n' + les(KILDE, 'roller-tillegg.js')
         skriv(os.path.join(ut, 'assets', f), tekst)

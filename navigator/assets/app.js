@@ -92,6 +92,7 @@ const ikon = {
   info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5 V13 M12 16.5 V16.6"></path></svg>',
   kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
+  skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
 };
 
 /* ---------- tilstand ---------- */
@@ -748,7 +749,7 @@ async function visPakke(rute, nr) {
 <h1 class="h1" tabindex="-1">${esc(pk.navn)}</h1>
 ${skjult}
 <p class="ingress">${esc(pk.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
-<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}</p>
+<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}${rapportKnapp('pakke', pk.id)}</p>
 ${fakta([[d.antall.tjenester, d.antall.tjenester === 1 ? 'Tjeneste' : 'Tjenester'], [d.antall.tilganger, d.antall.tilganger === 1 ? 'Tilgang' : 'Tilganger'], [d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller']])}
 <div class="blokk"><h2 class="blokk-tittel">Gis av roller <span class="tall">· ${fmt(d.roller.length)}</span></h2>
 ${roller ? `<ul class="brikker">${roller}</ul>` : '<p class="tomt">Ingen roller gir denne pakken automatisk. Den må deles ut av en administrator.</p>'}
@@ -1031,6 +1032,69 @@ function alleDataEl(d) {
     h('div', { class: 'ad-tre' }, tre));
 }
 
+/* ---------- rapporter (rapport.js lastes første gang en rapport åpnes) ---------- */
+/** Knappen «Skriv ut og last ned» på tilgangspakke-, tjeneste-, rolle- og eiersidene (klikket håndteres i initHandlinger). */
+const rapportKnapp = (type, id) => `<button type="button" class="kart-lenke rapport-knapp" id="rapport-knapp" data-rapport="${esc(type)}" data-rapport-id="${esc(id)}" aria-haspopup="dialog">${ikon.skriv}<span>Skriv ut og last ned</span></button>`;
+let rapportMod = null;
+function lastRapport() {
+  if (!rapportMod) { rapportMod = import('./rapport.js'); rapportMod.catch(() => { rapportMod = null; }); }
+  return rapportMod;
+}
+/** Det rapportene trenger fra Navigatøren: handlingsnavn, Altinn 2 på eller av, områdenavn, «Data hentet …» og kildene. */
+function rapportKontekst() {
+  return { hl: hlNavn, a2: visA2(), omradeNavn: (id) => tilstand.omradeNavn[id] || id || '', hentet: hentetTekst(tilstand.meta && tilstand.meta.hentet),
+    utvalg: filterTekst().replace(/^./, (c) => c.toUpperCase()), kilder: (tilstand.meta && tilstand.meta.kilder) || [] };
+}
+/** Bygger rapportmodellen for et objekt i listevisningen (pakke, tjeneste, rolle, eier eller fullmaktsområde), eller null. */
+async function rapportModell(R, type, id) {
+  const x = rapportKontekst();
+  if (type === 'pakke') return R.modellPakke(await api('pakke/' + encodeURIComponent(id)), x);
+  if (type === 'tjeneste') return R.modellTjeneste(await hentTjeneste(id), x);
+  if (type === 'rolle') return R.modellRolle(await api('rolle/' + encodeURIComponent(id)), x);
+  if (type === 'eier') return R.modellEier(await api('eier/' + encodeURIComponent(id)), x);
+  if (type === 'omrade') {
+    const o = (tilstand.omrader || []).find((y) => y.id === id);
+    return o ? R.modellOmrade(o, x) : null;
+  }
+  return null;
+}
+async function apneRapportFor(knapp) {
+  knapp.setAttribute('aria-busy', 'true');
+  try {
+    const R = await lastRapport();
+    const m = await rapportModell(R, knapp.dataset.rapport, knapp.dataset.rapportId);
+    if (m) R.apneRapport(m);
+  } catch (f) {
+    meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
+  } finally { knapp.removeAttribute('aria-busy'); }
+}
+/** Rapport fra Datakart: for det valgte objektet når det er en pakke, tjeneste, rolle, eier eller et fullmaktsområde, ellers for utsnittet;
+ *  i begge tilfeller med PNG og SVG av kartet (eller av grafen i «Velg klynge» når den er åpen). */
+async function apneKartRapport(knapp) {
+  if (!kart.inst) return;
+  knapp.setAttribute('aria-busy', 'true');
+  try {
+    const R = await lastRapport();
+    const v = kart.inst.valgt();
+    const rot = $('#kart-rot');
+    const tekstAv = (sel) => ((rot.querySelector(sel) || {}).textContent || '').trim();
+    let m = v ? await rapportModell(R, v.type, v.id) : null;
+    if (!m) {
+      const vis = [...rot.querySelectorAll('.kart-vis .kart-bryter[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(', ');
+      m = R.modellKart({ id: v ? v.type + '-' + v.id : 'utsnitt', tittel: tekstAv('.kart-sti-valgt') ? 'Datakart: ' + tekstAv('.kart-sti-valgt') : 'Datakart', valgt: tekstAv('.kart-sti-valgt'), status: tekstAv('.kart-status'), vis }, rapportKontekst());
+    }
+    const graf = () => rot.querySelector('.kart-kl .kart-panel-innhold > div');
+    R.apneRapport(m, {
+      bilde: () => graf() || rot.querySelector('.kart-flate'),
+      utelat: '.kart-skuff, .kart-tip, .kart-lp, .kart-oy-tip',
+      bildeNavn: 'Datakart – ' + (tekstAv('.kart-sti-valgt') || 'utsnitt'),
+      bildeEtikett: graf() ? 'Bilde av grafen' : 'Bilde av kartet',
+    });
+  } catch (f) {
+    meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
+  } finally { knapp.removeAttribute('aria-busy'); }
+}
+
 /** #/omrade/{id}: fullmaktsområdet med pakkene (med innstillingene), og lenke til datakartet. */
 async function visOmrade(rute) {
   const o = tilstand.omrader.find((x) => x.id === rute.id);
@@ -1045,7 +1109,7 @@ async function visOmrade(rute) {
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Fullmaktsområde · ${esc(gruppeNavn(o.gruppetype))} · ${esc(o.gruppe)}</span></p>
 <h1 class="h1" tabindex="-1">${esc(o.navn)}</h1>
-<p class="til-kart">${kartLenke('omrade', o.id)}</p>
+<p class="til-kart">${kartLenke('omrade', o.id)}${rapportKnapp('omrade', o.id)}</p>
 ${fakta([[o.pakker.length, o.pakker.length === 1 ? 'Tilgangspakke' : 'Tilgangspakker'], [nTj, 'Tjenester i pakkene (med gjentak)']])}
 <section class="kort" aria-labelledby="op-t"><div class="kort-hode"><h2 id="op-t">Tilgangspakker</h2><span class="sum">${pl(o.pakker.length, 'pakke', 'pakker')}</span></div>
 ${o.pakker.length ? `<ul class="radliste">${o.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen pakker med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
@@ -1063,7 +1127,7 @@ async function visTjeneste(rute, nr) {
 <p class="etikett"><span>Tjeneste${d.eier ? ' · ' + esc(d.eier.navn) : ''}</span></p>
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${a2Merke(t.altinn2)}${enkMerke(t.enkeltvis)}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
-<p class="til-kart">${kartLenke('tjeneste', t.id)}</p>
+<p class="til-kart">${kartLenke('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [d.gisAv.roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger'], [t.enkeltvis ? 'Ja' : 'Nei', 'Kan delegeres enkeltvis', true, t.enkeltvis ? '#/enkelttilganger' : null]])}
 <section class="kort" aria-labelledby="gp-t"><div class="kort-hode"><h2 id="gp-t">Gis av tilgangspakker</h2><span class="sum">${pl(d.gisAv.pakker.length, 'pakke', 'pakker')}</span>${forklaring}</div>
 ${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id, t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span><span class="handlinger">${hlBrikker(p.handlinger)}</span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen tilgangspakker gir denne tjenesten med innstillingene du har valgt.</p>`}
@@ -1084,7 +1148,7 @@ async function visRolle(rute, nr) {
 <p class="etikett"><span>Rolle · ${esc(r.kilde || 'Ukjent kilde')}</span></p>
 <h1 class="h1" tabindex="-1">${esc(r.navn)}${a2Merke(r.altinn2)}</h1>
 <p class="ingress">${esc(r.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
-<p class="til-kart">${kartLenke('rolle', r.id)}</p>
+<p class="til-kart">${kartLenke('rolle', r.id)}${rapportKnapp('rolle', r.id)}</p>
 ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direkte tilganger'], [r.kilde || 'Ukjent', 'Kilde', true]])}
 <section class="kort" aria-labelledby="rp-t"><div class="kort-hode"><h2 id="rp-t">Gir tilgangspakker</h2><span class="sum">${pl(d.pakker.length, 'pakke', 'pakker')}</span></div>
 ${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Rollen gir ingen tilgangspakker med innstillingene du har valgt.</p>`}
@@ -1112,7 +1176,7 @@ async function visEier(rute, nr) {
 <p class="etikett"><span>Tjenesteeier</span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
 ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.orgnr)}</span></p>` : ''}
-<p class="til-kart">${kartLenke('eier', e.id)}</p>
+<p class="til-kart">${kartLenke('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
 ${fakta([...(medSkjulte ? [[d.antall.tjenester, 'Tjenester vist'], [e.antallTjenester, 'Tjenester i alt'], [skjulte, 'Skjult av innstillingene']] : [[d.antall.tjenester, 'Tjenester']]),
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}${skjulte ? ` · ${fmt(skjulte)} skjult` : ''}</span></div>
@@ -1265,7 +1329,9 @@ async function visDatakart(rute, nr) {
         h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
         h('p', { class: 'kart-tidlig', role: 'note' }, h('strong', {}, 'Tidlig versjon.'), ' Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
         h('p', { class: 'kart-ingress' }, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.'),
-        h('p', { class: 'kart-merknad', id: 'kart-merknad' })),
+        h('p', { class: 'kart-merknad', id: 'kart-merknad' }),
+        h('p', { class: 'til-kart kart-rapport' }, h('button', { type: 'button', class: 'kart-lenke rapport-knapp', id: 'kart-rapport', 'aria-haspopup': 'dialog',
+          onclick: (e) => apneKartRapport(e.currentTarget) }, ikonEl('skriv'), h('span', {}, 'Skriv ut og last ned (rapport, PNG, SVG)')))),
       rot);
     midt.replaceChildren(kart.seksjon);
     kart.inst = new mod.Datakart(rot, structuredClone(data), {
@@ -1557,6 +1623,8 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
+    const rk = e.target.closest('button[data-rapport]');
+    if (rk) apneRapportFor(rk);
     const fb = e.target.closest('#figur-bredde [data-bredde]');
     if (fb) velgFigurBredde(fb);
     if (e.target.closest('#forside-sokknapp')) {

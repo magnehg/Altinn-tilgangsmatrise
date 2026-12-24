@@ -539,8 +539,23 @@ function velgFigurBredde(knapp) {
   if (!fig || hel === figurHel()) return;
   lagre(NOKLER.figurBredde, hel ? '1' : '0');
   fig.classList.toggle('hel-bredde', hel);
+  plasserHelFigur();
   fig.querySelectorAll('#figur-bredde [data-bredde]').forEach((b) => b.setAttribute('aria-pressed', String(b === knapp)));
   meld(hel ? 'Figuren bruker hele bredden i vinduet.' : 'Figuren bruker standard bredde.');
+}
+/** Figuren på forsiden med «Hele bredden»: står ikke midt i vinduet når områdelisten vises til venstre, så venstremargen
+ *  og bredden regnes ut fra hvor kortet faktisk står (--fx, --fw), i stedet for å anta at det er sentrert. Figuren dekker
+ *  aldri områdelisten. */
+function plasserHelFigur() {
+  const fig = $('#forside-figur');
+  if (!fig || !fig.parentElement) return;
+  const f = fig.parentElement, st = getComputedStyle(f);
+  const venstre = f.getBoundingClientRect().left + parseFloat(st.paddingLeft || '0') + parseFloat(st.borderLeftWidth || '0');
+  // Figuren går fra midtkolonnens venstre kant (ikke over områdelisten) til 16 px fra høyre kant av vinduet.
+  const midt = fig.closest('.midt'), m = midt ? midt.getBoundingClientRect().left : 16;
+  const fra = Math.max(16, m), vb = document.documentElement.clientWidth;
+  fig.style.setProperty('--fx', (fra - venstre) + 'px');
+  fig.style.setProperty('--fw', (vb - 16 - fra) + 'px');
 }
 /** Vindusbredden uten rullefelt, som CSS-variabelen --vb: grafer med «Hele bredden» bruker den (100vw tar med rullefeltet).
  *  Rullefeltet kan komme og gå uten at vinduet endrer størrelse, så html-elementet følges med ResizeObserver der den finnes. */
@@ -552,6 +567,7 @@ function initVindusbredde() {
     if (b === sist) return;
     sist = b;
     rot.style.setProperty('--vb', b + 'px');
+    plasserHelFigur();
     if (kart.inst && kart.inst.hel && kart.inst.vedResize) kart.inst.vedResize(); // kartet med hele bredden tegnes i den nye bredden
   };
   sett();
@@ -642,8 +658,8 @@ async function visStart() {
   sokTilTopp();
   $('#innhold').innerHTML = `<div class="inn forside">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
-<h1 class="h1" tabindex="-1">Hvem får gjøre hva</h1>
-<p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
+<h1 class="h1" tabindex="-1">Velkommen!</h1>
+<p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
 <p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Søk etter en pakke, tjeneste, rolle eller tjenesteeier, eller utforsk fullmaktsområdene.</p>
 <div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
 <nav class="forside-snarveier" aria-label="Snarveier">
@@ -652,10 +668,10 @@ async function visStart() {
 <a class="knapp sekundar" href="#/enkelttilganger">Enkelttilganger</a>
 </nav>
 <div class="todelt">
-${tilstand.for === 'person' ? '' : boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
+${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik gis tilgang</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
+<div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik fungerer tilgangsstyringen i Altinn</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
 ${tilgangsfigur(u)}</div>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
@@ -669,6 +685,7 @@ ${tilgangsfigur(u)}</div>
 </div>`;
   $('#hoyre').innerHTML = '';
   sokTilForside();
+  plasserHelFigur();
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -1262,7 +1279,8 @@ async function visDatakart(rute, nr) {
     kart.seksjon = h('div', { class: 'inn kart-side' },
       h('div', { class: 'kart-hode' },
         h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
-        h('p', { class: 'kart-tidlig', role: 'note' }, h('strong', {}, 'Tidlig versjon.'), ' Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
+        // Én tekst (ikke delt i fet og vanlig tekst), så hele merknaden kan endres under «Rediger tekster» i testutgaven.
+        h('p', { class: 'kart-tidlig', role: 'note' }, 'Tidlig versjon: Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
         h('p', { class: 'kart-ingress' }, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.'),
         h('p', { class: 'til-kart kart-rapport' }, h('button', { type: 'button', class: 'kart-lenke rapport-knapp', id: 'kart-rapport', 'aria-haspopup': 'dialog',
           onclick: (e) => apneKartRapport(e.currentTarget) }, ikonEl('skriv'), h('span', {}, 'Skriv ut og last ned (rapport, PNG, SVG)')))),
@@ -1361,7 +1379,7 @@ async function visOm(rute) {
     ['navigator-roller-nokkel', 'Egne roller: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Egne roller: din e-postadresse, maskert'], ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],
     [NOKLER.alleData, 'Vis alle data om tjenesten'], [NOKLER.bredde, 'Full sidebredde'],
-    [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1)'], [NOKLER.figurBredde, 'Figuren på forsiden: standard bredde (0) eller hele bredden (1)'],
+    [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'], [NOKLER.figurBredde, 'Figuren på forsiden: standard bredde (0) eller hele bredden (1)'],
   ];
   const ruter = [
     ['/api/meta', 'Når dataene ble hentet, antall, kilder, kjente mangler, temaliste og tall for valgte filtre'],
@@ -1389,7 +1407,7 @@ async function visOm(rute) {
 <article class="om-tekst">
 <p class="etikett"><span>Dokumentasjon</span></p>
 <h1 class="h1" tabindex="-1">Om tjenesten og dataene</h1>
-<p class="slagord">Skaper oversikt over virksomhetens Altinn-tilganger</p>
+<p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
 <p class="ingress">Navigatøren viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p>
 <p class="om-dato">Data hentet ${esc(norskDato(m.hentet))} · generert ${esc(norskDato(m.generert, true))}</p>
 <dl class="om-tall">${tall.map(([v, l]) => `<div><dt>${l}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl>

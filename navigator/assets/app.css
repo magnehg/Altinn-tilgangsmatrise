@@ -124,6 +124,8 @@ svg { flex: none; }
 @media (min-width: 1180px) {
   .omrader { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
   .hoyre { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
+  /* Forsiden med flytskjemaet: områdelisten står i siden og ruller med den, uten egen ramme og rulling. */
+  .forside-modus .omrader { position: static; max-height: none; overflow: visible; }
 }
 .etikett {
   font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px;
@@ -725,18 +727,18 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   width: calc(var(--vb, 100vw) - 2 * var(--kant));
   margin-left: calc(50% - var(--vb, 100vw) / 2 + var(--kant));
 }
+.forside-figur.hel-bredde:not(.kart-maks) { margin-left: var(--fx, calc(50% - var(--vb, 100vw) / 2 + var(--kant))); width: var(--fw, calc(var(--vb, 100vw) - 2 * var(--kant))); }
 .forside-figur.hel-bredde .tilgangsfigur svg { max-width: none; max-height: calc(100vh - 140px); }
 /* smal skjerm: sidens marg er allerede liten, så grafen er full; bryteren trengs ikke */
 @media (max-width: 900px) {
   .bredde-valg { display: none; }
   .hel-bredde:not(.kart-maks) { width: auto; margin-left: 0; }
+  .forside-figur.hel-bredde:not(.kart-maks) { margin-left: 0; width: auto; }
 }
 
-/* ---------- forsiden (skissen F01): uten områdeliste og detaljkolonne ---------- */
-/* Bare midtkolonnen, sentrert og høyst 1000 piksler bred. Nøkkeltallene står bare i toppfeltet (ikke i innholdet),
-   og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
-.forside-modus .omrader, .forside-modus .hoyre { display: none; }
-.forside-modus .midt { flex-basis: 100%; }
+/* ---------- forsiden (skissen F01) ---------- */
+/* Områdelisten til venstre og detaljkolonnen til høyre vises som på de andre sidene. Nøkkeltallene står bare i
+   toppfeltet (ikke i innholdet), og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
 .forside { max-width: 1000px; margin: 0 auto; }
 .forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }
 .forside-sokrad .sok { order: 0; flex: 1 1 0; min-width: 0; max-width: none; }

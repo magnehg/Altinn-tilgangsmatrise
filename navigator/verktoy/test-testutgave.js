@@ -794,7 +794,7 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Utforsk fullmaktsområdene', 'Enkelttilganger', 'Virksomhet', 'Skaper oversikt over virksomhetens Altinn-tilganger'];
+  const oversiktTekster = ['Utforsk fullmaktsområdene', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   await gaa(side, '#/rolle/daglig-leder');
   await side.waitForTimeout(300);
@@ -802,6 +802,18 @@ let nettleser;
   await gaa(side, '#/om');
   await side.waitForTimeout(300);
   sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Datakart», «Personvern»)', await side.evaluate(() => ['Datakart', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
+  // «Datakart er under utvikling» kan redigeres
+  await gaa(side, '#/datakart');
+  await side.waitForSelector('.kart-tidlig', { timeout: 10000 });
+  await side.waitForTimeout(500);
+  const tidlig = await side.evaluate(() => { const p = document.querySelector('.kart-tidlig'); return { p: p.dataset.tuTekst || null, deler: p.childNodes.length }; });
+  sjekk('Rediger tekster: merknaden «Tidlig versjon: Datakart er under utvikling …» er én tekst som kan redigeres', !!tidlig.p && tidlig.deler === 1, JSON.stringify(tidlig));
+  if (tidlig.p) {
+    await side.click('.kart-tidlig', { position: { x: 200, y: 10 } });
+    const dlg = await side.waitForSelector('#tu-tekstfelt', { timeout: 3000 }).catch(() => null);
+    sjekk('Rediger tekster: klikk på merknaden i Datakart åpner redigering av hele teksten', !!dlg && /^Tidlig versjon: Datakart er under utvikling/.test(await side.inputValue('#tu-tekstfelt')));
+    if (dlg) await side.keyboard.press('Escape');
+  }
   // Tekst fra roller-tekster.js
   await gaa(side, `#/roller/${aid}/logg`);
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });

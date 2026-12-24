@@ -144,6 +144,7 @@ let server;
   await klar(side);
   sjekk('forsiden har tittel og «Logg inn med e-post»', /Egne roller/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
+  // Slagordet i Egne roller kommer fra roller-tekster.js (redigeres for seg); forsiden i Utforsk har «Navigatøren skaper …».
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
@@ -934,8 +935,8 @@ let server;
   await side.click('#vb-liste');
   await side.waitForFunction(() => location.hash === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
-  // Forsiden (skissen F01) har søkefeltet i innholdet og ingen områdeliste; områdelisten kommer tilbake på områdesidene.
-  sjekk('Utforsk: forsiden med søkefeltet vises igjen, uten arbeidsområdets konto', await side.isVisible('#innhold .forside-sokrad .sok') && !(await side.isVisible('.omrader')) && !(await side.isVisible('#roller-konto')));
+  // Forsiden (skissen F01) har søkefeltet i innholdet og områdelisten til venstre, som de andre sidene i Utforsk.
+  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('#innhold .forside-sokrad .sok') && (await side.isVisible('.omrader')) && !(await side.isVisible('#roller-konto')));
   await side.click('.forside-snarveier a[href^="#/omrade/"]');
   await side.waitForFunction(() => /^#\/omrade\//.test(location.hash) && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);

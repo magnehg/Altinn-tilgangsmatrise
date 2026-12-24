@@ -1038,7 +1038,8 @@ const IKON = {
 };
 /** Bryteren «Standard bredde | Hele bredden» ved kartet. Valget lagres i nettleseren, uavhengig av «Full sidebredde». */
 const BREDDE_NOKKEL = 'navigator-kart-bredde';
-const lesHelBredde = () => { try { return localStorage.getItem(BREDDE_NOKKEL) === '1'; } catch { return false; } };
+// Datakart åpnes med «Hele bredden» som standard; «Standard bredde» huskes når den er valgt.
+const lesHelBredde = () => { try { return localStorage.getItem(BREDDE_NOKKEL) !== '0'; } catch { return true; } };
 const LISTERUTE = { p: 'pakke', s: 'tjeneste', e: 'eier', r: 'rolle', t: 'omrade' };
 
 /* ---------- fletting av ny HTML inn i eksisterende DOM ---------- */

@@ -380,9 +380,19 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 
 /* ---------- Oversikt (#/datakart): klyngeoversikten og «Hvem eier hva» (Oversikt i kart.js) ----------
    Ingen egen loddrett rulling og ingen fast høyde: panelene er så høye som innholdet, og siden ruller som vanlig. */
-.ov { display: flex; flex-direction: column; gap: 12px; --ov-fl: #d4700a; }
-/* oransje for «via flere pakker» (som i skissen D-3): minst 3:1 mot flaten i de lyse temaene; lysere i de mørke */
+.ov { display: flex; flex-direction: column; gap: 12px; --ov-fl: #d4700a; --ov-kant: var(--i2); --ov-k2: 50%; --ov-k2-tekst: var(--ink);
+  --ov-k3: var(--accent); --ov-k3-tekst: var(--surface); --ov-k4: color-mix(in srgb, var(--accentInk) 60%, var(--ink)); --ov-k4-tekst: var(--surface); }
+/* Fargene i oversikten holder kontrastkravene i alle temaene i temaer.css (test-datakart.js måler dem i hvert tema):
+   oransje for «via flere pakker» (som i skissen D-3) minst 3:1 mot flaten, lysere i de mørke temaene;
+   --ov-kant er kanten rundt boksene i treet og rundt cellene med 1–2 tjenester, minst 3:1 mot flaten (--l5 er for lys i de fleste temaene);
+   --ov-k2 og --ov-k2-tekst er andelen aksentfarge og tallets farge i trinnet 10–29, --ov-k3 og --ov-k4 (med -tekst) fargene i
+   30–69 og 70+. Alle fem trinnene skal skille seg fra nabotrinnet (testen krever minst 1,3:1 mellom dem). */
 [data-tema="kontrollrom"] .ov, [data-tema="terminal"] .ov { --ov-fl: #f0b450; }
+/* Terminal: aksentfargen er lys, så trinnene går fra mørkt til lyst: 45 % med lys tekst (4,7:1), 70 % og lys mint med
+   mørk tekst. Med aksentfargen i 30–69 og aksentblekket i 70+ var de to øverste trinnene nesten like (1,2:1). */
+[data-tema="terminal"] .ov { --ov-k2: 45%; --ov-k3: color-mix(in srgb, var(--accent) 70%, var(--surface)); --ov-k4: color-mix(in srgb, var(--ink) 50%, #ffffff); }
+/* Raster har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
+[data-tema="raster"] .ov { --ov-kant: var(--l5); --ov-k3: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
 .ov-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ov-verktoy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
 .ov-felt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -397,6 +407,20 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-markert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid var(--accent); border-radius: 6px; background: var(--accentSoft); font-size: 14px; color: var(--ink); }
 .ov-markert[hidden] { display: none; }
 .ov-markert-t { font-weight: 700; }
+/* kolon fra stilarket: «Markert» står alene i koden, så tekstkatalogen i testutgaven fanger den (ett ord uten tegn) */
+.ov-markert-t::after { content: ':'; }
+.ov-markert-rolle { font-weight: 700; }
+/* det lenken ba om, men som ikke kan vises i klyngeoversikten (tjeneste uten fullmaktsområde, rolle uten pakker …) */
+.ov-notis { margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid var(--text2); border-radius: 6px; background: var(--l1, var(--surface)); font-size: 14px; color: var(--ink); }
+.ov-notis-navn { font-weight: 700; }
+/* flere pakker markert (en rolle): lenker til de andre fullmaktsområdene pakkene ligger i */
+.ov-ogsa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0 0; padding: 4px 10px 4px 14px; font-size: 14px; color: var(--text2); }
+.ov-ogsa-t { font-weight: 700; }
+.ov-ogsa-liste { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.ov-ogsa-liste a { color: var(--accentInk); text-decoration: underline; text-underline-offset: 2px; }
+.ov-ogsa-liste a:hover { color: var(--ink); }
+.ov-ogsa-liste a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.ov-ogsa-n { color: var(--text2); }
 /* grafen: naturlig, bred tre-form, forminsket med transform så den får plass i bredden (høyden følger forminskningen) */
 .ov-graf { position: relative; margin-top: 12px; overflow-x: clip; overflow-clip-margin: 8px; }   /* margen: fokusrammen rundt boksene i kanten vises */
 .ov-graf.ov-rull { overflow-x: auto; overflow-y: hidden; padding-bottom: 10px; }
@@ -407,6 +431,14 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-graf .kart-g-omrade { color: var(--ink); }
 .ov-graf .kart-g-omrade:hover { border-color: var(--ink); }
 .ov-graf .kart-g-tjeneste { color: var(--ink); }
+/* kantene rundt boksene: minst 3:1 mot flaten (WCAG 1.4.11), også tonet ned (da blekner pilene, teksten og fyllet) */
+.ov-graf .kart-g-tjeneste, .ov-graf .kart-g-y { border-color: var(--ov-kant); }
+.ov-graf .kart-g-boks.dim { border-color: var(--i2); }
+.ov-graf .kart-g-gruppe:hover, .ov-graf .kart-g-tjeneste:hover, .ov-graf .kart-g-boks.on, .ov-graf .kart-g-y[aria-pressed="true"] { border-color: var(--ink); }
+/* markert gruppe (én eller flere pakker): tykkere ramme i tekstfargen, så markeringen skiller seg fra pekeren og fra fargen
+   på gruppen i alle temaene (ikke bare farge, WCAG 1.4.1) */
+.ov-graf .kart-g-gruppe[aria-pressed="true"] { border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+@media (forced-colors: active) { .ov-graf .kart-g-gruppe[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; } }
 
 /* «Hvem eier hva»: rutenett område × eier (skissen D-3). Vannrett rulling bare når rutenettet er bredere enn plassen. */
 .ov-rull { position: relative; margin-top: 12px; overflow-x: auto; }
@@ -437,11 +469,11 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
   font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 /* fargetrinn: mørkere (i mørkt tema lysere) grønn jo flere tjenester; tallet har minst 4,5:1 i kontrast */
-.ov-k0 { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px var(--l5); color: var(--ink); }
+.ov-k0 { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px var(--ov-kant); color: var(--ink); }
 .ov-k1 { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); color: var(--ink); }
-.ov-k2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); color: var(--ink); }
-.ov-k3 { background: var(--accent); color: var(--surface); }
-.ov-k4 { background: color-mix(in srgb, var(--accentInk) 60%, var(--ink)); color: var(--surface); }
+.ov-k2 { background: color-mix(in srgb, var(--accent) var(--ov-k2), var(--surface)); color: var(--ov-k2-tekst); }
+.ov-k3 { background: var(--ov-k3); color: var(--ov-k3-tekst); }
+.ov-k4 { background: var(--ov-k4); color: var(--ov-k4-tekst); }
 /* oransje hjørne: minst halvparten av tjenestene i cellen nås via flere pakker. En kant i flatens farge (::before) skiller
    hjørnet fra cellen, så det synes like godt på de mørkeste trinnene (oransje mot flaten: minst 3:1). */
 .ov-flere::before, .ov-flere::after { content: ''; position: absolute; top: 0; right: 0; border-top-right-radius: 4px; clip-path: polygon(0 0, 100% 0, 100% 100%); }

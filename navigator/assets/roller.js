@@ -1217,6 +1217,10 @@ function rapportKnappR(hva, ws, { rid = null, pid = null, deling = null, tekst =
 }
 
 /* ---------- RS12 samlet tilgang ---------- */
+/** «Vis i datakart» for en egen rolle: alle Altinn-pakkene rollen bygger på (også dem de skreddersydde pakkene henter fra) og
+ *  Altinn-rollene (som står for pakkene de gir) markeres i klyngeoversikten. Den åpner området med flest av pakkene og lenker
+ *  til de andre områdene (fra=rolle). En tilgang i en skreddersydd pakke som er hentet fra en Altinn-rolle (eldre pakker),
+ *  gjelder bare den ene tjenesten, ikke alt rollen gir. Uten pakker og roller: den første tjenesten rollen gir. */
 function kartForRolle(r, ws) {
   const opp = ws.oppslag;
   const ok = (x) => x && !x.finnesIkke;
@@ -1227,15 +1231,13 @@ function kartForRolle(r, ws) {
     const p = ws.pakker.find((x) => x.id === sid);
     for (const t of p ? p.tilganger : []) {
       if (t.kilde.startsWith('pakke:') && ok(opp.pakker[t.kilde.slice(6)])) pakker.add(t.kilde.slice(6));
-      else if (t.kilde.startsWith('rolle:') && ok(opp.roller[t.kilde.slice(6)])) roller.add(t.kilde.slice(6));
-      else if (t.kilde === 'enkelttilgang' && ok(opp.tjenester[t.tjeneste])) tjenester.add(t.tjeneste);
+      else if ((t.kilde === 'enkelttilgang' || t.kilde.startsWith('rolle:')) && ok(opp.tjenester[t.tjeneste])) tjenester.add(t.tjeneste);
     }
   }
-  const valg = [...[...pakker].map((id) => ['pakke', id]), ...[...roller].map((id) => ['rolle', id])];
+  const valg = [...[...pakker].map((id) => 'pakke:' + id), ...[...roller].map((id) => 'rolle:' + id)];
   if (!valg.length && tjenester.size) return C.kartHref('tjeneste', [...tjenester][0]);
   if (!valg.length) return '#/datakart';
-  const x = valg.slice(1, 13).map(([t, id]) => enc(t + ':' + id).replace(/%3A/gi, ':')).join(',');
-  return C.kartHref(valg[0][0], valg[0][1]) + (x ? '&x=' + x : '');
+  return '#/datakart?' + valg.map((v) => 'merk=' + enc(v).replace(/%3A/gi, ':')).join('&') + '&fra=rolle';
 }
 function filnavn(navn) {
   const f = String(navn).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);

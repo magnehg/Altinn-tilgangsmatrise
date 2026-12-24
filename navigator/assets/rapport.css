@@ -52,6 +52,10 @@ html.rapport-aapen, html.rapport-aapen body { overflow: hidden; }
 .rapport-dok thead { display: table-header-group; }
 .rapport-dok tr { break-inside: avoid; page-break-inside: avoid; }
 .rapport-dok th, .rapport-dok td { border: 1px solid #bfd0cb; padding: 3px 6px; text-align: left; vertical-align: top; font-size: 9pt; overflow-wrap: break-word; color: #0d2b27; }
+/* mange kolonner (rutenettet i «Hvem eier hva»): mindre tekst, så tabellen får plass på arket. Overskriftene brytes mellom
+   ordene (og med orddeling der nettleseren kan det), ikke midt i korte navn som «SSB» og «NAV». */
+.rapport-dok table.rp-bred th, .rapport-dok table.rp-bred td { padding: 2px 3px; font-size: 7.5pt; }
+.rapport-dok table.rp-bred th { overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 7 3 3; }
 .rapport-dok th { background: #e2eee8; }
 .rapport-dok .rp-tom, .rapport-dok .rp-merknad { color: #4a605d; font-size: 9.5pt; }
 .rapport-dok footer { margin-top: 24px; padding-top: 6px; border-top: 1px solid #bfd0cb; color: #4a605d; font-size: 8.5pt; }

@@ -11,7 +11,8 @@
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
- * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»,
+ * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»
+ * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Rollen har også pakker i: …»),
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
  * pakker (fjernes stille: vises ikke i noen form, gir ingen feil og er borte etter neste lagring; søkene i oversikten, «Legg til
@@ -410,7 +411,7 @@ let server;
   sjekk('samlet: tall for tjenester og kilder', /^\d+$/.test((await tekst(side, '[data-tall="tjenester"] dd')).replace(/\s/g, '')) && (await tekst(side, '[data-tall="kilder"] dd')).trim() === '3', await tekst(side, '.r-stat'));
   sjekk('samlet: bred tjenestekolonne', await side.evaluate(() => document.querySelector('th.r-kol-tj').getBoundingClientRect().width >= 300));
   const kartHref = await side.getAttribute('#r-vis-kart', 'href');
-  sjekk('«Vis i datakart» velger pakken og tar med resten (x=)', /^#\/datakart\?valgt=pakke:sfo-leder/.test(kartHref) && /x=.*pakke:skoleleder/.test(kartHref), kartHref);
+  sjekk('«Vis i datakart» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);
   await bilde(side, 'RS12-samlet-tilgang');
   const csv = await lastNed(side, '#r-eksport-csv');
   sjekk('CSV: filnavn og kolonner', /\.csv$/.test(csv.navn) && /kan_delegeres_enkeltvis/.test(csv.innhold.split('\n')[0]), csv.navn + ' ' + csv.innhold.split('\n')[0]);
@@ -455,13 +456,48 @@ let server;
   const pdf = await side.evaluate(() => document.querySelector('iframe.r-utskrift').contentDocument.body.innerText);
   sjekk('PDF: utskriftsdokument med rollen og tjenestene', /Samlet tilgang/.test(pdf) && /Skoleleder/.test(pdf) && /nav_syfo_dialog/.test(pdf));
   await side.click('#r-vis-kart');
-  // Datakart viser klyngeoversikten: området til den første pakken i rollen, med pakken markert
-  await side.waitForSelector('#ov-rot .kart-g-gruppe[aria-pressed="true"]', { timeout: 15000 });
+  // Datakart viser klyngeoversikten: området med flest av rollens pakker, med alle pakkene der markert
+  const kartTilstand = () => side.evaluate(() => ({ hash: location.hash, vb: document.querySelector('#vb-kart').getAttribute('aria-current'),
+    trykket: [...document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]')].map((g) => g.getAttribute('aria-label').replace(/^Tilgangspakke: ([^,]+),.*$/, '$1')).sort(),
+    mk: (document.querySelector('.ov-markert:not([hidden])') || {}).textContent || '', ogsa: (document.querySelector('.ov-ogsa .ov-ogsa-t') || {}).textContent || '',
+    lenker: [...document.querySelectorAll('.ov-ogsa a')].map((a) => a.textContent) }));
+  await side.waitForFunction(() => document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 2, null, { timeout: 15000 });
   await side.waitForTimeout(300);
-  sjekk('«Vis i datakart» åpner klyngeoversikten med pakken markert', /^#\/datakart\?omrade=[a-z0-9-]+&merk=pakke:sfo-leder$/.test(await side.evaluate(() => location.hash)) && await side.getAttribute('#vb-kart', 'aria-current') === 'page', await side.evaluate(() => location.hash));
+  let kt = await kartTilstand();
+  sjekk('«Vis i datakart» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
+    && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Rollens tilgangspakker i området \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
+  await bilde(side, 'RS12b-datakart-rollens-pakker');
   await side.goBack();
   await klar(side);
   sjekk('tilbake til samlet tilgang', /Samlet tilgang/.test(await tekst(side, '#innhold .h1')));
+  // Skreddersydd pakke med tilganger fra en pakke i et annet område (A-ordningen, Personale) og fra en Altinn-rolle (eldre pakke):
+  // pakken markeres også, og linjen over treet lenker til Personale. Tilgangen fra Altinn-rollen gjelder bare én tjeneste, så rollen
+  // (og alle pakkene den gir) tas ikke med. Arbeidsområdet settes tilbake etterpå.
+  {
+    const for0 = fs.readFileSync(wsFil, 'utf8');
+    const w = JSON.parse(for0);
+    w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'pakke:a-ordning' }, { tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' });
+    fs.writeFileSync(wsFil, JSON.stringify(w));
+    await gaa(side, `#/roller/${aid}`);   // samlet tilgang står allerede i adressen: en annen rute først, så den hentes på nytt
+    await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
+    const href2 = await side.getAttribute('#r-vis-kart', 'href');
+    sjekk('«Vis i datakart» med skreddersydd pakke fra flere områder: pakken fra det andre området er med, Altinn-rollen i den eldre pakken er ikke', href2 === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&merk=pakke:a-ordning&fra=rolle', href2);
+    await side.click('#r-vis-kart');
+    await side.waitForSelector('.ov-ogsa a', { timeout: 15000 });
+    await side.waitForTimeout(300);
+    kt = await kartTilstand();
+    sjekk('Datakart: området med flest av pakkene, begge markert, og «Rollen har også pakker i: Personale (1)»', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&' + href2.split('?')[1]
+      && kt.trykket.join() === 'SFO-leder,Skoleleder' && /\(2 av 3\): SFO-leder og Skoleleder/.test(kt.mk) && kt.ogsa === 'Rollen har også pakker i:' && kt.lenker.join() === 'Personale (1)', JSON.stringify(kt));
+    await bilde(side, 'RS12c-datakart-rollen-har-ogsa-pakker-i');
+    await side.click('.ov-ogsa a');
+    await side.waitForFunction(() => /^#\/datakart\?omrade=personale&/.test(location.hash) && document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 1);
+    await side.waitForTimeout(200);
+    kt = await kartTilstand();
+    sjekk('Datakart: lenken til Personale viser A-ordningen markert, og lenker tilbake til Oppvekst og utdanning', kt.trykket.join() === 'A-ordningen' && /\(1 av 3\): A-ordningen/.test(kt.mk) && kt.lenker.join() === 'Oppvekst og utdanning (2)', JSON.stringify(kt));
+    fs.writeFileSync(wsFil, for0);
+    await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
+    sjekk('arbeidsområdet er satt tilbake', (await side.getAttribute('#r-vis-kart', 'href')) === kartHref);
+  }
 
   // ---------- rapporter: én rolle, én skreddersydd pakke og hele arbeidsområdet ----------
   console.log('Rapporter (skriv ut og last ned)');
@@ -539,6 +575,7 @@ let server;
   const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
     [aid, delt.split('/delt/')[1]]);
   sjekk('lesevisning: skriving med delingslenken avvises', skriv === 401 || skriv === 403, String(skriv));
+  sjekk('lesevisning: «Vis i datakart» markerer alle rollens pakker', (await les.getAttribute('#r-vis-kart', 'href')) === kartHref, await les.getAttribute('#r-vis-kart', 'href'));
   await les.click('#r-se-samlet');
   await les.waitForFunction(() => location.hash.endsWith('/samlet'));
   await klar(les);

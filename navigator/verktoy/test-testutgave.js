@@ -24,7 +24,8 @@
  * enkelttilganger og pakkens tjenester treffer ikke utfasede roller og tjenester; utfasede valg sendt til API-et eller lagret i en eldre
  * rolle eller pakke fjernes stille, som i roller.php), fargetema, mobilbredde 390 px,
  * mobil og nettbrett med berøring (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema, se mobil.js), uten lagring, ingen
- * alert/confirm/prompt, rapporter (utskriftsvisning; nedlasting via downloads-stubben, .odt/.ods via reserven; Datakart PNG/SVG;
+ * alert/confirm/prompt, rapporter (utskriftsvisning; nedlasting via downloads-stubben, .odt/.ods via reserven; Datakart PNG/SVG,
+ * også fra klyngeoversikten og «Hvem eier hva», med redigerbare tekster;
  * eksempelarbeidsområdet), ingen andre nedlastinger, ingen hemmeligheter i adressen, tilgjengelighet (axe-core når AXE_CORE er satt,
  * og egne sjekker) på hvert skjermbildepunkt, ingen konsollfeil. */
 'use strict';
@@ -825,6 +826,47 @@ let nettleser;
     'Minst halvparten nås via flere pakker', 'Via én pakke', 'Via flere pakker', 'Klikk på en celle for å se tjenestene og pakkene som gir dem. Med tastaturet går du med Tab til rutenettet og med piltastene mellom cellene.',
     'Rutenettet er bredere enn skjermen. Rull sideveis for å se alle kolonnene.']);
   sjekk('Rediger tekster: tekstene i «Hvem eier hva» kan redigeres', ikkeEi.length === 0, ikkeEi.join(', '));
+  // rapporten fra «Hvem eier hva» og klyngeoversikten: knappen og tekstene i rapporten (fra kart.js) kan redigeres.
+  // Knappen klikkes i koden (på selve knappen, ikke teksten), så «Rediger tekster» ikke fanger klikket.
+  const iRapport = (tekster) => side.evaluate((t) => t.filter((x) => ![...document.querySelectorAll('#rapport-visning [data-tu-tekst]')].some((e) => e.textContent.trim() === x)), tekster);
+  const apneOvRapport = async () => { await side.evaluate(() => document.querySelector('#ov-rapport').click()); await side.waitForSelector('#rapport-visning', { timeout: 10000 }); await side.waitForTimeout(400); };
+  const ikkeRk = await kanRedigeres(['Skriv ut og last ned (rapport, PNG, SVG)']);
+  sjekk('Rediger tekster: knappen «Skriv ut og last ned (rapport, PNG, SVG)» i oversikten kan redigeres', ikkeRk.length === 0, ikkeRk.join(', '));
+  await apneOvRapport();
+  const ikkeRe = await iRapport(['Hvem eier hva i tilgangspakkene: hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde, nådd via minst én tilgangspakke. Tabellene har rene tall, så de kan brukes i regneark. Last ned rutenettet som PNG eller SVG for selve bildet.',
+    'Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Andre fullmaktsområder', 'Tjenester via pakker', 'Tjenesteeiere', 'Bilde av rutenettet']);
+  sjekk('Rediger tekster: tekstene i rapporten fra «Hvem eier hva» kan redigeres', ikkeRe.length === 0, ikkeRe.join(', '));
+  await side.keyboard.press('Escape');
+  await gaa(side, '#/datakart?omrade=skatt-avgift-regnskap-og-toll');
+  await side.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 10000 });
+  await apneOvRapport();
+  const ikkeRkl = await iRapport(['Klyngeoversikten i Datakart viser ett fullmaktsområde som et tre: området øverst, gruppene (pakkene, leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. Tabellene har alle tjenestene i området, også dem grafen ikke har plass til. Last ned treet som PNG eller SVG for selve bildet.',
+    'Grupper', 'Tjenester i gruppene', 'Områdegruppe', 'I grafen', 'Bilde av treet', 'Gruppene i treet, de største først. En tjeneste kan høre til flere grupper (for eksempel flere tilgangspakker).']);
+  sjekk('Rediger tekster: tekstene i rapporten fra klyngeoversikten kan redigeres', ikkeRkl.length === 0, ikkeRkl.join(', '));
+  await side.keyboard.press('Escape');
+  // markeringslinjen for en rolles pakker, linjen om pakker i andre områder, notisene og listen under treet kan redigeres.
+  // Oversikten skriver adressen om (omrade= foran merk=), så her ventes det bare på Datakart.
+  const gaaDk = async (hash) => { await side.evaluate((h) => { location.hash = h; }, hash); await side.waitForFunction(() => location.hash.startsWith('#/datakart')); await klar(side); };
+  await gaaDk('#/datakart?merk=rolle:daglig-leder');
+  await side.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 10000 });
+  await side.waitForTimeout(400);
+  const ikkeMk = await kanRedigeres(['Markert', 'Tilgangspakker i området fra rollen', 'Åpne rollen', 'Fjern markeringen', 'Rollen har også pakker i:']);
+  sjekk('Rediger tekster: markeringslinjen for rollens pakker og «Rollen har også pakker i:» kan redigeres', ikkeMk.length === 0, ikkeMk.join(', '));
+  const notisTekst = async (hash) => {
+    await gaaDk(hash);
+    await side.waitForSelector('#ov-rot .ov-notis', { timeout: 10000 });
+    await side.waitForTimeout(300);
+    return side.evaluate(() => { const s = [...document.querySelectorAll('.ov-notis > span:not(.ov-notis-navn)')].pop(); return s ? [s.textContent.trim(), !!s.dataset.tuTekst] : null; });
+  };
+  const nNest = await notisTekst('#/datakart?merk=rolle:nestleder');
+  sjekk('Rediger tekster: notisen for en rolle uten pakker (Nestleder) kan redigeres', !!nNest && /^Rollen gir ingen tilgangspakker/.test(nNest[0]) && nNest[1], JSON.stringify(nNest));
+  const nUkjent = await notisTekst('#/datakart?valgt=pakke:finnesikke');
+  sjekk('Rediger tekster: notisen for en lenke til noe som ikke finnes, kan redigeres', !!nUkjent && /^Finnes ikke i dataene for Datakart/.test(nUkjent[0]) && nUkjent[1], JSON.stringify(nUkjent));
+  await gaaDk('#/datakart?omrade=forhold-ved-virksomheten&liste=uten');
+  await side.waitForSelector('#ov-gliste li', { timeout: 10000 });
+  await side.waitForTimeout(300);
+  const ikkeGl = await kanRedigeres(['Lukk listen']);
+  sjekk('Rediger tekster: listen under treet («+ N flere» i Uten pakke) har redigerbar knapp', ikkeGl.length === 0, ikkeGl.join(', '));
   // Tekst fra roller-tekster.js
   await gaa(side, `#/roller/${aid}/logg`);
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });
@@ -1305,6 +1347,22 @@ let nettleser;
       sjekk(`rapport i Datakart ${f.toUpperCase()}: lastes ned via downloads.save`, x.filnavn === 'navigatoren-pakke-a-ordning.' + f && avvik.length === 0, avvik.join('; ') || x.filnavn);
     }
     await rs.keyboard.press('Escape');
+    // klyngeoversikten og «Hvem eier hva»: tabellene og bildene lastes ned via downloads.save
+    for (const [hash, vent, navn, formater] of [['#/datakart?omrade=forhold-ved-virksomheten', '#ov-rot .ov-graf .kart-g-boks', 'klyngeoversikt-forhold-ved-virksomheten', ['bilde-png', 'bilde-svg', 'fil-csv', 'fil-pdf']],
+      ['#/datakart?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '.ov-tj-liste', 'hvem-eier-hva-forhold-ved-virksomheten-skatteetaten', ['bilde-png', 'bilde-svg', 'fil-csv', 'fil-html']]]) {
+      await gaa(rs, hash);
+      await rs.waitForSelector(vent, { timeout: 20000 });
+      await rs.waitForTimeout(300);
+      await rs.click('#ov-rapport');
+      await rs.waitForSelector('#rapport-visning');
+      for (const f of formater) {
+        const x = await hentLagret('#rapport-' + f), ext = f.split('-')[1];
+        const avvik = RS.sjekkFil(ext, x.buf, ext === 'png' ? {} : { navn: navn.startsWith('klynge') ? 'Forhold ved virksomheten' : 'Hvem eier hva' });
+        const innhold = ext !== 'csv' || (navn.startsWith('klynge') ? /Gruppe;Tjeneste;Tjenesteeier;Pakker/ : /Tjeneste;Tjenesteeier;Gis av;Flere pakker/).test(x.buf.toString('utf8'));
+        sjekk(`rapport i ${navn.startsWith('klynge') ? 'klyngeoversikten' : '«Hvem eier hva»'} ${ext.toUpperCase()}: lastes ned via downloads.save (${x.filnavn})`, x.filnavn === `navigatoren-${navn}.${ext}` && avvik.length === 0 && innhold, avvik.join('; ') || x.filnavn);
+      }
+      await rs.keyboard.press('Escape');
+    }
     await gaa(rs, '#/roller/eksempel');
     await rs.click('#r-rapport-ws');
     await rs.waitForSelector('#rapport-visning');

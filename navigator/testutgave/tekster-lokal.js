@@ -144,7 +144,14 @@ function observer() {
   new MutationObserver((liste) => {
     for (const m of liste) {
       if (m.type === 'characterData') ventende.add(m.target);
-      else m.addedNodes.forEach((n) => ventende.add(n));
+      else if (m.type === 'attributes') {
+        // Datakart tegner på nytt ved å flette inn ny HTML (morfInn i kart.js), som fjerner merkingen fra elementer som
+        // står urørt: merk dem på nytt, så tekstene fortsatt kan redigeres.
+        const e = m.target;
+        if (!S.rediger || e.closest('.tu-ui')) continue;
+        if (m.attributeName === 'data-tu-tekst' && !e.dataset.tuTekst) ventende.add(e);
+        else if (m.attributeName === 'class' && e.dataset.tuTekst && !e.classList.contains('tu-redigerbar')) e.classList.add('tu-redigerbar');
+      } else m.addedNodes.forEach((n) => ventende.add(n));
     }
     if (!planlagt && ventende.size) {
       planlagt = true;
@@ -156,7 +163,7 @@ function observer() {
         omTestutgaven();
       });
     }
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tu-tekst', 'class'] });
 }
 // Alle tekster som har vært vist i stedet for en original, så de kan settes tilbake etter «Tilbakestill».
 const tidligere = new Map();

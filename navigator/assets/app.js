@@ -223,7 +223,8 @@ const iNettverk = (rute = lesRute()) => rute.type === 'datakart' && erNettverk(r
 // Søkefeltet søker i kartets egne data bare når nettverkskartet vises; i oversikten er søket det vanlige.
 const kartAktiv = () => !!kart.inst && iNettverk();
 /** Adressen til Datakart med et valgt objekt (type: pakke, tjeneste, eier, rolle, omrade, sok). Oversikten åpner området
- *  det valgte hører til (pakkens område, tjenestens tema, området der tjenesteeieren har flest tjenester), ellers standardvisningen. */
+ *  det valgte hører til (pakkens område, tjenestens tema, området der tjenesteeieren har flest tjenester, området med flest
+ *  av pakkene rollen gir, med alle rollens pakker markert), ellers standardvisningen. */
 function kartHref(type, id) {
   return '#/datakart?valgt=' + encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
 }
@@ -254,9 +255,9 @@ function oppdaterBryter() {
   } else {
     // I Utforsk fører knappen alltid tilbake til forsiden (fra kartet beholder den det valgte, se over).
     liste.href = '#/';
+    // (søket har ingen egen visning i oversikten: fra søkesiden går knappen dit Datakart sist var)
     const valg = rute.type === 'pakke' ? (rute.tj ? ['tjeneste', rute.tj] : ['pakke', rute.id])
-      : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id]
-        : rute.type === 'sok' && rute.q.trim().length >= 2 ? ['sok', rute.q.trim()] : null;
+      : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id] : null;
     kartV.href = valg ? kartHref(valg[0], valg[1]) : kartAdresse();
   }
   liste.removeAttribute('aria-current');
@@ -745,7 +746,7 @@ ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" hr
     const utenfor = pos >= 0 ? null : (pk.tjenester || []).includes(tjId)
       ? `Tjenesten er med i ${pk.navn}, men er skjult med innstillingene du har valgt.`
       : `Tjenesten er ikke med i tilgangspakken ${pk.navn}.`;
-    $('#hoyre').replaceChildren(tjenestePanel(t, { pakke: pk, handlinger: pos >= 0 ? d.tilganger[pos].handlinger : null, pos, antall: d.tilganger.length, utenfor }));
+    $('#hoyre').replaceChildren(tjenestePanel(t, { pakke: pk, omrade: d.omrade.id, handlinger: pos >= 0 ? d.tilganger[pos].handlinger : null, pos, antall: d.tilganger.length, utenfor }));
   } catch (f) {
     if (nr === tilstand.teller) $('#hoyre').innerHTML = feilBoks(f);
   }
@@ -885,7 +886,10 @@ function tjenestePanel(d, ktx) {
       : h('h2', { class: 'panel-tittel', tabindex: '-1' }, tittel),
     beskr ? h('p', { class: 'panel-beskrivelse tekstverdi' }, beskr) : null,
     enkeltvisEl(t),
-    ktx.utenTittel ? null : h('p', { class: 'til-kart' }, kartLenkeEl('tjeneste', t.id)),
+    // i en pakke: pakkens fullmaktsområde med tjenesten fremhevet (ellers området tjenesten hører til, se kartHref)
+    ktx.utenTittel ? null : h('p', { class: 'til-kart' }, ktx.omrade && !ktx.utenfor
+      ? h('a', { class: 'kart-lenke', href: '#/datakart?omrade=' + encodeURIComponent(ktx.omrade) + '&merk=' + encodeURIComponent('tjeneste:' + t.id).replace(/%3A/gi, ':') }, ikonEl('kart'), h('span', {}, 'Vis i datakart'))
+      : kartLenkeEl('tjeneste', t.id)),
     kilde,
     h('dl', { class: 'egenskaper' }, rader.map(feltRad)),
     ktx.pakke && ktx.utenfor ? h('p', { class: 'varsel' }, ikonEl('info'), h('span', {}, ktx.utenfor)) : null,
@@ -1059,6 +1063,20 @@ async function apneKartRapport(knapp) {
       bildeNavn: 'Datakart – ' + (tekstAv('.kart-sti-valgt') || 'utsnitt'),
       bildeEtikett: graf() ? 'Bilde av grafen' : 'Bilde av kartet',
     });
+  } catch (f) {
+    meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
+  } finally { knapp.removeAttribute('aria-busy'); }
+}
+/** Rapport fra klyngeoversikten eller «Hvem eier hva» (knappen i oversiktens topplinje): tabellene for visningen som vises,
+ *  og PNG og SVG av treet (i full størrelse) eller av rutenettet. Innholdet lages av Oversikt.rapport() i kart.js. */
+async function apneOversiktRapport(knapp) {
+  if (!kart.ov) return;
+  knapp.setAttribute('aria-busy', 'true');
+  try {
+    const R = await lastRapport();
+    const r = kart.ov.rapport();
+    if (!r) { meld('Det er ingenting å lage rapport av med innstillingene dine.'); return; }
+    R.apneRapport(R.modellOversikt(r.info, rapportKontekst()), { bilde: r.bilde, bildeOppsett: r.oppsett, utelat: r.utelat, pseudo: r.pseudo, bildeNavn: r.bildeNavn, bildeEtikett: r.bildeEtikett });
   } catch (f) {
     meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
   } finally { knapp.removeAttribute('aria-busy'); }
@@ -1297,7 +1315,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter });
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport });
     kart.oFiltre = tilstand.for;
     if (navigator.webdriver) window.__oversikt = kart.ov; // bare for testene (verktoy/test-datakart.js, Playwright)
   } else if (!midt.contains(kart.oSeksjon)) {
@@ -1462,8 +1480,8 @@ ${seksjon('behandling', 4, 'Behandling', `<p>Skriptet <code class="mono kodeord"
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
 ${seksjon('datakart', 5, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Roller» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
 <dl class="om-dl">
-<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe; «+ N flere» åpner resten i Utforsk. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
-<div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert.</dd></div>
+<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» åpner pakken eller tjenesteeieren med alle tjenestene; for «Uten pakke» og ressurstypene listes alle tjenestene i gruppen under treet. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
+<div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert. På en rolle (en Altinn-rolle eller en av Egne roller) markeres alle pakkene rollen gir: området med flest av dem åpnes, og en linje over treet lenker til de andre områdene pakkene ligger i.</dd></div>
 <div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
 <div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>
 <div><dt>Tema</dt><dd>Tjenester uten pakke står i klyngeoversikten under «Uten pakke (tema fra tekst)» i området som er temaet deres. Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema».` : ''}</dd></div>

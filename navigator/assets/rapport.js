@@ -1,7 +1,7 @@
 /* Navigatøren – rapporter for utskrift og nedlasting.
  *
  * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, Altinn-rolle, egne
- * roller, skreddersydde pakker, hele arbeidsområdet og Datakart), og skrivere for alle formatene, generert i nettleseren
+ * roller, skreddersydde pakker, hele arbeidsområdet og Datakart: nettverkskartet, klyngeoversikten og «Hvem eier hva»), og skrivere for alle formatene, generert i nettleseren
  * uten server og uten eksterne biblioteker:
  *   PDF (egen liten PDF-skriver, standardfonten Helvetica med WinAnsi så æøå virker), Word (.docx), ODT, ODS (zip uten
  *   komprimering med minimale gyldige XML-dokumenter), HTML, Markdown og CSV (UTF-8 med BOM), og for kart og grafer
@@ -303,6 +303,16 @@ export function modellKart(info, x) {
   });
 }
 
+/** Klyngeoversikten og «Hvem eier hva» i Datakart. info kommer fra Oversikt.rapport() i kart.js (tekstene står der, så de
+ *  kan redigeres i testutgaven): { type, id, typeNavn, tittel, ingress, felt, seksjoner }. Her legges utvalget og kildene til. */
+export function modellOversikt(info, x) {
+  return grunn(info.type, x, {
+    id: info.id, typeNavn: info.typeNavn, tittel: info.tittel, ingress: info.ingress,
+    felt: [...(info.felt || []), ['Utvalg', x.utvalg]].filter(([, v]) => v),
+    seksjoner: [...(info.seksjoner || []), kildeSeksjon('kart', x.kilder, x.hentet)],
+  });
+}
+
 /* ---------- HTML (nedlasting og utskriftsvisning) ---------- */
 export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Arial,sans-serif;color:#0d2b27;background:#fff;font-size:10.5pt;line-height:1.4}
 .rapport-dok .rp-over{font-size:8.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1f5f5b;margin:0 0 4px}
@@ -316,6 +326,7 @@ export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Ari
 .rapport-dok thead{display:table-header-group}.rapport-dok tr{break-inside:avoid;page-break-inside:avoid}
 .rapport-dok th,.rapport-dok td{border:1px solid #bfd0cb;padding:3px 6px;text-align:left;vertical-align:top;font-size:9pt;overflow-wrap:break-word}
 .rapport-dok th{background:#e2eee8}
+.rapport-dok table.rp-bred th,.rapport-dok table.rp-bred td{padding:2px 3px;font-size:7.5pt}.rapport-dok table.rp-bred th{overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:7 3 3}
 .rapport-dok .rp-tom,.rapport-dok .rp-merknad{color:#4a605d;font-size:9.5pt}
 .rapport-dok footer{margin-top:24px;padding-top:6px;border-top:1px solid #bfd0cb;color:#4a605d;font-size:8.5pt}
 .rapport-dok footer p{margin:2px 0}
@@ -333,7 +344,8 @@ export function htmlArtikkel(m) {
     if (s.tekst) d.push(`<p>${escHtml(s.tekst)}</p>`);
     if (s.merknad) d.push(`<p class="rp-merknad">${escHtml(s.merknad)}</p>`);
     if (s.kolonner && s.rader && s.rader.length) {
-      d.push(`<table><thead><tr>${s.kolonner.map((k) => `<th scope="col">${escHtml(k)}</th>`).join('')}</tr></thead><tbody>`
+      // mange kolonner (rutenettet i «Hvem eier hva»): mindre tekst, og ord i overskriftene kan deles, så tabellen får plass på arket
+      d.push(`<table${s.kolonner.length > 8 ? ' class="rp-bred"' : ''}><thead><tr>${s.kolonner.map((k) => `<th scope="col">${escHtml(k)}</th>`).join('')}</tr></thead><tbody>`
         + s.rader.map((r) => `<tr>${r.map((c) => `<td>${escHtml(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>');
     } else if (s.kolonner) d.push(`<p class="rp-tom">${escHtml(s.tom || 'Ingen.')}</p>`);
     d.push('</section>');
@@ -490,11 +502,14 @@ export function kolonnebredder(kolonner, rader, total, str = 8.5, pol = 8) {
   const n = kolonner.length;
   const naturlig = new Array(n).fill(0);
   const minst = new Array(n).fill(0);
+  const minstData = new Array(n).fill(0);   // uten overskriftene (de kan deles midt i et ord)
   const ta = (c, i, fet) => {
     const s = tekst(c);
     naturlig[i] = Math.max(naturlig[i], Math.min(tekstBredde(s, fet, str) + pol, total * 0.55));
     const lengsteOrd = s.split(/\s+/).reduce((m, o) => Math.max(m, tekstBredde(o, fet, str)), 0);
-    minst[i] = Math.max(minst[i], Math.min(lengsteOrd + pol, total * 0.28, 120 * (str / 8.5)));
+    const m = Math.min(lengsteOrd + pol, total * 0.28, 120 * (str / 8.5));
+    minst[i] = Math.max(minst[i], m);
+    if (!fet) minstData[i] = Math.max(minstData[i], m);
   };
   kolonner.forEach((k, i) => ta(k, i, true));
   for (const r of rader.slice(0, 400)) r.forEach((c, i) => { if (i < n) ta(c, i, false); });
@@ -502,7 +517,15 @@ export function kolonnebredder(kolonner, rader, total, str = 8.5, pol = 8) {
   const sumN = naturlig.reduce((a, b) => a + b, 0);
   if (sumN <= total) return naturlig.map((w) => (w * total) / sumN);
   const sumM = minst.reduce((a, b) => a + Math.max(b, 24), 0);
-  if (sumM >= total) return minst.map((w) => (Math.max(w, 24) * total) / sumM);
+  if (sumM >= total) {
+    // mange kolonner (for eksempel rutenettet i «Hvem eier hva»): ord og tall i cellene deles ikke; overskriftene får resten
+    const md = minstData.map((w) => Math.max(w, 24)), sumD = md.reduce((a, b) => a + b, 0);
+    if (sumD < total) {
+      const ekstra = minst.map((w, i) => Math.max(w, 24) - md[i]), sumE = ekstra.reduce((a, b) => a + b, 0) || 1;
+      return md.map((w, i) => w + (ekstra[i] * (total - sumD)) / sumE);
+    }
+    return minst.map((w) => (Math.max(w, 24) * total) / sumM);
+  }
   const ekstra = naturlig.map((w, i) => w - Math.max(minst[i], 24));
   const sumE = ekstra.reduce((a, b) => a + b, 0) || 1;
   return naturlig.map((w, i) => Math.max(minst[i], 24) + (ekstra[i] * (total - sumM)) / sumE);
@@ -814,8 +837,10 @@ export function lagFil(m, format) {
 const STILER_SVG = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'paint-order'];
 const synligFarge = (c) => c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c);
 /** Et SVG-bilde av det som vises i elementet: SVG-lagene kopieres med stilene lagt inn (CSS-variabler løst opp), og
- *  HTML-elementene (noder, merkelapper, temanavn) tegnes som rektangler og tekst på samme plass. */
-export function svgFraElement(rot, { utelat = '', tittel = '' } = {}) {
+ *  HTML-elementene (noder, merkelapper, temanavn) tegnes som rektangler og tekst på samme plass. Stiplede kanter blir
+ *  stiplede, loddrett tekst (writing-mode) blir rotert tekst, og for elementene som passer med pseudo, tegnes også
+ *  ::before og ::after (fylte rektangler, eller trekanter o.l. med clip-path: polygon(…)). */
+export function svgFraElement(rot, { utelat = '', tittel = '', pseudo = '' } = {}) {
   const r0 = rot.getBoundingClientRect();
   const W = Math.max(1, Math.round(r0.width));
   const H = Math.max(1, Math.round(r0.height));
@@ -844,6 +869,17 @@ export function svgFraElement(rot, { utelat = '', tittel = '' } = {}) {
   const tekstNode = (node, cs) => {
     const s = node.textContent.replace(/\s+/g, ' ');
     if (!s.trim()) return;
+    if (/^vertical/.test(cs.writingMode)) {
+      // loddrett tekst: én rotert tekst midt i boksen, nedenfra og opp når den også er snudd (rotate(180deg)), ellers ovenfra
+      const rng = document.createRange();
+      rng.selectNodeContents(node);
+      const r = rel(rng.getBoundingClientRect());
+      if (!r.w || !r.h) return;
+      const fs = parseFloat(cs.fontSize) || 12, snudd = /^matrix\(-1/.test(cs.transform);
+      const x = r.x + r.w / 2 + (snudd ? fs * 0.35 : -fs * 0.35), y = snudd ? r.y + r.h : r.y;
+      ut.push(`<text x="${tall(x)}" y="${tall(y)}" textLength="${tall(r.h)}" lengthAdjust="spacingAndGlyphs" transform="rotate(${snudd ? -90 : 90} ${tall(x)} ${tall(y)})" font-family="${escXml(cs.fontFamily)}" font-size="${tall(fs)}" font-weight="${cs.fontWeight}" font-style="${cs.fontStyle}" fill="${cs.color}">${escXml(s.trim())}</text>`);
+      return;
+    }
     const ord = [];
     const re = /\S+/g;
     let m;
@@ -861,7 +897,11 @@ export function svgFraElement(rot, { utelat = '', tittel = '' } = {}) {
     const fs = parseFloat(cs.fontSize) || 12;
     for (const l of linjer) {
       const tx = l.ord.map((o) => o.t).join(' ');
-      ut.push(`<text x="${tall(l.ord[0].r.x)}" y="${tall(l.y + l.h / 2 + fs * 0.35)}" font-family="${escXml(cs.fontFamily)}" font-size="${tall(fs)}" font-weight="${cs.fontWeight}" font-style="${cs.fontStyle}" fill="${cs.color}"${cs.opacity !== '1' ? ` opacity="${cs.opacity}"` : ''}>${escXml(tx)}</text>`);
+      // textLength: linjen blir like bred som i siden, også når bildet tegnes med en annen skrift (sidens nettskrift er ikke
+      // med i bildet), så teksten ikke flyter inn i naboene
+      const sist = l.ord[l.ord.length - 1].r, bredde = sist.x + sist.w - l.ord[0].r.x;
+      const lengde = bredde > 0 ? ` textLength="${tall(bredde)}" lengthAdjust="spacingAndGlyphs"` : '';
+      ut.push(`<text x="${tall(l.ord[0].r.x)}" y="${tall(l.y + l.h / 2 + fs * 0.35)}"${lengde} font-family="${escXml(cs.fontFamily)}" font-size="${tall(fs)}" font-weight="${cs.fontWeight}" font-style="${cs.fontStyle}" fill="${cs.color}"${cs.opacity !== '1' ? ` opacity="${cs.opacity}"` : ''}>${escXml(tx)}</text>`);
     }
   };
   const gaa = (el) => {
@@ -872,17 +912,56 @@ export function svgFraElement(rot, { utelat = '', tittel = '' } = {}) {
     const r = rel(el.getBoundingClientRect());
     if (r.w > 0 && r.h > 0 && el !== rot) {
       const fyll = synligFarge(cs.backgroundColor) ? cs.backgroundColor : null;
-      const kb = parseFloat(cs.borderTopWidth) || 0;
-      const kant = kb > 0 && cs.borderTopStyle !== 'none' && synligFarge(cs.borderTopColor) ? cs.borderTopColor : null;
+      const side = (s) => { const b = parseFloat(cs[`border${s}Width`]) || 0, st = cs[`border${s}Style`], f = cs[`border${s}Color`]; return b > 0 && st !== 'none' && st !== 'hidden' && synligFarge(f) ? b + ' ' + st + ' ' + f : ''; };
+      const sider = ['Top', 'Right', 'Bottom', 'Left'].map(side), lik = sider.every((x) => x === sider[0]);
+      let kb = parseFloat(cs.borderTopWidth) || 0;
+      let kant = lik && sider[0] ? cs.borderTopColor : null;
+      // kant som innvendig skygge (box-shadow: inset 0 0 0 1px …) uten egen kant: tegnes som kant
+      const skygge = !kant && !sider.some(Boolean) ? /^(rgba?\([^)]*\)|#\w+)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(cs.boxShadow || '') : null;
+      if (skygge && synligFarge(skygge[1])) { kant = skygge[1]; kb = parseFloat(skygge[2]); }
       if (fyll || kant) {
         const rx = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.w / 2, r.h / 2);
-        ut.push(`<rect x="${tall(r.x + kb / 2)}" y="${tall(r.y + kb / 2)}" width="${tall(Math.max(0, r.w - kb))}" height="${tall(Math.max(0, r.h - kb))}" rx="${tall(rx)}" fill="${fyll || 'none'}"${kant ? ` stroke="${kant}" stroke-width="${tall(kb)}"` : ''}${cs.opacity !== '1' ? ` opacity="${cs.opacity}"` : ''}/>`);
+        const strek = kant && cs.borderTopStyle === 'dashed' ? ` stroke-dasharray="${tall(kb * 3)} ${tall(kb * 2)}"` : kant && cs.borderTopStyle === 'dotted' ? ` stroke-dasharray="${tall(kb)} ${tall(kb)}"` : '';
+        ut.push(`<rect x="${tall(r.x + kb / 2)}" y="${tall(r.y + kb / 2)}" width="${tall(Math.max(0, r.w - kb))}" height="${tall(Math.max(0, r.h - kb))}" rx="${tall(rx)}" fill="${fyll || 'none'}"${kant ? ` stroke="${kant}" stroke-width="${tall(kb)}"${strek}` : ''}${cs.opacity !== '1' ? ` opacity="${cs.opacity}"` : ''}/>`);
+      }
+      // omriss (for eksempel en valgt celle): rektangel utenfor kanten, med avstanden fra outline-offset
+      const ob = parseFloat(cs.outlineWidth) || 0;
+      if (ob > 0 && cs.outlineStyle !== 'none' && synligFarge(cs.outlineColor)) {
+        const a = (parseFloat(cs.outlineOffset) || 0) + ob / 2;
+        ut.push(`<rect x="${tall(r.x - a)}" y="${tall(r.y - a)}" width="${tall(r.w + 2 * a)}" height="${tall(r.h + 2 * a)}" rx="${tall(Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.w / 2) + a)}" fill="none" stroke="${cs.outlineColor}" stroke-width="${tall(ob)}"/>`);
+      }
+      // ulike kanter (for eksempel bare en linje øverst): én linje per side
+      if (!lik) {
+        ['Top', 'Right', 'Bottom', 'Left'].forEach((s, i) => {
+          if (!sider[i]) return;
+          const b = parseFloat(cs[`border${s}Width`]), h = b / 2;
+          const [x1, y1, x2, y2] = [[r.x, r.y + h, r.x + r.w, r.y + h], [r.x + r.w - h, r.y, r.x + r.w - h, r.y + r.h], [r.x, r.y + r.h - h, r.x + r.w, r.y + r.h - h], [r.x + h, r.y, r.x + h, r.y + r.h]][i];
+          ut.push(`<line x1="${tall(x1)}" y1="${tall(y1)}" x2="${tall(x2)}" y2="${tall(y2)}" stroke="${cs[`border${s}Color`]}" stroke-width="${tall(b)}"${cs[`border${s}Style`] === 'dashed' ? ` stroke-dasharray="${tall(b * 3)} ${tall(b * 2)}"` : ''}/>`);
+        });
       }
     }
     for (const b of el.childNodes) {
       if (b.nodeType === 3) tekstNode(b, cs);
       else if (b.nodeType === 1) gaa(b);
     }
+    if (pseudo && el !== rot && el.matches(pseudo)) for (const p of ['::before', '::after']) pseudoEl(el, cs, r, p);
+  };
+  // ::before og ::after (absolutt plassert, med bakgrunnsfarge): rektangel, eller mangekant når clip-path er polygon(…)
+  const pseudoEl = (el, cs, r, hvilken) => {
+    const p = getComputedStyle(el, hvilken);
+    if (!p || p.content === 'none' || p.content === 'normal' || p.display === 'none' || !synligFarge(p.backgroundColor)) return;
+    const w = parseFloat(p.width) || 0, h = parseFloat(p.height) || 0;
+    if (!w || !h) return;
+    const tall0 = (v) => (v === 'auto' || v === '' ? null : parseFloat(v));
+    const bl = parseFloat(cs.borderLeftWidth) || 0, bt = parseFloat(cs.borderTopWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0, bb = parseFloat(cs.borderBottomWidth) || 0;
+    const L = tall0(p.left), Rt = tall0(p.right), T = tall0(p.top), B = tall0(p.bottom);
+    const x = r.x + bl + (L != null ? L : Rt != null ? r.w - bl - br - Rt - w : 0);
+    const y = r.y + bt + (T != null ? T : B != null ? r.h - bt - bb - B - h : 0);
+    const m = /^polygon\((.*)\)$/.exec(p.clipPath || '');
+    if (m) {
+      const pk = m[1].replace(/^\s*(nonzero|evenodd)\s*,/, '').split(',').map((pt) => pt.trim().split(/\s+/).map((v, i) => (/%$/.test(v) ? parseFloat(v) / 100 * (i ? h : w) : parseFloat(v) || 0)));
+      ut.push(`<polygon points="${pk.map(([a, b]) => tall(x + a) + ',' + tall(y + (b || 0))).join(' ')}" fill="${p.backgroundColor}"/>`);
+    } else ut.push(`<rect x="${tall(x)}" y="${tall(y)}" width="${tall(w)}" height="${tall(h)}" fill="${p.backgroundColor}"/>`);
   };
   gaa(rot);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`
@@ -893,6 +972,8 @@ export async function pngFraSvg(svg, skala = 2) {
   const m = /width="(\d+)" height="(\d+)"/.exec(svg);
   const w = m ? Number(m[1]) : 1200;
   const h = m ? Number(m[2]) : 800;
+  // svært store bilder (et stort tre i full størrelse): lavere oppløsning enn dobbel, så lerretet ikke blir for stort for nettleseren
+  skala = Math.max(0.5, Math.min(skala, 16000 / Math.max(w, h), Math.sqrt(1.2e8 / Math.max(1, w * h))));
   const bilde = new Image();
   bilde.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await bilde.decode();
@@ -952,7 +1033,9 @@ export function lukkRapport() {
 
 /**
  * Åpner utskriftsvisningen med knappene «Skriv ut / lagre som PDF» og nedlasting i alle formatene.
- * opt.bilde: () => element som PNG og SVG lages av (kart og grafer); opt.bildeNavn: tittel i bildet.
+ * opt.bilde: () => element som PNG og SVG lages av (kart og grafer); opt.bildeNavn: tittel i bildet; opt.utelat og
+ * opt.pseudo: se svgFraElement; opt.bildeOppsett: () => tilbakestill, gjør elementet klart (for eksempel full størrelse)
+ * rett før bildet lages, og tilbakestill() setter det tilbake rett etterpå (i samme oppgave, så ingenting tegnes imellom).
  */
 export function apneRapport(m, opt = {}) {
   lukkRapport();
@@ -978,7 +1061,9 @@ export function apneRapport(m, opt = {}) {
     return lastNed(fil.filnavn, () => fil.data, fil.mime, f.navn);
   }));
   const bildeKnapper = opt.bilde ? BILDEFORMATER.map((f) => knapp('rapport-bilde-' + f.id, f.navn, f.tittel, () => lastNed(filnavnFor(m, f.ext), async () => {
-    const svg = svgFraElement(opt.bilde(), { utelat: opt.utelat || '', tittel: opt.bildeNavn || overlinje(m) });
+    const angre = opt.bildeOppsett ? opt.bildeOppsett() : null;
+    let svg;
+    try { svg = svgFraElement(opt.bilde(), { utelat: opt.utelat || '', pseudo: opt.pseudo || '', tittel: opt.bildeNavn || overlinje(m) }); } finally { if (typeof angre === 'function') angre(); }
     return f.id === 'svg' ? svg : pngFraSvg(svg);
   }, f.mime, f.navn))) : [];
   const skrivUt = knapp('rapport-skriv-ut', 'Skriv ut / lagre som PDF', '', () => {

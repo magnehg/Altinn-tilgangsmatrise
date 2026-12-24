@@ -95,9 +95,15 @@ ROLLER = [
      "const nokkel = () => (TU.harNokler() ? 'testutgave' : '');"),
     ('export async function vis(deler, ctx) {', 'async function visOriginal(deler, ctx) {'),
     # Forsiden: «Prøv eksempelarbeidsområdet» ved siden av «Opprett eller åpne» (virker uten innlogging og lagring).
+    # Kan besøkende ikke lagre (user.can('data.write') / isOwner()), er eksemplet hovedvalget og «Opprett» vises ikke.
     ("lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'epost', id: 'r-til-logg-inn' }),",
-     "lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'laas', id: 'r-til-logg-inn' }),\n"
-     "        lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { ikon: 'mappe', id: 'r-til-eksempel' }),"),
+     "...tuForsideKnapper(),"),
+    # Varsel med en gang for den som ikke kan lagre (ikke først når en lagring feiler).
+    ("      avsnitt(T.forsideSkreddersydd, 'ingress r-ingress'),\n",
+     "      avsnitt(T.forsideSkreddersydd, 'ingress r-ingress'),\n      leseVarsel(),\n"),
+    # Avvises en lagring (can() svarte ikke), blir feltene skrivebeskyttet resten av besøket.
+    ("    f.data = d;\n",
+     "    f.data = d;\n    if (f.kode === 'avvist') tuSkrivingAvvist();\n"),
     # Eksempelarbeidsområdet (id «eksempel», bare i minnet) åpnes uten delingskode.
     ("    if (!/^[0-9a-f]{20}$/.test(a)) throw Object.assign(new Error('Fant ikke arbeidsområdet.'), { status: 404 });\n"
      "    if (!nokkel()) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }\n",
@@ -111,4 +117,12 @@ ROLLER = [
      "avsnitt(ws.eksempel ? TU_EKS_LOGG : T.loggIngress, 'r-tekst')"),
     ("h('td', {}, x.av)",
      "h('td', {}, ws.eksempel && x.av === 'deg' ? 'Du' : x.av)"),
+    # Lesebanneret: den som står i redaktørlisten, men ikke kan lagre i claude.ai, får vite det (ikke «be eieren legge deg til»).
+    ("    h('p', { class: 'r-banner', role: 'note' }, ik('laas'), h('span', {}, T.lesBanner(ws.arbeidsomrade.navn), h('a', { href: rlenke('logg-inn') }, T.lesBannerLenke), T.lesBannerSlutt)),\n",
+     "    tuLesBanner(ws, token),\n"),
+    # Forsiden for den som ikke kan lagre: hjelpeteksten og steg 1 viser ikke til «Opprett eller åpne», som ikke finnes der.
+    ("      avsnitt(T.apneDeltHjelp, 'r-hjelp'),\n",
+     "      avsnitt(kanLagre() === 'nei' ? TU_APNE_DELT_HJELP_LES : T.apneDeltHjelp, 'r-hjelp'),\n"),
+    ("T.steg.map(([t, x], i) =>",
+     "(kanLagre() === 'nei' ? [TU_STEG1_LES, ...T.steg.slice(1)] : T.steg).map(([t, x], i) =>"),
 ] + [(x, _omdop(x)) for x in _ERSTATTES]

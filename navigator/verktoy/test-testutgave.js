@@ -93,7 +93,7 @@ const lager = new Map();
 const MAKS = 256 * 1024;
 const dbLogg = []; // alle kall til den falske lagringen: [op, sti]
 function dbKall(json) {
-  const { op, sti, data, eier, kanSkrive } = JSON.parse(json);
+  const { op, sti, data, eier, kanSkrive, dbAvviser } = JSON.parse(json);
   dbLogg.push([op, String(sti)]);
   const svar = (v) => JSON.stringify({ svar: v === undefined ? null : v });
   const avvis = (m, kode = 'invalid_argument') => JSON.stringify({ feil: m, kode });
@@ -106,7 +106,7 @@ function dbKall(json) {
     return svar(ut.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
   }
   // Som i claude.ai: uten skrivetilgang på nettstedet («Viewer») avvises all skriving.
-  if ((op === 'set' || op === 'delete') && kanSkrive === false) return avvis('Skriving avvist: ingen skrivetilgang.', 'permission_denied');
+  if ((op === 'set' || op === 'delete') && (kanSkrive === false || dbAvviser)) return avvis('Skriving avvist: ingen skrivetilgang.', 'permission_denied');
   if (deler.length % 2 !== 0) return avvis('Et dokument må ha et partall antall ledd.');
   if (deler[0] === 'tekster' && eier !== true) return avvis('Skriving avvist av reglene (tekster: write owner).');
   if (op === 'set') {
@@ -120,7 +120,7 @@ function dbKall(json) {
 /** Den falske claude-kjøretiden. Kjøres i siden før sidens egne skript. */
 function falskClaude(cfg) {
   if (cfg.ingen) { window.claude = { use: async () => null }; return; }
-  const kall = (op, sti, data) => window.tuTestDb(JSON.stringify({ op, sti, data, eier: cfg.eier, kanSkrive: cfg.kanSkrive })).then((s) => {
+  const kall = (op, sti, data) => window.tuTestDb(JSON.stringify({ op, sti, data, eier: cfg.eier, kanSkrive: cfg.kanSkrive, dbAvviser: !!cfg.dbAvviser })).then((s) => {
     const r = JSON.parse(s);
     if (r.feil) { const e = new Error(r.feil); e.code = r.kode; throw e; }
     return r.svar;
@@ -156,7 +156,9 @@ function falskClaude(cfg) {
   // Katalogen over personer i «organisasjonen» (navn slås opp med profiles(), søk med search()).
   const KATALOG = { user_eier_7f3a9c01: 'Eva Eier', user_les_2b8d4e02: 'Lars Leser', user_tredje_00c3: 'Tora Tredje', user_mobil_00d4: 'Mona Mobil' };
   const profil = (id) => ({ id, name: KATALOG[id] || '', avatarUrl: 'data:,', color: '#000', email: null, isMe: id === cfg.id, guest: false, roles: null });
-  const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: async () => cfg.kanSkrive !== false, can: async () => cfg.kanSkrive !== false,
+  // kanSkrive: false = «Viewer» (skriving avvises), null = claude.ai svarer ikke på can() (ukjent), ellers kan skrive.
+  const kan = async () => (cfg.kanSkrive === null ? null : cfg.kanSkrive !== false);
+  const user = { id: async () => cfg.id, isOwner: async () => cfg.eier, canEdit: kan, can: kan,
     profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => [id, profil(id)])),
     search: async (q) => Object.keys(KATALOG).filter((id) => KATALOG[id].toLowerCase().includes(String(q).toLowerCase())).slice(0, 8).map(profil) };
   window.claude = { use: async (navn) => (navn === 'db' ? db : navn === 'user' ? user : null) };
@@ -998,11 +1000,103 @@ let nettleser;
   sjekk('eksempel: aldri lest fra eller lagt i «arbeidsomrader» i lagringen', !nyeKall.some(([, sti]) => /eksempel/i.test(sti)) && ![...lager.keys()].some((k) => /eksempel/i.test(k))
     && !/Rektorer|Inspektører|Eksempel: Skole/.test(JSON.stringify([...lager])), JSON.stringify(nyeKall.filter(([, sti]) => /eksempel/i.test(sti)).slice(0, 5)));
 
+  // ---------- eksemplet først: varsel ved lesetilgang (user.can('data.write') / isOwner()) ----------
+  console.log('Eksemplet først og varsel ved lesetilgang');
+  const LES_FORKLARING = 'Du kan se Navigatøren og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
+  const lagerForLes = JSON.stringify([...lager]);
+  const kL = await nyKontekst({ id: LESER, eier: false, kanSkrive: false });
+  const lv = lytt(await kL.newPage(), 'leser-uten-skriving');
+  await lv.goto(BASIS + '/#/roller');
+  await klar(lv);
+  sjekk('leser uten skrivetilgang: varselet vises med en gang på forsiden', await lv.isVisible('#tu-lesevarsel') && (await tekst(lv, '#tu-lesevarsel')).includes(LES_FORKLARING), await tekst(lv, '#tu-lesevarsel'));
+  sjekk('leser uten skrivetilgang: «Prøv eksempelarbeidsområdet» er hovedvalget, uten «Opprett»', /Prøv eksempelarbeidsområdet/.test(await tekst(lv, '#r-til-eksempel'))
+    && await lv.evaluate(() => document.querySelector('#r-til-eksempel').classList.contains('primar')) && !(await finnes(lv, '#r-til-logg-inn')) && await lv.isVisible('#r-apne-delt'));
+  sjekk('leser uten skrivetilgang: toppfeltet tilbyr «Åpne med delingskode», ikke «Opprett»', !/Opprett/.test(await tekst(lv, '#roller-konto')), await tekst(lv, '#roller-konto'));
+  sjekk('leser uten skrivetilgang: forsiden viser ikke til «Opprett eller åpne» (hjelpetekst og steg 1)', !/Opprett eller åpne|Opprett et arbeidsområde/.test(await tekst(lv, '.r-forside'))
+    && !/Opprett eller åpne|Opprett et arbeidsområde/.test(await tekst(lv, '.r-slik')) && /Åpne med delingskode/.test(await tekst(lv, '.r-forside .r-hjelp')) && /Prøv eller åpne/.test(await tekst(lv, '.r-steg li')), await tekst(lv, '.r-slik'));
+  await bilde(lv, 'T54-lesetilgang-forside');
+  await gaa(lv, '#/roller/logg-inn');
+  sjekk('leser uten skrivetilgang: «Opprett arbeidsområde» vises ikke, bare forklaringen', !(await finnes(lv, '#r-nytt, #r-opprett, #r-nytt-navn'))
+    && (await tekst(lv, '#r-nytt-last')).includes(LES_FORKLARING) && await lv.isVisible('#tu-lesevarsel'), await tekst(lv, '#r-nytt-last'));
+  sjekk('leser uten skrivetilgang: eksemplet står først, deretter åpning med kode', await lv.evaluate(() => { const e = document.querySelector('#r-prov-eksempel'); const a = document.querySelector('#r-apne-kode-skjema');
+    return !!e && !!a && !!(e.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  await bilde(lv, 'T55-lesetilgang-opprett-eller-apne');
+  const lesPost = await lv.evaluate(async () => (await fetch('api/arbeidsomrade', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"navn":"Forsøk"}' })).status);
+  sjekk('leser uten skrivetilgang: API-et avviser opprettelse uten å skrive', lesPost === 403 && JSON.stringify([...lager]) === lagerForLes, String(lesPost));
+  await lv.fill('#r-kode', nyKode);
+  await lv.click('#r-apne-kode');
+  await lv.waitForFunction((a) => location.hash === '#/roller/delt/' + a, aid, { timeout: 15000 });
+  await klar(lv);
+  sjekk('leser uten skrivetilgang (står i redaktørlisten): delt arbeidsområde åpnes med delingskode i lesevisningen', /Skoleleder/.test(await tekst(lv, '#r-les-h1')) && /Lesetilgang/.test(await tekst(lv, '#roller-konto')));
+  sjekk('leser uten skrivetilgang (står i redaktørlisten): banneret forklarer tilgangen i claude.ai, ikke «be eieren legge deg til»', await finnes(lv, '#r-banner-uten-lagring')
+    && /står i redaktørlisten/.test(await tekst(lv, '.r-banner')) && /Contributor/.test(await tekst(lv, '.r-banner')) && !/legge deg til som redaktør/.test(await tekst(lv, '.r-banner')), await tekst(lv, '.r-banner'));
+  await kL.close();
+
+  // Ikke innlogget (ingen claude-bruker-id): som leseren.
+  const kI = await nyKontekst({ id: null, eier: false });
+  const ii = lytt(await kI.newPage(), 'ikke-innlogget');
+  await ii.goto(BASIS + '/#/roller/logg-inn');
+  await klar(ii);
+  sjekk('ikke innlogget: varsel og eksempel, ikke «Opprett arbeidsområde»', await ii.isVisible('#tu-lesevarsel') && await ii.isVisible('#r-prov-eksempel') && !(await finnes(ii, '#r-opprett')) && await finnes(ii, '#r-nytt-last'));
+  await kI.close();
+
+  // Eier av nettstedet: som før.
+  await gaa(side, '#/roller/logg-inn');
+  sjekk('eier: ser «Opprett arbeidsområde» og intet lesevarsel', await side.isVisible('#r-opprett') && !(await side.isDisabled('#r-opprett')) && !(await finnes(side, '#tu-lesevarsel, #r-nytt-last')));
+
+  // Ukjent (can() svarer null): som før, og en avvist lagring gjør feltene skrivebeskyttet resten av besøket.
+  const kUk = await nyKontekst({ id: 'user_tredje_00c3', eier: false, kanSkrive: null, dbAvviser: true });
+  const uk = lytt(await kUk.newPage(), 'ukjent-skrivetilgang');
+  await uk.goto(BASIS + '/#/roller');
+  await klar(uk);
+  sjekk('ukjent skrivetilgang: forsiden som før («Opprett eller åpne» er hovedvalget, intet varsel)', await uk.isVisible('#r-til-logg-inn')
+    && await uk.evaluate(() => document.querySelector('#r-til-logg-inn').classList.contains('primar')) && await finnes(uk, '#r-til-eksempel') && !(await finnes(uk, '#tu-lesevarsel')));
+  await gaa(uk, '#/roller/logg-inn');
+  sjekk('ukjent skrivetilgang: «Opprett arbeidsområde» vises som før', await uk.isVisible('#r-opprett') && !(await uk.isDisabled('#r-opprett')) && !(await finnes(uk, '#r-nytt-last')));
+  await uk.fill('#r-nytt-navn', 'Avvist arbeidsområde');
+  await uk.click('#r-opprett');
+  await uk.waitForSelector('#r-nytt-feil:not([hidden])', { timeout: 15000 });
+  await uk.waitForSelector('#tu-avvist-varsel', { timeout: 5000 }).catch(() => {});
+  sjekk('ukjent skrivetilgang: avvist lagring gir forklaring', /avviste skrivingen/.test(await tekst(uk, '#r-nytt-feil')), await tekst(uk, '#r-nytt-feil'));
+  sjekk('ukjent skrivetilgang: etter avvisning er feltene skrivebeskyttet, kodefeltet virker', await finnes(uk, '#tu-avvist-varsel')
+    && await uk.evaluate(() => document.querySelector('#r-nytt-navn').readOnly && document.querySelector('#r-opprett').disabled && !document.querySelector('#r-kode').readOnly));
+  await gaa(uk, '#/roller');
+  sjekk('ukjent skrivetilgang: resten av besøket vises eksemplet først, uten «Opprett»', await uk.isVisible('#tu-lesevarsel') && !(await finnes(uk, '#r-til-logg-inn')) && await uk.isVisible('#r-til-eksempel'));
+  sjekk('ukjent skrivetilgang: ingenting lagret', ![...lager.values()].some((v) => /Avvist arbeidsområde/.test(JSON.stringify(v))) && JSON.stringify([...lager]) === lagerForLes);
+  await bilde(uk, 'T56-avvist-skrivebeskyttet');
+  await kUk.close();
+
+  // Ukjent skrivetilgang som redaktør: en avvist lagring i rolleredigeringen stenger også søk og knapper, ikke bare tekstfeltene.
+  const kUr = await nyKontekst({ id: LESER, eier: false, kanSkrive: null, dbAvviser: true });
+  const ur = lytt(await kUr.newPage(), 'ukjent-redaktor');
+  await ur.goto(BASIS + '/#/roller/logg-inn');
+  await klar(ur);
+  await ur.fill('#r-kode', nyKode);
+  await ur.click('#r-apne-kode');
+  await ur.waitForFunction((a) => location.hash.startsWith('#/roller/' + a), aid, { timeout: 15000 });
+  await gaa(ur, `#/roller/${aid}/rolle/ny`);
+  await ur.fill('#r-rolle-navn', 'Avvist rolle');
+  const lagerForUr = JSON.stringify([...lager]);
+  await ur.click('#r-lagre-rolle');
+  await ur.waitForSelector('#tu-avvist-varsel', { timeout: 15000 }).catch(() => {});
+  await ur.waitForTimeout(200);
+  const urLast = await ur.evaluate(() => {
+    const av = (s) => { const e = document.querySelector(s); return !e || e.disabled || e.readOnly; };
+    return { felt: av('#r-rolle-navn') && av('#r-rolle-behov'), sok: av('#r-pakkesok') && av('#r-enkeltsok'),
+      knapper: ['#r-lagre-rolle', '#r-legg-til-rolle', '#r-ny-skr'].every(av) && [...document.querySelectorAll('.r-side .r-chip-x')].every((b) => b.disabled),
+      del: !!document.querySelector('#r-del') && !document.querySelector('#r-del').disabled };
+  });
+  sjekk('ukjent skrivetilgang (redaktør): etter avvist lagring er felt, søk, «Legg til» og «Lagre rolle» stengt, deling virker', await finnes(ur, '#tu-avvist-varsel') && urLast.felt && urLast.sok && urLast.knapper && urLast.del, JSON.stringify(urLast));
+  sjekk('ukjent skrivetilgang (redaktør): ingenting lagret', JSON.stringify([...lager]) === lagerForUr);
+  await bilde(ur, 'T56b-avvist-rolleredigering');
+  await kUr.close();
+
   // ---------- Om testutgaven: eksemplet og hvem som har opprettet arbeidsområder ----------
   await gaa(side, '#/om');
   await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
   const omEks = await tekst(side, '#tu-om');
   sjekk('Om testutgaven: avsnitt om eksempelarbeidsområdet', /Prøv eksempelarbeidsområdet/.test(omEks) && /Rektorer/.test(omEks) && /ikke innlogget|uten å være innlogget/.test(omEks) && /lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen/.test(omEks), omEks.slice(0, 200));
+  sjekk('Om testutgaven: eksemplet først og varsel ved lesetilgang', /Eksemplet først/.test(omEks) && /«Opprett arbeidsområde» vises ikke/.test(omEks) && /delingskode/.test(omEks) && /skrivebeskyttet resten av besøket/.test(omEks));
   sjekk('Om testutgaven: hvem som har opprettet arbeidsområder lagres ikke nå, oversikt for eieren i produksjonsversjonen', /Hvem som har opprettet arbeidsområder, lagres ikke i testutgaven nå/.test(omEks) && /oversikt for eieren over hvem som har opprettet arbeidsområder vil være mulig i produksjonsversjonen/.test(omEks));
 
   // ---------- slett arbeidsområdet ----------

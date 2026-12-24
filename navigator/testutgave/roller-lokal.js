@@ -207,13 +207,25 @@ async function lesDok(sti) {
   const s = await db.doc(sti).get();
   return s.exists ? s.data() : null;
 }
+/* Skrivebeskyttet: settes når claude.ai sier at besøkende ikke kan lagre (user.can('data.write') === false), eller når en
+ * lagring er avvist i dette besøket (can() svarte ikke). Da avvises videre lagring med en gang, uten å prøve. */
+let avvistIBesoket = false;
+const AVVIST_MELDING = 'Du kan ikke lagre i testutgaven: lagringen i claude.ai avviste skrivingen. Du kan se og prøve eksemplet, men ikke opprette eller endre arbeidsområder. Det krever at eieren gir deg tilgang som redaktør.';
+/** Om lagring er stengt for resten av besøket (avvist én gang, eller claude.ai sier nei). */
+export function skrivebeskyttet() { return avvistIBesoket; }
 async function skrivDok(sti, data) {
-  const { db } = await tilk();
+  const t = await tilk();
+  if (avvistIBesoket || t.kanSkrive === false) throw new RFeil(AVVIST_MELDING, 403, 'avvist');
   try {
-    await db.doc(sti).set(data);
+    await t.db.doc(sti).set(data);
   } catch (e) {
     if (e && e.code === 'quota_exceeded') throw new RFeil('Lagringen er full. Slett noe og prøv igjen.', 507, 'full');
-    if (e && e.code === 'invalid_argument') throw new RFeil('Du har ikke lov til å lagre her (lagringen avviste skrivingen).', 403, 'avvist');
+    if (e && (e.code === 'invalid_argument' || e.code === 'permission_denied')) {
+      // Har claude.ai sagt at du kan lagre, gjelder avvisningen bare denne lagringen; ellers stenges lagringen resten av besøket.
+      if (t.kanSkrive === true || t.eier === true) throw new RFeil('Du har ikke lov til å lagre her (lagringen avviste skrivingen).', 403, 'avvist');
+      avvistIBesoket = true;
+      throw new RFeil(AVVIST_MELDING, 403, 'avvist');
+    }
     throw new RFeil('Kunne ikke lagre. Prøv igjen.', 503, 'lagring');
   }
 }

@@ -167,6 +167,88 @@ function wsLinje(ws, aktiv, lesemodus = false) {
   return h('div', { class: 'tu-eksempel-topp' }, eksVarsel(), linje);
 }
 
+/* ---------- hvem kan lagre (capability user: isOwner() og can('data.write'); se tilkobling.js) ---------- */
+const TU_LES_FORKLARING = 'Du kan se Navigatøren og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
+const TU_AVVIST_FORKLARING = 'Lagringen i claude.ai avviste skrivingen, så feltene er skrivebeskyttet resten av besøket. Du kan fortsatt lese, åpne med delingskode og prøve eksemplet. For å lagre må eieren gi deg tilgang som redaktør.';
+/** 'ja' (eier eller kan lagre), 'nei' (kan ikke lagre, ikke innlogget, eller en lagring er avvist i besøket) eller
+ *  'ukjent' (claude.ai svarte ikke på can(): som før, til en lagring eventuelt avvises). */
+function kanLagre() {
+  if (TU.skrivebeskyttet()) return 'nei';
+  const st = S.tuStatus;
+  if (!st || st.venter || !st.db) return 'ukjent';
+  if (!st.id) return 'nei';
+  if (st.eier === true) return 'ja';
+  if (st.kanSkrive === false) return 'nei';
+  return st.kanSkrive === true ? 'ja' : 'ukjent';
+}
+/** Forsiden for den som ikke kan lagre: knappen «Opprett eller åpne» finnes ikke der, så tekstene viser til det som finnes. */
+const TU_APNE_DELT_HJELP_LES = 'Har du fått en delingskode fra en kollega, åpner du arbeidsområdet med «Åpne med delingskode». Koden gir lesetilgang.';
+const TU_STEG1_LES = ['Prøv eller åpne', 'Prøv eksempelarbeidsområdet, eller åpne et arbeidsområde med delingskoden du har fått. Å opprette arbeidsområder krever at eieren gir deg tilgang som redaktør.'];
+const opprettEllerApne = () => (kanLagre() === 'nei' ? T.apneDeltLenke : 'Opprett eller åpne arbeidsområde');
+/** Varselet for den som ikke kan lagre. Vises med en gang (ikke først når en lagring feiler). */
+function leseVarsel(id = 'tu-lesevarsel') {
+  if (kanLagre() !== 'nei') return null;
+  const avvist = TU.skrivebeskyttet();
+  if (!S.tuVarslet) { S.tuVarslet = true; setTimeout(() => C && C.meld(avvist ? 'Du kan ikke lagre i testutgaven.' : 'Du kan se og prøve eksemplet, men ikke opprette arbeidsområder.'), 0); }
+  return h('div', { class: 'tu-lesevarsel', id, role: 'note' },
+    h('p', {}, h('strong', {}, avvist ? 'Du kan ikke lagre her. ' : 'Du har lesetilgang i testutgaven. '), avvist ? TU_AVVIST_FORKLARING : TU_LES_FORKLARING));
+}
+/** Knappene på forsiden: eksemplet er hovedvalget for den som ikke kan lagre (åpning med delingskode står ved siden av). */
+function tuForsideKnapper() {
+  if (kanLagre() === 'nei') return [eksKnapp('r-til-eksempel')];
+  return [lenkeKnapp(T.loggInnMedEpost, rlenke('logg-inn'), { klasse: 'primar', ikon: 'laas', id: 'r-til-logg-inn' }),
+    lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { ikon: 'mappe', id: 'r-til-eksempel' })];
+}
+/** Når en lagring er avvist og lagringen er stengt for besøket: feltene i ekte arbeidsområder blir skrivebeskyttet. */
+function tuSkrivingAvvist() {
+  if (!TU.skrivebeskyttet()) return;
+  if (!S.tuAvvistMeldt) { S.tuAvvistMeldt = true; S.tuVarslet = true; setTimeout(() => C && C.meld('Lagringen avviste skrivingen. Feltene er skrivebeskyttet resten av besøket.'), 0); }
+  tuLasFelt();
+  if (!tuSkrivingAvvist.obs) {
+    tuSkrivingAvvist.obs = new MutationObserver(() => tuLasFelt());
+    // Også attributter: skjemaene slår på knappen igjen etter en feil.
+    tuSkrivingAvvist.obs.observe(document.getElementById('innhold') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'readonly'] });
+  }
+}
+function tuLasFelt() {
+  const m = document.getElementById('innhold');
+  if (!m || !TU.skrivebeskyttet() || !/^#\/roller(\/|$)/.test(location.hash)) return;
+  if (location.hash.startsWith(rlenke(TU.EKSEMPEL_ID)) || location.hash.startsWith(rlenke('delt'))) return;
+  if (!m.querySelector('#tu-avvist-varsel') && m.querySelector('form, input, textarea, select')) {
+    const v = leseVarsel('tu-avvist-varsel');
+    const r = m.querySelector('.r-side');
+    if (v && r) r.prepend(v);
+  }
+  // På rolle- og pakkeredigeringen låses også søkefeltene (de legger til i rollen); ellers får filtrene virke.
+  const redigering = !!m.querySelector('#r-lagre-rolle, #r-lagre-pakke');
+  for (const f of m.querySelectorAll(`form input, form textarea, form select, form button[type=submit], .r-side input${redigering ? '' : ':not([type=search])'}, .r-side textarea`)) {
+    if (f.closest('#r-apne-kode-skjema')) continue;
+    if ((f.tagName === 'INPUT' && !['checkbox', 'radio', 'submit', 'button'].includes(f.type)) || f.tagName === 'TEXTAREA') { if (!f.readOnly) f.readOnly = true; }
+    else if (!f.disabled) f.disabled = true;
+  }
+  // Knappene som endrer: i rolle- og pakkeredigeringen alle unntatt faner, deling og kopiering; ellers de kjente endringsknappene.
+  const knapper = redigering ? m.querySelectorAll('.r-side button') : m.querySelectorAll(TU_ENDRINGSKNAPPER);
+  for (const b of knapper) {
+    if (b.disabled || b.closest('#r-apne-kode-skjema, .tu-lesevarsel')) continue;
+    if (redigering && b.matches(TU_LESEKNAPPER)) continue;
+    b.disabled = true;
+  }
+}
+/** Knapper som skriver til lagringen utenfor redigeringssidene (innstillinger, deling, rolle- og pakkesletting). */
+const TU_ENDRINGSKNAPPER = '#r-slett-ws, #r-slett-rolle, #r-slett-pakke, #r-overfor, #r-overfor-ok, #r-forny-lenke, #r-innst-forny, #r-gjenopprett, #r-gjenopprett-ok, #r-lagre-rolle, #r-lagre-pakke';
+/** Knapper som bare viser eller kopierer, og som virker også når feltene er skrivebeskyttet. */
+const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-]';
+
+/** Banneret i lesevisningen. Den som står i redaktørlisten, men ikke kan lagre, får vite at hinderet er tilgangen i claude.ai. */
+function tuLesBanner(ws, aid) {
+  if (aid && S.tuRedaktorUtenLagring === aid) {
+    return h('p', { class: 'r-banner', role: 'note', id: 'r-banner-uten-lagring' }, ik('laas'), h('span', {},
+      `Du ser «${ws.arbeidsomrade.navn}» med delingskoden. Du står i redaktørlisten, men lagringen i claude.ai lar deg ikke lagre her, så du kan bare lese og kopiere. `,
+      'For å endre må eieren av nettstedet i claude.ai gi deg tilgang som kan lagre (minst «Contributor»; «Viewer» kan bare se).'));
+  }
+  return h('p', { class: 'r-banner', role: 'note' }, ik('laas'), h('span', {}, T.lesBanner(ws.arbeidsomrade.navn), h('a', { href: rlenke('logg-inn') }, T.lesBannerLenke), T.lesBannerSlutt));
+}
+
 /* ---------- inngangen: lagring må være tilgjengelig ---------- */
 export async function vis(deler, ctx) {
   C = ctx;
@@ -178,6 +260,7 @@ export async function vis(deler, ctx) {
   ferdig = true;
   if (!gyldig()) return;
   if (st.venter || !st.db) return visIngenLagring(st.venter);
+  S.tuStatus = st;
   S.tuId = st.id;
   S.tuNavn = st.id ? await tuMittNavn() : null;
   if (!S.tuVentende) {
@@ -186,8 +269,11 @@ export async function vis(deler, ctx) {
   }
   // Nøkkelskjermen etter opprettelse kan ikke forlates før nøkkelen er tatt vare på.
   if (S.tuVentende) return visNokkel(S.tuVentende);
-  // Har du bare koden (ikke redaktør), vises lesevisningen.
-  if (/^[0-9a-f]{20}$/.test(deler[0] || '') && await TU.bareLes(deler[0]) === true) {
+  // Står du i redaktørlisten, men kan ikke lagre i claude.ai, sier lesebanneret det (ikke «be eieren legge deg til»).
+  if (deler[0] === 'delt') S.tuRedaktorUtenLagring = /^[0-9a-f]{20}$/.test(deler[1] || '') && kanLagre() === 'nei' && await TU.bareLes(deler[1]) === false ? deler[1] : null;
+  if (!gyldig()) return;
+  // Har du bare koden (ikke redaktør), eller kan du ikke lagre i testutgaven, vises lesevisningen.
+  if (/^[0-9a-f]{20}$/.test(deler[0] || '') && (kanLagre() === 'nei' || await TU.bareLes(deler[0]) === true)) {
     const [aid, b, c, d] = deler;
     const rest = b === 'rolle' && c && c !== 'ny' ? ['rolle', c, ...(d === 'samlet' ? ['samlet'] : [])] : [];
     location.replace(rlenke('delt', aid, ...rest));
@@ -216,7 +302,7 @@ function settKonto(modus, ws = null) {
   if (ws && ws.eksempel) {
     k.replaceChildren(h('span', { class: 'r-konto-navn' }, ik('mappe'), h('span', {}, 'Eksempel – lagres ikke')),
       nokkel() ? lenkeKnapp(T.byttArbeidsomrade, rlenke('mine'), { klasse: 'sekundar liten', id: 'r-til-mine' })
-        : lenkeKnapp('Opprett eller åpne', rlenke('logg-inn'), { klasse: 'sekundar liten', id: 'r-til-logg-inn-eks' }));
+        : lenkeKnapp(kanLagre() === 'nei' ? T.apneDeltLenke : 'Opprett eller åpne', rlenke('logg-inn'), { klasse: 'sekundar liten', id: 'r-til-logg-inn-eks' }));
     return;
   }
   const idKnapp = knapp('Slik blir du redaktør', { klasse: 'sekundar liten', id: 'r-bli-redaktor', onclick: visRedaktorHjelp });
@@ -231,7 +317,7 @@ function settKonto(modus, ws = null) {
     return;
   }
   k.replaceChildren(h('span', { class: 'r-konto-navn r-dempet' }, 'Ingen arbeidsområder åpnet'),
-    lenkeKnapp('Opprett eller åpne', rlenke('logg-inn'), { klasse: 'sekundar liten' }));
+    lenkeKnapp(kanLagre() === 'nei' ? T.apneDeltLenke : 'Opprett eller åpne', rlenke('logg-inn'), { klasse: 'sekundar liten' }));
 }
 async function loggUt() {
   if (!await dialog({ tittel: 'Glemme arbeidsområdene på denne enheten?', tekst: ['Delingskodene slettes fra denne nettleseren. Arbeidsområdene slettes ikke; du kan åpne dem igjen med kodene.', 'Har du ikke tatt vare på en kode, kommer du ikke inn igjen.'], knapp: 'Glem', farlig: true })) return;
@@ -251,7 +337,9 @@ async function apneDeltDialog() {
 /* ---------- RS01 i testutgaven: opprett eller åpne ---------- */
 function visLoggInn(melding = '') {
   settKonto(nokkel() ? 'inne' : 'ute');
-  C.tittel('Opprett eller åpne arbeidsområde');
+  const les = kanLagre() === 'nei';
+  const sidetittel = les ? 'Prøv eksemplet eller åpne med delingskode' : 'Opprett eller åpne arbeidsområde';
+  C.tittel(sidetittel);
   const kodeFeil = feilboks('r-kode-feil');
   const husk = h('input', { type: 'checkbox', id: 'r-husk' });
   const apne = h('form', { class: 'r-kort r-smalt', id: 'r-apne-kode-skjema', novalidate: true, onsubmit: async (e) => {
@@ -262,7 +350,7 @@ function visLoggInn(melding = '') {
       const r = await TU.apneMedKode(apne.querySelector('#r-kode').value, husk.checked);
       visFeil(kodeFeil, null);
       C.meld(`Åpnet «${r.navn}».`);
-      location.hash = r.rediger ? rlenke(r.aid) : rlenke('delt', r.aid);
+      location.hash = r.rediger && kanLagre() !== 'nei' ? rlenke(r.aid) : rlenke('delt', r.aid);
     } catch (f) {
       visFeil(kodeFeil, f);
       btn.disabled = false;
@@ -293,12 +381,17 @@ function visLoggInn(melding = '') {
   felt({ id: 'r-nytt-navn', etikett: T.nyttNavn, plass: T.nyttNavnEksempel, hjelp: T.nyttNavnHjelp }), nyFeil,
   S.tuId ? null : avsnitt('Du må være innlogget på claude.ai for å opprette et arbeidsområde.', 'r-merknad'),
   h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-opprett', disabled: !S.tuId }, ik('pluss'), h('span', {}, T.opprettArbeidsomrade)));
+  // Den som ikke kan lagre, får ikke skjemaet, bare en kort forklaring.
+  const last = h('section', { class: 'r-kort r-smalt tu-last-kort', id: 'r-nytt-last', 'aria-labelledby': 'r-nytt-last-t' },
+    h('h2', { class: 'r-h2', id: 'r-nytt-last-t' }, ik('laas'), h('span', {}, T.nyttTittel)),
+    avsnitt(TU_LES_FORKLARING, 'r-tekst'),
+    h('div', { class: 'r-knapperad' }, knapp('Slik blir du redaktør', { klasse: 'sekundar liten', id: 'r-nytt-last-hjelp', onclick: visRedaktorHjelp })));
 
   sett(h('div', { class: 'r-smal-side tu-start' },
     h('div', {},
-      h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Opprett eller åpne arbeidsområde'),
+      h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, sidetittel),
       melding ? h('p', { class: 'r-merknad', role: 'status' }, melding) : null,
-      eksKort('r-prov-eksempel'), apne, nytt),
+      leseVarsel(), eksKort('r-prov-eksempel'), apne, les ? last : nytt),
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-hvorfor' },
       h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, 'Slik virker det i testutgaven'),
       punkter([
@@ -376,13 +469,16 @@ function visMineInnhold(k) {
       overlinje(T.innloggetSom(S.tuId ? S.tuNavn || 'deg' : 'ikke innlogget på claude.ai')),
       h('h1', { class: 'h1', tabindex: '-1' }, T.mineTittel),
       avsnitt(k.arbeidsomrader.length ? T.mineIngress(k.arbeidsomrader.length) : T.mineIngen, 'ingress r-ingress'),
+      leseVarsel(), kanLagre() === 'nei' ? eksKort('r-mine-eksempel') : null,
       h('ul', { class: 'r-wsliste' }, k.arbeidsomrader.map((w) => h('li', { class: 'r-kort r-wskort' },
         h('div', {}, h('h2', { class: 'r-h3' }, w.navn), h('span', { class: 'r-status' }, rolleNavn[w.rolle] || w.rolle),
           h('p', { class: 'r-liten r-dempet' }, [T.roller(w.roller), T.antallSkreddersydde(w.pakker), T.sistEndret(dato(w.endret, false))].join(' · '))),
         lenkeKnapp(T.apne, w.rolle === 'les' ? rlenke('delt', w.id) : rlenke(w.id), { klasse: 'primar' })))),
-      h('div', { class: 'r-knapperad' }, lenkeKnapp('Opprett eller åpne et annet', rlenke('logg-inn'), { klasse: 'primar', ikon: 'pluss', id: 'r-opprett-annet' }),
+      h('div', { class: 'r-knapperad' }, kanLagre() === 'nei'
+        ? lenkeKnapp('Åpne et annet med delingskode', rlenke('logg-inn'), { klasse: 'sekundar', ikon: 'laas', id: 'r-opprett-annet' })
+        : lenkeKnapp('Opprett eller åpne et annet', rlenke('logg-inn'), { klasse: 'primar', ikon: 'pluss', id: 'r-opprett-annet' }),
         knapp(T.glemNettleser, { id: 'r-glem-alle', onclick: loggUt })),
-      eksKort('r-mine-eksempel'))));
+      kanLagre() === 'nei' ? null : eksKort('r-mine-eksempel'))));
 }
 
 /* ---------- eksport: kopier i stedet for nedlasting ---------- */
@@ -563,7 +659,7 @@ function visInnstEksempel(ws) {
           'Deling med delingskode, redaktører, sikkerhetskopi, ny delingskode og sletting finnes bare i ekte arbeidsområder. Opprett et eget arbeidsområde for å prøve dem.',
         ], 'r-punkter r-liten'),
         h('div', { class: 'r-knapperad' }, knapp('Tilbakestill eksemplet', { klasse: 'sekundar liten', id: 'r-innst-tilbakestill-eksempel', onclick: tilbakestillEksempel }),
-          lenkeKnapp('Opprett eller åpne arbeidsområde', rlenke('logg-inn'), { klasse: 'sekundar liten' })))));
+          lenkeKnapp(opprettEllerApne(), rlenke('logg-inn'), { klasse: 'sekundar liten' })))));
 }
 
 /* ---------- RS13 del arbeidsområdet ---------- */
@@ -572,7 +668,7 @@ function delDialog(ws) {
     const dlg = tuDialog(T.delTittel,
       avsnitt('Eksemplet kan ikke deles. I et ekte arbeidsområde får du en delingskode som gir kolleger lesetilgang, og eieren kan legge til redaktører ved å søke opp navnet deres.', 'r-tekst'),
       avsnitt(TU_EKS_VARSEL, 'r-hjelp'),
-      h('div', { class: 'r-knapperad r-hoyrestilt' }, lenkeKnapp('Opprett eller åpne arbeidsområde', rlenke('logg-inn'), { klasse: 'sekundar', onclick: () => dlg.close() }),
+      h('div', { class: 'r-knapperad r-hoyrestilt' }, lenkeKnapp(opprettEllerApne(), rlenke('logg-inn'), { klasse: 'sekundar', onclick: () => dlg.close() }),
         knapp(T.lukk, { klasse: 'primar', id: 'r-eks-del-lukk', onclick: () => dlg.close() })));
     dlg.id = 'r-deldialog';
     dlg.querySelector('#r-eks-del-lukk').focus();

@@ -553,14 +553,12 @@ const grafen = (side) => side.evaluate(() => {
 
   // ---------- enkelttilganger i listen ----------
   await side.evaluate(() => { location.hash = '#/'; });
-  await side.waitForSelector('#innhold .fakta');
+  await side.waitForSelector('#innhold .forside');
   await rolig(side);
   const topp = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, (d.querySelector('a') || {}).getAttribute ? d.querySelector('a').getAttribute('href') : null]));
   const tEnk = topp.find((x) => x[0] === 'Enkelttilganger');
-  sjekk('toppfeltet (skjult på forsiden): Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
-  const start = await side.$$eval('#innhold .fakta > div', (d) => d.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent, x.querySelector('a') ? x.querySelector('a').getAttribute('href') : null]));
-  sjekk('oversikten: fem nøkkeltall, det femte er Enkelttilganger (1 699) og klikkbart', start.length === 5 && start[4][0] === 'Enkelttilganger' && start[4][1] === '1\u00a0699' && start[4][2] === '#/enkelttilganger',
-    start.map((x) => x[0] + ' ' + x[1]).join(' · '));
+  sjekk('toppfeltet: Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
+  sjekk('oversikten: nøkkeltallene står bare i toppfeltet, ikke en gang til i innholdet', !(await side.$('#innhold .forside .fakta')));
   sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#innhold .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomhet,Privatperson');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
@@ -578,10 +576,10 @@ const grafen = (side) => side.evaluate(() => {
       eksempler: document.querySelectorAll('.forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#innhold .side-merknad a[href="#/om"]'),
     };
   });
-  sjekk('forsiden: ingen områdeliste til venstre, ingen detaljkolonne til høyre og ingen nøkkeltall i toppfeltet', fs.modus && !fs.venstre && !fs.hoyre && !fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
+  sjekk('forsiden: ingen områdeliste til venstre, ingen detaljkolonne til høyre, og nøkkeltallene i toppfeltet vises', fs.modus && !fs.venstre && !fs.hoyre && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
   sjekk('forsiden: innholdet er sentrert og høyst 1000 piksler bredt', fs.bredde <= 1000 && fs.bredde > 900, String(fs.bredde));
-  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, nøkkeltall, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
-    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,fakta,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
+  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
+    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
   sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
   sjekk('forsiden: snarveiene Utforsk fullmaktsområdene, Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && /^#\/omrade\//.test(fs.snarveier[0][1])
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
@@ -603,7 +601,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: «Gjelder for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomhet' && enBoks.full && enBoks.etikett === 'Oversikt · gjelder for virksomhet', JSON.stringify(enBoks));
   await side.click('#gjelder-for button[data-for="alle"]');
   await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 2);
-  await side.click('#innhold .fakta a[href="#/enkelttilganger"]');
+  await side.click('#nokkeltall a[href="#/enkelttilganger"]');
   await side.waitForSelector('#enk-liste .enk-gruppe');
   await rolig(side);
   const el = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, status: document.querySelector('#enk-status').textContent,

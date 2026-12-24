@@ -693,7 +693,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* ---------- forsiden (skissen F01): uten områdeliste og detaljkolonne ---------- */
 /* Bare midtkolonnen, sentrert og høyst 1000 piksler bred. Nøkkeltallene i toppfeltet skjules, for de står i innholdet,
    og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
-.forside-modus .omrader, .forside-modus .hoyre, .forside-modus .topp .nokkeltall { display: none; }
+.forside-modus .omrader, .forside-modus .hoyre { display: none; }
 .forside-modus .midt { flex-basis: 100%; }
 .forside { max-width: 1000px; margin: 0 auto; }
 .forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }

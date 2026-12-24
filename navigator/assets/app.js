@@ -593,13 +593,12 @@ async function visStart() {
   const alle = tilstand.omrader;
   const del = (gt) => {
     const o = alle.filter((x) => x.gruppetype === gt);
-    return { omrader: o.length, pakker: o.reduce((n, x) => n + x.pakker.length, 0), grupper: [...new Set(o.map((x) => x.gruppe))].sort((a, b) => a.localeCompare(b, 'nb')) };
+    return { omrader: o.length, pakker: o.reduce((n, x) => n + x.pakker.length, 0) };
   };
   const v = del('Organisasjon');
   const p = del('Person');
   const boks = (tittel, d, tekst) => `<div class="kort boks"><h2>${tittel}</h2><p>${tekst}</p>
-<dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl>
-<p>${d.grupper.length ? d.grupper.map(esc).join(' · ') : 'Ingen med innstillingene du har valgt.'}</p></div>`;
+<dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
   // «Utforsk fullmaktsområdene» åpner det første området med innstillingene som er valgt; da vises områdelisten igjen.
   const utforsk = alle[0] ? lenke('omrade', alle[0].id) : '#/om';
   sokTilTopp();
@@ -614,7 +613,6 @@ async function visStart() {
 <a class="knapp sekundar" href="#/datakart">Åpne Datakart</a>
 <a class="knapp sekundar" href="#/enkelttilganger">Enkelttilganger</a>
 </nav>
-${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roller, 'Roller'], [u.tjenester, 'Tjenester'], [u.enkelttilganger, 'Enkelttilganger', false, '#/enkelttilganger']])}
 <div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}

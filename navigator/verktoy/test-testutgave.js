@@ -762,8 +762,8 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  sjekk('Rediger tekster: figuretiketter og overskrifter på oversikten kan redigeres', ['Fullmaktsområder', 'Tilgangspakker', 'Tjenester', 'Enkelttilganger', 'Skaper oversikt over virksomhetens Altinn-tilganger'].every(harTekst),
-    ['Fullmaktsområder', 'Tilgangspakker', 'Tjenester', 'Enkelttilganger', 'Skaper oversikt over virksomhetens Altinn-tilganger'].filter((t) => !harTekst(t)).join(', '));
+  const oversiktTekster = ['Utforsk fullmaktsområdene', 'Enkelttilganger', 'Virksomhet', 'Skaper oversikt over virksomhetens Altinn-tilganger'];
+  sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   await gaa(side, '#/rolle/daglig-leder');
   await side.waitForTimeout(300);
   sjekk('Rediger tekster: Altinn-navn som er lik en katalogtekst («Daglig leder»), kan ikke redigeres', !(await side.evaluate(() => [...document.querySelectorAll('[data-tu-tekst]')].some((e) => e.textContent.trim() === 'Daglig leder'))));

@@ -176,7 +176,7 @@ const API={pk:'https://platform.altinn.no/accessmanagement/api/v1/meta/info/acce
 const D=window.ALTINN_DATA||{areas:[],packages:[],roles:[],resources:{},fetched:'',variant:'KOMM'};
 let PK=[],ROLES=[],AREA=new Map(),RES=D.resources||{},PKBY=new Map(),GIVEN=new Map();
 // Utfasede roller og tjenester (fra den gamle plattformen) vises ikke noe sted på siden. Samme definisjon som
-// navigator/verktoy/bygg-data.py: tjeneste = ressurstypen MigratedApp, migrert korrespondanse i id-en eller merket som
+// navigator/verktoy/bygg-data-lib.php: tjeneste = ressurstypen MigratedApp, migrert korrespondanse i id-en eller merket som
 // migrert i tittelen; rolle = kilden til den gamle plattformen. Uttrekket i altinn-data.js er rådata og har dem fortsatt.
 const UTFASET_TJ=new Set(Object.entries(RES).filter(([id,r])=>r[2]==='MigratedApp'||/migratedcorrespondence/i.test(id)||/migrert fra altinn ?2/i.test(r[0]||'')).map(([id])=>id));
 const utfasetRolle=r=>r.provider==='Altinn 2';

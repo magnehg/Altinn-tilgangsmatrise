@@ -518,7 +518,7 @@ export function lagApi({ hent }) {
       if (navn === 'kart') {
         P.filtre(); // for= valideres som på de andre rutene
         const tekst = await hent('kart', true);
-        if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.py.', 503);
+        if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
       }
       const D = await data();

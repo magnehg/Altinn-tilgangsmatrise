@@ -52,7 +52,7 @@
  * uten handlinger. Altinn avgjør hva den enkelte faktisk får se og delegere.
  *   PUT    /api/arbeidsomrade/{aid}/pakker/{pid}
  *   DELETE /api/arbeidsomrade/{aid}/pakker/{pid}   fjernes også fra alle roller
- * Utfasede tjenester og roller (data/fjernede.json, laget av verktoy/bygg-data.py) fjernes stille fra eldre lagrede
+ * Utfasede tjenester og roller (data/fjernede.json, laget av verktoy/bygg-data.php) fjernes stille fra eldre lagrede
  * roller og pakker: de tas ut når arbeidsområdet leses (visning, samlet tilgang, eksport, delt lesevisning), og blir
  * ikke lagret igjen. En skreddersydd pakke der alle tilgangene var utfasede, fjernes på samme måte (også fra rollene).
  * Id-er som sendes inn for slike valg, hoppes over uten feil. Andre id-er som ikke lenger finnes

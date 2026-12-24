@@ -1,0 +1,82 @@
+<?php
+/**
+ * Navigatøren – bygger datafilene (navigator/data/*.json). Kommandolinje; selve arbeidet gjøres i bygg-data-lib.php.
+ *
+ * Bruk:
+ *   php verktoy/bygg-data.php
+ *       Henter alt på nytt fra Altinns åpne API-er (platform.altinn.no): tilgangspakker, roller, pakker per rolle,
+ *       tjenester per pakke, tjenesteregisteret, ikoner og policy-regler for hver tjeneste (10 samtidige kall).
+ *   php verktoy/bygg-data.php --fra-mappe <mappe> --altinn-data <altinn-data.js>
+ *       Bygger fra lagrede filer. Mappen skal inneholde rules.json
+ *       ({tjeneste-id: {"accesspackage:<slug>": [handlinger], "rolecode:<KODE>": [...]}}),
+ *       resourceregistry_api_v1_resource_resourcelist (tjenesteregisteret) og eventuelt
+ *       extra.json ({"res": {pakke-uuid: [tjenester fra pakke-API-et]}}).
+ *
+ * Valgfritt: --ut <mappe> (standard: data/ ved siden av verktoy/), --lagre-kilder <mappe>
+ * (lagrer rådata ved henting, slik at bygget kan gjentas med --fra-mappe).
+ * Krav: PHP 8.1+ med curl, json og mbstring. Ingen Composer, ingen andre utvidelser.
+ * På serveren kjøres oppdateringen vanligvis via api/oppdater (se README), ikke herfra.
+ *
+ * Utgangskoder som i den tidligere Python-utgaven: 0 ferdig, 1 feil (melding på stderr), 2 feil i argumentene.
+ */
+declare(strict_types=1);
+
+namespace Navigatoren\Bygg;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
+require_once __DIR__ . '/bygg-data-lib.php';
+
+const BRUK = 'usage: bygg-data.php [-h] [--fra-mappe FRA_MAPPE] [--altinn-data ALTINN_DATA]
+                     [--ut UT] [--lagre-kilder LAGRE_KILDER]';
+
+function argfeil(string $melding): never
+{
+    fwrite(STDERR, BRUK . "\nbygg-data.php: error: " . $melding . "\n");
+    exit(2);
+}
+
+$flagg = ['--fra-mappe' => 'fra_mappe', '--altinn-data' => 'altinn_data', '--ut' => 'ut', '--lagre-kilder' => 'lagre_kilder'];
+$valg = [];
+$args = array_slice($argv, 1);
+for ($i = 0; $i < count($args); $i++) {
+    $a = $args[$i];
+    if ($a === '-h' || $a === '--help') {
+        echo BRUK, "\n\nBygger navigator/data/*.json fra Altinns åpne API-er eller lagrede filer.\n\n",
+            "options:\n  -h, --help            vis denne hjelpen\n",
+            "  --fra-mappe FRA_MAPPE mappe med rules.json, resourceregistry_api_v1_resource_resourcelist og extra.json\n",
+            "  --altinn-data ALTINN_DATA\n                        altinn-data.js (kreves sammen med --fra-mappe)\n",
+            "  --ut UT               utmappe (standard: data/ ved siden av verktoy/)\n",
+            "  --lagre-kilder LAGRE_KILDER\n                        lagre rådata hit ved henting\n";
+        exit(0);
+    }
+    $verdi = null;
+    if (str_contains($a, '=') && str_starts_with($a, '--')) {
+        [$a, $verdi] = explode('=', $a, 2);
+    }
+    // argparse godtar entydige forkortelser (--fra for --fra-mappe)
+    $treff = array_values(array_filter(array_keys($flagg), static fn($f) => $f === $a || ($a !== '--' && str_starts_with($f, $a) && strlen($a) > 2)));
+    if (count($treff) !== 1 || !str_starts_with($a, '--')) {
+        argfeil(count($treff) > 1 ? 'ambiguous option: ' . $a : 'unrecognized arguments: ' . $a);
+    }
+    if ($verdi === null) {
+        if (!isset($args[$i + 1]) || str_starts_with($args[$i + 1], '--')) {
+            argfeil('argument ' . $treff[0] . ': expected one argument');
+        }
+        $verdi = $args[++$i];
+    }
+    $valg[$flagg[$treff[0]]] = $verdi;
+}
+if (!empty($valg['fra_mappe']) && empty($valg['altinn_data'])) {
+    argfeil('--altinn-data må oppgis sammen med --fra-mappe');
+}
+
+try {
+    bygg_kjor($valg);
+} catch (ByggFeil $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}

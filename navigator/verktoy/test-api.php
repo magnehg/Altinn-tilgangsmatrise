@@ -572,7 +572,11 @@ sjekk('405 har Allow', ($r['hoder']['allow'] ?? '') === 'GET, HEAD');
 sjekk('DELETE gir 405', hent('DELETE', '/api/pakke/a-ordning')['status'] === 405);
 sjekk('ukjent rute gir 404', hent('GET', '/api/finnes-ikke')['status'] === 404);
 sjekk('?r= virker også', hent('GET', '/api/index.php?r=pakke/a-ordning')['json']['pakke']['id'] === 'a-ordning');
-sjekk('verktoy/ er stengt', hent('GET', '/verktoy/bygg-data.py')['status'] === 403);
+sjekk('verktoy/ er stengt', hent('GET', '/verktoy/bygg-data.php')['status'] === 403);
+sjekk('verktoy/ er stengt (lib)', hent('GET', '/verktoy/bygg-data-lib.php')['status'] === 403);
+// 403 fra Apache (api/.htaccess); router.php sender alt under /api til index.php, som svarer 404 for ukjent rute.
+sjekk('api/oppdater.php kan ikke kalles direkte', in_array(hent('GET', '/api/oppdater.php')['status'], [403, 404], true));
+sjekk('oppdateringssiden uten nøkkel gir 403', hent('GET', '/api/oppdater')['status'] === 403);
 sjekk('data/ er stengt', hent('GET', '/data/meta.json')['status'] === 403);
 sjekk('data/ er stengt også med //', hent('GET', '//data/meta.json')['status'] === 403);
 

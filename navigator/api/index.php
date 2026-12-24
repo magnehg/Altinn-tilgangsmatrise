@@ -19,12 +19,13 @@
  *   slike tjenester (enkeltvis=0: bare dem som ikke kan). Altinn avgjør hva den enkelte faktisk får delegert.
  * Egne roller og skreddersydde tilgangspakker (lagring, innlogging med e-post, skriving): se api/roller.php
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
- *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.py).
+ *   GET|POST /api/oppdater?nokkel=…   henter dataene på nytt i bakgrunnen (kalles av en ekstern tjeneste; se api/oppdater.php)
+ *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
  * Felles parametre:
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
- *     offentlig/privat er fjernet, og utfasede tjenester og roller er tatt ut av dataene (se verktoy/bygg-data.py).
+ *     offentlig/privat er fjernet, og utfasede tjenester og roller er tatt ut av dataene (se verktoy/bygg-data-lib.php).
  * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter);
  * med alle=1 i tillegg «raa» (hele rådataposten og alle regler).
  */
@@ -79,7 +80,7 @@ function bygg_indekser(): array
     foreach (DATAFILER as $f) {
         $tekst = @file_get_contents(DATAMAPPE . "/$f.json");
         if ($tekst === false) {
-            throw new ApiFeil("Datafilen $f.json mangler. Kjør verktoy/bygg-data.py.", 503);
+            throw new ApiFeil("Datafilen $f.json mangler. Kjør verktoy/bygg-data.php.", 503);
         }
         $d[$f] = json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
     }
@@ -189,7 +190,7 @@ function tjenestedetaljer(string $id): ?array
     $alle = static function () use ($sti): array {
         $tekst = @file_get_contents($sti);
         if ($tekst === false) {
-            throw new ApiFeil('Datafilen ' . DETALJFIL . '.json mangler. Kjør verktoy/bygg-data.py.', 503);
+            throw new ApiFeil('Datafilen ' . DETALJFIL . '.json mangler. Kjør verktoy/bygg-data.php.', 503);
         }
         return json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
     };
@@ -764,7 +765,7 @@ function rute_kart(string $etag, bool $hode): void
     filtre();
     $tekst = @file_get_contents(DATAMAPPE . '/' . KARTFIL . '.json');
     if ($tekst === false || $tekst === '') {
-        throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.py.', 503);
+        throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
     }
     if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === '*') {
         http_response_code(304);
@@ -846,6 +847,11 @@ function kjor(): void
     $metode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $hode = $metode === 'HEAD';
     $forste = explode('/', rute())[0];
+    if ($forste === 'oppdater' && rute() === 'oppdater') {
+        require_once __DIR__ . '/oppdater.php'; // oppdatering av dataene, kalt av en ekstern tjeneste (se README)
+        oppdater_kjor($metode);
+        return;
+    }
     if (r_er_rute($forste)) {
         roller_kjor(explode('/', rute()), $metode); // Egne roller: egen ruting, skriving, ingen cache (api/roller.php)
         return;

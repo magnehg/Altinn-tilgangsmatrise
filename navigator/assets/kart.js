@@ -1,7 +1,7 @@
 /* Datakart – det fortløpende nettverkskartet i Navigatøren (#/datakart).
  * Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
  *
- * Dataene kommer fra GET /api/kart (data/kart.json). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.py.
+ * Dataene kommer fra GET /api/kart (data/kart.json). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.php.
  * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
  * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er Navigatørens CSS-variabler,
  * så kartet følger fargetemaet.

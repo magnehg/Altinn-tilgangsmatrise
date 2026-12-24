@@ -1,6 +1,6 @@
 <?php
 /**
- * Konfig for Egne roller i Navigatøren.
+ * Konfig for Navigatøren: Egne roller og oppdateringssiden for dataene (seksjonen 'oppdatering' nederst).
  * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig virker Egne roller bare i utvikling
  * (php -S): da ligger lagringen i navigator/lagring og e-post går i logg-modus (lenkene skrives til lagring/epost.logg).
  * I drift svarer API-et 503 hvis fila mangler, hvis e-post er i logg-modus, hvis basisUrl ikke er https:// eller hvis
@@ -42,5 +42,15 @@ return [
         'ipPerTime' => 20,          // forespørsler om innloggingslenke per IP-adresse per time
         'invitasjonerPerTime' => 20, // invitasjoner per arbeidsområde per time
         'invitasjonerPerKontoPerTime' => 30, // invitasjoner per innlogget redaktør per time (alle arbeidsområder)
+    ],
+
+    // Oppdateringssiden /api/oppdater, som en ekstern tjeneste kaller med jevne mellomrom (serveren har ikke cron).
+    // Se README, «Oppdatere dataene». Uten nøkkel (eller med under 32 tegn) er siden stengt og svarer 403.
+    'oppdatering' => [
+        // Lag f.eks. med: php -r 'echo bin2hex(random_bytes(32)), "\n";'
+        'nokkel' => '',
+        'minsteAvstand' => 21600, // sekunder mellom to vellykkede hentinger (6 timer); hyppigere kall gjør ingenting
+        'ventEtterFeil' => 1800,  // sekunder før et nytt forsøk etter en feilet henting
+        // 'logg' => '/var/log/datanavigator/oppdatering.logg', // standard: <lagring>/logg/oppdatering.logg
     ],
 ];

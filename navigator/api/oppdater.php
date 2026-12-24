@@ -19,9 +19,11 @@
  * Lås, status og logg ligger i lagringsmappa (utenfor webroten i drift): oppdatering.laas, oppdatering-status.json
  * og logg/oppdatering.logg.
  *
- * Skrivingen: dataene bygges i en ny mappe (data/.ny-…), valideres, og hver fil flyttes så på plass med rename
- * (meta.json sist, siden ETag og cachenøkler bygger på den). En feilet henting rører ikke de gamle filene.
- * Etter en vellykket kjøring tømmes API-ets hurtigbuffer (data/.cache og APCu i samme prosessgruppe).
+ * Skrivingen: alt-eller-ingenting. En henting der noen kall feilet for godt (nettfeil, 5xx, 429, tidsavbrudd), eller
+ * der nøkkeltallene faller mer enn maksFall mot gjeldende data, avvises før noe skrives. Ellers skrives dataene til en
+ * ny versjonsmappe data/.v-…, og pekerfila data/.aktiv byttes med én rename (se verktoy/datamappe.php), så API-et ser
+ * enten hele det gamle eller hele det nye datasettet. Etter en vellykket kjøring tømmes API-ets hurtigbuffer
+ * (data/.cache og APCu i samme prosessgruppe). Kommandolinjen (verktoy/bygg-data.php) bruker samme lås på data/.
  */
 declare(strict_types=1);
 
@@ -42,6 +44,8 @@ function oppd_konfig(): array
         'nokkel' => '',             // minst 32 tegn; tom = oppdateringssiden er stengt (403)
         'minsteAvstand' => 21600,   // sekunder mellom vellykkede hentinger (6 timer)
         'ventEtterFeil' => 1800,    // sekunder før nytt forsøk etter en feilet henting
+        'maksFall' => 0.3,          // avvis nye data hvis antall tjenester, tilganger o.l. faller mer enn 30 %
+        'hengerEtter' => 3600,      // sekunder: en kjøring som har gått lenger, meldes som «henger» i status
         'logg' => null,             // loggfil (standard: <lagring>/logg/oppdatering.logg)
         'testFraMappe' => null,     // bare for test: bygg fra lagrede rådata i stedet for å hente fra nettet
         'testAltinnData' => null,   //   (som --fra-mappe og --altinn-data på kommandolinjen)
@@ -166,20 +170,32 @@ function oppd_tom_cache(): void
     }
 }
 
-function oppd_fjern_mappe(string $mappe): void
+/** Minnegrensen og toppforbruket, for loggen ved feil. */
+function oppd_minne(): string
 {
-    foreach (glob($mappe . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
-        if (is_file($f) || is_link($f)) {
-            @unlink($f);
-        }
+    return sprintf('memory_limit=%s, topp %.0f MB', (string) ini_get('memory_limit'), memory_get_peak_usage(true) / 1048576);
+}
+
+/**
+ * Har forrige kjøring stoppet uten å skrive sluttstatus (prosessen drept, f.eks. av tidsavbrudd i PHP-FPM)?
+ * Kalles bare når ingen holder låsen, så «kjorer» i statusfila kan ikke være sann lenger. Statusen rettes da til
+ * «feilet», så ventEtterFeil gjelder og status-siden ikke viser en kjøring som aldri slutter.
+ */
+function oppd_rett_avbrutt(array $s, array $k): array
+{
+    if (($s['kjorer'] ?? false) !== true) {
+        return $s;
     }
-    @rmdir($mappe);
+    $s = array_replace($s, ['kjorer' => false, 'sisteSlutt' => (int) ($s['sisteStart'] ?? time()), 'varighetSek' => null,
+        'lyktes' => false, 'melding' => 'Forrige kjøring stoppet uten å bli ferdig (prosessen ble avsluttet); se loggen.']);
+    oppd_skriv_status($s);
+    oppd_logg($k, 'FEIL. Forrige kjøring (start ' . oppd_tid((int) $s['sisteSlutt']) . ') stoppet uten å bli ferdig.');
+    return $s;
 }
 
 /** Selve jobben. Kjøres etter at svaret er sendt, med låsen holdt. */
 function oppd_jobb(array $k): void
 {
-    @ini_set('memory_limit', '512M');
     set_time_limit(0);
     $start = time();
     $t0 = microtime(true);
@@ -188,20 +204,18 @@ function oppd_jobb(array $k): void
     oppd_skriv_status($s);
     $testmodus = is_string($k['testFraMappe']) && $k['testFraMappe'] !== '';
     oppd_logg($k, 'Start' . ($testmodus ? ' (testmodus: leser lagrede rådata)' : '') . '.');
-    $ny = DATAMAPPE . '/.ny-' . getmypid() . '-' . bin2hex(random_bytes(4));
-    // Stopper prosessen uten unntak (minnegrense, tidsavbrudd i PHP-FPM), skal statusen ikke bli stående på «kjører».
+    // Stopper prosessen uten unntak (minnegrense, tidsavbrudd i PHP), skal statusen ikke bli stående på «kjører».
+    // Halvferdige mapper ryddes av neste kjøring (rydd_ut i bygget). Ved SIGKILL kjører ikke dette; da retter
+    // oppd_rett_avbrutt() statusen ved neste kall.
     $ferdig = false;
-    register_shutdown_function(static function () use (&$ferdig, $k, $start, $ny): void {
+    register_shutdown_function(static function () use (&$ferdig, $k, $start): void {
         if ($ferdig) {
             return;
         }
         $feil = error_get_last();
-        if (is_dir($ny)) {
-            oppd_fjern_mappe($ny);
-        }
         oppd_skriv_status(array_replace(oppd_les_status(), ['kjorer' => false, 'sisteStart' => $start, 'sisteSlutt' => time(),
             'varighetSek' => time() - $start, 'lyktes' => false, 'melding' => 'Hentingen ble avbrutt; se loggen.']));
-        oppd_logg($k, 'FEIL. Avbrutt' . ($feil ? ': ' . $feil['message'] : '.'));
+        oppd_logg($k, 'FEIL. Avbrutt' . ($feil ? ': ' . $feil['message'] : '.') . ' (' . oppd_minne() . ')');
     });
     $melding = '';
     $lyktes = false;
@@ -209,7 +223,9 @@ function oppd_jobb(array $k): void
     try {
         require_once __DIR__ . '/../verktoy/bygg-data-lib.php';
         $valg = [
-            'ut' => $ny,
+            'ut' => DATAMAPPE,
+            'versjonert' => true,
+            'maks_fall' => (float) $k['maksFall'],
             'logg' => static function (string $t) use ($k): void {
                 oppd_logg($k, '  ' . $t);
             },
@@ -222,15 +238,6 @@ function oppd_jobb(array $k): void
             $valg['altinn_data'] = $k['testAltinnData'];
         }
         $r = bygg_kjor($valg);
-        // Flytt filene på plass: alle andre først, meta.json sist.
-        $filer = glob($ny . '/*.json') ?: [];
-        usort($filer, static fn($a, $b) => (basename($a) === 'meta.json') <=> (basename($b) === 'meta.json') ?: strcmp($a, $b));
-        foreach ($filer as $f) {
-            if (!@rename($f, DATAMAPPE . '/' . basename($f))) {
-                throw new RuntimeException('Kunne ikke flytte ' . basename($f) . ' på plass.');
-            }
-        }
-        @unlink(DATAMAPPE . '/kart-altinn2.json'); // fra eldre bygg
         oppd_tom_cache();
         $antall = $r['antall'];
         $lyktes = true;
@@ -238,11 +245,7 @@ function oppd_jobb(array $k): void
     } catch (ByggFeil $e) {
         $melding = 'Feilet: ' . $e->getMessage();
     } catch (Throwable $e) {
-        $melding = 'Feilet: ' . get_class($e) . ': ' . $e->getMessage();
-    } finally {
-        if (is_dir($ny)) {
-            oppd_fjern_mappe($ny);
-        }
+        $melding = 'Feilet: ' . get_class($e) . ': ' . $e->getMessage() . ' (' . oppd_minne() . ')';
     }
     $slutt = time();
     $s = oppd_les_status();
@@ -287,16 +290,25 @@ function oppdater_kjor(string $metode): void
         oppd_svar(503, ['feil' => 'Kan ikke åpne låsfila.', 'status' => 503]);
         return;
     }
-    $har_las = flock($las, LOCK_EX | LOCK_NB);
+    $er_status = isset($_GET['status']);
+    // Status tar en delt lås (så to statuskall eller et statuskall og et ping ikke stenger hverandre ute på samme måte
+    // som en kjøring); en kjøring holder eksklusiv lås hele tiden.
+    $har_las = flock($las, ($er_status ? LOCK_SH : LOCK_EX) | LOCK_NB);
     $s = oppd_les_status();
+    if ($har_las) {
+        $s = oppd_rett_avbrutt($s, $k);
+    }
     $neste = oppd_neste($s, $k);
 
-    if (isset($_GET['status'])) {
+    if ($er_status) {
         if ($har_las) {
             flock($las, LOCK_UN);
         }
+        $start = isset($s['sisteStart']) ? (int) $s['sisteStart'] : null;
         oppd_svar(200, [
             'kjorer' => !$har_las,
+            // En kjøring som har holdt på lenger enn hengerEtter, har trolig hengt seg opp (låsen slippes når prosessen dør).
+            'henger' => !$har_las && $start !== null && time() - $start > (int) $k['hengerEtter'],
             'sisteStart' => oppd_tid(isset($s['sisteStart']) ? (int) $s['sisteStart'] : null),
             'sisteSlutt' => oppd_tid(isset($s['sisteSlutt']) ? (int) $s['sisteSlutt'] : null),
             'varighetSek' => $s['varighetSek'] ?? null,

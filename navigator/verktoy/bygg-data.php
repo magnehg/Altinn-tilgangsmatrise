@@ -14,10 +14,12 @@
  *
  * Valgfritt: --ut <mappe> (standard: data/ ved siden av verktoy/), --lagre-kilder <mappe>
  * (lagrer rådata ved henting, slik at bygget kan gjentas med --fra-mappe).
- * Krav: PHP 8.1+ med curl, json og mbstring. Ingen Composer, ingen andre utvidelser.
+ * Krav: PHP 8.1+ med curl, json og mbstring, og memory_limit minst 256M. Ingen Composer, ingen andre utvidelser.
  * På serveren kjøres oppdateringen vanligvis via api/oppdater (se README), ikke herfra.
  *
- * Utgangskoder som i den tidligere Python-utgaven: 0 ferdig, 1 feil (melding på stderr), 2 feil i argumentene.
+ * Alt-eller-ingenting: feiler et kall mot Altinn for godt, skrives ingenting. Bare én kjøring kan skrive til samme
+ * ut-mappe om gangen (samme lås som oppdateringssiden), og filene byttes slik at de gamle legges tilbake hvis noe feiler.
+ * Utgangskoder som i den tidligere Python-utgaven: 0 ferdig, 1 feil (én linje på stderr), 2 feil i argumentene.
  */
 declare(strict_types=1);
 
@@ -63,14 +65,18 @@ for ($i = 0; $i < count($args); $i++) {
         argfeil(count($treff) > 1 ? 'ambiguous option: ' . $a : 'unrecognized arguments: ' . $a);
     }
     if ($verdi === null) {
-        if (!isset($args[$i + 1]) || str_starts_with($args[$i + 1], '--')) {
+        // Som argparse: en verdi som ser ut som et flagg (begynner med «-», men er ikke «-» alene eller et negativt
+        // tall), godtas ikke som verdi. Med «=» (--ut=-x) godtas alt.
+        $neste = $args[$i + 1] ?? null;
+        if ($neste === null || (str_starts_with($neste, '-') && $neste !== '-' && !preg_match('/^-[0-9]+$|^-[0-9]*\.[0-9]+$/', $neste))) {
             argfeil('argument ' . $treff[0] . ': expected one argument');
         }
         $verdi = $args[++$i];
     }
     $valg[$flagg[$treff[0]]] = $verdi;
 }
-if (!empty($valg['fra_mappe']) && empty($valg['altinn_data'])) {
+// Som «if a.fra_mappe» i Python: bare en tom verdi regnes som manglende («0» er en gyldig mappe).
+if (($valg['fra_mappe'] ?? '') !== '' && ($valg['altinn_data'] ?? '') === '') {
     argfeil('--altinn-data må oppgis sammen med --fra-mappe');
 }
 
@@ -78,5 +84,9 @@ try {
     bygg_kjor($valg);
 } catch (ByggFeil $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+} catch (\Throwable $e) {
+    // Uventede feil (korrupt JSON, uventet form på et API-svar …): kode 1 som et uncaught exception i Python, ikke 255.
+    fwrite(STDERR, 'Feil: ' . get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ")\n");
     exit(1);
 }

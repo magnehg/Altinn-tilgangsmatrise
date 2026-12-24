@@ -8,7 +8,9 @@
  * <rådatamappe> er en mappe med lagrede rådata (rules.json, resourceregistry_api_v1_resource_resourcelist, extra.json),
  * som --fra-mappe. altinn-data.js er standard den i roten av repoet. Port er standard 8865.
  *
- * 1. Enhetstester av Python-etterligningen (flyttall som repr, round, fma, math.dist, hash og settrekkefølge).
+ * 1. Enhetstester av Python-etterligningen (flyttall som repr, round, fma, math.dist, hash og settrekkefølge, JSON med
+ *    {"0": …} og store heltall, html.unescape, str.lower med sluttsigma, datoer) og av skrivingen (publiser: versjonert
+ *    med pekerfil, og tilbakerulling når en fil ikke kan flyttes), lås og avvisning ved stort fall.
  * 2. Kommandolinjen: bygger fra rådataene til en midlertidig mappe og sammenligner alle filene byte for byte med de
  *    innsjekkede navigator/data/*.json (laget med Python-utgaven fra de samme rådataene). Eneste lovlige avvik er
  *    tidsstempelet meta.generert.
@@ -23,11 +25,17 @@ declare(strict_types=1);
 
 namespace Navigatoren\Bygg;
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 require_once __DIR__ . '/bygg-data-lib.php';
 
 $NAV = dirname(__DIR__);
 $RAA = $argv[1] ?? null;
 $ALTINN = $argv[2] ?? dirname($NAV) . '/altinn-data.js';
+$ALTINN = realpath($ALTINN) ?: $ALTINN;
 $PORT = (int) ($argv[3] ?? 8865);
 $FILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'tjenester-detaljer', 'fjernede', 'kart'];
 $ok = 0;
@@ -104,6 +112,68 @@ foreach ($ins as [$p, $q]) {
 sjekk('settrekkefølge som CPython 3.13', array_map(static fn($n) => $unik[$n], $sett->nokler())
     === [21, 12, 23, 18, 8, 2, 17, 10, 3, 14, 5, 11, 24, 26, 19, 29, 6, 7, 28, 20, 15, 25, 22, 27, 13, 0, 9, 4, 1, 16]);
 sjekk('Unicode-mellomrom som str.isspace()', py_strip("\u{a0} a\u{202f}b \u{2028}") === "a\u{202f}b" && py_split("a\u{a0}b\tc") === ['a', 'b', 'c']);
+$j = '{"m":{"0":{"optional":true},"1":{}},"l":[{"0":"a"}],"n":12345678901234567890,"o":-98765432109876543210,'
+    . '"p":9223372036854775807,"q":"12345678901234567890","r":1.5e300}';
+sjekk('json: {"0": …} forblir objekt, store heltall forblir eksakte', json_skriv(json_les($j)) === str_replace('1.5e300', '1.5e+300', $j),
+    json_skriv(json_les($j)));
+sjekk('flat_nb beholder {"0": …} som objekt', json_skriv(flat_nb(json_les('{"0":"a","2":"","b":{"0":"x","1":" "}}'))) === '{"0":"a","b":{"0":"x"}}');
+sjekk('html.unescape som Python', py_html_unescape('&#150; &#x80; &copy og &amp &#0; &notit; &amp;lt; &#xD800; &#99999999; &zzz;')
+    === "\u{2013} \u{20ac} \u{a9} og & \u{fffd} \u{ac}it; &lt; \u{fffd} \u{fffd} &zzz;");
+sjekk('str.lower med gresk sluttsigma (også uten PHP 8.3)', lower_med_sluttsigma('ΑΣ ΟΔΟΣ. ΣΑ Σ') === 'ας οδος. σα σ'
+    && py_lower('ΑΣ Ελλάς') === 'ας ελλάς');
+sjekk('norsk_dato: måned 00 gir desember (som indeks -1 i Python)', norsk_dato('2025-00-10T00:00:00') === '10. desember 2025');
+sjekk('norsk_dato: måned 13 stopper bygget (som IndexError i Python)', (static function (): bool {
+    try {
+        norsk_dato('2025-13-01');
+        return false;
+    } catch (ByggFeil) {
+        return true;
+    }
+})());
+
+echo "\nSkriving, lås og kontroller\n";
+$P = sys_get_temp_dir() . '/navigator-test-publiser-' . bin2hex(random_bytes(4));
+mkdir($P, 0700);
+$data = ['meta' => ['generert' => 'ny'], 'a' => [1], 'b' => [2]];
+file_put_contents("$P/meta.json", '"gammel"');
+file_put_contents("$P/a.json", '"gammel a"');
+mkdir("$P/b.json"); // en mappe der b.json skal: rename feiler
+$f = '';
+try {
+    publiser($data, $P, false);
+} catch (ByggFeil $e) {
+    $f = $e->getMessage();
+}
+sjekk('publiser: feiler en fil, legges de gamle tilbake', str_contains($f, 'lagt tilbake') && file_get_contents("$P/a.json") === '"gammel a"'
+    && file_get_contents("$P/meta.json") === '"gammel"' && !glob("$P/.ny-*"), $f);
+rmdir("$P/b.json");
+$m = publiser($data, $P, false);
+sjekk('publiser: vanlige filer, meta skrevet', $m === $P && file_get_contents("$P/meta.json") === '{"generert":"ny"}' && file_get_contents("$P/b.json") === '[2]');
+$v1 = publiser(['meta' => ['generert' => 'v1']] + $data, $P, true);
+sjekk('publiser versjonert: pekerfila .aktiv peker på ny versjonsmappe', aktiv_datamappe($P) === $v1 && str_starts_with(basename($v1), '.v-')
+    && file_get_contents("$v1/meta.json") === '{"generert":"v1"}' && file_get_contents("$P/meta.json") === '{"generert":"ny"}');
+usleep(1100000);
+$v2 = publiser(['meta' => ['generert' => 'v2']] + $data, $P, false); // .aktiv finnes: versjonert også uten flagget
+usleep(1100000);
+$v3 = publiser(['meta' => ['generert' => 'v3']] + $data, $P, true);
+sjekk('publiser versjonert: gjeldende og forrige beholdes, eldre slettes', aktiv_datamappe($P) === $v3 && is_dir($v2) && !is_dir($v1)
+    && !glob("$P/.ny-*") && !glob("$P/.aktiv.*"), implode(' ', array_map('basename', glob("$P/.*") ?: [])));
+file_put_contents("$v3/meta.json", '{"antall":{"tjenester":3000,"tilganger":6836,"pakker":5}}');
+$f = '';
+try {
+    sjekk_mot_forrige(['tjenester' => 1986, 'tilganger' => 6836, 'pakker' => 1], $P, 0.3);
+} catch (ByggFeil $e) {
+    $f = $e->getMessage();
+}
+sjekk('stort fall i antall tjenester avviser bygget (små tall sjekkes ikke)', str_contains($f, 'tjenester 3000 → 1986') && !str_contains($f, 'pakker'), $f);
+$h = '';
+try {
+    krev_alle([['https://x/policy/rules', 'HTTP Error 503']], 'policy-regler');
+} catch (ByggFeil $e) {
+    $h = $e->getMessage();
+}
+sjekk('kall som feilet for godt stopper bygget', str_contains($h, '1 kall for policy-regler feilet'), $h);
+exec('rm -rf ' . escapeshellarg($P));
 
 if ($RAA === null || !is_dir($RAA)) {
     echo "\nIngen rådatamappe oppgitt: hopper over bygget og oppdateringssiden.\n";
@@ -140,11 +210,34 @@ sjekk('feil argument gir kode 2', (function (): bool {
     exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/bygg-data.php') . ' --fra-mappe x 2>/dev/null', $u, $k);
     return $k === 2;
 })());
-sjekk('manglende rådata gir kode 1', (function () use ($TMP): bool {
+sjekk('manglende rådata gir kode 1, og ingenting skrives', (function () use ($TMP): bool {
     exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, __DIR__ . '/bygg-data.php', '--fra-mappe', "$TMP/finnes-ikke",
         '--altinn-data', "$TMP/finnes-ikke.js", '--ut', "$TMP/ut2"])) . ' 2>/dev/null', $u, $k);
-    return $k === 1 && !is_dir("$TMP/ut2");
+    return $k === 1 && !glob("$TMP/ut2/*");
 })());
+$kjor = static function (array $args, ?string $cwd = null) use ($TMP): array {
+    $p = proc_open(array_merge([PHP_BINARY, __DIR__ . '/bygg-data.php'], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $ror, $cwd ?? $TMP);
+    $ut = stream_get_contents($ror[1]);
+    $err = stream_get_contents($ror[2]);
+    return [proc_close($p), $ut, $err];
+};
+[$k, , $e] = $kjor(['--fra-mappe', '0', '--altinn-data', $ALTINN, '--ut', "$TMP/ut3"]);
+sjekk('--fra-mappe 0 er mappa «0» (ikke henting fra nett)', $k === 1 && str_contains($e, 'Finner ikke 0/rules.json'), "kode $k: $e");
+[$k, , $e] = $kjor(['--ut', '-x']);
+sjekk('verdi som ser ut som et flagg gir kode 2', $k === 2 && str_contains($e, 'expected one argument'), "kode $k: $e");
+mkdir("$TMP/korrupt");
+file_put_contents("$TMP/korrupt/rules.json", '{"a":');
+[$k, , $e] = $kjor(['--fra-mappe', "$TMP/korrupt", '--altinn-data', $ALTINN, '--ut', "$TMP/ut4"]);
+sjekk('uventet feil (korrupt JSON) gir kode 1 og én linje, ikke 255', $k === 1 && str_starts_with($e, 'Feil: JsonException') && substr_count(trim($e), "\n") === 0, "kode $k: $e");
+$las = fopen("$TMP/ut", 'r');
+flock($las, LOCK_EX);
+[$k, , $e] = $kjor(['--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut"]);
+sjekk('to kjøringer mot samme mappe samtidig: den andre stopper', $k === 1 && str_contains($e, 'En annen kjøring'), "kode $k: $e");
+flock($las, LOCK_UN);
+fclose($las);
+exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M -d disable_functions=ini_set ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
+    '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut6"])) . ' 2>&1', $u6, $k6);
+sjekk('for lav memory_limit som ikke kan økes: kode 1 med klar melding', $k6 === 1 && str_contains(implode("\n", $u6), 'memory_limit er 128M'), "kode $k6: " . implode("\n", $u6));
 
 /* ---------- 3. oppdateringssiden ---------- */
 echo "\nOppdateringssiden (/api/oppdater)\n";
@@ -221,8 +314,10 @@ $r = kall('/api/oppdater?tving=1', ['Authorization: Bearer ' . $NOKKEL]);
 sjekk('tving=1 under kjøring (Bearer): fortsatt «kjører allerede»', $r['status'] === 200 && ($r['json']['status'] ?? '') === 'kjører allerede', $r['kropp']);
 $r = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 sjekk('status under kjøring: kjorer = true', $r['status'] === 200 && $r['json']['kjorer'] === true, $r['kropp']);
-sjekk('gamle data er urørt mens hentingen går', !is_file("$KOPI/data/kart.json")
+sjekk('gamle data er urørt mens hentingen går', !is_file("$KOPI/data/kart.json") && aktiv_datamappe("$KOPI/data") === "$KOPI/data"
     && str_contains((string) file_get_contents("$KOPI/data/meta.json"), '2000-01-01'));
+[$k, , $e] = $kjor(['--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$KOPI/data"]);
+sjekk('kommandolinjen mot data/ mens oppdateringen går: stopper (samme lås)', $k === 1 && str_contains($e, 'En annen kjøring'), "kode $k: $e");
 $t0 = microtime(true);
 do {
     usleep(500000);
@@ -232,10 +327,13 @@ sjekk('hentingen ble ferdig og lyktes', ($st['json']['kjorer'] ?? null) === fals
 sjekk('status har start, slutt, varighet og antall', isset($st['json']['sisteStart'], $st['json']['sisteSlutt'], $st['json']['varighetSek'],
     $st['json']['sisteVellykkede'], $st['json']['nesteTidligst']) && ($st['json']['antall']['tjenester'] ?? 0) > 0, $st['kropp']);
 printf("        (hentingen i bakgrunnen tok %s s)\n", $st['json']['varighetSek'] ?? '?');
-$avvik = sammenlign("$KOPI/data", "$NAV/data", $FILER);
+$AKTIV = aktiv_datamappe("$KOPI/data");
+sjekk('pekerfila data/.aktiv peker på en ny versjonsmappe', str_starts_with(basename($AKTIV), '.v-'), $AKTIV);
+$avvik = sammenlign($AKTIV, "$NAV/data", $FILER);
 sjekk('dataene etter oppdateringen er byte-like med fasit (unntatt meta.generert)', !$avvik, implode(', ', $avvik));
-sjekk('meta.generert er nytt', !str_contains((string) file_get_contents("$KOPI/data/meta.json"), '2000-01-01'));
-sjekk('ingen halvferdige mapper eller .tmp-filer i data/', !glob("$KOPI/data/.ny-*") && !glob("$KOPI/data/*.tmp"));
+sjekk('meta.generert er nytt', !str_contains((string) file_get_contents("$AKTIV/meta.json"), '2000-01-01'));
+sjekk('ingen halvferdige mapper eller .tmp-filer i data/', !glob("$KOPI/data/.ny-*") && !glob("$KOPI/data/*.tmp") && !glob("$KOPI/data/.aktiv.*"));
+sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", $FILER)));
 sjekk('hurtigbufferen (data/.cache) er tømt', !is_file("$KOPI/data/.cache/data-gammel.ser"));
 $logg = (string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg");
 sjekk('loggen har start og slutt', str_contains($logg, 'Start (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);
@@ -243,6 +341,8 @@ $m = kall('/api/meta');
 sjekk('API-et svarer med de nye dataene', $m['status'] === 200 && !str_contains($m['kropp'], '2000-01-01'), $m['status'] . ' ' . substr($m['kropp'], 0, 200));
 $k = kall('/api/kart');
 sjekk('/api/kart virker igjen', $k['status'] === 200 && $k['kropp'] === file_get_contents("$NAV/data/kart.json"));
+$k = kall('/api/tjeneste/' . rawurlencode((string) array_key_first(json_decode((string) file_get_contents("$NAV/data/tjenester-detaljer.json"), true))));
+sjekk('/api/tjeneste leser detaljene fra den nye versjonen', $k['status'] === 200, (string) $k['status']);
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL);
 sjekk('nytt kall rett etter: 200 «ikke nødvendig ennå»', $r['status'] === 200 && ($r['json']['status'] ?? '') === 'ikke nødvendig ennå', $r['kropp']);
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL, [], 'HEAD');
@@ -250,10 +350,19 @@ sjekk('HEAD starter aldri en henting', $r['status'] === 200);
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL, [], 'DELETE');
 sjekk('DELETE: 405', $r['status'] === 405);
 
+// Hentekall som feiler for godt (nektet tilkobling) og et legitimt «finnes ikke» (404) skilles.
+$harde = null;
+$sv = hent_mange([['url' => "http://127.0.0.1:$PORT/finnes-ikke.json", 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 5],
+    ['url' => 'http://127.0.0.1:1/', 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 5]],
+    ['logg_feil' => static function (string $t): void {
+    }], SAMTIDIGE, null, $harde);
+sjekk('henting: 404 gir null uten feil, nektet tilkobling gir feil etter nye forsøk', $sv === [null, null] && count($harde) === 1
+    && $harde[0][0] === 'http://127.0.0.1:1/', json_encode($harde));
+
 // En henting som feiler: de gamle dataene skal stå urørt.
 $for = [];
 foreach ($FILER as $f) {
-    $for[$f] = md5_file("$KOPI/data/$f.json");
+    $for[$f] = md5_file("$AKTIV/$f.json");
 }
 $konfig(['testFraMappe' => "$TMP/finnes-ikke"] + $standard);
 $r = kall('/api/oppdater?tving=1&nokkel=' . $NOKKEL);
@@ -267,13 +376,35 @@ sjekk('feilet henting vises i status uten detaljer', ($st['json']['lyktes'] ?? n
     && ($st['json']['melding'] ?? '') === 'Hentingen feilet; se loggen.' && !str_contains($st['kropp'], $TMP), $st['kropp']);
 $etter = [];
 foreach ($FILER as $f) {
-    $etter[$f] = md5_file("$KOPI/data/$f.json");
+    $etter[$f] = md5_file("$AKTIV/$f.json");
 }
-sjekk('de gamle dataene er urørt etter feilen', $for === $etter);
+sjekk('de gamle dataene er urørt etter feilen', $for === $etter && aktiv_datamappe("$KOPI/data") === $AKTIV);
 sjekk('ingen halvferdig mappe igjen etter feilen', !glob("$KOPI/data/.ny-*"));
 sjekk('feilen står i loggen', str_contains((string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg"), 'FEIL. Feilet: Finner ikke'));
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL);
 sjekk('etter en feil ventes det (ventEtterFeil): «ikke nødvendig ennå»', ($r['json']['status'] ?? '') === 'ikke nødvendig ennå', $r['kropp']);
+
+// Nye data med mye lavere tall enn de gjeldende avvises (her: gjeldende meta later som om det fantes flere tilganger).
+$konfig($standard);
+$gml = (string) file_get_contents("$AKTIV/meta.json");
+file_put_contents("$AKTIV/meta.json", preg_replace('/"tilganger":\d+/', '"tilganger":20000', $gml, 1));
+$r = kall('/api/oppdater?tving=1&nokkel=' . $NOKKEL);
+$t0 = microtime(true);
+do {
+    usleep(300000);
+    $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+} while (($st['json']['kjorer'] ?? true) && microtime(true) - $t0 < 120);
+sjekk('stort fall mot gjeldende data: avvist, pekeren står', $r['status'] === 202 && ($st['json']['lyktes'] ?? null) === false
+    && aktiv_datamappe("$KOPI/data") === $AKTIV
+    && str_contains((string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg"), 'Nye data avvist: mer enn 30 % nedgang (tilganger 20000 → '), $st['kropp']);
+file_put_contents("$AKTIV/meta.json", $gml);
+
+// En kjøring som ble drept uten å skrive sluttstatus (kjorer = true, men ingen holder låsen).
+$sf = "$TMP/lagring/oppdatering-status.json";
+file_put_contents($sf, json_encode(['kjorer' => true, 'sisteStart' => time() - 7200] + (array) json_decode((string) file_get_contents($sf), true)));
+$st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+sjekk('drept kjøring: status viser feilet, ikke «kjører»', ($st['json']['kjorer'] ?? null) === false && ($st['json']['henger'] ?? null) === false
+    && ($st['json']['lyktes'] ?? null) === false && str_contains((string) ($st['json']['melding'] ?? ''), 'stoppet uten å bli ferdig'), $st['kropp']);
 
 // Nøkkel i konfig som er for kort, eller ingen nøkkel: siden er stengt.
 $konfig(['nokkel' => 'kort'] + $standard);
@@ -285,7 +416,8 @@ sjekk('ingen nøkkel i konfig: 403', $r['status'] === 403 && $r['json'] === $ing
 
 // Sperrer
 foreach (['/api/oppdater.php', '/verktoy/bygg-data.php', '/verktoy/bygg-data-lib.php', '/verktoy/py-kompat.php',
-             '/data/.cache/', '/konfig/roller.php.eksempel', '/lagring/logg/oppdatering.logg'] as $sti) {
+             '/verktoy/test-bygg-data.php', '/verktoy/datamappe.php', '/data/.cache/', '/data/.aktiv', '/data/' . basename($AKTIV) . '/meta.json',
+             '/konfig/roller.php.eksempel', '/lagring/logg/oppdatering.logg'] as $sti) {
     $r = kall($sti . (str_contains($sti, 'oppdater') ? '?nokkel=' . $NOKKEL : ''));
     // /api/oppdater.php: 403 fra Apache (api/.htaccess); router.php sender den til index.php, som svarer 404.
     sjekk("$sti er sperret", $r['status'] === 403 || ($sti === '/api/oppdater.php' && $r['status'] === 404 && !str_contains($r['kropp'], 'startet')),

@@ -12,6 +12,11 @@
  */
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 $BASIS = rtrim($argv[1] ?? 'http://127.0.0.1:8765', '/');
 $ok = 0;
 $feil = 0;

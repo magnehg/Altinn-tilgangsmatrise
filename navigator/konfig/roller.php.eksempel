@@ -51,6 +51,8 @@ return [
         'nokkel' => '',
         'minsteAvstand' => 21600, // sekunder mellom to vellykkede hentinger (6 timer); hyppigere kall gjør ingenting
         'ventEtterFeil' => 1800,  // sekunder før et nytt forsøk etter en feilet henting
+        'maksFall' => 0.3,        // avvis nye data hvis antall tjenester, tilganger o.l. faller mer enn 30 % (se README)
+        'hengerEtter' => 3600,    // sekunder: en kjøring som har gått lenger, meldes som «henger» i ?status=1
         // 'logg' => '/var/log/datanavigator/oppdatering.logg', // standard: <lagring>/logg/oppdatering.logg
     ],
 ];

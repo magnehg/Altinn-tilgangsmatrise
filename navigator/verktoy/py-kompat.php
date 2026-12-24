@@ -22,7 +22,9 @@ namespace Navigatoren\Bygg;
 use stdClass;
 
 // Flyttall skrives med korteste sifferfølge som gir samme tall tilbake (som Pythons repr).
-ini_set('serialize_precision', '-1');
+if (function_exists('ini_set')) {
+    ini_set('serialize_precision', '-1');
+}
 
 const JSON_VALG = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS | JSON_THROW_ON_ERROR;
 
@@ -31,13 +33,69 @@ const PY_MELLOMROM = '\x{9}-\x{d}\x{1c}-\x{20}\x{85}\x{a0}\x{1680}\x{2000}-\x{20
 
 /* ---------- JSON ---------- */
 
+/**
+ * En JSON-ordbok som PHP ellers ville forveksle med en liste: nøklene er "0", "1" … "n-1" i rekkefølge, så PHP-arrayen
+ * får heltallsnøklene 0..n-1 og array_is_list() blir sann. Python beholder den som dict ({"0": …}), og det gjør vi også.
+ */
+final class TallDikt extends \ArrayObject
+{
+}
+
+/** Et heltall fra JSON som ikke får plass i PHP_INT_MAX. Python beholder det eksakt, og det skrives tilbake som sifrene. */
+final class StortTall implements \JsonSerializable
+{
+    public function __construct(public readonly string $sifre)
+    {
+    }
+
+    public function __toString(): string
+    {
+        return $this->sifre;
+    }
+
+    public function jsonSerialize(): mixed
+    {
+        return $this->sifre;
+    }
+}
+
+/** Merket for store heltall mens JSON-teksten tolkes (tilfeldig per prosess, så ingen ekte tekst kan ligne). */
+function stort_merke(): string
+{
+    static $m = null;
+    return $m ??= "\u{0}STORTTALL-" . bin2hex(random_bytes(8)) . ':';
+}
+
 /** Leser JSON slik Python gjør: objekter blir PHP-arrayer med nøkler, tomme objekter blir et tomt stdClass ({}). */
 function json_les(string $tekst): mixed
 {
+    // Heltall over PHP_INT_MAX ville blitt flyttall. De gjøres om til merkede strenger før tolkingen og til StortTall
+    // etterpå. Raskt forbi når teksten ikke har 19 sifre etter hverandre.
+    if (preg_match('/[0-9]{19}/', $tekst)) {
+        $merke = json_encode(stort_merke(), JSON_THROW_ON_ERROR);
+        $merke = substr($merke, 1, -1);
+        $tekst = preg_replace_callback('/"(?:[^"\\\\]++|\\\\.)*+"|(?<![\w.+-])-?[0-9]{19,}+(?![\w.])/s', static function (array $m) use ($merke): string {
+            $t = $m[0];
+            if ($t[0] === '"') {
+                return $t;
+            }
+            $neg = $t[0] === '-';
+            $sifre = $neg ? substr($t, 1) : $t;
+            $grense = $neg ? '9223372036854775808' : '9223372036854775807';
+            if (strlen($sifre) === 19 && strcmp($sifre, $grense) <= 0) {
+                return $t;
+            }
+            return '"' . $merke . $t . '"';
+        }, $tekst, -1, $antall);
+        if ($antall > 0 && str_contains($tekst, $merke)) {
+            return fra_json(json_decode($tekst, false, 4096, JSON_THROW_ON_ERROR), true);
+        }
+    }
     return fra_json(json_decode($tekst, false, 4096, JSON_THROW_ON_ERROR));
 }
 
-function fra_json(mixed $v): mixed
+/** Gjør json_decode-resultatet om til Python-lik form ($store: se etter merkede store heltall i strengene). */
+function fra_json(mixed $v, bool $store = false): mixed
 {
     if ($v instanceof stdClass) {
         $a = get_object_vars($v);
@@ -45,18 +103,23 @@ function fra_json(mixed $v): mixed
             return new stdClass();
         }
         foreach ($a as $k => $x) {
-            if (is_array($x) || is_object($x)) {
-                $a[$k] = fra_json($x);
+            if (is_array($x) || is_object($x) || ($store && is_string($x))) {
+                $a[$k] = fra_json($x, $store);
             }
         }
-        return $a;
+        // {"0": …, "1": …} ville sett ut som en liste; merk den så den forblir en ordbok.
+        return array_is_list($a) ? new TallDikt($a) : $a;
     }
     if (is_array($v)) {
         foreach ($v as $k => $x) {
-            if (is_array($x) || is_object($x)) {
-                $v[$k] = fra_json($x);
+            if (is_array($x) || is_object($x) || ($store && is_string($x))) {
+                $v[$k] = fra_json($x, $store);
             }
         }
+        return $v;
+    }
+    if ($store && is_string($v) && $v !== '' && $v[0] === "\0" && str_starts_with($v, stort_merke())) {
+        return new StortTall(substr($v, strlen(stort_merke())));
     }
     return $v;
 }
@@ -70,7 +133,7 @@ function dikt(array $a): array|stdClass
 /** Er verdien en ordbok (Python dict)? Lister er arrayer med nøklene 0..n-1; tom ordbok er stdClass. */
 function er_dikt(mixed $v): bool
 {
-    return $v instanceof stdClass || (is_array($v) && $v && !array_is_list($v));
+    return $v instanceof stdClass || $v instanceof TallDikt || (is_array($v) && $v && !array_is_list($v));
 }
 
 function er_liste(mixed $v): bool
@@ -81,6 +144,9 @@ function er_liste(mixed $v): bool
 /** dict.get(k): null når verdien ikke er en ordbok eller nøkkelen mangler. */
 function g(mixed $d, string $k): mixed
 {
+    if ($d instanceof TallDikt) {
+        return $d->offsetExists($k) ? $d[$k] : null;
+    }
     return is_array($d) && array_key_exists($k, $d) ? $d[$k] : null;
 }
 
@@ -106,6 +172,16 @@ function json_skriv(mixed $v): string
     }
     if ($v instanceof stdClass) {
         return '{}';
+    }
+    if ($v instanceof TallDikt) {
+        $d = [];
+        foreach ($v as $k => $x) {
+            $d[] = json_encode((string) $k, JSON_VALG) . ':' . json_skriv($x);
+        }
+        return '{' . implode(',', $d) . '}';
+    }
+    if ($v instanceof StortTall) {
+        return $v->sifre;
     }
     if (is_float($v)) {
         return pyfloat($v);
@@ -177,6 +253,9 @@ function sann(mixed $v): bool
     if ($v instanceof stdClass) {
         return (bool) get_object_vars($v);
     }
+    if ($v instanceof TallDikt) {
+        return count($v) > 0;
+    }
     return true;
 }
 
@@ -216,9 +295,107 @@ function py_splitlines(string $s): array
     return $d;
 }
 
+/**
+ * str.lower(). mb_strtolower følger regelen for gresk sluttsigma (Σ → ς på slutten av et ord) først fra PHP 8.3;
+ * på 8.1/8.2 gjøres den her, som i CPython (handle_capital_sigma). «Cased» og «case-ignorable» er tilnærmet med
+ * Unicode-kategorier (Lu/Ll/Lt og Mn/Me/Cf/Lm/Sk pluss de vanlige skilletegnene), som dekker alle vanlige navn.
+ */
 function py_lower(string $s): string
 {
-    return mb_strtolower($s, 'UTF-8');
+    if (PHP_VERSION_ID >= 80300 || !str_contains($s, "\u{3a3}")) {
+        return mb_strtolower($s, 'UTF-8');
+    }
+    return lower_med_sluttsigma($s);
+}
+
+/** Små bokstaver med Pythons regel for Σ (brukes på PHP < 8.3, og i testene). */
+function lower_med_sluttsigma(string $s): string
+{
+    $tegn = mb_str_split($s, 1, 'UTF-8');
+    $cased = static fn(string $c): bool => preg_match('/^[\p{Lu}\p{Ll}\p{Lt}]$/u', $c) === 1;
+    $ignorer = static fn(string $c): bool => preg_match(
+        "/^[\\p{Mn}\\p{Me}\\p{Cf}\\p{Lm}\\p{Sk}'.:^`\\x{a8}\\x{ad}\\x{af}\\x{b4}\\x{b7}\\x{b8}\\x{387}\\x{55f}\\x{5f4}\\x{2018}\\x{2019}\\x{2024}\\x{2027}\\x{fe13}\\x{fe52}\\x{fe55}\\x{ff07}\\x{ff0e}\\x{ff1a}]$/u", $c) === 1;
+    $ut = '';
+    $n = count($tegn);
+    foreach ($tegn as $i => $c) {
+        if ($c !== "\u{3a3}") {
+            $ut .= mb_strtolower($c, 'UTF-8');
+            continue;
+        }
+        $j = $i - 1;
+        while ($j >= 0 && $ignorer($tegn[$j])) {
+            $j--;
+        }
+        $slutt = $j >= 0 && $cased($tegn[$j]);
+        if ($slutt && $i + 1 < $n) {
+            $j = $i + 1;
+            while ($j < $n && $ignorer($tegn[$j])) {
+                $j++;
+            }
+            $slutt = $j === $n || !$cased($tegn[$j]);
+        }
+        $ut .= $slutt ? "\u{3c2}" : "\u{3c3}";
+    }
+    return $ut;
+}
+
+/* ---------- html.unescape ---------- */
+
+// Tabellene er hentet fra Pythons html-modul (html._invalid_charrefs, html._invalid_codepoints og navnene i
+// html.entities.html5 uten semikolon). Navnene med semikolon gir html_entity_decode(ENT_HTML5) likt (alle 2125 sjekket).
+const HTML_UGYLDIGE_TEGNREF = [0x0 => "\u{fffd}", 0xd => "\u{d}", 0x80 => "\u{20ac}", 0x81 => "\u{81}", 0x82 => "\u{201a}", 0x83 => "\u{192}", 0x84 => "\u{201e}", 0x85 => "\u{2026}", 0x86 => "\u{2020}", 0x87 => "\u{2021}", 0x88 => "\u{2c6}", 0x89 => "\u{2030}", 0x8a => "\u{160}", 0x8b => "\u{2039}", 0x8c => "\u{152}", 0x8d => "\u{8d}", 0x8e => "\u{17d}", 0x8f => "\u{8f}", 0x90 => "\u{90}", 0x91 => "\u{2018}", 0x92 => "\u{2019}", 0x93 => "\u{201c}", 0x94 => "\u{201d}", 0x95 => "\u{2022}", 0x96 => "\u{2013}", 0x97 => "\u{2014}", 0x98 => "\u{2dc}", 0x99 => "\u{2122}", 0x9a => "\u{161}", 0x9b => "\u{203a}", 0x9c => "\u{153}", 0x9d => "\u{9d}", 0x9e => "\u{17e}", 0x9f => "\u{178}"];
+const HTML_UGYLDIGE_KODEPUNKTER = [[0x1, 0x8], [0xb, 0xb], [0xe, 0x1f], [0x7f, 0x9f], [0xfdd0, 0xfdef], [0xfffe, 0xffff], [0x1fffe, 0x1ffff], [0x2fffe, 0x2ffff], [0x3fffe, 0x3ffff], [0x4fffe, 0x4ffff], [0x5fffe, 0x5ffff], [0x6fffe, 0x6ffff], [0x7fffe, 0x7ffff], [0x8fffe, 0x8ffff], [0x9fffe, 0x9ffff], [0xafffe, 0xaffff], [0xbfffe, 0xbffff], [0xcfffe, 0xcffff], [0xdfffe, 0xdffff], [0xefffe, 0xeffff], [0xffffe, 0xfffff], [0x10fffe, 0x10ffff]];
+const HTML5_UTEN_SEMIKOLON = ['AElig' => "\u{c6}", 'AMP' => "&", 'Aacute' => "\u{c1}", 'Acirc' => "\u{c2}", 'Agrave' => "\u{c0}", 'Aring' => "\u{c5}", 'Atilde' => "\u{c3}", 'Auml' => "\u{c4}", 'COPY' => "\u{a9}", 'Ccedil' => "\u{c7}", 'ETH' => "\u{d0}", 'Eacute' => "\u{c9}", 'Ecirc' => "\u{ca}", 'Egrave' => "\u{c8}", 'Euml' => "\u{cb}", 'GT' => ">", 'Iacute' => "\u{cd}", 'Icirc' => "\u{ce}", 'Igrave' => "\u{cc}", 'Iuml' => "\u{cf}", 'LT' => "<", 'Ntilde' => "\u{d1}", 'Oacute' => "\u{d3}", 'Ocirc' => "\u{d4}", 'Ograve' => "\u{d2}", 'Oslash' => "\u{d8}", 'Otilde' => "\u{d5}", 'Ouml' => "\u{d6}", 'QUOT' => "\u{22}", 'REG' => "\u{ae}", 'THORN' => "\u{de}", 'Uacute' => "\u{da}", 'Ucirc' => "\u{db}", 'Ugrave' => "\u{d9}", 'Uuml' => "\u{dc}", 'Yacute' => "\u{dd}", 'aacute' => "\u{e1}", 'acirc' => "\u{e2}", 'acute' => "\u{b4}", 'aelig' => "\u{e6}", 'agrave' => "\u{e0}", 'amp' => "&", 'aring' => "\u{e5}", 'atilde' => "\u{e3}", 'auml' => "\u{e4}", 'brvbar' => "\u{a6}", 'ccedil' => "\u{e7}", 'cedil' => "\u{b8}", 'cent' => "\u{a2}", 'copy' => "\u{a9}", 'curren' => "\u{a4}", 'deg' => "\u{b0}", 'divide' => "\u{f7}", 'eacute' => "\u{e9}", 'ecirc' => "\u{ea}", 'egrave' => "\u{e8}", 'eth' => "\u{f0}", 'euml' => "\u{eb}", 'frac12' => "\u{bd}", 'frac14' => "\u{bc}", 'frac34' => "\u{be}", 'gt' => ">", 'iacute' => "\u{ed}", 'icirc' => "\u{ee}", 'iexcl' => "\u{a1}", 'igrave' => "\u{ec}", 'iquest' => "\u{bf}", 'iuml' => "\u{ef}", 'laquo' => "\u{ab}", 'lt' => "<", 'macr' => "\u{af}", 'micro' => "\u{b5}", 'middot' => "\u{b7}", 'nbsp' => "\u{a0}", 'not' => "\u{ac}", 'ntilde' => "\u{f1}", 'oacute' => "\u{f3}", 'ocirc' => "\u{f4}", 'ograve' => "\u{f2}", 'ordf' => "\u{aa}", 'ordm' => "\u{ba}", 'oslash' => "\u{f8}", 'otilde' => "\u{f5}", 'ouml' => "\u{f6}", 'para' => "\u{b6}", 'plusmn' => "\u{b1}", 'pound' => "\u{a3}", 'quot' => "\u{22}", 'raquo' => "\u{bb}", 'reg' => "\u{ae}", 'sect' => "\u{a7}", 'shy' => "\u{ad}", 'sup1' => "\u{b9}", 'sup2' => "\u{b2}", 'sup3' => "\u{b3}", 'szlig' => "\u{df}", 'thorn' => "\u{fe}", 'times' => "\u{d7}", 'uacute' => "\u{fa}", 'ucirc' => "\u{fb}", 'ugrave' => "\u{f9}", 'uml' => "\u{a8}", 'uuml' => "\u{fc}", 'yacute' => "\u{fd}", 'yen' => "\u{a5}", 'yuml' => "\u{ff}"];
+
+
+/** Pythons html.unescape(): også entiteter uten semikolon, cp1252-tallene 0x80–0x9f, &#0; og ugyldige kodepunkter. */
+function py_html_unescape(string $s): string
+{
+    if (!str_contains($s, '&')) {
+        return $s;
+    }
+    return preg_replace_callback('/&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/u', static function (array $m): string {
+        $r = $m[1];
+        if ($r[0] === '#') {
+            $hex = $r[1] === 'x' || $r[1] === 'X';
+            $sifre = ltrim(rtrim(substr($r, $hex ? 2 : 1), ';'), '0');
+            if ($sifre === '') {
+                $num = 0;
+            } elseif (strlen($sifre) > ($hex ? 7 : 8)) {
+                return "\u{fffd}"; // større enn 0x10FFFF
+            } else {
+                $num = $hex ? (int) hexdec($sifre) : (int) $sifre;
+            }
+            if (isset(HTML_UGYLDIGE_TEGNREF[$num])) {
+                return HTML_UGYLDIGE_TEGNREF[$num];
+            }
+            if (($num >= 0xD800 && $num <= 0xDFFF) || $num > 0x10FFFF) {
+                return "\u{fffd}";
+            }
+            foreach (HTML_UGYLDIGE_KODEPUNKTER as [$fra, $til]) {
+                if ($num >= $fra && $num <= $til) {
+                    return '';
+                }
+            }
+            return mb_chr($num, 'UTF-8');
+        }
+        if (str_ends_with($r, ';')) {
+            $d = html_entity_decode('&' . $r, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($d !== '&' . $r) {
+                return $d;
+            }
+        } elseif (isset(HTML5_UTEN_SEMIKOLON[$r])) {
+            return HTML5_UTEN_SEMIKOLON[$r];
+        }
+        // lengste navn uten semikolon som teksten begynner med (som standarden sier)
+        for ($x = mb_strlen($r, 'UTF-8') - 1; $x > 1; $x--) {
+            $p = mb_substr($r, 0, $x, 'UTF-8');
+            if (isset(HTML5_UTEN_SEMIKOLON[$p])) {
+                return HTML5_UTEN_SEMIKOLON[$p] . mb_substr($r, $x, null, 'UTF-8');
+            }
+        }
+        return '&' . $r;
+    }, $s);
 }
 
 /** Pythons innebygde str-sammenligning (kodepunkter = UTF-8-bytes). */
@@ -236,8 +413,11 @@ function sortert(array $a): array
 }
 
 /** Nøklene i en ordbok som strenger, sortert (sorted(dict)). */
-function sorterte_nokler(array|stdClass $d): array
+function sorterte_nokler(array|stdClass|TallDikt $d): array
 {
+    if ($d instanceof TallDikt) {
+        return sortert(array_keys($d->getArrayCopy()));
+    }
     return is_array($d) ? sortert(array_keys($d)) : [];
 }
 

@@ -891,7 +891,7 @@ function r_fjernede(): array
 {
     static $f = null;
     if ($f === null) {
-        $v = json_decode((string) @file_get_contents(DATAMAPPE . '/fjernede.json'), true);
+        $v = json_decode((string) @file_get_contents(datamappe() . '/fjernede.json'), true);
         $f = ['roller' => array_fill_keys(array_map('strval', $v['roller'] ?? []), true),
             'tjenester' => array_fill_keys(array_map('strval', $v['tjenester'] ?? []), true)];
     }

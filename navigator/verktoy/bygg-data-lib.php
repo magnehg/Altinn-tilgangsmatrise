@@ -25,7 +25,7 @@
  *     tjenestekodene fjernes fra tjenesteregisterpostene, og regler for de utfasede rollene fra reglene.
  *   - data/fjernede.json: {"roller": [...], "tjenester": [...]}, id-ene som er tatt ut.
  *
- * Utdataene er byte for byte de samme som fra den tidligere Python-utgaven (bygg-data.py); se py-kompat.php for
+ * Utdataene er byte for byte de samme som fra den tidligere Python-utgaven (bygg-data.py, nå fjernet); se py-kompat.php for
  * hvordan Pythons oppførsel etterlignes. Bare PHP 8.1+ med curl, json og mbstring.
  */
 declare(strict_types=1);
@@ -36,6 +36,7 @@ use stdClass;
 
 require_once __DIR__ . '/py-kompat.php';
 require_once __DIR__ . '/kartlayout.php';
+require_once __DIR__ . '/datamappe.php';
 
 /** Feil som stopper bygget (tilsvarer sys.exit('tekst') i Python-utgaven: tekst til stderr, kode 1). */
 class ByggFeil extends \RuntimeException
@@ -123,6 +124,8 @@ const OVRIGE_ETIKETTER = [
 ];
 const USER_AGENT = 'datanavigator-bygg/1.0';
 const SAMTIDIGE = 10; // samtidige kall mot Altinn
+const MINSTE_MINNE = 256 * 1024 * 1024; // memory_limit bygget trenger (toppen er rundt 160 MB)
+const TOTALTID = 300; // sekunder: øvre grense for ett kall (tjenesteregisteret er rundt 10 MB)
 
 /* ---------- hjelpere ---------- */
 
@@ -195,13 +198,14 @@ function flat_nb(mixed $v): mixed
             }
         }
         $ut = [];
-        foreach (is_array($v) ? $v : [] as $k => $x) {
+        foreach ($v instanceof stdClass ? [] : $v as $k => $x) {
             $x = flat_nb($x);
             if (!tom($x)) {
                 $ut[$k] = $x;
             }
         }
-        return dikt($ut);
+        // {"0": …} er fortsatt en ordbok i Python, selv om PHP-arrayen ser ut som en liste.
+        return $ut && array_is_list($ut) ? new TallDikt($ut) : dikt($ut);
     }
     if (is_array($v)) {
         $ut = [];
@@ -222,19 +226,23 @@ function norsk_dato(mixed $iso): string
     if (!is_string($iso) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})/', $iso, $m)) {
         return sann($iso) ? (string) $iso : '';
     }
-    return sprintf('%d. %s %s', (int) $m[3], MANEDER[(int) $m[2] - 1], $m[1]);
+    // Som MANEDER[int(m) - 1] i Python: måned 00 gir indeks -1 (desember), måned 13–99 stopper bygget (IndexError).
+    $i = (int) $m[2] - 1;
+    if ($i === -1) {
+        $i = 11;
+    } elseif ($i > 11) {
+        throw new ByggFeil('Ugyldig måned i dato: ' . $iso);
+    }
+    return sprintf('%d. %s %s', (int) $m[3], MANEDER[$i], $m[1]);
 }
 
-/**
- * HTML til ren tekst. html.unescape i Python er erstattet med html_entity_decode (HTML5-tabellen); de avviker bare
- * for entiteter uten semikolon og numeriske referanser i cp1252-området, som ikke finnes i dataene.
- */
+/** HTML til ren tekst (entitetene som Pythons html.unescape, se py_html_unescape). */
 function html_til_tekst(?string $h): string
 {
     $ws = '[' . PY_MELLOMROM . ']';
     $h = preg_replace('#<' . $ws . '*(br|/p|/li|/div|/h[0-9])' . $ws . '*/?>#iu', "\n", $h ?? '');
     $h = preg_replace('#<' . $ws . '*li[^>]*>#iu', '• ', $h);
-    $h = html_entity_decode(preg_replace('/<[^>]+>/u', '', $h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $h = py_html_unescape(preg_replace('/<[^>]+>/u', '', $h));
     $ut = [];
     foreach (py_splitlines($h) as $x) {
         if (py_strip($x) !== '') {
@@ -309,9 +317,14 @@ function logg_feil(array $valg, string $tekst): void
  * Hver jobb: ['url' => …, 'type' => 'json'|'ikon', 'forsok' => n, 'tidsavbrudd' => sekunder].
  * JSON (som get() i Python-utgaven): 4 forsøk (policy-reglene 3) med 1,5·n sekunders pause, 400/401/403/404 gir null
  * med en gang, tom kropp gir [], ugyldig JSON eller nettfeil prøves på nytt. Ikon: ett forsøk, data-URI eller ''.
+ * 429 (struping): pausen følger Retry-After (høyst 60 s), og antallet samtidige kall halveres (ned til 2).
+ * $harde får [url, feil] for hvert kall som feilet for godt av andre grunner enn et legitimt «finnes ikke»
+ * (nettfeil, tidsavbrudd, 5xx, 429, ugyldig JSON). hent_alt() avbryter bygget når noen slike finnes, så en delvis
+ * henting aldri erstatter gode data.
  */
-function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?callable $fremdrift = null): array
+function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?callable $fremdrift = null, ?array &$harde = null): array
 {
+    $harde = [];
     $svar = array_fill(0, count($jobber), null);
     if (!$jobber) {
         return $svar;
@@ -323,21 +336,32 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     }
     $aktive = []; // (int) handle-id → [handle, indeks, forsøk-nr]
     $ferdige = 0;
-    $sisteFeil = [];
-    $start = static function (int $i, int $n) use ($jobber, $mh, &$aktive): void {
+    $venteTid = []; // (int) handle-id → Retry-After i sekunder
+    $start = static function (int $i, int $n) use ($jobber, $mh, &$aktive, &$venteTid): void {
         $j = $jobber[$i];
         $ch = curl_init($j['url']);
+        $id = spl_object_id($ch);
+        unset($venteTid[$id]);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 10,
             CURLOPT_HTTPHEADER => ['User-Agent: ' . USER_AGENT, 'Accept: application/json'],
-            CURLOPT_ENCODING => '', // som urllib: ingen komprimering bestilles, men tåles
+            // '' = curl ber om alle komprimeringer den kan pakke ut (gzip, br …) og pakker ut selv; svaret blir det samme.
+            CURLOPT_ENCODING => '',
             // urllib sitt tidsavbrudd gjelder hver nettoperasjon: tilkobling, og stillstand under lesing.
             CURLOPT_CONNECTTIMEOUT => $j['tidsavbrudd'],
             CURLOPT_LOW_SPEED_LIMIT => 1,
             CURLOPT_LOW_SPEED_TIME => $j['tidsavbrudd'],
+            // I tillegg en øvre grense for hele kallet, så et svar som drypper inn ikke kan holde jobben (og låsen) for alltid.
+            CURLOPT_TIMEOUT => TOTALTID,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $linje) use (&$venteTid, $id): int {
+                if (preg_match('/^Retry-After:\s*([0-9]{1,6})\s*$/i', $linje, $m)) {
+                    $venteTid[$id] = (int) $m[1];
+                }
+                return strlen($linje);
+            },
         ]);
         curl_multi_add_handle($mh, $ch);
         $aktive[spl_object_id($ch)] = [$ch, $i, $n];
@@ -364,8 +388,11 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
         } while ($st === CURLM_CALL_MULTI_PERFORM);
         while ($info = curl_multi_info_read($mh)) {
             $ch = $info['handle'];
-            [, $i, $n] = $aktive[spl_object_id($ch)];
-            unset($aktive[spl_object_id($ch)]);
+            $id = spl_object_id($ch);
+            [, $i, $n] = $aktive[$id];
+            unset($aktive[$id]);
+            $retryAfter = $venteTid[$id] ?? null;
+            unset($venteTid[$id]);
             $j = $jobber[$i];
             $kode = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $kropp = curl_multi_getcontent($ch);
@@ -377,8 +404,13 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                     $svar[$i] = (!str_contains(substr($kropp, 0, 400), '<svg') || strlen($kropp) > 20000)
                         ? '' : 'data:image/svg+xml;base64,' . base64_encode($kropp);
                 } else {
-                    logg_feil($valg, 'Fant ikke ikon: ' . $j['url'] . ' ' . ($feil !== '' ? $feil : 'HTTP Error ' . $kode));
+                    $f = $feil !== '' ? $feil : 'HTTP Error ' . $kode;
+                    logg_feil($valg, 'Fant ikke ikon: ' . $j['url'] . ' ' . $f);
                     $svar[$i] = '';
+                    // Et ikon som ikke finnes (4xx) gir tomt ikon som før; nettfeil, 5xx og 429 regnes som feilet henting.
+                    if ($feil !== '' || $kode >= 500 || $kode === 429 || $kode < 400) {
+                        $harde[] = [$j['url'], $f];
+                    }
                 }
                 continue;
             }
@@ -405,12 +437,17 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 $fremdrift && $fremdrift(++$ferdige);
                 continue;
             }
-            $sisteFeil[$i] = $feil;
+            $pause = 1.5 * ($n + 1);
+            if ($kode === 429) {
+                $pause = max($pause, min((float) ($retryAfter ?? 0), 60.0));
+                $samtidige = max(2, intdiv($samtidige, 2));
+            }
             if ($n + 1 < $j['forsok']) {
-                $ko[] = [$i, microtime(true) + 1.5 * ($n + 1), $n + 1];
+                $ko[] = [$i, microtime(true) + $pause, $n + 1];
             } else {
                 logg_feil($valg, 'Feil ved henting: ' . $j['url'] . ' ' . $feil);
                 $svar[$i] = null;
+                $harde[] = [$j['url'], $feil];
                 $fremdrift && $fremdrift(++$ferdige);
             }
         }
@@ -422,9 +459,18 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     return $svar;
 }
 
-function get(string $url, array $valg, int $forsok = 4): mixed
+function get(string $url, array $valg, int $forsok = 4, ?array &$harde = null): mixed
 {
-    return hent_mange([['url' => $url, 'type' => 'json', 'forsok' => $forsok, 'tidsavbrudd' => 60]], $valg)[0];
+    return hent_mange([['url' => $url, 'type' => 'json', 'forsok' => $forsok, 'tidsavbrudd' => 60]], $valg, SAMTIDIGE, null, $harde)[0];
+}
+
+/** Stopper bygget hvis noen kall feilet for godt (se hent_mange): en delvis henting skal aldri skrives. */
+function krev_alle(array $harde, string $hva): void
+{
+    if ($harde) {
+        $eks = array_map(static fn($x) => $x[0] . ' (' . $x[1] . ')', array_slice($harde, 0, 3));
+        throw new ByggFeil(sprintf('%d kall for %s feilet (f.eks. %s). Ingenting er skrevet.', count($harde), $hva, implode('; ', $eks)));
+    }
 }
 
 /** Gjør policy/rules-svaret om til {"<type>:<verdi>": [handlinger]}. */
@@ -454,11 +500,15 @@ function hent_alt(?string $lagre, array $valg): array
     logg($valg, 'Henter roller …');
     $roles = get(AM . 'roles', $valg);
     logg($valg, 'Henter tjenesteregisteret …');
-    $rlist = eller(get(RR . 'resourcelist', $valg), []);
+    $rlist = get(RR . 'resourcelist', $valg, 4, $harde);
     if (!sann($export) || !sann($roles)) {
         throw new ByggFeil('Fikk ikke hentet pakker eller roller. Ingenting er skrevet.');
     }
-    $rlist = is_array($rlist) ? $rlist : [];
+    krev_alle($harde, 'tjenesteregisteret');
+    if (!er_liste($rlist) || !$rlist) {
+        // Uten registeret ville alle tjenester mistet beskrivelse og felt; da beholdes heller de gamle dataene.
+        throw new ByggFeil('Tjenesteregisteret var tomt eller hadde uventet form. Ingenting er skrevet.');
+    }
     $pk = [];
     foreach ($export as $g_) {
         foreach (eller(g($g_, 'areas'), []) as $a) {
@@ -469,10 +519,12 @@ function hent_alt(?string $lagre, array $valg): array
     }
     logg($valg, 'Henter tjenester per pakke …');
     $pres = hent_mange(array_map(static fn($t) => ['url' => AM . 'accesspackages/package/' . $t[2]['id'] . '/resources',
-        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $pk), $valg);
+        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $pk), $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'tjenester per pakke');
     logg($valg, 'Henter pakker per rolle …');
     $rpk = hent_mange(array_map(static fn($r) => ['url' => AM . 'roles/' . $r['id'] . '/packages?variant=' . VARIANT,
-        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $roles), $valg);
+        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $roles), $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'pakker per rolle');
     $R = [];
     $areas = [];
     $packages = [];
@@ -511,7 +563,8 @@ function hent_alt(?string $lagre, array $valg): array
             $jobber[] = ['url' => $u, 'type' => 'ikon', 'forsok' => 1, 'tidsavbrudd' => 30];
         }
     }
-    $ikoner = hent_mange($jobber, $valg);
+    $ikoner = hent_mange($jobber, $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'ikoner');
     foreach ($areas as $i => $ar) {
         $areas[$i]['icon'] = isset($plass[$i]) ? $ikoner[$plass[$i]] : '';
     }
@@ -537,7 +590,7 @@ function hent_alt(?string $lagre, array $valg): array
             if ($n % 500 === 0) {
                 logg($valg, sprintf('  %d/%d', $n, count($ids)));
             }
-        });
+        }, $harde);
     $rules = [];
     $mangler = 0;
     foreach ($ids as $n => $i) {
@@ -549,6 +602,8 @@ function hent_alt(?string $lagre, array $valg): array
         }
     }
     logg($valg, sprintf('Regler hentet for %d tjenester, %d manglet.', count($rules), $mangler));
+    // «Manglet» er tjenester uten policy (404, rundt 126 i dag). Kall som feilet (5xx, 429, tidsavbrudd) stopper bygget.
+    krev_alle($harde, 'policy-regler');
     if ($lagre !== null && $lagre !== '') {
         if (!is_dir($lagre) && !mkdir($lagre, 0777, true) && !is_dir($lagre)) {
             throw new ByggFeil('Kan ikke lage mappen ' . $lagre);
@@ -705,7 +760,7 @@ function lag_detaljer(array $felt, ?array $regler, string $eier, ?string $eier_i
             $legg($k, $etikett, 'tekst', is_string($v) ? html_til_tekst($v) : $v);
         } elseif ($k === 'consentMetadata') {
             $rader = [];
-            foreach (is_array($v) ? $v : [] as $n => $m) {
+            foreach (is_array($v) || $v instanceof TallDikt ? $v : [] as $n => $m) {
                 $rader[] = [(string) $n, sann(hent_felt(eller($m, []), 'optional')) ? 'Valgfri' : 'Påkrevd'];
             }
             $legg($k, $etikett, 'tabell', ['kolonner' => ['Felt', 'Påkrevd'], 'rader' => $rader]);
@@ -1503,23 +1558,153 @@ function valider_uten_utfasede(array $d): void
     }
 }
 
-/** Skriver hver fil som <navn>.json.tmp og flytter den på plass (atomisk per fil). */
-function skriv(array $data, string $ut): void
+/** Sletter en mappe med innhold (filer og undermapper, ikke symlenker videre). */
+function fjern_mappe(string $mappe): void
 {
-    if (!is_dir($ut) && !@mkdir($ut, 0777, true) && !is_dir($ut)) {
-        throw new ByggFeil('Kan ikke lage mappen ' . $ut);
+    if (is_link($mappe) || !is_dir($mappe)) {
+        @unlink($mappe);
+        return;
     }
-    $gammel = $ut . '/kart-altinn2.json'; // fra eldre bygg (før utfasede tjenester ble tatt ut)
-    if (file_exists($gammel)) {
-        unlink($gammel);
-    }
-    foreach ($data as $navn => $innhold) {
-        $sti = $ut . '/' . $navn . '.json';
-        $tmp = $sti . '.tmp';
-        if (file_put_contents($tmp, json_skriv($innhold)) === false || !rename($tmp, $sti)) {
-            @unlink($tmp);
-            throw new ByggFeil('Kan ikke skrive ' . $sti);
+    foreach (scandir($mappe) ?: [] as $f) {
+        if ($f !== '.' && $f !== '..') {
+            fjern_mappe($mappe . '/' . $f);
         }
+    }
+    @rmdir($mappe);
+}
+
+/**
+ * Rydder etter avbrutte kjøringer. Kalles med byggelåsen holdt, så ingen annen kjøring kan bruke mappene:
+ * halvferdige .ny-*-mapper og pekerfiler, og versjonsmapper som verken er gjeldende eller forrige ($behold).
+ */
+function rydd_ut(string $ut, array $behold = []): void
+{
+    $behold = array_map('basename', $behold);
+    foreach (scandir($ut) ?: [] as $f) {
+        if (str_starts_with($f, '.ny-') || (str_starts_with($f, '.aktiv.') && str_ends_with($f, '.tmp'))
+            || (str_starts_with($f, '.v-') && !in_array($f, $behold, true))) {
+            fjern_mappe($ut . '/' . $f);
+        }
+    }
+}
+
+/**
+ * Skriver datafilene slik at en leser aldri ser en blanding av gammelt og nytt. Alle filene skrives først til en ny
+ * mappe <ut>/.ny-…; feiler det, er ingenting endret. Så, avhengig av modus:
+ *   - versjonert (oppdateringssiden, eller når <ut>/.aktiv finnes): mappen blir <ut>/.v-<tid>-…, og pekerfila
+ *     <ut>/.aktiv byttes med én rename (se datamappe.php). Gjeldende og forrige versjon beholdes, eldre slettes.
+ *   - ellers (kommandolinjen mot data/ i repoet): filene flyttes på plass med rename (meta.json sist, siden ETag og
+ *     cachenøkler bygger på den). De gamle tas vare på som harde lenker, og feiler en rename, legges alle tilbake.
+ * Gir mappen dataene nå ligger i.
+ */
+function publiser(array $data, string $ut, bool $versjonert): string
+{
+    $ny = $ut . '/.ny-' . getmypid() . '-' . bin2hex(random_bytes(4));
+    if (!@mkdir($ny, 0755)) {
+        throw new ByggFeil('Kan ikke lage mappen ' . $ny);
+    }
+    try {
+        foreach ($data as $navn => $innhold) {
+            if (@file_put_contents($ny . '/' . $navn . '.json', json_skriv($innhold)) === false) {
+                throw new ByggFeil('Kan ikke skrive ' . $ny . '/' . $navn . '.json (full disk eller manglende rettigheter?)');
+            }
+        }
+        if ($versjonert || is_file($ut . '/.aktiv')) {
+            $forrige = aktiv_datamappe($ut);
+            $navn = '.v-' . gmdate('Ymd\THis\Z') . '-' . bin2hex(random_bytes(3));
+            if (!@rename($ny, $ut . '/' . $navn)) {
+                throw new ByggFeil('Kan ikke flytte ' . $ny . ' til ' . $ut . '/' . $navn);
+            }
+            $ny = $ut . '/' . $navn; // ryddes i finally hvis pekeren ikke kan byttes
+            $tmp = $ut . '/.aktiv.' . getmypid() . '.tmp';
+            if (@file_put_contents($tmp, $navn . "\n") === false || !@rename($tmp, $ut . '/.aktiv')) {
+                @unlink($tmp);
+                throw new ByggFeil('Kan ikke bytte pekerfila ' . $ut . '/.aktiv; de gamle dataene gjelder fortsatt.');
+            }
+            $ferdig = $ny;
+            $ny = null;
+            // Forrige versjon beholdes litt, så forespørsler som allerede har lest pekeren, kan lese ferdig.
+            rydd_ut($ut, [$ferdig, $forrige]);
+            return $ferdig;
+        }
+        $gammel = $ny . '/.gammel';
+        if (!@mkdir($gammel)) {
+            throw new ByggFeil('Kan ikke lage mappen ' . $gammel);
+        }
+        $navnene = array_keys($data);
+        usort($navnene, static fn($a, $b) => ($a === 'meta') <=> ($b === 'meta') ?: strcmp((string) $a, (string) $b));
+        $byttet = []; // navn → om det fantes en gammel fil
+        try {
+            foreach ($navnene as $navn) {
+                $mal = $ut . '/' . $navn . '.json';
+                $fantes = is_file($mal);
+                if ($fantes && !@link($mal, $gammel . '/' . $navn . '.json') && !@copy($mal, $gammel . '/' . $navn . '.json')) {
+                    throw new ByggFeil('Kan ikke ta vare på ' . $mal);
+                }
+                if (!@rename($ny . '/' . $navn . '.json', $mal)) {
+                    throw new ByggFeil('Kan ikke flytte ' . $navn . '.json på plass i ' . $ut);
+                }
+                $byttet[$navn] = $fantes;
+            }
+        } catch (ByggFeil $e) {
+            foreach ($byttet as $navn => $fantes) {
+                $mal = $ut . '/' . $navn . '.json';
+                if ($fantes) {
+                    @rename($gammel . '/' . $navn . '.json', $mal);
+                } else {
+                    @unlink($mal);
+                }
+            }
+            throw new ByggFeil($e->getMessage() . '. De gamle filene er lagt tilbake.');
+        }
+        $eldre = $ut . '/kart-altinn2.json'; // fra eldre bygg (før utfasede tjenester ble tatt ut)
+        if (file_exists($eldre)) {
+            @unlink($eldre);
+        }
+        return $ut;
+    } finally {
+        if ($ny !== null && file_exists($ny)) {
+            fjern_mappe($ny);
+        }
+    }
+}
+
+/** memory_limit i byte (-1 = ubegrenset). */
+function minnegrense(): int
+{
+    $v = trim((string) ini_get('memory_limit'));
+    if ($v === '' || $v === '-1') {
+        return -1;
+    }
+    $n = (int) $v;
+    return match (strtolower(substr($v, -1))) {
+        'g' => $n * 1024 ** 3,
+        'm' => $n * 1024 ** 2,
+        'k' => $n * 1024,
+        default => $n,
+    };
+}
+
+/**
+ * Stopper hvis nøkkeltall har falt mye siden forrige datasett (f.eks. fordi en kilde svarte med for lite).
+ * $maksFall 0.3 = mer enn 30 % nedgang i antall tjenester, tilganger, pakker, roller, områder, eiere eller
+ * enkelttilganger avviser bygget. Tall under 20 i forrige datasett sjekkes ikke.
+ */
+function sjekk_mot_forrige(array $antall, string $ut, float $maksFall): void
+{
+    $m = json_decode((string) @file_get_contents(aktiv_datamappe($ut) . '/meta.json'), true);
+    $forrige = is_array($m) && is_array($m['antall'] ?? null) ? $m['antall'] : [];
+    $fall = [];
+    foreach ($antall as $k => $n) {
+        $f = $forrige[$k] ?? null;
+        if (is_int($f) && is_int($n) && $f >= 20 && $n < $f * (1 - $maksFall)) {
+            $fall[] = sprintf('%s %d → %d', $k, $f, $n);
+        }
+    }
+    if ($fall) {
+        throw new ByggFeil(sprintf('Nye data avvist: mer enn %d %% nedgang (%s). De gamle dataene gjelder fortsatt. '
+            . 'Er nedgangen riktig, kjør bygg-data.php på kommandolinjen, eller sett oppdatering.maksFall høyere.',
+            (int) round($maksFall * 100), implode(', ', $fall)));
     }
 }
 
@@ -1550,35 +1735,67 @@ function normpath(string $sti): string
  *   ut: mappen datafilene skrives til (standard: data/ ved siden av verktoy/)
  *   lagre_kilder: lagre rådata hit ved henting
  *   logg, logg_feil: funksjoner for fremdrift og feil (standard: stdout og stderr)
- *   for_skriving: funksjon som får data og ut-mappe før skrivingen (brukes ikke av kommandolinjen)
- * Gir ['ut' => normalisert ut-mappe, 'antall' => meta.antall, 'advarsler' => [...], 'tid_henting' => s, 'tid_bygg' => s].
- * Kaster ByggFeil ved feil (ingenting er da skrevet).
+ *   versjonert: skriv som versjonsmappe med pekerfil (se publiser()); oppdateringssiden bruker dette
+ *   maks_fall: avvis bygget hvis nøkkeltall faller mer enn denne andelen mot gjeldende data (se sjekk_mot_forrige())
+ * Bare én kjøring kan skrive til samme ut-mappe om gangen (flock på mappen, holdt hele kjøringen).
+ * Gir ['ut' => normalisert ut-mappe, 'mappe' => der filene ligger, 'antall' => meta.antall, 'advarsler' => [...],
+ * 'tid_henting' => s, 'tid_bygg' => s]. Kaster ByggFeil ved feil (ingenting er da endret i ut-mappen).
  */
 function bygg_kjor(array $valg): array
 {
-    ini_set('memory_limit', '512M'); // måles til rundt 170 MB
-    set_time_limit(0);
-    $t0 = microtime(true);
-    if (!empty($valg['fra_mappe'])) {
-        if (empty($valg['altinn_data'])) {
-            throw new ByggFeil('--altinn-data må oppgis sammen med --fra-mappe');
-        }
-        $kilder = les_filer($valg['fra_mappe'], $valg['altinn_data']);
-    } else {
-        $kilder = hent_alt($valg['lagre_kilder'] ?? null, $valg);
+    // Toppen måles til rundt 160 MB. Hev grensen til 512M hvis den er lavere og det er tillatt (aldri senk den).
+    $grense = minnegrense();
+    if ($grense !== -1 && $grense < 512 * 1024 * 1024 && function_exists('ini_set')) {
+        @ini_set('memory_limit', '512M');
+        $grense = minnegrense();
     }
-    $t1 = microtime(true);
-    [$data, $advarsler] = bygg(...$kilder);
-    $data['kart'] = lag_kart($data);
-    valider_kart($data);
-    valider_uten_utfasede($data);
-    foreach ($advarsler as $x) {
-        logg_feil($valg, 'Merk: ' . $x);
+    if ($grense !== -1 && $grense < MINSTE_MINNE) {
+        throw new ByggFeil(sprintf('memory_limit er %s, men bygget trenger minst 256M (helst 512M) og fikk ikke økt den. '
+            . 'Sett memory_limit for PHP (eller FPM-poolen) til minst 256M.', ini_get('memory_limit')));
+    }
+    if ((string) ini_get('serialize_precision') !== '-1') {
+        throw new ByggFeil('serialize_precision må være -1 (standard i PHP), ellers blir flyttallene i datafilene feil.');
+    }
+    set_time_limit(0);
+    $fra = (string) ($valg['fra_mappe'] ?? '');
+    if ($fra !== '' && (string) ($valg['altinn_data'] ?? '') === '') {
+        throw new ByggFeil('--altinn-data må oppgis sammen med --fra-mappe');
     }
     $ut = normpath($valg['ut'] ?? (__DIR__ . '/../data'));
-    skriv($data, $ut);
-    $t2 = microtime(true);
-    logg($valg, sprintf('Skrev %s: %s', $ut, json_skriv_luftig($data['meta']['antall'])));
-    return ['ut' => $ut, 'antall' => $data['meta']['antall'], 'advarsler' => $advarsler,
-        'tid_henting' => $t1 - $t0, 'tid_bygg' => $t2 - $t1];
+    if (!is_dir($ut) && !@mkdir($ut, 0777, true) && !is_dir($ut)) {
+        throw new ByggFeil('Kan ikke lage mappen ' . $ut);
+    }
+    // Låsen tas på selve ut-mappen (flock på en mappe virker på Linux), så ingen låsfil blir liggende blant
+    // datafilene. Går det ikke, brukes låsfila <ut>/.bygg.laas.
+    $las = @fopen($ut, 'r') ?: @fopen($ut . '/.bygg.laas', 'c');
+    if ($las === false) {
+        throw new ByggFeil('Kan ikke åpne en lås for ' . $ut);
+    }
+    try {
+        if (!flock($las, LOCK_EX | LOCK_NB)) {
+            throw new ByggFeil('En annen kjøring bygger dataene i ' . $ut . ' nå. Prøv igjen når den er ferdig.');
+        }
+        rydd_ut($ut, [aktiv_datamappe($ut)]); // halvferdige mapper fra avbrutte kjøringer
+        $t0 = microtime(true);
+        $kilder = $fra !== '' ? les_filer($fra, (string) $valg['altinn_data']) : hent_alt($valg['lagre_kilder'] ?? null, $valg);
+        $t1 = microtime(true);
+        [$data, $advarsler] = bygg(...$kilder);
+        $data['kart'] = lag_kart($data);
+        valider_kart($data);
+        valider_uten_utfasede($data);
+        foreach ($advarsler as $x) {
+            logg_feil($valg, 'Merk: ' . $x);
+        }
+        if (isset($valg['maks_fall'])) {
+            sjekk_mot_forrige($data['meta']['antall'], $ut, (float) $valg['maks_fall']);
+        }
+        $mappe = publiser($data, $ut, !empty($valg['versjonert']));
+        $t2 = microtime(true);
+        logg($valg, sprintf('Skrev %s: %s', $ut, json_skriv_luftig($data['meta']['antall'])));
+        return ['ut' => $ut, 'mappe' => $mappe, 'antall' => $data['meta']['antall'], 'advarsler' => $advarsler,
+            'tid_henting' => $t1 - $t0, 'tid_bygg' => $t2 - $t1];
+    } finally {
+        flock($las, LOCK_UN);
+        fclose($las);
+    }
 }

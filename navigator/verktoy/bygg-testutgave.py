@@ -133,7 +133,7 @@ def altinntekster(katalogtekster: set) -> list:
     """Tekster i katalogene som også står som tekst fra Altinn i dataene: navn, titler og beskrivelser av områder,
     pakker, roller, tjenesteeiere og tjenester, og alle tekstfeltene fra ressursregisteret (detaljene). Slike tekster kan
     ikke redigeres, for «Rediger tekster» bytter tekst etter ordlyd og ville ellers endret data fra Altinn.
-    Etiketter og koder som bygg-data.py lager (f.eks. «Gjelder for», «Privatperson»), regnes ikke som Altinn-tekst."""
+    Etiketter og koder som bygg-data.php lager (f.eks. «Gjelder for», «Privatperson»), regnes ikke som Altinn-tekst."""
     funnet = set()
 
     def sjekk(v):

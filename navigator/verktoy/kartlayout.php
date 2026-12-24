@@ -3,7 +3,7 @@
  * Navigatøren – plasseringene i Datakart-visningen (data/kart.json). Brukes av bygg-data.php.
  * Ren PHP (ingen utvidelser utover mbstring), deterministisk.
  *
- * Dette er en port av kartlayout.py, som igjen var en port av forslag 6 («fortløpende nettverkskart»,
+ * Dette er en port av den tidligere Python-utgaven (kartlayout.py, nå fjernet), som igjen var en port av forslag 6 («fortløpende nettverkskart»,
  * N6-Fortlopende.py, med numpy). Tallene blir de samme, bit for bit: summer tas i samme rekkefølge,
  * round(x, 1) på numpy-tall etterlignes med round(x * 10) / 10, og prikkproduktet i rdp() med fma, slik
  * numpy/OpenBLAS regnet det. Kraftsimuleringene hopper bare over ledd som er nøyaktig 0.

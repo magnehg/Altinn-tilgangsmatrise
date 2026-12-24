@@ -13,6 +13,11 @@
  */
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 $PORT = (int) ($argv[1] ?? 8791);
 $BASIS = "http://127.0.0.1:$PORT";
 $NAV = dirname(__DIR__);

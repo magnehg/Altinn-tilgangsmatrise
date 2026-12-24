@@ -32,6 +32,17 @@
 declare(strict_types=1);
 
 const DATAMAPPE = __DIR__ . '/../data';
+require_once __DIR__ . '/../verktoy/datamappe.php';
+
+/**
+ * Mappen datafilene leses fra i denne forespørselen: data/ eller versjonsmappen som data/.aktiv peker på (se
+ * verktoy/datamappe.php). Pekeren leses én gang per forespørsel, så alle filene kommer fra samme datasett.
+ */
+function datamappe(): string
+{
+    static $m = null;
+    return $m ??= aktiv_datamappe(DATAMAPPE);
+}
 const DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger'];
 // \z (ikke $) så et avsluttende linjeskift ikke slipper gjennom.
 const ID_RE = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\z/';
@@ -67,7 +78,7 @@ function dataversjon(): string
 {
     $v = 'indeks:' . INDEKSVERSJON . ';';
     foreach (DATAFILER as $f) {
-        $sti = DATAMAPPE . "/$f.json";
+        $sti = datamappe() . "/$f.json";
         $v .= $f . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0) . ';';
     }
     return md5($v);
@@ -78,7 +89,7 @@ function bygg_indekser(): array
 {
     $d = [];
     foreach (DATAFILER as $f) {
-        $tekst = @file_get_contents(DATAMAPPE . "/$f.json");
+        $tekst = @file_get_contents(datamappe() . "/$f.json");
         if ($tekst === false) {
             throw new ApiFeil("Datafilen $f.json mangler. Kjør verktoy/bygg-data.php.", 503);
         }
@@ -125,7 +136,7 @@ function generert(): string
 {
     static $g = null;
     if ($g === null) {
-        $m = json_decode((string) @file_get_contents(DATAMAPPE . '/meta.json'), true);
+        $m = json_decode((string) @file_get_contents(datamappe() . '/meta.json'), true);
         $g = is_array($m) ? (string) ($m['generert'] ?? '') : '';
     }
     return $g;
@@ -184,7 +195,7 @@ function data(): array
  */
 function tjenestedetaljer(string $id): ?array
 {
-    $sti = DATAMAPPE . '/' . DETALJFIL . '.json';
+    $sti = datamappe() . '/' . DETALJFIL . '.json';
     clearstatcache();
     $versjon = md5(generert() . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0));
     $alle = static function () use ($sti): array {
@@ -751,7 +762,7 @@ function rute_enkelttilganger(array $D): array
 function kartversjon(): string
 {
     clearstatcache();
-    $sti = DATAMAPPE . '/' . KARTFIL . '.json';
+    $sti = datamappe() . '/' . KARTFIL . '.json';
     return KARTFIL . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0) . ';';
 }
 
@@ -763,7 +774,7 @@ function rute_kart(string $etag, bool $hode): void
 {
     // for= filtreres i klienten, men valideres som på de andre rutene (ugyldig verdi gir 400); sektor= ignoreres
     filtre();
-    $tekst = @file_get_contents(DATAMAPPE . '/' . KARTFIL . '.json');
+    $tekst = @file_get_contents(datamappe() . '/' . KARTFIL . '.json');
     if ($tekst === false || $tekst === '') {
         throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
     }

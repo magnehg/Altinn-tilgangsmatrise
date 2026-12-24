@@ -13,7 +13,7 @@
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
  * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»,
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
- * endringslogg med filter, innstillinger (uten valg for Altinn 2), utfasede Altinn 2-roller og -tjenester i eldre lagrede roller og
+ * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
  * pakker (fjernes stille: vises ikke i noen form, gir ingen feil og er borte etter neste lagring; søkene i oversikten, «Legg til
  * eksisterende», Altinn-roller, enkelttilganger og pakkens tjenester treffer dem ikke), navn «Navigatøren», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
@@ -575,7 +575,7 @@ let server;
   sjekk('redaktøren kan endre rollen', /k\*\*\*@/.test(await tekst(red, '#r-rolle-status')));
 
   // ---------- RS15 endringslogg ----------
-  console.log('Endringslogg, innstillinger og utfasede Altinn 2-valg');
+  console.log('Endringslogg, innstillinger og utfasede valg');
   await gaa(side, `#/roller/${aid}/logg`);
   const logg = await tekst(side, '#r-loggtabell tbody');
   sjekk('loggen: endringer med maskert adresse og enkelttilgang', /k\*\*\*@/.test(logg) && /p\*\*\*@/.test(logg) && /enkelttilgang/i.test(logg) && !logg.includes(EIER), logg.slice(0, 300));
@@ -587,13 +587,13 @@ let server;
   const lcsv = await lastNed(side, '#r-logg-csv');
   sjekk('loggen kan eksporteres som CSV', /\.csv$/.test(lcsv.navn) && lcsv.innhold.split('\n').length > 3);
 
-  // ---------- RS16 innstillinger (uten Altinn 2) ----------
+  // ---------- RS16 innstillinger (uten valg for utfasede roller og tjenester) ----------
   await gaa(side, `#/roller/${aid}/innstillinger`);
-  sjekk('innstillinger: ingen valg eller tekst om Altinn 2', !(await finnes(side, '#r-vis-a2')) && !/Altinn ?2|Altinn-versjon/.test(await tekst(side, '#innhold')));
+  sjekk('innstillinger: ingen valg eller tekst om utfasede roller og tjenester', !(await finnes(side, '#r-vis-a2')) && !/Altinn ?[2]|Altinn-versjon/.test(await tekst(side, '#innhold')));
   await bilde(side, 'RS16-innstillinger');
 
-  // ---------- utfasede Altinn 2-valg i eldre lagrede roller og pakker fjernes stille ----------
-  // Arbeidsområdet endres direkte på disken, som om det var lagret før Altinn 2-rollene og -tjenestene ble tatt ut av dataene.
+  // ---------- utfasede valg i eldre lagrede roller og pakker fjernes stille ----------
+  // Arbeidsområdet endres direkte på disken, som om det var lagret før de utfasede rollene og tjenestene ble tatt ut av dataene.
   const A2TJ = 'acn-migratedcorrespondence-3008-102';
   const lagretWs = () => JSON.parse(fs.readFileSync(wsFil, 'utf8'));
   const gammelPakke = 'p0a2a2a2a2a2a';
@@ -609,7 +609,7 @@ let server;
         { tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }], opprettet: t, endret: t, endretAv: 'p***@eksempel.kommune.no' });
     fs.writeFileSync(wsFil, JSON.stringify(ws));
   }
-  const a2spor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|skjult|Altinn 2|migrert fra Altinn/;
+  const a2spor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|skjult|Altinn ?[2]|migrert fra Altinn/;
   const innhold = () => side.evaluate(() => document.querySelector('#innhold').innerText);
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
   await side.reload();
@@ -646,7 +646,7 @@ let server;
   await side.click('#r-legg-til-rolle');
   await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
   await side.waitForSelector('#r-sek-roller .r-treffliste li');
-  sjekk('«Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
+  sjekk('«Legg til Altinn-rolle» finner ikke utfasede roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
   await side.press('#r-rollesok-felt', 'Escape');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
   await side.waitForSelector('#r-enkelttreff li');
@@ -738,8 +738,8 @@ let server;
   await klar(les);
   sjekk('ny delingslenke virker', /Skoleleder/.test(await tekst(les, '#innhold')));
   const lesTekst = await les.evaluate(() => document.querySelector('#innhold').innerText);
-  sjekk('lesevisning: ingen utfasede Altinn 2-valg', !/Taushetsbelagt|Correspondence Sanity|Post\/arkiv|skjult|Altinn 2/.test(lesTekst),
-    (lesTekst.match(/.{0,60}(Taushetsbelagt|Correspondence Sanity|Post\/arkiv|skjult|Altinn 2).{0,60}/) || [''])[0]);
+  sjekk('lesevisning: ingen utfasede valg', !/Taushetsbelagt|Correspondence Sanity|Post\/arkiv|skjult|Altinn ?[2]/.test(lesTekst),
+    (lesTekst.match(/.{0,60}(Taushetsbelagt|Correspondence Sanity|Post\/arkiv|skjult|Altinn ?[2]).{0,60}/) || [''])[0]);
   await k2.close();
 
   // ---------- tema ----------

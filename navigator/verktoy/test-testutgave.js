@@ -20,7 +20,7 @@
  * før avkrysning, husk på enheten, sikkerhetskopi
  * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
  * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
- * ikke lagre, Endrede tekster, Tilbakestill), at Altinn 2 er fjernet (ingen valg i Innstillinger; hovedsøket, søk i rolleoversikten, Altinn-roller,
+ * ikke lagre, Endrede tekster, Tilbakestill), at utfasede roller og tjenester er fjernet (ingen valg i Innstillinger; hovedsøket, søk i rolleoversikten, Altinn-roller,
  * enkelttilganger og pakkens tjenester treffer ikke utfasede roller og tjenester; utfasede valg sendt til API-et eller lagret i en eldre
  * rolle eller pakke fjernes stille, som i roller.php), fargetema, mobilbredde 390 px,
  * mobil og nettbrett med berøring (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema, se mobil.js), uten lagring, ingen
@@ -713,13 +713,13 @@ let nettleser;
   sjekk('uten «husk»: koden er glemt etter ny lasting', /ikke åpnet/i.test(await tekst(les, '#innhold')), await tekst(les, '#innhold'));
   await kC.close();
 
-  // ---------- Altinn 2 er fjernet ----------
-  console.log('Altinn 2 fjernet, Rediger tekster, tema og mobil');
+  // ---------- utfasede roller og tjenester er fjernet ----------
+  console.log('Utfasede roller og tjenester fjernet, Rediger tekster, tema og mobil');
   const rid2 = await side.evaluate(async (a) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).roller[0].id, aid);
   await gaa(side, `#/roller/${aid}/innstillinger`);
-  sjekk('innstillinger: ingen valg eller tekst om Altinn 2', !(await finnes(side, '#r-vis-a2')) && !/Altinn ?2|Altinn-versjon/.test(await tekst(side, '#innhold')));
+  sjekk('innstillinger: ingen valg eller tekst om utfasede roller og tjenester', !(await finnes(side, '#r-vis-a2')) && !/Altinn ?[2]|Altinn-versjon/.test(await tekst(side, '#innhold')));
   await side.click('#innst-knapp');
-  sjekk('Innstillinger i toppfeltet: ingen bryter for Altinn 2', !(await finnes(side, '#a2-bryter')) && !/Altinn ?2/.test(await tekst(side, '#innst-panel')));
+  sjekk('Innstillinger i toppfeltet: ingen bryter for utfasede roller og tjenester', !(await finnes(side, '#a2-bryter')) && !/Altinn ?[2]/.test(await tekst(side, '#innst-panel')));
   await side.keyboard.press('Escape');
   // Utfasede valg sendt til API-et (f.eks. fra en eldre fane) fjernes stille, også med versjon=begge.
   const utSvar = await side.evaluate(async ([a, r]) => {
@@ -740,11 +740,11 @@ let nettleser;
     return t;
   };
   await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
-  sjekk('rollen: ingen spor av de utfasede valgene', !/Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn 2/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
+  sjekk('rollen: ingen spor av de utfasede valgene', !/Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn ?[2]/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
   await side.click('#r-legg-til-rolle');
   await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
   await side.waitForSelector('#r-sek-roller .r-treffliste li');
-  sjekk('«Legg til Altinn-rolle» finner ikke Altinn 2-roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
+  sjekk('«Legg til Altinn-rolle» finner ikke utfasede roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
   await side.press('#r-rollesok-felt', 'Escape');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
   await side.waitForSelector('#r-enkelttreff li');
@@ -752,7 +752,7 @@ let nettleser;
   await side.fill('#r-enkeltsok', '');
   await gaa(side, '#/');
   const hovedRolle = await hovedsok('Taushetsbelagt');
-  sjekk('hovedsøket treffer ikke Altinn 2-roller', !/Taushetsbelagt post - oppvekst/.test(hovedRolle), hovedRolle);
+  sjekk('hovedsøket treffer ikke utfasede roller', !/Taushetsbelagt post - oppvekst/.test(hovedRolle), hovedRolle);
   const hovedTj = await hovedsok('Correspondence Sanity');
   sjekk('hovedsøket treffer ikke utfasede tjenester', !/Correspondence Sanity/.test(hovedTj.replace(/«[^»]*»/g, '')), hovedTj);
   await gaa(side, `#/roller/${aid}/pakke/ny`);
@@ -949,20 +949,20 @@ let nettleser;
   sjekk('eksempel: enkelttilgang «Stillingsannonser på arbeidsplassen.no» (signering hvis den finnes, ellers alle handlinger)', !!enk.nav_rekruttering_stillingsannonser
     && (muligeSt.includes('sign') ? enk.nav_rekruttering_stillingsannonser.includes('sign') : JSON.stringify(enk.nav_rekruttering_stillingsannonser) === JSON.stringify(muligeSt)) && muligeSt.length > 0,
     JSON.stringify({ har: enk.nav_rekruttering_stillingsannonser, mulige: muligeSt }));
-  sjekk('eksempel: ingen Altinn 2 og ingen personnavn', Object.keys(rektor.enkelttilganger || []).length === 2
-    && Object.values(eksWs.oppslag.tjenester).every((t) => !('altinn2' in t) && !('skjult' in t)) && !/Eva|Lars|Tora|Mona|user_/.test(JSON.stringify(eksWs)));
-  // Eldre lagret rolle og pakke med utfasede Altinn 2-valg: fjernes stille (vises ikke, ingen feil, borte etter neste lagring).
+  sjekk('eksempel: ingen merker for utfasede tjenester og ingen personnavn', Object.keys(rektor.enkelttilganger || []).length === 2
+    && Object.values(eksWs.oppslag.tjenester).every((t) => !Object.keys(t).some((k) => /^(altinn[2]|skjult)$/.test(k))) && !/Eva|Lars|Tora|Mona|user_/.test(JSON.stringify(eksWs)));
+  // Eldre lagret rolle og pakke med utfasede valg: fjernes stille (vises ikke, ingen feil, borte etter neste lagring).
   const A2TJ = 'acn-migratedcorrespondence-3008-102';
   const lagtInn = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggUtfasedeValgIEksempel('rrektorer', ['a0236', 'sens'], [{ tjeneste: t, handlinger: ['read'] }]), A2TJ);
   const utPid = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggEldrePakkeIEksempel({ navn: 'Eldre pakke med gammel post',
     tilganger: [{ tjeneste: t, handlinger: ['read'], kilde: 'enkelttilgang' }, { tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'rolle:a0236' },
       { tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }), A2TJ);
   sjekk('eksempel: utfasede valg er lagt inn i minnet (som i en eldre lagret rolle og pakke)', !!lagtInn && lagtInn.altinnRoller.includes('a0236') && lagtInn.enkelttilganger.some((e) => e.tjeneste === A2TJ) && !!utPid);
-  const utSpor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn 2|skjult/;
+  const utSpor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn ?[2]|skjult/;
   const eksUt = await ex.evaluate(async () => { const s = await fetch('api/arbeidsomrade/eksempel'); return [s.status, await s.text()]; });
   const eksUtJ = JSON.parse(eksUt[1]);
   const pUt = (eksUtJ.pakker || []).find((p) => p.id === utPid) || {};
-  sjekk('eksempel: API-et viser ikke de utfasede valgene, heller ikke i tallene for pakken', eksUt[0] === 200 && !/a0236|acn-migratedcorrespondence|"sens"|"skjult"|"altinn2"/.test(eksUt[1])
+  sjekk('eksempel: API-et viser ikke de utfasede valgene, heller ikke i tallene for pakken', eksUt[0] === 200 && !/a0236|acn-migratedcorrespondence|"sens"|"skjult"|"altinn[2]"/.test(eksUt[1])
     && ((eksUtJ.roller || []).find((r) => r.id === 'rrektorer') || {}).altinnRoller.length === 0 && (pUt.tilganger || []).length === 1 && (pUt.antall || {}).tjenester === 1,
     JSON.stringify(pUt).slice(0, 300));
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer');

@@ -5,7 +5,7 @@
  *
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
  * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
- * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at Altinn 2 er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
+ * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at utfasede roller og tjenester er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
  * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
@@ -143,7 +143,7 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   sjekk('ingen sektor: gammel lagret sektor er slettet og sektor= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-sektor') === null && !/sektor/.test(location.href)),
     await side.evaluate(() => location.href));
-  sjekk('ingen Altinn 2: gamle lagrede valg er slettet og versjon=/a2= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-versjon') === null
+  sjekk('ingen utfasede valg: gamle lagrede valg er slettet og versjon=/a2= fjernet fra adressen', await side.evaluate(() => localStorage.getItem('navigator-versjon') === null
     && localStorage.getItem('navigator-a2') === null && !/versjon=|a2=/.test(location.href) && !('a2' in window.__datakart.K.state)), await side.evaluate(() => location.href));
   sjekk('ingen sektor: ingen velkomstdialog og ingen sektorvalg i Innstillinger', await side.evaluate(() => !document.querySelector('dialog')
     && !document.querySelector('#innst-panel input[name="sektor"]') && !document.querySelector('#ig-sektor')));
@@ -162,7 +162,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('ytelse: første tegning < 500 ms etter at dataene er lastet', m0.fraData < 500, m0.fraData.toFixed(1) + ' ms (dekoding ' + m0.prep.toFixed(1) + ' ms, tegning ' + m0.forste.toFixed(1) + ' ms)');
   await bilde(side, '01-tom-start');
   const t0 = await allTekst(side);
-  sjekk('ingen Altinn 2-spor i kartet', !/Altinn ?2|altinn2|migrert/i.test(t0), (t0.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  sjekk('ingen spor av utfasede roller og tjenester i kartet', !/Altinn ?[2]|altinn[2]|migrert/i.test(t0), (t0.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
 
   // ---------- 2) søk ----------
   await side.click('#sok-felt');
@@ -388,17 +388,17 @@ const grafen = (side) => side.evaluate(() => {
   await velg(side, '#innst-panel input[name="tema"][value="petrol"]');
   await side.evaluate(() => window.scrollTo(0, 0));
 
-  // ---------- 8) Altinn 2 er fjernet: ingen bryter i Innstillinger, ingen kantsone, ingen versjon i delbar lenke ----------
+  // ---------- 8) utfasede roller og tjenester er fjernet: ingen bryter i Innstillinger, ingen kantsone, ingen versjon i delbar lenke ----------
   await side.click('#innst-knapp');
   const innst = await side.evaluate(() => document.querySelector('#innst-panel').textContent);
-  sjekk('Innstillinger: ingen bryter eller tekst om Altinn 2', !(await side.$('#a2-bryter')) && !(await side.$('#a2-valg')) && !/Altinn ?2|Altinn-versjon/i.test(innst));
+  sjekk('Innstillinger: ingen bryter eller tekst om utfasede roller og tjenester', !(await side.$('#a2-bryter')) && !(await side.$('#a2-valg')) && !/Altinn ?[2]|Altinn-versjon/i.test(innst));
   await side.keyboard.press('Escape');
   t = await tilstand(side);
   const ta = await allTekst(side);
   sjekk('ingen statuschips, ingen kantsone og ingen egen avkrysning i kartet', !(await side.$('#statuschips')) && !(await side.$('.kart-band'))
     && (await side.$$('.kart input[type="checkbox"]')).length === 0);
-  sjekk('valget står, og ingen spor av Altinn 2 i siden', t.valgt && t.valgt.id === 'regnskapsforer-lonn' && !/Altinn ?2|altinn2|migrert/i.test(ta),
-    (ta.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  sjekk('valget står, og ingen spor av utfasede roller og tjenester i siden', t.valgt && t.valgt.id === 'regnskapsforer-lonn' && !/Altinn ?[2]|altinn[2]|migrert/i.test(ta),
+    (ta.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
   const delUten = await side.evaluate(() => window.__datakart.K.shareUrl());
   sjekk('delbar lenke uten versjon= og a2=', !/versjon=|a2=/.test(delUten) && /#\/datakart\?/.test(delUten), delUten);
 
@@ -641,7 +641,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('#/enkelttilganger: filteret i adressen gjenopprettes ved omlasting', await side.evaluate(() => document.querySelector('#enk-eier').value === 'skatteetaten' && document.querySelectorAll('#enk-liste .enk-gruppe').length === 1));
   sjekk('#/enkelttilganger: «Datakart» i bryteren markerer enkelttilgangene', (await side.getAttribute('#vb-kart', 'href')) === '#/datakart?vis=stpei');
   const tE = await allTekst(side);
-  sjekk('#/enkelttilganger: ingen Altinn 2-spor i standardtilstanden', !/Altinn ?2|altinn2|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?2|altinn2|migrert).{0,40}/i) || [''])[0]);
+  sjekk('#/enkelttilganger: ingen spor av utfasede tjenester i standardtilstanden', !/Altinn ?[2]|altinn[2]|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
   await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
   await side.waitForSelector('#hoyre .enkeltvis-linje');
   sjekk('tjenesten: «Kan delegeres enkeltvis» i panelet, merke i overskriften og nøkkeltall', await side.evaluate(() => /Kan delegeres enkeltvis/.test(document.querySelector('#hoyre .enkeltvis-linje').textContent)
@@ -885,6 +885,25 @@ const grafen = (side) => side.evaluate(() => {
   const f2 = await figurInfo(br);
   sjekk('bredde: «Nullstill innstillinger» gir standard bredde igjen', f2.venstre === f0.venstre && f2.trykket.join('|') === 'true|false' && f2.lagret === null && await br.evaluate(() => localStorage.getItem('navigator-kart-bredde') === null), JSON.stringify([f2.venstre, f2.lagret]));
   sjekk('bredde: nøklene står i tabellen over lagrede innstillinger på Om-siden', await (async () => { await br.goto(BASIS + '/#/om/personvern'); await br.waitForSelector('.om-tabell'); return br.evaluate(() => /navigator-kart-bredde/.test(document.querySelector('.om-tabell').textContent) && /navigator-figur-bredde/.test(document.querySelector('.om-tabell').textContent)); })());
+  // Innstillinger-panelet ligger helt innenfor vinduet på alle bredder, også på forsiden der nøkkeltallene står i toppfeltet.
+  // Fra 901 px står knappen til høyre i toppfeltet på forsiden som på de andre sidene.
+  {
+    const avvik = [];
+    for (const w of [760, 900, 1024, 1100, 1280, 1400, 1600, 1920]) {
+      await br.setViewportSize({ width: w, height: 900 });
+      for (const h of ['#/', '#/pakke/a-ordning']) {
+        await br.goto(BASIS + '/' + h);
+        await br.waitForSelector('#innst-knapp');
+        await br.click('#innst-knapp');
+        await br.waitForSelector('#innst-panel:not([hidden])');
+        const m = await br.evaluate(() => { const k = document.querySelector('#innst-knapp').getBoundingClientRect(), p = document.querySelector('#innst-panel').getBoundingClientRect();
+          return { knapp: Math.round(k.left), venstre: Math.round(p.left), hoyre: Math.round(p.right), vb: document.documentElement.clientWidth }; });
+        if (m.venstre < 0 || m.hoyre > m.vb || (w > 900 && m.knapp < m.vb / 2)) avvik.push(`${w} ${h} ${JSON.stringify(m)}`);
+        await br.keyboard.press('Escape');
+      }
+    }
+    sjekk('Innstillinger: panelet ligger innenfor vinduet på 760–1920 px, og knappen står til høyre fra 901 px (også på forsiden)', avvik.length === 0, avvik.join('; '));
+  }
   // smal skjerm (mobil): kartet er allerede fullt, bryteren er skjult, og et lagret «Hele bredden» gir ingen vannrett rulling
   await br.evaluate(() => localStorage.setItem('navigator-kart-bredde', '1'));
   await br.setViewportSize({ width: 390, height: 800 });
@@ -1047,7 +1066,7 @@ const grafen = (side) => side.evaluate(() => {
     const m = await rs.evaluate(async () => { const x = (await import(new URL('assets/rapport.js', document.baseURI).href)).aktivModell(); return { type: x.type, id: x.id, tittel: x.tittel, seksjoner: x.seksjoner.map((s) => s.tittel), kol: x.seksjoner.map((s) => s.kolonner || []) }; });
     sjekk(`rapport ${type}: modellen gjelder objektet (${navn}), og fokus står i dialogen`, m.type === type && m.id === id && m.tittel === navn && fokus === 'rapport-dialog-t', JSON.stringify({ m: [m.type, m.id, m.tittel], fokus }));
     sjekk(`rapport ${type}: seksjonene ${m.seksjoner.join(', ')}`, m.seksjoner.includes('Kilder') && m.seksjoner.length >= 2 && (type !== 'tjeneste' || m.seksjoner.includes('Enkelttilgang')));
-    sjekk(`rapport ${type}: ingen Altinn 2-merking`, !m.kol.flat().includes('Altinn 2') && !(await rs.textContent('#rapport-dok')).includes('Altinn 2'));
+    sjekk(`rapport ${type}: ingen merking av utfasede roller og tjenester`, !m.kol.flat().some((k) => /^Altinn [2]$/.test(k)) && !/Altinn [2]/.test(await rs.textContent('#rapport-dok')));
     const u = await RS.utskrift(rs);
     sjekk(`rapport ${type}: utskriftsvisningen viser alle seksjonene, bunnteksten og «Data hentet …», og bare rapporten skrives ut`, u.length === 0, u.join('; '));
     if (type === 'pakke') {
@@ -1067,7 +1086,7 @@ const grafen = (side) => side.evaluate(() => {
     await rs.waitForSelector('#rapport-visning', { state: 'detached' });
     sjekk(`rapport ${type}: Escape lukker visningen og gir fokus tilbake til knappen`, await rs.evaluate(() => document.activeElement && document.activeElement.id === 'rapport-knapp' && !document.documentElement.classList.contains('rapport-aapen')));
   }
-  // Altinn 2 er fjernet: heller ikke et gammelt lagret valg (navigator-versjon=begge) gir felt eller kolonner for Altinn-versjon i rapportene.
+  // Utfasede roller og tjenester er fjernet: heller ikke et gammelt lagret valg (navigator-versjon=begge) gir felt eller kolonner for Altinn-versjon i rapportene.
   await rs.evaluate(() => { localStorage.setItem('navigator-versjon', 'begge'); location.hash = '#/rolle/daglig-leder'; location.reload(); });
   await rs.waitForLoadState('load');
   await rKlar();
@@ -1080,7 +1099,7 @@ const grafen = (side) => side.evaluate(() => {
   await rKlar();
   await rs.click('#rapport-knapp');
   await rs.waitForSelector('#rapport-visning');
-  sjekk('rapport for pakke: ingen kolonne eller tekst om Altinn 2', await rs.evaluate(() => ![...document.querySelectorAll('#rapport-dok th')].some((t) => /Altinn ?2/.test(t.textContent)) && !/Altinn ?2|Altinn-versjon/.test(document.querySelector('#rapport-dok').textContent)));
+  sjekk('rapport for pakke: ingen kolonne eller tekst om utfasede roller og tjenester', await rs.evaluate(() => ![...document.querySelectorAll('#rapport-dok th')].some((t) => /Altinn ?[2]/.test(t.textContent)) && !/Altinn ?[2]|Altinn-versjon/.test(document.querySelector('#rapport-dok').textContent)));
   await rs.keyboard.press('Escape');
 
   // Datakart: rapport for det valgte objektet, og kartet som PNG og SVG.

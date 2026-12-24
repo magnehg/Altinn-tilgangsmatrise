@@ -2,7 +2,7 @@
 /**
  * Tester Egne roller og skreddersydde tilgangspakker (api/roller.php) over HTTP, med hele flyten:
  * innlogging med e-post (engangslenke), arbeidsområde, roller, skreddersydde pakker, samlet tilgang og eksport,
- * delingslenke (lesetilgang) og fornying, redaktører og invitasjoner, endringslogg, sletting, utfasede Altinn 2-roller og -tjenester
+ * delingslenke (lesetilgang) og fornying, redaktører og invitasjoner, endringslogg, sletting, utfasede roller og tjenester
  * i eldre lagrede valg (fjernes stille: vises ikke, gir ingen feil, og er borte etter neste lagring), e-postene (navn og bunntekst som siste linje), og feiltilfeller
  * (ugyldige/utløpte/brukte lenker, validering, størrelsesgrenser, rate-begrensning, sperret lagring, ingen e-post i svar).
  *
@@ -372,9 +372,9 @@ sjekk('pakker som tekst gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller",
 sjekk('for mange pakker gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'pakker' => array_fill(0, 251, 'lonn')], n($NE))['status'] === 400);
 sjekk('ukjent skreddersydd pakke gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'skreddersydde' => ['pfinnes']], n($NE))['status'] === 400);
 sjekk('for langt behov gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'behov' => str_repeat('a', 1001)], n($NE))['status'] === 400);
-// Altinn 2 er fjernet: utfasede roller (data/fjernede.json, f.eks. a0236 og den ukjente koden sens) fjernes stille.
+// Utfasede roller (data/fjernede.json, f.eks. a0236 og den ukjente koden sens) fjernes stille.
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller?versjon=begge", ['navn' => 'Arkivleder', 'altinnRoller' => ['a0236', 'daglig-leder'], 'pakker' => ['lonn']], n($NE));
-sjekk('utfaset Altinn 2-rolle fjernes stille ved opprettelse (også med versjon=begge fra en eldre klient)', $x['status'] === 201
+sjekk('utfaset rolle fjernes stille ved opprettelse (også med versjon=begge fra en eldre klient)', $x['status'] === 201
     && (rolle_i($x['json']['roller'] ?? [], $x['json']['rolle'] ?? '')['altinnRoller'] ?? null) === ['daglig-leder'] && !str_contains($x['kropp'], 'a0236'), vis($x));
 $R_ARK = $x['json']['rolle'] ?? '';
 $lagretRoller = fn() => rolle_i(lagret($AID)['roller'] ?? [], $R_ARK)['altinnRoller'] ?? null;
@@ -389,7 +389,7 @@ endre_lagret($AID, function (array $ws) use ($R_ARK): array {
 });
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
 sjekk('eldre lagret rolle med utfasede roller: åpnes uten feil, og de vises ikke i noen form', $x['status'] === 200 && !str_contains($x['kropp'], 'a0236')
-    && !str_contains($x['kropp'], '"sens"') && !str_contains($x['kropp'], '"skjult"') && !str_contains($x['kropp'], '"altinn2"') && !str_contains($x['kropp'], 'finnesIkke')
+    && !str_contains($x['kropp'], '"sens"') && !str_contains($x['kropp'], '"skjult"') && !preg_match('/"altinn[2]"/', $x['kropp']) && !str_contains($x['kropp'], 'finnesIkke')
     && (rolle_i($x['json']['roller'] ?? [], $R_ARK)['altinnRoller'] ?? null) === ['daglig-leder'], vis($x));
 $xs = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ARK/samlet", null, n($NE));
 sjekk('… heller ikke i samlet tilgang', $xs['status'] === 200 && !str_contains($xs['kropp'], 'a0236') && array_column($xs['json']['kilder'] ?? [], 'id') === ['lonn', 'daglig-leder'],
@@ -617,9 +617,9 @@ sjekk('ukjent tjeneste gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", 
 sjekk('ugyldig form gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => ['nav_syfo_dialog']], n($NE))['status'] === 400);
 sjekk('over 500 enkelttilganger gir 400', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => array_fill(0, 501, $e('nav_syfo_dialog', ['read']))], n($NE))['status'] === 400);
 sjekk('tjeneste uten kjente regler kan ikke få handlinger', hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('altinn-support-dashboard-production', ['read'])]], n($NE))['status'] === 400);
-$UT = 'acn-migratedcorrespondence-3008-102'; // utfaset Altinn 2-tjeneste (data/fjernede.json)
+$UT = 'acn-migratedcorrespondence-3008-102'; // utfaset tjeneste (data/fjernede.json)
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e($UT, ['read'])]], n($NE));
-sjekk('utfaset Altinn 2-tjeneste som enkelttilgang fjernes stille (201, uten enkelttilganger)', $x['status'] === 201
+sjekk('utfaset tjeneste som enkelttilgang fjernes stille (201, uten enkelttilganger)', $x['status'] === 201
     && (rolle_i($x['json']['roller'] ?? [], $x['json']['rolle'] ?? '')['enkelttilganger'] ?? null) === [] && !str_contains($x['kropp'], $UT), vis($x));
 hent('DELETE', "/api/arbeidsomrade/$AID/roller/" . ($x['json']['rolle'] ?? 'rx'), null, n($NE));
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'Sykefraværskontakt', 'pakker' => ['sykefravaer-personopplysninger-saerlig-kategori'],

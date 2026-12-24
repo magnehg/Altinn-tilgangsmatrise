@@ -6,8 +6,8 @@
  * Uten testutgave-mappe bygges testutgaven først i en midlertidig mappe (verktoy/bygg-testutgave.py), og JS-porten
  * leser datafilene derfra, slik den gjør på nettstedet (med detaljene delt i 64 filer). Skriptet starter selv php -S
  * på porten (standard 8797) og stopper den etterpå.
- * Kjører et representativt utvalg kall (alle ruter, gamle parametre versjon= og a2= som skal ignoreres, utfasede Altinn 2-roller og
- * -tjenester fra data/fjernede.json som skal gi 404, «Gjelder for», enkeltvis, søk, ugyldige verdier,
+ * Kjører et representativt utvalg kall (alle ruter, gamle parametre versjon= og a2= som skal ignoreres, utfasede roller og
+ * tjenester fra data/fjernede.json som skal gi 404, «Gjelder for», enkeltvis, søk, ugyldige verdier,
  * feil metode, ukjente ruter, HEAD) og krever samme statuskode og samme JSON (objektnøklenes rekkefølge teller ikke). Unntak:
  * personlige e-postadresser i kontaktpunktene, som testutgaven maskerer (maskerEpost brukes på PHP-svaret).
  * Avslutter med kode 0 når alt er likt. */
@@ -89,10 +89,10 @@ function forskjell(a, b, sti = '') {
   const tjenester = data('tjenester');
   const eiere = data('eiere');
   const tids = Object.keys(tjenester);
-  // Utfasede (Altinn 2) id-er som er tatt ut av dataene: begge skal gi 404 for dem.
+  // Utfasede id-er som er tatt ut av dataene: begge skal gi 404 for dem.
   const fjernede = data('fjernede');
-  const a2 = fjernede.tjenester.map(String);
-  const a3 = tids;
+  const utfasede = fjernede.tjenester.map(String);
+  const aktive = tids;
   const hvert = (liste, n) => liste.filter((_, i) => i % Math.max(1, Math.floor(liste.length / n)) === 0).slice(0, n);
   const V = ['', 'versjon=begge', 'versjon=2', 'a2=1'];
 
@@ -103,13 +103,13 @@ function forskjell(a, b, sti = '') {
   for (const v of V) for (const f of ['', 'for=person', 'for=virksomhet']) legg('omrader', [v, f].filter(Boolean).join('&'));
   for (const p of hvert(pakker, 40)) for (const v of ['', 'versjon=2', 'versjon=begge&for=person&enkeltvis=1']) legg('pakke/' + p.id, v);
   legg('pakke/' + pakker[0].id.toUpperCase()); legg('pakke/' + pakker[3].id, 'enkeltvis=0&for=virksomhet');
-  for (const t of [...hvert(a3, 40), ...hvert(a2, 12)]) for (const v of ['', 'versjon=begge&alle=1']) legg('tjeneste/' + encodeURIComponent(t), v);
-  for (const t of hvert(a3, 10)) legg('tjeneste/' + encodeURIComponent(t), 'alle=1&for=person');
+  for (const t of [...hvert(aktive, 40), ...hvert(utfasede, 12)]) for (const v of ['', 'versjon=begge&alle=1']) legg('tjeneste/' + encodeURIComponent(t), v);
+  for (const t of hvert(aktive, 10)) legg('tjeneste/' + encodeURIComponent(t), 'alle=1&for=person');
   // Tjenester med personlige e-postadresser i kontaktpunktene (maskeres i testutgaven).
   const detaljer = data('tjenester-detaljer');
   const medPersonlig = Object.keys(detaljer).filter((t) => (JSON.stringify(detaljer[t].felt || {}).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).some(personligEpost));
   for (const t of medPersonlig.slice(0, 15)) legg('tjeneste/' + encodeURIComponent(t), 'versjon=begge&alle=1');
-  legg('tjeneste/' + a3[5].toUpperCase()); legg('tjeneste/' + a2[0], 'versjon=2&alle=ja');
+  legg('tjeneste/' + aktive[5].toUpperCase()); legg('tjeneste/' + utfasede[0], 'versjon=2&alle=ja');
   for (const r of roller) legg('rolle/' + encodeURIComponent(r.id), r.kilde === 'Ukjent' ? (kall.length % 2 ? '' : 'versjon=begge') : (kall.length % 3 ? '' : 'enkeltvis=1'));
   for (const rid of fjernede.roller) legg('rolle/' + encodeURIComponent(rid), kall.length % 2 ? '' : 'versjon=begge');
   for (const r of hvert(roller, 15)) legg('rolle/' + encodeURIComponent(r.id), 'versjon=2&for=person');
@@ -126,8 +126,8 @@ function forskjell(a, b, sti = '') {
   for (const [s, q] of [
     ['meta', 'versjon=4'], ['meta', 'versjon[]=2'], ['meta', 'a2=kanskje'], ['meta', 'for=barn'], ['meta', 'enkeltvis=kanskje'], ['omrader', 'versjon=x&for=y'],
     ['pakke/', ''], ['pakke', ''], ['pakke/finnes-ikke', ''], ['pakke/finnes-ikke', 'versjon=x'], ['pakke/' + pakker[0].id, 'versjon=x'], ['pakke/ugyldig%20id', ''],
-    ['pakke/' + pakker[0].id, 'for%5B%5D=person'], ['tjeneste/finnes-ikke', ''], ['tjeneste/' + a2[1], ''], ['tjeneste/' + a2[1], 'versjon=3'], ['tjeneste/' + a3[1], 'alle=kanskje'],
-    ['tjeneste/' + a3[1] + '%0A', ''], ['tjeneste/-start', ''], ['rolle/finnes-ikke', ''], ['eier/finnes-ikke', ''], ['eier/' + eiere[0].id, 'enkeltvis=x'],
+    ['pakke/' + pakker[0].id, 'for%5B%5D=person'], ['tjeneste/finnes-ikke', ''], ['tjeneste/' + utfasede[1], ''], ['tjeneste/' + utfasede[1], 'versjon=3'], ['tjeneste/' + aktive[1], 'alle=kanskje'],
+    ['tjeneste/' + aktive[1] + '%0A', ''], ['tjeneste/-start', ''], ['rolle/finnes-ikke', ''], ['eier/finnes-ikke', ''], ['eier/' + eiere[0].id, 'enkeltvis=x'],
     ['sok', ''], ['sok', 'q=a'], ['sok', 'q=' + 'x'.repeat(101)], ['sok', 'q=skatt&type=bok'], ['sok', 'q=skatt&type='], ['sok', 'q=skatt&grense=0'], ['sok', 'q=skatt&grense=201'],
     ['sok', 'q=skatt&grense=05'], ['sok', 'q=skatt&grense=abc'], ['sok', 'q=skatt&grense=1e2'], ['sok', 'q=skatt&versjon=9'], ['sok', 'q[]=skatt'],
     ['enkelttilganger', 'q=a'], ['enkelttilganger', 'eier=finnes-ikke'], ['enkelttilganger', 'eier=%25%25'], ['enkelttilganger', 'enkeltvis=2'],

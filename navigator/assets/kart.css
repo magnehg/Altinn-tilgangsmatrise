@@ -342,6 +342,8 @@
 html.kart-maks-aktiv, html.kart-maks-aktiv body { overflow: hidden; }
 .kart-maks-knapp { min-width: 40px; justify-content: center; }
 .kart-maks-knapp[aria-pressed="true"] { background: var(--accentSoft); }
+/* maksimert kart fyller vinduet uansett; bryteren «Standard bredde | Hele bredden» trengs ikke der */
+.kart-maks .kart-bredde { display: none; }
 /* en transform eller animasjon på en forelder gjør position: fixed relativ til forelderen; slå den av mens kartet er maksimert */
 html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !important; animation: none !important; filter: none !important; }
 

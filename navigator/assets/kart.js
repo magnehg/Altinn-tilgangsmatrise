@@ -1045,6 +1045,9 @@ const IKON = {
   pil: '<svg aria-hidden="true" class="kart-pil" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 H12 M8 3 L12 7 L8 11"></path></svg>',
   liste: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 3.5 H12.5 M4.5 7 H12.5 M4.5 10.5 H12.5"></path><path d="M1.5 3.5 h0.5 M1.5 7 h0.5 M1.5 10.5 h0.5"></path></svg>',
 };
+/** Bryteren «Standard bredde | Hele bredden» ved kartet. Valget lagres i nettleseren, uavhengig av «Full sidebredde». */
+const BREDDE_NOKKEL = 'navigator-kart-bredde';
+const lesHelBredde = () => { try { return localStorage.getItem(BREDDE_NOKKEL) === '1'; } catch { return false; } };
 const LISTERUTE = { p: 'pakke', s: 'tjeneste', e: 'eier', r: 'rolle', t: 'omrade' };
 
 /* ---------- fletting av ny HTML inn i eksisterende DOM ---------- */
@@ -1090,6 +1093,9 @@ export class Datakart {
     const t0 = performance.now();
     this.rot = rot;
     this.opt = opt || {};
+    // Hele bredden: kartet går ut over sidens største bredde og bruker hele vinduet (se .hel-bredde i app.css)
+    this.hel = lesHelBredde();
+    this.rot.classList.toggle('hel-bredde', this.hel);
     this.K = new Kart(data, { for: this.opt.for });
     this.K.sokFra = (q) => this.sokFra(q);
     // Tilbake-knappen går tilbake i nettleseren når forrige visning er et punkt vi la der (se skrivHash), så de to holdes i takt
@@ -1309,6 +1315,20 @@ export class Datakart {
     const b = this.rot.querySelector('.kart-maks-knapp'); if (b) b.focus();
   }
 
+  /** «Standard bredde» (false) eller «Hele bredden» (true) for kartet. Lagres i nettleseren, og kartet tegnes om i den nye bredden.
+   *  stille: ingen melding og ingen flytting av fokus (brukes når innstillingene nullstilles). */
+  settBredde(hel, stille) {
+    hel = !!hel;
+    if (hel === this.hel) return;
+    this.hel = hel;
+    try { localStorage.setItem(BREDDE_NOKKEL, hel ? '1' : '0'); } catch { /* privat modus o.l. */ }
+    this.rot.classList.toggle('hel-bredde', hel);
+    this.tegn();
+    if (stille) return;
+    const b = this.rot.querySelector(`.kart-bredde [data-bredde="${hel ? 'hel' : 'standard'}"]`); if (b) b.focus();
+    if (this.opt.meld) this.opt.meld(hel ? 'Kartet bruker hele bredden i vinduet.' : 'Kartet bruker standard bredde.');
+  }
+
   // ---------- hele visningen ----------
   html(v) {
     const K = this.K, S = K.state, D = K.D, o = (x) => this.on(x);
@@ -1316,7 +1336,8 @@ export class Datakart {
     // Vis: av/på per objekttype
     ut.push(`<div class="kart-vis" role="group" aria-label="Vis i kartet"><span class="kart-vis-tittel" aria-hidden="true">Vis</span>`);
     for (const b of v.visBtns) ut.push(`<button type="button" class="kart-bryter" aria-pressed="${b.on}"${o({ klikk: b.pick })}><span aria-hidden="true" class="kart-bryter-spor"><span></span></span>${esc(b.text)}</button>`);
-    ut.push(`<span class="kart-fyll"></span><div class="kart-del"><button type="button" class="kart-knapp kart-knapp-aksent" aria-expanded="${!!v.sh}"${o({ klikk: v.shareToggle })}>${IKON.lenke}Del lenke</button>`);
+    // «Standard bredde | Hele bredden» står ved «Del lenke»: linjen har plass der, så kartet ikke flyttes ned
+    ut.push(`<span class="kart-fyll"></span><div class="bredde-valg kart-bredde" data-key="bredde" role="group" aria-label="Bredde på kartet">${[['standard', 'Standard bredde', false], ['hel', 'Hele bredden', true]].map(([k, t, hel]) => `<button type="button" data-bredde="${k}" aria-pressed="${this.hel === hel}"${o({ klikk: () => this.settBredde(hel) })}>${t}</button>`).join('')}</div><div class="kart-del"><button type="button" class="kart-knapp kart-knapp-aksent" aria-expanded="${!!v.sh}"${o({ klikk: v.shareToggle })}>${IKON.lenke}Del lenke</button>`);
     if (v.sh) {
       ut.push(`<div class="kart-del-panel"><label for="kart-del-felt">Delbar lenke til denne visningen</label><div class="kart-del-rad"><input id="kart-del-felt" class="kart-felt mono" type="text" readonly value="${esc(K.shareUrl())}">
 <button type="button" class="kart-knapp kart-knapp-fylt"${o({ klikk: v.shareCopy })}>Kopier</button></div><p aria-live="polite" class="kart-del-tekst">${esc(v.cpTxt)}</p></div>`);

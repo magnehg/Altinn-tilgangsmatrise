@@ -6,7 +6,7 @@
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
  * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, Altinn 2 på og av i Innstillinger
- * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, ingen overlappende tekst,
+ * (ingen spor når det er av), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
  * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde),
@@ -771,6 +771,117 @@ const grafen = (side) => side.evaluate(() => {
   });
   sjekk('maksimer: Esc går tilbake til vanlig visning med samme bredde som før', !mt.maks && mt.pos !== 'fixed' && mt.mw === mwFor && mt.trykket === 'false' && mt.aria === 'Maksimer kartet' && !mt.html, JSON.stringify(mt));
   await mxs.close();
+
+  // ---------- «Standard bredde | Hele bredden» ved Datakart og figuren på forsiden (egen kontekst, så valget ikke smitter over) ----------
+  const bk = await nettleser.newContext({ viewport: { width: 1700, height: 950 } });
+  await bk.addInitScript(() => { if (!sessionStorage.getItem('bk-init')) { localStorage.clear(); localStorage.setItem('navigator-tema', 'petrol'); sessionStorage.setItem('bk-init', '1'); } });
+  const br = await bk.newPage();
+  br.on('pageerror', (e) => konsoll.push('pageerror (bredde): ' + e.message));
+  br.on('console', (m) => { if (m.type() === 'error') konsoll.push('bredde: ' + m.text()); });
+  await br.goto(BASIS + '/#/datakart?valgt=pakke:regnskapsforer-lonn');
+  await br.waitForFunction(() => window.__datakart && window.__datakart.valgt());
+  await rolig(br);
+  /** Kartets plass, bryterens tilstand og om resten av siden står som før. */
+  const breddeInfo = (pg) => pg.evaluate(() => {
+    const r = document.querySelector('#kart-rot'), b = r.getBoundingClientRect(), g = r.querySelector('.kart-vis > .kart-bredde');
+    const knapper = g ? [...g.querySelectorAll('button')] : [];
+    return { venstre: Math.round(b.left), hoyre: Math.round(b.right), vb: document.documentElement.clientWidth, mw: window.__datakart.K.MW,
+      gruppe: g && g.getAttribute('role'), aria: g && g.getAttribute('aria-label'), tekster: knapper.map((k) => k.textContent), trykket: knapper.map((k) => k.getAttribute('aria-pressed')),
+      synlig: !!g && g.checkVisibility(), fokus: document.activeElement && document.activeElement.textContent, lagret: localStorage.getItem('navigator-kart-bredde'),
+      h1: Math.round(document.querySelector('.kart-h1').getBoundingClientRect().left), filter: Math.round(document.querySelector('.filterlinje').getBoundingClientRect().width),
+      side: localStorage.getItem('navigator-full-bredde'), fullSide: document.documentElement.classList.contains('full-bredde'), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      verktoyH: Math.round(r.querySelector('.kart-verktoy').getBoundingClientRect().height), linjeEtter: g && g.nextElementSibling && g.nextElementSibling.className };
+  });
+  const b0 = await breddeInfo(br);
+  sjekk('bredde: bryteren «Standard bredde | Hele bredden» står i kartets verktøyrad ved «Del lenke», som gruppe med aria-pressed',
+    b0.gruppe === 'group' && b0.aria === 'Bredde på kartet' && b0.tekster.join('|') === 'Standard bredde|Hele bredden' && b0.trykket.join('|') === 'true|false' && b0.synlig && /kart-del/.test(b0.linjeEtter || '') && b0.verktoyH <= 70, JSON.stringify(b0));
+  sjekk('bredde: standard bredde følger siden (høyst 1440 piksler)', b0.hoyre - b0.venstre <= 1440 - 80 && b0.venstre > 100, JSON.stringify([b0.venstre, b0.hoyre]));
+  await bilde(br, '23-bredde-standard');
+  await br.click('.kart-bredde [data-bredde="hel"]');
+  await rolig(br);
+  const b1 = await breddeInfo(br);
+  sjekk('bredde: «Hele bredden» gir kartet hele vinduet (16 px fra kanten), og kartet er tegnet om bredere',
+    b1.venstre === 16 && b1.hoyre === b1.vb - 16 && b1.mw > b0.mw + 200 && b1.rull <= 0, JSON.stringify([b1.venstre, b1.hoyre, b1.vb, b0.mw, b1.mw, b1.rull]));
+  sjekk('bredde: bryteren viser valget, fokus står på knappen, og valget er lagret', b1.trykket.join('|') === 'false|true' && b1.fokus === 'Hele bredden' && b1.lagret === '1', JSON.stringify(b1));
+  sjekk('bredde: resten av siden står som før, og «Full sidebredde» er urørt', b1.h1 === b0.h1 && b1.filter === b0.filter && b1.side === null && !b1.fullSide, JSON.stringify([b0.h1, b1.h1, b0.filter, b1.filter, b1.side]));
+  await bilde(br, '24-bredde-hel');
+  // mørkt tema: den valgte knappen skiller seg tydelig fra den andre
+  await br.evaluate(() => { document.documentElement.dataset.tema = 'kontrollrom'; });
+  const morkB = await br.evaluate(() => { const [s, h] = document.querySelectorAll('.kart-bredde button'); const cs = (e) => getComputedStyle(e);
+    return { valgtBg: cs(h).backgroundColor, valgtFg: cs(h).color, annenBg: cs(s).backgroundColor, flate: cs(document.querySelector('.kart-flate')).backgroundColor }; });
+  sjekk('bredde: i mørkt tema (Kontrollrom) skiller den valgte knappen seg ut', morkB.valgtBg !== morkB.annenBg && morkB.valgtBg !== morkB.valgtFg, JSON.stringify(morkB));
+  await bilde(br, '25-bredde-hel-mork');
+  await br.evaluate(() => { document.documentElement.dataset.tema = 'petrol'; });
+  // valget huskes etter ny innlasting
+  await br.reload();
+  await br.waitForFunction(() => window.__datakart && window.__datakart.valgt());
+  await rolig(br);
+  const b2 = await breddeInfo(br);
+  sjekk('bredde: «Hele bredden» huskes etter ny innlasting', b2.venstre === 16 && b2.hoyre === b2.vb - 16 && b2.trykket.join('|') === 'false|true' && b2.mw === b1.mw, JSON.stringify([b2.venstre, b2.hoyre, b2.mw, b1.mw]));
+  // maksimert kart: fyller vinduet som før, og bryteren er skjult
+  await br.click('.kart-maks-knapp');
+  await rolig(br);
+  const bm = await br.evaluate(() => { const r = document.querySelector('#kart-rot').getBoundingClientRect(); return { x: r.left, w: Math.round(r.width), vw: innerWidth, bryter: document.querySelector('.kart-bredde').checkVisibility() }; });
+  sjekk('bredde: maksimert kart fyller vinduet også med «Hele bredden», og bryteren er skjult', bm.x === 0 && bm.w === bm.vw && !bm.bryter, JSON.stringify(bm));
+  await br.keyboard.press('Escape');
+  await rolig(br);
+  // tilbake til standard bredde med tastaturet
+  await br.focus('.kart-bredde [data-bredde="standard"]');
+  await br.keyboard.press('Enter');
+  await rolig(br);
+  const b3 = await breddeInfo(br);
+  sjekk('bredde: «Standard bredde» (med tastaturet) gir samme bredde som før', b3.venstre === b0.venstre && b3.hoyre === b0.hoyre && b3.mw === b0.mw && b3.trykket.join('|') === 'true|false' && b3.lagret === '0' && b3.fokus === 'Standard bredde', JSON.stringify([b3.venstre, b3.hoyre, b3.mw, b0.mw]));
+  // uavhengig av «Full sidebredde»: med den på er standard bredde sidens bredde, og hele bredden går helt ut
+  await br.click('#innst-knapp');
+  await br.evaluate(() => document.querySelector('#bredde-bryter').click());
+  await br.keyboard.press('Escape');
+  await br.waitForTimeout(250);
+  await rolig(br);
+  const b4 = await breddeInfo(br);
+  await br.click('.kart-bredde [data-bredde="hel"]');
+  await rolig(br);
+  const b5 = await breddeInfo(br);
+  sjekk('bredde: uavhengig av «Full sidebredde» (standard følger siden, hele bredden går 16 px fra kanten)', b4.fullSide && b4.trykket[0] === 'true' && b4.venstre > 16 && b5.venstre === 16 && b5.hoyre === b5.vb - 16 && b5.side === '1' && b5.lagret === '1', JSON.stringify([b4.venstre, b5.venstre, b5.hoyre, b5.vb]));
+  // figuren «Slik gis tilgang» på forsiden har sin egen bryter
+  await br.goto(BASIS + '/#/');
+  await br.click('#innst-knapp');
+  await br.evaluate(() => document.querySelector('#bredde-bryter').click());   // «Full sidebredde» av igjen
+  await br.keyboard.press('Escape');
+  await br.waitForSelector('#forside-figur #figur-bredde');
+  await rolig(br);
+  const figurInfo = (pg) => pg.evaluate(() => {
+    const f = document.querySelector('#forside-figur'), r = f.getBoundingClientRect(), g = f.querySelector('#figur-bredde'), svg = f.querySelector('.tf-rull svg').getBoundingClientRect();
+    return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight,
+      aria: g.getAttribute('aria-label'), rolle: g.getAttribute('role'), trykket: [...g.querySelectorAll('button')].map((k) => k.getAttribute('aria-pressed')), lagret: localStorage.getItem('navigator-figur-bredde'),
+      forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), fakta: Math.round(document.querySelector('#innhold .fakta').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  const f0 = await figurInfo(br);
+  sjekk('bredde: figuren på forsiden har bryteren, med standard bredde i forsidens kolonne', f0.rolle === 'group' && f0.aria === 'Bredde på figuren' && f0.trykket.join('|') === 'true|false' && f0.hoyre - f0.venstre <= 1000 && f0.svg <= 700, JSON.stringify(f0));
+  await br.click('#figur-bredde [data-bredde="hel"]');
+  await rolig(br);
+  const f1 = await figurInfo(br);
+  sjekk('bredde: «Hele bredden» gir figuren hele vinduet, større tegning som får plass i høyden, og resten av forsiden står som før',
+    f1.venstre === 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.fakta === f0.fakta && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
+  await bilde(br, '26-bredde-figur-hel');
+  // Nullstill innstillinger setter begge tilbake til standard bredde
+  await br.click('#innst-knapp');
+  await br.click('#nullstill');
+  await br.waitForSelector('#forside-figur');
+  await rolig(br);
+  const f2 = await figurInfo(br);
+  sjekk('bredde: «Nullstill innstillinger» gir standard bredde igjen', f2.venstre === f0.venstre && f2.trykket.join('|') === 'true|false' && f2.lagret === null && await br.evaluate(() => localStorage.getItem('navigator-kart-bredde') === null), JSON.stringify([f2.venstre, f2.lagret]));
+  sjekk('bredde: nøklene står i tabellen over lagrede innstillinger på Om-siden', await (async () => { await br.goto(BASIS + '/#/om/personvern'); await br.waitForSelector('.om-tabell'); return br.evaluate(() => /navigator-kart-bredde/.test(document.querySelector('.om-tabell').textContent) && /navigator-figur-bredde/.test(document.querySelector('.om-tabell').textContent)); })());
+  // smal skjerm (mobil): kartet er allerede fullt, bryteren er skjult, og et lagret «Hele bredden» gir ingen vannrett rulling
+  await br.evaluate(() => localStorage.setItem('navigator-kart-bredde', '1'));
+  await br.setViewportSize({ width: 390, height: 800 });
+  await br.goto(BASIS + '/#/datakart?valgt=pakke:regnskapsforer-lonn');
+  await br.waitForFunction(() => window.__datakart && window.__datakart.valgt());
+  await rolig(br);
+  const bs = await br.evaluate(() => { const r = document.querySelector('#kart-rot').getBoundingClientRect();
+    return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, bryter: document.querySelector('.kart-bredde').checkVisibility(), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
+  sjekk('bredde: smal skjerm (390 px): bryteren er skjult, kartet følger sidens marg og ingenting ruller vannrett', !bs.bryter && bs.venstre === 20 && bs.hoyre === bs.vb - 20 && bs.rull <= 0, JSON.stringify(bs));
+  await bilde(br, '27-bredde-smal');
+  await bk.close();
   // ---------- temaøyene: klikk på et tema i tomt kart åpner temaet med alle tjenestene ----------
   /** Punkter (i vinduet) der en temaøy ligger øverst, per tema: { k: [antall, [x, y]] }. */
   const oyPunkter = (pg, alle) => pg.evaluate((alle) => {

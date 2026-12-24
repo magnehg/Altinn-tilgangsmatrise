@@ -19,6 +19,7 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for', versjon: 'navigator-versjon',
   alleData: 'navigator-alle-data', bredde: 'navigator-full-bredde', a2: 'navigator-a2', // a2 er den gamle nøkkelen; leses bare for å flytte valget
+  kartBredde: 'navigator-kart-bredde', figurBredde: 'navigator-figur-bredde', // «Standard bredde | Hele bredden» ved Datakart og figuren på forsiden
 };
 // Altinn 2 vises bare når brukeren eksplisitt ber om det (Innstillinger, eller versjon=2|begge / a2=1 i lenken).
 // I standardtilstanden (versjon 3) skal ingenting i grensesnittet nevne Altinn 2 eller Altinn-versjoner.
@@ -370,6 +371,7 @@ function endreFilter(nokkel, verdi) {
   vis({ filterEndring: true });
 }
 function nullstill() {
+  if (kart.inst) kart.inst.settBredde(false, true); // før nøklene slettes, for kartet lagrer valget sitt
   for (const k of Object.values(NOKLER)) slett(k);
   tilstand.for = 'alle';
   tilstand.versjon = '3';
@@ -575,6 +577,41 @@ function begrens(liste) {
 const visFlere = (rest, totalt) => (rest ? `<p class="mer">Viser ${fmt(totalt - rest)} av ${fmt(totalt)}. <button type="button" class="knapp sekundar" data-vis-alle>Vis alle ${fmt(totalt)}</button></p>` : '');
 
 
+/** Bryteren «Standard bredde | Hele bredden» ved grafer og figurer (Datakart har sin egen i kart.js, med samme utseende).
+ *  Valget er uavhengig av innstillingen «Full sidebredde»: med «Hele bredden» går bare grafen ut over sidens største bredde
+ *  (klassen hel-bredde i app.css), mens resten av siden står som før. På smal skjerm er grafen allerede full, og bryteren skjules. */
+function breddeValg(etikett, hel, id) {
+  return `<div class="bredde-valg" role="group" aria-label="${esc(etikett)}" id="${id}">`
+    + [['standard', 'Standard bredde', false], ['hel', 'Hele bredden', true]].map(([k, t, x]) => `<button type="button" data-bredde="${k}" aria-pressed="${hel === x}">${t}</button>`).join('')
+    + '</div>';
+}
+const figurHel = () => les(NOKLER.figurBredde, '0') === '1';
+/** Klikk i bryteren ved figuren på forsiden: bytter bredde uten å tegne siden på nytt. */
+function velgFigurBredde(knapp) {
+  const hel = knapp.dataset.bredde === 'hel', fig = $('#forside-figur');
+  if (!fig || hel === figurHel()) return;
+  lagre(NOKLER.figurBredde, hel ? '1' : '0');
+  fig.classList.toggle('hel-bredde', hel);
+  fig.querySelectorAll('#figur-bredde [data-bredde]').forEach((b) => b.setAttribute('aria-pressed', String(b === knapp)));
+  meld(hel ? 'Figuren bruker hele bredden i vinduet.' : 'Figuren bruker standard bredde.');
+}
+/** Vindusbredden uten rullefelt, som CSS-variabelen --vb: grafer med «Hele bredden» bruker den (100vw tar med rullefeltet).
+ *  Rullefeltet kan komme og gå uten at vinduet endrer størrelse, så html-elementet følges med ResizeObserver der den finnes. */
+function initVindusbredde() {
+  const rot = document.documentElement;
+  let sist = 0;
+  const sett = () => {
+    const b = rot.clientWidth;
+    if (b === sist) return;
+    sist = b;
+    rot.style.setProperty('--vb', b + 'px');
+    if (kart.inst && kart.inst.hel && kart.inst.vedResize) kart.inst.vedResize(); // kartet med hele bredden tegnes i den nye bredden
+  };
+  sett();
+  if (window.ResizeObserver) new ResizeObserver(sett).observe(rot);
+  window.addEventListener('resize', sett);
+}
+
 /** Figuren «Slik gis tilgang» på forsiden (skissen G01, tegnet stående så den får plass i midtkolonnen).
  *  Rolle i Enhetsregisteret gir pakken automatisk; manuell tildeling (krever tilgangsstyring) gir pakken eller én
  *  enkelttilgang direkte. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. */
@@ -673,7 +710,7 @@ ${fakta([[u.omrader, 'Fullmaktsområder'], [u.pakker, 'Tilgangspakker'], [u.roll
 ${tilstand.for === 'person' ? '' : boks('Virksomhet', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<div class="kort forside-figur"><div class="kort-hode"><h2>Slik gis tilgang</h2></div>
+<div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik gis tilgang</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
 ${tilgangsfigur(u)}</div>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
@@ -1334,6 +1371,7 @@ async function visOm(rute) {
     ['navigator-roller-nokkel', 'Egne roller: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Egne roller: din e-postadresse, maskert'], ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],
     [NOKLER.alleData, 'Vis alle data om tjenesten'], [NOKLER.bredde, 'Full sidebredde'],
+    [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1)'], [NOKLER.figurBredde, 'Figuren på forsiden: standard bredde (0) eller hele bredden (1)'],
   ];
   const ruter = [
     ['/api/meta', 'Når dataene ble hentet, antall, kilder, kjente mangler, temaliste og tall for valgte filtre'],
@@ -1519,6 +1557,8 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
+    const fb = e.target.closest('#figur-bredde [data-bredde]');
+    if (fb) velgFigurBredde(fb);
     if (e.target.closest('#forside-sokknapp')) {
       // «Søk» på forsiden gir alle treff; med under to tegn flyttes fokus bare til feltet.
       const q = sokFelt.value.trim();
@@ -1676,6 +1716,7 @@ function initSok() {
 
 /* ---------- oppstart ---------- */
 document.body.append(h('div', { id: 'melding', class: 'skjult', role: 'status', 'aria-live': 'polite' }));
+initVindusbredde();
 initInnstillinger();
 initFiltre();
 initOmrader();

@@ -269,9 +269,9 @@ let nettleser;
   sjekk('Om: ingen påstander om e-post og kontofil i testutgaven', !/kontofil|innlogging med e-post|engangslenke|PDF, Word/i.test(omSide), (omSide.match(/.{60}(kontofil|innlogging med e-post|engangslenke|PDF, Word).{60}/i) || [''])[0]);
   await bilde(side, 'T02-om-testutgaven', false);
   await side.click('#vb-kart');
-  await side.waitForSelector('.kart-flate', { timeout: 20000 });
+  await side.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 20000 });
   await side.waitForTimeout(500);
-  sjekk('Datakart vises', await side.isVisible('.kart-flate'));
+  sjekk('Datakart vises (klyngeoversikten)', await side.isVisible('#ov-rot .ov-graf') && !(await side.isVisible('.kart-flate')));
   await bilde(side, 'T03-datakart', false);
 
   // ---------- Egne roller: forside og opprett ----------
@@ -814,6 +814,17 @@ let nettleser;
     sjekk('Rediger tekster: klikk på merknaden i Datakart åpner redigering av hele teksten', !!dlg && /^Tidlig versjon: Datakart er under utvikling/.test(await side.inputValue('#tu-tekstfelt')));
     if (dlg) await side.keyboard.press('Escape');
   }
+  // de nye tekstene i Datakart (klyngeoversikten og «Hvem eier hva») kan redigeres
+  const kanRedigeres = (tekster) => side.evaluate((tekster) => tekster.filter((t) => ![...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t)), tekster);
+  const ikkeKl = await kanRedigeres(['Klyngeoversikt', 'Hvem eier hva', 'Fullmaktsområde', 'Underinndeling', 'Pakke (Altinn)', 'Leverandør', 'Ressurstype']);
+  sjekk('Rediger tekster: knappene og etikettene i klyngeoversikten kan redigeres', ikkeKl.length === 0, ikkeKl.join(', '));
+  await gaa(side, '#/datakart?visning=eiere');
+  await side.waitForSelector('.ov-rutenett', { timeout: 10000 });
+  await side.waitForTimeout(500);
+  const ikkeEi = await kanRedigeres(['Hvem eier hva i tilgangspakkene?', 'Antall tjenester per fullmaktsområde og tjenesteeier', 'Tjenester i området', 'Tjenester per eier', 'Tjenester i cellen',
+    'Minst halvparten nås via flere pakker', 'Via én pakke', 'Via flere pakker', 'Klikk på en celle for å se tjenestene og pakkene som gir dem. Med tastaturet går du med Tab til rutenettet og med piltastene mellom cellene.',
+    'Rutenettet er bredere enn skjermen. Rull sideveis for å se alle kolonnene.']);
+  sjekk('Rediger tekster: tekstene i «Hvem eier hva» kan redigeres', ikkeEi.length === 0, ikkeEi.join(', '));
   // Tekst fra roller-tekster.js
   await gaa(side, `#/roller/${aid}/logg`);
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });
@@ -1129,10 +1140,10 @@ let nettleser;
     await md.goto(BASIS + '/');
     await klar(md);
     await mål('Utforsk med banneret');
-    for (const h of ['#/pakke/a-ordning', '#/datakart?valgt=pakke:a-ordning', '#/roller', '#/roller/logg-inn', '#/roller/eksempel', '#/roller/eksempel/rolle/rrektorer',
+    for (const h of ['#/pakke/a-ordning', '#/datakart?valgt=pakke:a-ordning', '#/datakart?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '#/roller', '#/roller/logg-inn', '#/roller/eksempel', '#/roller/eksempel/rolle/rrektorer',
       '#/roller/eksempel/rolle/rrektorer/samlet', '#/roller/eksempel/logg', '#/roller/eksempel/innstillinger']) {
       await gaa(md, h);
-      if (h.startsWith('#/datakart')) { await md.waitForSelector('.kart-skuff h2'); await md.waitForTimeout(200); }
+      if (h.startsWith('#/datakart')) { await md.waitForSelector(/visning=eiere/.test(h) ? '.ov-rutenett' : '#ov-rot .ov-graf .kart-g-boks'); await md.waitForTimeout(200); }
       await mål(h);
     }
     await gaa(md, '#/roller/eksempel/pakke/ny');
@@ -1283,7 +1294,7 @@ let nettleser;
     sjekk('rapport: reserven for .odt/.ods sier ikke at filen er lastet ned, men gir et forbehold', !/er lastet ned/.test(st) && /kan være blokkert/.test(st), st);
     sjekk('rapport: testutgaven har en merknad om ODT og ODS ved nedlastingsknappene', /ODT og ODS/.test(await tekst(rs, '#rapport-merknad')));
     await rs.keyboard.press('Escape');
-    await gaa(rs, '#/datakart?valgt=pakke:a-ordning');
+    await gaa(rs, '#/datakart?valgt=pakke:a-ordning&nettverk=1');   // rapporten i Datakart finnes i nettverkskartet
     await rs.waitForSelector('.kart-flate .kart-n', { timeout: 20000 });
     await rs.waitForTimeout(300);
     await rs.click('#kart-rapport');

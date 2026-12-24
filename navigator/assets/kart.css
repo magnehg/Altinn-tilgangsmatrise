@@ -377,3 +377,114 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
   .kart-zoom { display: flex; width: 100%; box-sizing: border-box; }
   .kart-zoom > * { flex: 1 1 auto; }
 }
+
+/* ---------- Oversikt (#/datakart): klyngeoversikten og «Hvem eier hva» (Oversikt i kart.js) ----------
+   Ingen egen loddrett rulling og ingen fast høyde: panelene er så høye som innholdet, og siden ruller som vanlig. */
+.ov { display: flex; flex-direction: column; gap: 12px; --ov-fl: #d4700a; }
+/* oransje for «via flere pakker» (som i skissen D-3): minst 3:1 mot flaten i de lyse temaene; lysere i de mørke */
+[data-tema="kontrollrom"] .ov, [data-tema="terminal"] .ov { --ov-fl: #f0b450; }
+.ov-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ov-verktoy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
+.ov-felt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ov-felt label, .ov-etikett { font-size: 13px; font-weight: 700; color: var(--text2); }
+.ov-felt-omrade { flex: 0 1 440px; }
+.ov-felt-omrade select { width: 100%; max-width: 100%; cursor: pointer; }
+.ov-panel { min-width: 0; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.ov-panel-hode h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.ov-sum { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.ov-hint { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.ov-tom { margin: 8px 0; font-size: 15px; color: var(--muted); }
+.ov-markert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid var(--accent); border-radius: 6px; background: var(--accentSoft); font-size: 14px; color: var(--ink); }
+.ov-markert[hidden] { display: none; }
+.ov-markert-t { font-weight: 700; }
+/* grafen: naturlig, bred tre-form, forminsket med transform så den får plass i bredden (høyden følger forminskningen) */
+.ov-graf { position: relative; margin-top: 12px; overflow-x: clip; overflow-clip-margin: 8px; }   /* margen: fokusrammen rundt boksene i kanten vises */
+.ov-graf.ov-rull { overflow-x: auto; overflow-y: hidden; padding-bottom: 10px; }
+.ov-graf-ramme { position: relative; margin: 0 auto; }
+.ov-graf-skala { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* fokusrammen skal være like tykk som ellers, også når grafen er forminsket (--ov-s er forminskningen) */
+.ov-graf-skala .kart-g-boks:focus-visible { outline-width: calc(3px / var(--ov-s, 1)); outline-offset: calc(2px / var(--ov-s, 1)); }
+.ov-graf .kart-g-omrade { color: var(--ink); }
+.ov-graf .kart-g-omrade:hover { border-color: var(--ink); }
+.ov-graf .kart-g-tjeneste { color: var(--ink); }
+
+/* «Hvem eier hva»: rutenett område × eier (skissen D-3). Vannrett rulling bare når rutenettet er bredere enn plassen. */
+.ov-rull { position: relative; margin-top: 12px; overflow-x: auto; }
+/* skygge i kanten når det er flere kolonner å rulle til (rullefeltet er skjult på mobil) */
+.ov-rull-ramme { position: relative; }
+.ov-rull-ramme::before, .ov-rull-ramme::after { content: ''; position: absolute; top: 12px; bottom: 0; z-index: 2; width: 18px; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.ov-rull-ramme::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent); }
+.ov-rull-ramme::before { left: var(--ov-rad-b, 0); background: linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent); }
+.ov-rull-ramme.mer-hoyre::after, .ov-rull-ramme.mer-venstre::before { opacity: 1; }
+.ov-rull-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.ov-rull-hint[hidden] { display: none; }   /* relative: de skjulte tekstene i cellene (.skjult) holdes inne i rulleboksen */
+.ov-rutenett { border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }
+.ov-rutenett th, .ov-rutenett td { padding: 0; font-weight: 400; }
+.ov-rad, .ov-hjorne { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.ov-rad { padding: 0 10px 0 0 !important; text-align: right; font-size: 14px; white-space: nowrap; }
+.ov-rad a { color: var(--ink); text-decoration: none; }
+.ov-rad a:hover { color: var(--accentInk); text-decoration: underline; }
+.ov-rest .ov-rad span { font-style: italic; color: var(--muted); }
+.ov-rest > * { border-top: 1px solid var(--l5); padding-top: 3px !important; }
+.ov-kol { height: 132px; vertical-align: bottom; }
+.ov-kol a, .ov-kol-boks { display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-width: 38px; height: 100%; padding-bottom: 6px; color: var(--ink); text-decoration: none; }
+.ov-kol a:hover { color: var(--accentInk); text-decoration: underline; }
+.ov-kol-navn { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.ov-andre .ov-kol-boks { color: var(--muted); }
+.ov-kol-sum { padding: 0 0 6px 12px !important; vertical-align: bottom; text-align: left; white-space: nowrap; font-size: 13px; font-weight: 700 !important; color: var(--text2); }
+.ov-celle {
+  position: relative; display: block; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 4px;
+  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+/* fargetrinn: mørkere (i mørkt tema lysere) grønn jo flere tjenester; tallet har minst 4,5:1 i kontrast */
+.ov-k0 { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px var(--l5); color: var(--ink); }
+.ov-k1 { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); color: var(--ink); }
+.ov-k2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); color: var(--ink); }
+.ov-k3 { background: var(--accent); color: var(--surface); }
+.ov-k4 { background: color-mix(in srgb, var(--accentInk) 60%, var(--ink)); color: var(--surface); }
+/* oransje hjørne: minst halvparten av tjenestene i cellen nås via flere pakker. En kant i flatens farge (::before) skiller
+   hjørnet fra cellen, så det synes like godt på de mørkeste trinnene (oransje mot flaten: minst 3:1). */
+.ov-flere::before, .ov-flere::after { content: ''; position: absolute; top: 0; right: 0; border-top-right-radius: 4px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.ov-flere::before { width: 14px; height: 14px; background: var(--surface); }
+.ov-flere::after { width: 10px; height: 10px; background: var(--ov-fl); }
+@media (forced-colors: active) { .ov-flere::after { background: CanvasText; } .ov-flere::before { background: Canvas; } }
+.ov-celle:hover { box-shadow: 0 0 0 2px var(--ink); }
+.ov-celle[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ov .ov-celle:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+@media (forced-colors: active) { .ov-celle { border: 1px solid CanvasText; } .ov-celle[aria-pressed="true"] { outline-color: Highlight; } }
+.ov-stolpe { padding-left: 12px !important; white-space: nowrap; }
+.ov-stolpe-en, .ov-stolpe-fl { display: inline-block; height: 10px; vertical-align: middle; }
+.ov-stolpe-en { background: var(--muted); }
+.ov-stolpe-fl { margin-left: 1px; border-radius: 0 3px 3px 0; background: var(--ov-fl); }
+.ov-stolpe-tall { margin-left: 6px; font-size: 12px; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.ov-rutenett tfoot tr > * { padding-top: 4px !important; border-top: 1px solid var(--l5); vertical-align: top; }
+.ov-rad-sum { color: var(--muted); font-size: 13px; }
+.ov-kstolpe { text-align: center; }
+.ov-kstolpe-s { display: block; width: 20px; margin: 0 auto; border-radius: 0 0 3px 3px; background: var(--muted); }
+.ov-kstolpe-tall { display: block; margin-top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ov-forklaring { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; font-size: 13px; color: var(--text2); }
+.ov-ft-gruppe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ov-ft-t { font-weight: 700; color: var(--muted); }
+.ov-ft-del { display: inline-flex; align-items: center; gap: 6px; }
+.ov-ft-celle { position: relative; display: inline-block; width: 26px; height: 16px; border-radius: 3px; }
+.ov-ft-farge { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-left: 0; }
+/* tjenestene i den valgte cellen */
+.ov-liste { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--l3); }
+.ov-liste-hint { font-size: 14px; color: var(--muted); }
+.ov-liste-hode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ov-liste-hode h3 { flex: 1 1 auto; margin: 0; font-size: 16px; }
+.ov-liste-sum { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
+.ov-tj-liste { margin: 0; padding: 0; list-style: none; columns: 2 420px; column-gap: 28px; }
+.ov-tj-liste li { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--l2); break-inside: avoid; }
+.ov-tj { font-weight: 600; }
+.ov-tj-eier, .ov-tj-pakker { font-size: 13px; color: var(--text2); }
+.ov-tj-gis { color: var(--muted); }
+.ov-merke-flere { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--okB); border-radius: 8px; background: var(--okSoft); color: var(--okInk); font-size: 12px; }
+@media (max-width: 640px) {
+  .ov-rad { min-width: 112px; max-width: 150px; white-space: normal; font-size: 13px; }
+  .ov-felt-omrade { flex-basis: 100%; }
+}
+@media (pointer: coarse) {
+  .ov-celle { width: 44px; height: 44px; }
+  .ov-kol a, .ov-kol-boks { min-width: 44px; }
+}

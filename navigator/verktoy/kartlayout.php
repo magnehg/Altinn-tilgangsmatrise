@@ -1483,6 +1483,28 @@ function lag_data(array $L): array
     $DATA['regt'] = array_map(static fn($k) => $L['tint'][$k], array_keys($REG)); // tone 0–4 per temafelt (farge fra fargetemaet)
     $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Gjelder for»
     $DATA['tema'] = ['antall' => count($TH), 'pakke' => $kilde[0] ?? 0, 'tekst' => $kilde[1] ?? 0, 'uten' => $kilde[2] ?? 0];
+    // tjenester som pakke-API-et lister i en pakke, men som pakken ikke har noen regel for (ingen linje i kartet):
+    // [pakke, tjeneste] (indekser i p og s). Brukes av «Hvem eier hva», som teller begge, slik tjenestesidene gjør.
+    $pl = [];
+    foreach ($PV as $j => $p) {
+        $har = [];
+        foreach ($pk_svcs[$p['id']] as [$t]) {
+            $har[$t] = true;
+        }
+        $ekstra = [];
+        foreach ($p['tjenester'] ?? [] as $t) {
+            $t = (string) $t;
+            if (isset($SI[$t]) && !isset($har[$t])) {
+                $ekstra[$SI[$t]] = true;
+            }
+        }
+        $ekstra = array_keys($ekstra);
+        sort($ekstra);
+        foreach ($ekstra as $si_) {
+            $pl[] = [$j, $si_];
+        }
+    }
+    $DATA['pl'] = $pl;
     return $DATA;
 }
 

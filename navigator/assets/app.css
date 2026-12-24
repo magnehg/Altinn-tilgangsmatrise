@@ -620,10 +620,11 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kart-lenke:hover { background: var(--accentSoft); color: var(--accentInk); }
 .panel .til-kart { margin: 10px 0 4px; }
 
-/* Datakart: hele bredden; venstre og høyre kolonne og filterraden skjules (kartet har egne paneler). */
+/* Datakart: hele bredden; venstre og høyre kolonne og filterraden skjules (kartet har egne paneler).
+   Søket i kartets egne data (#kart-sok) brukes bare i nettverkskartet (body.kart-nettverk); i oversikten er søket det vanlige. */
 #kart-sok { display: none; }
-.kart-modus #kart-sok { display: block; }
-.kart-modus #sok-liste, .kart-modus #sok-fot { display: none; }
+.kart-nettverk #kart-sok { display: block; }
+.kart-nettverk #sok-liste, .kart-nettverk #sok-fot { display: none; }
 .kart-modus .omrader, .kart-modus .hoyre { display: none; }
 .kart-modus .midt { flex-basis: 100%; }
 .kart-modus .kolonner { margin-top: 18px; }
@@ -634,7 +635,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .visning { order: 3; }
 }
 /* søketreffene i kartet har to kolonner (navn og under-tekst): panelet får bredde nok selv når søkefeltet er smalt */
-.kart-modus #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }
+.kart-nettverk #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }
 
 /* Smal skjerm: innstillingspanelet festes til hele toppfeltet, ikke til tannhjulet, så det aldri havner utenfor
    skjermkanten (verktøyknappene kan ligge til venstre, for eksempel når «Rediger tekster» vises). */

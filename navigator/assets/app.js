@@ -3,7 +3,8 @@
  * fullmaktsområder/pakker, valgt pakke (eller rolle/eier/tjeneste/søk) og valgt tjeneste.
  * Forsiden (#/, skissen F01) har bare midtkolonnen, med søkefeltet fra toppfeltet flyttet inn i innholdet.
  * #/om er en egen dokumentasjonsside som bygges fra /api/meta.
- * #/datakart er nettverkskartet; koden ligger i kart.js og kart.css og lastes først når kartet åpnes.
+ * #/datakart viser klyngeoversikten og «Hvem eier hva»; koden ligger i kart.js og kart.css og lastes først når Datakart åpnes.
+ * Nettverkskartet er skjult inntil videre og vises bare med #/datakart?nettverk=1.
  * #/enkelttilganger lister tjenestene som kan delegeres enkeltvis, gruppert per tjenesteeier, med søk og filter.
  * #/roller… er Egne roller og skreddersydde tilgangspakker; koden ligger i roller.js, roller.css og roller-tekster.js
  * og lastes først når en rolle-rute åpnes. */
@@ -214,14 +215,20 @@ function lesRute() {
 }
 
 /* ---------- Utforsk | Datakart | Roller ---------- */
-const kart = { mod: null, inst: null, nokkel: null, filtre: null, seksjon: null };
-const kartAktiv = () => !!kart.inst && lesRute().type === 'datakart';
-/** Adressen til datakartet med et valgt objekt (type: pakke, tjeneste, eier, rolle, omrade, sok). Synlige typer følger med. */
+// inst = nettverkskartet (Datakart, skjult bak nettverk=1), ov = klyngeoversikten og «Hvem eier hva» (Oversikt)
+const kart = { mod: null, inst: null, nokkel: null, filtre: null, seksjon: null, ov: null, oFiltre: null, oSeksjon: null };
+/** Nettverkskartet vises bare med nettverk=1 i adressen (#/datakart?…&nettverk=1); ellers viser #/datakart oversikten. */
+const erNettverk = (q) => /(?:^|&)nettverk=1(?:&|$)/.test(q || '');
+const iNettverk = (rute = lesRute()) => rute.type === 'datakart' && erNettverk(rute.q);
+// Søkefeltet søker i kartets egne data bare når nettverkskartet vises; i oversikten er søket det vanlige.
+const kartAktiv = () => !!kart.inst && iNettverk();
+/** Adressen til Datakart med et valgt objekt (type: pakke, tjeneste, eier, rolle, omrade, sok). Oversikten åpner området
+ *  det valgte hører til (pakkens område, tjenestens tema, området der tjenesteeieren har flest tjenester), ellers standardvisningen. */
 function kartHref(type, id) {
-  const v = encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
-  const vis = kart.inst ? (/(?:^|&)(vis=[^&]*)/.exec(kart.inst.hash()) || [])[1] : null;
-  return '#/datakart?valgt=' + v + (vis ? '&' + vis : '');
+  return '#/datakart?valgt=' + encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
 }
+/** Adressen til Datakart slik det sist ble vist (oversikten). */
+const kartAdresse = () => '#/datakart' + (kart.ov && kart.ov.hash() ? '?' + kart.ov.hash() : '');
 const kartLenke = (type, id, tekst = 'Vis i datakart') => `<a class="kart-lenke" href="${esc(kartHref(type, id))}">${ikon.kart}<span>${esc(tekst)}</span></a>`;
 const kartLenkeEl = (type, id, tekst = 'Vis i datakart') => h('a', { class: 'kart-lenke', href: kartHref(type, id) }, ikonEl('kart'), h('span', {}, tekst));
 /** Oppdaterer bryteren «Utforsk | Datakart | Roller» slik at Utforsk og Datakart beholder det valgte. */
@@ -234,14 +241,15 @@ function oppdaterBryter() {
   roller.removeAttribute('aria-current');
   if (rute.type === 'roller') {
     liste.href = '#/';
-    kartV.href = '#/datakart' + (kart.inst && kart.inst.hash() ? '?' + kart.inst.hash() : '');
+    kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
     roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
-    liste.href = kart.inst ? kart.inst.listeHref() : '#/';
+    const k = iNettverk(rute) ? kart.inst : kart.ov;
+    liste.href = k ? k.listeHref() : '#/';
     kartV.href = location.hash || '#/datakart';
   } else {
     // I Utforsk fører knappen alltid tilbake til forsiden (fra kartet beholder den det valgte, se over).
@@ -249,8 +257,7 @@ function oppdaterBryter() {
     const valg = rute.type === 'pakke' ? (rute.tj ? ['tjeneste', rute.tj] : ['pakke', rute.id])
       : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id]
         : rute.type === 'sok' && rute.q.trim().length >= 2 ? ['sok', rute.q.trim()] : null;
-    kartV.href = valg ? kartHref(valg[0], valg[1]) : rute.type === 'enkelttilganger' ? '#/datakart?vis=stpei'
-      : '#/datakart' + (kart.inst && kart.inst.hash() ? '?' + kart.inst.hash() : '');
+    kartV.href = valg ? kartHref(valg[0], valg[1]) : kartAdresse();
   }
   liste.removeAttribute('aria-current');
   kartV.removeAttribute('aria-current');
@@ -340,6 +347,7 @@ function endreFilter(nokkel, verdi) {
 }
 function nullstill() {
   if (kart.inst) kart.inst.settBredde(false, true); // før nøklene slettes, for kartet lagrer valget sitt
+  if (kart.ov) kart.ov.settBredde(true, true); // oversikten tilbake til standard (hele bredden)
   for (const k of Object.values(NOKLER)) slett(k);
   tilstand.for = 'alle';
   tilstand.alleData = false;
@@ -1247,12 +1255,11 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
 <p>En tilgangspakke gir tilgang til mange tjenester på én gang. En enkelttilgang (enkeltrettighet) gir tilgang til én tjeneste, og kan velges enkeltvis når du gir noen fullmakt i Altinn.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, står i feltet <code class="mono">delegable</code> i tjenesteregisteret. Tjenesten kan likevel være med i tilgangspakker og gis av roller.</p>
 <p>Altinn bestemmer hva hver enkelt får se og kan delegere. Navigatøren viser alle tjenestene, også dem du selv kanskje ikke har tilgang til.</p>
-<p class="til-kart"><a class="kart-lenke" href="#/datakart?vis=stpei">${ikon.kart}<span>Marker enkelttilganger i datakart</span></a></p>
 <p><a href="#/om/enkelttilganger">Mer om enkelttilganger og dataene</a></p></div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Enkelttilganger' }]);
 }
 
-/* ---------- #/datakart: nettverkskartet (kart.js lastes første gang) ---------- */
+/* ---------- #/datakart: oversikten og nettverkskartet (kart.js lastes første gang) ---------- */
 function lastKart() {
   if (!kart.mod) {
     const css = new Promise((ok) => {
@@ -1266,7 +1273,42 @@ function lastKart() {
   }
   return kart.mod;
 }
+/** Overskriften i Datakart, med merknaden om tidlig versjon. Felles for oversikten og nettverkskartet. */
+function kartHode(ingress, ...ekstra) {
+  return h('div', { class: 'kart-hode' },
+    h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
+    // Én tekst (ikke delt i fet og vanlig tekst), så hele merknaden kan endres under «Rediger tekster» i testutgaven.
+    h('p', { class: 'kart-tidlig', role: 'note' }, 'Tidlig versjon: Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
+    h('p', { class: 'kart-ingress' }, ingress), ...ekstra);
+}
 async function visDatakart(rute, nr) {
+  if (erNettverk(rute.q)) await visNettverk(rute, nr);
+  else await visOversikt(rute, nr);
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Datakart' }]);
+}
+/** #/datakart: klyngeoversikten (standard) og «Hvem eier hva», med visningsbryteren. Tilstanden står i adressen (se Oversikt i kart.js). */
+async function visOversikt(rute, nr) {
+  const [mod, data] = await Promise.all([lastKart(), api('kart', { filtre: false })]);
+  if (nr !== tilstand.teller) return;
+  const midt = $('#innhold');
+  if (!kart.ov) {
+    const rot = h('div', { class: 'kart ov', id: 'ov-rot' });
+    kart.oSeksjon = h('div', { class: 'inn kart-side ov-side' },
+      kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. Visningen står i adressen, så lenken kan deles.'),
+      rot);
+    midt.replaceChildren(kart.oSeksjon);
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter });
+    kart.oFiltre = tilstand.for;
+    if (navigator.webdriver) window.__oversikt = kart.ov; // bare for testene (verktoy/test-datakart.js, Playwright)
+  } else if (!midt.contains(kart.oSeksjon)) {
+    midt.replaceChildren(kart.oSeksjon);
+  }
+  $('#hoyre').innerHTML = '';
+  if (kart.oFiltre !== tilstand.for) { kart.oFiltre = tilstand.for; kart.ov.settFiltre({ for: tilstand.for }); }
+  kart.ov.settHash(rute.q);
+}
+/** #/datakart?nettverk=1: det fortløpende nettverkskartet (skjult inntil videre, men urørt). */
+async function visNettverk(rute, nr) {
   // «Gjelder for» filtreres i kartet.
   const [mod, data] = await Promise.all([lastKart(), api('kart', { filtre: false })]);
   if (nr !== tilstand.teller) return;
@@ -1277,17 +1319,13 @@ async function visDatakart(rute, nr) {
   if (!kart.inst) {
     const rot = h('div', { class: 'kart', id: 'kart-rot' });
     kart.seksjon = h('div', { class: 'inn kart-side' },
-      h('div', { class: 'kart-hode' },
-        h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
-        // Én tekst (ikke delt i fet og vanlig tekst), så hele merknaden kan endres under «Rediger tekster» i testutgaven.
-        h('p', { class: 'kart-tidlig', role: 'note' }, 'Tidlig versjon: Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
-        h('p', { class: 'kart-ingress' }, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.'),
+      kartHode('Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.',
         h('p', { class: 'til-kart kart-rapport' }, h('button', { type: 'button', class: 'kart-lenke rapport-knapp', id: 'kart-rapport', 'aria-haspopup': 'dialog',
           onclick: (e) => apneKartRapport(e.currentTarget) }, ikonEl('skriv'), h('span', {}, 'Skriv ut og last ned (rapport, PNG, SVG)')))),
       rot);
     midt.replaceChildren(kart.seksjon);
     kart.inst = new mod.Datakart(rot, structuredClone(data), {
-      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), apneSok, lukkSok, meld, endret: oppdaterBryter,
+      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), apneSok, lukkSok, meld, endret: oppdaterBryter, flagg: 'nettverk=1',
     });
     kart.filtre = tilstand.for;
     if (navigator.webdriver) window.__datakart = kart.inst; // bare for røyktesten (verktoy/test-datakart.js, Playwright)
@@ -1302,7 +1340,6 @@ async function visDatakart(rute, nr) {
   const egen = rute.q === kart.inst.hash();
   if (kart.filtre !== f) { kart.filtre = f; kart.inst.settFiltre({ for: tilstand.for }); if (!egen) kart.inst.settHash(q); } else kart.inst.settHash(q);
   if (ny) kart.inst.maaling.fraData = performance.now() - tData;
-  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Datakart' }]);
 }
 
 /* ---------- #/roller: Egne roller (roller.js) ---------- */
@@ -1417,22 +1454,22 @@ ${seksjon('hva', 1, 'Hva Navigatøren er', `<p>Tilganger deles inn i tilgangspak
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
 <p>Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
 ${seksjon('enkelttilganger', 2, 'Enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker og gis av roller.</p>
-<p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). ${fmt(a.enkelttilganger)} av ${fmt(a.tjenester)} tjenester kan delegeres enkeltvis, og ${fmt(a.tjenester - a.enkelttilganger)} kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke, og i Datakart kan du slå på «Enkelttilganger» i Vis for å markere dem.</p>
+<p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). ${fmt(a.enkelttilganger)} av ${fmt(a.tjenester)} tjenester kan delegeres enkeltvis, og ${fmt(a.tjenester - a.enkelttilganger)} kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> Navigatøren viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av dine egne roller og tilganger og av reglene til tjenesteeieren.</p>`)}
 ${seksjon('kilder', 3, 'Kilder', `<p>Alt hentes fra Altinns åpne API-er under <code class="mono">https://platform.altinn.no</code>. Dataene ble hentet ${esc(norskDato(m.hentet))}.</p>
 <div class="om-kilder">${kilder.map((k) => `<div><div class="om-kilde-tittel">${esc(tittelFor(k.url))}</div><code class="mono om-url">${esc(k.url)}</code>${k.beskrivelse ? `<div class="om-kilde-tekst">${esc(k.beskrivelse)}</div>` : ''}</div>`).join('')}</div>`)}
 ${seksjon('behandling', 4, 'Behandling', `<p>Skriptet <code class="mono kodeord">verktoy/bygg-data.php</code> slår sammen kildene til flate JSON-filer i <code class="mono kodeord">data/</code>.</p>
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
-${seksjon('datakart', 5, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne kartet</a>) viser de samme dataene som et nettverk. Kartet starter tomt. Når du velger en tilgangspakke, en tjeneste, en tjenesteeier, en rolle, et fullmaktsområde eller et søk, tegnes bare det som hører til valget. Bryteren «Utforsk | Datakart | Roller» øverst bytter visning; Utforsk og Datakart beholder det du har valgt.</p>
+${seksjon('datakart', 5, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Roller» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
 <dl class="om-dl">
-<div><dt>Faste plasser</dt><dd>Hver tjeneste har en fast plass i kartet, så kartet flytter seg aldri: det er lenkene og markeringene som endres. Plassene regnes ut én gang av byggeskriptet (<code class="mono kodeord">verktoy/kartlayout.php</code>), og de er de samme uansett hva du velger.</dd></div>
-<div><dt>Tema</dt><dd>Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema». Kartet har ${fmt(kt.antall)} temafelt.` : ''} Like temaer (som deler pakker og tjenesteeiere) ligger inntil hverandre.</dd></div>
-<div><dt>Noder og lenker</dt><dd>Tjenester er prikker. Tilgangspakker er ruter, tjenesteeiere er sirkler, og roller er sekskanter. De plasseres i tyngdepunktet av tjenestene sine. En lenke fra en pakke eller rolle til en tjeneste er tykkere jo flere handlinger den gir. Rolle til tjeneste (regel uten pakke) er stiplet.</dd></div>
-<div><dt>Perler</dt><dd>En tilgang er én handling på én tjeneste. Den vises som en perle midt på lenken fra pakken eller rollen til tjenesten. Klikk på perlen for å velge tilgangen og se alle pakker og roller som gir den samme tilgangen.</dd></div>
-<div><dt>Bobler</dt><dd>Kommer det over 80 tjenester fra én kilde (for eksempel en stor tjenesteeier eller rollen Daglig leder), samles de i bobler med antall per tema. Klikk på en boble for å folde den ut, og på minusknappen for å ta tjenestene bort igjen. Plussknappen ved en node henter flere tjenester til kartet, og tallet ved den sier hvor mange. I detaljskuffen blar et klikk på et tema til det temaet; pluss ved raden folder ut flere samtidig. Lupen i verktøylinjen zoomer til det valgte.</dd></div>
-<div><dt>Uten mus</dt><dd>Alle noder, lenker og perler kan nås med Tab og velges med Enter. Detaljskuffen til høyre lister alt som er tegnet, med lenker videre, så kartet kan brukes som en liste. Statuslinjen over kartet sier hva som er tegnet.</dd></div>
-<div><dt>Enkelttilganger</dt><dd>Slår du på «Enkelttilganger» i Vis, får tjenester som kan delegeres enkeltvis en ring rundt prikken, og skuffen viser hvor mange av de tegnede tjenestene det gjelder. Plassene i kartet endres ikke.</dd></div>
-<div><dt>Innstillinger</dt><dd>«Gjelder for» gjelder også i kartet: pakker som er filtrert bort, tegnes ikke. Synlige typer, zoom og utvidelser står i adressen, så en lenke til kartet viser det samme for den du deler den med.</dd></div>
+<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe; «+ N flere» åpner resten i Utforsk. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
+<div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert.</dd></div>
+<div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
+<div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>
+<div><dt>Tema</dt><dd>Tjenester uten pakke står i klyngeoversikten under «Uten pakke (tema fra tekst)» i området som er temaet deres. Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema».` : ''}</dd></div>
+<div><dt>Uten mus</dt><dd>Alle grupper, tjenester og celler kan nås med Tab og velges med Enter. Cellene har navn med område, eier og antall, så rutenettet kan leses med skjermleser, og listen under rutenettet viser det samme som tekst.</dd></div>
+<div><dt>Innstillinger</dt><dd>«Gjelder for» gjelder også i Datakart: pakker som er filtrert bort, telles ikke og vises ikke. «Standard bredde | Hele bredden» velger hvor bred Datakart er.</dd></div>
+<div><dt>Nettverkskartet</dt><dd>Det tidligere nettverkskartet, med tjenestene på faste plasser etter tema og lenker til pakker, tjenesteeiere og roller, er skjult inntil videre.</dd></div>
 </dl>`)}
 ${seksjon('mangler', 6, 'Kjente mangler', `<ul class="om-mangler">${mangler.map((x) => `<li>${ikon.info}<span>${x}</span></li>`).join('')}</ul>`)}
 ${seksjon('egne-roller', 7, 'Egne roller', `<p><a href="#/roller">Egne roller</a> lar en virksomhet bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger (tjenester valgt enkeltvis). Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
@@ -1472,13 +1509,14 @@ async function vis({ filterEndring = false } = {}) {
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   document.body.classList.toggle('om-modus', rute.type === 'om');
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
+  document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
   document.body.classList.toggle('forside-modus', rute.type === 'start');
   // Ved filterendring på forsiden blir feltet stående til forsiden tegnes på nytt (visStart flytter det selv).
   if (!(rute.type === 'start' && filterEndring)) sokTilTopp();
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
-  settPlassholder(rute.type);
-  if (rute.type !== 'datakart' && $('#kart-sok').childNodes.length) { lukkSok(); }
+  settPlassholder(rute.type === 'datakart' && !iNettverk(rute) ? 'oversikt' : rute.type);
+  if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
   oppdaterBryter();
   tegnFiltre();
   const midt = $('#innhold');
@@ -1507,7 +1545,7 @@ async function vis({ filterEndring = false } = {}) {
   if (!filterEndring && matchMedia('(max-width: 900px)').matches) {
     $('#omrader-bryter').setAttribute('aria-expanded', 'false');
   }
-  if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && kart.inst)) {
+  if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && (iNettverk(rute) ? kart.inst : kart.ov))) {
     midt.innerHTML = skjelett(3);
     $('#hoyre').innerHTML = '';
   }
@@ -1580,7 +1618,7 @@ function settPlassholder(type) {
     : type === 'start' ? (smalSkjerm.matches ? 'Pakke, tjeneste, rolle eller eier' : 'Søk etter pakke, tjeneste, rolle eller tjenesteeier')
       : 'Søk i pakker, tjenester, roller og eiere';
 }
-smalSkjerm.addEventListener('change', () => settPlassholder(lesRute().type));
+smalSkjerm.addEventListener('change', () => { const r = lesRute(); settPlassholder(r.type === 'datakart' && !iNettverk(r) ? 'oversikt' : r.type); });
 const sokPanel = $('#sok-panel');
 const sokListe = $('#sok-liste');
 let sokTimer = 0;

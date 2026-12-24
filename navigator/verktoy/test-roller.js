@@ -455,9 +455,10 @@ let server;
   const pdf = await side.evaluate(() => document.querySelector('iframe.r-utskrift').contentDocument.body.innerText);
   sjekk('PDF: utskriftsdokument med rollen og tjenestene', /Samlet tilgang/.test(pdf) && /Skoleleder/.test(pdf) && /nav_syfo_dialog/.test(pdf));
   await side.click('#r-vis-kart');
-  await side.waitForSelector('.kart-flate', { timeout: 15000 });
+  // Datakart viser klyngeoversikten: området til den første pakken i rollen, med pakken markert
+  await side.waitForSelector('#ov-rot .kart-g-gruppe[aria-pressed="true"]', { timeout: 15000 });
   await side.waitForTimeout(300);
-  sjekk('«Vis i datakart» åpner kartet med valget', /valgt=pakke:sfo-leder/.test(await side.evaluate(() => location.hash)) && await side.getAttribute('#vb-kart', 'aria-current') === 'page');
+  sjekk('«Vis i datakart» åpner klyngeoversikten med pakken markert', /^#\/datakart\?omrade=[a-z0-9-]+&merk=pakke:sfo-leder$/.test(await side.evaluate(() => location.hash)) && await side.getAttribute('#vb-kart', 'aria-current') === 'page', await side.evaluate(() => location.hash));
   await side.goBack();
   await klar(side);
   sjekk('tilbake til samlet tilgang', /Samlet tilgang/.test(await tekst(side, '#innhold .h1')));

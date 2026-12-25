@@ -25,6 +25,9 @@
  *   GET /api/utrulling?nokkel=…       status for den automatiske utrullingen fra GitHub (api/utrulling.php)
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
+ *   GET /api/malsystemer  målsystemet for hver tjeneste der tjenesteregisteret oppgir det (resourceReferences med
+ *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
+ *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
  * Felles parametre:
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
@@ -388,6 +391,35 @@ function pakke_tilganger(array $D, array $p): array
     return $ut;
 }
 
+/**
+ * Hvordan en pakke gis, til typeikonet i detaljkortet for tjenesten: 'er' når en rolle i Enhetsregisteret gir pakken,
+ * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, 'vergemal' når en vergemålsrolle fra
+ * Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) gjør det, og 'nuf' for pakkene som bare gjelder norskregistrerte
+ * utenlandske foretak (id som slutter på -nuf). To av NUF-pakkene (Delegerbare Maskinporten scopes - NUF og
+ * Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata og kan ikke delegeres; uten 'nuf' ville de stått
+ * uten ikon. Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
+ * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke. Rekkefølgen er fast: er, privatperson, vergemal, nuf.
+ */
+function pakke_via(array $D, array $p): array
+{
+    $via = [];
+    foreach ($p['roller'] as $rid) {
+        $r = $D['roller'][$rid] ?? [];
+        $kilde = $r['kilde'] ?? '';
+        if ($kilde === 'Enhetsregisteret') {
+            $via['er'] = true;
+        } elseif ($rid === 'privatperson') {
+            $via['privatperson'] = true;
+        } elseif ($kilde === 'Sivilrettsforvaltningen' || str_starts_with((string) ($r['urn'] ?? ''), 'urn:altinn:external-role:cra:')) {
+            $via['vergemal'] = true;
+        }
+    }
+    if (str_ends_with((string) $p['id'], '-nuf')) {
+        $via['nuf'] = true;
+    }
+    return array_values(array_filter(['er', 'privatperson', 'vergemal', 'nuf'], fn($k) => !empty($via[$k])));
+}
+
 function tjeneste_kort(array $D, string $tid): array
 {
     $t = $D['tjenester'][$tid];
@@ -542,7 +574,8 @@ function rute_tjeneste(array $D, string $id): array
             $p = $D['pakker'][$sid];
             $sett[$sid] = true;
             if (pakke_synlig($D, $p, $f)) {
-                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h];
+                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h, 'via' => pakke_via($D, $p),
+                    'kanDelegeres' => !empty($p['kanDelegeres'])];
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
@@ -552,7 +585,8 @@ function rute_tjeneste(array $D, string $id): array
     // Pakker som lister tjenesten i pakke-API-et, men mangler regel i policyen.
     foreach ($D['pakker'] as $pid => $p) {
         if (!isset($sett[$pid]) && in_array($id, $p['tjenester'], true) && pakke_synlig($D, $p, $f)) {
-            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => []];
+            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => [], 'via' => pakke_via($D, $p),
+                'kanDelegeres' => !empty($p['kanDelegeres'])];
         }
     }
     usort($pakker, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
@@ -806,6 +840,99 @@ function rute_kart(string $etag, bool $hode): void
     send_tekst(200, $tekst, $hode, $etag);
 }
 
+/* ---------- målsystemer (ArchiMate i Datakart) ---------- */
+
+/** Referansetypene i tjenesteregisteret som peker på et målsystem: app-id i Altinn 3 og API-scope i Maskinporten. */
+const MALSYSTEMTYPER = ['ApplicationId', 'MaskinportenScope'];
+
+/**
+ * Målsystemene per tjeneste, hentet fra feltet resourceReferences i tjenesteregisterposten (felt i tjenester-detaljer.json).
+ * Den store detaljfila leses bare når svaret ikke er bufret: statisk variabel → APCu → data/.cache/malsystemer-*.ser.
+ * Samme utregning som malsystemer() i verktoy/bygg-testutgave.py (testutgaven leser den ferdige fila).
+ */
+function malsystemer(array $D): array
+{
+    static $ut = null;
+    if ($ut !== null) {
+        return $ut;
+    }
+    $sti = datamappe() . '/' . DETALJFIL . '.json';
+    clearstatcache();
+    $versjon = md5(INDEKSVERSJON . ':' . generert() . ':' . dataversjon() . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0));
+    $apcu = function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN);
+    if ($apcu) {
+        $hit = false;
+        $v = apcu_fetch('datanavigator-malsystemer:' . $versjon, $hit);
+        if ($hit && is_array($v)) {
+            return $ut = $v;
+        }
+    }
+    $mappe = DATAMAPPE . '/.cache';
+    $cachefil = $mappe . '/malsystemer-' . $versjon . '.ser';
+    $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+    if (!$apcu && filcache_pa() && is_file($cachefil) && !is_link($cachefil) && @fileowner($cachefil) === $uid) {
+        $v = @unserialize((string) @file_get_contents($cachefil), ['allowed_classes' => false]);
+        if (is_array($v)) {
+            return $ut = $v;
+        }
+    }
+    $tekst = @file_get_contents($sti);
+    if ($tekst === false) {
+        throw new ApiFeil('Datafilen ' . DETALJFIL . '.json mangler. Kjør verktoy/bygg-data.php.', 503);
+    }
+    $alle = json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
+    unset($tekst);
+    $tj = [];
+    $antall = ['tjenester' => 0, 'app' => 0, 'scope' => 0, 'uten' => 0];
+    foreach ($D['tjenester'] as $tid => $_) {
+        $tid = (string) $tid;
+        $antall['tjenester']++;
+        $refs = $alle[$tid]['felt']['resourceReferences'] ?? null;
+        $liste = [];
+        foreach (is_array($refs) ? $refs : [] as $r) {
+            $type = is_array($r) ? ($r['referenceType'] ?? null) : null;
+            $ref = is_array($r) && is_string($r['reference'] ?? null) ? trim($r['reference']) : '';
+            if (in_array($type, MALSYSTEMTYPER, true) && $ref !== '') {
+                $liste[] = ['type' => $type, 'referanse' => $ref];
+            }
+        }
+        if ($liste) {
+            $tj[$tid] = $liste;
+            $typer = array_column($liste, 'type');
+            if (in_array('ApplicationId', $typer, true)) {
+                $antall['app']++;
+            }
+            if (in_array('MaskinportenScope', $typer, true)) {
+                $antall['scope']++;
+            }
+        } else {
+            $antall['uten']++;
+        }
+    }
+    unset($alle);
+    $ut = ['antall' => $antall, 'tjenester' => $tj];
+    if ($apcu) {
+        apcu_store('datanavigator-malsystemer:' . $versjon, $ut, 86400);
+    } elseif (filcache_pa() && (is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
+        foreach (glob($mappe . '/malsystemer-*.ser') ?: [] as $gammel) {
+            @unlink($gammel);
+        }
+        $tmp = $cachefil . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, serialize($ut)) !== false) {
+            @chmod($tmp, 0600);
+            @rename($tmp, $cachefil);
+        }
+    }
+    return $ut;
+}
+
+function rute_malsystemer(array $D): array
+{
+    filtre(); // for= valideres som på de andre rutene (ugyldig verdi gir 400), men målsystemene filtreres ikke
+    $m = malsystemer($D);
+    return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester']]; // {} også når ingen har målsystem
+}
+
 /* ---------- utsending ---------- */
 
 function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null): void
@@ -907,7 +1034,7 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'malsystemer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
@@ -932,6 +1059,7 @@ function kjor(): void
             'eier' => rute_eier($D, $arg),
             'sok' => rute_sok($D),
             'enkelttilganger' => rute_enkelttilganger($D),
+            'malsystemer' => rute_malsystemer($D),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };
         // «*» betyr «hvilken som helst versjon»; svar 304 først når vi vet at ressursen finnes.

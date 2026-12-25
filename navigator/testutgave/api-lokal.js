@@ -1,6 +1,6 @@
 /* Navigatøren, testutgaven – lese-API-et uten PHP.
  * En ren JS-port av navigator/api/index.php (alle GET-rutene appen bruker): meta, omrader, pakke/{id}, tjeneste/{id},
- * rolle/{id}, eier/{id}, sok, enkelttilganger og kart, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
+ * rolle/{id}, eier/{id}, sok, enkelttilganger, kart og malsystemer, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
  * og de samme feilmeldingene (400/404/405). Svarene skal være lik JSON som PHP-API-et gir; det sjekkes av
  * verktoy/test-testutgave-api.js, som kjører begge side om side.
  *
@@ -315,6 +315,21 @@ export function lagApi({ hent }) {
       antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
     };
   }
+  /** Hvordan en pakke gis (pakke_via i index.php): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal' (vergemålsrolle
+   *  fra Sivilrettsforvaltningen) og/eller 'nuf' (pakke bare for NUF, id som slutter på -nuf), i den rekkefølgen; tom liste =
+   *  må delegeres (eller gis på annen måte når kanDelegeres er false). */
+  function pakkeVia(D, p) {
+    const via = new Set();
+    for (const rid of p.roller) {
+      const r = D.roller.get(rid) || {};
+      const kilde = r.kilde || '';
+      if (kilde === 'Enhetsregisteret') via.add('er');
+      else if (rid === 'privatperson') via.add('privatperson');
+      else if (kilde === 'Sivilrettsforvaltningen' || String(r.urn || '').startsWith('urn:altinn:external-role:cra:')) via.add('vergemal');
+    }
+    if (String(p.id).endsWith('-nuf')) via.add('nuf');
+    return ['er', 'privatperson', 'vergemal', 'nuf'].filter((k) => via.has(k));
+  }
   async function ruteTjeneste(D, P, id0) {
     let id = sjekkId(id0);
     let t = D.tjenester.get(id) ?? null;
@@ -333,14 +348,14 @@ export function lagApi({ hent }) {
       if (typ === 'pakke') {
         const p = D.pakker.get(sid);
         sett.add(sid);
-        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h });
+        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h, via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
       } else if (typ === 'rolle') {
         const r = D.roller.get(sid);
         roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h });
       }
     }
     for (const [pid, p] of D.pakker) {
-      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [] });
+      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [], via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
     }
     pakker.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
     roller.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
@@ -514,11 +529,18 @@ export function lagApi({ hent }) {
       const navn = deler[0];
       const arg = deler.length > 1 ? dekodSti(deler.slice(1).join('/')) : null;
       if (['pakke', 'tjeneste', 'rolle', 'eier'].includes(navn) && (arg === null || arg === '')) throw new ApiFeil('Id mangler.', 400);
-      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
+      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'malsystemer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
       if (navn === 'kart') {
         P.filtre(); // for= valideres som på de andre rutene
         const tekst = await hent('kart', true);
         if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
+        return { status: 200, json: tekst };
+      }
+      if (navn === 'malsystemer') {
+        // regnet ut av bygg-testutgave.py fra tjenestedetaljene (som malsystemer() i index.php), så detaljene ikke må lastes
+        P.filtre();
+        const tekst = await hent('malsystemer', true);
+        if (!tekst) throw new ApiFeil('Datafilen tjenester-detaljer.json mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
       }
       const D = await data();

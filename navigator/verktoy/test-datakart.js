@@ -28,6 +28,12 @@
  * Mobil og nettbrett (iPhone 13 og iPad Mini i lyst og mørkt tema, og 360 px): ingen vannrett rulling, ingenting utenfor
  * skjermkanten, ingen tekst oppå annen tekst og 44 px trykkflate på alle ruter og åpne paneler (se mobil.js), og Datakart med
  * berøring (zoom, et trykk like ved et punkt i kartet, skuffen).
+ * Detaljkortet for tjenesten: bryteren «Sentrale | Alle» (standard, huskes, gammel «Vis alle data» migreres), status, ikonene for
+ * hvordan tilgangen gis (samme farge) med «?» (hover, fokus, Esc), setningen om hva pakken gir, tett «Gis også av» med «Vis alle»,
+ * ingen org.nr. i «Sentrale», avviksvarsel, «Vis forklaringer som tekst», kontrast i alle temaene, axe, forced-colors og 390 px;
+ * ikke hånd-ikonet for pakker som ikke kan delegeres, pakker uten regel teller ikke, «Les hele beskrivelsen» etter smalere vindu,
+ * Enter på «?», ingen lyttere som blir liggende, hele navn i «Alle», feilet henting av hele posten, utskrift og 320–1100 px med tekst;
+ * ikonene for vergemål og NUF, status «Aktiv» uten avviksvarsel, og enkelttilgang som grønt pluss overalt (kontrast i alle temaene).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
@@ -44,6 +50,20 @@ let ok = 0;
 const feil = [];
 const sjekk = (navn, betingelse, detalj = '') => {
   if (betingelse) { ok++; console.log('  ok   ' + navn + (detalj && String(detalj).length < 140 ? '  (' + detalj + ')' : '')); } else { feil.push(navn + (detalj ? ' – ' + detalj : '')); console.log('  FEIL ' + navn + (detalj ? ' – ' + detalj : '')); }
+};
+/** Underinndelingen i klyngeoversikten står under «Tilpass»: åpner menyen, velger og lukker den med Esc. */
+const velgUi = async (side, u) => {
+  if (await side.getAttribute('#ov-tilpass', 'aria-expanded') !== 'true') await side.click('#ov-tilpass');
+  await side.check(`input[data-ov-ui="${u}"]`);
+  await side.keyboard.press('Escape');
+};
+/** «Vis for» (combobox): skriver teksten og klikker treffet med det navnet (og typen: Område, Pakke, Tjenesteeier, Rolle). */
+const visFor = async (side, tekst, type = '') => {
+  await side.fill('#ov-visfor', tekst);
+  await side.waitForSelector('#ov-visfor-liste .ov-vf-valg');
+  const i = await side.evaluate(([t, ty]) => [...document.querySelectorAll('#ov-visfor-liste .ov-vf-valg')].findIndex((o) => o.querySelector('.ov-vf-navn').textContent === t && (!ty || o.querySelector('.ov-vf-type').textContent === ty)), [tekst, type]);
+  if (i < 0) throw new Error('Fant ikke «' + tekst + '» i «Vis for»');
+  await side.click('#ov-vf-o' + i);
 };
 const bilde = async (side, navn) => { if (!BILDER) return; await side.waitForTimeout(450); /* innfadingen av nytt innhold er ferdig */ await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: false }); };
 
@@ -81,7 +101,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
 /** Venter til Datakart er tegnet: nettverkskartet (nettverk=1, med skuffen når noe er valgt), ellers klyngeoversikten eller «Hvem eier hva». */
 const ventDatakart = async (side, hash) => {
   if (/[?&]nettverk=1/.test(hash)) { await side.waitForSelector('.kart-flate'); if (hash.includes('valgt=')) await side.waitForSelector('.kart-skuff h2'); }
-  else await side.waitForSelector(/visning=eiere/.test(hash) ? '#ov-rot .ov-rutenett' : '#ov-rot .ov-graf .kart-g-boks');
+  else await side.waitForSelector(/visning=eiere/.test(hash) ? '#ov-rot .ov-rutenett' : /visning=archimate/.test(hash) ? '#ov-rot .am-svg' : '#ov-rot .ov-graf .kart-g-boks');
   await side.waitForTimeout(200);
 };
 /** Venter til kartet har tegnet ferdig (ingen planlagt tegning). */
@@ -293,7 +313,7 @@ const grafen = (side) => side.evaluate(() => {
   // «Datakart» i bryteren og «Vis i datakart» åpner klyngeoversikten (nettverkskartet er skjult bak nettverk=1)
   await side.click('#vb-kart');
   await side.waitForFunction(() => /^#\/datakart\?omrade=/.test(location.hash) && document.querySelector('#ov-rot .ov-graf .kart-g-boks'));
-  const ovE = await side.evaluate(() => ({ hash: location.hash, merket: (document.querySelector('.ov-markert:not([hidden])') || {}).textContent || '', ui: (document.querySelector('[data-ov-ui][aria-pressed="true"]') || {}).textContent, kart: !!document.querySelector('.kart-flate') }));
+  const ovE = await side.evaluate(() => ({ hash: location.hash, merket: (document.querySelector('.ov-markert:not([hidden])') || {}).textContent || '', ui: ((document.querySelector('input[data-ov-ui]:checked') || {}).closest || (() => null)).call(document.querySelector('input[data-ov-ui]:checked'), 'label')?.textContent, kart: !!document.querySelector('.kart-flate') }));
   sjekk('Datakart igjen: klyngeoversikten med Skatteetaten markert, underinndelt etter leverandør', /&u=e&merk=eier:skatteetaten$/.test(ovE.hash) && /Tjenesteeieren Skatteetaten/.test(ovE.merket) && ovE.ui === 'Leverandør' && !ovE.kart, JSON.stringify(ovE));
   await side.evaluate(() => { location.hash = '#/datakart?valgt=eier:skatteetaten&nettverk=1'; });
   await side.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'skatteetaten' && document.querySelector('.kart-flate'));
@@ -303,8 +323,8 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && document.querySelector('#innhold .h1').textContent.trim() === 'A-ordningen');
   await side.click('#innhold .kart-lenke >> nth=0');
   await side.waitForFunction(() => /merk=pakke:a-ordning/.test(location.hash) && document.querySelector('#ov-rot .kart-g-gruppe[aria-pressed="true"]'));
-  const ovP = await side.evaluate(() => ({ hash: location.hash, trykket: document.querySelector('#ov-rot .kart-g-gruppe[aria-pressed="true"]').getAttribute('aria-label'), omr: document.querySelector('#ov-omrade').selectedOptions[0].textContent }));
-  sjekk('«Vis i datakart» fra pakken i listen: pakkens område med pakken markert', /^#\/datakart\?omrade=[a-z-]+&merk=pakke:a-ordning$/.test(ovP.hash) && /^Tilgangspakke: A-ordningen/.test(ovP.trykket), JSON.stringify(ovP));
+  const ovP = await side.evaluate(() => ({ hash: location.hash, trykket: document.querySelector('#ov-rot .kart-g-gruppe[aria-pressed="true"]').getAttribute('aria-label'), omr: document.querySelector('#ov-kl-t').textContent.split(' · ')[0], chip: document.querySelector('.ov-chip').textContent }));
+  sjekk('«Vis i datakart» fra pakken i listen: pakkens område med pakken markert', /^#\/datakart\?omrade=[a-z-]+&merk=pakke:a-ordning$/.test(ovP.hash) && /^Tilgangspakke: A-ordningen/.test(ovP.trykket) && /Pakke\s*A-ordningen/i.test(ovP.chip), JSON.stringify(ovP));
   await side.click('.ov-markert .kart-lenke');
   await side.waitForFunction(() => location.hash === '#/pakke/a-ordning');
   sjekk('«Åpne pakken» fra markeringen', true);
@@ -336,7 +356,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && document.querySelector('#innhold .h1').textContent.trim() === 'Personale');
   await side.click('#innhold .kart-lenke');
   await side.waitForFunction(() => location.hash === '#/datakart?omrade=personale' && document.querySelector('#ov-rot .kart-g-omrade'));
-  sjekk('«Vis i datakart» fra fullmaktsområdet: klyngeoversikten for området', await side.evaluate(() => document.querySelector('#ov-omrade').selectedOptions[0].textContent.startsWith('Personale')));
+  sjekk('«Vis i datakart» fra fullmaktsområdet: klyngeoversikten for området, og «Vis for» viser området', await side.evaluate(() => document.querySelector('#ov-kl-t').textContent.startsWith('Personale') && /Område\s*Personale/i.test(document.querySelector('.ov-chip').textContent)));
   await side.evaluate(() => { location.hash = '#/datakart?valgt=omrade:personale&nettverk=1'; });
   await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().type === 'omrade');
   await rolig(side);
@@ -752,8 +772,8 @@ const grafen = (side) => side.evaluate(() => {
   const tE = await allTekst(side);
   sjekk('#/enkelttilganger: ingen spor av utfasede tjenester i standardtilstanden', !/Altinn ?[2]|altinn[2]|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
   await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
-  await side.waitForSelector('#hoyre .enkeltvis-linje');
-  sjekk('tjenesten: «Kan delegeres enkeltvis» i panelet, merke i overskriften og nøkkeltall', await side.evaluate(() => /Kan delegeres enkeltvis/.test(document.querySelector('#hoyre .enkeltvis-linje').textContent)
+  await side.waitForSelector('#hoyre .k-gis .k-enkelt');
+  sjekk('tjenesten: ikonet for enkelttilgang i detaljkortet («Som enkelttilgang»), merke i overskriften og nøkkeltall', await side.evaluate(() => document.querySelector('#hoyre .k-gis .k-enkelt').getAttribute('aria-label') === 'Som enkelttilgang'
     && !!document.querySelector('#innhold .h1 .enk-ikon') && [...document.querySelectorAll('#innhold .fakta dt')].some((d) => d.textContent === 'Kan delegeres enkeltvis')));
   await bilde(side, '16-tjeneste-enkeltvis');
   await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
@@ -1326,16 +1346,16 @@ const grafen = (side) => side.evaluate(() => {
     const st = await ov.evaluate(() => {
       const o = window.__oversikt, K = o.K, D = K.D; let best = -1, bn = -1;
       for (let k = 1; k < D.th.length; k++) if (K.valid('t:' + k) && K.areaN(k) > bn) { bn = K.areaN(k); best = k; }
-      return { hash: location.hash, storst: D.id.th[best], valgt: document.querySelector('#ov-omrade').value === String(best), h1: document.querySelector('#innhold .h1').textContent,
+      return { hash: location.hash, storst: D.id.th[best], valgt: o.S.ti === best && document.querySelector('.ov-chip').textContent.includes(D.th[best][0]), h1: document.querySelector('#innhold .h1').textContent,
         tidlig: (document.querySelector('.kart-tidlig') || {}).textContent || '', visning: [...document.querySelectorAll('[data-ov-visning]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
-        gruppe: document.querySelector('.ov-visning').getAttribute('role'), ui: [...document.querySelectorAll('[data-ov-ui]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
-        nettverk: !!document.querySelector('.kart-flate, #kart-rot, #kart-klynge'), bredde: (document.querySelector('[data-bredde][aria-pressed="true"]') || {}).textContent,
+        gruppe: document.querySelector('.ov-visning').getAttribute('role'), ui: [...document.querySelectorAll('input[data-ov-ui]')].map((b) => b.closest('label').textContent + '=' + b.checked).join(','),
+        nettverk: !!document.querySelector('.kart-flate, #kart-rot, #kart-klynge'), bredde: (document.querySelector('[data-ov-bredde][aria-pressed="true"]') || { getAttribute: () => '' }).getAttribute('aria-label'),
         kart: document.body.classList.contains('kart-modus'), tekst: document.body.innerText, vbKart: document.querySelector('#vb-kart').getAttribute('aria-current') };
     });
     sjekk('oversikt: #/datakart åpner klyngeoversikten for det største fullmaktsområdet, og adressen får området', st.hash === '#/datakart?omrade=' + st.storst && st.valgt, st.hash + ' / ' + st.storst);
     sjekk('oversikt: overskriften «Datakart» og merknaden «Tidlig versjon: …»', st.h1 === 'Datakart' && /^Tidlig versjon: Datakart er under utvikling/.test(st.tidlig), st.h1);
-    sjekk('oversikt: bryteren «Klyngeoversikt | Hvem eier hva» (gruppe med aria-pressed)', st.visning === 'Klyngeoversikt=true,Hvem eier hva=false' && st.gruppe === 'group', st.visning);
-    sjekk('oversikt: underinndelingen «Pakke (Altinn) | Leverandør | Ressurstype»', st.ui === 'Pakke (Altinn)=true,Leverandør=false,Ressurstype=false', st.ui);
+    sjekk('oversikt: bryteren «Klyngeoversikt | Hvem eier hva | ArchiMate» (gruppe med aria-pressed)', st.visning === 'Klyngeoversikt=true,Hvem eier hva=false,ArchiMate=false' && st.gruppe === 'group', st.visning);
+    sjekk('oversikt: underinndelingen «Pakke (Altinn) | Leverandør | Ressurstype» (radioknapper under «Tilpass»)', st.ui === 'Pakke (Altinn)=true,Leverandør=false,Ressurstype=false', st.ui);
     sjekk('oversikt: nettverkskartet tegnes ikke, og «Vis på kartet (faste plasser)» finnes ikke', !st.nettverk && !/Vis på kartet|faste plasser/.test(st.tekst));
     sjekk('oversikt: «Hele bredden» er standard, og Datakart er valgt i bryteren', st.bredde === 'Hele bredden' && st.vbKart === 'page', st.bredde);
     // stort område: forminsket, bredt tre i jevne rader, ingen egen rulling, høyden følger forminskningen
@@ -1356,7 +1376,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('oversikt (Skatt, avgift, regnskap og toll): bredt tre, ingen overlapp, ingen egen rulling', gS.forste >= 5 && gS.over === 0 && gS.utenfor === 0 && gS.loddrett.length === 0 && gS.rull <= 0 && gS.pilerTj === gS.medlemskap, JSON.stringify({ s: gS.s, r: gS.rader, f: gS.forste }));
     // alle områdene og underinndelingene: teksten forminskes aldri under 70 % på skrivebordet, heller ikke i et bredere vindu
     const lesbar = async () => ov.evaluate(() => { const o = window.__oversikt, ut = []; const ti0 = o.S.ti, ui0 = o.S.ui;
-      [...document.querySelectorAll('#ov-omrade option')].forEach((x) => ['p', 'e', 'y'].forEach((u) => { o.gaa({ ti: Number(x.value), ui: u, mk: '' }); const el = document.querySelector('.ov-graf');
+      const K = o.K; [...K.D.th.keys()].filter((k) => k > 0 && K.valid('t:' + k)).forEach((ti) => ['p', 'e', 'y'].forEach((u) => { o.gaa({ ti, ui: u, mk: '' }); const el = document.querySelector('.ov-graf');
         ut.push({ s: o.L.s, rull: el.scrollWidth - el.clientWidth, b: document.querySelector('.ov-graf-ramme').getBoundingClientRect().width, p: el.clientWidth, kol: o.L.kol, ng: o.F.ng }); }));
       o.gaa({ ti: ti0, ui: ui0, mk: '' }); return ut; });
     for (const bredde of [1440, 1800]) {
@@ -1374,19 +1394,31 @@ const grafen = (side) => side.evaluate(() => {
     await ov.setViewportSize({ width: 1440, height: 1000 });
     await ov.waitForFunction((p) => document.querySelector('.ov-graf').clientWidth > p, gSm.plass);
     // underinndeling og områdevelger
-    await ov.click('[data-ov-ui="e"]');
+    await velgUi(ov, 'e');
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=e' && document.querySelector('.kart-g-gruppe.kart-g-e'));
-    sjekk('oversikt: «Leverandør» deler inn etter tjenesteeier og står i adressen', await ov.evaluate(() => document.querySelector('[data-ov-ui="e"]').getAttribute('aria-pressed') === 'true' && /underinndelt etter leverandør/.test(document.querySelector('#ov-kl-t').textContent)));
-    await ov.click('[data-ov-ui="y"]');
+    sjekk('oversikt: «Leverandør» deler inn etter tjenesteeier og står i adressen; Esc lukker «Tilpass» og gir fokus til knappen', await ov.evaluate(() => document.querySelector('[data-ov-ui="e"]').checked && /underinndelt etter leverandør/.test(document.querySelector('#ov-kl-t').textContent)
+      && document.querySelector('#ov-tilpass-panel').hidden && document.activeElement.id === 'ov-tilpass' && document.querySelector('#ov-tilpass').getAttribute('aria-expanded') === 'false'));
+    await velgUi(ov, 'y');
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=y' && document.querySelector('.kart-g-gruppe'));
-    await ov.click('[data-ov-ui="p"]');
+    await velgUi(ov, 'p');
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll');
     sjekk('oversikt: «Ressurstype» og tilbake til «Pakke (Altinn)»', true);
-    await ov.selectOption('#ov-omrade', { label: await ov.evaluate(() => [...document.querySelectorAll('#ov-omrade option')].find((o) => o.textContent.startsWith('Personale')).textContent) });
+    await visFor(ov, 'Personale', 'Område');
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=personale' && /^Personale/.test(document.querySelector('#ov-kl-t').textContent));
     await ov.goBack();
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll' && /^Skatt, avgift/.test(document.querySelector('#ov-kl-t').textContent));
-    sjekk('oversikt: områdevelgeren står i adressen, og Tilbake gir forrige område', true);
+    sjekk('oversikt: området valgt i «Vis for» står i adressen, og Tilbake gir forrige område', true);
+    // «Vis for» beholder underinndelingen når et område velges (som den gamle områdevelgeren)
+    await velgUi(ov, 'e');
+    await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=e');
+    await visFor(ov, 'Personale', 'Område');
+    await ov.waitForFunction(() => /^#\/datakart\?omrade=personale/.test(location.hash) && /^Personale/.test(document.querySelector('#ov-kl-t').textContent));
+    const uiBeholdt = await ov.evaluate(() => ({ h: location.hash, t: document.querySelector('#ov-kl-t').textContent }));
+    sjekk('oversikt: et område valgt i «Vis for» beholder underinndelingen (Leverandør, u=e)', uiBeholdt.h === '#/datakart?omrade=personale&u=e' && /underinndelt etter leverandør/.test(uiBeholdt.t), JSON.stringify(uiBeholdt));
+    await ov.goBack();
+    await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=e');
+    await velgUi(ov, 'p');
+    await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll');
     // markere en gruppe, fremheving ved pekeren, fjerne markeringen
     await ov.click('.kart-g-gruppe[data-key="G:0"]');
     await ov.waitForFunction(() => /&merk=pakke:/.test(location.hash) && document.querySelector('.kart-g-gruppe[aria-pressed="true"]'));
@@ -1586,8 +1618,8 @@ const grafen = (side) => side.evaluate(() => {
       await ov.goBack();
       await ov.waitForFunction(() => /^#\/datakart\?omrade=skatt-avgift-regnskap-og-toll&/.test(location.hash)); await rolig(ov);
       sjekk('flere pakker: Tilbake gir forrige område med markeringen', (await flere()).trykket.length === 2);
-      // områdevelgeren beholder markeringen; et område uten pakkene sier det
-      await ov.selectOption('#ov-omrade', { label: await ov.evaluate(() => [...document.querySelectorAll('#ov-omrade option')].find((o) => o.textContent.startsWith('Integrasjoner')).textContent) });
+      // et område valgt i «Vis for» beholder markeringen (som den gamle områdevelgeren); et område uten pakkene sier det
+      await visFor(ov, 'Integrasjoner', 'Område');
       await ov.waitForFunction(() => /^#\/datakart\?omrade=integrasjoner&merk=/.test(location.hash)); await rolig(ov);
       f = await flere();
       sjekk('flere pakker: område uten noen av pakkene: ingen markert, «Rollen har ingen pakker i dette området. Pakkene ligger i:» med lenkene', f.trykket.length === 0 && f.dimG === 0 && /\(0 av 4\)$/.test(f.mk.replace(/\s*Fjern markeringen$/, ''))
@@ -1606,7 +1638,7 @@ const grafen = (side) => side.evaluate(() => {
       await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll' && !document.querySelector('.kart-g-gruppe[aria-pressed="true"]') && !document.querySelector('.ov-ogsa'));
       sjekk('flere pakker: «Fjern markeringen» fjerner alle pakkene og linjen', true);
       await tilOv('#/datakart?' + ROLLE);
-      await ov.click('[data-ov-ui="e"]');
+      await velgUi(ov, 'e');
       await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=e' && !document.querySelector('.ov-ogsa'));
       sjekk('flere pakker: annen underinndeling fjerner markeringen (som for én pakke)', true);
       // gamle lenker fra Egne roller (valgt= med x=), én pakke, en Altinn-rolle, ukjente pakker, «Gjelder for»
@@ -1732,7 +1764,7 @@ const grafen = (side) => side.evaluate(() => {
     // «Gjelder for»: Privatperson
     await ov.click('#gjelder-for button[data-for="person"]');
     await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'person' && document.querySelector('.ov-graf .kart-g-boks'));
-    const pp = await ov.evaluate(() => { const K = window.__oversikt.K; return { alle: [...document.querySelectorAll('#ov-omrade option')].every((o) => K.valid('t:' + o.value)), n: document.querySelectorAll('#ov-omrade option').length, hash: location.hash }; });
+    const pp = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, om = o.sokTreff('').filter((x) => x.type === 'omrade'); return { alle: om.every((x) => K.valid('t:' + K.IX.th.get(x.id))), n: om.length, hash: location.hash }; });
     sjekk('oversikt: «Gjelder for» Privatperson gir bare områdene som gjelder, og et gyldig område i adressen', pp.alle && pp.n > 0 && /^#\/datakart\?omrade=[a-z-]+$/.test(pp.hash), JSON.stringify(pp));
     await ov.click('#gjelder-for button[data-for="virksomhet"]');
     await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'virksomhet');
@@ -1740,12 +1772,361 @@ const grafen = (side) => side.evaluate(() => {
     await ov.waitForSelector('.ov-rutenett');
     await ov.click('#gjelder-for button[data-for="alle"]');
     await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'alle' && document.querySelector('.ov-rutenett'));
-    // «Standard bredde»
-    await ov.click('[data-bredde="standard"]');
-    await ov.waitForFunction(() => !document.querySelector('#ov-rot').classList.contains('hel-bredde'));
-    await ov.click('[data-bredde="hel"]');
-    await ov.waitForFunction(() => document.querySelector('#ov-rot').classList.contains('hel-bredde'));
-    sjekk('oversikt: «Standard bredde | Hele bredden» virker', true);
+    // ---------- «Vis for» i «Hvem eier hva»: markerer kolonnen (en tjenesteeier) eller raden (et område) ----------
+    {
+      await tilOv('#/datakart?visning=eiere', '.ov-rutenett');
+      const typer = await ov.evaluate(() => { const o = window.__oversikt; return [...new Set(o.sokKilde().map((x) => x.type))].join(','); });
+      sjekk('Hvem eier hva: «Vis for» søker bare i fullmaktsområder og tjenesteeiere', typer === 'omrade,eier', typer);
+      await visFor(ov, 'Skatteetaten', 'Tjenesteeier');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=eiere&merk=eier:skatteetaten' && document.querySelector('.ov-rutenett th.ov-kol.ov-merket'));
+      const em = await ov.evaluate(() => ({ kol: document.querySelector('.ov-rutenett th.ov-kol.ov-merket').textContent.trim(), celler: document.querySelectorAll('.ov-rutenett td.ov-merket').length, linje: document.querySelector('.ov-eiere .ov-markert').textContent, chip: document.querySelector('.ov-chip').textContent }));
+      sjekk('Hvem eier hva: en tjenesteeier i «Vis for» markerer kolonnen, står i adressen (merk=eier:) og i brikken', em.kol === 'Skatteetaten' && em.celler >= 10 && /Tjenesteeieren Skatteetaten/.test(em.linje) && /Tjenesteeier\s*Skatteetaten/.test(em.chip), JSON.stringify(em));
+      await visFor(ov, 'Personale', 'Område');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=eiere&merk=omrade:personale' && document.querySelector('.ov-rutenett tr.ov-merket-rad'));
+      sjekk('Hvem eier hva: et område markerer raden', await ov.evaluate(() => document.querySelector('tr.ov-merket-rad th.ov-rad').textContent.trim() === 'Personale'));
+      await ov.click('[data-ov-chipx]');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=eiere' && !document.querySelector('.ov-merket'));
+      sjekk('Hvem eier hva: × i brikken fjerner markeringen, og fokus går til søkefeltet', await ov.evaluate(() => document.activeElement.id === 'ov-visfor'));
+    }
+    // ---------- ArchiMate (tredje visning): bryteren, «Vis for», fanene, Tilpass, Last ned, teksten og Open Exchange-fila ----------
+    {
+      const tilAm = async (hash) => { await ov.evaluate((h) => { location.hash = h; }, hash); await ov.waitForSelector('#ov-rot .am-svg'); await rolig(ov); await ov.waitForFunction(() => window.__oversikt.mal); };
+      await tilOv('#/datakart?omrade=personale&merk=pakke:a-ordning');
+      await ov.click('[data-ov-visning="archimate"]');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=archimate&utsnitt=pakke:a-ordning' && document.querySelector('#ov-rot .am-svg'));
+      await ov.waitForFunction(() => window.__oversikt.mal); await rolig(ov);
+      const a1 = await ov.evaluate(() => {
+        const o = window.__oversikt, M = o.amModell(o.S.ut), svg = document.querySelector('.am-svg'), fill = (s) => [...svg.querySelectorAll(s)].map((e) => e.getAttribute('fill'));
+        return { h2: document.querySelector('#ov-am-t').textContent, chip: document.querySelector('.ov-chip').textContent, visning: [...document.querySelectorAll('[data-ov-visning]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
+          faner: [...document.querySelectorAll('[role=tablist] [role=tab]')].map((t) => t.textContent + '=' + t.getAttribute('aria-selected') + '/' + t.tabIndex).join(','), panel: document.querySelector('[role=tabpanel]').getAttribute('aria-labelledby'),
+          lag: fill('.am-lag').join(','), lagNavn: [...svg.querySelectorAll('.am-lagnavn')].map((t) => t.textContent).join(','), rolle: fill('a[data-am-k^="r:"] .am-boks')[0], tj: fill('a[data-am-k^="s:"] .am-boks')[0], node: (svg.querySelector('.am-ikon') && fill('.am-boks').includes('#c9e7b7')),
+          nTj: svg.querySelectorAll('a[data-am-k^="s:"]').length, mangler: svg.querySelectorAll('.am-mangler').length, utenMal: [...M.tj.values()].filter((t) => !t.mal.length).length, mTj: M.tj.size,
+          roller: svg.querySelectorAll('a[data-am-k^="r:"]').length, mRoller: M.roller.length, pakke: !!svg.querySelector('a[data-am-k="p:' + o.K.IX.p.get('a-ordning') + '"]'),
+          tittel: svg.getAttribute('role') + ' ' + (svg.querySelector('title') || {}).textContent, lenker: [...svg.querySelectorAll('a')].every((a) => a.getAttribute('aria-label') && a.getAttribute('href')), skjult: [...svg.children].filter((e) => e.tagName === 'g').every((g) => g.getAttribute('aria-hidden') === 'true'),
+          sideRull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      sjekk('ArchiMate: bryteren har tre visninger, og byttet fra klyngeoversikten tar med pakken (utsnitt=pakke:a-ordning i adressen og i brikken)', a1.visning === 'Klyngeoversikt=false,Hvem eier hva=false,ArchiMate=true' && /Pakke: A-ordningen/.test(a1.h2) && /Pakke\s*A-ordningen/.test(a1.chip), a1.visning + ' / ' + a1.h2);
+      sjekk('ArchiMate: fanene Lagdelt · Bokser · Systemer (WAI-ARIA tabs, én Tab-stopp, tabpanel merket med fanen)', a1.faner === 'Lagdelt=true/0,Bokser=false/-1,Systemer=false/-1' && a1.panel === 'ov-fane-lagdelt', a1.faner);
+      sjekk('ArchiMate (Lagdelt): tre lag med ArchiMate-fargene (forretning, applikasjon, teknologi)', a1.lag === '#fffbe0,#e6fbfb,#ecf6e4' && a1.lagNavn === 'FORRETNINGSLAG,APPLIKASJONSLAG,TEKNOLOGILAG', a1.lag);
+      sjekk('ArchiMate (Lagdelt): rolle gul (#ffffb5), tjeneste blå (#b5ffff), plattformen grønn (#c9e7b7)', a1.rolle === '#ffffb5' && a1.tj === '#b5ffff' && a1.node, JSON.stringify([a1.rolle, a1.tj, a1.node]));
+      sjekk('ArchiMate (Lagdelt): A-ordningen med alle tjenestene, «Målsystem ikke oppgitt» der målsystemet mangler, og rollene (de største, resten i «+ N roller»)', a1.pakke && a1.nTj === a1.mTj && a1.mangler === a1.utenMal && a1.roller === Math.min(a1.mRoller, 6) && a1.mRoller > 6, JSON.stringify({ tj: a1.nTj, m: a1.mangler, u: a1.utenMal, r: a1.roller, mr: a1.mRoller }));
+      sjekk('ArchiMate: diagrammet er en gruppe med tittel, alle lenker har navn, det dekorative er skjult for skjermlesere', /^group ArchiMate · Pakke: A-ordningen/.test(a1.tittel) && a1.lenker && a1.skjult, a1.tittel);
+      // etikett i navn (WCAG 2.5.3, axe label-content-name-mismatch uten unntak): en lang tekst er kuttet med «…» i et
+      // aria-hidden tspan, og resten står gjennomsiktig og klippet bort, så tekstinnholdet er hele teksten. Navnet på hver boks
+      // begynner med den, i samme rekkefølge
+      const etikett = await ov.evaluate(() => {
+        const n = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+        const tekstUtenSkjult = (t) => [...t.childNodes].filter((c) => !(c.nodeType === 1 && c.getAttribute('aria-hidden') === 'true')).map((c) => c.textContent).join('');
+        const lenker = [...document.querySelectorAll('.am-svg a.am-lenke')];
+        const feil = lenker.filter((a) => {
+          const deler = [...a.querySelectorAll('.am-tekst, .am-under, .am-rammetittel')].map(tekstUtenSkjult), navn = n(a.getAttribute('aria-label'));
+          if (!deler.length || deler.some((d) => d.includes('…'))) return true;
+          let i = 0; for (const d of deler) { const j = navn.indexOf(n(d), i); if (j < 0 || (i === 0 && j > 0) || j > i + 40) return true; i = j + n(d).length; }
+          return false;
+        }).map((a) => a.getAttribute('aria-label'));
+        const kuttet = [...document.querySelectorAll('.am-svg text[clip-path]')].filter((t) => t.querySelector('tspan[aria-hidden="true"]') && t.querySelector('tspan[fill-opacity="0"]')).length;
+        return { feil, kuttet };
+      });
+      sjekk('ArchiMate: navnet på hver boks begynner med hele den synlige teksten, i samme rekkefølge (lange navn kuttes med «…» skjult for skjermlesere)', etikett.feil.length === 0, etikett.feil.slice(0, 3).join(' | ') + ' kuttet=' + etikett.kuttet);
+      sjekk('ArchiMate: siden ruller ikke sideveis på 1440 px', a1.sideRull <= 0, String(a1.sideRull));
+      await bilde(ov, '80-archimate-lagdelt');
+      // en rolle i diagrammet bytter utsnitt (tastatur: Tab og Enter), Tilbake gir pakken igjen
+      await ov.evaluate(() => document.querySelector('.am-rull').focus());
+      await ov.keyboard.press('Tab'); await ov.keyboard.press('Tab');   // området (rammen), så Hovedadministrator
+      // Hovedadministrator er en tilgangspakke (Contract) som inneholder A-ordningen (aggregering med hul rombe), ikke en rolle
+      const hadm = await ov.evaluate(() => { const a = document.activeElement, o = window.__oversikt, M = o.amModell(o.S.ut), r = M.roller.find((x) => x.id === 'hovedadministrator');
+        return { navn: a.getAttribute('aria-label'), ikon: !!a.querySelector('.am-ikon rect'), rombe: [...document.querySelectorAll('.am-svg .am-linje-aggregering')].filter((l) => l.getAttribute('marker-start') === 'url(#am-m-rombe)').length,
+          type: o.amVisning().M.el.get(r.k).type, rel: M.rel.some((x) => x.type === 'Aggregation' && x.fra === r.k), sum: document.querySelector('.ov-am .ov-sum').textContent, tekst: o.amTekstHtml(M, o.amVisning().L, o.amVis, 'lagdelt') }; });
+      sjekk('ArchiMate: Hovedadministrator står som tilgangspakke (Contract) som inneholder A-ordningen (aggregering), ikke som rolle, i diagrammet, teksten og sammendraget',
+        /^Hovedadministrator, Tilgangspakke \(Altinn 3\)\. Tilgangspakke\. Vis ArchiMate for tilgangspakken$/.test(hadm.navn) && hadm.ikon && hadm.rombe === 1 && hadm.type === 'pakke' && hadm.rel
+        && /^10 roller · 1 tilgangspakke \(Hovedadministrator inneholder den\)/.test(hadm.sum) && /Tilgangspakke \(Contract\) Hovedadministrator fra Altinn 3 inneholder tilgangspakken A-ordningen/.test(hadm.tekst) && !/Rolle \(Business Role\) Hovedadministrator/.test(hadm.tekst), JSON.stringify(Object.assign({}, hadm, { tekst: '' })));
+      await ov.keyboard.press('Tab');   // den første rollen (fra Enhetsregisteret)
+      const rolle = await ov.evaluate(() => { const a = document.activeElement; return { href: a.getAttribute('href'), fokus: a.matches('.am-svg a[data-am-k^="r:"]'), stroke: (() => { const r = a.querySelector('.am-boks'); return getComputedStyle(r).stroke + ' ' + getComputedStyle(r).strokeWidth; })() }; });
+      sjekk('ArchiMate: boksene for roller er lenker som kan få fokus, med synlig fokus (tykk blå ramme)', rolle.fokus && /^#\/datakart\?visning=archimate&utsnitt=rolle:/.test(rolle.href) && /rgb\(11, 87, 208\) 3\.5px/.test(rolle.stroke), JSON.stringify(rolle));
+      await ov.keyboard.press('Enter');
+      await ov.waitForFunction((h) => location.hash === h && /Rolle: /.test(document.querySelector('#ov-am-t').textContent), rolle.href);
+      sjekk('ArchiMate: Enter på en rolle tegner rollen (utsnitt=rolle: i adressen, «Rolle» i brikken)', await ov.evaluate(() => /^Rolle/i.test(document.querySelector('.ov-chip-type').textContent)));
+      await ov.goBack();
+      await ov.waitForFunction(() => /utsnitt=pakke:a-ordning$/.test(location.hash) && document.querySelector('.am-svg'));
+      sjekk('ArchiMate: Tilbake gir pakken igjen', true);
+      // fanene med piltastene
+      await ov.focus('#ov-fane-lagdelt');
+      await ov.keyboard.press('ArrowRight');
+      await ov.waitForFunction(() => /&fane=bokser$/.test(location.hash) && document.activeElement.id === 'ov-fane-bokser' && document.querySelector('#ov-fane-bokser').getAttribute('aria-selected') === 'true');
+      const b1 = await ov.evaluate(() => ({ rammer: [...document.querySelectorAll('.am-svg .am-rammetittel')].map((t) => t.textContent), linjer: document.querySelectorAll('.am-svg .am-linje').length, panel: document.querySelector('[role=tabpanel]').getAttribute('aria-labelledby') }));
+      sjekk('ArchiMate: pil høyre går til «Bokser» (fane=bokser), med nesting i rammer og ingen linjer', b1.linjer === 0 && b1.rammer.some((t) => /^Roller og tilgangspakker som gir pakken \(11\)/.test(t)) && b1.rammer.includes('Fullmaktsområde: Personale') && b1.rammer.includes('Altinn 3 (systemer)') && b1.panel === 'ov-fane-bokser', JSON.stringify(b1));
+      await bilde(ov, '81-archimate-bokser');
+      await ov.keyboard.press('End');
+      await ov.waitForFunction(() => /&fane=systemer$/.test(location.hash) && document.activeElement.id === 'ov-fane-systemer');
+      const s1 = await ov.evaluate(() => ({ eksempel: [...document.querySelectorAll('.am-svg .am-merke')].map((t) => t.textContent).join(), stiplet: document.querySelector('.am-svg .am-eksempel').getAttribute('stroke-dasharray'), tekst: document.querySelector('.am-svg').textContent }));
+      sjekk('ArchiMate: End går til «Systemer»; sluttbrukersystemet er tydelig merket som eksempel (EKSEMPEL, stiplet)', s1.eksempel === 'EKSEMPEL' && !!s1.stiplet && /Lønnssystem \(eksempel\)/.test(s1.tekst) && /Systembruker/.test(s1.tekst) && /Maskinporten/.test(s1.tekst), JSON.stringify({ e: s1.eksempel, s: s1.stiplet }));
+      await ov.keyboard.press('Home');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=archimate&utsnitt=pakke:a-ordning' && document.activeElement.id === 'ov-fane-lagdelt');
+      sjekk('ArchiMate: Home går til «Lagdelt» (uten fane= i adressen)', true);
+      // «Vis for» med tastaturet: skriv, pil ned, Enter
+      await ov.focus('#ov-visfor');
+      await ov.keyboard.type('skatteeta');
+      await ov.waitForSelector('#ov-visfor-liste:not([hidden]) .ov-vf-valg');
+      // pil ned til tjenesteeieren (et område og en pakke kan også hete noe med Skatteetaten)
+      const iE = await ov.evaluate(() => [...document.querySelectorAll('.ov-vf-valg')].findIndex((o) => o.querySelector('.ov-vf-type').textContent === 'Tjenesteeier' && o.querySelector('.ov-vf-navn').textContent === 'Skatteetaten'));
+      for (let k = 0; k <= iE; k++) await ov.keyboard.press('ArrowDown');
+      const cb = await ov.evaluate(() => { const i = document.querySelector('#ov-visfor'), a = i.getAttribute('aria-activedescendant'), o = a && document.getElementById(a);
+        return { rolle: i.getAttribute('role'), apen: i.getAttribute('aria-expanded'), kontroll: i.getAttribute('aria-controls'), liste: document.querySelector('#ov-visfor-liste').getAttribute('role'), aktiv: o && o.getAttribute('aria-selected'), tekst: o && o.textContent, etikett: document.querySelector('label[for="ov-visfor"]').textContent, fokus: document.activeElement === i }; });
+      sjekk('«Vis for»: combobox med listbox (aria-expanded, aria-controls, aria-activedescendant), etiketten «Vis for», fokus blir i feltet', cb.rolle === 'combobox' && cb.apen === 'true' && cb.kontroll === 'ov-visfor-liste' && cb.liste === 'listbox' && cb.aktiv === 'true' && cb.etikett === 'Vis for' && cb.fokus && /^TjenesteeierSkatteetaten/.test(cb.tekst), JSON.stringify(cb));
+      await ov.keyboard.press('Enter');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=archimate&utsnitt=eier:skatteetaten' && /Tjenesteeier: Skatteetaten/.test(document.querySelector('#ov-am-t').textContent));
+      sjekk('«Vis for»: Enter velger treffet (utsnitt=eier:skatteetaten), listen lukkes og feltet tømmes', await ov.evaluate(() => document.querySelector('#ov-visfor-liste').hidden && document.querySelector('#ov-visfor').value === '' && document.querySelector('#ov-visfor').getAttribute('aria-expanded') === 'false'));
+      await ov.keyboard.type('pers');
+      await ov.waitForSelector('#ov-visfor-liste:not([hidden])');
+      await ov.keyboard.press('Escape');
+      const esc1 = await ov.evaluate(() => [document.querySelector('#ov-visfor-liste').hidden, document.querySelector('#ov-visfor').value]);
+      await ov.keyboard.press('Escape');
+      const esc2 = await ov.evaluate(() => document.querySelector('#ov-visfor').value);
+      sjekk('«Vis for»: Esc lukker listen, og Esc igjen tømmer feltet', esc1[0] === true && esc1[1] === 'pers' && esc2 === '', JSON.stringify([esc1, esc2]));
+      const ingenEgne = await ov.evaluate(() => !window.__oversikt.sokKilde().some((x) => x.type === 'egen') && window.__oversikt.sokKilde().some((x) => x.type === 'rolle') && window.__oversikt.sokKilde().some((x) => x.type === 'pakke'));
+      sjekk('«Vis for»: søker i områder, pakker, tjenesteeiere og roller; egne roller bare når brukeren er logget inn', ingenEgne);
+      // × går opp til fullmaktsområdet
+      await ov.click('[data-ov-chipx]');
+      await ov.waitForFunction(() => /utsnitt=omrade:/.test(location.hash) && /Område: /.test(document.querySelector('#ov-am-t').textContent));
+      sjekk('ArchiMate: × i brikken går opp til fullmaktsområdet (som ikke har ×)', await ov.evaluate(() => !document.querySelector('[data-ov-chipx]') && document.activeElement.id === 'ov-visfor'));
+      // et stort utsnitt samles («+ N»), og målsystemene kommer fra GET /api/malsystemer
+      await tilAm('#/datakart?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten');
+      const api = await (await ov.request.get(BASIS + '/api/malsystemer')).json();
+      const st = await ov.evaluate((api) => {
+        const o = window.__oversikt, M = o.amModell(o.S.ut), K = o.K, svg = document.querySelector('.am-svg');
+        const feil = [...M.tj.values()].filter((t) => JSON.stringify(t.mal.map((m) => [m.type, m.ref])) !== JSON.stringify((api.tjenester[K.D.id.s[t.si]] || []).map((m) => [m.type, m.referanse]))).length;
+        return { feil, med: [...M.tj.values()].filter((t) => t.mal.length).length, flere: [...svg.querySelectorAll('a .am-flere')].map((e) => e.parentNode.textContent.trim()).filter((t) => /^\+ \d+ (tjenester|pakker|roller|tjenesteeiere)/.test(t)).length, sum: document.querySelector('.ov-am .ov-sum').textContent, modus: o.amVisning().L.modus };
+      }, api);
+      sjekk('ArchiMate: målsystemene er de samme som i GET /api/malsystemer (resourceReferences)', st.feil === 0 && st.med > 50 && api.antall.app > 500, JSON.stringify({ f: st.feil, m: st.med, a: api.antall }));
+      sjekk('ArchiMate (Lagdelt): et stort område samles med «+ N tjenester», «+ N pakker» og «+ N roller» (lenker til Utforsk)', st.modus === 'pakker' && st.flere >= 4 && /Diagrammet viser .*de første tjenestene i hver/.test(st.sum), JSON.stringify(st));
+      await bilde(ov, '82-archimate-stort-omrade');
+      await ov.click('#ov-fane-systemer');
+      await ov.waitForFunction(() => /fane=systemer/.test(location.hash) && document.querySelector('.am-svg'));
+      const sy = await ov.evaluate(() => ({ app: [...document.querySelectorAll('.am-svg .am-tekst')].filter((t) => /^Altinn-app /.test(t.textContent)).length, real: document.querySelectorAll('.am-svg .am-linje-realisering').length, mangler: !!document.querySelector('.am-svg .am-mangler') }));
+      sjekk('ArchiMate (Systemer): målsystemene fra dataene realiserer tjenestene, og «Målsystem ikke oppgitt» for resten', sy.app >= 5 && sy.real >= 5 && sy.mangler, JSON.stringify(sy));
+      await bilde(ov, '83-archimate-systemer');
+      // Tilpass: avkrysningsboksene, huskes i nettleseren; Esc lukker og gir fokus til knappen
+      await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+      await ov.click('#ov-tilpass');
+      const tp = await ov.evaluate(() => ({ apen: document.querySelector('#ov-tilpass').getAttribute('aria-expanded'), synlig: document.querySelector('#ov-tilpass-panel').checkVisibility(), valg: [...document.querySelectorAll('#ov-tilpass-panel label')].map((l) => l.textContent + '=' + l.querySelector('input').checked).join(','), fokus: document.activeElement.dataset.ovVis }));
+      sjekk('Tilpass: menyen åpnes (aria-expanded) med Roller, Tjenesteeiere, Handlinger på linjene, Manglende målsystem og Teknologilaget', tp.apen === 'true' && tp.synlig && tp.valg === 'Roller=true,Tjenesteeiere=true,Handlinger på linjene=true,Manglende målsystem=true,Teknologilaget=true' && tp.fokus === 'roller', JSON.stringify(tp));
+      if (BILDER) await bilde(ov, '84-archimate-tilpass');
+      await ov.uncheck('[data-ov-vis="mangler"]');
+      await ov.uncheck('[data-ov-vis="teknologi"]');
+      await ov.uncheck('[data-ov-vis="roller"]');
+      const tp2 = await ov.evaluate(() => ({ mangler: document.querySelectorAll('.am-svg .am-mangler').length, lag: document.querySelectorAll('.am-svg .am-lag').length, roller: document.querySelectorAll('.am-svg a[data-am-k^="r:"]').length, lagret: JSON.parse(localStorage.getItem('navigator-archimate-tilpass') || '{}'), apen: !document.querySelector('#ov-tilpass-panel').hidden }));
+      sjekk('Tilpass: uten manglende målsystem, teknologilaget og rollene; valgene lagres, og menyen står åpen', tp2.mangler === 0 && tp2.lag === 2 && tp2.roller === 0 && tp2.lagret.mangler === false && tp2.lagret.teknologi === false && tp2.apen, JSON.stringify(tp2));
+      await ov.keyboard.press('Escape');
+      sjekk('Tilpass: Esc lukker menyen og gir fokus til knappen', await ov.evaluate(() => document.querySelector('#ov-tilpass-panel').hidden && document.activeElement.id === 'ov-tilpass' && document.querySelector('#ov-tilpass').getAttribute('aria-expanded') === 'false'));
+      await ov.evaluate(() => localStorage.removeItem('navigator-archimate-tilpass'));
+      await ov.reload(); await ov.waitForSelector('#ov-rot .am-svg'); await ov.waitForFunction(() => window.__oversikt.mal); await rolig(ov);
+      // Last ned: XML (Open Exchange), SVG, PNG og Rapport
+      await ov.click('#ov-last-ned');
+      const ln = await ov.evaluate(() => ({ apen: document.querySelector('#ov-last-ned').getAttribute('aria-expanded'), valg: [...document.querySelectorAll('#ov-last-panel button')].map((b) => b.id).join(','), fokus: document.activeElement.id }));
+      sjekk('Last ned: menyen har ArchiMate-fil (.xml), SVG, PNG og Rapport, og fokus går til første valg', ln.apen === 'true' && ln.valg === 'ov-last-xml,ov-last-svg,ov-last-png,ov-rapport' && ln.fokus === 'ov-last-xml', JSON.stringify(ln));
+      if (BILDER) await bilde(ov, '85-archimate-last-ned');
+      await ov.keyboard.press('Escape');
+      sjekk('Last ned: Esc lukker menyen og gir fokus til knappen', await ov.evaluate(() => document.querySelector('#ov-last-panel').hidden && document.activeElement.id === 'ov-last-ned'));
+      const lastNed = async (id) => { await ov.click('#ov-last-ned'); const [dl] = await Promise.all([ov.waitForEvent('download'), ov.click('#' + id)]); return { navn: dl.suggestedFilename(), data: require('fs').readFileSync(await dl.path()) }; };
+      const xf = await lastNed('ov-last-xml');
+      const xml = xf.data.toString('utf8');
+      sjekk('Last ned: ArchiMate-fila heter navigatoren-archimate-pakke-a-ordningen.xml, og fokus står på «Last ned»', xf.navn === 'navigatoren-archimate-pakke-a-ordningen.xml' && await ov.evaluate(() => document.activeElement.id === 'ov-last-ned' && document.querySelector('#ov-last-panel').hidden), xf.navn);
+      const xv = await ov.evaluate((x) => {
+        const NS = 'http://www.opengroup.org/xsd/archimate/3.0/', XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+        const d = new DOMParser().parseFromString(x, 'application/xml'), r = d.documentElement, alle = [...d.getElementsByTagNameNS(NS, '*')];
+        const ider = alle.filter((e) => e.hasAttribute('identifier')).map((e) => e.getAttribute('identifier')), sett = new Set(ider);
+        const ref = (a) => alle.filter((e) => e.hasAttribute(a)).map((e) => e.getAttribute(a));
+        const el = [...d.getElementsByTagNameNS(NS, 'element')], rel = [...d.getElementsByTagNameNS(NS, 'relationship')], typ = new Map(el.map((e) => [e.getAttribute('identifier'), e.getAttributeNS(XSI, 'type')]));
+        const noder = [...d.getElementsByTagNameNS(NS, 'node')], kob = [...d.getElementsByTagNameNS(NS, 'connection')];
+        // lovlige relasjoner i ArchiMate 3.1 (Archis relationships.xml) for de kombinasjonene diagrammene bruker
+        const LOV = { 'BusinessRole>Contract': 'ao', 'Contract>ApplicationService': 'o', 'Grouping>Contract': 'acgors', 'BusinessActor>ApplicationService': 'fotv', 'BusinessRole>ApplicationService': 'fotv', 'ApplicationComponent>ApplicationService': 'fiortv',
+          'ApplicationInterface>ApplicationService': 'fiotv', 'Node>ApplicationComponent': 'fortv', 'ApplicationComponent>ApplicationComponent': 'cfgorstv', 'ApplicationComponent>ApplicationInterface': 'cfgortv', 'ApplicationInterface>ApplicationComponent': 'fotv',
+          'BusinessActor>BusinessRole': 'fiotv', 'BusinessRole>ApplicationComponent': 'fotv', 'ApplicationComponent>BusinessActor': 'fotv', 'Contract>Contract': 'cgos' };
+        const BOKST = { Association: 'o', Aggregation: 'g', Realization: 'r', Assignment: 'i', Serving: 'v', Flow: 'f' };
+        const ulovlig = rel.filter((x) => !(LOV[typ.get(x.getAttribute('source')) + '>' + typ.get(x.getAttribute('target'))] || '').includes(BOKST[x.getAttributeNS(XSI, 'type')] || '?')).map((x) => typ.get(x.getAttribute('source')) + ' ' + x.getAttributeNS(XSI, 'type') + ' ' + typ.get(x.getAttribute('target')));
+        const pakkeTj = rel.filter((x) => typ.get(x.getAttribute('source')) === 'Contract' && typ.get(x.getAttribute('target')) === 'ApplicationService');
+        return { feil: d.getElementsByTagName('parsererror').length, rot: r.localName, ns: r.namespaceURI, unike: ider.length === sett.size, ider: ider.length,
+          ref: [...ref('source'), ...ref('target'), ...ref('elementRef'), ...ref('relationshipRef'), ...ref('propertyDefinitionRef')].filter((v) => !sett.has(v)).length,
+          typer: [...new Set(typ.values())].sort().join(','), rel: rel.length, ulovlig: [...new Set(ulovlig)], handlinger: pakkeTj.length > 0 && pakkeTj.every((x) => /Les/.test(x.textContent)),
+          urn: el.some((e) => /urn:altinn:accesspackage:a-ordning/.test(e.textContent)), noder: noder.length, koord: noder.every((n) => ['x', 'y', 'w', 'h'].every((a) => /^-?\d+$/.test(n.getAttribute(a) || ''))), kob: kob.length,
+          kobRef: kob.every((c) => sett.has(c.getAttribute('source')) && sett.has(c.getAttribute('target'))), navn: (d.getElementsByTagNameNS(NS, 'name')[0] || {}).textContent, lang: (d.getElementsByTagNameNS(NS, 'name')[0] || { getAttribute: () => '' }).getAttribute('xml:lang') };
+      }, xml);
+      sjekk('Open Exchange: gyldig XML i ArchiMate 3-navnerommet, unike id-er, og alle referanser (source, target, elementRef, relationshipRef, propertyDefinitionRef) peker på noe som finnes', xv.feil === 0 && xv.rot === 'model' && xv.ns === 'http://www.opengroup.org/xsd/archimate/3.0/' && xv.unike && xv.ref === 0 && xv.ider > 20, JSON.stringify({ f: xv.feil, u: xv.unike, r: xv.ref, n: xv.ider }));
+      sjekk('Open Exchange: elementene (Business Role, Contract, Grouping, Application Service, Business Actor, Application Component, Node) og egenskapene (handlinger, URN)', xv.typer === 'ApplicationComponent,ApplicationService,BusinessActor,BusinessRole,Contract,Grouping,Node' && xv.handlinger && xv.urn && xv.lang === 'nb' && /^Navigatøren: Pakke: A-ordningen/.test(xv.navn), xv.typer + ' / ' + xv.navn);
+      sjekk('Open Exchange: alle relasjonene er lovlige i ArchiMate 3.1 (pakke–tjeneste som assosiasjon)', xv.rel > 10 && xv.ulovlig.length === 0, xv.ulovlig.join(' | '));
+      sjekk('Open Exchange: diagrammet har noder med koordinater og koblinger', xv.noder > 20 && xv.koord && xv.kob > 10 && xv.kobRef, JSON.stringify({ n: xv.noder, k: xv.kob }));
+      {
+        // xmllint: velformet; med ARCHIMATE_XSD (archimate3_Diagram.xsd fra The Open Group) også gyldig etter skjemaet
+        const cp = require('child_process'), fil = path.join(require('os').tmpdir(), 'navigatoren-archimate-test.xml');
+        require('fs').writeFileSync(fil, xml);
+        const lint = cp.spawnSync('xmllint', ['--noout', ...(process.env.ARCHIMATE_XSD ? ['--schema', process.env.ARCHIMATE_XSD] : []), fil], { encoding: 'utf8' });
+        if (lint.error) console.log('  (xmllint finnes ikke: hopper over)');
+        else sjekk('Open Exchange: xmllint' + (process.env.ARCHIMATE_XSD ? ' godtar fila etter archimate3_Diagram.xsd' : ' godtar fila (velformet; sett ARCHIMATE_XSD for skjemasjekk)'), lint.status === 0, (lint.stderr || '').slice(0, 300));
+        // alle tre diagrammene for et område, en tjenesteeier og en rolle gir også gyldige filer
+        const andre = await ov.evaluate(() => {
+          const o = window.__oversikt, ut = [];
+          for (const u of ['omrade:forhold-ved-virksomheten', 'eier:skatteetaten', 'rolle:daglig-leder']) for (const f of ['lagdelt', 'bokser', 'systemer']) {
+            o.gaa({ ut: u, fane: f }); const v = o.amVisning(); const x = o.amOef(v.M, v.L, f, v.tittel);
+            const d = new DOMParser().parseFromString(x, 'application/xml'), alle = [...d.querySelectorAll('[identifier]')].map((e) => e.getAttribute('identifier'));
+            const refs = [...d.querySelectorAll('[source],[target],[elementRef],[relationshipRef],[propertyDefinitionRef]')].flatMap((e) => ['source', 'target', 'elementRef', 'relationshipRef', 'propertyDefinitionRef'].map((a) => e.getAttribute(a)).filter(Boolean));
+            ut.push({ u, f, x, ok: !d.querySelector('parsererror') && new Set(alle).size === alle.length && refs.every((r) => alle.includes(r)) });
+          }
+          o.gaa({ ut: 'pakke:a-ordning', fane: 'lagdelt' });
+          return ut;
+        });
+        const lintAndre = andre.map((a) => { require('fs').writeFileSync(fil, a.x); const l = cp.spawnSync('xmllint', ['--noout', ...(process.env.ARCHIMATE_XSD ? ['--schema', process.env.ARCHIMATE_XSD] : []), fil], { encoding: 'utf8' }); return l.error ? true : l.status === 0; });
+        sjekk('Open Exchange: alle tre diagrammene for et område, en tjenesteeier og en rolle gir gyldige filer', andre.every((a) => a.ok) && lintAndre.every(Boolean), andre.filter((a, i) => !a.ok || !lintAndre[i]).map((a) => a.u + '/' + a.f).join(', '));
+        await rolig(ov);
+      }
+      // ---------- ArchiMate: innholdet i store utsnitt, notasjonen og at fila viser det samme som diagrammet ----------
+      {
+        const eierApi = await (await ov.request.get(BASIS + '/api/eier/skatteetaten')).json();
+        const ns = await ov.evaluate(() => {
+          const o = window.__oversikt, K = o.K, D = K.D, ut = {};
+          const til = (u, f) => { o.gaa({ ut: u, fane: f }); return o.amVisning(); };
+          const oef = (v, f) => new DOMParser().parseFromString(o.amOef(v.M, v.L, f, v.tittel), 'application/xml');
+          // tjenesteeier: alle tjenestene, også dem utenfor tilgangspakker
+          let v = til('eier:skatteetaten', 'lagdelt');
+          const svgL = document.querySelector('.am-svg');
+          ut.eier = { tj: v.M.tj.size, uten: v.M.utenPakke.length, utenEks: v.M.utenPakke.map((si) => D.id.s[si]).includes('ske-skattekort-a0282'), sum: document.querySelector('.ov-am .ov-sum').textContent,
+            kol: [...svgL.querySelectorAll('.am-tekst')].some((t) => /^Ikke i noen/.test(t.textContent)), tekst: o.amTekstHtml(v.M, v.L, o.amVis, 'lagdelt').includes('Ikke i noen tilgangspakke'),
+            xml: [...oef(v, 'lagdelt').getElementsByTagNameNS('http://www.opengroup.org/xsd/archimate/3.0/', 'property')].some((p) => p.textContent === 'ske-skattekort-a0282') };
+          // de pakkene som vises, er dem med flest tjenester i utsnittet
+          const vist = [...svgL.querySelectorAll('a[data-am-k^="p:"]')].map((a) => Number(a.dataset.amK.slice(2)));
+          const n = (pi) => v.M.pakker.find((p) => p.pi === pi).tj.length, skjult = v.M.pakker.filter((p) => !vist.includes(p.pi)).map((p) => p.tj.length);
+          ut.sort = { vist: vist.map(n), maksSkjult: Math.max(...skjult), pluss: [...svgL.querySelectorAll('.am-flere')].map((b) => b.parentNode.textContent).find((t) => /pakker/.test(t)) || '', sum: document.querySelector('.ov-am .ov-sum').textContent };
+          // notasjonen: assosiasjoner er heltrukne med halv pilspiss (også eier–tjeneste), titlene ligger over linjene
+          v = til('pakke:a-ordning', 'lagdelt');
+          const svg = document.querySelector('.am-svg'), lin = [...svg.querySelectorAll('.am-linje')], alle = [...svg.querySelectorAll('*')], sist = alle.indexOf(lin[lin.length - 1]);
+          ut.notasjon = { eier: [...svg.querySelectorAll('.am-linje-eier')].map((l) => (l.getAttribute('stroke-dasharray') || '') + '|' + l.getAttribute('marker-end')),
+            ass: [...svg.querySelectorAll('.am-linje-assosiasjon')].every((l) => !l.getAttribute('stroke-dasharray') && l.getAttribute('marker-end') === 'url(#am-m-halv)'),
+            over: [...svg.querySelectorAll('.am-rammetittel, .am-lagnavn, .am-etikett')].every((t) => alle.indexOf(t) > sist && t.getAttribute('paint-order') === 'stroke'),
+            flere: [...svg.querySelectorAll('a.am-lenke')].map((a) => a.getAttribute('aria-label')).find((x) => /^\+ \d+ roller/.test(x)) };
+          // fila: koblingene er de linjene diagrammet tegner; Altinn 3 betjener Autorisasjon og Ressursregisteret, ikke Maskinporten
+          let d = oef(v, 'lagdelt');
+          const NS = 'http://www.opengroup.org/xsd/archimate/3.0/', XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+          const relTyp = (d) => new Map([...d.getElementsByTagNameNS(NS, 'relationship')].map((r) => [r.getAttribute('identifier'), r.getAttributeNS(XSI, 'type')]));
+          let rt = relTyp(d);
+          ut.fil = { lagdeltServ: [...d.getElementsByTagNameNS(NS, 'connection')].filter((c) => rt.get(c.getAttribute('relationshipRef')) === 'Serving').length, svgServ: svg.querySelectorAll('.am-linje-betjening').length };
+          v = til('pakke:a-ordning', 'bokser'); d = oef(v, 'bokser');
+          ut.fil.bokserKob = d.getElementsByTagNameNS(NS, 'connection').length;
+          ut.fil.bokserEl = [...v.M.el.keys()].filter((k) => /^k:(tilgangsstyring|systembrukere)$/.test(k));
+          ut.fil.node = (v.L.bokser.find((b) => b.k === 'n:altinn3') || {}).u || '';
+          const mp = [];
+          for (const u of ['pakke:a-ordning', 'rolle:daglig-leder', 'eier:skatteetaten']) for (const f of ['lagdelt', 'bokser', 'systemer']) { const w = til(u, f); if (w.M.rel.some((r) => r.type === 'Serving' && r.til === 'k:maskinporten')) mp.push(u + '/' + f); if (w.L.bokser.some((b) => /Maskinporten.*kjører her|kjører Maskinporten/i.test(b.u || ''))) mp.push(u + '/' + f + ' (tekst)'); }
+          ut.fil.maskinporten = mp;
+          // Bokser med flere pakker: tjenestene står i en ramme per pakke, og pakkeboksen sier hvor mange roller som gir den
+          v = til('omrade:fullmakter-for-regnskapsforer', 'bokser');
+          ut.bokser = { rammer: v.L.rammer.map((f) => f.t).filter((t) => / gir tilgang til \(\d+ tjenester\)$/.test(t)).length, pakker: v.M.pakker.length, gis: v.L.bokser.filter((b) => /^p:/.test(b.k)).every((b) => / · gis av 1 rolle$/.test(b.u || '')) };
+          // lange navn: områdene i Bokser for Skatteetaten kan leses (ingen titler kuttet)
+          til('eier:skatteetaten', 'bokser');
+          ut.kutt = [...document.querySelectorAll('.am-svg .am-rammetittel')].filter((t) => t.querySelector('tspan[aria-hidden="true"]')).map((t) => t.textContent);
+          o.gaa({ ut: 'pakke:a-ordning', fane: 'lagdelt' });
+          return ut;
+        });
+        sjekk('ArchiMate: en tjenesteeier tar med alle tjenestene, også dem som ikke ligger i noen tilgangspakke (som /api/eier og Utforsk), og sier det', ns.eier.tj === eierApi.eier.antallTjenester && ns.eier.uten > 0 && ns.eier.utenEks && /\(\d+ ikke i noen tilgangspakke\)/.test(ns.eier.sum) && ns.eier.kol && ns.eier.tekst && ns.eier.xml, JSON.stringify(Object.assign({ api: eierApi.eier.antallTjenester }, ns.eier, { sum: '' })));
+        sjekk('ArchiMate: når pakkene må samles, vises de med flest tjenester i utsnittet, og sammendraget sier det', ns.sort.vist.length >= 3 && Math.min(...ns.sort.vist) >= ns.sort.maksSkjult && /med færre tjenester/.test(ns.sort.pluss) && /pakkene med flest tjenester/.test(ns.sort.sum), JSON.stringify(Object.assign({}, ns.sort, { sum: '' })));
+        sjekk('ArchiMate: assosiasjonene er heltrukne med halv pilspiss (eier–tjeneste også), og titler og lagnavn ligger over linjene', ns.notasjon.eier.length > 0 && ns.notasjon.eier.every((x) => x === '|url(#am-m-halv-e)') && ns.notasjon.ass && ns.notasjon.over, JSON.stringify(ns.notasjon));
+        sjekk('ArchiMate: «+ N roller» har ikke samme tekst to ganger i navnet', /^\+ \d+ roller, Se alle i Utforsk$/.test(ns.notasjon.flere || ''), ns.notasjon.flere);
+        sjekk('Open Exchange: koblingene i visningen er linjene diagrammet tegner (Lagdelt: én betjener-linje per Altinn-komponent; Bokser: ingen)', ns.fil.lagdeltServ === 2 && ns.fil.svgServ === 2 && ns.fil.bokserKob === 0, JSON.stringify(ns.fil));
+        sjekk('ArchiMate: Maskinporten kjører ikke på Altinn 3 (ingen betjener-relasjon fra plattformen), og Bokser har bare komponenter med relasjoner', ns.fil.maskinporten.length === 0 && ns.fil.bokserEl.length === 0 && !/Nesting/.test(ns.fil.node), JSON.stringify(ns.fil));
+        sjekk('ArchiMate (Bokser): med flere pakker står tjenestene i én ramme per pakke, og pakkeboksen sier hvor mange roller som gir den', ns.bokser.rammer === ns.bokser.pakker && ns.bokser.pakker === 3 && ns.bokser.gis, JSON.stringify(ns.bokser));
+        sjekk('ArchiMate (Bokser): navnene på fullmaktsområdene for Skatteetaten er ikke kuttet', ns.kutt.length === 0, ns.kutt.join(' | '));
+        await rolig(ov);
+      }
+      // «Vis for»: treflisten står under hele feltet og går aldri ut over høyre kant (WCAG 1.4.10), også med brikken foran
+      {
+        const ut = [];
+        for (const [w, hash] of [[1024, '#/datakart?visning=archimate&utsnitt=pakke:a-ordning'], [640, '#/datakart?visning=archimate&utsnitt=pakke:a-ordning'], [1024, '#/datakart?visning=eiere&merk=eier:skatteetaten'], [560, '#/datakart?visning=eiere&merk=eier:skatteetaten'], [480, '#/datakart?visning=archimate&utsnitt=pakke:a-ordning']]) {
+          await ov.setViewportSize({ width: w, height: 900 });
+          await ov.evaluate((h) => { location.hash = h; }, hash); await ov.waitForSelector('#ov-visfor'); await rolig(ov);
+          await ov.fill('#ov-visfor', 'skatt'); await ov.waitForSelector('#ov-visfor-liste:not([hidden]) .ov-vf-valg');
+          ut.push(await ov.evaluate((w) => { const r = document.querySelector('#ov-visfor-liste').getBoundingClientRect(), f = document.querySelector('.ov-visfor-felt').getBoundingClientRect(); return { w, h: location.hash.slice(11, 30), venstre: Math.round(r.left), hoyre: Math.round(r.right), vindu: document.documentElement.clientWidth, felt: Math.round(f.left), side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }, w));
+          await ov.keyboard.press('Escape'); await ov.keyboard.press('Escape');
+        }
+        await ov.setViewportSize({ width: 1440, height: 1000 }); await rolig(ov);
+        sjekk('«Vis for»: treflisten står under hele feltet og innenfor vinduet ved 1024, 640, 560 og 480 px (også i Hvem eier hva)', ut.every((x) => x.hoyre <= x.vindu && x.venstre >= 0 && Math.abs(x.venstre - x.felt) <= 2 && x.side <= 0), JSON.stringify(ut));
+      }
+      // byttet til «Hvem eier hva» tar med det som kan markeres der: en pakke gir området sitt (raden)
+      await tilOv('#/datakart?omrade=personale&merk=pakke:a-ordning');
+      await ov.click('[data-ov-visning="eiere"]');
+      await ov.waitForFunction(() => /visning=eiere/.test(location.hash) && document.querySelector('.ov-chip'));
+      const bEm = await ov.evaluate(() => ({ h: location.hash, chip: document.querySelector('.ov-chip').textContent }));
+      sjekk('Hvem eier hva: byttet fra klyngeoversikten med en pakke markert markerer området pakken ligger i', bEm.h === '#/datakart?visning=eiere&merk=omrade:personale' && /Område\s*Personale/.test(bEm.chip), JSON.stringify(bEm));
+      // «Gjelder for» = Privatperson mens ArchiMate viser A-ordningen: forklaringen sier at innstillingen er årsaken, ikke lenken
+      await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+      await ov.evaluate(() => { const b = document.querySelector('#gjelder-for button[data-for="person"]'); if (b) b.click(); });
+      const harFor = await ov.evaluate(() => !!document.querySelector('#gjelder-for button[data-for="person"]'));
+      if (harFor) {
+        await ov.waitForFunction(() => !/utsnitt=pakke:a-ordning/.test(location.hash) && document.querySelector('.ov-am .ov-notis'), null, { timeout: 15000 });
+        const gf = await ov.evaluate(() => document.querySelector('.ov-am .ov-notis').textContent);
+        sjekk('ArchiMate: når «Gjelder for» skjuler utsnittet, sier forklaringen det (ikke «lenken»), og hva som vises i stedet', /^«A-ordningen» har ingen tilgangspakker eller tjenester som passer med «Gjelder for»/.test(gf) && /Diagrammet viser .+ i stedet\.$/.test(gf) && !/lenken/.test(gf), gf);
+        await ov.evaluate(() => { const b = document.querySelector('#gjelder-for button[data-for="alle"]'); if (b) b.click(); });
+        await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'alle');
+      } else console.log('  («Gjelder for» finnes ikke på denne siden: hopper over)');
+      await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+      const sf = await lastNed('ov-last-svg');
+      const svgT = sf.data.toString('utf8');
+      sjekk('Last ned: SVG av diagrammet (frittstående, med lagene og ArchiMate-fargene)', sf.navn === 'navigatoren-archimate-pakke-a-ordningen.svg' && /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(svgT) && /FORRETNINGSLAG/.test(svgT) && /#fffbe0/.test(svgT) && !/<a /.test(svgT), sf.navn);
+      const pf = await lastNed('ov-last-png');
+      sjekk('Last ned: PNG av diagrammet', pf.navn === 'navigatoren-archimate-pakke-a-ordningen.png' && pf.data.slice(1, 4).toString() === 'PNG' && pf.data.length > 20000, pf.navn + ' ' + pf.data.length);
+      // Rapport (den felles utskriftsvisningen) med elementene og relasjonene
+      await ov.click('#ov-last-ned'); await ov.click('#ov-rapport');
+      await ov.waitForSelector('#rapport-visning');
+      const rp = await ov.evaluate(() => ({ t: document.querySelector('#rapport-visning').textContent, bilde: !!document.querySelector('#rapport-bilde-png') }));
+      sjekk('Last ned: Rapport åpner utskriftsvisningen med elementene, relasjonene og bilde av diagrammet', /ArchiMate/.test(rp.t) && /Elementer/.test(rp.t) && /Relasjoner/.test(rp.t) && /BusinessRole/.test(rp.t) && rp.bilde, rp.t.slice(0, 120));
+      await ov.keyboard.press('Escape');
+      await ov.waitForFunction(() => !document.querySelector('#rapport-visning'));
+      sjekk('Last ned: Esc lukker rapporten, og fokus er tilbake på «Last ned»', await ov.evaluate(() => document.activeElement.id === 'ov-last-ned'));
+      // teksten under diagrammet og forklaringen
+      const tx = await ov.evaluate(() => {
+        const o = window.__oversikt, M = o.amModell(o.S.ut), d = [...document.querySelectorAll('.am-detaljer')];
+        d.forEach((x) => { x.open = true; });
+        const t = d[0].textContent;
+        return { sum: d.map((x) => x.querySelector('summary').textContent).join(' | '), alle: [...M.tj.values()].every((x) => t.includes(x.navn)), lag: /Forretningslaget/.test(t) && /Applikasjonslaget/.test(t) && /Teknologilaget/.test(t),
+          typer: /Business Role/.test(t) && /Contract/.test(t) && /Application Service/.test(t), kobling: /Business Role/.test(d[1].textContent) && /aggregering fra Contract til Application Service/.test(d[1].textContent) && !!d[1].querySelector('table th[scope=col]') };
+      });
+      sjekk('ArchiMate: «Diagrammet som tekst» har alle tjenestene, lag for lag, med ArchiMate-typene', tx.alle && tx.lag && tx.typer && tx.sum === 'Diagrammet som tekst | Slik er Altinn koblet til ArchiMate', JSON.stringify(tx));
+      sjekk('ArchiMate: forklaringen av koblingen (sammenleggbar) er en tabell, og sier hvorfor pakke–tjeneste er en assosiasjon', tx.kobling);
+      await ov.waitForFunction(() => (window.__oversikt.amApne || {}).kobling === true);   // toggle kommer etter at open er satt
+      await ov.evaluate(() => window.__oversikt.tegn());
+      sjekk('ArchiMate: de åpne forklaringene står åpne når diagrammet tegnes på nytt', await ov.evaluate(() => [...document.querySelectorAll('.am-detaljer')].every((x) => x.open)));
+      // bredden: én ikonknapp, samme lagrede valg
+      await ov.click('[data-ov-bredde]');
+      await ov.waitForFunction(() => !document.querySelector('#ov-rot').classList.contains('hel-bredde'));
+      const br1 = await ov.evaluate(() => ({ p: document.querySelector('[data-ov-bredde]').getAttribute('aria-pressed'), l: localStorage.getItem('navigator-kart-bredde'), f: document.activeElement.hasAttribute('data-ov-bredde'), n: document.querySelector('[data-ov-bredde]').getAttribute('aria-label') }));
+      await ov.click('[data-ov-bredde]');
+      await ov.waitForFunction(() => document.querySelector('#ov-rot').classList.contains('hel-bredde'));
+      sjekk('ArchiMate: bredden er én ikonknapp «Hele bredden» (aria-pressed) med samme lagrede valg (navigator-kart-bredde), og fokus blir på knappen', br1.p === 'false' && br1.l === '0' && br1.f && br1.n === 'Hele bredden', JSON.stringify(br1));
+      // egne roller (når brukeren er logget inn) i «Vis for»: tegnes som egen rolle med pakkene og tjenestene
+      const eg = await ov.evaluate(() => {
+        const o = window.__oversikt; o.egne = { roller: [{ id: 'r1', navn: 'Lønn og personal', href: '#/roller', pakker: ['a-ordning'], roller: ['daglig-leder'], tjenester: [{ id: 'ske-innrapportering-amelding', handlinger: ['Les'] }] }] }; o.skMemo = null;
+        const l = o.sokTreff('');
+        return { forst: l[0] && l[0].type + ':' + l[0].navn };
+      });
+      await visFor(ov, 'Lønn og personal', 'Egen rolle');
+      await ov.waitForFunction(() => location.hash === '#/datakart?visning=archimate&utsnitt=egen:r1' && document.querySelector('.am-svg'));
+      const eg2 = await ov.evaluate(() => { const o = window.__oversikt, M = o.amModell(o.S.ut); return { h: document.querySelector('#ov-am-t').textContent, rolle: document.querySelector('.am-svg').textContent.includes('Lønn og personal'), pakke: M.pakker.some((p) => p.id === 'a-ordning'), direkte: M.direkte.length, roller: M.roller.map((r) => r.navn).slice(0, 2).join(', ') }; });
+      sjekk('«Vis for»: egne roller står først når brukeren er logget inn, og en egen rolle tegnes med pakkene, Altinn-rollene og enkelttilgangene', eg.forst === 'egen:Lønn og personal' && /Egen rolle: Lønn og personal/.test(eg2.h) && eg2.rolle && eg2.pakke && eg2.direkte === 1 && /^Lønn og personal, Daglig leder/.test(eg2.roller), JSON.stringify({ eg, eg2 }));
+      await ov.click('[data-ov-visning="klynge"]');
+      await ov.waitForFunction(() => /fra=rolle&egen=r1$/.test(location.hash) && document.querySelector('.ov-graf .kart-g-boks'));
+      sjekk('«Vis for»: byttet til klyngeoversikten tar med den egne rollen (pakkene markert, brikken «Egen rolle»)', await ov.evaluate(() => /Egen rolle\s*Lønn og personal/i.test(document.querySelector('.ov-chip').textContent)));
+      await ov.evaluate(() => { window.__oversikt.egne = null; window.__oversikt.skMemo = null; });
+      await tilOv('#/datakart?omrade=skatt-avgift-regnskap-og-toll');
+      // forced-colors: diagrammet bruker systemfargene
+      await ov.emulateMedia({ forcedColors: 'active' });
+      await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+      const fc = await ov.evaluate(() => { const r = document.querySelector('.am-svg a .am-boks'), t = document.querySelector('.am-svg .am-lag'); return [getComputedStyle(r).fill, getComputedStyle(t).fill, getComputedStyle(document.querySelector('.am-svg a .am-tekst')).fill]; });
+      sjekk('ArchiMate (forced-colors): boksene og lagene får systemfarger (ikke de faste pastellfargene)', !fc.includes('rgb(255, 255, 181)') && !fc.includes('rgb(255, 251, 224)') && fc[0] === fc[1], JSON.stringify(fc));
+      await ov.emulateMedia({ forcedColors: 'none' });
+      await tilOv('#/datakart?visning=eiere', '.ov-rutenett');
+    }
+    // «Hele bredden» (ikonknapp med aria-pressed)
+    await ov.click('[data-ov-bredde]');
+    await ov.waitForFunction(() => !document.querySelector('#ov-rot').classList.contains('hel-bredde') && document.querySelector('[data-ov-bredde]').getAttribute('aria-pressed') === 'false');
+    await ov.click('[data-ov-bredde]');
+    await ov.waitForFunction(() => document.querySelector('#ov-rot').classList.contains('hel-bredde') && document.querySelector('[data-ov-bredde]').getAttribute('aria-pressed') === 'true');
+    sjekk('oversikt: «Hele bredden» virker (av og på)', true);
     // kontrast i cellene og søylene, lyst og mørkt tema
     const kontrast = (side) => side.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -1815,6 +2196,29 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('klyngeoversikten (iPhone 13): boksene i treet holder kravet til trykkflater (WCAG 2.5.8)', smT.bokser > 10 && smT.brudd.length === 0, JSON.stringify(smT));
     ma = await mobilsjekk(sm);
     sjekk('klyngeoversikten (iPhone 13): mobilsjekken', ma.length === 0, beskrivMobil(ma));
+    // ArchiMate på 390 px: siden ruller ikke sideveis, diagrammet ruller i sin egen ramme, og menyene og «Vis for» får plass
+    for (const fane of ['lagdelt', 'bokser', 'systemer']) {
+      await sm.evaluate((f) => { location.hash = '#/datakart?visning=archimate&utsnitt=pakke:a-ordning' + (f === 'lagdelt' ? '' : '&fane=' + f); }, fane);
+      await sm.waitForFunction((f) => document.querySelector('#ov-fane-' + f + '[aria-selected="true"]') && document.querySelector('.am-svg'), fane);
+      await rolig(sm);
+      const smA = await sm.evaluate(() => { const r = document.querySelector('.am-rull'), vf = document.querySelector('.ov-visfor').getBoundingClientRect();
+        return { side: document.documentElement.scrollWidth - document.documentElement.clientWidth, rull: r.scrollWidth > r.clientWidth, vf: vf.right <= innerWidth + 0.5 && vf.left >= -0.5, faner: [...document.querySelectorAll('.ov-fane, .ov-meny-knapp, [data-ov-bredde]')].every((b) => { const x = b.getBoundingClientRect(); return x.right <= innerWidth + 0.5 && x.height >= 44; }) }; });
+      sjekk(`ArchiMate ${fane} (iPhone 13): siden ruller ikke sideveis, diagrammet ruller i rammen, «Vis for», fanene og menyene får plass med 44 px trykkflate`, smA.side <= 0 && smA.rull && smA.vf && smA.faner, JSON.stringify(smA));
+      ma = await mobilsjekk(sm);
+      sjekk(`ArchiMate ${fane} (iPhone 13): mobilsjekken`, ma.length === 0, beskrivMobil(ma));
+    }
+    for (const [knapp, panel, navn] of [['#ov-last-ned', '#ov-last-panel', 'Last ned'], ['#ov-tilpass', '#ov-tilpass-panel', 'Tilpass']]) {
+      await sm.click(knapp);
+      ma = await mobilsjekk(sm, { unntak: '.ov-popover' });   // menyen legger seg over siden med vilje
+      const inne = await sm.evaluate((p) => { const r = document.querySelector(p).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }, panel);
+      sjekk(`ArchiMate (iPhone 13): «${navn}» åpen: mobilsjekken, og menyen er innenfor skjermen`, ma.length === 0 && inne, beskrivMobil(ma));
+      await sm.keyboard.press('Escape');
+    }
+    await sm.evaluate(() => { location.hash = '#/datakart?omrade=personale'; });
+    await sm.waitForSelector('#ov-rot .ov-graf .kart-g-boks');
+    await sm.click('#ov-tilpass');
+    sjekk('klyngeoversikten (iPhone 13): «Tilpass» (underinndelingen) åpner innenfor skjermen', await sm.evaluate(() => { const r = document.querySelector('#ov-tilpass-panel').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 150; }));
+    await sm.keyboard.press('Escape');
     await smk.close();
     sjekk('oversikt: ingen konsollfeil', konsoll.length === ok0, konsoll.slice(ok0, ok0 + 3).join(' | '));
   }
@@ -1945,12 +2349,15 @@ const grafen = (side) => side.evaluate(() => {
     await os.goto(BASIS + '/#/datakart?omrade=' + OMR);
     await os.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 15000 });
     await rolig(os);
-    sjekk('rapport i klyngeoversikten: knappen «Skriv ut og last ned (rapport, PNG, SVG)» står i topplinjen', await os.isVisible('#ov-rot .ov-topp #ov-rapport') && /Skriv ut og last ned \(rapport, PNG, SVG\)/.test(await os.textContent('#ov-rapport')) && await os.getAttribute('#ov-rapport', 'aria-haspopup') === 'dialog');
+    await os.click('#ov-last-ned');
+    sjekk('rapport i klyngeoversikten: «Rapport» står i menyen «Last ned» i panelhodet (med SVG og PNG)', await os.isVisible('#ov-rot .ov-panel-hode #ov-last-panel #ov-rapport') && /^Rapport/.test(await os.textContent('#ov-rapport')) && await os.getAttribute('#ov-rapport', 'aria-haspopup') === 'dialog'
+      && await os.isVisible('#ov-last-svg') && await os.isVisible('#ov-last-png') && !(await os.$('#ov-last-xml')));
+    await os.keyboard.press('Escape');
     // forventet fra dataene i siden: gruppene og alle tjenestene i området (også dem grafen ikke har plass til)
     const fv = await os.evaluate(() => { const o = window.__oversikt, K = o.K, l = o.omrListe(o.S.ti), gs = K.klyngeGrupper(o.S.ti, o.S.ui, l);
       return { navn: K.D.th[o.S.ti][0], s: o.L.s, W: Math.ceil(o.L.PW), H: Math.ceil(o.F.h), ng: gs.length, nRad: gs.reduce((n, g) => n + g.sv.length, 0), alle: l.length, vist: o.F.ss.length, forste: gs[0].name,
         tjenester: l.map((si) => K.SF[si]), transform: document.querySelector('.ov-graf-skala').style.transform }; });
-    await os.click('#ov-rapport');
+    await os.click('#ov-last-ned'); await os.click('#ov-rapport');
     await os.waitForSelector('#rapport-visning');
     let m = await modell();
     const fokus = await os.evaluate(() => document.activeElement && document.activeElement.id);
@@ -1985,10 +2392,10 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('rapport i klyngeoversikten: statuslinjen melder nedlastingen', /er lastet ned/.test(await os.textContent('#rapport-status')));
     await os.keyboard.press('Escape');
     await os.waitForSelector('#rapport-visning', { state: 'detached' });
-    sjekk('rapport i klyngeoversikten: Escape lukker visningen og gir fokus tilbake til knappen', await os.evaluate(() => document.activeElement && document.activeElement.id === 'ov-rapport'));
+    sjekk('rapport i klyngeoversikten: Escape lukker visningen og gir fokus tilbake til «Last ned»', await os.evaluate(() => document.activeElement && document.activeElement.id === 'ov-last-ned'));
     // underinndelt etter leverandør: hver tjeneste står én gang
     await tilOv('#/datakart?omrade=' + OMR + '&u=e', '.kart-g-gruppe.kart-g-e');
-    await os.click('#ov-rapport');
+    await os.click('#ov-last-ned'); await os.click('#ov-rapport');
     await os.waitForSelector('#rapport-visning');
     m = await modell();
     sjekk('rapport i klyngeoversikten (leverandør): egen id, underinndelingen i feltene, hver tjeneste én gang', m.id === OMR + '-leverandor' && Object.fromEntries(m.felt)['Underinndeling'] === 'Leverandør' && sek('Tjenester i gruppene').rader.length === fv.alle && sek('Grupper').rader.every((r) => r[1] === 'Leverandør'), m.id);
@@ -1996,10 +2403,10 @@ const grafen = (side) => side.evaluate(() => {
 
     // «Hvem eier hva»
     await tilOv('#/datakart?visning=eiere', '.ov-rutenett');
-    sjekk('rapport i «Hvem eier hva»: knappen står i topplinjen', await os.isVisible('#ov-rot .ov-topp #ov-rapport'));
+    sjekk('rapport i «Hvem eier hva»: «Last ned» står i panelhodet', await os.isVisible('#ov-rot .ov-panel-hode #ov-last-ned'));
     const fe = await os.evaluate(() => { const R = window.__oversikt.rutenett(); return { rad: R.rad.map((r) => [r.navn, ...r.celler.map((c) => String(c.n)), String(r.n), String(r.nf)]), kol: R.kol.map((c) => c.navn), kolN: R.kol.map((c) => String(c.n)), tot: R.tot, nfl: R.nfl,
       dom: [...document.querySelector('.ov-rutenett tbody tr').querySelectorAll('td')].slice(0, -1).map((td) => (td.textContent.trim() || '0')), flere: document.querySelectorAll('.ov-eiere .ov-flere').length, tabellB: (() => { const t = document.querySelector('.ov-rutenett'); t.style.width = '1px'; const b = Math.ceil(t.getBoundingClientRect().width); t.style.width = ''; return b; })() }; });
-    await os.click('#ov-rapport');
+    await os.click('#ov-last-ned'); await os.click('#ov-rapport');
     await os.waitForSelector('#rapport-visning');
     m = await modell();
     const rn = sek('Rutenettet');
@@ -2034,13 +2441,13 @@ const grafen = (side) => side.evaluate(() => {
     if (BILDER) { require('fs').writeFileSync(path.join(BILDER, '54-rapport-hvem-eier-hva.png'), bl[0].buf); require('fs').writeFileSync(path.join(BILDER, '54-rapport-hvem-eier-hva.svg'), bl[1].buf); }
     await os.keyboard.press('Escape');
     await os.waitForSelector('#rapport-visning', { state: 'detached' });
-    sjekk('rapport i «Hvem eier hva»: Escape gir fokus tilbake til knappen', await os.evaluate(() => document.activeElement && document.activeElement.id === 'ov-rapport'));
+    sjekk('rapport i «Hvem eier hva»: Escape gir fokus tilbake til «Last ned»', await os.evaluate(() => document.activeElement && document.activeElement.id === 'ov-last-ned'));
     // valgt celle, i et smalere vindu der rutenettet ruller sideveis: tjenestelisten i rapporten, og hele rutenettet i bildet
     await os.setViewportSize({ width: 900, height: 900 });
     const CELLE = 'forhold-ved-virksomheten~skatteetaten';
     await tilOv('#/datakart?visning=eiere&celle=' + CELLE, '.ov-tj-liste');
     const fc = await os.evaluate(() => { const r = document.querySelector('.ov-rull'); r.scrollLeft = 120; return { n: document.querySelectorAll('.ov-tj-liste > li').length, rull: r.scrollWidth > r.clientWidth, x: r.scrollLeft, tabellB: Math.ceil(document.querySelector('.ov-rutenett').getBoundingClientRect().width), panelB: Math.ceil(document.querySelector('.ov-eiere').getBoundingClientRect().width) }; });
-    await os.click('#ov-rapport');
+    await os.click('#ov-last-ned'); await os.click('#ov-rapport');
     await os.waitForSelector('#rapport-visning');
     m = await modell();
     const tc = sek('Tjenester i cellen');
@@ -2493,6 +2900,429 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny mobil: «Lukk» lukker dialogen og gir fokus til knappen', await ms.evaluate(() => document.querySelector('#mm-dialog').hidden && document.activeElement === document.querySelector('#mm-knapp')));
     await mk.close();
   }
+  // ---------- detaljkortet for tjenesten: «Sentrale | Alle», ikoner med «?», tett «Gis også av», «Vis forklaringer som tekst» ----------
+  // Bryteren huskes og gjelder alle tjenester; «Sentrale» er standard og viser ikke org.nr., id eller «Hva tilgangen gir».
+  // Ikonene for hvordan tilgangen gis har samme grønne farge (aksent), «?» vises ved hover og fokus og lukkes med Esc (WCAG 1.4.13).
+  console.log('Detaljkortet for tjenesten');
+  {
+    const KORT = '#/pakke/a-ordning/ske-arbeidsgiverkontroll';
+    const kk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const ks = await kk.newPage();
+    ks.on('pageerror', (e) => konsoll.push('detaljkort: ' + e.message));
+    const ventKort = (hash) => ks.waitForFunction((h) => location.hash === h && document.querySelector('#hoyre .k-inn .k-bryter') && !document.querySelector('#hoyre .k-inn[aria-busy]'), hash, { timeout: 20000 });
+    await ks.goto(BASIS + '/' + KORT);
+    await ventKort(KORT);
+    await rolig(ks);
+    const kortet = () => ks.evaluate(() => {
+      const inn = document.querySelector('#hoyre .k-inn');
+      const typ = (el) => ((el && el.className.match(/k-(er|nuf|privatperson|vergemal|delegeres|enkelt|ingen)\b/)) || [])[1] || null;
+      const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
+      const bak = (v) => { const e = document.createElement('i'); e.style.backgroundColor = v; document.body.append(e); const x = getComputedStyle(e).backgroundColor; e.remove(); return x; };
+      const merker = [...inn.querySelectorAll('.k-gis > .k-merke')];
+      const hl = inn.querySelector('.k-gir .k-hl');
+      return {
+        bryter: [...inn.querySelectorAll('.k-etikett .k-bryter button')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')).join(','),
+        gruppe: inn.querySelector('.k-bryter').getAttribute('role') + '|' + inn.querySelector('.k-bryter').getAttribute('aria-label'),
+        hoyreIEtikett: (() => { const e = inn.querySelector('.k-etikett').getBoundingClientRect(), b = inn.querySelector('.k-bryter').getBoundingClientRect(); return Math.abs(e.right - b.right) <= 2 && b.top < inn.querySelector('.panel').getBoundingClientRect().top; })(),
+        status: (inn.querySelector('.k-topp .k-status') || {}).textContent || '', statusOver: inn.querySelector('.k-topp').getBoundingClientRect().bottom <= inn.querySelector('.panel-tittel').getBoundingClientRect().top,
+        ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.title]),
+        farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + bak('var(--accentSoft)'),
+        tittel: (inn.querySelector('h2.panel-tittel') || {}).textContent, klamp: inn.querySelector('.panel-beskrivelse') ? getComputedStyle(inn.querySelector('.panel-beskrivelse')).webkitLineClamp : null,
+        eier: inn.querySelector('.k-eier a') ? [inn.querySelector('.k-eier a').textContent, inn.querySelector('.k-eier a').getAttribute('href')] : null,
+        gf: inn.querySelector('.k-eier .k-gf') ? [inn.querySelector('.k-gf').getAttribute('aria-label'), [...inn.querySelectorAll('.k-gf .k-gf-en')].map((e) => e.dataset.gf).join(','),
+          inn.querySelector('.k-gf').getBoundingClientRect().top < inn.querySelector('.k-eier a').getBoundingClientRect().bottom] : null,
+        panel: inn.querySelector('.panel').innerText,
+        gir: inn.querySelector('.k-gir') ? inn.querySelector('.k-gir').textContent : null, girHl: hl ? [...hl.querySelectorAll('.k-hl-en')].map((e) => e.dataset.hl) : [],
+        girBoks: hl ? [hl, ...hl.querySelectorAll('*')].every((e) => { const c = getComputedStyle(e); return c.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(c.borderTopWidth) === 0; }) : false,
+        kart: !!inn.querySelector('.panel .til-kart a.kart-lenke'), egenskaper: !!inn.querySelector('dl.egenskaper'), alleData: !!inn.querySelector('.alle-data'),
+        enkLinje: !!inn.querySelector('.enkeltvis-linje'), avvik: inn.querySelector('.k-avvik') ? inn.querySelector('.k-avvik').textContent : null,
+        rader: [...inn.querySelectorAll('.k-ogsa li.k-li')].map((li) => ({ skjult: li.hidden || !li.getClientRects().length, type: typ(li.querySelector(':scope > .k-merke')), navn: li.querySelector('.k-navn').textContent,
+          hl: li.querySelector('.k-hl').getAttribute('aria-label'), hlTittel: li.querySelector('.k-hl').title, hvor: li.querySelector('.hvor').textContent, h: Math.round(li.getBoundingClientRect().height),
+          lenke: li.querySelector('a').getAttribute('href'), hlBoks: [...li.querySelectorAll('.k-hl, .k-hl *')].every((e) => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') })),
+        overskrifter: [...inn.querySelectorAll('.k-ogsa h4')].map((x) => x.textContent),
+        visAlle: inn.querySelector('.k-flere button') ? [inn.querySelector('.k-flere button').textContent, inn.querySelector('.k-flere button').getAttribute('aria-expanded')] : null,
+        rest: inn.querySelector('.k-rest') ? inn.querySelector('.k-rest').textContent : null,
+        lagret: localStorage.getItem('navigator-kort'),
+      };
+    });
+    const s = await kortet();
+    sjekk('detaljkort: bryteren «Sentrale | Alle» øverst til høyre i etikettraden (gruppe med aria-pressed), «Sentrale» som standard', s.bryter === 'Sentrale:true,Alle:false' && /^group\|/.test(s.gruppe) && s.hoyreIEtikett, JSON.stringify([s.bryter, s.gruppe, s.hoyreIEtikett]));
+    sjekk('detaljkort: status i en pille over tittelen («Status: Ferdig»), ingen avviksvarsel', s.status === 'Status: Ferdig' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
+    sjekk('detaljkort: ikonene for Arbeidsgiverkontroll er ID-kort, person og pluss (ikke hånd)', s.ikoner.join(',') === 'er,privatperson,enkelt', s.ikoner.join(','));
+    sjekk('detaljkort: hvert ikon er et bilde med tilgjengelig navn og title', s.navn.every(([r, a, t]) => r === 'img' && a && a === t), JSON.stringify(s.navn));
+    sjekk('detaljkort: alle ikonene har samme grønne farge (accentInk på accentSoft), ingen kobber', s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
+    sjekk('detaljkort: tittel og beskrivelsen kortet til tre linjer', s.tittel === 'Arbeidsgiverkontroll' && s.klamp === '3', JSON.stringify([s.tittel, s.klamp]));
+    sjekk('detaljkort: tjenesteeieren som lenke, med «Gjelder for» som ikoner til høyre på samme linje', s.eier && s.eier[0] === 'Skatteetaten' && s.eier[1] === '#/eier/skatteetaten'
+      && s.gf && s.gf[0] === 'Gjelder for virksomhet og privatperson' && s.gf[1] === 'virksomhet,person' && s.gf[2], JSON.stringify([s.eier, s.gf]));
+    sjekk('detaljkort: ingen org.nr., kode, id eller «Hva tilgangen gir» i «Sentrale»', !/974761076|Org\.nr|Kode skd|ske-arbeidsgiverkontroll|Hva tilgangen gir|Med rettighetene/.test(s.panel), s.panel.slice(0, 300));
+    sjekk('detaljkort: én setning om hva pakken gir, med øye og blyant rett på bakgrunnen (ingen boks eller kant)', s.gir === 'A-ordningen gir deg rett til å lese og skrive.' && s.girHl.join(',') === 'read,write' && s.girBoks, JSON.stringify([s.gir, s.girHl, s.girBoks]));
+    sjekk('detaljkort: «Vis i datakart», og ingen egenskapstabell, «Alle data» eller boksen «Kan delegeres enkeltvis» i «Sentrale»', s.kart && !s.egenskaper && !s.alleData && !s.enkLinje, JSON.stringify([s.kart, s.egenskaper, s.alleData, s.enkLinje]));
+    const pk = s.rader.filter((r) => r.lenke.startsWith('#/pakke/')), rl = s.rader.filter((r) => r.lenke.startsWith('#/rolle/'));
+    sjekk('detaljkort: «Gis også av» som tett liste: de tre første pakkene, så «Vis alle 6», roller under egen overskrift', pk.length === 6 && pk.slice(0, 3).every((r) => !r.skjult) && pk.slice(3).every((r) => r.skjult)
+      && s.visAlle && s.visAlle[0] === 'Vis alle 6' && s.visAlle[1] === 'false' && s.overskrifter.join('|') === 'Tilgangspakker|Roller' && rl.length === 1 && !rl[0].skjult, JSON.stringify([pk.map((r) => r.skjult), s.visAlle, s.overskrifter]));
+    const rev = pk.find((r) => r.navn === 'Ansvarlig revisor'), arb = pk.find((r) => r.navn === 'Arbeidsliv');
+    sjekk('detaljkort: hver linje har typeikon, navn, handlingsikoner uten bakgrunn («X gir rett til å lese og skrive.») og fullmaktsområdet til høyre, høyst 44 px høy',
+      rev && rev.type === 'er' && arb && arb.type === 'privatperson' && rev.hl === 'Ansvarlig revisor gir rett til å lese og skrive.' && rev.hlTittel === rev.hl && rev.hvor === 'Fullmakter for revisor'
+      && s.rader.filter((r) => !r.skjult).every((r) => r.h <= 44 && r.hlBoks) && rl[0].type === 'er' && rl[0].hvor === 'Enhetsregisteret', JSON.stringify([rev, arb && arb.type, rl[0]]));
+    sjekk('detaljkort: nederst «N opplysninger til: versjon, datoer, kontaktpunkter …» med «Vis alle»', /^\d+ opplysninger til: versjon, datoer, kontaktpunkter, brukertyper.*Vis alle$/.test(s.rest || ''), s.rest);
+    await ks.click('.k-flere button');
+    const etterVisAlle = await ks.evaluate(() => ({ synlige: [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')].filter((li) => !li.hidden).length, knapp: document.querySelector('.k-flere button').getAttribute('aria-expanded'),
+      fokus: document.activeElement.closest('li') === [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')][3] }));
+    sjekk('detaljkort: «Vis alle 6» viser alle linjene (aria-expanded) og flytter fokus til den første nye', etterVisAlle.synlige === 7 && etterVisAlle.knapp === 'true' && etterVisAlle.fokus, JSON.stringify(etterVisAlle));
+    // «?»: forklaringen av bare ikonene som gjelder, ved hover og fokus, og Esc lukker (WCAG 1.4.13)
+    const tips = () => ks.evaluate(() => { const t = document.querySelector('#hoyre .k-tips'); return { vist: getComputedStyle(t).display !== 'none', tekst: t.textContent, rolle: t.getAttribute('role'),
+      kobling: document.querySelector('#hoyre .k-sp').getAttribute('aria-describedby') === t.id, navn: document.querySelector('#hoyre .k-sp').getAttribute('aria-label'), fokus: document.activeElement === document.querySelector('#hoyre .k-sp') }; });
+    const t0 = await tips();
+    sjekk('detaljkort: «?» er en knapp med navn, koblet til forklaringen med aria-describedby (role=tooltip), skjult til den brukes', !t0.vist && t0.rolle === 'tooltip' && t0.kobling && t0.navn === 'Hva betyr ikonene?', JSON.stringify(t0));
+    sjekk('detaljkort: forklaringen gjelder bare ikonene som vises (ER-rolle med Hovedadministrator, Privatperson, enkelttilgang og handlingsikonene; ikke «må delegeres»)',
+      /rolle i Enhetsregisteret/.test(t0.tekst) && /tilgangspakken Hovedadministrator/.test(t0.tekst) && /rollen Privatperson fra Folkeregisteret/.test(t0.tekst) && /enkelttilgang/.test(t0.tekst)
+      && /Handlingsikonene viser hva tilgangen gir, her å lese og skrive/.test(t0.tekst) && !/må delegeres/.test(t0.tekst) && !/Agent|Rettighetshaver/.test(t0.tekst), t0.tekst);
+    await ks.hover('#hoyre .k-sp');
+    const t1 = await tips();
+    const tb = await ks.evaluate(() => { const b = document.querySelector('#hoyre .k-tips').getBoundingClientRect(); return { x: b.left + 20, y: b.top + 20 }; });
+    await ks.mouse.move(tb.x, tb.y, { steps: 4 });
+    const t2 = await tips();
+    await ks.keyboard.press('Escape');
+    const t3 = await tips();
+    sjekk('detaljkort: «?» vises ved hover, blir stående når pekeren flyttes over forklaringen, og Esc lukker den', t1.vist && t2.vist && !t3.vist, JSON.stringify([t1.vist, t2.vist, t3.vist]));
+    await ks.mouse.move(5, 5);
+    await ks.focus('#hoyre .k-sp');
+    const t4 = await tips();
+    await ks.keyboard.press('Escape');
+    const t5 = await tips();
+    await ks.keyboard.press('Tab');
+    await ks.keyboard.press('Shift+Tab');
+    const t6 = await tips();
+    sjekk('detaljkort: «?» vises ved tastaturfokus, Esc lukker uten å flytte fokus, og den vises igjen ved nytt fokus', t4.vist && t4.fokus && !t5.vist && t5.fokus && t6.vist, JSON.stringify([t4.vist, t5.vist, t5.fokus, t6.vist]));
+    await ks.keyboard.press('Escape');
+    // bryteren: «Alle» viser alt (dagens innhold), huskes og gjelder alle tjenester, også etter omlasting
+    await ks.focus('#hoyre .k-bryter button[data-kort="alle"]');
+    await ks.keyboard.press('Enter');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle dl.egenskaper');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+    const a1 = await kortet();
+    const a1fokus = await ks.evaluate(() => document.activeElement.matches('#hoyre .k-bryter button[data-kort="alle"][aria-pressed="true"]'));
+    sjekk('detaljkort: Enter på «Alle» viser alle felt (id, org.nr., «Hva tilgangen gir», enkeltvis, kontaktpunkter, datoer) og «Alle data», og fokus blir på knappen',
+      a1.bryter === 'Sentrale:false,Alle:true' && a1.egenskaper && a1.alleData && a1.enkLinje && /Org\.nr\. 974761076/.test(a1.panel) && /ske-arbeidsgiverkontroll/.test(a1.panel) && /Hva tilgangen gir/.test(a1.panel)
+      && /Kontaktpunkter/.test(a1.panel) && /Opprettet/.test(a1.panel) && a1.rest === null && a1fokus && a1.lagret === 'alle', JSON.stringify([a1.bryter, a1.egenskaper, a1.alleData, a1.enkLinje, a1.lagret, a1fokus]));
+    sjekk('detaljkort: «Alle» har de sentrale opplysningene øverst (status, ikoner, tittel, setningen) og hele «Gis også av»', a1.status === 'Status: Ferdig' && a1.ikoner.join(',') === 'er,privatperson,enkelt'
+      && a1.gir === 'A-ordningen gir deg rett til å lese og skrive.' && a1.rader.length === 7 && a1.rader.every((r) => !r.skjult) && !a1.visAlle, JSON.stringify([a1.status, a1.rader.length, a1.visAlle]));
+    await ks.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-innrapportering-amelding'; });
+    await ventKort('#/pakke/a-ordning/ske-innrapportering-amelding');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+    const a2 = await kortet();
+    await ks.reload();
+    await ventKort('#/pakke/a-ordning/ske-innrapportering-amelding');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+    const a3 = await kortet();
+    sjekk('detaljkort: valget «Alle» gjelder også neste tjeneste og huskes etter omlasting', a2.bryter === 'Sentrale:false,Alle:true' && a3.bryter === 'Sentrale:false,Alle:true' && a3.egenskaper, JSON.stringify([a2.bryter, a3.bryter]));
+    await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
+    const a4 = await kortet();
+    sjekk('detaljkort: «Sentrale» igjen skjuler feltene og lagres', a4.bryter === 'Sentrale:true,Alle:false' && !a4.egenskaper && !a4.alleData && a4.lagret === 'sentrale', JSON.stringify([a4.bryter, a4.lagret]));
+    await ks.click('#hoyre .k-rest button');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle dl.egenskaper');
+    sjekk('detaljkort: «Vis alle» nederst bytter til «Alle»', await ks.evaluate(() => localStorage.getItem('navigator-kort') === 'alle' && document.activeElement.matches('#hoyre .k-bryter button[data-kort="alle"]')));
+    await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
+    // Innstillinger: «Vis forklaringer som tekst» (av som standard, huskes, på Om-siden); «Vis alle data» er borte
+    await ks.evaluate((h) => { location.hash = h; }, KORT);
+    await ventKort(KORT);
+    await ks.click('#innst-knapp');
+    await ks.waitForSelector('#innst-panel:not([hidden])');
+    const inn0 = await ks.evaluate(() => ({ gammel: !!document.querySelector('#alle-data-bryter') || /Vis alle data/.test(document.querySelector('#innst-panel').textContent),
+      ny: document.querySelector('#ikon-tekst-bryter') ? [document.querySelector('#ikon-tekst-bryter').checked, document.querySelector('#ikon-tekst-bryter').getAttribute('role'), document.querySelector('#ikon-tekst-bryter').closest('label').textContent] : null }));
+    sjekk('Innstillinger: «Vis forklaringer som tekst» (bryter, av som standard) erstatter «Vis alle data»', !inn0.gammel && inn0.ny && inn0.ny[0] === false && inn0.ny[1] === 'switch' && /Vis forklaringer som tekst/.test(inn0.ny[2]), JSON.stringify(inn0));
+    await ks.click('label:has(#ikon-tekst-bryter) .bryter-spor');
+    await ks.keyboard.press('Escape');
+    const tekstPaa = () => ks.evaluate(() => {
+      const synlig = (e) => !!e && e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none';
+      const ovre = [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst')], rad = document.querySelector('#hoyre .k-ogsa li.k-li .k-merke .k-tekst'), hl = document.querySelector('#hoyre .k-ogsa .k-hl .k-tekst');
+      return { klasse: document.documentElement.classList.contains('ikon-tekst'), ovre: ovre.map((e) => synlig(e) && e.textContent), rad: synlig(rad) && rad.textContent, hl: synlig(hl) && hl.textContent,
+        navn: [...document.querySelectorAll('#hoyre .k-gis > .k-merke')].map((m) => m.getAttribute('aria-label')), lagret: localStorage.getItem('navigator-ikon-tekst'),
+        rull: document.querySelector('#hoyre .k-inn').scrollWidth <= document.querySelector('#hoyre .k-inn').clientWidth + 1 };
+    });
+    const v1 = await tekstPaa();
+    sjekk('«Vis forklaringer som tekst»: tekst ved ikonene øverst og i «Gis også av» (navnene for skjermlesere er de samme), og valget lagres',
+      v1.klasse && v1.ovre.join('|') === 'Via rolle i Enhetsregisteret|Som privatperson|Som enkelttilgang' && v1.rad === 'Rolle i Enhetsregisteret' && v1.hl === 'Les'
+      && v1.navn.join('|') === 'Via rolle i Enhetsregisteret|Som privatperson|Som enkelttilgang' && v1.lagret === '1' && v1.rull, JSON.stringify(v1));
+    await ks.reload();
+    await ventKort(KORT);
+    const v2 = await tekstPaa();
+    sjekk('«Vis forklaringer som tekst»: huskes etter omlasting', v2.klasse && v2.rad === 'Rolle i Enhetsregisteret', JSON.stringify(v2));
+    await ks.evaluate(() => { location.hash = '#/om'; });
+    await ks.waitForSelector('#om-personvern, #innhold .om');
+    const omN = await ks.evaluate(() => document.querySelector('#innhold').textContent);
+    sjekk('Om-siden: nøklene navigator-kort og navigator-ikon-tekst er på listen, navigator-alle-data er ikke', omN.includes('navigator-kort') && omN.includes('navigator-ikon-tekst') && !omN.includes('navigator-alle-data'));
+    await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
+    // avvik: status som ikke er Ferdig, ikke synlig i Altinn og tilgangsliste på vises som varsel i «Sentrale»
+    for (const [hash, monster, navn] of [['#/pakke/jordbruk/aks-prod', /«Trukket tilbake», ikke «Ferdig» eller «Aktiv».*ikke synlig i Altinn/, 'trukket tilbake og ikke synlig'],
+      ['#/pakke/maskinporten-scopes-nuf/altinn-support-dashboard-tt02', /«Under utvikling».*Tilgangsliste er på/, 'under utvikling og tilgangsliste']]) {
+      await ks.goto(BASIS + '/' + hash);
+      await ventKort(hash);
+      const av = await kortet();
+      const pille = await ks.evaluate(() => document.querySelector('#hoyre .k-status').className);
+      sjekk(`detaljkort: avvik som varsel i «Sentrale» (${navn})`, av.avvik && monster.test(av.avvik) && /avvik/.test(pille) && av.bryter === 'Sentrale:true,Alle:false', JSON.stringify([av.avvik, pille]));
+      if (BILDER && hash.includes('aks-prod')) await (await ks.$('#hoyre')).screenshot({ path: path.join(BILDER, '70-detaljkort-avvik.png') });
+    }
+    // tjenestesiden: høyrekolonnen har bryteren og ikonene, uten tittel og beskrivelse på nytt
+    await ks.evaluate(() => { location.hash = '#/tjeneste/ske-arbeidsgiverkontroll'; });
+    await ventKort('#/tjeneste/ske-arbeidsgiverkontroll');
+    const tj = await kortet();
+    sjekk('detaljkort på tjenestesiden: bryter, status, ikoner og tjenesteeier, uten beskrivelsen på nytt', tj.bryter === 'Sentrale:true,Alle:false' && tj.ikoner.join(',') === 'er,privatperson,enkelt' && tj.eier && !tj.panel.includes('kontrollerer innkomne'), JSON.stringify([tj.bryter, tj.ikoner]));
+    const tjTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
+    sjekk('detaljkort: forklaringen ber ikke om å holde pekeren over noe, og nevner ikke «Gis også av» der listen ikke finnes', !/Hold over/.test(tjTips) && !/Gis også av/.test(tjTips) && /her å lese og skrive\.$/.test(tjTips), tjTips);
+    // pakker som verken følger av en rolle eller kan delegeres (Eksplisitt tjenestedelegering), gir ikke hånd-ikonet; Privatperson har kilde Folkeregisteret
+    await ks.evaluate(() => { location.hash = '#/pakke/eksplisitt/app_fhi_fhi-innsyn-daar-skjema'; });
+    await ventKort('#/pakke/eksplisitt/app_fhi_fhi-innsyn-daar-skjema');
+    const ek = await kortet();
+    const ekTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
+    sjekk('detaljkort: Eksplisitt tjenestedelegering (kan ikke delegeres, gis bare av Hovedadministrator) gir ikke «må delegeres»', ek.ikoner.join(',') === 'er,privatperson' && !/må delegeres/.test(ekTips), JSON.stringify([ek.ikoner, ekTips.slice(0, 120)]));
+    const pp = ek.rader.find((r) => r.navn === 'Privatperson');
+    sjekk('detaljkort: rollen Privatperson står med kilde Folkeregisteret i «Gis også av», som i forklaringen', pp && pp.type === 'privatperson' && pp.hvor === 'Folkeregisteret' && /Folkeregisteret/.test(ekTips), JSON.stringify(pp));
+    // Vergemål (skjold med person) og NUF (globus): egne ikoner i samme grønne farge, med navn, title, 24 px, i «?» bare når de gjelder,
+    // med tekst når «Vis forklaringer som tekst» er på, og i «Gis også av».
+    const VG = '#/pakke/vergemal-bank-representasjon-dagligbank/app_nb_utbetaling-forsikringsoppgjor';
+    await ks.evaluate((h) => { location.hash = h; }, VG);
+    await ventKort(VG);
+    const vg = await kortet();
+    const vgM = await ks.evaluate(() => {
+      const m = (k) => document.querySelector(`#hoyre .k-gis > .k-merke.k-${k}`);
+      const svg = (k) => (m(k) ? m(k).querySelector('svg').innerHTML : null);
+      // trykkflaten er minst 24 × 24 px (bredere når teksten fra «Vis forklaringer som tekst» står ved ikonet)
+      return { str: ['vergemal', 'nuf'].map((k) => (m(k) && m(k).getBoundingClientRect().width >= 24 && Math.round(m(k).getBoundingClientRect().height) === 24 ? '24x24' : m(k) ? m(k).getBoundingClientRect().width + 'x' + m(k).getBoundingClientRect().height : null)),
+        ulike: new Set(['vergemal', 'nuf', 'privatperson', 'er'].map(svg)).size === 4, tips: document.querySelector('#hoyre .k-tips').textContent };
+    });
+    sjekk('detaljkort: tjeneste i en vergemålspakke har vergemål-ikonet (og NUF fra Tjenester NUF), med navn og title, 24 px, i samme grønne farge',
+      vg.ikoner.includes('vergemal') && vg.ikoner.includes('nuf') && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via vergemål' && t === n)
+      && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via rolle for norskregistrert utenlandsk foretak (NUF)' && t === n) && vgM.str.every((x) => x === '24x24')
+      && vg.farger.length === 1 && vg.farger[0] === vg.aksent && vgM.ulike, JSON.stringify([vg.ikoner, vg.navn, vgM.str, vg.farger, vgM.ulike]));
+    sjekk('detaljkort: «?» forklarer vergemål og NUF når de gjelder', /Følger av at Statsforvalteren har oppnevnt deg som verge for dette området\./.test(vgM.tips)
+      && /norskregistrert utenlandsk foretak \(NUF\) i Enhetsregisteret/.test(vgM.tips), vgM.tips.slice(0, 400));
+    sjekk('detaljkort: «?» nevner ikke vergemål eller NUF der de ikke gjelder', !/verge|NUF/.test(t0.tekst), t0.tekst.slice(0, 200));
+    const vgF = vg.rader.find((r) => r.navn === 'Forsikringsselskap - Forvalte forsikringsavtaler'), vgN = vg.rader.find((r) => r.navn === 'Tjenester NUF');
+    sjekk('detaljkort: «Gis også av» har vergemål-ikonet for vergemålspakker og NUF-ikonet for Tjenester NUF', vgF && vgF.type === 'vergemal' && vgN && vgN.type === 'nuf', JSON.stringify([vgF, vgN]));
+    if (BILDER) await (await ks.$('#hoyre')).screenshot({ path: path.join(BILDER, '71-detaljkort-vergemal.png') });
+    await ks.evaluate(() => { localStorage.setItem('navigator-ikon-tekst', '1'); });
+    await ks.reload();
+    await ventKort(VG);
+    if (await ks.$('#hoyre .k-flere button')) await ks.click('#hoyre .k-flere button'); // alle linjene i «Gis også av»
+    const vgT = await ks.evaluate(() => {
+      const synlig = (e) => !!e && e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none';
+      const rad = (navn) => [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')].find((li) => li.querySelector('.k-navn').textContent === navn);
+      const tekst = (e) => (e && synlig(e) ? e.textContent : null);
+      return { ovre: [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst')].map(tekst), vg: tekst(rad('Forsikringsselskap - Forvalte forsikringsavtaler')?.querySelector('.k-merke .k-tekst')),
+        nuf: tekst(rad('Tjenester NUF')?.querySelector('.k-merke .k-tekst')) };
+    });
+    await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
+    await ks.reload();
+    await ventKort(VG);
+    sjekk('«Vis forklaringer som tekst»: «Via vergemål» og NUF med tekst øverst, «Vergemål» og «NUF» i «Gis også av»', vgT.ovre.includes('Via vergemål') && vgT.ovre.includes('Via rolle for norskregistrert utenlandsk foretak (NUF)')
+      && vgT.vg === 'Vergemål' && vgT.nuf === 'NUF', JSON.stringify(vgT));
+    // NUF-pakkene uten roller i Altinns metadata som heller ikke kan delegeres: NUF-ikonet, ikke hånden
+    const NU = '#/pakke/maskinporten-scopes-nuf/svv-maskinportenschemaid-81';
+    await ks.evaluate((h) => { location.hash = h; }, NU);
+    await ventKort(NU);
+    const nu = await kortet();
+    const nuTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
+    sjekk('detaljkort: Delegerbare Maskinporten scopes - NUF gir NUF-ikonet (ikke «må delegeres»), med forklaring i «?»', nu.ikoner.includes('nuf') && !nu.ikoner.includes('delegeres')
+      && !nu.ikoner.includes('vergemal') && /\(NUF\)/.test(nuTips) && !/verge/.test(nuTips), JSON.stringify([nu.ikoner, nuTips.slice(0, 200)]));
+    // Status «Aktiv» er normal, som «Ferdig»: vanlig grønn pille og ingen avviksvarsel
+    const AK = '#/pakke/maskinporten-scopes/dfo-maskinportenschemaid-155';
+    await ks.evaluate((h) => { location.hash = h; }, AK);
+    await ventKort(AK);
+    const ak = await kortet();
+    const akPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status'); return { klasse: p.className, farge: getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor }; });
+    await ks.evaluate((h) => { location.hash = h; }, KORT);
+    await ventKort(KORT);
+    const ferdigPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status'); return getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor; });
+    sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Ferdig») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
+      && akPille.farge === ferdigPille, JSON.stringify([ak.status, ak.avvik, akPille, ferdigPille]));
+    // pakke som bare lister tjenesten uten regel, teller ikke i ikonene øverst
+    await ks.evaluate(() => { location.hash = '#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff'; });
+    await ventKort('#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff');
+    const ur = await kortet();
+    sjekk('detaljkort: en pakke uten regel med handlinger gir ikke noe ikon øverst (kortet motsier ikke seg selv)', !ur.ikoner.includes('er') && /lister tjenesten, men det finnes ingen regel/.test(ur.gir || ''), JSON.stringify([ur.ikoner, ur.gir]));
+    // «Les hele beskrivelsen» kommer tilbake når kortet blir smalere (zoom, mindre vindu), og går bort igjen når teksten får plass
+    await ks.evaluate((h) => { location.hash = h; }, KORT);
+    await ventKort(KORT);
+    const les = () => ks.evaluate(() => { const p = document.querySelector('#hoyre .panel-beskrivelse'), k = document.querySelector('#hoyre .k-les'); return { skjult: k.hidden, kuttet: p.scrollHeight > p.clientHeight + 1 }; });
+    // målingen skjer i en senere tegning (ResizeObserver), så vent litt på at knappen stemmer med teksten
+    const stemmer = () => ks.waitForFunction(() => { const p = document.querySelector('#hoyre .panel-beskrivelse'), k = document.querySelector('#hoyre .k-les'); return k.hidden === !(p.scrollHeight > p.clientHeight + 1); }, null, { timeout: 3000 }).catch(() => {});
+    await stemmer();
+    const l0 = await les();
+    await ks.setViewportSize({ width: 1024, height: 1000 });
+    await ks.waitForTimeout(300);
+    const l1 = await les();
+    await ks.setViewportSize({ width: 1440, height: 1000 });
+    await ks.waitForTimeout(300);
+    const l2 = await les();
+    sjekk('detaljkort: «Les hele beskrivelsen» vises alltid når beskrivelsen er kuttet, også etter at vinduet er gjort smalere', l0.skjult === !l0.kuttet && l1.kuttet && !l1.skjult && l2.skjult === !l2.kuttet, JSON.stringify([l0, l1, l2]));
+    // «?» med tastatur: Enter slår forklaringen av og på, også etter Esc
+    await ks.focus('#hoyre .k-sp');
+    const synligTips = () => ks.evaluate(() => getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none');
+    const e0 = await synligTips();
+    await ks.keyboard.press('Escape'); const e1 = await synligTips();
+    await ks.keyboard.press('Enter'); const e2 = await synligTips();
+    await ks.keyboard.press('Enter'); const e3 = await synligTips();
+    await ks.keyboard.press('Enter'); const e4 = await synligTips();
+    sjekk('detaljkort: «?» med tastatur: fokus viser, Esc skjuler, og hvert Enter slår forklaringen av og på', e0 && !e1 && e2 && !e3 && e4, JSON.stringify([e0, e1, e2, e3, e4]));
+    await ks.keyboard.press('Escape');
+    // ingen lyttere blir liggende når kortet byttes mens pekeren står over «?»
+    const cdp = await kk.newCDPSession(ks);
+    const keydown = async () => { const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' }); const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId }); return listeners.filter((l) => l.type === 'keydown').length; };
+    const k0 = await keydown();
+    for (const tid of ['ske-innrapportering-amelding', 'ske-arbeidsgiverkontroll', 'ske-innrapportering-amelding', 'ske-arbeidsgiverkontroll']) {
+      await ks.hover('#hoyre .k-sp');
+      await ks.evaluate((h) => { location.hash = h; }, '#/pakke/a-ordning/' + tid);
+      await ventKort('#/pakke/a-ordning/' + tid);
+    }
+    const k1 = await keydown();
+    await ks.hover('#hoyre .k-sp');
+    await ks.keyboard.press('Escape');
+    const kEsc = await synligTips();
+    sjekk('detaljkort: ingen keydown-lyttere blir liggende når kortet byttes med pekeren over «?», og Esc lukker fortsatt', k1 === k0 && !kEsc, JSON.stringify([k0, k1, kEsc]));
+    await ks.mouse.move(5, 5);
+    // «Alle»: hele navn og fullmaktsområde og tekst ved handlingsikonene i «Gis også av», som i det tidligere kortet
+    await ks.click('#hoyre .k-bryter button[data-kort="alle"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+    const al = await ks.evaluate(() => {
+      const li = [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')];
+      const synlig = (e) => !!e && e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none';
+      return { kuttet: li.filter((x) => [x.querySelector('.k-navn'), x.querySelector('.hvor')].some((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis')).length,
+        hl: li.map((x) => [...x.querySelectorAll('.k-hl .k-tekst')].filter(synlig).map((e) => e.textContent).join('+'))[0], type: synlig(li[0].querySelector('.k-merke .k-tekst')),
+        farge: getComputedStyle(li[0].querySelector('.k-hl svg')).stroke === getComputedStyle(document.querySelector('#hoyre .k-gir .k-hl svg')).stroke };
+    });
+    sjekk('detaljkort «Alle»: «Gis også av» med hele navn og område (ingen «…»), tekst ved handlingene og typen, og samme farge på handlingsikonene som i setningen',
+      al.kuttet === 0 && al.hl === 'Les+Skriv' && al.type && al.farge, JSON.stringify(al));
+    // «Alle»: feiler hentingen av hele posten, kommer en feilmelding med «Prøv igjen» (ikke «Henter …» for alltid)
+    await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
+    await ks.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-innrapportering-amelding'; });
+    await ventKort('#/pakke/a-ordning/ske-innrapportering-amelding');
+    const blokker = (r) => (/alle=1/.test(r.request().url()) ? r.abort() : r.continue());
+    await ks.route('**/api/tjeneste/**', blokker);
+    await ks.click('#hoyre .k-bryter button[data-kort="alle"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data');
+    const f1 = await ks.evaluate(() => ({ feil: (document.querySelector('#hoyre .ad-feil[role="alert"]') || {}).textContent || null, prov: !!document.querySelector('#hoyre .ad-prov'),
+      henter: /Henter hele posten/.test(document.querySelector('#hoyre .alle-data').textContent), opptatt: !!document.querySelector('#hoyre .k-inn[aria-busy]') }));
+    await ks.unroute('**/api/tjeneste/**', blokker);
+    await ks.click('#hoyre .ad-prov');
+    await ks.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+    sjekk('detaljkort «Alle»: feilet henting gir feilmelding (role=alert) med «Prøv igjen», og «Prøv igjen» henter hele posten', f1.feil && f1.prov && !f1.henter && !f1.opptatt, JSON.stringify(f1));
+    await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
+    await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
+    // utskrift: «?» skrives ikke ut, så ikonene får tekst ved siden av
+    await ks.evaluate((h) => { location.hash = h; }, KORT);
+    await ventKort(KORT);
+    await ks.emulateMedia({ media: 'print' });
+    const ut = await ks.evaluate(() => [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst, #hoyre .k-ogsa .k-hl .k-tekst')].slice(0, 4).map((e) => e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none'));
+    await ks.emulateMedia({ media: 'screen' });
+    sjekk('detaljkort (utskrift): ikonene får tekst ved siden av, siden «?» ikke skrives ut', ut.length === 4 && ut.every(Boolean), JSON.stringify(ut));
+    await kk.close();
+    // gammel innstilling «Vis alle data» på: start med «Alle», og den gamle nøkkelen ryddes bort
+    const gk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await gk.addInitScript(() => { try { if (!sessionStorage.getItem('g')) { localStorage.setItem('navigator-alle-data', '1'); sessionStorage.setItem('g', '1'); } } catch { /* */ } });
+    const gs = await gk.newPage();
+    await gs.goto(BASIS + '/' + KORT);
+    await gs.waitForSelector('#hoyre .k-inn .k-bryter');
+    const gm = await gs.evaluate(() => ({ trykket: document.querySelector('#hoyre .k-bryter [aria-pressed="true"]').textContent, ny: localStorage.getItem('navigator-kort'), gammel: localStorage.getItem('navigator-alle-data') }));
+    sjekk('detaljkort: den som hadde «Vis alle data» på, starter med «Alle», og den gamle nøkkelen fjernes', gm.trykket === 'Alle' && gm.ny === 'alle' && gm.gammel === null, JSON.stringify(gm));
+    await gk.close();
+    // kontrast i alle temaene, med og uten tekst ved ikonene: ikonene og tekstene i kortet
+    const temaer = ['petrol', 'petrol-graa', 'skog', 'fjord', 'kontrollrom', 'avis', 'raster', 'terminal', 'lune', 'bento', 'kartotek'];
+    const tk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+    for (const tema of temaer) {
+      const ts = await tk.newPage();
+      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); localStorage.setItem('navigator-ikon-tekst', '1'); } catch { /* */ } }, tema);
+      await ts.goto(BASIS + '/' + KORT);
+      await ts.waitForSelector('#hoyre .k-inn .k-bryter');
+      const k = await ts.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+        const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+        const L = (v) => 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
+        const kf = (a, b) => { const x = L(rgb(a)), y = L(rgb(b)); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+        const bak = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)') return b; } return getComputedStyle(document.body).backgroundColor; };
+        const par = (e) => kf(getComputedStyle(e).color, bak(e));
+        const q = (s) => document.querySelector('#hoyre ' + s);
+        return { merke: par(q('.k-gis > .k-merke')), radMerke: par(q('.k-li > .k-merke')), hl: par(q('.k-gir .k-hl')), radHl: par(q('.k-ogsa .k-hl')), status: par(q('.k-status')), sp: par(q('.k-sp')),
+          gf: par(q('.k-gf-en')), hvor: par(q('.k-ogsa .hvor')), mer: par(q('.k-flere button')), rest: par(q('.k-rest span')), bryter: par(q('.k-bryter button[aria-pressed="true"]')), bryterAv: par(q('.k-bryter button[aria-pressed="false"]')),
+          spKant: kf(getComputedStyle(q('.k-sp')).borderTopColor, bak(q('.k-sp').parentElement)) };
+      });
+      const lav = Object.entries(k).filter(([n, v]) => v < (n === 'spKant' ? 3 : 4.5));
+      sjekk(`detaljkort [${tema}]: ikoner og tekst i kortet har minst 4,5:1 kontrast (også med tekst ved ikonene), kanten rundt «?» minst 3:1`, lav.length === 0, JSON.stringify(lav));
+      await ts.close();
+    }
+    await tk.close();
+    // tilgjengelighet (axe og egne sjekker) i lyst og mørkt tema: «Sentrale» med «?» åpen, «Alle» og tekst ved ikonene
+    for (const tema of ['petrol', 'kontrollrom']) {
+      const ak = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+      await ak.addInitScript((t) => { try { if (!sessionStorage.getItem('a')) { localStorage.setItem('navigator-tema', t); sessionStorage.setItem('a', '1'); } } catch { /* */ } }, tema);
+      const as = await ak.newPage();
+      await as.goto(BASIS + '/' + KORT);
+      await as.waitForSelector('#hoyre .k-inn .k-bryter');
+      await rolig(as);
+      let brudd = await tilgjengelighet(as);
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet «Sentrale»`, brudd.length === 0, beskrivBrudd(brudd));
+      await as.focus('#hoyre .k-sp');
+      brudd = await tilgjengelighet(as);
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet med «?» åpen`, brudd.length === 0, beskrivBrudd(brudd));
+      if (BILDER) await (await as.$('#hoyre')).screenshot({ path: path.join(BILDER, `71-detaljkort-tips-${tema}.png`) });
+      await as.evaluate(() => { localStorage.setItem('navigator-ikon-tekst', '1'); document.documentElement.classList.add('ikon-tekst'); });
+      brudd = await tilgjengelighet(as);
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet med tekst ved ikonene`, brudd.length === 0, beskrivBrudd(brudd));
+      await as.click('#hoyre .k-bryter button[data-kort="alle"]');
+      await as.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
+      brudd = await tilgjengelighet(as);
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet «Alle»`, brudd.length === 0, beskrivBrudd(brudd));
+      await ak.close();
+    }
+    // forced-colors: ikonene får kant, valgt knapp i bryteren er markert
+    const fk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 }, forcedColors: 'active' });
+    const fs2 = await fk.newPage();
+    await fs2.goto(BASIS + '/' + KORT);
+    await fs2.waitForSelector('#hoyre .k-inn .k-bryter');
+    const fc = await fs2.evaluate(() => ({ kant: parseFloat(getComputedStyle(document.querySelector('#hoyre .k-gis > .k-merke')).borderTopWidth), omriss: getComputedStyle(document.querySelector('#hoyre .k-bryter [aria-pressed="true"]')).outlineStyle,
+      prikk: getComputedStyle(document.querySelector('#hoyre .k-status'), '::before').backgroundColor }));
+    sjekk('detaljkort (forced-colors): ikonene har kant, valgt knapp i bryteren har omriss, statusprikken vises', fc.kant >= 1 && fc.omriss === 'solid' && fc.prikk !== 'rgba(0, 0, 0, 0)', JSON.stringify(fc));
+    await fk.close();
+    // mobil 390 px: ingen vannrett rulling, bryteren og forklaringen innenfor skjermen
+    const mk = await nettleser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const ms = await mk.newPage();
+    await ms.goto(BASIS + '/' + KORT);
+    await ms.waitForSelector('#hoyre .k-inn .k-bryter');
+    await ms.evaluate(() => document.querySelector('#hoyre .k-sp').scrollIntoView({ block: 'center' }));
+    await ms.tap('#hoyre .k-sp');
+    const mb = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const b = r('#hoyre .k-bryter'), t = r('#hoyre .k-tips');
+      return { rull: document.documentElement.scrollWidth - document.documentElement.clientWidth, bryter: b.left >= 0 && b.right <= 390, tips: getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none' && t.left >= 0 && t.right <= 390,
+        trykk: [...document.querySelectorAll('#hoyre .k-bryter button, #hoyre .k-sp, #hoyre .k-flere button, #hoyre .k-rest button')].every((e) => e.getBoundingClientRect().height >= 44) }; });
+    sjekk('detaljkort 390 px: ingen vannrett rulling, bryteren og «?»-forklaringen (åpnet med trykk) innenfor skjermen, 44 px trykkflater', mb.rull <= 0 && mb.bryter && mb.tips && mb.trykk, JSON.stringify(mb));
+    if (BILDER) await ms.screenshot({ path: path.join(BILDER, '72-detaljkort-390.png'), fullPage: false });
+    await ms.tap('#innhold .h1');
+    sjekk('detaljkort 390 px: trykk utenfor lukker forklaringen', await ms.evaluate(() => getComputedStyle(document.querySelector('#hoyre .k-tips')).display === 'none'));
+    await mk.close();
+    // smal skjerm med «Vis forklaringer som tekst»: «?»-forklaringen innenfor skjermen, og eierens navn brytes ikke midt i ordet
+    for (const [bredde, beroring] of [[360, true], [320, true], [1100, false]]) {
+      const nk = await nettleser.newContext({ viewport: { width: bredde, height: 844 }, hasTouch: beroring, isMobile: beroring });
+      await nk.addInitScript(() => { try { localStorage.setItem('navigator-ikon-tekst', '1'); } catch { /* */ } });
+      const ns = await nk.newPage();
+      await ns.goto(BASIS + '/' + KORT);
+      await ns.waitForSelector('#hoyre .k-inn .k-bryter');
+      await ns.evaluate(() => document.querySelector('#hoyre .k-sp').scrollIntoView({ block: 'center' }));
+      if (beroring) await ns.tap('#hoyre .k-sp'); else await ns.hover('#hoyre .k-sp');
+      await ns.waitForTimeout(150);
+      const nb = await ns.evaluate((w) => {
+        const t = document.querySelector('#hoyre .k-tips').getBoundingClientRect(), a = document.querySelector('#hoyre .k-eier a');
+        const r = document.createRange(); r.selectNodeContents(a);
+        const linjer = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+        return { vist: getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none', venstre: Math.round(t.left), hoyre: Math.round(t.right), w, eier: a.textContent, linjer };
+      }, bredde);
+      sjekk(`detaljkort ${bredde} px med tekst ved ikonene: «?»-forklaringen innenfor skjermen, og eieren på én linje`, nb.vist && nb.venstre >= 0 && nb.hoyre <= bredde && nb.linjer === 1, JSON.stringify(nb));
+      await nk.close();
+    }
+  }
+
   // ---------- tilgjengelighet (WCAG 2.1 AA): axe-core når AXE_CORE er satt, ellers de egne sjekkene i tilgjengelighet.js ----------
   console.log(`Tilgjengelighet (${axeKilde() ? 'axe-core og egne sjekker' : 'bare egne sjekker; sett AXE_CORE til axe.min.js for axe-core'})`);
   const TILGJ_RUTER = [
@@ -2501,6 +3331,8 @@ const grafen = (side) => side.evaluate(() => {
     ['tjenesteeier', '#/eier/skatteetaten'], ['Altinn-rolle', '#/rolle/daglig-leder'], ['søk', '#/sok/lønn'], ['enkelttilganger', '#/enkelttilganger?q=a-melding'],
     ['Datakart: klyngeoversikt', '#/datakart'], ['Datakart: klyngeoversikt (stort område, pakke markert)', '#/datakart?omrade=skatt-avgift-regnskap-og-toll&merk=pakke:skatt-naering'],
     ['Datakart: klyngeoversikt etter leverandør', '#/datakart?omrade=forhold-ved-virksomheten&u=e'], ['Datakart: Hvem eier hva (celle åpen)', '#/datakart?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten'],
+    ['Datakart: ArchiMate (Lagdelt)', '#/datakart?visning=archimate&utsnitt=pakke:a-ordning'], ['Datakart: ArchiMate (Bokser, stort område)', '#/datakart?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten&fane=bokser'],
+    ['Datakart: ArchiMate (Systemer)', '#/datakart?visning=archimate&utsnitt=eier:skatteetaten&fane=systemer'],
     ['Nettverkskart', '#/datakart?nettverk=1'], ['Nettverkskart: pakke', '#/datakart?valgt=pakke:a-ordning&nettverk=1'], ['Nettverkskart: klyngegraf', '#/datakart?valgt=omrade:skatt-avgift-regnskap-og-toll&nettverk=1'],
     ['Nettverkskart: tjenesteeier', '#/datakart?valgt=eier:skatteetaten&nettverk=1'], ['Nettverkskart: tjeneste', '#/datakart?valgt=tjeneste:ske-innrapportering-amelding&nettverk=1'],
     ['Nettverkskart: søk', '#/datakart?valgt=sok:lønn&nettverk=1'], ['Egne roller', '#/roller'], ['Om', '#/om'], ['Fant ikke', '#/finnesikke'],
@@ -2599,7 +3431,7 @@ const grafen = (side) => side.evaluate(() => {
           for (const e of document.querySelectorAll(sel)) { const f = paa(getComputedStyle(e).backgroundColor, flate); legg(hva + ' mot flaten', kf(f, flate), 3, f + ' på ' + flate); }
         }
         fokus(document.querySelector('.ov-celle[tabindex="0"]'), 'celle i rutenettet');
-      } else {
+      } else if (del === 'klynge') {
         const graf = document.querySelector('.ov-graf'), s = Number(getComputedStyle(graf.querySelector('.ov-graf-skala')).getPropertyValue('--ov-s')) || 1;
         for (const b of graf.querySelectorAll('.kart-g-boks')) {
           const cs = getComputedStyle(b), slag = (b.className.match(/kart-g-(omrade|tjeneste|flere|[pexy])\b/) || [])[1] + (b.classList.contains('dim') ? ', tonet ned' : '');
@@ -2628,10 +3460,23 @@ const grafen = (side) => side.evaluate(() => {
         fokus(graf.querySelector('.kart-g-gruppe'), 'boks i treet', s);
         fokus(graf.querySelector('.kart-g-tjeneste'), 'tjeneste i treet', s);
       }
+      if (del === 'archimate') {
+        // tekstene rundt diagrammet følger temaet; i diagrammet er fargene faste (ArchiMate-lagene), så teksten måles mot boksene
+        const tekst = (sel, hva) => { for (const e of document.querySelectorAll(sel)) { if (!e.checkVisibility()) continue; const cs = getComputedStyle(e), bg = bak(e); legg(hva, kf(paa(cs.color, bg), bg), 4.5, cs.color + ' på ' + bg); } };
+        tekst('.ov-am .ov-sum', 'ArchiMate: sammendraget'); tekst('.ov-chip-type, .ov-chip-navn', 'ArchiMate: brikken i «Vis for»'); tekst('.ov-fane', 'ArchiMate: fanene');
+        tekst('.ov-meny-knapp', 'ArchiMate: menyknappene'); tekst('.ov-visfor .ov-etikett', 'ArchiMate: etiketten «Vis for»'); tekst('.am-detaljer summary', 'ArchiMate: forklaringene');
+        for (const r of document.querySelectorAll('.am-svg .am-boks')) {
+          const f = paa(getComputedStyle(r).fill);
+          for (const t of r.parentNode.querySelectorAll('.am-tekst, .am-under')) legg('ArchiMate: tekst i boksene', kf(paa(getComputedStyle(t).fill, f), f), 4.5, getComputedStyle(t).fill + ' på ' + f);
+        }
+        for (const t of document.querySelectorAll('.am-svg .am-lagnavn, .am-svg .am-rammetittel, .am-svg .am-etikett')) { const f = paa(t.closest('svg').querySelector('.am-lag').getAttribute('fill')); legg('ArchiMate: lagnavn, rammetitler og etiketter', kf(paa(getComputedStyle(t).fill, f), f), 4.5, getComputedStyle(t).fill); }
+        const a = document.querySelector('.am-svg a.am-lenke[data-am-k]'); a.focus();
+        const r = a.querySelector('.am-boks'); legg('fokusmarkering: boks i ArchiMate', a.matches(':focus-visible') && parseFloat(getComputedStyle(r).strokeWidth) >= 3 ? kf(paa(getComputedStyle(r).stroke), paa(getComputedStyle(r).fill)) : 0, 3, getComputedStyle(r).stroke);
+      }
       // de andre knappene, lenkene og feltene i oversikten (visning, underinndeling, område, bredde, rapport)
       const sett = new Set();
-      for (const e of document.querySelectorAll('#ov-rot button, #ov-rot a[href], #ov-rot select')) {
-        if (!e.checkVisibility() || e.closest('.ov-graf, .ov-rutenett')) continue;
+      for (const e of document.querySelectorAll('#ov-rot button, #ov-rot a[href], #ov-rot select, #ov-rot input, #ov-rot summary')) {
+        if (!e.checkVisibility() || e.closest('.ov-graf, .ov-rutenett, .am-rull')) continue;
         const nokkel = e.tagName + '.' + [...e.classList].join('.') + (e.getAttribute('aria-pressed') || ''); if (sett.has(nokkel)) continue; sett.add(nokkel);
         fokus(e, 'knapper og felt i oversikten');
       }
@@ -2645,6 +3490,7 @@ const grafen = (side) => side.evaluate(() => {
       ['klyngeoversikt etter pakke, rollens pakker markert', '#/datakart?omrade=skatt-avgift-regnskap-og-toll&merk=pakke:skatt-naering&merk=pakke:toll&merk=pakke:a-ordning&fra=rolle', 'klynge'],
       ['klyngeoversikt etter leverandør', '#/datakart?omrade=forhold-ved-virksomheten&u=e', 'klynge'],
       ['klyngeoversikt etter ressurstype', '#/datakart?omrade=forhold-ved-virksomheten&u=y', 'klynge'],
+      ['ArchiMate', '#/datakart?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten', 'archimate'],
     ];
     const tk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
     const maalt = {};
@@ -2745,24 +3591,45 @@ const grafen = (side) => side.evaluate(() => {
       if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
       await ts.close();
     }
-    // Tjenestesiden: ikonet for enkelttilgang og boksen «Kan delegeres enkeltvis» har samme farge (kobber), med nok kontrast.
-    for (const tema of ['petrol', 'fjord', 'kontrollrom', 'raster', 'kartotek']) {
+    // Enkelttilgang er grønn overalt (ikke kobber): pluss-ikonet i accentInk på accentSoft ved overskriften på tjenestesiden,
+    // i listene og i merkelappen «Enkeltvis», og boksen «Kan delegeres enkeltvis» i «Alle» har grønn tekst og samme ikon.
+    // Tekst minst 4,5:1 mot bakgrunnen, ikonet minst 3:1 (WCAG 1.4.11), i alle temaene.
+    const enkMaal = (pg) => pg.evaluate(() => {
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      const L = (v) => 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
+      const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+      const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
+      const bak = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return '#fff'; };
+      const ink = farge('var(--accentInk)'), soft = (() => { const e = document.createElement('i'); e.style.backgroundColor = 'var(--accentSoft)'; document.body.append(e); const x = getComputedStyle(e).backgroundColor; e.remove(); return x; })();
+      const ikon = (e) => (e ? { farge: getComputedStyle(e).color, bak: getComputedStyle(e).backgroundColor, svg: (e.querySelector('svg path') || {}).getAttribute ? e.querySelector('svg path').getAttribute('d') : null,
+        k: kf(rgb(getComputedStyle(e).color), rgb(getComputedStyle(e).backgroundColor)), kRundt: kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))) } : null);
+      const boksEl = document.querySelector('#hoyre .enkeltvis-linje.ja');
+      const boks = boksEl ? { tekst: getComputedStyle(boksEl).color, k: kf(rgb(getComputedStyle(boksEl).color), rgb(bak(boksEl))), ikon: ikon(boksEl.querySelector('.enk-merke')) } : null;
+      const mlEl = document.querySelector('#enk-liste .merkelapp.enkeltvis');
+      const ml = mlEl ? { tekst: getComputedStyle(mlEl).color, bak: getComputedStyle(mlEl).backgroundColor, k: kf(rgb(getComputedStyle(mlEl).color), rgb(getComputedStyle(mlEl).backgroundColor)), pluss: !!mlEl.querySelector('svg path[d="M8 3v10M3 8h10"]') } : null;
+      return { ink, soft, h1: ikon(document.querySelector('#innhold .h1 .enk-ikon')), liste: ikon(document.querySelector('#innhold .rad .enk-ikon')), boks, ml };
+    });
+    const gront = (x, m) => x && x.farge === m.ink && x.bak === m.soft && x.svg === 'M8 3v10M3 8h10' && x.k >= 3;
+    for (const tema of TEMAER) {
       const ts = await fk.newPage();
-      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+      // boksen «Kan delegeres enkeltvis» står i «Alle» i detaljkortet
+      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); localStorage.setItem('navigator-kort', 'alle'); } catch { /* */ } }, tema);
       await ts.goto(BASIS + '/#/tjeneste/ske-innrapportering-amelding');
       await ts.waitForSelector('#hoyre .enkeltvis-linje.ja');
-      const ek = await ts.evaluate(() => {
-        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-        const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-        const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
-        const L = (v) => 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
-        const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
-        const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
-        const boks = getComputedStyle(document.querySelector('#hoyre .enkeltvis-linje.ja')), ikon = document.querySelector('#innhold .h1 .enk-ikon');
-        return { tekst: boks.color, kobberInk: farge('var(--kobberInk)'), ikon: ikon ? getComputedStyle(ikon).color : null, kobber: farge('var(--kobber)'), kontrast: kf(rgb(boks.color), rgb(boks.backgroundColor)) };
-      });
-      sjekk(`tjenestesiden [${tema}]: «Kan delegeres enkeltvis» og ikonet for enkelttilgang er kobber (ikke --ok), teksten minst 4,5:1`, ek.tekst === ek.kobberInk && ek.ikon === ek.kobber && ek.kontrast >= 4.5, JSON.stringify(ek));
+      const ek = await enkMaal(ts);
+      sjekk(`tjenestesiden [${tema}]: ikonet for enkelttilgang ved overskriften og i boksen «Kan delegeres enkeltvis» er grønt pluss (accentInk på accentSoft, minst 3:1), teksten grønn og minst 4,5:1`,
+        gront(ek.h1, ek) && ek.boks && ek.boks.tekst === ek.ink && ek.boks.k >= 4.5 && gront(ek.boks.ikon, ek), JSON.stringify(ek));
       if (BILDER && tema === 'fjord') await ts.screenshot({ path: path.join(BILDER, '63-tjeneste-enkeltvis-fjord.png') });
+      await ts.goto(BASIS + '/#/enkelttilganger?eier=skatteetaten'); // én tjenesteeier: gruppen er åpen
+      await ts.waitForSelector('#enk-liste .merkelapp.enkeltvis');
+      const el = await enkMaal(ts);
+      sjekk(`Enkelttilganger [${tema}]: merkelappen «Enkeltvis» er grønn med pluss (accentInk på accentSoft), teksten minst 4,5:1`, el.ml && el.ml.tekst === el.ink && el.ml.bak === el.soft && el.ml.pluss && el.ml.k >= 4.5, JSON.stringify(el.ml));
+      await ts.goto(BASIS + '/#/pakke/a-ordning');
+      await ts.waitForSelector('#innhold .rad .enk-ikon');
+      const pl = await enkMaal(ts);
+      sjekk(`pakkelisten [${tema}]: ikonet for enkelttilgang i listen er grønt pluss (accentInk på accentSoft, minst 3:1)`, gront(pl.liste, pl), JSON.stringify(pl.liste));
       await ts.close();
     }
     await fk.close();

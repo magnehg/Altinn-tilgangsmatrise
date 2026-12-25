@@ -277,7 +277,12 @@ let nettleser;
   await side.keyboard.press('Escape');
   await gaa(side, '#/tjeneste/nav_syfo_dialog');
   sjekk('tjenestesiden vises med detaljer fra delfilene', /sykefravær/i.test(await tekst(side, '#innhold h1')), await tekst(side, '#innhold h1'));
+  // detaljkortet: «Sentrale» som standard, «Alle» viser «Alle data» (hele posten fra delfilene)
+  sjekk('detaljkortet: bryteren «Sentrale | Alle» med «Sentrale» valgt, og ikonene for hvordan tilgangen gis', await finnes(side, '#hoyre .k-bryter button[data-kort="sentrale"][aria-pressed="true"]') && await finnes(side, '#hoyre .k-gis .k-merke'));
+  await side.click('#hoyre .k-bryter button[data-kort="alle"]');
+  await side.waitForSelector('#hoyre .alle-data .tre', { timeout: 10000 });
   const alleData = await finnes(side, '.alle-data');
+  sjekk('detaljkortet: «Alle» viser alle felt og «Alle data»', alleData && await finnes(side, '#hoyre dl.egenskaper'));
   if (alleData) sjekk('«Alle data»: ingen «Last ned JSON»-knapp, men «Kopier som JSON»', !/Last ned JSON/.test(await tekst(side, '.alle-data')) && /Kopier som JSON/.test(await tekst(side, '.alle-data')));
   sjekk('ingen mailto-lenker', !(await finnes(side, 'a[href^="mailto:"]')));
   for (const h of ['#/finnesikke-xyz', '#/innstillinger', '#/pakke']) {
@@ -869,8 +874,17 @@ let nettleser;
   }
   // de nye tekstene i Datakart (klyngeoversikten og «Hvem eier hva») kan redigeres
   const kanRedigeres = (tekster) => side.evaluate((tekster) => tekster.filter((t) => ![...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t)), tekster);
-  const ikkeKl = await kanRedigeres(['Klyngeoversikt', 'Hvem eier hva', 'Fullmaktsområde', 'Underinndeling', 'Pakke (Altinn)', 'Leverandør', 'Ressurstype']);
-  sjekk('Rediger tekster: knappene og etikettene i klyngeoversikten kan redigeres', ikkeKl.length === 0, ikkeKl.join(', '));
+  const ikkeKl = await kanRedigeres(['Klyngeoversikt', 'Hvem eier hva', 'Vis for', 'Tilpass', 'Last ned', 'Underinndeling', 'Pakke (Altinn)', 'Leverandør', 'Ressurstype']);
+  sjekk('Rediger tekster: knappene og etikettene i klyngeoversikten kan redigeres (også «Vis for» og menyene Tilpass og Last ned; produktnavnet ArchiMate er ett ord med to store bokstaver og står fast)', ikkeKl.length === 0, ikkeKl.join(', '));
+  // ArchiMate: fanene, Tilpass-valgene, nedlastingene og forklaringene kan redigeres
+  await gaa(side, '#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+  await side.waitForSelector('#ov-rot .am-svg', { timeout: 10000 });
+  await side.waitForTimeout(500);
+  const ikkeAm = await kanRedigeres(['Lagdelt', 'Bokser', 'Systemer', 'Roller', 'Tjenesteeiere', 'Handlinger på linjene', 'Manglende målsystem', 'Teknologilaget', 'ArchiMate-fil (.xml)', 'Diagrammet som tekst', 'Slik er Altinn koblet til ArchiMate']);
+  sjekk('Rediger tekster: fanene, Tilpass, Last ned og forklaringene i ArchiMate kan redigeres', ikkeAm.length === 0, ikkeAm.join(', '));
+  await gaa(side, '#/datakart');
+  await side.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 10000 });
+  await side.waitForTimeout(300);
   await gaa(side, '#/datakart?visning=eiere');
   await side.waitForSelector('.ov-rutenett', { timeout: 10000 });
   await side.waitForTimeout(500);
@@ -882,8 +896,8 @@ let nettleser;
   // Knappen klikkes i koden (på selve knappen, ikke teksten), så «Rediger tekster» ikke fanger klikket.
   const iRapport = (tekster) => side.evaluate((t) => t.filter((x) => ![...document.querySelectorAll('#rapport-visning [data-tu-tekst]')].some((e) => e.textContent.trim() === x)), tekster);
   const apneOvRapport = async () => { await side.evaluate(() => document.querySelector('#ov-rapport').click()); await side.waitForSelector('#rapport-visning', { timeout: 10000 }); await side.waitForTimeout(400); };
-  const ikkeRk = await kanRedigeres(['Skriv ut og last ned (rapport, PNG, SVG)']);
-  sjekk('Rediger tekster: knappen «Skriv ut og last ned (rapport, PNG, SVG)» i oversikten kan redigeres', ikkeRk.length === 0, ikkeRk.join(', '));
+  const ikkeRk = await kanRedigeres(['Last ned', 'Rapport', 'Bilde (SVG)', 'Bilde (PNG)']);
+  sjekk('Rediger tekster: «Last ned» og valgene Rapport, SVG og PNG i oversikten kan redigeres', ikkeRk.length === 0, ikkeRk.join(', '));
   await apneOvRapport();
   const ikkeRe = await iRapport(['Hvem eier hva i tilgangspakkene: hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde, nådd via minst én tilgangspakke. Tabellene har rene tall, så de kan brukes i regneark. Last ned rutenettet som PNG eller SVG for selve bildet.',
     'Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Andre fullmaktsområder', 'Tjenester via pakker', 'Tjenesteeiere', 'Bilde av rutenettet']);
@@ -1454,7 +1468,7 @@ let nettleser;
       await gaa(rs, hash);
       await rs.waitForSelector(vent, { timeout: 20000 });
       await rs.waitForTimeout(300);
-      await rs.click('#ov-rapport');
+      await rs.click('#ov-last-ned'); await rs.click('#ov-rapport');
       await rs.waitForSelector('#rapport-visning');
       for (const f of formater) {
         const x = await hentLagret('#rapport-' + f), ext = f.split('-')[1];

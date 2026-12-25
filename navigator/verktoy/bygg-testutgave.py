@@ -4,7 +4,8 @@
     python3 navigator/verktoy/bygg-testutgave.py UTMAPPE
 
 Lager UTMAPPE med index.html i rota, assets/ (appens filer + testutgavens egne fra navigator/testutgave/) og data/
-(datafilene, med tjenester-detaljer.json delt i 64 filer under data/detaljer/). Kildene i repoet endres ikke:
+(datafilene, med tjenester-detaljer.json delt i 64 filer under data/detaljer/, og malsystemer.json: svaret på
+/api/malsystemer, regnet ut her fra detaljene som i api/index.php). Kildene i repoet endres ikke:
 testutgavens tilpasninger av app.js, roller.js, rapport.js og index.html er eksakte tekstbytter i navigator/testutgave/patcher.py,
 og hvert bytte må treffe nøyaktig én gang (ellers stopper bygget, så endringer i kildene ikke glipper i stillhet).
 
@@ -43,6 +44,34 @@ def detaljdel(tid: str) -> str:
         h ^= b
         h = (h * 0x01000193) & 0xffffffff
     return 'd-%02d' % (h % DETALJDELER)
+
+
+MALSYSTEMTYPER = ('ApplicationId', 'MaskinportenScope')
+
+
+def malsystemer(tjenester: dict, detaljer: dict) -> dict:
+    """Svaret på GET /api/malsystemer: målsystemene (app-id og Maskinporten-scope i resourceReferences) per tjeneste.
+    Samme utregning som malsystemer() i api/index.php; test-testutgave-api.js sammenligner de to."""
+    tj = {}
+    antall = {'tjenester': 0, 'app': 0, 'scope': 0, 'uten': 0}
+    for tid in tjenester:
+        antall['tjenester'] += 1
+        refs = ((detaljer.get(tid) or {}).get('felt') or {}).get('resourceReferences')
+        liste = []
+        for r in refs if isinstance(refs, list) else []:
+            typ = r.get('referenceType') if isinstance(r, dict) else None
+            ref = r.get('reference') if isinstance(r, dict) else None
+            ref = ref.strip(' \t\n\r\0\x0b') if isinstance(ref, str) else ''
+            if typ in MALSYSTEMTYPER and ref:
+                liste.append({'type': typ, 'referanse': ref})
+        if liste:
+            tj[tid] = liste
+            typer = [x['type'] for x in liste]
+            antall['app'] += 'ApplicationId' in typer
+            antall['scope'] += 'MaskinportenScope' in typer
+        else:
+            antall['uten'] += 1
+    return {'antall': antall, 'tjenester': tj}
 
 
 def skriv(sti: str, tekst: str) -> None:
@@ -233,6 +262,9 @@ def bygg(ut: str) -> None:
     for i in range(DETALJDELER):
         navn = 'd-%02d' % i
         skriv(os.path.join(ut, 'data', 'detaljer', navn + '.json'), json_tekst(deler.get(navn, {})))
+    with open(os.path.join(DATA, 'tjenester.json'), encoding='utf-8') as f:
+        tjenester = json.load(f)
+    skriv(os.path.join(ut, 'data', 'malsystemer.json'), json_tekst(malsystemer(tjenester, detaljer)))
 
     # oppsummering
     filer = []

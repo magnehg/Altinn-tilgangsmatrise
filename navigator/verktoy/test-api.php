@@ -180,6 +180,28 @@ sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tj
 sjekk('gis av 7 pakker', count($t['gisAv']['pakker'] ?? []) === 7, (string) count($t['gisAv']['pakker'] ?? []));
 sjekk('pakkene har handlinger og område', har_nokler($t['gisAv']['pakker'][0] ?? null, ['id', 'navn', 'omrade', 'handlinger']));
 sjekk('eier Skatteetaten', ($t['eier']['id'] ?? '') === 'skatteetaten');
+// via: hvordan pakken gis (typeikonet i detaljkortet): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal', 'nuf', eller tom (må delegeres)
+$via = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler'])], $t['gisAv']['pakker']), 'via', 'id');
+sjekk('pakkene har via: A-ordningen og Ansvarlig revisor via ER-rolle, Arbeidsliv via Privatperson', ($via['a-ordning'] ?? '') === 'er' && ($via['ansvarlig-revisor'] ?? '') === 'er'
+    && ($via['innbygger-arbeidsliv'] ?? '') === 'privatperson' && array_reduce($t['gisAv']['pakker'], fn($ok, $p) => $ok && is_array($p['via'] ?? null), true), json_encode($via));
+$tm = hent('GET', '/api/tjeneste/mldt-correspondence')['json'];
+$p = array_values(array_filter($tm['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'post-til-virksomheten-med-taushetsbelagt-innhold'))[0] ?? null;
+sjekk('via: pakke som bare gis av Hovedadministrator (intern Altinn 3-rolle), har tom via og kanDelegeres (må delegeres)', $p !== null && $p['via'] === [] && ($p['kanDelegeres'] ?? null) === true, json_encode($p));
+// Pakker som verken følger av ER-rolle/Privatperson eller kan delegeres (Eksplisitt tjenestedelegering), skal ikke få «må delegeres» i kortet.
+$te = hent('GET', '/api/tjeneste/app_fhi_fhi-innsyn-daar-skjema')['json'];
+$p = array_values(array_filter($te['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'eksplisitt'))[0] ?? null;
+sjekk('via: Eksplisitt tjenestedelegering har tom via og kanDelegeres false', $p !== null && $p['via'] === [] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
+// Vergemål: pakker gitt av vergemålsroller fra Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) får 'vergemal'.
+// NUF: pakkene for norskregistrerte utenlandske foretak (id …-nuf) får 'nuf'; Tjenester NUF gis også av NUF-rollene i Enhetsregisteret.
+$tvg = hent('GET', '/api/tjeneste/app_nb_utbetaling-forsikringsoppgjor')['json'];
+$vv = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler']) . '|' . json_encode($p['kanDelegeres'] ?? null)], $tvg['gisAv']['pakker'] ?? []), 'via', 'id');
+sjekk('via: vergemålspakkene (Bank - Representasjon dagligbank, Forsikringsselskap) har via vergemal og kan ikke delegeres', ($vv['vergemal-bank-representasjon-dagligbank'] ?? '') === 'vergemal|false'
+    && ($vv['vergemal-forsikringsselskap-forvalte-forsikringsavtaler'] ?? '') === 'vergemal|false', json_encode($vv));
+sjekk('via: Tjenester NUF har via er og nuf (gis av Kontaktperson NUF og Norsk representant i Enhetsregisteret)', ($vv['tjenester-nuf'] ?? '') === 'er,nuf|true', json_encode($vv));
+$p = array_values(array_filter(hent('GET', '/api/tjeneste/svv-maskinportenschemaid-81')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'maskinporten-scopes-nuf'))[0] ?? null;
+sjekk('via: Delegerbare Maskinporten scopes - NUF (ingen roller i Altinns metadata, kan ikke delegeres) har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
+$p = array_values(array_filter(hent('GET', '/api/tjeneste/altinn_access_management_consent')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'ffor-tilgangsstyrer-nuf'))[0] ?? null;
+sjekk('via: Forretningsfører-tilgangsstyrer NUF har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'handlinger']));
 $tv = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=virksomhet')['json'];
 $tp = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=person')['json'];
@@ -511,6 +533,11 @@ sjekk('raa: Altinn 2-referansene er tatt ut av posten', ($r3['identifier'] ?? ''
 
 echo "kart (Datakart)\n";
 /** Dekoder varint-strengene i kartdataene (5 bit per tegn i base64-alfabetet, fortsettelsesbit 32). */
+/** Tjeneste-id-ene i /api/kart (id.s). */
+function kart_dec_ids(array $k): array
+{
+    return array_values(array_filter($k['id']['s'] ?? [], 'is_string'));
+}
 function kart_dec(string $s): array
 {
     $b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -574,6 +601,33 @@ foreach (['for=xx', 'for=%3Cscript%3E', 'for[]=a'] as $q) {
 sjekk('/api/kart/x gir 404', hent('GET', '/api/kart/x')['status'] === 404);
 sjekk('POST /api/kart gir 405', hent('POST', '/api/kart')['status'] === 405);
 sjekk('data/kart.json er stengt', hent('GET', '/data/kart.json')['status'] === 403);
+
+echo "malsystemer (Datakart: ArchiMate)\n";
+// Målsystemene fra tjenesteregisteret (resourceReferences med typen ApplicationId eller MaskinportenScope) per tjeneste.
+$x = hent('GET', '/api/malsystemer');
+$ms = $x['json'] ?? [];
+sjekk('/api/malsystemer gir 200 med antall og tjenester', $x['status'] === 200 && har_nokler($ms, ['antall', 'tjenester']) && array_keys($ms['antall'] ?? []) === ['tjenester', 'app', 'scope', 'uten'], json_encode($ms['antall'] ?? null));
+$msTj = $ms['tjenester'] ?? [];
+$msFeil = [];
+$nApp = 0; $nScope = 0;
+foreach ($msTj as $tid => $liste) {
+    if (!is_array($liste) || !$liste) { $msFeil[] = "$tid: tom liste"; continue; }
+    foreach ($liste as $m) {
+        if (!in_array($m['type'] ?? '', ['ApplicationId', 'MaskinportenScope'], true) || trim((string) ($m['referanse'] ?? '')) === '' || array_keys($m) !== ['type', 'referanse']) $msFeil[] = "$tid: " . json_encode($m);
+    }
+    if (array_filter($liste, fn ($m) => $m['type'] === 'ApplicationId')) $nApp++;
+    elseif (array_filter($liste, fn ($m) => $m['type'] === 'MaskinportenScope')) $nScope++;
+}
+sjekk('malsystemer: bare app-id og Maskinporten-scope, med referanse', $msFeil === [] && count($msTj) > 900, implode('; ', array_slice($msFeil, 0, 3)));
+sjekk('malsystemer: antallet stemmer (1 986 tjenester; med app-id, med scope og uten)', ($ms['antall']['tjenester'] ?? 0) === 1986 && ($ms['antall']['app'] ?? 0) === $nApp && ($ms['antall']['scope'] ?? 0) === $nScope
+    && $nApp + $nScope === count($msTj) && ($ms['antall']['uten'] ?? 0) === 1986 - count($msTj), json_encode([$ms['antall'] ?? null, $nApp, $nScope, count($msTj)]));
+sjekk('malsystemer: et Maskinporten-scope (advokatregister-bulk)', ($msTj['advokatregister-bulk'] ?? null) === [['type' => 'MaskinportenScope', 'referanse' => 'altinn:dataaltinnno/advregbulk']], json_encode($msTj['advokatregister-bulk'] ?? null));
+$kIds = array_flip(kart_dec_ids(hent('GET', '/api/kart')['json'] ?? []));
+sjekk('malsystemer: alle tjenestene finnes i kartdataene', $kIds && !array_diff_key($msTj, $kIds), implode(', ', array_slice(array_keys(array_diff_key($msTj, $kIds)), 0, 3)));
+sjekk('malsystemer: «Gjelder for» endrer ikke svaret (kartet filtrerer selv)', hent('GET', '/api/malsystemer?for=person')['kropp'] === $x['kropp'] && hent('GET', '/api/malsystemer?for=virksomhet')['kropp'] === $x['kropp']);
+sjekk('malsystemer: ugyldig for= gir 400', hent('GET', '/api/malsystemer?for=barn')['status'] === 400);
+sjekk('/api/malsystemer/x gir 404', hent('GET', '/api/malsystemer/x')['status'] === 404);
+sjekk('POST /api/malsystemer gir 405', hent('POST', '/api/malsystemer')['status'] === 405);
 
 echo "ruting og metoder\n";
 $r = hent('POST', '/api/meta');

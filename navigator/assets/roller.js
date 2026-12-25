@@ -43,7 +43,7 @@ const S = {
 /* ---------- små hjelpere ---------- */
 const h = (...a) => C.h(...a);
 /** Ikonet for enkelttilgang (samme som i Utforsk), med hint og tekst for skjermlesere. */
-const enkIkon = () => { const e = h('span', { class: 'enk-ikon', role: 'img', 'aria-label': T.enkeltvisTittel, title: T.enkeltvisTittel }); e.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2.6" fill="currentColor"></circle></svg>'; return e; };
+const enkIkon = () => { const e = h('span', { class: 'enk-ikon', role: 'img', 'aria-label': T.enkeltvisTittel, title: T.enkeltvisTittel }); e.innerHTML = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>'; return e; }; // grønt pluss, som .enk-ikon i app.js
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const les = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const skriv = (k, v) => { try { localStorage.setItem(k, v); } catch { /* privat modus */ } };
@@ -1745,6 +1745,38 @@ function kartForRolle(r, ws) {
   if (!valg.length && tjenester.size) return C.kartHref('tjeneste', [...tjenester][0]);
   if (!valg.length) return '#/datakart';
   return '#/datakart?' + valg.map((v) => 'merk=' + enc(v).replace(/%3A/gi, ':')).join('&') + '&fra=rolle';
+}
+/** De egne rollene i arbeidsområdet som sist var åpent, til «Vis for» i Datakart (bare når brukeren er logget inn):
+ *  { roller: [{ id, navn, href, pakker: [pakke-id], roller: [Altinn-rolle-id], tjenester: [{ id, handlinger: [navn] }] }] }
+ *  eller null. Pakkene og tjenestene regnes som for «Vis i datakart» (kartForRolle), med de skreddersydde pakkene. */
+export async function egneRollerForKart(hlNavn) {
+  if (!nokkel()) return null;
+  const aid = les(LS.sist);
+  if (!aid || !/^[0-9a-f]{20}$/.test(aid)) return null;
+  let ws = S.ws && S.ws.id === aid ? S.ws : null;
+  if (!ws) { try { ws = await rapi('GET', 'arbeidsomrade/' + aid); } catch { return null; } }
+  if (!ws || !Array.isArray(ws.roller)) return null;
+  const opp = ws.oppslag || { pakker: {}, roller: {}, tjenester: {} };
+  const ok = (x) => x && !x.finnesIkke;
+  const navnHl = (x) => (typeof hlNavn === 'function' ? hlNavn(x) : x);
+  return {
+    roller: ws.roller.map((r) => {
+      const pakker = new Set(r.pakker.filter((id) => ok(opp.pakker[id])));
+      const roller = new Set(r.altinnRoller.filter((id) => ok(opp.roller[id])));
+      const tj = new Map();
+      const leggTj = (id, hl) => { if (!ok(opp.tjenester[id])) return; const s = tj.get(id) || new Set(); (hl || []).forEach((x) => s.add(x)); tj.set(id, s); };
+      r.enkelttilganger.forEach((e) => leggTj(e.tjeneste, e.handlinger));
+      for (const sid of r.skreddersydde) {
+        const p = (ws.pakker || []).find((x) => x.id === sid);
+        for (const t of p ? p.tilganger : []) {
+          if (t.kilde.startsWith('pakke:') && ok(opp.pakker[t.kilde.slice(6)])) pakker.add(t.kilde.slice(6));
+          else if (t.kilde === 'enkelttilgang' || t.kilde.startsWith('rolle:')) leggTj(t.tjeneste, t.handlinger);
+        }
+      }
+      return { id: r.id, navn: r.navn, href: rlenke(aid, 'rolle', r.id), pakker: [...pakker], roller: [...roller],
+        tjenester: [...tj].map(([id, s]) => ({ id, handlinger: [...s].map(navnHl) })) };
+    }),
+  };
 }
 function filnavn(navn) {
   const f = String(navn).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);

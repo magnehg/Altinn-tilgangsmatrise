@@ -496,7 +496,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .om-toc .nr { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .om-tekst { flex: 1 1 560px; max-width: 880px; min-width: 0; font-size: 17px; line-height: 1.6; }
 .om-tekst .ingress { font-size: 19px; } /* ingressen går i hele sidebredden, som på forsiden */
-.om-dato { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.om-dato { margin: 18px 0 0; } /* informasjonsboks: når nettstedet ble generert og dataene hentet */
 .om-seksjon { margin-top: 48px; scroll-margin-top: 16px; }
 .om-seksjon h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1.2; outline: none; }
 .om-seksjon p { margin: 14px 0 0; }

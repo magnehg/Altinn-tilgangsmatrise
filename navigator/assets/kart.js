@@ -2094,7 +2094,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     ut.push(`<div class="ov-rull-ramme" data-key="rr"><div class="ov-rull" data-key="rull"><table class="ov-rutenett"><caption class="skjult">Antall tjenester per fullmaktsområde (rader) og tjenesteeier (kolonner). Søylen til høyre er tjenestene i området, raden nederst tjenestene per eier. Cellene er knapper. Gå med Tab til rutenettet og med piltastene mellom cellene.</caption>`);
     ut.push('<thead><tr><td class="ov-hjorne"></td>');
     for (const c of R.kol) {
-      const navn = `<span class="ov-kol-navn">${esc(c.navn)}</span>`, al = c.full + (c.navn !== c.full && c.full.indexOf('(' + c.navn + ')') < 0 ? ' (' + c.navn + ')' : '');
+      // Navnet til skjermlesere: det fulle navnet og forkortelsen som vises, etter komma og ikke i parentes, fordi
+      // talestyring og axe-core (label-content-name-mismatch) ser bort fra det som står i parentes.
+      const ord = (t) => ' ' + t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ') + ' ';
+      const fullt = c.full.split(' (' + c.navn + ')').join(''), al = ord(fullt).includes(ord(c.navn)) ? fullt : fullt + ', ' + c.navn;
+      const navn = `<span class="ov-kol-navn">${esc(c.navn)}</span>`;
       ut.push(`<th scope="col" class="ov-kol${c.andre ? ' ov-andre' : ''}">${c.id ? `<a href="${esc(ovSti('eier', c.id))}" title="${esc(c.full)}" aria-label="${esc(al)}">${navn}</a>` : `<span class="ov-kol-boks" title="${esc(c.full)}">${navn}</span>`}</th>`);
     }
     ut.push('<th scope="col" class="ov-kol-sum"><span>Tjenester i området</span></th></tr></thead><tbody>');

@@ -185,9 +185,13 @@ async function tilgjengelighet(side, opt = {}) {
     const axe = !opt.utenAxe && axeSkript();
     if (axe) {
       const harAxe = await side.evaluate(() => typeof window.axe !== 'undefined');
-      if (!harAxe) await side.addScriptTag({ content: axe });
+      // Ikke addScriptTag: CSP-en til siden stopper innebygde skript (bare temaskriptet med hashen er tillatt). evaluate
+      // går utenom CSP, og «void 0» gjør at Playwright ikke prøver å sende tilbake resultatet av skriptet.
+      if (!harAxe) await side.evaluate(axe + '\n;void 0');
       const v = await side.evaluate(async (unntak) => {
-        const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }, resultTypes: ['violations'] });
+        // preload: false, ellers henter axe-core stilarkene på nytt med fetch, og CSP-en (connect-src 'self') stopper
+        // stilarket fra fonts.googleapis.com med en feil i konsollen.
+        const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }, resultTypes: ['violations'], preload: false });
         const unntatt = (regel, mal) => { let el = null; try { el = document.querySelector(mal); } catch { /* sammensatt mål (iframe/shadow) */ }
           return unntak.some((u) => u.regel === regel && (mal.includes(u.mal) || (el && el.closest(u.mal)))); };
         return r.violations.flatMap((x) => x.nodes.filter((n) => !unntatt(x.id, n.target.join(' '))).map((n) => ({ regel: x.id, mal: n.target.join(' '), tekst: x.help + ': ' + (n.failureSummary || '').replace(/\s+/g, ' ').slice(0, 200) })));

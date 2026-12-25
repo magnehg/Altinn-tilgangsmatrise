@@ -20,6 +20,9 @@
  * Egne roller og skreddersydde tilgangspakker (lagring, innlogging med e-post, skriving): se api/roller.php
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET|POST /api/oppdater?nokkel=…   henter dataene på nytt i bakgrunnen (kalles av en ekstern tjeneste; se api/oppdater.php)
+ *     med kode=1 i tillegg: be utrulleren se etter ny kode på GitHub (se api/github.php og verktoy/utrull.php)
+ *   POST /api/github                  webhooken fra GitHub (signert): legger et ønske om utrulling i køen (api/github.php)
+ *   GET /api/utrulling?nokkel=…       status for den automatiske utrullingen fra GitHub (api/utrulling.php)
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
  * Felles parametre:
@@ -147,6 +150,16 @@ function generert(): string
  * Filcachen ligger i applikasjonens egen mappe (ikke delt /tmp, nektet fra web) og leses bare
  * hvis prosessen selv eier filen, så en annen bruker ikke kan legge inn forfalskede data.
  */
+/**
+ * Filcachen i data/.cache kan slås av med miljøvariabelen DATANAVIGATOR_FILCACHE=av. Det gjør røyktesten i utrulleren
+ * (verktoy/utrull.php), som kjører som driftsbrukeren: ellers kunne den lage data/.cache med feil eier, og da får ikke
+ * webserveren bufret dataene.
+ */
+function filcache_pa(): bool
+{
+    return getenv('DATANAVIGATOR_FILCACHE') !== 'av';
+}
+
 function data(): array
 {
     static $data = null;
@@ -164,6 +177,9 @@ function data(): array
         $data = bygg_indekser();
         apcu_store($nokkel, $data, 86400);
         return $data;
+    }
+    if (!filcache_pa()) {
+        return $data = bygg_indekser();
     }
     $mappe = DATAMAPPE . '/.cache';
     $cachefil = $mappe . '/data-' . $versjon . '.ser';
@@ -216,6 +232,9 @@ function tjenestedetaljer(string $id): ?array
         $hit = false;
         $v = apcu_fetch($merke . ':' . $id, $hit);
         return $hit && is_array($v) ? $v : null;
+    }
+    if (!filcache_pa()) {
+        return $alle()[$id] ?? null;
     }
     $mappe = DATAMAPPE . '/.cache';
     $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
@@ -861,6 +880,16 @@ function kjor(): void
     if ($forste === 'oppdater' && rute() === 'oppdater') {
         require_once __DIR__ . '/oppdater.php'; // oppdatering av dataene, kalt av en ekstern tjeneste (se README)
         oppdater_kjor($metode);
+        return;
+    }
+    if ($forste === 'github' && rute() === 'github') {
+        require_once __DIR__ . '/github.php'; // webhooken fra GitHub: legger et ønske om utrulling i køen (se INSTALL.md)
+        github_kjor($metode);
+        return;
+    }
+    if ($forste === 'utrulling' && rute() === 'utrulling') {
+        require_once __DIR__ . '/utrulling.php'; // status for den automatiske utrullingen (med nøkkel)
+        utrulling_kjor($metode);
         return;
     }
     if (r_er_rute($forste)) {

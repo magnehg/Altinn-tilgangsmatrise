@@ -2,7 +2,7 @@
 
 Denne veiledningen gjelder en vanlig Linux-server (LAMP) med Apache eller nginx. Den er prøvd på Ubuntu 24.04 med Apache 2.4.58 (mod_php, og med PHP-FPM 8.3) og med nginx 1.24 og PHP-FPM 8.3, alle med HTTPS.
 
-Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (ROS-analysen) og «Oppdatere dataene».
+Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (ROS-analysen) og «Oppdatere dataene».
 
 Kort om hvordan Navigatøren kjører:
 
@@ -11,6 +11,7 @@ Kort om hvordan Navigatøren kjører:
 - **Dataene** er flate JSON-filer i `navigator/data/`. Det trengs ingen database. Etter første henting ligger de i en versjonsmappe `data/.v-…`, og pekerfila `data/.aktiv` sier hvilken versjon som gjelder.
 - **Egne roller** lagrer arbeidsområder, kontoer og lenker kryptert i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
 - **Oppdateringen** av dataene startes av et kall fra en annen server («ekstern ping»), fordi serveren ikke trenger egen cron.
+- **Koden** kan oppdateres automatisk fra grenen `main` på GitHub: en webhook sier fra, og en utruller som kjører som driftsbrukeren, lager en ny utgave, sjekker den, bytter og ruller tilbake ved feil (avsnitt 12).
 
 ## 1. Krav
 
@@ -22,7 +23,8 @@ Kort om hvordan Navigatøren kjører:
 | `memory_limit` | Minst **256M** for datahentingen (bruker opptil rundt 160 MB). Skriptet hever selv til 512M hvis `ini_set` er tillatt. Er grensen låst (`php_admin_value`), sett den til 512M. |
 | `serialize_precision` | Må være **-1**, som er standard i PHP. Gamle `php.ini` kan ha 17. Da stopper datahentingen med en melding, fordi flyttallene i datafilene ellers blir feil. Sjekk med `php -i \| grep serialize_precision`, og for webserveren på status-siden til oppdateringen (feilen står i loggen). |
 | Tidsavbrudd | Med PHP-FPM: `request_terminate_timeout` i poolen `0` eller minst `600`. Med mod_fcgid: `FcgidIOTimeout` og `FcgidBusyTimeout` minst 600. `max_execution_time` overstyres av skriptet. |
-| Disk | Rundt 15 MB per dataversjon. To versjoner beholdes, og i tillegg kommer hurtigbufferen `data/.cache/`. Lagringsmappa er liten (noen kB per arbeidsområde). |
+| Disk | Rundt 15 MB per dataversjon. To versjoner beholdes, og i tillegg kommer hurtigbufferen `data/.cache/`. Lagringsmappa er liten (noen kB per arbeidsområde). Med automatisk oppdatering (avsnitt 12) kommer rundt 20 MB per utgave i `releases/` (5 beholdes) og det bare git-repoet (`repo.git`, vokser med historikken). |
+| git | Bare med automatisk oppdatering: `git` (prøvd med 2.43), `tar` og `openssh-client` på serveren. |
 | Nett ut | HTTPS til `platform.altinn.no` og `altinncdn.no` (ikonene), og til SMTP-tjeneren (vanligvis port 587 eller 465). |
 | E-post | En SMTP-tjeneste med TLS (STARTTLS på 587 eller implisitt TLS på 465) og innlogging, og SPF, DKIM og DMARC på avsenderdomenet. |
 | HTTPS | Et gyldig sertifikat, for eksempel fra Let's Encrypt (certbot). Navigatøren skal bare tilbys over HTTPS. |
@@ -31,7 +33,7 @@ Node.js og Playwright trengs bare for testene, og helst på en annen maskin enn 
 
 ## 2. Mappestruktur og rettigheter
 
-Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen utenfor webroten eller sperret.
+Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen utenfor webroten eller sperret. Med automatisk oppdatering fra GitHub gjelder oppsettet i avsnitt 12 i stedet for de tre første radene (installeren lager det fra en slik utsjekk).
 
 | Sti | Hva | Eier og rettighet |
 |---|---|---|
@@ -45,7 +47,7 @@ Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen 
 `www-data` er webserverbrukeren på Debian og Ubuntu. Med PHP-FPM er det brukeren i poolen (`user =`). På et webhotell er det kontoens egen bruker. Kjør alle verktøyene på kommandolinjen som den samme brukeren, for eksempel `sudo -u www-data php …`, så filene får riktig eier.
 
 ```bash
-sudo adduser --system --group deploy          # eller en eksisterende driftsbruker
+sudo adduser --system --group --home /home/deploy --shell /usr/sbin/nologin deploy   # eller en eksisterende driftsbruker
 sudo git clone https://github.com/<eier>/altinn-tilgangsmatrise.git /var/www/altinn-tilgangsmatrise
 sudo chown -R deploy:deploy /var/www/altinn-tilgangsmatrise
 cd /var/www/altinn-tilgangsmatrise
@@ -57,7 +59,7 @@ sudo install -d -o www-data -g www-data -m 0700 /var/lib/datanavigator
 
 1. Installer: `sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring` (eller `php8.3-fpm` i stedet for mod_php, se kommentaren i eksempelfila).
 2. Slå på modulene: `sudo a2enmod rewrite headers ssl` (mod_deflate er vanligvis på).
-3. Kopier `navigator/apache-vhost.conf.eksempel` til `/etc/apache2/sites-available/datanavigator.conf`, og bytt ut vertsnavnet, stiene og sertifikatet.
+3. Kopier `navigator/apache-vhost.conf.eksempel` til `/etc/apache2/sites-available/datanavigator.conf`, og bytt ut vertsnavnet, stiene og sertifikatet. Eksempelfila peker på `/var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12). For en vanlig git-utsjekk bytter du `/var/www/navigator/current` med `/var/www/altinn-tilgangsmatrise` og fjerner blokken `<Directory /var/www/navigator>`, som kommentaren øverst i fila sier.
 4. Skjul versjonen: sett `ServerTokens Prod` i `/etc/apache2/conf-available/security.conf`.
 5. `sudo a2dissite 000-default && sudo a2ensite datanavigator && sudo apachectl configtest && sudo systemctl reload apache2`.
 
@@ -72,7 +74,7 @@ Dette står i eksempelfila og i `.htaccess`-filene, og må være med:
 ## 4. nginx og PHP-FPM
 
 1. Installer: `sudo apt install nginx php8.3-fpm php8.3-curl php8.3-mbstring`.
-2. Kopier `navigator/nginx.conf.eksempel` til `/etc/nginx/sites-available/datanavigator`, og bytt ut vertsnavnet, stiene, sertifikatet og PHP-versjonen i `fastcgi_pass`. Har serveren ikke IPv6, fjerner du linjene `listen [::]…`.
+2. Kopier `navigator/nginx.conf.eksempel` til `/etc/nginx/sites-available/datanavigator`, og bytt ut vertsnavnet, stiene, sertifikatet og PHP-versjonen i `fastcgi_pass`. Har serveren ikke IPv6, fjerner du linjene `listen [::]…`. Eksempelet har `root /var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12); for en vanlig git-utsjekk er det `root /var/www/altinn-tilgangsmatrise/navigator`.
 3. `sudo rm /etc/nginx/sites-enabled/default; sudo ln -s ../sites-available/datanavigator /etc/nginx/sites-enabled/`, så `sudo nginx -t && sudo systemctl reload nginx`.
 4. Poolen (`/etc/php/8.3/fpm/pool.d/www.conf`), og deretter `sudo systemctl restart php8.3-fpm`:
 
@@ -92,6 +94,8 @@ sudoedit navigator/konfig/roller.php
 ```
 
 Fila eies av `root` og kan leses av gruppen `www-data` (0640). Da kan PHP lese den, men ikke endre den.
+
+Med automatisk oppdatering fra GitHub (avsnitt 12) ligger fila i `/var/www/navigator/delt/konfig/roller.php` (installeren kopierer den dit). Rediger den der, med `sudoedit /var/www/navigator/delt/konfig/roller.php`. `navigator/konfig/roller.php` i en utgave er en symlenke, og den nekter `sudoedit` å redigere.
 
 Fyll inn:
 
@@ -167,7 +171,11 @@ Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-P
 
 Sikkerhetshodene står tre steder: `navigator/.htaccess` (fasit), `nginx.conf.eksempel` og `router.php` (utviklingsserveren). CSP tillater bare det innebygde skriptet i `index.html` med hashen. Endres det skriptet, skriver `test-api.php` ut den nye hashen, og den må byttes alle tre stedene og i nginx-oppsettet på serveren.
 
+Med automatisk oppdatering (avsnitt 12) kjører utrulleren en røyktest selv etter hvert bytte og ruller tilbake hvis den feiler. `test-drift.js` er da en grundigere sjekk av hele oppsettet, for eksempel etter endringer i vhost-fila eller nginx-oppsettet. Med `OPPDATER_NOKKEL` satt sjekker den også at `/api/utrulling` sier `"iOrden": true`.
+
 ## 9. Oppdatere koden
+
+Med automatisk oppdatering fra GitHub (avsnitt 12) gjøres dette av utrulleren, og ingen skal kjøre `git pull` på serveren. Det som står her, gjelder en vanlig git-utsjekk. Punktene om vhost-fila, nginx-oppsettet og `roller.php.eksempel` under gjelder i begge tilfeller. Med automatisk oppdatering ser du endringene i disse filene med `sudo -u deploy git -C /var/www/navigator/repo.git diff --stat <forrige sha> <ny sha> -- navigator/apache-vhost.conf.eksempel navigator/nginx.conf.eksempel navigator/konfig/roller.php.eksempel` (sha-ene står i `utrull.php status`), og `roller.php` er `/var/www/navigator/delt/konfig/roller.php`.
 
 ```bash
 cd /var/www/altinn-tilgangsmatrise
@@ -181,7 +189,7 @@ node navigator/verktoy/test-drift.js https://navigator.eksempel.no
 Git-kommandoene kjøres som `deploy`, som eier utsjekken. Som en annen bruker (også root) avviser git utsjekken («dubious ownership»).
 
 - `.htaccess`-filene gjelder med en gang. Har `apache-vhost.conf.eksempel` eller `nginx.conf.eksempel` endret seg, må endringen tas inn i serverens egen konfig for hånd.
-- Har `konfig/roller.php.eksempel` fått nye nøkler, legges de inn i `konfig/roller.php` ved behov. Standardverdiene gjelder ellers.
+- Har `konfig/roller.php.eksempel` fått nye nøkler, legges de inn i `konfig/roller.php` ved behov (med automatisk oppdatering: `/var/www/navigator/delt/konfig/roller.php`). Standardverdiene gjelder ellers.
 - `git pull` endrer ikke dataene som er i bruk, så lenge `data/.aktiv` finnes. Vil du bruke nye datafiler fra git, sletter du `data/.aktiv`, eller du venter til neste henting.
 - Viser `git status` endrede filer i `navigator/data/`, er `bygg-data.php` kjørt uten `--versjonert` før `data/.aktiv` fantes. Da stopper `git pull`. Legg filene fra git tilbake med `sudo -u deploy git checkout -- navigator/data`, og hent på nytt med oppdateringssiden (eller `bygg-data.php --versjonert`).
 - Rettighetene på `data/` (2775) og `konfig/roller.php` (0640) beholdes av git. Sjekk dem hvis du har klonet på nytt.
@@ -195,7 +203,7 @@ Dette trengs for å gjenopprette:
 | Lagringsmappa | `/var/lib/datanavigator/` | Daglig kopi med eiere og rettigheter, i en mappe bare root kan lese: `sudo install -d -m 0700 /backup` én gang, så `sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'`. Arkivet får da rettighet 0600. Innholdet er kryptert, bortsett fra metadata som `nokler/`, `grenser/` og oppdateringsloggen (se README). |
 | Hovednøkkelen | `hovednokkel` i konfig, eller `DATANAVIGATOR_HOVEDNOKKEL` | **Separat**, i kommunens passordhvelv, aldri i samme sikkerhetskopi som lagringsmappa. Uten den kan kontoene, endringsloggene og arbeidsområdene ikke åpnes for redigering. Arbeidsområdene kan da bare leses med delingslenkene. |
 | Hemmeligheten | `hemmelighet` i konfig | Også i passordhvelvet. Uten den samme verdien finnes ikke kontoene (konto-id-ene er HMAC av e-postadressen med den), og delingslenkene virker ikke. |
-| Resten av konfigen | `konfig/roller.php` | SMTP-passordet og nøkkelen til oppdateringssiden kan lages på nytt. Ta gjerne vare på hele fila i passordhvelvet. |
+| Resten av konfigen | `konfig/roller.php` (med automatisk oppdatering: `/var/www/navigator/delt/konfig/roller.php`, og `utrulling.php` ved siden av) | SMTP-passordet og nøkkelen til oppdateringssiden kan lages på nytt. Ta gjerne vare på hele fila i passordhvelvet. |
 | Koden og dataene | git og `data/` | Trengs ikke. Koden hentes fra git, og dataene hentes på nytt med oppdateringssiden. |
 
 Ta sikkerhetskopien uten konfigfila og uten miljøet (vhost-fila eller FPM-poolen med `DATANAVIGATOR_HOVEDNOKKEL`), eller lagre dem adskilt. Ellers ligger nøkkelen ved siden av dataene den beskytter. Sikkerhetskopier skal slettes etter avtalt tid (README, «Lagringstid»). En gammel sikkerhetskopi kan ha med kontoer og arbeidsområder som er slettet siden.
@@ -203,15 +211,18 @@ Ta sikkerhetskopien uten konfigfila og uten miljøet (vhost-fila eller FPM-poole
 Gjenoppretting:
 
 ```bash
-cd /var/www/altinn-tilgangsmatrise
+cd /var/www/altinn-tilgangsmatrise          # med automatisk oppdatering (avsnitt 12): cd /var/www/navigator/current
 sudo tar -C /var/lib -xzpf /backup/datanavigator-<dato>.tar.gz      # til en tom /var/lib/datanavigator
 sudo chown -R www-data:www-data /var/lib/datanavigator && sudo chmod 0700 /var/lib/datanavigator
-# Legg hovednokkel og hemmelighet fra passordhvelvet inn i navigator/konfig/roller.php (0640 root:www-data), så:
+# Legg hovednokkel og hemmelighet fra passordhvelvet inn i navigator/konfig/roller.php (0640 root:www-data; med
+# automatisk oppdatering i /var/www/navigator/delt/konfig/roller.php), så:
 sudo -u www-data php navigator/verktoy/roller-krypter.php status
 curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?tving=1"   # nye data
 ```
 
 `status` skriver én linje per mappe, for eksempel `kontoer: 3 kryptert med den gjeldende hovednøkkelen, 0 med en tidligere, 0 ukryptert, 0 med en hovednøkkel som ikke er satt opp, 0 avvist (skadet eller endret)`, og til slutt `Sist skrevet med: den gjeldende hovednøkkelen`. Alt er i orden når tallene for «ukryptert», «med en hovednøkkel som ikke er satt opp» og «avvist» er 0 i alle mappene, og utgangskoden er 0. Er tallet for «med en hovednøkkel som ikke er satt opp» over 0, eller står det «Sist skrevet med: en hovednøkkel som ikke er satt opp», er hovednøkkelen feil (kode 1). API-et svarer da 503 «hovednokkel» og lager eller endrer ingen filer, heller ikke for nye brukere. «Avvist» betyr at filene er endret, og API-et svarer 500 «skadet». Gjenopprettes lagringsmappa til en ny server, må `basisUrl` peke på den nye adressen.
+
+Med automatisk oppdatering (avsnitt 12) på en ny server: lag driftsbrukeren, deploy key og en git-utsjekk som i avsnitt 2, legg `roller.php` fra passordhvelvet i utsjekken (`navigator/konfig/roller.php`, `root:www-data` 0640), og kjør installeren (avsnitt 12, «Første installasjon»). Den kopierer `roller.php` til `/var/www/navigator/delt/konfig/` og lager en ny `utrulling.php` med ny hemmelighet for webhooken; legg den nye hemmeligheten inn i webhooken i GitHub. Har du tatt vare på `utrulling.php`, kan du i stedet legge den i `/var/www/navigator/delt/konfig/` (`deploy:www-data` 0640) før installeren kjøres. Gjenopprett så lagringsmappa som over, med kommandoene fra `/var/www/navigator/current`. Slett utsjekken når alt virker.
 
 ## 11. Feilsøking
 
@@ -241,3 +252,210 @@ sudo -u www-data php navigator/verktoy/test-smtp.php tjener 2525 /var/lib/naviga
 ```
 
 Sett så `vert => 'localhost'`, `port => 2525`, `cafil => '/var/lib/navigator-smtp-test/ca.pem'` og bruker/passord fra `/var/lib/navigator-smtp-test/innlogging` i konfig. E-postene havner i `/var/lib/navigator-smtp-test/post.jsonl`. Den er bare for test. Sett konfigen tilbake og slett mappa etterpå. `php navigator/verktoy/test-smtp.php` tester hele e-postflyten automatisk, uten nett.
+
+## 12. Automatisk oppdatering fra GitHub
+
+Serveren kan følge grenen `main` i GitHub-repoet selv. Det som er flettet inn i `main`, kommer ut på serveren innen et minutt, uten at noen logger inn på serveren. **Endringer kommer altså ut via `main`**: lag en gren, åpne en pull request, la testene i GitHub Actions (`.github/workflows/test.yml`) bli grønne, og flett inn. Skyv aldri noe rett til `main` som ikke skal i drift, og kjør ikke `git pull` på serveren.
+
+Slik virker det:
+
+1. GitHub sender en **webhook** til `https://<vert>/api/github` for hver push. `api/github.php` sjekker signaturen (HMAC-SHA256 med hemmeligheten), at den gjelder riktig repo og grenen `main`, og at leveringen ikke er sett før (verken leverings-id-en eller den samme kroppen). Så legger den et ønske i kømappa og svarer med en gang (202). Webserveren kjører aldri git og skriver aldri kode.
+2. **Utrulleren** `verktoy/utrull.php kjor` kjøres hvert minutt av driftsbrukeren `deploy` (cron eller systemd). Er køen tom, gjør den ingenting, bortsett fra at den selv ser etter ny commit hvert tiende minutt (`sjekkHvert`), i tilfelle en webhook ikke kom fram. Pingen `/api/oppdater?kode=1` legger også et ønske i køen.
+3. For en ny commit: `git fetch` til `repo.git`, sjekk at commit-en er en etterkommer av den som kjører (ellers avvises den, se `--tillat-tilbakespoling`), eventuelt at sjekkene i GitHub er grønne (`krevGronneSjekker`), og så `git archive` til en ny mappe `releases/<tid>-<sha>/`.
+4. **Sjekkene før byttet**: `php -l` på alle PHP-filer, at de nødvendige filene finnes, at CSP-hashen i `.htaccess`, `nginx.conf.eksempel` og `router.php` stemmer med skriptet i `index.html`, og en røyktest med `php -S` mot den nye utgaven. Røyktesten bruker en tom konfig for Egne roller og en egen, midlertidig tilstandsmappe, så den aldri skriver der webserveren kan skrive. Feiler noe, byttes ingenting, og commit-en er «avvist».
+5. **Byttet**: pågår en datahenting, venter utrulleren til den er ferdig (høyst `ventPaDatahenting`, 15 minutter), fordi omlastingen i neste punkt ellers ville stoppet den. Så byttes symlenken `current` atomisk til den nye utgaven, og kommandoene i `etterBytte` kjøres (får PHP til å bruke den nye koden).
+6. **Røyktesten over HTTP** mot den ekte adressen: `/api/utrulling` må melde den nye commit-en (beviser at PHP kjører den nye koden), forsiden må ha en CSP som tillater skriptet i den nye `index.html`, API-et må svare, Egne roller (`/api/konto` uten innlogging) og oppdateringssiden (`/api/oppdater` uten nøkkel) må svare som før byttet, og webhooken og konfigen må være sperret. Feiler den, **rulles det tilbake** til forrige utgave med en gang.
+7. De 5 nyeste utgavene beholdes (`behold`). Forrige utgave beholdes alltid.
+
+Datafilene (`data/`), konfigen og lagringsmappa til Egne roller deles av alle utgavene og røres ikke av en utrulling.
+
+### Mapper og rettigheter
+
+| Sti | Hva | Eier og rettighet |
+|---|---|---|
+| `/var/www/navigator/releases/<tid>-<sha>/` | Én utgave per commit, med `.utgave.json` (sha, tid, melding). Endres ikke etter at den er laget. | `deploy:deploy`, 0755/0644 |
+| `/var/www/navigator/current` | Symlenke til utgaven som gjelder. `DocumentRoot` / `root` er `/var/www/navigator/current/navigator`. | `deploy` |
+| `/var/www/navigator/delt/data/` | Datafilene, versjonsmappene `.v-…`, `.aktiv` og `.cache/`. `navigator/data` i hver utgave er en symlenke hit. Datafilene fra git i hver utgave ligger i `.data-fra-git/`. | `deploy:www-data`, **2775** |
+| `/var/www/navigator/delt/konfig/` | `roller.php` (`root:www-data` 0640) og `utrulling.php` (`deploy:www-data` 0640). Symlenket inn i `navigator/konfig/` i hver utgave. **Rediger dem her**, ikke i `current/` (`sudoedit` nekter å redigere en symlenke). | `deploy:www-data`, 0750 |
+| `/var/www/navigator/repo.git/` | Bart git-repo som koden hentes til | `deploy`, 0755 |
+| `/var/lib/navigator-utrulling/` | Tilstanden: `status.json`, låsfila `utrulling.laas` (0600, bare `deploy`), `logg/utrulling.logg` | `deploy:www-data`, **2750** |
+| `/var/lib/navigator-utrulling/ko/` | Køen: ønsker fra webhooken og pingen, leverings-id-ene (`.leveringer.json`), `.webhook.logg` og `.webhook-avvist.logg`. Bare webserveren skriver her; utrulleren leser og sletter. | `deploy:www-data`, **3770** (sticky-bit: webserveren kan ikke bytte ut filer som ikke er dens egne) |
+| `/var/lib/datanavigator/` | Lagringsmappa til Egne roller, som før | `www-data:www-data`, 0700 |
+
+Mappa over rota (`/var/www/navigator`) er sperret i vhost-fila (`Require all denied`), og bare `current/navigator` er webroten. `delt/` og `repo.git/` kan derfor ikke nås over HTTP.
+
+Arbeidsdelingen er med vilje streng. `www-data` kan bare legge små ønsker i køen og lese `status.json`. `deploy` kjører git, lager utgavene og bytter, men skriver aldri i en mappe der `www-data` kan legge symlenker, uten å gjøre det trygt (midlertidige filer med `O_EXCL` og navn som ikke kan gjettes, ingen `chmod` som følger symlenker). `kjor` og `tilbake` nekter å kjøre som noen annen enn eieren av `/var/www/navigator`, altså aldri som root eller `www-data`.
+
+### Driftsbrukeren og deploy key
+
+Driftsbrukeren trenger en hjemmemappe for SSH-nøkkelen. Lages den med `adduser --system` uten `--home`, får den `/nonexistent` (se avsnitt 2). En eksisterende `deploy` uten hjemmemappe får en med `sudo usermod -d /home/deploy deploy && sudo install -d -o deploy -g deploy -m 0750 /home/deploy`.
+
+Serveren henter koden med en egen SSH-nøkkel som bare kan lese dette ene repoet. Det anbefales også for et offentlig repo (da kan `kilde` alternativt være `https://github.com/magnehg/Altinn-tilgangsmatrise.git` uten nøkkel, og dette steget hoppes over).
+
+```bash
+sudo apt install git openssh-client
+sudo install -d -o deploy -g deploy -m 0700 /home/deploy/.ssh
+sudo -u deploy ssh-keygen -t ed25519 -N '' -C 'navigator-utrulling' -f /home/deploy/.ssh/navigator_deploy
+ssh-keyscan -t ed25519 github.com | sudo -u deploy tee -a /home/deploy/.ssh/known_hosts > /dev/null
+sudo ssh-keygen -lf /home/deploy/.ssh/known_hosts   # sammenlign med fingeravtrykket GitHub oppgir («GitHub's SSH key fingerprints»)
+sudo cat /home/deploy/.ssh/navigator_deploy.pub
+```
+
+I GitHub: repoet → **Settings → Deploy keys → Add deploy key**. Tittel `navigator-server`, lim inn den offentlige nøkkelen, og la **Allow write access** være av. `sshNokkel` i `utrulling.php` peker på den private nøkkelen (installeren setter `/home/deploy/.ssh/navigator_deploy` når `kilde` er en SSH-adresse), og `known_hosts` leses fra samme mappe (`sshKnownHosts` kan peke et annet sted). Utrulleren bruker `BatchMode`, `StrictHostKeyChecking=yes` og full sti til `known_hosts`, så den spør aldri om noe og avhenger ikke av hjemmemappa i `/etc/passwd`. Mangler `github.com` i `known_hosts`, feiler hentingen med «Host key verification failed».
+
+### Første installasjon (fra en vanlig git-utsjekk)
+
+Installeren går fra en utsjekk som i avsnitt 2 (`/var/www/altinn-tilgangsmatrise`) til oppsettet over. Den kopierer `navigator/data/` (med versjonsmappene og `.aktiv`) og `navigator/konfig/*.php` med eiere og rettigheter, lager `konfig/utrulling.php` med ny hemmelighet og statusnøkkel, lager den første utgaven fra commit-en som kjører i utsjekken, sjekker den og setter `current`. Utsjekken og lagringsmappa røres ikke, så det er bare å peke webserveren tilbake hvis noe går galt. Har utsjekken lokale endringer (bortsett fra `navigator/data/`), stopper den, fordi de ikke ville kommet med.
+
+Installeren kjøres som root, men bare fra en kopi som eies av root: utsjekken eies av `deploy`, og root skal ikke kjøre kode som andre kan endre. Som root lager den bare mappene, setter eiere og kopierer `data/` og `konfig/`. Git, den første utgaven og sjekkene (`php -l`, `php -S`) kjører den som `deploy` (med `runuser`).
+
+```bash
+cd /var/www/altinn-tilgangsmatrise
+sudo -u deploy git pull --ff-only           # siste gang: utsjekken på main, med utrull.php
+sudo -u deploy git status --short           # skal ikke vise noe
+sudo install -D -m 0644 -t /usr/local/lib/navigatoren-installer navigator/verktoy/utrull.php navigator/verktoy/utrulling-felles.php
+sudo php /usr/local/lib/navigatoren-installer/utrull.php installer --fra /var/www/altinn-tilgangsmatrise \
+     --rot /var/www/navigator --tilstand /var/lib/navigator-utrulling \
+     --kilde git@github.com:magnehg/Altinn-tilgangsmatrise.git --repo magnehg/Altinn-tilgangsmatrise \
+     --adresse https://navigator.eksempel.no/ --bruker deploy --webgruppe www-data \
+     --etter-bytte 'sudo -n /usr/bin/systemctl reload apache2'      # se tabellen under; utelates med nginx
+sudo rm -r /usr/local/lib/navigatoren-installer
+sudoedit /var/www/navigator/delt/konfig/utrulling.php            # les gjennom; kommentarene i fila forklarer valgene
+```
+
+`--etter-bytte` er kommandoen som får PHP til å bruke den nye koden etter byttet (se «Tømme OPcache etter byttet» under). **Med Apache må den settes**, her eller i `utrulling.php` etterpå; ellers ser røyktesten at PHP kjører den gamle koden, og hver utrulling rulles tilbake. Med nginx og `$realpath_root` utelates den.
+
+Installeren skriver ut neste steg. Forklaringene på alle valgene står også i `konfig/utrulling.php.eksempel`. Hemmeligheten til webhooken (`github.hemmelighet`) trengs i GitHub under; hent den med `sudo grep "'hemmelighet'" /var/www/navigator/delt/konfig/utrulling.php`, og legg den i passordhvelvet. Fram til første `kjor` sier statusen `"iOrden": false`, fordi ingen sjekk mot GitHub er gjort ennå.
+
+### Webserveren
+
+- **Apache**: i vhost-fila blir `DocumentRoot /var/www/navigator/current/navigator`, alle `<Directory /var/www/altinn-tilgangsmatrise/navigator…>` blir `<Directory /var/www/navigator/current/navigator…>`, og blokken `<Directory /var/www/navigator>` med `Options FollowSymLinks` og `Require all denied` kommer i tillegg. Webroten trenger `Options FollowSymLinks` (symlenkene til `delt/`). Se `navigator/apache-vhost.conf.eksempel`. `sudo apachectl configtest && sudo systemctl reload apache2`.
+- **nginx**: `root /var/www/navigator/current/navigator;`, og i begge `location`-blokkene for PHP `fastcgi_param SCRIPT_FILENAME $realpath_root/api/index.php;` og `fastcgi_param DOCUMENT_ROOT $realpath_root;`. Med `$realpath_root` får PHP-FPM den faktiske stien til utgaven, så OPcache ikke blander gammel og ny kode, og ingen omlasting trengs. Se `navigator/nginx.conf.eksempel`. `sudo nginx -t && sudo systemctl reload nginx`.
+
+### Tømme OPcache etter byttet (etterBytte og sudoers)
+
+PHP holder kompilert kode i OPcache. Uten en omlasting kan Apache med mod_php og PHP-FPM bak Apache fortsette å kjøre den gamle utgaven. Røyktesten ser det (`/api/utrulling` melder den gamle commit-en) og ruller tilbake. Derfor:
+
+| Oppsett | `etterBytte` i `utrulling.php` | sudoers-linje |
+|---|---|---|
+| Apache med mod_php | `'sudo -n /usr/bin/systemctl reload apache2'` | `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload apache2` |
+| Apache med PHP-FPM | `'sudo -n /usr/bin/systemctl reload php8.3-fpm'` | `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.3-fpm` |
+| nginx med PHP-FPM og `$realpath_root` | ingenting (tom liste) | ingen |
+
+```bash
+sudo install -m 0440 /var/www/navigator/current/navigator/verktoy/utrulling/navigatoren-utrulling.sudoers.eksempel /etc/sudoers.d/navigatoren-utrulling
+sudoedit /etc/sudoers.d/navigatoren-utrulling     # behold bare linja for ditt oppsett
+sudo visudo -cf /etc/sudoers.d/navigatoren-utrulling
+```
+
+Kommandoen i `etterBytte` må være nøyaktig den samme som i sudoers, med full sti og `-n`.
+
+Omlastingene er ikke like snille. `systemctl reload apache2` (graceful) lar forespørsler som pågår, bli ferdige. `systemctl reload php8.3-fpm` sender USR2 til PHP-FPM, og med standardverdien `process_control_timeout = 0` stopper det forespørsler som pågår med en gang, også en datahenting fra `/api/oppdater` (den fortsetter etter svaret). Derfor venter utrulleren før byttet til en datahenting som pågår, er ferdig (statussiden melder `"datahentingPagar"`; høyst `ventPaDatahenting`, 15 minutter). Ventingen krever `adresse` og `statusNokkel`. Med nginx og `$realpath_root` trengs ingen omlasting, så ingenting blir avbrutt. Blir en henting likevel stoppet, står det i statusen til oppdateringssiden, og neste ping henter på nytt etter `ventEtterFeil`.
+
+### Sjekk
+
+```bash
+sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php sjekk
+node navigator/verktoy/test-drift.js https://navigator.eksempel.no    # fra en utviklermaskin
+```
+
+`sjekk` går gjennom konfig, mapper, eiere og rettigheter (blant annet at `utrulling.php` og `roller.php` ikke kan skrives av gruppen, at kømappa har sticky-bit og at låsfila er 0600), deploy key og `known_hosts`, og kontakten med GitHub (`git ls-remote`), uten å endre noe. Den skal gi `0 feil`.
+
+### Cron eller systemd
+
+Utrulleren kjøres som `deploy`, aldri som root eller `www-data` (den nekter). Velg én av disse:
+
+```bash
+# cron (e-post til MAILTO bare når noe er rullet ut eller noe nytt har gått galt):
+sudo install -m 0644 /var/www/navigator/current/navigator/verktoy/utrulling/navigatoren-utrulling.cron.eksempel /etc/cron.d/navigatoren-utrulling
+sudoedit /etc/cron.d/navigatoren-utrulling       # MAILTO
+
+# eller systemd (timeren hvert minutt, og .path starter med en gang et ønske kommer i køen):
+cd /var/www/navigator/current/navigator/verktoy/utrulling
+sudo install -m 0644 navigatoren-utrulling.service.eksempel /etc/systemd/system/navigatoren-utrulling.service
+sudo install -m 0644 navigatoren-utrulling.timer.eksempel /etc/systemd/system/navigatoren-utrulling.timer
+sudo install -m 0644 navigatoren-utrulling.path.eksempel /etc/systemd/system/navigatoren-utrulling.path
+sudo systemctl daemon-reload && sudo systemctl enable --now navigatoren-utrulling.timer navigatoren-utrulling.path
+journalctl -u navigatoren-utrulling.service -n 50
+```
+
+Så den første kjøringen, som sjekker mot GitHub og setter statusen: `sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php kjor` (skal si «Ingen endring»). Kjøringene kan ikke gå samtidig (låsfila `utrulling.laas`). Kommer flere push mens en utrulling pågår, tas bare den nyeste commit-en.
+
+### Webhook i GitHub
+
+Repoet → **Settings → Webhooks → Add webhook**:
+
+| Felt | Verdi |
+|---|---|
+| Payload URL | `https://navigator.eksempel.no/api/github` |
+| Content type | `application/json` |
+| Secret | `github.hemmelighet` fra `utrulling.php` (64 tegn) |
+| SSL verification | Enable |
+| Which events | **Just the push event** |
+| Active | på |
+
+GitHub sender en `ping` med en gang; under **Recent Deliveries** skal den ha svar 200 `{"status":"ok"}`. En push til `main` gir 202 `{"status":"lagt i kø"}`, til andre grener 200 `ignorert`. Svarene: 401 feil signatur, 403 feil repo, 413 for stor kropp, 415 ikke JSON, 503 når hemmeligheten ikke er satt. En «Redeliver» av samme levering gir 200 `allerede mottatt` og gjør ingenting; bruk `utrull.php kjor --tving` i stedet.
+
+### CSP-hashen med nginx
+
+Med Apache følger CSP med utgaven (`.htaccess`). Med nginx står den i serverens eget oppsett. Endres det innebygde skriptet i `index.html`, feiler røyktesten etter byttet («CSP-hodet fra serveren tillater ikke skriptet i den nye index.html»), og det rulles tilbake. Gjør det slik: legg den nye hashen *ved siden av* den gamle i `script-src` i nginx-oppsettet (`script-src 'self' 'sha256-gammel' 'sha256-ny';`), `sudo nginx -t && sudo systemctl reload nginx`, og kjør `sudo -u deploy php …/utrull.php kjor --tving`. Den nye hashen står i feilmeldingen.
+
+**La den gamle hashen stå** så lenge en utgave i `releases/` bruker den (de 5 siste utgavene). Ellers får en tilbakerulling til en slik utgave en CSP som stopper skriptet, og siden blir blank. `tilbake` ser det i røyktesten og bytter da tilbake til utgaven som kjørte. To hasher i `script-src` er ufarlig.
+
+### Status og overvåking
+
+```bash
+sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php status    # JSON; kode 0 når iOrden
+curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" https://navigator.eksempel.no/api/utrulling
+```
+
+`/api/utrulling` tar `oppdatering.nokkel` fra `roller.php` (samme nøkkel som den eksterne pingen) eller `statusNokkel` fra `utrulling.php`, i hodet `X-Oppdater-Nokkel`, som `Authorization: Bearer` eller som `?nokkel=`. Uten nøkkel gir den 403. Svaret har `kjorende` (utgaven PHP faktisk kjører), `gjeldende` og `forrige`, `sistePaGren` (siste commit på `main` som er sett), `sisteSjekk`, `sisteForsok` (med `resultat`: `utrullet`, `ingen endring`, `venter på sjekker`, `avvist`, `tilbakerullet`, `tilbake manuelt`, `feilet` eller `installert`), `avvist`, `kjorer`, `henger`, `iKo` og `datahentingPagar`.
+
+`"iOrden": true` betyr: siste forsøk gikk bra, ingen kjøring henger, siste vellykkede sjekk mot GitHub er nyere enn `maksAlder` (1 time), serveren kjører den nyeste commit-en på `main`, og PHP kjører den samme utgaven som `current` peker på. En enkelt nettfeil mot GitHub er i orden så lenge forrige sjekk er ny nok. Legg overvåkingen inn ved siden av den for datahentingen (avsnitt 7):
+
+```cron
+45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/utrulling | grep -q '"iOrden": true' || echo "Navigatøren: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"
+```
+
+Pingen kan også be om en sjekk av koden med en gang: `/api/oppdater?kode=1` (samme nøkkel). Svaret har da `"kode": "sjekk lagt i kø"`.
+
+### Rulle tilbake for hånd
+
+```bash
+sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php tilbake                  # til forrige utgave
+sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php tilbake 20261224T101500Z-1a2b3c4d5e6f
+```
+
+`tilbake` venter på en datahenting som pågår, og kjører `etterBytte` og røyktesten. Feiler røyktesten for utgaven det rulles tilbake til, byttes det tilbake til utgaven som kjørte, og kommandoen gir kode 1 (med `--tving` blir den nye utgaven stående likevel). Commit-en det ble rullet tilbake fra, rulles ikke ut igjen før det kommer en ny commit på `main` (eller med `kjor --tving`), også etter flere `tilbake` på rad. Så lenge en eldre utgave kjører enn den nyeste på `main`, melder statusen `"iOrden": false`, slik at det ikke blir glemt. Den varige løsningen er en ny commit på `main` som retter feilen (for eksempel `git revert` i en pull request).
+
+### Sjekker i GitHub (valgfritt)
+
+Med `'krevGronneSjekker' => true` under `github` i `utrulling.php` rulles en commit bare ut når alle sjekkene i GitHub for den (check runs, her jobbene i `.github/workflows/test.yml`) er ferdige og grønne. Uferdige sjekker gir `venter på sjekker` (prøves igjen hvert annet minutt i høyst `ventPaSjekkerMaks`, 1 time), og røde gir `avvist`. Utrulleren spør `api.github.com` og må nå den. For et privat repo trengs et token: GitHub → **Settings → Developer settings → Fine-grained tokens**, bare dette repoet, bare **Checks: Read-only**. Tokenet trengs bare av utrulleren, så legg det i en egen fil som bare `deploy` kan lese, ikke i `utrulling.php` (den kan webserveren lese):
+
+```bash
+sudo install -d -o deploy -g deploy -m 0700 /home/deploy/.config
+sudo -u deploy sh -c 'umask 077; cat > /home/deploy/.config/navigator-github-token'   # lim inn tokenet, så Ctrl-D
+```
+
+og sett `'tokenFil' => '/home/deploy/.config/navigator-github-token'` under `github`. Standard er av: testene i Actions kjører uansett for hver pull request, og sjekkene før byttet på serveren gjelder alltid.
+
+### Feilsøking
+
+| Symptom | Årsak og løsning |
+|---|---|
+| Ingen levering under **Recent Deliveries**, eller tidsavbrudd | Feil Payload URL, eller brannmuren slipper ikke GitHub inn på 443. Reserven tar likevel commit-en innen 10 minutter. |
+| 401 «Ugyldig signatur» | Secret i GitHub er ikke lik `github.hemmelighet`. |
+| 503 «Automatisk oppdatering er ikke satt opp» | `utrulling.php` mangler eller kan ikke leses av `www-data` (skal være `deploy:www-data` 0640), eller hemmeligheten er kortere enn 32 tegn. |
+| 202, men ingenting skjer | Cron eller systemd kjører ikke utrulleren, eller `deploy` kan ikke lese køen. Se `ls -la /var/lib/navigator-utrulling/ko/` og kjør `sudo -u deploy php …/utrull.php kjor` for hånd. |
+| «Kjør utrulleren som eieren av /var/www/navigator» | Kjørt som root eller en annen bruker. Bruk `sudo -u deploy`. |
+| «git fetch feilet: Permission denied (publickey)» | Deploy key mangler i GitHub, eller `sshNokkel` peker feil. «Host key verification failed»: `github.com` mangler i `known_hosts` ved siden av nøkkelen (se «Driftsbrukeren og deploy key»). |
+| «avvist: Commit-en er ikke en etterkommer av den som kjører …» | Historikken på `main` er skrevet om eller spolt tilbake (force push). Sjekk hva som har skjedd, og kjør `kjor --tillat-tilbakespoling` hvis det er meningen. |
+| «avvist: Utgaven bestod ikke sjekkene før byttet: php -l …» | Syntaksfeil, manglende fil eller feil CSP-hash i commit-en. Ingenting er byttet. Rett det med en ny commit på `main`. |
+| «avvist: … /api/konto gir 500» | Egne roller feiler i den nye utgaven. Ingenting er byttet. Rett det med en ny commit på `main`. |
+| «tilbakerullet: … kjørende commit … ikke …» | PHP kjører fortsatt den gamle koden: `etterBytte` mangler eller virker ikke (sudoers). Se tabellen over, og kjør `kjor --tving`. |
+| «tilbakerullet: … CSP-hodet fra serveren …» | nginx med gammel hash, se «CSP-hashen med nginx». |
+| Status `"henger": true` | En kjøring har gått lenger enn `hengerEtter` (15 minutter). Se loggen; neste kjøring tar over når låsen er ledig. |
+
+Loggene: `/var/lib/navigator-utrulling/logg/utrulling.logg` (hver kjøring med årsak), `/var/lib/navigator-utrulling/ko/.webhook.logg` (hver levering med gyldig signatur: tid, leverings-id, hendelse og svar, uten kropp og signatur), `/var/lib/navigator-utrulling/ko/.webhook-avvist.logg` (kall uten gyldig signatur, holdt for seg så de ikke fortrenger de ekte leveringene), og `journalctl -u navigatoren-utrulling` eller e-posten fra cron. `sudo -u deploy php …/utrull.php sjekk` går gjennom konfig, mapper, rettigheter og kontakten med GitHub uten å endre noe.
+
+Sikkerhetskopi (avsnitt 10): konfigen ligger nå i `delt/konfig/` (`roller.php` og `utrulling.php`, med hemmeligheten til webhooken); ta vare på den i passordhvelvet som før. Utgavene, `repo.git`, `delt/data/` og tilstandsmappa trengs ikke: koden hentes fra GitHub, og dataene hentes på nytt med oppdateringssiden.

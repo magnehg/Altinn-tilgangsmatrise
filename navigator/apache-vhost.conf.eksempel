@@ -1,5 +1,8 @@
 # Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM). Se også navigator/INSTALL.md.
-# Repoet ligger her i /var/www/altinn-tilgangsmatrise, og webroten er mappa navigator/ i det.
+# Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
+# symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
+# Uten automatisk oppdatering (en vanlig git-utsjekk): bytt /var/www/navigator/current med /var/www/altinn-tilgangsmatrise
+# overalt i fila, og fjern blokken for /var/www/navigator.
 # Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
 #   a2enmod rewrite headers ssl && a2ensite datanavigator && apachectl configtest && systemctl reload apache2
 #
@@ -13,7 +16,7 @@
 
 <VirtualHost *:443>
     ServerName navigator.eksempel.no
-    DocumentRoot /var/www/altinn-tilgangsmatrise/navigator
+    DocumentRoot /var/www/navigator/current/navigator
 
     SSLEngine on
     SSLCertificateFile    /etc/letsencrypt/live/navigator.eksempel.no/fullchain.pem
@@ -31,24 +34,36 @@
     # En id med kodet skråstrek (%2F) skal nå API-et og få 400 «Ugyldig id», ikke 404 fra Apache.
     AllowEncodedSlashes NoDecode
 
-    <Directory /var/www/altinn-tilgangsmatrise/navigator>
+    # Største kropp i en forespørsel (1 MB, som client_max_body_size i nginx-eksemplet). Egne roller tar imot høyst
+    # 256 KB, og webhooken fra GitHub (/api/github) avviser selv kropper over maksStorrelse i konfig/utrulling.php.
+    LimitRequestBody 1048576
+
+    # Utgavene, det delte (data, konfig) og git-repoet: ikke over HTTP, bortsett fra webroten under. FollowSymLinks
+    # trengs for symlenkene current og navigator/data.
+    <Directory /var/www/navigator>
+        Options FollowSymLinks
+        AllowOverride None
+        Require all denied
+    </Directory>
+    <Directory /var/www/navigator/current/navigator>
         # .htaccess trengs (omskriving av /api/*, sperrer, sikkerhetshoder). Uten AllowOverride All må alt i
         # navigator/.htaccess og undermappenes .htaccess flyttes hit.
+        Options FollowSymLinks
         AllowOverride All
         Require all granted
     </Directory>
 
     # Ekstra sikring i tillegg til .htaccess
-    <Directory /var/www/altinn-tilgangsmatrise/navigator/verktoy>
+    <Directory /var/www/navigator/current/navigator/verktoy>
         Require all denied
     </Directory>
-    <Directory /var/www/altinn-tilgangsmatrise/navigator/data>
+    <Directory /var/www/navigator/current/navigator/data>
         Require all denied
     </Directory>
-    <Directory /var/www/altinn-tilgangsmatrise/navigator/lagring>
+    <Directory /var/www/navigator/current/navigator/lagring>
         Require all denied
     </Directory>
-    <Directory /var/www/altinn-tilgangsmatrise/navigator/konfig>
+    <Directory /var/www/navigator/current/navigator/konfig>
         Require all denied
     </Directory>
     # Påkrevd i drift: lagringen for Egne roller skal ligge utenfor webroten, f.eks. /var/lib/datanavigator
@@ -60,6 +75,10 @@
     # (verktoy/roller-krypter.php) da må få den samme variabelen. Med PHP-FPM kan den i stedet settes i poolen:
     # env[DATANAVIGATOR_HOVEDNOKKEL] = …  Se README, «Kryptering av lagringen».
     # SetEnv DATANAVIGATOR_HOVEDNOKKEL "<32 tilfeldige byte i base64>"
+
+    # Automatisk oppdatering fra GitHub: etter hvert bytte av «current» må PHP slutte å bruke den gamle koden. Med
+    # mod_php gjør utrulleren det med «apache2ctl graceful» / «systemctl reload apache2», med PHP-FPM med
+    # «systemctl reload php8.3-fpm» (etterBytte i konfig/utrulling.php, med en smal sudoers-regel). Se INSTALL.md, avsnitt 12.
 
     # Oppdateringssiden (/api/oppdater, kalt av en ekstern tjeneste) fortsetter hentingen etter svaret. Med PHP-FPM må
     # request_terminate_timeout i poolen være 0 eller minst 600; med mod_fcgid må FcgidIOTimeout og FcgidBusyTimeout

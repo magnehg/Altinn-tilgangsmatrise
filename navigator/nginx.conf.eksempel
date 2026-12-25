@@ -1,5 +1,7 @@
 # Eksempel på serverblokk for Navigatøren med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
-# Repoet ligger her i /var/www/altinn-tilgangsmatrise, og webroten er mappa navigator/ i det.
+# Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
+# symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
+# Uten automatisk oppdatering (en vanlig git-utsjekk): root /var/www/altinn-tilgangsmatrise/navigator.
 # Kopier til /etc/nginx/sites-available/datanavigator, tilpass navn, stier og PHP-versjon, og kjør
 #   ln -s ../sites-available/datanavigator /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
 #
@@ -25,7 +27,7 @@ server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name navigator.eksempel.no;
-    root /var/www/altinn-tilgangsmatrise/navigator;
+    root /var/www/navigator/current/navigator;
     index index.html;
 
     ssl_certificate     /etc/letsencrypt/live/navigator.eksempel.no/fullchain.pem;
@@ -35,10 +37,12 @@ server {
     server_tokens off;          # ikke versjonen i svar og feilsider
     charset utf-8;
     charset_types text/css application/javascript application/json image/svg+xml;
-    client_max_body_size 1m;    # Egne roller tar imot høyst 256 KB JSON
+    client_max_body_size 1m;    # Egne roller tar imot høyst 256 KB JSON, webhooken fra GitHub høyst maksStorrelse (1 MB)
 
     # Sikkerhetshoder (som i navigator/.htaccess). «always» gjør at de også står på feilsvar.
     # NB: en location med egen add_header arver ikke disse, så gjenta dem der.
+    # Endres det innebygde skriptet i index.html, må hashen i CSP byttes her på serveren for hånd før utgaven kan rulles
+    # ut: røyktesten i utrulleren ser at CSP-hodet ikke stemmer, og ruller tilbake (INSTALL.md, avsnitt 12).
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -56,12 +60,15 @@ server {
     location ~ /\.                                  { return 403; }
     location ~ \.(py|md|ser|tmp|eksempel|logg)$     { return 403; }
 
+    # PHP får stien med symlenken current løst opp ($realpath_root), så etter et bytte av utgave kjører PHP-FPM den nye
+    # koden med en gang, uten at OPcache eller hurtigbufferen for stier må tømmes.
     # Oppdateringssiden sender svaret før hentingen er ferdig (fastcgi_finish_request); uten komprimering, så svaret
     # ikke holdes tilbake. Kalles av en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel.
     location = /api/oppdater {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/api/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
         fastcgi_param SCRIPT_NAME /api/index.php;
         fastcgi_param PATH_INFO $datanavigator_sti;
         # API-et setter noen av de samme hodene selv; skjul dem, så de ikke står to ganger.
@@ -71,11 +78,13 @@ server {
         gzip off;
     }
 
-    # Alt annet under /api går til api/index.php. Ingen andre PHP-filer kjøres.
+    # Alt annet under /api går til api/index.php (også webhooken /api/github og statussiden /api/utrulling).
+    # Ingen andre PHP-filer kjøres.
     location ~ ^/api(/|$) {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/api/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
         fastcgi_param SCRIPT_NAME /api/index.php;
         fastcgi_param PATH_INFO $datanavigator_sti;
         fastcgi_hide_header X-Content-Type-Options;

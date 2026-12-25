@@ -18,7 +18,9 @@
  * hvert hode bare én gang, ingen versjon i Server-hodet), at http:// sender videre til https://, at verktoy/, data/
  * (også versjonsmappene, .aktiv og .cache), konfig/, lagring/, skjulte filer, eksempelfiler, dokumentasjon og andre
  * PHP-filer enn api/index.php ikke kan hentes (403 eller 404, også med kodede og doble skråstreker og ../), at
- * oppdateringssiden avviser manglende og feil nøkkel, og en røyktest i Chromium: forsiden, et fullmaktsområde, en pakke,
+ * oppdateringssiden avviser manglende og feil nøkkel, at webhooken (/api/github) avviser GET og kall uten signatur og
+ * statussiden for utrullingen (/api/utrulling) manglende og feil nøkkel (med OPPDATER_NOKKEL i miljøet også at
+ * utrullingen er i orden og at serveren kjører utgaven som ble rullet ut), og en røyktest i Chromium: forsiden, et fullmaktsområde, en pakke,
  * en tjeneste, Datakart i begge visningene og Egne roller (innlogging), uten konsollfeil og uten brudd på CSP.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
@@ -122,13 +124,15 @@ function cspFraHtaccess() {
     '/apache-vhost.conf.eksempel', '/nginx.conf.eksempel', '/INSTALL.md', '/router.php', '/testutgave/patcher.py',
     '//data/meta.json', '/./data/meta.json', '/%64ata/meta.json', '/data%2Fmeta.json', '/DATA/meta.json', '/api/../data/meta.json',
     '/api/%2e%2e/data/meta.json', '/assets/../konfig/roller.php', '/verktoy%2Ftest-api.php', '/data/meta.json%00', '/konfig/roller.php~',
-    '/oppdatering-status.json', '/logg/oppdatering.logg'];
+    '/oppdatering-status.json', '/logg/oppdatering.logg', '/api/github.php', '/api/utrulling.php', '/konfig/utrulling.php',
+    '/konfig/utrulling.php.eksempel', '/verktoy/utrull.php', '/verktoy/utrulling-felles.php', '/verktoy/test-utrulling.php',
+    '/verktoy/utrulling/navigatoren-utrulling.service.eksempel', '/.utgave.json', '/ko/', '/status.json'];
   // Versjonsmappa som data/.aktiv peker på, kan ikke gjettes utenfra; prøv en som ligner.
   sperrer.push('/data/.v-20261225T000000Z-abcdef/meta.json');
   for (const sti of sperrer) {
     let r;
     try { r = await hent(sti); } catch (e) { sjekk(`${sti} kan ikke hentes`, false, e.message); continue; }
-    const lekker = /"generert"|<\?php|hovednokkel|'nokkel'|roller-krypt-1|"tjenester"\s*:|DATANAVIGATOR_API/.test(r.kropp);
+    const lekker = /"generert"|<\?php|hovednokkel|'nokkel'|'hemmelighet'|roller-krypt-1|"tjenester"\s*:|DATANAVIGATOR_API|"utgave"\s*:|\[remote/.test(r.kropp);
     sjekk(`${sti}: ${r.status}`, (r.status === 403 || r.status === 404 || (r.status === 400 && sti.includes('%00'))) && !lekker, r.status + ' ' + r.kropp.slice(0, 120));
   }
   for (const [sti, type] of [['/', 'text/html'], ['/assets/app.js', 'javascript'], ['/assets/app.css', 'text/css'], ['/assets/favicon.svg', 'image/svg+xml'], ['/api/meta', 'application/json']]) {
@@ -146,6 +150,23 @@ function cspFraHtaccess() {
     ['feil nøkkel i adressen', '/api/oppdater?nokkel=feil', {}], ['feil Bearer-nøkkel', '/api/oppdater?status=1', { Authorization: 'Bearer feil' }]]) {
     const r = await hent(sti, { hoder });
     sjekk(`oppdateringssiden ${hva}: 403 {"feil":"Ingen tilgang."}`, r.status === 403 && r.json && r.json.feil === 'Ingen tilgang.', r.status + ' ' + r.kropp.slice(0, 200));
+  }
+
+  // Automatisk oppdatering fra GitHub: webhooken tar bare signerte POST, og statussiden krever nøkkel.
+  const ghGet = await hent('/api/github');
+  sjekk('/api/github med GET: 405', ghGet.status === 405 && ghGet.json && !!ghGet.json.feil, ghGet.status + ' ' + ghGet.kropp.slice(0, 200));
+  const ghPost = await hent('/api/github', { metode: 'POST', hoder: { 'Content-Type': 'application/json', 'X-GitHub-Event': 'push', 'X-GitHub-Delivery': 'test-drift' } });
+  sjekk('/api/github uten signatur: 401 (eller 503 når automatisk oppdatering ikke er satt opp)', (ghPost.status === 401 || ghPost.status === 503) && ghPost.json && !!ghPost.json.feil,
+    ghPost.status + ' ' + ghPost.kropp.slice(0, 200));
+  for (const [hva, hoder] of [['uten nøkkel', {}], ['feil nøkkel', { 'X-Oppdater-Nokkel': 'feil-' + 'x'.repeat(60) }]]) {
+    const r = await hent('/api/utrulling', { hoder });
+    sjekk(`/api/utrulling ${hva}: 403`, r.status === 403 && r.json && r.json.feil === 'Ingen tilgang.', r.status + ' ' + r.kropp.slice(0, 200));
+  }
+  if (process.env.OPPDATER_NOKKEL) {
+    const r = await hent('/api/utrulling', { hoder: { 'X-Oppdater-Nokkel': process.env.OPPDATER_NOKKEL } });
+    if (r.status === 404) console.log('  info automatisk oppdatering fra GitHub er ikke satt opp (/api/utrulling: 404)');
+    else sjekk('/api/utrulling med nøkkel: 200, iOrden og kjørende utgave lik gjeldende', r.status === 200 && r.json && r.json.iOrden === true
+      && r.json.kjorende && r.json.gjeldende && r.json.kjorende.sha === r.json.gjeldende.sha, r.status + ' ' + r.kropp.slice(0, 400));
   }
 
   // ---------- oppdatering med riktig nøkkel ----------

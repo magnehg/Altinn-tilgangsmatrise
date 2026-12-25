@@ -1527,10 +1527,13 @@ const grafen = (side) => side.evaluate(() => {
       const ru = await ov.evaluate(() => ({ hash: location.hash, notis: !!document.querySelector('.ov-notis'), trykket: document.querySelectorAll('.kart-g-gruppe[aria-pressed="true"]').length }));
       sjekk('oversikt: merk=rolle: sammen med u=e markerer rollens pakker (inndelt etter pakke) uten feil forklaring', /^#\/datakart\?omrade=forhold-ved-virksomheten&merk=rolle:daglig-leder&fra=rolle$/.test(ru.hash) && !ru.notis && ru.trykket > 5, JSON.stringify(ru));
       sjekk('oversikt: etiketten «Markert» vises med kolon (fra stilarket)', await ov.evaluate(() => getComputedStyle(document.querySelector('.ov-markert-t'), '::after').content === '":"'));
-      // kolonneoverskriften for NAV: forkortelsen står bare én gang i navnet
+      // kolonneoverskriften for NAV: forkortelsen står bare én gang i navnet, og ikke i parentes (det ser talestyring og
+      // axe-core bort fra, så den synlige teksten ville ikke stått i navnet)
       await til('#/datakart?visning=eiere', '#ov-rot .ov-rutenett');
-      const nav = await ov.evaluate(() => [...document.querySelectorAll('th.ov-kol a')].map((a) => a.getAttribute('aria-label')).filter((l) => /\(([^()]+)\).*\(\1\)/.test(l)));
-      sjekk('Hvem eier hva: ingen kolonneoverskrift gjentar forkortelsen (som «… (NAV) (NAV)»)', nav.length === 0, nav.join(', '));
+      const nav = await ov.evaluate(() => [...document.querySelectorAll('th.ov-kol a')].map((a) => ({ al: a.getAttribute('aria-label'), synlig: a.textContent.trim() }))
+        .filter(({ al, synlig }) => { const ord = (t) => ' ' + t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ') + ' ';
+          return /\(([^()]+)\).*\(\1\)/.test(al) || !ord(al.replace(/\([^()]*\)/g, '')).includes(ord(synlig)) || ord(al).split(ord(synlig)).length > 2; }).map((x) => x.al));
+      sjekk('Hvem eier hva: kolonneoverskriftene har forkortelsen én gang i navnet og utenfor parentes (som «Arbeids- og velferdsetaten, NAV»)', nav.length === 0, nav.join(', '));
       // Oversikt lever videre når en annen rute vises: endret vindusstørrelse tegner ikke treet på nytt utenfor siden
       await til('#/datakart?omrade=forhold-ved-virksomheten');
       await ov.evaluate(() => { const o = window.__oversikt; window.__frakoblet = 0; const f = o.K.graf.bind(o.K); o.K.graf = (...a) => { if (!o.rot.isConnected) window.__frakoblet++; return f(...a); }; o.__grafFor = f; });

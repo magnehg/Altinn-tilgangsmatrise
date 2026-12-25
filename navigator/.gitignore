@@ -9,3 +9,5 @@ data/.bygg.laas
 # Egne roller: lagring (e-postadresser, arbeidsområder, nøkler) og lokal konfig skal aldri i git
 lagring/
 konfig/roller.php
+# Automatisk oppdatering fra GitHub: lokal konfig med hemmeligheter (se konfig/utrulling.php.eksempel)
+konfig/utrulling.php

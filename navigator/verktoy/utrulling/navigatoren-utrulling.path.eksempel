@@ -1,0 +1,14 @@
+# Navigatøren: start utrulleren med en gang webhooken (/api/github) eller pingen (/api/oppdater?kode=1) har lagt et
+# ønske i køen. Ønskene er *.json i kømappa; de skjulte filene der (.leveringer.json, .webhook.logg) teller ikke.
+# Se navigatoren-utrulling.service.eksempel.
+[Unit]
+Description=Navigatøren: ønske om utrulling i køen
+
+[Path]
+PathExistsGlob=/var/lib/navigator-utrulling/ko/*.json
+Unit=navigatoren-utrulling.service
+TriggerLimitIntervalSec=60
+TriggerLimitBurst=10
+
+[Install]
+WantedBy=paths.target

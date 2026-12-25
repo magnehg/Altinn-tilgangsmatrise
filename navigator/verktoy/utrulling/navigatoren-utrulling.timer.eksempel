@@ -1,0 +1,13 @@
+# Navigatøren: kjør utrulleren hvert minutt (reserven: den ser selv etter ny kode hvert sjekkHvert sekund, og tar
+# ønsker fra webhooken som navigatoren-utrulling.path ikke har tatt). Se navigatoren-utrulling.service.eksempel.
+[Unit]
+Description=Navigatøren: se etter ny kode fra GitHub hvert minutt
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=navigatoren-utrulling.service
+
+[Install]
+WantedBy=timers.target

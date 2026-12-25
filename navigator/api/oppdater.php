@@ -14,6 +14,9 @@
  *   403 {"feil":"Ingen tilgang."}          nøkkel mangler, er feil, eller ingen nøkkel er satt i konfig
  * ?status=1 (med nøkkel) viser siste kjøring: start, slutt, varighet, om den lyktes, antall og neste tidligste start.
  * ?tving=1 (med nøkkel) starter selv om minsteAvstand ikke er gått (men aldri to kjøringer samtidig).
+ * ?kode=1 (med nøkkel) ber i tillegg utrulleren se etter ny kode på GitHub ved neste kjøring (verktoy/utrull.php), så
+ * reserven for webhooken virker også når pingen er det eneste som kommer jevnlig. Svaret får feltet «kode»:
+ * «sjekk lagt i kø», «ikke satt opp» eller «kan ikke skrive i kømappa». Datahentingen går som ellers.
  *
  * Konfig: seksjonen 'oppdatering' i konfig/roller.php (eller fila i DATANAVIGATOR_KONFIG), se roller.php.eksempel.
  * Lås, status og logg ligger i lagringsmappa (utenfor webroten i drift): oppdatering.laas, oppdatering-status.json
@@ -53,8 +56,32 @@ function oppd_konfig(): array
     ], $k);
 }
 
+/** Felt som legges til i neste vellykkede svar (brukes av ?kode=1). */
+function oppd_tillegg(?array $sett = null): array
+{
+    static $tillegg = [];
+    if ($sett !== null) {
+        $tillegg = $sett;
+    }
+    return $tillegg;
+}
+
+/** ?kode=1: legger et ønske om å se etter ny kode i køen til utrulleren (se verktoy/utrulling-felles.php). */
+function oppd_be_om_kodesjekk(): string
+{
+    require_once __DIR__ . '/../verktoy/utrulling-felles.php';
+    $k = utr_konfig();
+    if (!utr_satt_opp($k)) {
+        return 'ikke satt opp';
+    }
+    return utr_legg_i_ko($k, ['kilde' => 'ping'], 'sjekk') ? 'sjekk lagt i kø' : 'kan ikke skrive i kømappa';
+}
+
 function oppd_svar(int $status, array $innhold): void
 {
+    if ($status < 300) {
+        $innhold += oppd_tillegg();
+    }
     $tekst = json_encode($innhold, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -284,6 +311,9 @@ function oppdater_kjor(string $metode): void
         header('Allow: GET, POST, HEAD');
         oppd_svar(405, ['feil' => 'Metoden er ikke tillatt.', 'status' => 405]);
         return;
+    }
+    if (!empty($_GET['kode']) && !isset($_GET['status'])) {
+        oppd_tillegg(['kode' => oppd_be_om_kodesjekk()]);
     }
     try {
         r_klargjor(); // lagringsmappa med logg/

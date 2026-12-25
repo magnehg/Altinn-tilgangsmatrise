@@ -55,7 +55,7 @@ APP += [
      '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
      '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</dd></div>\n',
      '<div><dt>Innlogging</dt><dd>I testutgaven er det ingen e-post og ingen passord. Du bruker claude.ai-innloggingen din.</dd></div>\n'
-     '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre; se «Om testutgaven» øverst for hva det betyr og ikke betyr.</dd></div>\n'
+     '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</dd></div>\n'
      '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
      '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</dd></div>\n'),
     ('Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker og invitasjoner, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse».',

@@ -11,7 +11,7 @@
  * samme reglene som deklareres for nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
- * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om med «Om testutgaven»), merket «Testutgave»,
+ * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Testutgave»,
  * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang via «Legg til»-menyen, én samlet liste
  * (offisielle pakker → skreddersydde → enkelttilganger), «Alle enkelttilganger rollen gir» tematisk, skreddersydd pakke for rollen og
  * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til» → «Skreddersydd», samlet
@@ -290,11 +290,9 @@ let nettleser;
     sjekk(`ukjent rute ${h} gir «Fant ikke» (ikke oversikten), med bunntekst`, /Fant ikke det du lette etter/.test(await tekst(side, '#innhold h1')) && (await merkevare(side)).length === 0, await tekst(side, '#innhold h1'));
   }
   await gaa(side, '#/om');
-  await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
-  const om = await tekst(side, '#tu-om');
-  sjekk('Om: «Om testutgaven» med ærlig sikkerhetstekst', /ikke en tilgangskontroll på serveren/.test(om) && /med tekniske grep endre innholdet/.test(om) && /overskrive eller slette/.test(om) && /heller ikke vi/.test(om) && /Contributor/.test(om), om.slice(0, 200));
-  sjekk('Om: synlige metadata og lesbare tekster nevnes', /uten delingskode/.test(om) && /loggdokumenter/.test(om) && /lesbart for alle sammen med eierens bruker-id/.test(om), om.slice(0, 300));
-  sjekk('Om: ingen omtale av kryptering', !/krypt|AES|fingeravtrykk av nøkkelen/i.test(om), (om.match(/.{40}(krypt|AES).{40}/i) || [''])[0]);
+  await side.waitForSelector('#innhold h1', { timeout: 5000 });
+  await side.waitForTimeout(500);
+  sjekk('Om: boksen «Om testutgaven» er fjernet', !(await finnes(side, '#tu-om')) && !/Om testutgaven/.test(await tekst(side, '#innhold')));
   const omSide = await side.evaluate(() => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelector('#tu-om')?.remove(); return k.textContent; });
   sjekk('Om: ingen påstander om e-post og kontofil i testutgaven', !/kontofil|innlogging med e-post|engangslenke|PDF, Word/i.test(omSide), (omSide.match(/.{60}(kontofil|innlogging med e-post|engangslenke|PDF, Word).{60}/i) || [''])[0]);
   await bilde(side, 'T02-om-testutgaven', false);
@@ -1506,14 +1504,6 @@ let nettleser;
     await rs.keyboard.press('Escape');
     await kR.close();
   }
-
-  // ---------- Om testutgaven: eksemplet og hvem som har opprettet arbeidsområder ----------
-  await gaa(side, '#/om');
-  await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
-  const omEks = await tekst(side, '#tu-om');
-  sjekk('Om testutgaven: avsnitt om eksempelarbeidsområdet', /Prøv eksempelarbeidsområdet/.test(omEks) && /Rektorer/.test(omEks) && /ikke innlogget|uten å være innlogget/.test(omEks) && /lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen/.test(omEks), omEks.slice(0, 200));
-  sjekk('Om testutgaven: eksemplet først og varsel ved lesetilgang', /Eksemplet først/.test(omEks) && /«Opprett arbeidsområde» vises ikke/.test(omEks) && /delingskode/.test(omEks) && /skrivebeskyttet resten av besøket/.test(omEks));
-  sjekk('Om testutgaven: hvem som har opprettet arbeidsområder lagres ikke nå, oversikt for eieren i produksjonsversjonen', /Hvem som har opprettet arbeidsområder, lagres ikke i testutgaven nå/.test(omEks) && /oversikt for eieren over hvem som har opprettet arbeidsområder vil være mulig i produksjonsversjonen/.test(omEks));
 
   // ---------- slett arbeidsområdet ----------
   await gaa(side, `#/roller/${aid}/innstillinger`);

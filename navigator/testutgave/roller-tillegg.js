@@ -25,7 +25,7 @@ const TU_TEKSTER = {
   personvernPunkter: [
     'Bare de som har delingskoden, kan lese arbeidsområdet.',
     'Skriv ikke personnavn eller andre personopplysninger i roller og pakker. «Ansvarlig» er en funksjon, ikke en person.',
-    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren: se Om testutgaven.',
+    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren.',
   ],
   lesBanner: (ws) => `Du ser «${ws}» med delingskoden. Du kan se roller, pakker og samlet tilgang og kopiere dem, men ikke endre. Vil du endre, `,
   lesBannerLenke: 'be eieren legge deg til som redaktør',
@@ -398,7 +398,7 @@ function visLoggInn(melding = '') {
       punkter([
         'Du bruker claude.ai-innloggingen din. Det er ingen e-post og ingen passord.',
         'Delingskoden gir lesetilgang: den som har den, kan lese arbeidsområdet.',
-        'Siden lar bare redaktører endre. Eieren legger til redaktører ved å søke opp navnet deres. Det er en regel i siden, ikke en tilgangskontroll på serveren: den som har koden og kan lagre på nettstedet, kan med tekniske grep endre uansett (se Om testutgaven).',
+        'Siden lar bare redaktører endre. Eieren legger til redaktører ved å søke opp navnet deres. Det er en regel i siden, ikke en tilgangskontroll på serveren: den som har koden og kan lagre på nettstedet, kan med tekniske grep endre uansett.',
         'Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen.',
       ], 'r-punkter r-liten'),
       knapp('Slik blir du redaktør', { id: 'r-vis-bli-redaktor', onclick: visRedaktorHjelp }))));
@@ -625,7 +625,7 @@ function visInnst(ws) {
           knapp(T.glemNettleser, { id: 'r-glem', onclick: glemHer })),
         epFeil, avsnitt('«Glem på denne enheten» sletter delingskoden fra denne nettleseren. Arbeidsområdet finnes fortsatt, og du kan åpne det igjen med koden.', 'r-mini')),
       h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-lagringstid-t' }, h('h2', { class: 'r-h2', id: 'r-lagringstid-t' }, T.lagringstid),
-        punkter(T.lagringstidPunkter, 'r-punkter r-liten'), h('p', { class: 'r-liten' }, 'Les mer under ', h('a', { href: '#/om' }, 'Om testutgaven'), '.')),
+        punkter(T.lagringstidPunkter, 'r-punkter r-liten')),
       eier ? h('section', { class: 'r-kort r-seksjon r-fareseksjon', 'aria-labelledby': 'r-slettws-t' }, h('h2', { class: 'r-h2', id: 'r-slettws-t' }, T.slettWs),
         avsnitt(T.slettWsTekst(ws.roller.length, ws.pakker.length), 'r-tekst'), knapp(T.slettWs, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-ws', onclick: slettWs })) : null));
 }

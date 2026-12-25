@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – merket «Testutgave», «Rediger tekster» og Om testutgaven.
+/* Navigatøren, testutgaven – merket «Testutgave», og «Rediger tekster».
  *
  * Tekstene som kan redigeres, er de faste brukertekstene i tekstfilene: assets/roller-tekster.js (Egne roller) og
  * assets/navigator-tekster.js (resten av Navigatøren, laget av bygg-testutgave.py fra app.js, kart.js og index.html).
@@ -161,7 +161,6 @@ function observer() {
         const l = ventende;
         ventende = new Set();
         if (S.endret.size || S.rediger) l.forEach((n) => { if (n.isConnected) gjennomga(n); });
-        omTestutgaven();
       });
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tu-tekst', 'class'] });
@@ -302,33 +301,11 @@ function klikk(e) {
   redigerDialog(el.dataset.tuTekst);
 }
 
-/* ---------- Om testutgaven (på #/om) ---------- */
-function omTestutgaven() {
-  if (!/^#\/om(\/|$)/.test(location.hash)) return;
-  const midt = document.getElementById('innhold');
-  if (!midt || document.getElementById('tu-om') || midt.getAttribute('aria-busy') === 'true') return;
-  const mal = midt.querySelector('h1');
-  if (!mal) return;
-  const boks = h('section', { id: 'tu-om', class: 'tu-om tu-ui', 'aria-labelledby': 'tu-om-t' },
-    h('h2', { id: 'tu-om-t' }, 'Om testutgaven'),
-    h('p', {}, 'Dette er en testutgave av Navigatøren som kjører som en side i claude.ai, uten egen server. Dataene fra Altinn er de samme som i Navigatøren, og alt i Utforsk og Datakart virker som der.'),
-    h('p', {}, 'Ditt arbeidsområde lagres i lagringen til siden i claude.ai. Bare de som har delingskoden, kan lese navn, roller, pakker, redaktørliste og endringslogg i et arbeidsområde. Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen.'),
-    h('p', {}, 'Dette kan likevel ses uten delingskode av alle som har tilgang til nettstedet: at et arbeidsområde finnes (id-en), når det sist ble endret, hvor mange loggdokumenter det har (omtrent hvor mye det er endret) og omtrent hvor stort det er. Tekster som eieren endrer med «Rediger tekster», lagres lesbart for alle sammen med eierens bruker-id, for de skal vises for alle.'),
-    h('p', {}, 'Redigering: Redaktørlisten ligger i arbeidsområdet, og siden lar bare redaktører endre. I testutgaven er dette en regel i siden, ikke en tilgangskontroll på serveren. Den som har delingskoden og selv kan skrive i lagringen til nettstedet, kan med tekniske grep endre innholdet – også redaktørlisten. Den som ikke har koden, kan ikke lese innholdet, men kan overskrive eller slette det. Del derfor koden bare med dem du stoler på, forny den når noen ikke skal ha tilgang lenger, og ta sikkerhetskopi under Innstillinger i arbeidsområdet.'),
-    h('p', {}, 'Tilgang til nettstedet: Bare den som har minst rollen «Contributor» på nettstedet i claude.ai, kan lagre. Den som bare kan se nettstedet («Viewer»), kan lese med delingskode, men ikke lagre – heller ikke om hen står i redaktørlisten. Gjester uten egen identitet i claude.ai kan ikke bli redaktører.'),
-    h('p', { id: 'tu-om-lesetilgang' }, 'Eksemplet først: Testutgaven spør claude.ai om du kan lagre. Kan du ikke det, eller er du ikke innlogget, er «Prøv eksempelarbeidsområdet» hovedvalget under Ditt arbeidsområde, «Opprett arbeidsområde» vises ikke, og du får et varsel med en gang. Du kan fortsatt åpne delte arbeidsområder med delingskode og lese dem. Svarer ikke claude.ai, virker siden som før, men avvises en lagring, blir feltene skrivebeskyttet resten av besøket. Eieren av nettstedet kan gi deg tilgang som redaktør.'),
-    h('p', { id: 'tu-om-eksempel' }, 'Eksempelarbeidsområdet: Under Ditt arbeidsområde kan alle velge «Prøv eksempelarbeidsområdet» og se hvordan Ditt arbeidsområde virker – også uten å være innlogget på claude.ai og uten å kunne lagre. Eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og enkelttilganger fra NAV for avtaler om arbeidstrening og stillingsannonser på arbeidsplassen.no. Du kan endre, legge til roller og skreddersydde pakker og se samlet tilgang, men eksemplet ligger bare i nettleserfanen din og sendes aldri til lagringen: endringene forsvinner når du laster siden på nytt eller velger «Tilbakestill eksemplet». Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.'),
-    h('p', { id: 'tu-om-opprettet' }, 'Hvem som har opprettet arbeidsområder, lagres ikke i testutgaven nå: eieren står bare i redaktørlisten i hvert arbeidsområde og kan ikke ses uten delingskoden. En oversikt for eieren over hvem som har opprettet arbeidsområder vil være mulig i produksjonsversjonen.'),
-    h('p', {}, 'Testutgaven sender ingen e-post og har ingen innlogging med e-post; den bruker claude.ai-innloggingen din. Eksport kopieres til utklippstavlen i stedet for å lastes ned. Tekster som er like en tekst fra Altinn (for eksempel «Privatperson» eller «Daglig leder»), kan ikke endres med «Rediger tekster».'));
-  mal.after(boks);
-}
-
 export async function start() {
   if (start.kjort) return;
   start.kjort = true;
   document.addEventListener('click', klikk, true);
   observer();
-  window.addEventListener('hashchange', () => setTimeout(omTestutgaven, 0));
   const katalog = byggKatalog().catch((f) => console.error('Navigatøren (testutgaven): tekstkatalogen', f));
   const t = await kobleTil();
   await katalog;

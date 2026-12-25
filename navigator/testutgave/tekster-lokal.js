@@ -253,7 +253,7 @@ function dialog(tittel, ...innhold) {
 function redigerDialog(nokkel) {
   const k = S.katalog.get(nokkel);
   const e = S.endret.get(nokkel);
-  const felt = h('textarea', { id: 'tu-tekstfelt', class: 'felt', rows: '6', maxlength: '2000', 'aria-describedby': 'tu-tekstfelt-hjelp' });
+  const felt = h('textarea', { id: 'tu-tekstfelt', class: 'felt', rows: '10', maxlength: '2000', 'aria-describedby': 'tu-tekstfelt-hjelp' });
   felt.value = e ? e.tekst : k.tekst;
   const feil = h('p', { class: 'tu-feil', role: 'alert', hidden: true });
   const vis = (f) => { feil.hidden = !f; feil.textContent = f || ''; };

@@ -23,6 +23,7 @@ body.tu-rediger .tu-redigerbar:hover { background: color-mix(in srgb, var(--acce
 .tu-dialog h2 { margin: 0; font-size: 20px; }
 .tu-lukk { border: 0; background: none; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; min-width: 40px; min-height: 40px; }
 .tu-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; }
+#tu-tekstfelt { height: auto; min-height: calc(10 * 1.5em + 22px); padding: 10px 14px; line-height: 1.5; resize: vertical; } /* 10 linjer; .felt har ellers fast høyde 48 px */
 .tu-etikett { display: block; font-weight: 600; margin: 10px 0 4px; }
 .tu-knapper { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .tu-liten { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }

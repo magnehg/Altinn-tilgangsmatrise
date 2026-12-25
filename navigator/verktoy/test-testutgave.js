@@ -12,8 +12,9 @@
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
  * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om med «Om testutgaven»), merket «Testutgave»,
- * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang, skreddersydd pakke for rollen og
- * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», samlet
+ * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang via «Legg til»-menyen, én samlet liste
+ * (offisielle pakker → skreddersydde → enkelttilganger), «Alle enkelttilganger rollen gir» tematisk, skreddersydd pakke for rollen og
+ * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til» → «Skreddersydd», samlet
  * tilgang, kopier CSV/JSON/ArchiMate/tabell, deling med delingskode i en annen kontekst = lesetilgang, feil kode gir ryddig
  * feilmelding (feil kode ≠ fornyet kode), redaktør valgt med navnesøk (id-en vises aldri), endringslogg med navn, forny kode
  * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
@@ -92,6 +93,12 @@ async function gaa(side, hash) {
 }
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
+/** Åpner «Legg til»-menyen i rolleredigeringen og velger en type (pakke, skr, enkelt). */
+async function leggTil(side, type) {
+  await side.click('#r-legg-til');
+  await side.click('#r-lt-' + type);
+  await side.waitForSelector('#r-velger.r-velger-' + type);
+}
 const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
@@ -240,9 +247,25 @@ let nettleser;
   // ---------- Utforsk, API uten PHP ----------
   console.log('Navigatøren: Utforsk, Datakart og Om');
   await side.goto(BASIS + '/');
-  await side.waitForSelector('.omrader a', { state: 'attached', timeout: 20000 });
+  await side.waitForSelector('#mm-antall:not([hidden])', { timeout: 20000 });
   await klar(side);
-  sjekk('Utforsk: områdene vises (lokalt API)', (await side.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
+  // Fullmaktsområdene ligger i menyen i filterraden (megamenyen); det er ingen venstrekolonne.
+  sjekk('Utforsk: ingen venstrekolonne, knappen «Fullmaktsområder» viser antallet (lokalt API)', !(await finnes(side, '#omrader, .omrader')) && /^Fullmaktsområder\s*46/.test((await tekst(side, '#mm-knapp')).trim()), await tekst(side, '#mm-knapp'));
+  await side.click('#mm-knapp');
+  await side.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
+  // På forsiden er ingen område valgt: forhåndsvisningen viser pakkene når pekeren står over et område.
+  await side.hover('#mm-panel .mm-omr[data-omrade="personale"]');
+  await side.waitForSelector('#mm-forh .mm-pakke', { timeout: 3000 }).catch(() => {});
+  sjekk('Utforsk: megamenyen viser områdene og forhåndsvisningen (lokalt API)', (await side.$$eval('#mm-panel .mm-omr', (l) => l.length)) > 10 && (await side.$$eval('#mm-forh .mm-pakke', (l) => l.length)) > 0
+    && await side.getAttribute('#mm-knapp', 'aria-expanded') === 'true');
+  await side.click('#mm-panel .mm-omr[data-omrade="personale"]');
+  await side.waitForFunction(() => location.hash === '#/omrade/personale' && document.querySelector('#innhold .h1') && /Personale/.test(document.querySelector('#innhold .h1').textContent));
+  sjekk('Utforsk: et område i megamenyen åpner områdesiden, og menyen lukkes', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.querySelector('#mm-knapp').getAttribute('aria-expanded') === 'false'));
+  await side.click('#mm-knapp');
+  await side.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
+  await side.keyboard.press('Escape');
+  sjekk('Utforsk: Esc lukker megamenyen og gir fokus til knappen', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp')));
+  await gaa(side, '#/');
   sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
   sjekk('navn, logo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
@@ -339,10 +362,14 @@ let nettleser;
   await side.fill('#r-rolle-navn', 'Skoleleder');
   await side.fill('#r-rolle-ansvarlig', 'Kommunalsjef oppvekst');
   await side.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar og ansvar for SFO.');
+  sjekk('«Legg til» er en menyknapp med tre valg: tilgangspakke, skreddersydd, enkelttilgang', await side.getAttribute('#r-legg-til', 'aria-haspopup') === 'menu'
+    && (await side.$$eval('#r-legg-til-meny [role=menuitem]', (l) => l.map((x) => x.id).join())) === 'r-lt-pakke,r-lt-skr,r-lt-enkelt');
+  await leggTil(side, 'pakke');
   await side.fill('#r-pakkesok', 'sfo');
   await side.waitForSelector('#r-pakketreff .r-treff');
   await side.click('#r-pakketreff button[aria-label="Legg til SFO-leder"]');
-  await side.waitForSelector('#r-sek-pakker .r-valgt-chip');
+  await side.waitForSelector('#r-gr-pakker [data-pakke="sfo-leder"]');
+  await leggTil(side, 'enkelt');
   await side.fill('#r-enkeltsok', 'MinID-i-skolen');
   await side.waitForTimeout(400);
   sjekk('enkelttilganger: tjeneste som ikke kan delegeres enkeltvis kan ikke velges', !(await tekst(side, '#r-enkelttreff')).includes('MinID-i-skolen'));
@@ -363,6 +390,7 @@ let nettleser;
   const ikkeDelegerbar = await side.evaluate(async ([a, r]) => { const s = await fetch(`api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', headers: { 'X-Nokkel': 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ enkelttilganger: [{ tjeneste: 'udir-minid-i-skolen', handlinger: ['read'] }] }) }); return s.status; }, [aid, rid]);
   sjekk('servergrense portert: ukjent / ikke-delegerbar enkelttilgang avvises', ikkeDelegerbar === 400, String(ikkeDelegerbar));
 
+  await leggTil(side, 'skr');
   await side.click('#r-ny-skr');
   await side.waitForFunction(() => location.hash.endsWith('/ny-pakke'));
   await klar(side);
@@ -380,7 +408,18 @@ let nettleser;
   await side.click('#r-lagre-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid, { timeout: 15000 });
   await klar(side);
-  sjekk('skreddersydd pakke lagt til rollen', /Skoleleder standard/.test(await tekst(side, '#r-sek-skr')));
+  sjekk('skreddersydd pakke lagt til rollen', /Skoleleder standard/.test(await tekst(side, '#r-gr-skr')));
+  sjekk('én samlet liste: offisielle pakker → skreddersydde → enkelttilganger, typeetikett på hver rad',
+    (await side.$$eval('#r-tilgliste .r-tgruppe', (l) => l.map((g) => g.dataset.gruppe).join())) === 'pakke,skr,enkelt'
+    && (await side.$$eval('#r-tilgliste .r-trad', (l) => l.every((r) => /\S/.test((r.querySelector('.r-typeetikett') || {}).textContent || '')))));
+  await side.click('#r-vis-alle');
+  await side.waitForSelector('#r-alle-liste .r-alle-rad');
+  await side.click('#r-alle-tema');
+  await side.waitForSelector('#r-alle-liste .r-tema');
+  const alleIder = await side.$$eval('#r-alle-liste .r-alle-rad', (l) => l.map((x) => x.dataset.tjeneste));
+  sjekk('«Alle enkelttilganger rollen gir»: tematisk, hver tjeneste én gang, valget huskes', alleIder.length >= 3 && new Set(alleIder).size === alleIder.length
+    && await side.evaluate(() => localStorage.getItem('navigator-roller-visning')) === 'tematisk', alleIder.join());
+  await side.click('#r-alle-alfa');
   await bilde(side, 'T13-rolle');
   await gaa(side, `#/roller/${aid}`);
   sjekk('rolleoversikten viser rollen', /Skoleleder/.test(await tekst(side, '[data-rolle]')));
@@ -499,8 +538,8 @@ let nettleser;
   await side.click('#r-ny-rolle');
   await klar(side);
   await side.fill('#r-rolle-navn', 'Assistent');
-  sjekk('rolleredigeringen har ingen <select> for eksisterende pakker', !(await finnes(side, '#r-sek-skr select')));
-  await side.click('#r-vis-eksisterende');
+  sjekk('rolleredigeringen har ingen <select> for eksisterende pakker', !(await finnes(side, '#r-tilganger select')));
+  await leggTil(side, 'skr');
   await side.fill('#r-eks-sok', 'skoleleder standard');
   sjekk('søket finner pakken laget i en annen rolle', /Skoleleder standard/.test(await tekst(side, '#r-eks-treff')) && /\(Skoleleder\)/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
   const fellesTjTittel = await side.evaluate(async (a) => {
@@ -512,12 +551,12 @@ let nettleser;
   await side.fill('#r-eks-sok', 'lederstøtte');
   sjekk('søket finner pakken uten rolle', /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')) && /Felles for arbeidsområdet/.test(await tekst(side, '#r-eks-treff')));
   await side.click('#r-eks-treff button[aria-label="Legg til Felles lederstøtte i rollen"]');
-  await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-sek-skr .r-skrkort-rad')?.textContent || ''));
+  await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-gr-skr')?.textContent || ''));
   await side.click('#r-lagre-rolle');
   await side.waitForFunction(() => /\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
   await klar(side);
   const assistent = (await side.evaluate(() => location.hash)).split('/').pop();
-  sjekk('rollen med den felles pakken er lagret', /Felles lederstøtte/.test(await tekst(side, '#r-sek-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-sek-skr')), await tekst(side, '#r-sek-skr'));
+  sjekk('rollen med den felles pakken er lagret', /Felles lederstøtte/.test(await tekst(side, '#r-gr-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-gr-skr')), await tekst(side, '#r-gr-skr'));
   await gaa(side, `#/roller/${aid}`);
   await side.fill('#r-skrsok', 'assistent');
   sjekk('søk i oversikten finner på rollenavn (ikke i pakkenavnet)', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), await tekst(side, '#r-skrliste'));
@@ -745,11 +784,8 @@ let nettleser;
   };
   await gaa(side, `#/roller/${aid}/rolle/${rid2}`);
   sjekk('rollen: ingen spor av de utfasede valgene', !/Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|Altinn ?[2]/.test(await side.evaluate(() => document.querySelector('#innhold').innerText)));
-  await side.click('#r-legg-til-rolle');
-  await side.fill('#r-rollesok-felt', 'Taushetsbelagt post');
-  await side.waitForSelector('#r-sek-roller .r-treffliste li');
-  sjekk('«Legg til Altinn-rolle» finner ikke utfasede roller', !/Taushetsbelagt/.test(await tekst(side, '#r-sek-roller .r-treffliste')), await tekst(side, '#r-sek-roller .r-treffliste'));
-  await side.press('#r-rollesok-felt', 'Escape');
+  sjekk('«Legg til» har ikke Altinn-rolle (kan ikke legges til lenger)', !/Altinn-rolle/.test(await tekst(side, '#r-legg-til-meny')) && (await side.$$eval('#r-legg-til-meny [role=menuitem]', (l) => l.length)) === 3);
+  await leggTil(side, 'enkelt');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
   await side.waitForSelector('#r-enkelttreff li');
   sjekk('søket etter enkelttilganger finner ikke utfasede tjenester', !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
@@ -999,8 +1035,11 @@ let nettleser;
   sjekk('uten lagring: eksemplet åpnes med Rektorer og varselet', /Rektorer/.test(await tekst(uten, '[data-rolle]')) && await finnes(uten, '#tu-eksempel-varsel'), await tekst(uten, '#innhold'));
   await bilde(uten, 'T42-uten-lagring', false);
   await gaa(uten, '#/');
-  await uten.waitForSelector('.omrader a', { state: 'attached', timeout: 20000 });
-  sjekk('uten lagring: resten av Navigatøren virker', (await uten.$$eval('.omrader a, .omrader button', (l) => l.length)) > 10);
+  await uten.waitForSelector('#mm-antall:not([hidden])', { timeout: 20000 });
+  await uten.click('#mm-knapp');
+  await uten.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
+  sjekk('uten lagring: resten av Navigatøren virker (megamenyen med områdene)', (await uten.$$eval('#mm-panel .mm-omr', (l) => l.length)) > 10);
+  await uten.keyboard.press('Escape');
   await kU.close();
 
   // ---------- eksempelarbeidsområdet ----------
@@ -1075,8 +1114,9 @@ let nettleser;
   sjekk('eksempel: samlet tilgang viser Skoleleder og de to enkelttilgangene', await finnes(ex, 'tr[data-tjeneste="nav_tiltak_arbeidstrening"]')
     && await finnes(ex, 'tr[data-tjeneste="nav_rekruttering_stillingsannonser"]') && /Skoleleder/.test(await tekst(ex, '#innhold')) && await finnes(ex, '#tu-eksempel-varsel'));
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer');
-  sjekk('eksempel: «Skreddersydde pakker (0)» uten løs «null»-tekst', await ex.evaluate(() => { const s = document.querySelector('#r-sek-skr');
-    return !!s && ![...s.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() === 'null') && !/\)null/.test(s.textContent); }), await tekst(ex, '#r-sek-skr'));
+  sjekk('eksempel: listen uten skreddersydde pakker har ingen tom gruppe og ingen løs «null»-tekst', await ex.evaluate(() => { const s = document.querySelector('#r-tilganger');
+    const tekstnoder = (e) => [...e.childNodes].flatMap((n) => n.nodeType === 3 ? [n] : tekstnoder(n));
+    return !!s && !s.querySelector('#r-gr-skr') && !tekstnoder(s).some((n) => n.textContent.trim() === 'null') && !/\)null|undefined/.test(s.textContent); }), await tekst(ex, '#r-tilganger'));
   await ex.fill('#r-rolle-behov', 'Eksempelrolle for rektorer – endret i testen.');
   await ex.click('#r-lagre-rolle');
   await ex.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent), null, { timeout: 15000 });
@@ -1086,10 +1126,11 @@ let nettleser;
   await ex.click('#r-ny-rolle');
   await klar(ex);
   await ex.fill('#r-rolle-navn', 'Inspektører');
+  await leggTil(ex, 'pakke');
   await ex.fill('#r-pakkesok', 'sfo');
   await ex.waitForSelector('#r-pakketreff .r-treff');
   await ex.click('#r-pakketreff button[aria-label="Legg til SFO-leder"]');
-  await ex.waitForSelector('#r-sek-pakker .r-valgt-chip');
+  await ex.waitForSelector('#r-gr-pakker [data-pakke="sfo-leder"]');
   await ex.click('#r-lagre-rolle');
   await ex.waitForFunction(() => /^#\/roller\/eksempel\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
   await klar(ex);
@@ -1304,8 +1345,18 @@ let nettleser;
   await ur.fill('#r-kode', nyKode);
   await ur.click('#r-apne-kode');
   await ur.waitForFunction((a) => location.hash.startsWith('#/roller/' + a), aid, { timeout: 15000 });
+  /** Tre enkelttilganger fra pakken Renovasjon (3 av 4 tjenester), så varselet om stor overlapp kommer. */
+  const renovasjonEnkelt = async (sd) => {
+    await leggTil(sd, 'enkelt');
+    for (const [q, tittel] of [['Avfallsdeklarering', 'Avfallsdeklarering'], ['min-side-tilgang', 'min-side-tilgang'], ['Melding fra bedrift', 'Melding fra bedrift/organisasjon til Statsforvalteren']]) {
+      await sd.fill('#r-enkeltsok', q);
+      await sd.click(`#r-enkelttreff button[aria-label="Legg til ${tittel}"]`);
+    }
+    await sd.waitForSelector('#r-bruk-renovasjon', { timeout: 15000 });
+  };
   await gaa(ur, `#/roller/${aid}/rolle/ny`);
   await ur.fill('#r-rolle-navn', 'Avvist rolle');
+  await renovasjonEnkelt(ur);
   const lagerForUr = JSON.stringify([...lager]);
   await ur.click('#r-lagre-rolle');
   await ur.waitForSelector('#tu-avvist-varsel', { timeout: 15000 }).catch(() => {});
@@ -1313,12 +1364,38 @@ let nettleser;
   const urLast = await ur.evaluate(() => {
     const av = (s) => { const e = document.querySelector(s); return !e || e.disabled || e.readOnly; };
     return { felt: av('#r-rolle-navn') && av('#r-rolle-behov'), sok: av('#r-pakkesok') && av('#r-enkeltsok'),
-      knapper: ['#r-lagre-rolle', '#r-legg-til-rolle', '#r-ny-skr'].every(av) && [...document.querySelectorAll('.r-side .r-chip-x')].every((b) => b.disabled),
+      knapper: ['#r-lagre-rolle', '#r-legg-til'].every(av) && [...document.querySelectorAll('.r-side .r-fjern')].every((b) => b.disabled),
       del: !!document.querySelector('#r-del') && !document.querySelector('#r-del').disabled };
   });
   sjekk('ukjent skrivetilgang (redaktør): etter avvist lagring er felt, søk, «Legg til» og «Lagre rolle» stengt, deling virker', await finnes(ur, '#tu-avvist-varsel') && urLast.felt && urLast.sok && urLast.knapper && urLast.del, JSON.stringify(urLast));
   sjekk('ukjent skrivetilgang (redaktør): ingenting lagret', JSON.stringify([...lager]) === lagerForUr);
+  sjekk('ukjent skrivetilgang (redaktør): «Bruk pakken i stedet» på overlappvarselet er stengt, «Ikke nå» og visningsknappene virker',
+    await ur.isDisabled('#r-bruk-renovasjon') && !(await ur.isDisabled('#r-ikke-naa-renovasjon')) && !(await ur.isDisabled('#r-vis-alle')));
   await bilde(ur, 'T56b-avvist-rolleredigering');
+  // «Angre» som står fra før (etter «Bruk pakken i stedet») stenges også etter avvisningen. Nytt besøk (ny side i samme
+  // kontekst; den gamle har ulagrede endringer, så omlasting ville stoppet på «forlat siden?»).
+  await ur.close();
+  const ur2 = lytt(await kUr.newPage(), 'ukjent-redaktor-2');
+  await ur2.goto(BASIS + '/#/roller/logg-inn');
+  await klar(ur2);
+  if (await finnes(ur2, '#r-kode')) {
+    await ur2.fill('#r-kode', nyKode);
+    await ur2.click('#r-apne-kode');
+    await ur2.waitForFunction((a) => location.hash.startsWith('#/roller/' + a), aid, { timeout: 15000 });
+  }
+  await gaa(ur2, `#/roller/${aid}/rolle/ny`);
+  await ur2.fill('#r-rolle-navn', 'Avvist rolle 2');
+  await renovasjonEnkelt(ur2);
+  await ur2.click('#r-bruk-renovasjon');
+  await ur2.waitForSelector('dialog.r-bekreft[open]');
+  await ur2.click('#r-b-ok');
+  await ur2.waitForSelector('#r-angre:not([disabled])');
+  await ur2.click('#r-lagre-rolle');
+  await ur2.waitForSelector('#tu-avvist-varsel', { timeout: 15000 }).catch(() => {});
+  await ur2.waitForTimeout(200);
+  sjekk('ukjent skrivetilgang (redaktør): «Angre» og fjern-knappene er stengt etter avvist lagring', await finnes(ur2, '#tu-avvist-varsel') && await ur2.isDisabled('#r-angre')
+    && await ur2.evaluate(() => [...document.querySelectorAll('.r-side .r-fjern')].every((b) => b.disabled)));
+  sjekk('ukjent skrivetilgang (redaktør): fortsatt ingenting lagret', JSON.stringify([...lager]) === lagerForUr);
   await kUr.close();
 
   // ---------- rapporter: nedlasting via tilkobling.js (capability downloads) ----------

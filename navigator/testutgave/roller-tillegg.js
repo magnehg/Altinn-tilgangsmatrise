@@ -18,7 +18,7 @@ const TU_TEKSTER = {
   ],
   steg: [
     ['Opprett eller åpne', 'Opprett et arbeidsområde, eller åpne et med delingskoden. Du bruker claude.ai-innloggingen din; ingen passord.'],
-    ['Bygg en rolle', 'Velg Altinns tilgangspakker, Altinn-roller og enkelttilganger, eller lag en skreddersydd pakke for rollen.'],
+    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. Navigatøren varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
     ['Se samlet tilgang', 'Alle tjenester og handlinger rollen gir, med hvor hver tilgang kommer fra og hva som overlapper.'],
     ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
@@ -45,7 +45,7 @@ const TU_TEKSTER = {
   nyttTekst: 'Et nytt arbeidsområde er tomt. Du blir eier og får en delingskode som du må ta godt vare på.',
   tommeSteg: [
     ['Gi rollen et navn på en stillingstype', 'For eksempel «Skoleleder». Ikke bruk navnet på en person.'],
-    ['Velg det rollen trenger', 'Altinns tilgangspakker, Altinn-roller, enkelttilganger og skreddersydde pakker. Roller arver ikke fra hverandre.'],
+    ['Velg det rollen trenger', 'Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger. Roller arver ikke fra hverandre.'],
     ['Lag skreddersydde pakker ved behov', 'Velg enkelttjenester og handlinger fra Altinns pakker, for eksempel en pakke for «Enhetsleder».'],
     ['Legg til redaktører og del lesetilgang', 'Delingskoden gir lesetilgang. Redaktører legges til ved å søke opp navnet deres under «Del arbeidsområdet».'],
   ],
@@ -236,7 +236,9 @@ function tuLasFelt() {
 /** Knapper som skriver til lagringen utenfor redigeringssidene (innstillinger, deling, rolle- og pakkesletting). */
 const TU_ENDRINGSKNAPPER = '#r-slett-ws, #r-slett-rolle, #r-slett-pakke, #r-overfor, #r-overfor-ok, #r-forny-lenke, #r-innst-forny, #r-gjenopprett, #r-gjenopprett-ok, #r-lagre-rolle, #r-lagre-pakke';
 /** Knapper som bare viser eller kopierer, og som virker også når feltene er skrivebeskyttet. */
-const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-], [id^=r-rapport-]';
+/** «Alle tjenester rollen gir» (vis/skjul og alfabetisk/tematisk), «Lukk velgeren» og «Ikke nå» på overlappvarselet endrer
+ *  ikke rollen og virker også da. «Legg til»-menyen, fjern-knappene og «Bruk pakken i stedet» slås av. */
+const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-], [id^=r-rapport-], #r-vis-alle, .r-visningsvalg button, #r-lukk-velger, [id^=r-ikke-naa-]';
 
 /** Banneret i lesevisningen. Den som står i redaktørlisten, men ikke kan lagre, får vite at hinderet er tilgangen i claude.ai. */
 function tuLesBanner(ws, aid) {

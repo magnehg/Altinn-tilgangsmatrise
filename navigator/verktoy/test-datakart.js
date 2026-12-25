@@ -706,7 +706,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
   sjekk('forsiden: snarveiene Utforsk fullmaktsområdene (åpner menyen over områdene), Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
-  sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», fem eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 5 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
+  sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», sju eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 7 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
   // ---------- figuren etter skissen F-3 «Tre spørsmål»: tre kolonner, pakken i aksent og den direkte enkelttilgangen i kobber ----------
   const figurSjekk = (pg) => pg.evaluate(() => {
     const f = document.querySelector('#forside-figur .tilgangsfigur'), q = (s) => f.querySelector(s), r = (e) => e.getBoundingClientRect();

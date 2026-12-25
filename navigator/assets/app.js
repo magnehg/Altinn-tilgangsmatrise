@@ -1141,8 +1141,10 @@ ${tilgangsfigur(u)}</div>
   $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><p class="etikett"><span>Kom i gang</span></p>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
-<li><a class="ogsa-lenke" href="${lenke('pakke', 'a-ordning', 'ske-innrapportering-amelding')}"><span class="navn">A-meldingen i pakken A-ordningen</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
-<li><a class="ogsa-lenke" href="${lenke('pakke', 'sykefravaer', 'nav_forebygge-og-redusere-sykefravar_sykefravarsstatistikk')}"><span class="navn">Sykefraværsstatistikk i pakken Sykefravær</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
+<li><a class="ogsa-lenke" href="${lenke('pakke', 'ordinaer-post-til-virksomheten')}"><span class="navn">Ordinær post til virksomheten</span><span class="hvor">Tilgangspakke</span>${ikon.hoyre}</a></li>
+<li><a class="ogsa-lenke" href="${lenke('pakke', 'post-til-virksomheten-med-taushetsbelagt-innhold')}"><span class="navn">Post til virksomheten med taushetsbelagt innhold</span><span class="hvor">Tilgangspakke</span>${ikon.hoyre}</a></li>
+<li><a class="ogsa-lenke" href="${lenke('tjeneste', 'straffesak-forsendelse')}"><span class="navn">Straffesak Forsendelse</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
+<li><a class="ogsa-lenke" href="${lenke('tjeneste', 'nav_tiltak_arbeidstrening')}"><span class="navn">Avtale om arbeidstrening</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="${lenke('rolle', 'daglig-leder')}"><span class="navn">Daglig leder</span><span class="hvor">Rolle</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="${lenke('eier', 'skatteetaten')}"><span class="navn">Skatteetaten</span><span class="hvor">Tjenesteeier</span>${ikon.hoyre}</a></li>
 <li><a class="ogsa-lenke" href="#/enkelttilganger"><span class="navn">Tjenester som kan delegeres enkeltvis</span><span class="hvor">Enkelttilganger</span>${ikon.hoyre}</a></li>

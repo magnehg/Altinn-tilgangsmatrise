@@ -1196,7 +1196,7 @@ async function visPakke(rute, nr) {
     ? `<section class="kort" aria-labelledby="gv-t"><div class="kort-hode"><h2 id="gv-t">Den som har denne tilgangspakken, kan gi videre disse tilgangspakkene</h2><span class="sum">${pl(d.kanGiVidere.length, 'pakke', 'pakker')}</span></div>
 <ul class="radliste">${d.kanGiVidere.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}${p.kanTildeles === false ? ' · bare tjenestene, som enkelttilganger' : ''}</span></span></a></li>`).join('')}</ul></section>` : '';
   const skjult = d.synligMedFiltre === false
-    ? `<p class="varsel">${ikon.info}<span>Pakken er skjult med innstillingene dine (${esc(filterTekst())}), men vises fordi du åpnet den direkte.</span></p>` : '';
+    ? `<p class="varsel">${ikon.info}<span>Pakken er skjult med innstillingene dine (${esc(filterTekst())}), men vises fordi du åpnet den direkte. <button type="button" class="tf-lenkeknapp" data-for-alle>Vis alt innhold</button></span></p>` : '';
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Tilgangspakke · ${esc(gruppeNavn(d.omrade.gruppetype))}</span></p>
 <h1 class="h1" tabindex="-1">${esc(pk.navn)}</h1>
@@ -2574,6 +2574,7 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
+    if (e.target.closest('[data-for-alle]')) { endreFilter('for', 'alle'); meld('«Gjelder for» er satt til alle. Alt innhold vises.'); }
     const rk = e.target.closest('button[data-rapport]');
     if (rk) apneRapportFor(rk);
     const fb = e.target.closest('#figur-bredde [data-bredde]');

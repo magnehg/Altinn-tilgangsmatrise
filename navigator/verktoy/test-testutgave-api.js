@@ -103,6 +103,11 @@ function forskjell(a, b, sti = '') {
   for (const v of V) for (const f of ['', 'for=person', 'for=virksomhet']) legg('omrader', [v, f].filter(Boolean).join('&'));
   for (const p of hvert(pakker, 40)) for (const v of ['', 'versjon=2', 'versjon=begge&for=person&enkeltvis=1']) legg('pakke/' + p.id, v);
   legg('pakke/' + pakker[0].id.toUpperCase()); legg('pakke/' + pakker[3].id, 'enkeltvis=0&for=virksomhet');
+  // Rolleoppryddingen: Hovedadministrator (kanGiVidere), vergemålspakke (vergemalsomrade), pakke med delegerbarAvHovedadministrator,
+  // tjenester med pakke-id som rollekode og med dødsbo-koder (merkingen i gisAv.roller), og søk som ikke gir skjulte roller.
+  for (const p of ['hovedadministrator', 'vergemal-nav-pensjon', 'a-ordning', 'konkursbo-lesetilgang', 'konkursbo-skrivetilgang', 'eksplisitt', 'maskinporten-scopes-nuf', 'forretningsforer-eiendom']) for (const v of ['', 'for=person']) legg('pakke/' + p, v);
+  for (const t of ['app_krt_krt-1015a-1', 'app_digdir_oed-declaration', 'app_dsb_uhell-med-fyrverkeri', 'app_nb_utbetaling-forsikringsoppgjor']) legg('tjeneste/' + t, 'alle=1');
+  for (const q of ['hovedadm', 'selvregistrert', 'konsern', 'agent', 'skifteattest', 'nav - pensjon', 'dsb', 'privatperson']) for (const extra of ['', '&type=rolle']) legg('sok', 'q=' + encodeURIComponent(q) + extra);
   for (const t of [...hvert(aktive, 40), ...hvert(utfasede, 12)]) for (const v of ['', 'versjon=begge&alle=1']) legg('tjeneste/' + encodeURIComponent(t), v);
   for (const t of hvert(aktive, 10)) legg('tjeneste/' + encodeURIComponent(t), 'alle=1&for=person');
   // Tjenester med personlige e-postadresser i kontaktpunktene (maskeres i testutgaven).

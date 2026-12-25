@@ -1,6 +1,6 @@
 /* Navigatøren – rapporter for utskrift og nedlasting.
  *
- * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, Altinn-rolle, egne
+ * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, rolle, egne
  * roller, skreddersydde pakker, hele arbeidsområdet og Datakart: nettverkskartet, klyngeoversikten og «Hvem eier hva»), og skrivere for alle formatene, generert i nettleseren
  * uten server og uten eksterne biblioteker:
  *   PDF (egen liten PDF-skriver, standardfonten Helvetica med WinAnsi så æøå virker), Word (.docx), ODT, ODS (zip uten
@@ -99,6 +99,38 @@ export function kildeSeksjon(type, urler, hentet) {
  *   utvalg: «Alle» o.l., kilder: [url] } */
 const hlListe = (x, liste) => (liste && liste.length ? [...liste].sort((a, b) => (({ read: 0, write: 1 })[a] ?? 9) - (({ read: 0, write: 1 })[b] ?? 9)).map((h) => x.hl(h)).join(', ') : 'Uten regel');
 const grunn = (type, x, rest) => ({ type, laget: new Date().toISOString(), hentet: x.hentet, ...rest });
+/* «Roller» etter gruppen fra API-et (som rolleEtikett i app.js). Tekniske koblinger, interne koder og koder ingen kan ha
+ * (skjult) er ikke noe man tildeles eller har: de står ikke blant rollene, men i en egen seksjon om rollekoder i reglene. */
+const ROLLEGRUPPE = {
+  er: 'Rolle i Enhetsregisteret', folkeregisteret: 'Rolle fra Folkeregisteret', konkursbo: 'Rolle for konkursbo (tildeles av bostyrer)',
+  vergemal: 'Vergemålsområde', brukertype: 'Brukertype i Altinn', dodsbo: 'Rolle i Digitalt dødsbo (domstolene)',
+  'er-relasjon': 'Registrering i Enhetsregisteret (gir ingen tilganger)', teknisk: 'Teknisk kobling i Altinn (tildeles ikke)',
+  'intern-kode': 'Intern kode i tjenestens regler', ukjent: 'Ukjent rollekode i tjenestens regler', pakkekode: 'Tilgangspakke oppgitt som rollekode',
+};
+const rolleType = (r) => ROLLEGRUPPE[r.gruppe] || 'Rolle';
+const rolleKilde = (r) => r.visningskilde || r.kilde || '';
+/** «Den som er oppført som daglig leder i Enhetsregisteret» o.l. (som denSom i app.js), eller '' for det som ikke er noe man har. */
+const denSom = (r) => ({
+  er: `Den som er oppført som ${r.navn ? r.navn.charAt(0).toLocaleLowerCase('nb') + r.navn.slice(1) : 'rollen'} i Enhetsregisteret`,
+  folkeregisteret: 'Den som er registrert i Folkeregisteret (privatperson)', konkursbo: 'Den som har fått rollen Konkursbo administrator av bostyreren',
+  vergemal: `Den som er oppnevnt som verge for vergemålsområdet «${r.navn}»`, dodsbo: `Den som har ${r.navn} i Digitalt dødsbo`,
+  brukertype: 'Den som er selvregistrert bruker i Altinn',
+})[r.gruppe] || '';
+/** «Kan deles ut av den som har tilgangspakken Hovedadministrator» (som hovedadminTekst i app.js). */
+const hovedadminFelt = (pk, d) => (!(pk.delegerbarAvHovedadministrator ?? d.delegerbarAvHovedadministrator) ? 'Nei'
+  : pk.kanTildeles === false ? 'Bare tjenestene, som enkelttilganger (selve tilgangspakken kan ikke tildeles)'
+    : pk.kanDelegeres === false ? 'Ja (Altinn merker den som ikke delegerbar, så den kan ikke gis videre av andre)' : 'Ja');
+/** Tomteksten i «Følger automatisk av roller» (som pakkeTomTekst i app.js). */
+function pakkeTom(pk, d) {
+  if (d.vergemalsomrade) return `Tilgangspakken gis til den som er oppnevnt som verge for vergemålsområdet «${d.vergemalsomrade.navn}». Den kan ikke deles ut.`;
+  const hadm = pk.delegerbarAvHovedadministrator ?? d.delegerbarAvHovedadministrator;
+  const ingen = 'Tilgangspakken følger ikke automatisk av noen oppføring i Enhetsregisteret eller Folkeregisteret';
+  const mangler = ' Dataene kan være ufullstendige her (se Kjente mangler på Om-siden i Navigatøren).';
+  if (pk.kanTildeles === false) return ingen + ', og den kan ikke tildeles.' + (hadm ? ' Den som har tilgangspakken Hovedadministrator, kan gi tjenestene i den som enkelttilganger.' : mangler);
+  if (hadm) return ingen + '. Den må deles ut, for eksempel av den som har tilgangspakken Hovedadministrator.';
+  return ingen + ', og den står ikke blant tilgangspakkene den som har Hovedadministrator, kan gi videre.' + mangler;
+}
+const kodeMerknad = (r) => (!r.troligFeil ? '' : r.tilsvarendePakke ? `Trolig feil i tjenestens regel: id-en til tilgangspakken «${r.tilsvarendePakke}» er brukt som rollekode` : 'Trolig feil i tjenestens regel: koden finnes ikke i Altinn');
 
 export function modellPakke(d, x) {
   const pk = d.pakke;
@@ -106,17 +138,23 @@ export function modellPakke(d, x) {
     id: pk.id, typeNavn: 'Tilgangspakke', tittel: pk.navn, ingress: pk.beskrivelse || 'Ingen beskrivelse i kilden.',
     felt: [
       ['Fullmaktsområde', d.omrade.navn], ['Gjelder for', d.omrade.gruppetype === 'Person' ? 'Privatperson' : 'Virksomhet'],
-      ['Tjenester', fmt(d.antall.tjenester)], ['Tilganger', fmt(d.antall.tilganger)], ['Roller som gir pakken', fmt(d.antall.roller)],
-      ['Kan delegeres', jaNei(pk.kanDelegeres)], ['Kan tildeles', jaNei(pk.kanTildeles)], ['URN', pk.urn], ['Utvalg', x.utvalg],
+      ['Tjenester', fmt(d.antall.tjenester)], ['Tilganger', fmt(d.antall.tilganger)], ...(d.vergemalsomrade ? [] : [['Følger automatisk av roller', fmt(d.antall.roller)]]),
+      ...(d.vergemalsomrade ? [['Vergemålsområde', `${d.vergemalsomrade.navn} (${d.vergemalsomrade.visningskilde || 'Vergemålsregisteret'})`]] : []),
+      ['Kan delegeres', jaNei(pk.kanDelegeres)], ['Kan tildeles', jaNei(pk.kanTildeles)],
+      ['Kan deles ut av den som har tilgangspakken Hovedadministrator', hovedadminFelt(pk, d)],
+      ...((d.perKonkursbo || []).map((r) => [`Følger også av ${r.navn}`, 'For hvert konkursbo, til den som har fått rollen av bostyreren'])),
+      ['URN', pk.urn], ['Utvalg', x.utvalg],
     ],
     seksjoner: [
       { tittel: 'Tjenester og handlinger', tekst: 'Tjenestene pakken gir tilgang til, og handlingene (les, skriv, signer …) tilgangen gir i hver tjeneste.',
         kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang'],
         rader: d.tilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : '']),
         tom: 'Ingen tjenester med innstillingene som er valgt.' },
-      { tittel: 'Gis av roller', tekst: 'Rollene som gir tilgangspakken automatisk.', kolonner: ['Rolle', 'Kilde'],
-        rader: d.roller.map((r) => [r.navn, r.kilde || '']),
-        tom: 'Ingen roller gir denne pakken automatisk. Den må deles ut av en administrator.' },
+      { tittel: 'Følger automatisk av roller', tekst: 'Den som er oppført med en av disse rollene, for eksempel i Enhetsregisteret, får tilgangspakken automatisk i Altinn.', kolonner: ['Rolle', 'Register'],
+        rader: d.roller.map((r) => [r.navn, rolleKilde(r)]),
+        tom: pakkeTom(pk, d) },
+      ...(d.kanGiVidere && d.kanGiVidere.length ? [{ tittel: 'Kan gi videre', tekst: 'Den som har denne tilgangspakken, kan gi videre disse tilgangspakkene.',
+        kolonner: ['Tilgangspakke', 'Fullmaktsområde', 'Merknad'], rader: d.kanGiVidere.map((p) => [p.navn, x.omradeNavn(p.omrade), p.kanTildeles === false ? 'Bare tjenestene, som enkelttilganger' : '']) }] : []),
       kildeSeksjon('pakke', x.kilder, x.hentet),
     ],
   });
@@ -161,14 +199,20 @@ export function modellTjeneste(d, x) {
   const t = d.tjeneste;
   const detaljer = (d.detaljer || []).filter((f) => !['title', 'description', 'regler'].includes(f.felt));
   const regler = (d.detaljer || []).find((f) => f.felt === 'regler');
-  const handlinger = new Set([...d.gisAv.pakker, ...d.gisAv.roller].flatMap((p) => p.handlinger || []));
+  const roller = d.gisAv.roller.filter((r) => !r.skjult);
+  const koder = d.gisAv.roller.filter((r) => r.skjult);
+  const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((p) => p.handlinger || []));
   const s = [
     { tittel: 'Gis av tilgangspakker', kolonner: ['Tilgangspakke', 'Fullmaktsområde', 'Handlinger'],
       rader: d.gisAv.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade), hlListe(x, p.handlinger)]),
       tom: 'Ingen tilgangspakker gir denne tjenesten med innstillingene som er valgt.' },
-    { tittel: 'Roller med direkte tilgang', kolonner: ['Rolle', 'Kilde', 'Handlinger'],
-      rader: d.gisAv.roller.map((r) => [r.navn, r.kilde || '', hlListe(x, r.handlinger)]), tom: 'Ingen roller gir tjenesten direkte.' },
+    { tittel: 'Roller med direkte tilgang', kolonner: ['Rolle', 'Register', 'Handlinger'],
+      rader: roller.map((r) => [r.navn, rolleKilde(r), hlListe(x, r.handlinger)]), tom: 'Tilgangen følger ikke direkte av noen rolle.' },
   ];
+  if (koder.length) {
+    s.push({ tittel: 'Andre rollekoder i reglene', tekst: 'Koder i tjenestens regler som ikke er noe man tildeles eller har: tekniske koblinger i Altinn, interne koder og koder som ikke finnes i Altinn.',
+      kolonner: ['Kode', 'Hva det er', 'Merknad', 'Handlinger'], rader: koder.map((r) => [r.id, rolleType(r), kodeMerknad(r), hlListe(x, r.handlinger)]) });
+  }
   if (t.enkeltvis) {
     s.push({ tittel: 'Enkelttilgang', tekst: 'Tjenesten kan delegeres enkeltvis, uten en tilgangspakke. Handlingene en enkelttilgang kan gi:',
       kolonner: ['Handling', 'Nøkkel'], rader: (d.enkeltHandlinger || []).map((h) => [x.hl(h), h]), tom: 'Ingen handlinger er oppgitt i reglene.' });
@@ -176,12 +220,12 @@ export function modellTjeneste(d, x) {
   s.push({ tittel: 'Detaljer fra tjenesteregisteret', tekst: d.detaljkilde === 'pakke-API' ? 'Tjenesten finnes ikke i tjenesteregisterets ressursliste. Feltene kommer fra pakke-API-et.' : '',
     kolonner: ['Felt', 'Verdi'], rader: detaljer.map((f) => [f.etikett, feltTekst(f)]), tom: 'Ingen detaljer i kildene for denne tjenesten.' });
   if (regler && regler.verdi && regler.verdi.rader && regler.verdi.rader.length) {
-    s.push({ tittel: regler.etikett || 'Andre subjekter i reglene', tekst: 'Subjekter i policy-reglene som ikke er tilgangspakker eller kjente roller.', kolonner: regler.verdi.kolonner, rader: regler.verdi.rader.map((r) => r.map(tekst)) });
+    s.push({ tittel: regler.etikett || 'Andre subjekter i reglene', tekst: 'Subjekter i policy-reglene som verken er tilgangspakker eller rollekoder, for eksempel organisasjon, partstype eller tilgangsliste.', kolonner: regler.verdi.kolonner, rader: regler.verdi.rader.map((r) => r.map(tekst)) });
   }
   s.push(kildeSeksjon('tjeneste', x.kilder, x.hentet));
   const felt = [['Tjeneste-id', t.id], ['Tjenesteeier', d.eier ? d.eier.navn : (t.eier || 'Ukjent')],
     ['Kan delegeres enkeltvis (enkelttilgang)', t.enkeltvis ? 'Ja' : 'Nei'], ['Tilgangspakker', fmt(d.gisAv.pakker.length)],
-    ['Roller med direkte tilgang', fmt(d.gisAv.roller.length)], ['Ulike handlinger', fmt(handlinger.size)]];
+    ['Roller med direkte tilgang', fmt(roller.length)], ['Ulike handlinger', fmt(handlinger.size)]];
   if (t.lenke) felt.push(['Nettside', t.lenke]);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('tjeneste', x, { id: t.id, typeNavn: t.enkeltvis ? 'Tjeneste (enkelttilgang)' : 'Tjeneste', tittel: t.tittel, ingress: t.beskrivelse || 'Ingen beskrivelse i kilden.', felt, seksjoner: s });
@@ -205,26 +249,31 @@ export function modellEier(d, x) {
 
 export function modellRolle(d, x) {
   const r = d.rolle;
-  const felt = [['Kilde', r.kilde || 'Ukjent'], ['URN', r.urn || r.id], ['Tilgangspakker', fmt(d.antall.pakker)], ['Direkte tilganger', fmt(d.antall.direkteTilganger)]];
+  // Rapporten tilbys ikke for skjulte koder (tekniske koblinger, ER-registreringer, koder i reglene); åpnes den likevel,
+  // beskrives de ikke som noe man har.
+  const hvem = r.skjult ? '' : denSom(r) || 'Den som har rollen';
+  const ord = r.gruppe === 'brukertype' ? 'brukertypen' : r.skjult ? 'koden' : 'rollen';
+  const felt = [['Hva det er', rolleType(r)], ['Kilde', rolleKilde(r) || 'Ukjent'], ['URN', r.urn || r.id], ['Tilgangspakker', fmt(d.antall.pakker)], ['Direkte tilganger', fmt(d.antall.direkteTilganger)]];
+  if (r.troligFeil) felt.push(['Merknad', kodeMerknad(r)]);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('rolle', x, {
-    id: r.id, typeNavn: 'Altinn-rolle', tittel: r.navn, ingress: r.beskrivelse || 'Ingen beskrivelse i kilden.', felt,
+    id: r.id, typeNavn: rolleType(r), tittel: r.navn, ingress: r.beskrivelse || 'Ingen beskrivelse i kilden.', felt,
     seksjoner: [
-      { tittel: 'Gir tilgangspakker', kolonner: ['Tilgangspakke', 'Fullmaktsområde'], rader: d.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade)]),
-        tom: 'Rollen gir ingen tilgangspakker med innstillingene som er valgt.' },
-      { tittel: 'Direkte tilganger', tekst: 'Tjenester rollen gir tilgang til direkte i reglene, uten en tilgangspakke.',
+      { tittel: 'Tilgangspakker som følger automatisk', tekst: hvem ? `${hvem}, får disse tilgangspakkene automatisk i Altinn.` : 'Dette er ikke noe man tildeles eller har.', kolonner: ['Tilgangspakke', 'Fullmaktsområde'], rader: d.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade)]),
+        tom: r.skjult ? 'Ingen. Dette er ikke noe man tildeles eller har.' : `Ingen tilgangspakker følger av ${ord} med innstillingene som er valgt.` },
+      { tittel: r.skjult ? 'Tjenester med koden i reglene' : 'Direkte tilganger', tekst: hvem ? `${hvem}, får direkte tilgang til disse tjenestene i reglene, uten en tilgangspakke.` : 'Tjenester der koden står i reglene.',
         merknad: d.antall.direkteTilganger > d.antall.vist ? `Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.` : '',
         kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang'],
         rader: d.direkteTilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : '']),
-        tom: 'Rollen gir ingen tjenester direkte med innstillingene som er valgt.' },
+        tom: `Ingen tjenester følger direkte av ${ord} med innstillingene som er valgt.` },
       kildeSeksjon('rolle', x.kilder, x.hentet),
     ],
   });
 }
 
-/* Egne roller og skreddersydde pakker (data fra api/roller.php eller roller-lokal.js i testutgaven). */
+/* Ditt arbeidsområde: egne roller og skreddersydde pakker (data fra api/roller.php eller roller-lokal.js i testutgaven). */
 const kildeNavnSam = (k) => (k.type === 'enkelttilgang' ? 'Enkelttilgang' : k.navn);
-const KILDETYPE = { pakke: 'Tilgangspakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' };
+const KILDETYPE = { pakke: 'Tilgangspakke', rolle: 'Rolle (eldre valg)', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' };
 function rolleTjenester(x, sam) {
   return { tittel: 'Tjenester og handlinger', tekst: 'Samlet tilgang: alle tjenester og handlinger rollen gir, med kilden for hver.',
     kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Kilder', 'Gis av flere'],
@@ -250,7 +299,7 @@ function skrRader(p, ws, x) {
   return p.tilganger.filter((t) => ok(opp.tjenester[t.tjeneste]) && (!t.kilde.startsWith('rolle:') || ok(opp.roller[t.kilde.slice(6)]))).map((t) => {
     const tj = opp.tjenester[t.tjeneste] || { tittel: t.tjeneste };
     const [kt, kid] = [t.kilde.split(':')[0], t.kilde.slice(t.kilde.indexOf(':') + 1)];
-    const kilde = kt === 'enkelttilgang' ? 'Enkelttilgang' : `${((kt === 'pakke' ? opp.pakker : opp.roller)[kid] || { navn: kid }).navn} (${kt === 'pakke' ? 'tilgangspakke' : 'Altinn-rolle'})`;
+    const kilde = kt === 'enkelttilgang' ? 'Enkelttilgang' : `${((kt === 'pakke' ? opp.pakker : opp.roller)[kid] || { navn: kid }).navn} (${kt === 'pakke' ? 'tilgangspakke' : 'rolle, eldre valg'})`;
     return [tj.tittel, t.tjeneste, tj.eier || 'Ukjent eier', hlListe(x, t.handlinger), kilde];
   });
 }
@@ -287,7 +336,7 @@ export function modellArbeidsomrade(ws, samlet, x) {
   s.push(kildeSeksjon('arbeidsomrade', x.kilder, x.hentet));
   return grunn('arbeidsomrade', x, {
     id: ws.arbeidsomrade.id, typeNavn: 'Arbeidsområde', tittel: ws.arbeidsomrade.navn,
-    ingress: 'Egne roller og skreddersydde tilgangspakker i arbeidsområdet. Rollene er ikke tekniske roller i Altinn, men lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
+    ingress: 'Egne roller og skreddersydde tilgangspakker i arbeidsområdet. Rollene finnes ikke i Altinn, men er lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
     felt: [['Roller', fmt(roller.length)], ['Skreddersydde pakker', fmt(pakker.length)], ...(ws.arbeidsomrade.endret ? [['Sist endret', norskDato(ws.arbeidsomrade.endret)]] : [])],
     seksjoner: s,
   });

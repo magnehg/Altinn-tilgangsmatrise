@@ -49,7 +49,7 @@ const R_KILDE_ENKELT = 'enkelttilgang';
 const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
 const R_MAKS_DOK = 250 * 1024; // db-dokumenter kan være 256 KiB
-export const R_MERKNAD = 'Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
+export const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/;
 export const KODE_RE = /NAV1-([0-9a-f]{20})\.([A-Za-z0-9_-]{43})/;
 
@@ -191,7 +191,7 @@ export async function kjente() { await lastRing(); return [...ring.keys()]; }
 /* ---------- lagring ---------- */
 async function tilk() {
   const t = await kobleTil();
-  if (!t.db) throw new RFeil('Lagring er ikke tilgjengelig her. Egne roller krever at du er innlogget på claude.ai og har tilgang til nettstedet.', 503, 'ingen-lagring');
+  if (!t.db) throw new RFeil('Lagring er ikke tilgjengelig her. Ditt arbeidsområde krever at du er innlogget på claude.ai og har tilgang til nettstedet.', 503, 'ingen-lagring');
   return t;
 }
 const kø = new Map(); // aid → siste skriving (én skriving om gangen per arbeidsområde)
@@ -367,13 +367,43 @@ function lagLogikk(D, H) {
   const utgattRolle = (rid) => D.fjernede.roller.has(mbLower(String(rid)));
   const utgattTjeneste = (tid) => D.fjernede.tjenester.has(String(tid));
   const utgattTilgang = (t) => { const [kt, kid] = kildeDel(t.kilde ?? ''); return utgattTjeneste(t.tjeneste ?? '') || (kt === 'rolle' && utgattRolle(kid)); };
-  const rolleUtenUtgatte = (r) => ({ ...r, altinnRoller: (r.altinnRoller || []).filter((id) => !utgattRolle(id)),
+  // Tekniske koblinger og koder ingen kan ha (feltet teknisk i roller.json): fjernes stille, som de utfasede (r_teknisk_rolle).
+  const tekniskRolle = (rid) => !!(D.roller.get(mbLower(String(rid))) || {}).teknisk;
+  /** Pakken et lagret rollevalg egentlig er (rolle_omdiriger i index.php): den interne Hovedadministrator-rollen og
+   *  vergemålsområdene som er slått sammen med pakken sin. null ellers. */
+  const pakkeForRolle = (rid) => {
+    const x = D.roller.get(mbLower(String(rid)));
+    const pid = x ? x.tilsvarendePakke : null;
+    return typeof pid === 'string' && D.pakker.has(pid) && ['teknisk', 'vergemal'].includes(x.gruppe || '') ? pid : null;
+  };
+  /** Flytter lagrede rollevalg som egentlig er tilgangspakker, til tilgangspakkene (r_flytt_til_pakker). Endrer ikke ws;
+   *  gir { ws, logg: [[rollenavn, linje i endringsloggen], …] }. */
+  function flyttTilPakker(ws0) {
+    const logg = [];
+    const roller = (ws0.roller || []).map((r) => {
+      const flyttet = [], behold = [];
+      let pakker = [...(r.pakker || [])];
+      for (const rid of r.altinnRoller || []) {
+        const pid = pakkeForRolle(rid);
+        if (pid === null) { behold.push(rid); continue; }
+        if (!pakker.includes(pid)) pakker.push(pid);
+        flyttet.push(D.pakker.get(pid).navn);
+      }
+      if (!flyttet.length) return r;
+      logg.push([String(r.navn ?? ''), sitat(flyttet) + (flyttet.length > 1 ? ' er tilgangspakker' : ' er en tilgangspakke')
+        + ' i Altinn 3 og er flyttet fra roller til tilgangspakker. Samlet tilgang er regnet ut på nytt.']);
+      return { ...r, pakker, altinnRoller: behold };
+    });
+    return { ws: logg.length ? { ...ws0, roller } : ws0, logg };
+  }
+  const rolleUtenUtgatte = (r) => ({ ...r, altinnRoller: (r.altinnRoller || []).filter((id) => !utgattRolle(id) && !tekniskRolle(id)),
     enkelttilganger: (r.enkelttilganger || []).filter((e) => !utgattTjeneste(e.tjeneste)) });
   /**
    * Fjerner utfasede valg i rollene og de skreddersydde pakkene («fjern stille», som r_fjern_utgatte). En pakke der
    * alle tilgangene var utfasede, blir tom og fjernes også stille, fra pakkene og fra rollene som brukte den. Endrer ws.
    */
   function fjernUtgatte(ws) {
+    ws.roller = flyttTilPakker(ws).ws.roller; // Hovedadministrator og vergemålsområder er tilgangspakker
     const tomme = new Set();
     ws.pakker = (ws.pakker || []).map((s) => {
       const tilganger = (s.tilganger || []).filter((t) => !utgattTilgang(t));
@@ -435,16 +465,18 @@ function lagLogikk(D, H) {
     }
     return [...ut.values()];
   }
-  /** Id-er som allerede var lagret, beholdes selv om de nå er borte. Utfasede roller fjernes stille. */
+  /** Id-er som allerede var lagret, beholdes selv om de nå er borte. Utfasede roller og tekniske koblinger fjernes stille.
+   *  Nye roller (altinnRoller) avvises. */
   function validerIder(v, felt, maks, type, gamle) {
     const ut = new Set();
     for (let id of rListe(v, felt, maks)) {
       if (typeof id !== 'string' || !ID_RE.test(id)) throw new RFeil(`Ugyldig id i «${felt}».`, 400, 'felt', { felt });
       id = id.toLowerCase();
-      if (type === 'rolle' && utgattRolle(id)) continue;
+      if (type === 'rolle' && (utgattRolle(id) || tekniskRolle(id))) continue;
       if (!gamle.includes(id)) {
-        if (type === 'pakke' && !D.pakker.has(id)) throw new RFeil(`Fant ikke Altinn-pakken «${id}».`, 400, 'felt', { felt });
-        if (type === 'rolle' && !D.roller.has(id)) throw new RFeil(`Fant ikke Altinn-rollen «${id}».`, 400, 'felt', { felt });
+        if (type === 'pakke' && !D.pakker.has(id)) throw new RFeil(`Fant ikke tilgangspakken «${id}».`, 400, 'felt', { felt });
+        // Roller kan ikke legges til: tilgang deles ut som tilgangspakker og enkelttilganger. Lagrede valg beholdes.
+        if (type === 'rolle') throw new RFeil(`Roller kan ikke legges til. I Altinn 3 deles tilgang ut som tilgangspakker og enkelttilganger. Velg en tilgangspakke i stedet for «${id}».`, 400, 'felt', { felt });
       }
       ut.add(id);
     }
@@ -474,10 +506,10 @@ function lagLogikk(D, H) {
       if (!h.length || h.some((a) => typeof a !== 'string')) throw new RFeil('Velg minst én handling for hver tjeneste.', 400, 'felt', { felt: 'tilganger' });
       h = [...new Set(h)];
       if (km[1] === 'rolle') {
-        // Altinn-roller er utfaset som kilde for skreddersydde pakker (som i roller.php): bare det som alt står i den lagrede pakken beholdes.
+        // En rolle kan ikke være kilde i en skreddersydd pakke (som i roller.php): bare det som alt står i den lagrede pakken beholdes.
         const lagretH = gamleN.has(nokkel) ? gamleN.get(nokkel) : null;
-        if (lagretH === null) throw new RFeil(`Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «${tid}».`, 400, 'felt', { felt: 'tilganger' });
-        if (diff(h, lagretH).length) throw new RFeil(`Altinn-roller er utfaset som kilde for skreddersydde pakker: «${tid}» kan ikke få nye handlinger fra ${kilde}.`, 400, 'felt', { felt: 'tilganger' });
+        if (lagretH === null) throw new RFeil(`En rolle kan ikke være kilde i en skreddersydd pakke. I Altinn 3 delegeres tilganger som tilgangspakker eller enkelttilganger. Velg en tilgangspakke eller enkelttilgang for «${tid}».`, 400, 'felt', { felt: 'tilganger' });
+        if (diff(h, lagretH).length) throw new RFeil(`En rolle kan ikke være kilde i en skreddersydd pakke: «${tid}» kan ikke få nye handlinger fra ${kilde}.`, 400, 'felt', { felt: 'tilganger' });
       }
       const m = D.tilganger.get(tid);
       const tf = m ? m.find(([k]) => k === kilde) : null;
@@ -518,7 +550,7 @@ function lagLogikk(D, H) {
     }
     for (const rid of rolle.altinnRoller) {
       const r = D.roller.get(rid);
-      if (!r) continue;
+      if (!r || r.teknisk) continue; // en teknisk kobling (som den interne Hovedadministrator-rollen) utvides aldri
       const k = { type: 'rolle', id: rid, navn: r.navn };
       kilder.push(k);
       for (const [tid, h] of D.perRolle.get(rid) || []) legg(tid, h, k);
@@ -584,7 +616,7 @@ function lagLogikk(D, H) {
       return !t ? { tittel: tid, ...finnesIkke } : { tittel: t.tittel, eier: t.eier, eierId: t.eierId, enkeltvis: H.sann(t.enkeltvis), enkeltHandlinger: enkeltHandlinger(tid) };
     };
     const pakkeOpp = (pid) => { const p = D.pakker.get(pid); return !p ? { navn: pid, ...finnesIkke } : { navn: p.navn, omrade: p.omrade, omradeNavn: (D.omrader.get(p.omrade) || {}).navn ?? '', tjenester: H.pakkeTilganger(D, p).size }; };
-    const rolleOpp = (rid) => { const x = D.roller.get(rid); return !x ? { navn: rid, ...finnesIkke } : { navn: x.navn, kilde: x.kilde }; };
+    const rolleOpp = (rid) => { const x = D.roller.get(rid); return !x ? { navn: rid, ...finnesIkke } : { navn: x.navn, kilde: x.kilde, gruppe: x.gruppe ?? null, visningskilde: x.visningskilde ?? (x.kilde || null) }; };
     const brukesI = {};
     for (const r of ws.roller) {
       for (const sid of r.skreddersydde) (brukesI[sid] ||= []).push(r.id);
@@ -650,7 +682,7 @@ function lagLogikk(D, H) {
     const navnR = (id) => (D.roller.get(id) || {}).navn ?? id;
     const skr = Object.fromEntries(ws.pakker.map((p) => [p.id, p.navn]));
     const navnS = (id) => skr[id] ?? id;
-    for (const [felt, en, flere, nf] of [['pakker', 'Altinn-pakken', 'Altinn-pakkene', navnP], ['altinnRoller', 'Altinn-rollen', 'Altinn-rollene', navnR],
+    for (const [felt, en, flere, nf] of [['pakker', 'tilgangspakken', 'tilgangspakkene', navnP], ['altinnRoller', 'rollen', 'rollene', navnR],
       ['skreddersydde', 'den skreddersydde pakken', 'de skreddersydde pakkene', navnS]]) {
       const lagt = diff(t[felt], f[felt]);
       const fjernet = diff(f[felt], t[felt]);
@@ -673,8 +705,8 @@ function lagLogikk(D, H) {
   }
   function rolleInnhold(ws, r) {
     const deler = [];
-    if (r.pakker.length) deler.push((r.pakker.length > 1 ? 'Altinn-pakkene ' : 'Altinn-pakken ') + sitat(r.pakker.map((id) => (D.pakker.get(id) || {}).navn ?? id)));
-    if (r.altinnRoller.length) deler.push((r.altinnRoller.length > 1 ? 'Altinn-rollene ' : 'Altinn-rollen ') + sitat(r.altinnRoller.map((id) => (D.roller.get(id) || {}).navn ?? id)));
+    if (r.pakker.length) deler.push((r.pakker.length > 1 ? 'tilgangspakkene ' : 'tilgangspakken ') + sitat(r.pakker.map((id) => (D.pakker.get(id) || {}).navn ?? id)));
+    if (r.altinnRoller.length) deler.push((r.altinnRoller.length > 1 ? 'rollene ' : 'rollen ') + sitat(r.altinnRoller.map((id) => (D.roller.get(id) || {}).navn ?? id)));
     if (r.skreddersydde.length) {
       const skr = Object.fromEntries(ws.pakker.map((p) => [p.id, p.navn]));
       deler.push((r.skreddersydde.length > 1 ? 'de skreddersydde pakkene ' : 'den skreddersydde pakken ') + sitat(r.skreddersydde.map((id) => skr[id] ?? id)));
@@ -696,7 +728,7 @@ function lagLogikk(D, H) {
     if (s.beskrivelse !== gammel.beskrivelse) deler.push('Endret beskrivelse');
     return (deler.length ? deler.join('. ') + '.' : 'Ingen endringer i innholdet.') + slutt;
   }
-  return { samlet, pakkeAntall, visning, rolleFra, rolleEndringer, rolleInnhold, pakkeEndringer, validerTilganger, fjernUtgatte };
+  return { samlet, pakkeAntall, visning, rolleFra, rolleEndringer, rolleInnhold, pakkeEndringer, validerTilganger, fjernUtgatte, flyttTilPakker };
 }
 
 function medlemsvisning(m, meg, megId) {
@@ -739,8 +771,8 @@ function archimate(D, ws, rolle, sam) {
   const kildeId = {};
   for (const k of sam.kilder) {
     if (k.type === R_KILDE_ENKELT) { kildeId[`${R_KILDE_ENKELT}:${R_KILDE_ENKELT}`] = egen; continue; }
-    const [type, kt, urn] = k.type === 'pakke' ? ['Grouping', 'Altinn-pakke', (D.pakker.get(k.id) || {}).urn]
-      : k.type === 'rolle' ? ['BusinessRole', 'Altinn-rolle', (D.roller.get(k.id) || {}).urn] : ['Grouping', 'Skreddersydd pakke', ''];
+    const [type, kt, urn] = k.type === 'pakke' ? ['Grouping', 'Tilgangspakke', (D.pakker.get(k.id) || {}).urn]
+      : k.type === 'rolle' ? ['BusinessRole', 'Rolle (eldre valg)', (D.roller.get(k.id) || {}).urn] : ['Grouping', 'Skreddersydd pakke', ''];
     const id = nyEl(xmlId(k.type + '.' + k.id), type, k.navn, 2, utenTomme({ kildetype: kt, urn: urn ?? '' }));
     kildeId[`${k.type}:${k.id}`] = id;
     nyRel('Aggregation', egen, id);
@@ -802,7 +834,7 @@ function eksport(D, ws, rolle, sam, format) {
   if (format === 'archimate') return { tekst: archimate(D, ws, rolle, sam), type: 'application/xml; charset=utf-8', fil: `samlet-tilgang-${navn}.xml` };
   if (format === 'csv') {
     const linjer = [['tjeneste_id', 'tjeneste', 'tjenesteeier', 'handling', 'handlingsnavn', 'kilder', 'overlapp', 'kan_delegeres_enkeltvis'].map(csvCelle).join(';')];
-    const typeNavn = { pakke: 'Altinn-pakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke' };
+    const typeNavn = { pakke: 'Tilgangspakke', rolle: 'Rolle (eldre valg)', skreddersydd: 'Skreddersydd pakke' };
     for (const t of sam.tilganger) {
       for (const h of t.handlinger.length ? t.handlinger : ['']) {
         const k = t.kilder.filter((x) => (h === '' ? !x.handlinger.length : x.handlinger.includes(h)));
@@ -873,7 +905,7 @@ async function eksWs() { return klon((await eksempel()).ws); }
 /** Setter eksemplet tilbake til originalen (endringene i minnet forkastes). */
 export function tilbakestillEksempel() { eks = null; }
 /** Bare for verktoy/test-testutgave.js: legger en eldre skreddersydd pakke rett inn i eksemplet i minnet, som om den var
- * lagret før Altinn-roller ble utfaset som kilde (API-et godtar ikke nye slike tilganger). Eksemplet lagres aldri,
+ * lagret før roller ble tatt ut som kilde (API-et godtar ikke nye slike tilganger). Eksemplet lagres aldri,
  * og «Tilbakestill eksemplet» eller omlasting fjerner pakken. */
 export async function testLeggEldrePakkeIEksempel(pakke, rid = null) {
   const e = await eksempel();
@@ -1112,8 +1144,10 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       metode(m, ['GET', 'PUT', 'DELETE']);
       if (m === 'GET') {
         if (hode('X-Nokkel') !== '' || erEks(aid)) {
-          const { ws, meg, id } = await wsRedaktor(aid);
-          return ok(200, L.visning(ws, meg, id));
+          return iKø(aid, async () => {
+            const { ws, meg, id } = await wsRedaktor(aid);
+            return ok(200, L.visning(await flyttOgLagre(L, ws), meg, id));
+          });
         }
         if (hode('X-Delingslenke') !== '') return ok(200, L.visning(await lesWs(aid, true), null, null));
         throw new RFeil('Åpne arbeidsområdet med delingskoden.', 401, 'ikke-innlogget');
@@ -1246,6 +1280,17 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
   }
 }
 
+/** Avsenderen i endringsloggen for endringer Navigatøren gjør selv (R_SYSTEM_AV i roller.php). */
+const R_SYSTEM_AV = 'Navigatøren';
+/** Lagrer flyttingen i flyttTilPakker (Hovedadministrator og vergemålsområder til tilgangspakker) med én linje per rolle
+ *  i endringsloggen, første gang en redaktør åpner eller endrer arbeidsområdet (r_flytt_og_lagre). Kjøres i køen. */
+async function flyttOgLagre(L, ws) {
+  const { ws: ny, logg: linjer } = L.flyttTilPakker(ws);
+  if (!linjer.length) return ws;
+  await lagreWs(ny);
+  for (const [navn, linje] of linjer) await logg(ny, R_SYSTEM_AV, 'rolle.endret', navn, linje);
+  return ny;
+}
 async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
   const n = rest.length;
   if (n === 2 && rest[1] === 'samlet') {
@@ -1268,8 +1313,9 @@ async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
     return ok(200, { rolle: { id: r.id, navn: r.navn, behov: r.behov, ansvarlig: r.ansvarlig, enkelttilganger: r.enkelttilganger || [] }, merknad: R_MERKNAD, handlingsnavn: hn, ...sam });
   }
   return iKø(aid, async () => {
-    const { ws: ws0, meg, id } = await wsRedaktor(aid);
-    const ws = L.fjernUtgatte(ws0); // utfasede valg lagres ikke igjen
+    const red = await wsRedaktor(aid);
+    const { meg, id } = red;
+    const ws = L.fjernUtgatte(await flyttOgLagre(L, red.ws)); // flyttet til pakker (med logglinje); utfasede valg lagres ikke igjen
     const av = MERKE_BRUKER(id);
     if (n === 0) {
       metode(m, ['POST']);
@@ -1311,8 +1357,9 @@ function unikt(liste, navn, unntak, hva) {
 async function pakkerRute(aid, rest, m, { L, ok, kropp }) {
   const n = rest.length;
   return iKø(aid, async () => {
-    const { ws: ws0, meg, id } = await wsRedaktor(aid);
-    const ws = L.fjernUtgatte(ws0); // utfasede valg lagres ikke igjen
+    const red = await wsRedaktor(aid);
+    const { meg, id } = red;
+    const ws = L.fjernUtgatte(await flyttOgLagre(L, red.ws)); // flyttet til pakker (med logglinje); utfasede valg lagres ikke igjen
     const av = MERKE_BRUKER(id);
     if (n === 0) {
       metode(m, ['POST']);

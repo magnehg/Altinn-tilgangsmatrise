@@ -262,7 +262,7 @@ export function lagApi({ hent }) {
       pakker += n;
       omrader += n > 0 ? 1 : 0;
     }
-    const tjenester = D.tjenester.size, roller = D.roller.size;
+    const tjenester = D.tjenester.size, roller = antallRoller(D);
     let enkelt = 0;
     for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
     return {
@@ -272,7 +272,18 @@ export function lagApi({ hent }) {
   }
   function ruteMeta(D, P) {
     const f = P.filtre();
-    return { ...D.meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f) };
+    return { ...D.meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f), rolleoversikt: rolleoversikt(D) };
+  }
+  /** Som rolleoversikt() i index.php: det i rollelisten som ikke er en rolle i Enhetsregisteret eller Privatperson, og som
+   *  ikke er slått sammen med en tilgangspakke. Til Om-siden. */
+  function rolleoversikt(D) {
+    const ut = [];
+    for (const r of D.roller.values()) {
+      const g = r.gruppe || 'annen';
+      if (g === 'er' || g === 'folkeregisteret' || (g === 'vergemal' && r.tilsvarendePakke)) continue;
+      ut.push({ id: r.id, navn: r.navn, gruppe: g });
+    }
+    return ut;
   }
   function ruteOmrader(D, P) {
     const f = P.filtre();
@@ -292,6 +303,18 @@ export function lagApi({ hent }) {
     }
     return ut;
   }
+  /* Rollene er merket i byggingen (marker_roller() i verktoy/bygg-data-lib.php), som i index.php: rolle_skjult,
+   * rolle_telles, rolle_merking og rolle_omdiriger. Data uten feltene regnes som roller. */
+  const rolleSkjult = (r) => sann(r.skjult);
+  const rolleTelles = (r) => (r.telles === undefined ? true : !!r.telles);
+  const rolleMerking = (r) => ({ gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? (sann(r.kilde) ? r.kilde : null),
+    teknisk: sann(r.teknisk), skjult: rolleSkjult(r), tilsvarendePakke: r.tilsvarendePakke ?? null, troligFeil: sann(r.troligFeil) });
+  function rolleOmdiriger(D, r) {
+    const pid = r.tilsvarendePakke;
+    if (typeof pid !== 'string' || !D.pakker.has(pid) || !['teknisk', 'vergemal'].includes(r.gruppe || '')) return null;
+    return { type: 'pakke', id: pid };
+  }
+  function antallRoller(D) { let n = 0; for (const r of D.roller.values()) n += rolleTelles(r) ? 1 : 0; return n; }
   function rutePakke(D, P, id) {
     const p0 = D.pakker.get(sjekkId(id).toLowerCase());
     if (!p0) throw new ApiFeil('Fant ikke tilgangspakken.', 404);
@@ -300,8 +323,21 @@ export function lagApi({ hent }) {
     const roller = [];
     for (const rid of p.roller) {
       const r = D.roller.get(rid);
-      roller.push({ id: rid, navn: r.navn, kilde: r.kilde });
+      if (rolleSkjult(r)) continue;
+      roller.push({ id: rid, navn: r.navn, kilde: r.kilde, gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? r.kilde });
     }
+    const giVidere = [];
+    for (const pid of p.kanGiVidere || []) {
+      const q = D.pakker.get(pid);
+      if (q) giVidere.push({ id: pid, navn: q.navn, omrade: q.omrade, kanTildeles: sann(q.kanTildeles) });
+    }
+    giVidere.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
+    // roller som får pakken for hvert konkursbo (Konkursbo administrator), som perBo i index.php
+    const perBo = [];
+    for (const [rid, r] of D.roller) if ((r.pakkerPerKonkursbo || []).includes(p.id)) perBo.push({ id: String(rid), navn: r.navn, gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? r.kilde });
+    let vm = null;
+    const vr = typeof p.vergemalsomrade === 'string' ? D.roller.get(p.vergemalsomrade) : null;
+    if (vr) vm = { id: p.vergemalsomrade, navn: vr.navn, urn: vr.urn, visningskilde: vr.visningskilde ?? vr.kilde };
     const tilganger = [];
     let antall = 0;
     for (const [tid, h] of pakkeTilganger(D, p)) {
@@ -311,7 +347,8 @@ export function lagApi({ hent }) {
     }
     const o = D.omrader.get(p.omrade);
     return {
-      pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller, tilganger,
+      pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller,
+      delegerbarAvHovedadministrator: sann(p.delegerbarAvHovedadministrator), kanGiVidere: giVidere, vergemalsomrade: vm, perKonkursbo: perBo, tilganger,
       antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
     };
   }
@@ -320,6 +357,7 @@ export function lagApi({ hent }) {
    *  må delegeres (eller gis på annen måte når kanDelegeres er false). */
   function pakkeVia(D, p) {
     const via = new Set();
+    if (sann(p.vergemalsomrade)) via.add('vergemal'); // vergemålsområdet er slått sammen med pakken
     for (const rid of p.roller) {
       const r = D.roller.get(rid) || {};
       const kilde = r.kilde || '';
@@ -351,7 +389,7 @@ export function lagApi({ hent }) {
         if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h, via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
       } else if (typ === 'rolle') {
         const r = D.roller.get(sid);
-        roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h });
+        roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h, ...rolleMerking(r) });
       }
     }
     for (const [pid, p] of D.pakker) {
@@ -390,7 +428,7 @@ export function lagApi({ hent }) {
     }
     direkte.sort((a, b) => sammenlignNorsk(a.tjeneste.tittel, b.tjeneste.tittel));
     return {
-      rolle: r, pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
+      rolle: r, omdiriger: rolleOmdiriger(D, r), pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
       antall: { pakker: pakker.length, direkteTilganger: direkte.length, vist: Math.min(direkte.length, ROLLE_TILGANG_GRENSE) },
     };
   }
@@ -447,7 +485,10 @@ export function lagApi({ hent }) {
       }
     }
     if (type === 'alle' || type === 'rolle') {
-      for (const r of D.roller.values()) legg('rolle', r.id, r.navn, sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
+      for (const r of D.roller.values()) {
+        if (rolleSkjult(r)) continue; // tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+        legg('rolle', r.id, r.navn, sann(r.visningskilde) ? r.visningskilde : sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
+      }
     }
     if (type === 'alle' || type === 'eier') {
       for (const e of D.eiere.values()) {

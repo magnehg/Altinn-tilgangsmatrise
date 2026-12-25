@@ -3,7 +3,7 @@
  * Navigatøren – Egne roller og skreddersydde tilgangspakker (lagring og API).
  * Lastes av api/index.php og kan ikke kjøres direkte.
  *
- * Rollene er ikke roller i Altinn, men lister for den enkelte bruker, som f.eks. kan brukes ved oppsett av
+ * Rollene finnes ikke i Altinn, men er lister for den enkelte bruker, som f.eks. kan brukes ved oppsett av
  * integrasjoner eller manuell tilgangsstyring. Skreddersydde pakker finnes ikke i Altinn i dag.
  *
  * Lagring: JSON-filer i en egen skrivbar mappe (standard ../lagring, sperret med .htaccess og i router.php;
@@ -42,8 +42,8 @@
  *   DELETE /api/arbeidsomrade/{aid}/roller/{rid}
  *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv|archimate
  *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle?}
- *                                                  kilde = pakke:<id> eller enkelttilgang. Altinn-roller (rolle:<id>) er utfaset
- *                                                  som kilde: nye avvises med 400, men de som alt står i en lagret pakke beholdes.
+ *                                                  kilde = pakke:<id> eller enkelttilgang. Roller (rolle:<id>) kan ikke være kilde
+ *                                                  lenger: nye avvises med 400, men de som alt står i en lagret pakke beholdes.
  *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
  *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
  * Skreddersydde pakker lages én gang per arbeidsområde og kan legges til alle roller i arbeidsområdet
@@ -95,7 +95,7 @@ const R_MAKS_NOKLER = 20;
 const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
 const R_HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
-const R_MERKNAD = 'Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
+const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
 const R_BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 
 final class RFeil extends ApiFeil
@@ -162,7 +162,7 @@ function r_driftssjekk(): void
         return;
     }
     $k = rk();
-    $ikke = fn(string $hva) => throw new RFeil("Egne roller er ikke ferdig satt opp på denne serveren ($hva). Kontakt driftsansvarlig.", 503, 'konfig');
+    $ikke = fn(string $hva) => throw new RFeil("Ditt arbeidsområde er ikke ferdig satt opp på denne serveren ($hva). Kontakt driftsansvarlig.", 503, 'konfig');
     if (!$k['_konfigfil']) {
         $ikke('konfig/roller.php mangler');
     }
@@ -651,14 +651,14 @@ function r_epost_innlogging(string $til, string $lenke, bool $ny): void
 {
     $avsnitt = $ny
         ? "Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av."
-        : "Noen – forhåpentligvis du – ba om å logge inn på Egne roller i Navigatøren med denne e-postadressen.";
-    $knapp = $ny ? 'Opprett arbeidsområde' : 'Logg inn på Egne roller';
+        : "Noen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde i Navigatøren med denne e-postadressen.";
+    $knapp = $ny ? 'Opprett arbeidsområde' : 'Logg inn på Ditt arbeidsområde';
     $tekst = "Hei!\n\n$avsnitt\n\n$knapp:\n$lenke\n\n"
         . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
         . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
         . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
         . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Innloggingslenke til Egne roller i Navigatøren', $tekst);
+    r_send_epost($til, 'Innloggingslenke til Ditt arbeidsområde i Navigatøren', $tekst);
 }
 
 function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $avMaskert): void
@@ -666,24 +666,24 @@ function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $
     $wsNavn = r_epost_navn($wsNavn);
     // Domenet i avsenderens adresse er også fritekst (et eget domene kan se ut som en lenke): maskert som k***@o***.no.
     $avMaskert = r_masker_domene($avMaskert);
-    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Navigatøren – Egne roller. Invitasjonen er sendt av {$avMaskert}.\n\n"
+    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Navigatøren. Invitasjonen er sendt av {$avMaskert}.\n\n"
         . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
         . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
-        . "Rollene i arbeidsområdet er ikke roller i Altinn, men lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
+        . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
         . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
         . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
     // Emnet har ikke navnet på arbeidsområdet: det er fritekst fra den som inviterer.
-    r_send_epost($til, 'Du er invitert som redaktør i Egne roller i Navigatøren', $tekst);
+    r_send_epost($til, 'Du er invitert som redaktør av et arbeidsområde i Navigatøren', $tekst);
 }
 
 function r_epost_inaktiv(string $til, string $wsNavn): void
 {
     $wsNavn = r_epost_navn($wsNavn);
-    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» i Navigatøren – Egne roller er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» i Navigatøren er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
         . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
         . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Et arbeidsområde i Egne roller i Navigatøren slettes om 30 dager', $tekst);
+    r_send_epost($til, 'Et arbeidsområde i Navigatøren slettes om 30 dager', $tekst);
 }
 
 /** Sender uten å la feil i utsendingen endre svaret (feilen logges på serveren). */
@@ -1083,10 +1083,81 @@ function r_utgatt_tilgang(array $t): bool
     return r_utgatt_tjeneste((string) ($t['tjeneste'] ?? '')) || ($kt === 'rolle' && r_utgatt_rolle($kid));
 }
 
-/** Rollen uten utfasede Altinn-roller og enkelttilganger. */
+/**
+ * Et lagret rollevalg som ikke er noe man kan ha: en teknisk kobling eller en kode i tjenestenes regler (feltet teknisk i
+ * roller.json, se marker_roller() i verktoy/bygg-data-lib.php). Fjernes stille, som de utfasede.
+ */
+function r_teknisk_rolle(string $rid): bool
+{
+    return !empty(data()['roller'][strtolower($rid)]['teknisk']);
+}
+
+/** Avsenderen i endringsloggen for endringer Navigatøren gjør selv (ikke en redaktør). */
+const R_SYSTEM_AV = 'Navigatøren';
+
+/**
+ * Lagrede rollevalg som egentlig er tilgangspakker, flyttes til tilgangspakkene: den interne Hovedadministrator-rollen
+ * (til tilgangspakken Hovedadministrator) og vergemålsområdene (til vergemålspakken med samme navn), se rolle_omdiriger()
+ * i index.php. Gir [arbeidsområdet, [[rollenavn, linje i endringsloggen], …]]. Samlet tilgang blir da den pakken gir
+ * (tilgangspakken Hovedadministrator gir omtrent 8 tjenester), ikke alle pakkene den som har den, kan gi videre.
+ */
+function r_flytt_til_pakker(array $ws): array
+{
+    $D = data();
+    $logg = [];
+    foreach ($ws['roller'] ?? [] as $i => $r) {
+        $flyttet = [];
+        $behold = [];
+        foreach ($r['altinnRoller'] ?? [] as $rid) {
+            $x = $D['roller'][strtolower((string) $rid)] ?? null;
+            $mal = $x === null ? null : rolle_omdiriger($D, $x);
+            if ($mal === null) {
+                $behold[] = $rid;
+                continue;
+            }
+            if (!in_array($mal['id'], $r['pakker'] ?? [], true)) {
+                $r['pakker'][] = $mal['id'];
+            }
+            $flyttet[] = $D['pakker'][$mal['id']]['navn'];
+        }
+        if ($flyttet !== []) {
+            $r['altinnRoller'] = $behold;
+            $ws['roller'][$i] = $r;
+            $logg[] = [(string) ($r['navn'] ?? ''), r_sitat($flyttet) . (count($flyttet) > 1 ? ' er tilgangspakker' : ' er en tilgangspakke')
+                . ' i Altinn 3 og er flyttet fra roller til tilgangspakker. Samlet tilgang er regnet ut på nytt.'];
+        }
+    }
+    return [$ws, $logg];
+}
+
+/**
+ * Lagrer flyttingen i r_flytt_til_pakker() med én linje per rolle i endringsloggen, første gang en redaktør åpner eller
+ * endrer arbeidsområdet. Visningene flytter uansett i minnet (r_fjern_utgatte), så også en delingslenke viser riktig.
+ */
+function r_flytt_og_lagre(array $ws): array
+{
+    if (r_flytt_til_pakker(r_uten_intern($ws))[1] === []) {
+        return $ws;
+    }
+    r_laas();
+    $fersk = r_ws((string) $ws['id']);
+    if ($fersk === null) {
+        return $ws;
+    }
+    [$ny, $logg] = r_flytt_til_pakker($fersk);
+    if ($logg !== []) {
+        r_lagre_ws($ny);
+        foreach ($logg as [$navn, $linje]) {
+            r_logg($ny, R_SYSTEM_AV, 'rolle.endret', $navn, $linje);
+        }
+    }
+    return isset($ws['_meg']) ? $ny + ['_meg' => $ws['_meg']] : $ny;
+}
+
+/** Rollen uten utfasede roller og enkelttilganger, og uten tekniske koblinger og koder ingen kan ha. */
 function r_rolle_uten_utgatte(array $r): array
 {
-    $r['altinnRoller'] = array_values(array_filter($r['altinnRoller'] ?? [], fn($id) => !r_utgatt_rolle((string) $id)));
+    $r['altinnRoller'] = array_values(array_filter($r['altinnRoller'] ?? [], fn($id) => !r_utgatt_rolle((string) $id) && !r_teknisk_rolle((string) $id)));
     $r['enkelttilganger'] = array_values(array_filter($r['enkelttilganger'] ?? [], fn($e) => !r_utgatt_tjeneste((string) $e['tjeneste'])));
     return $r;
 }
@@ -1097,6 +1168,7 @@ function r_rolle_uten_utgatte(array $r): array
  */
 function r_fjern_utgatte(array $ws): array
 {
+    $ws = r_flytt_til_pakker($ws)[0]; // Hovedadministrator og vergemålsområder er tilgangspakker
     $tomme = [];
     $pakker = [];
     foreach ($ws['pakker'] ?? [] as $s) {
@@ -1223,7 +1295,7 @@ function r_valider_enkelttilganger(array $D, mixed $v, array $gamle): array
 
 /**
  * Validerer en id-liste mot dataene. Id-er som allerede var lagret, beholdes selv om de nå er borte.
- * Utfasede roller fjernes stille.
+ * Utfasede roller og tekniske koblinger fjernes stille. Nye roller (altinnRoller) avvises: bare lagrede valg beholdes.
  */
 function r_valider_ider(array $D, mixed $v, string $felt, int $maks, string $type, array $gamle): array
 {
@@ -1233,15 +1305,16 @@ function r_valider_ider(array $D, mixed $v, string $felt, int $maks, string $typ
             throw new RFeil("Ugyldig id i «{$felt}».", 400, 'felt', ['felt' => $felt]);
         }
         $id = strtolower($id);
-        if ($type === 'rolle' && r_utgatt_rolle($id)) {
+        if ($type === 'rolle' && (r_utgatt_rolle($id) || r_teknisk_rolle($id))) {
             continue;
         }
         if (!in_array($id, $gamle, true)) {
             if ($type === 'pakke' && !isset($D['pakker'][$id])) {
-                throw new RFeil("Fant ikke Altinn-pakken «{$id}».", 400, 'felt', ['felt' => $felt]);
+                throw new RFeil("Fant ikke tilgangspakken «{$id}».", 400, 'felt', ['felt' => $felt]);
             }
-            if ($type === 'rolle' && !isset($D['roller'][$id])) {
-                throw new RFeil("Fant ikke Altinn-rollen «{$id}».", 400, 'felt', ['felt' => $felt]);
+            if ($type === 'rolle') {
+                // Roller kan ikke legges til: tilgang deles ut som tilgangspakker og enkelttilganger. Lagrede valg beholdes.
+                throw new RFeil("Roller kan ikke legges til. I Altinn 3 deles tilgang ut som tilgangspakker og enkelttilganger. Velg en tilgangspakke i stedet for «{$id}».", 400, 'felt', ['felt' => $felt]);
             }
         }
         $ut[$id] = true;
@@ -1249,7 +1322,7 @@ function r_valider_ider(array $D, mixed $v, string $felt, int $maks, string $typ
     return array_keys($ut);
 }
 
-/** Tilgangene i en skreddersydd pakke: hver handling må gis av kilden (Altinn-pakke) i tilganger.json. Altinn-rolle er utfaset som kilde. */
+/** Tilgangene i en skreddersydd pakke: hver handling må gis av kilden (tilgangspakke) i tilganger.json. En rolle kan ikke være kilde. */
 function r_valider_tilganger(array $D, mixed $v, array $gamle): array
 {
     $gamleNokler = [];
@@ -1286,14 +1359,14 @@ function r_valider_tilganger(array $D, mixed $v, array $gamle): array
         $h = array_values(array_unique($h));
         $nokkel = "$tid|$kilde";
         if ($km[1] === 'rolle') {
-            // Altinn-roller er utfaset som kilde for skreddersydde pakker. Bare tilganger som alt står i den lagrede
+            // En rolle kan ikke være kilde i en skreddersydd pakke. Bare tilganger som alt står i den lagrede
             // pakken beholdes (uten nye handlinger), så eldre pakker kan lagres uten å miste noe.
             $lagretH = $gamleNokler[$nokkel] ?? null;
             if ($lagretH === null) {
-                throw new RFeil("Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «{$tid}».", 400, 'felt', ['felt' => 'tilganger']);
+                throw new RFeil("En rolle kan ikke være kilde i en skreddersydd pakke. I Altinn 3 delegeres tilganger som tilgangspakker eller enkelttilganger. Velg en tilgangspakke eller enkelttilgang for «{$tid}».", 400, 'felt', ['felt' => 'tilganger']);
             }
             if (array_diff($h, $lagretH) !== []) {
-                throw new RFeil("Altinn-roller er utfaset som kilde for skreddersydde pakker: «{$tid}» kan ikke få nye handlinger fra {$kilde}.", 400, 'felt', ['felt' => 'tilganger']);
+                throw new RFeil("En rolle kan ikke være kilde i en skreddersydd pakke: «{$tid}» kan ikke få nye handlinger fra {$kilde}.", 400, 'felt', ['felt' => 'tilganger']);
             }
         }
         $tillatt = $D['tilganger'][$tid][$kilde] ?? null;
@@ -1349,8 +1422,8 @@ function r_samlet(array $D, array $ws, array $rolle): array
     }
     foreach ($rolle['altinnRoller'] as $rid) {
         $r = $D['roller'][$rid] ?? null;
-        if ($r === null) {
-            continue;
+        if ($r === null || !empty($r['teknisk'])) {
+            continue; // en teknisk kobling (som den interne Hovedadministrator-rollen) utvides aldri til tilganger
         }
         $k = ['type' => 'rolle', 'id' => $rid, 'navn' => $r['navn']];
         $kilder[] = $k;
@@ -1469,7 +1542,8 @@ function r_visning(array $D, array $ws, ?array $meg): array
         }
         foreach ($r['altinnRoller'] as $rid) {
             $x = $D['roller'][$rid] ?? null;
-            $oppslag['roller'][$rid] = $x === null ? ['navn' => $rid] + $finnesIkke : ['navn' => $x['navn'], 'kilde' => $x['kilde']];
+            $oppslag['roller'][$rid] = $x === null ? ['navn' => $rid] + $finnesIkke : ['navn' => $x['navn'], 'kilde' => $x['kilde']]
+                + array_intersect_key(rolle_merking($x), ['gruppe' => 1, 'visningskilde' => 1]);
         }
         foreach ($r['enkelttilganger'] ?? [] as $e) {
             $oppslag['tjenester'][$e['tjeneste']] = $tjOppslag($e['tjeneste']);
@@ -1491,7 +1565,8 @@ function r_visning(array $D, array $ws, ?array $meg): array
                         'tjenester' => count(pakke_tilganger($D, $p))];
             } else {
                 $x = $D['roller'][$kid] ?? null;
-                $oppslag['roller'][$kid] ??= $x === null ? ['navn' => $kid] + $finnesIkke : ['navn' => $x['navn'], 'kilde' => $x['kilde']];
+                $oppslag['roller'][$kid] ??= $x === null ? ['navn' => $kid] + $finnesIkke : ['navn' => $x['navn'], 'kilde' => $x['kilde']]
+                    + array_intersect_key(rolle_merking($x), ['gruppe' => 1, 'visningskilde' => 1]);
             }
         }
         $p = ['id' => $s['id'], 'navn' => $s['navn'], 'beskrivelse' => $s['beskrivelse'], 'lagetFor' => $s['lagetFor'],
@@ -1581,9 +1656,9 @@ function r_xml_id(string $nokkel): string
 /**
  * Samlet tilgang som ArchiMate-modell (The Open Group ArchiMate Model Exchange File Format, 3.x). Koblingen:
  *   arbeidsområdet = BusinessActor, tildelt (Assignment) den egne rollen = BusinessRole (tjenestelig behov som dokumentasjon);
- *   Altinn-pakke og skreddersydd pakke = Grouping (en samling tjenester, ikke et informasjonsobjekt), aggregert av rollen;
- *   Altinn-rolle = BusinessRole, aggregert av den egne rollen;
- *   tjeneste = ApplicationService: aggregert av pakken, eller betjener (Serving) Altinn-rollen / den egne rollen (enkelttilgang),
+ *   tilgangspakke og skreddersydd pakke = Grouping (en samling tjenester, ikke et informasjonsobjekt), aggregert av rollen;
+ *   rolle (eldre valg) = BusinessRole, aggregert av den egne rollen;
+ *   tjeneste = ApplicationService: aggregert av pakken, eller betjener (Serving) rollen (eldre valg) / den egne rollen (enkelttilgang),
  *   med handlingene som egenskap på relasjonen; tjenesteeier = BusinessActor med Association (rettet) til tjenesten.
  * Med én visning (diagram) i kolonner, så modellen åpnes pent i Archi.
  */
@@ -1613,8 +1688,8 @@ function r_archimate(array $D, array $ws, array $rolle, array $sam): string
             continue;
         }
         [$type, $kt, $urn] = match ($k['type']) {
-            'pakke' => ['Grouping', 'Altinn-pakke', $D['pakker'][$k['id']]['urn'] ?? ''],
-            'rolle' => ['BusinessRole', 'Altinn-rolle', $D['roller'][$k['id']]['urn'] ?? ''],
+            'pakke' => ['Grouping', 'Tilgangspakke', $D['pakker'][$k['id']]['urn'] ?? ''],
+            'rolle' => ['BusinessRole', 'Rolle (eldre valg)', $D['roller'][$k['id']]['urn'] ?? ''],
             default => ['Grouping', 'Skreddersydd pakke', ''],
         };
         $id = $nyEl(r_xml_id($k['type'] . '.' . $k['id']), $type, $k['navn'], 2, array_filter(['kildetype' => $kt, 'urn' => (string) $urn], fn($v) => $v !== ''));
@@ -1715,7 +1790,7 @@ function r_eksport(array $D, array $ws, array $rolle, array $sam, string $format
             foreach ($t['handlinger'] === [] ? [''] : $t['handlinger'] as $h) {
                 $k = array_filter($t['kilder'], fn($x) => $h === '' ? $x['handlinger'] === [] : in_array($h, $x['handlinger'], true));
                 $kt = implode(' | ', array_map(fn($x) => $x['type'] === R_KILDE_ENKELT ? 'Enkelttilgang'
-                    : ['pakke' => 'Altinn-pakke', 'rolle' => 'Altinn-rolle', 'skreddersydd' => 'Skreddersydd pakke'][$x['type']] . ' ' . $x['navn'] . ' (' . $x['id'] . ')', $k));
+                    : ['pakke' => 'Tilgangspakke', 'rolle' => 'Rolle (eldre valg)', 'skreddersydd' => 'Skreddersydd pakke'][$x['type']] . ' ' . $x['navn'] . ' (' . $x['id'] . ')', $k));
                 $linjer[] = implode(';', array_map('r_csv_celle', [$t['tjeneste']['id'], $t['tjeneste']['tittel'], (string) $t['tjeneste']['eier'],
                     $h, $h === '' ? '' : (string) ($hl[$h] ?? $h), $kt, count($k) > 1 ? 'ja' : 'nei', $t['tjeneste']['enkeltvis'] ? 'ja' : 'nei']));
             }
@@ -2254,7 +2329,7 @@ function r_ws_vis(string $aid): array
     $nokkel = r_hode('X-Nokkel');
     if ($nokkel !== '') {
         $k = r_innlogget();
-        $ws = r_ws_redaktor($aid, $k);
+        $ws = r_flytt_og_lagre(r_ws_redaktor($aid, $k));
         if ((int) $ws['sistApnet'] < time() - 86400 || $ws['varslet'] !== null) {
             r_laas();
             $w = r_ws($aid);
@@ -2489,7 +2564,7 @@ function r_rolle_endringer(array $D, array $ws, array $f, array $t): string
     $navnR = fn($id) => $D['roller'][$id]['navn'] ?? $id;
     $skr = array_column($ws['pakker'], 'navn', 'id');
     $navnS = fn($id) => $skr[$id] ?? $id;
-    foreach ([['pakker', 'Altinn-pakken', 'Altinn-pakkene', $navnP], ['altinnRoller', 'Altinn-rollen', 'Altinn-rollene', $navnR],
+    foreach ([['pakker', 'tilgangspakken', 'tilgangspakkene', $navnP], ['altinnRoller', 'rollen', 'rollene', $navnR],
         ['skreddersydde', 'den skreddersydde pakken', 'de skreddersydde pakkene', $navnS]] as [$felt, $en, $flere, $nf]) {
         $lagt = array_values(array_diff($t[$felt], $f[$felt]));
         $fjernet = array_values(array_diff($f[$felt], $t[$felt]));
@@ -2531,10 +2606,10 @@ function r_rolle_innhold(array $D, array $ws, array $r): string
 {
     $deler = [];
     if ($r['pakker']) {
-        $deler[] = (count($r['pakker']) > 1 ? 'Altinn-pakkene ' : 'Altinn-pakken ') . r_sitat(array_map(fn($id) => $D['pakker'][$id]['navn'] ?? $id, $r['pakker']));
+        $deler[] = (count($r['pakker']) > 1 ? 'tilgangspakkene ' : 'tilgangspakken ') . r_sitat(array_map(fn($id) => $D['pakker'][$id]['navn'] ?? $id, $r['pakker']));
     }
     if ($r['altinnRoller']) {
-        $deler[] = (count($r['altinnRoller']) > 1 ? 'Altinn-rollene ' : 'Altinn-rollen ') . r_sitat(array_map(fn($id) => $D['roller'][$id]['navn'] ?? $id, $r['altinnRoller']));
+        $deler[] = (count($r['altinnRoller']) > 1 ? 'rollene ' : 'rollen ') . r_sitat(array_map(fn($id) => $D['roller'][$id]['navn'] ?? $id, $r['altinnRoller']));
     }
     if ($r['skreddersydde']) {
         $skr = array_column($ws['pakker'], 'navn', 'id');
@@ -2574,7 +2649,7 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
                 array_flip(array_merge([], ...array_map(fn($t) => $t['handlinger'], $sam['tilganger']))))] + $sam];
     }
     $k = r_innlogget();
-    $ws = r_ws_redaktor($aid, $k);
+    $ws = r_flytt_og_lagre(r_ws_redaktor($aid, $k)); // Hovedadministrator og vergemål: flyttet til pakker, med logglinje
     $meg = $ws['_meg'];
     $ws = r_fjern_utgatte(r_uten_intern($ws)); // utfasede valg lagres ikke igjen
     if ($n === 0) {
@@ -2621,7 +2696,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
     $n = count($rest);
     $D = data();
     $k = r_innlogget();
-    $ws = r_ws_redaktor($aid, $k);
+    $ws = r_flytt_og_lagre(r_ws_redaktor($aid, $k)); // Hovedadministrator og vergemål: flyttet til pakker, med logglinje
     $meg = $ws['_meg'];
     $ws = r_fjern_utgatte(r_uten_intern($ws)); // utfasede valg lagres ikke igjen
     if ($n === 0) {

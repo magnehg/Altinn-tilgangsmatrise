@@ -67,6 +67,12 @@ function har_logo(string $html): bool
     return !preg_match('/merke-(fjell|sjo|skive|nord|sor|strek|ramme|nav)\b(?!n)/', $html);
 }
 
+function sammenlign_norsk_test(string $a, string $b): int
+{
+    $m = ['æ' => '{', 'ø' => '|', 'å' => '}', 'Æ' => '{', 'Ø' => '|', 'Å' => '}'];
+    return strcmp(strtr(mb_strtolower($a), $m), strtr(mb_strtolower($b), $m));
+}
+
 function har_nokler(?array $a, array $nokler): bool
 {
     if (!is_array($a)) {
@@ -93,9 +99,16 @@ sjekk('Cache-Control', ($r['hoder']['cache-control'] ?? '') === 'public, max-age
 sjekk('ETag finnes', isset($r['hoder']['etag']));
 $m = $r['json'];
 sjekk('form', har_nokler($m, ['hentet', 'generert', 'kilder', 'antall', 'handlinger', 'temaer']));
-sjekk('46 områder, 223 pakker, 1 986 tjenester, 128 roller, 82 tjenesteeiere, 6 836 tilganger', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223
-    && ($m['antall']['tjenester'] ?? 0) === 1986 && ($m['antall']['roller'] ?? 0) === 128 && ($m['antall']['eiere'] ?? 0) === 82
+// «Roller» teller bare ekte roller: 39 personroller i Enhetsregisteret, Privatperson og Konkursbo administrator (41). Alle
+// 128 «rollene» i roller.json står fordelt på gruppe i rollegrupper (tidligere telte roller alle 128).
+sjekk('46 områder, 223 pakker, 1 986 tjenester, 41 roller, 82 tjenesteeiere, 6 836 tilganger', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223
+    && ($m['antall']['tjenester'] ?? 0) === 1986 && ($m['antall']['roller'] ?? 0) === 41 && ($m['antall']['eiere'] ?? 0) === 82
     && ($m['antall']['tilganger'] ?? 0) === 6836, json_encode($m['antall'] ?? null));
+sjekk('rollegrupper: alle 128 «roller» fordelt (39 ER, 22 ER-relasjoner, 45 vergemål, 5 tekniske, 2 pakkekoder …)', ($m['rollegrupper'] ?? null) === ['er' => 39,
+    'folkeregisteret' => 1, 'konkursbo' => 1, 'vergemal' => 45, 'brukertype' => 1, 'dodsbo' => 4, 'er-relasjon' => 22, 'teknisk' => 5, 'intern-kode' => 3,
+    'ukjent' => 5, 'pakkekode' => 2] && array_sum($m['rollegrupper']) === 128, json_encode($m['rollegrupper'] ?? null));
+sjekk('kjente mangler: pakke-id-er brukt som rollekode', ($m['kjenteMangler']['pakkeIderSomRollekode'] ?? null) === ['rapportering-statistikk', 'regnskap-okonomi-rapport'],
+    json_encode($m['kjenteMangler']['pakkeIderSomRollekode'] ?? null));
 sjekk('meta har bare de vanlige tellerne', array_keys($m['antall']) === ['omrader', 'pakker', 'roller', 'tilganger', 'tjenester', 'eiere', 'enkelttilganger'], implode(',', array_keys($m['antall'])));
 sjekk('1 699 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger'] ?? 0) === 1699 && ($m['utvalg']['enkelttilganger'] ?? 0) === 1699,
     json_encode([$m['antall']['enkelttilganger'] ?? null, $m['utvalg']['enkelttilganger'] ?? null]));
@@ -108,7 +121,7 @@ sjekk('kjente mangler: 126 uten regler, 0 uten eier', ($m['kjenteMangler']['tjen
 sjekk('kjente mangler: ingen tjenester bare i pakke-API-et eller uten registerpost', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0
     && ($m['kjenteMangler']['tjenesterUtenRegisterpost'] ?? -1) === 0);
 sjekk('utvalg (alle pakker, uten versjon og sektor)', !isset($m['utvalg']['sektor']) && !isset($m['utvalg']['versjon']) && har_nokler($m['utvalg'] ?? null, ['for', 'omrader', 'pakker', 'tjenester', 'tjenesterIPakker', 'pakketilganger', 'roller'])
-    && $m['utvalg']['pakker'] === 223 && $m['utvalg']['tjenester'] === 1986 && $m['utvalg']['roller'] === 128);
+    && $m['utvalg']['pakker'] === 223 && $m['utvalg']['tjenester'] === 1986 && $m['utvalg']['roller'] === 41);
 $mv = hent('GET', '/api/meta?for=virksomhet')['json']['utvalg'] ?? [];
 sjekk('utvalg for=virksomhet: 147 pakker (alle virksomhetspakker, uten skille offentlig/privat)', ($mv['pakker'] ?? 0) === 147, json_encode($mv));
 sjekk('meta har ikke sektor', !isset($m['sektor']));
@@ -159,8 +172,41 @@ sjekk('form', har_nokler($p, ['pakke', 'omrade', 'roller', 'tilganger', 'antall'
     && har_nokler($p['tilganger'][0]['tjeneste'] ?? null, ['id', 'tittel', 'eier', 'eierId'])
     && !array_key_exists('altinn2', $p['tilganger'][0]['tjeneste']));
 sjekk('a-ordning har 8 tjenester', ($p['antall']['tjenester'] ?? 0) === 8 && count($p['tilganger'] ?? []) === 8);
-sjekk('a-ordning: 11 roller, 21 tilganger', ($p['antall']['roller'] ?? 0) === 11 && ($p['antall']['tilganger'] ?? 0) === 21);
+// Den interne rollen Hovedadministrator gir ikke pakken (den viser bare hva den som har tilgangspakken, kan gi videre):
+// 10 roller, ikke 11 som før.
+sjekk('a-ordning: 10 roller (uten den interne Hovedadministrator-rollen), 21 tilganger', ($p['antall']['roller'] ?? 0) === 10 && ($p['antall']['tilganger'] ?? 0) === 21
+    && !in_array('hovedadministrator', array_column($p['roller'] ?? [], 'id'), true), json_encode(array_column($p['roller'] ?? [], 'id')));
 sjekk('daglig-leder gir a-ordning', in_array('daglig-leder', array_column($p['roller'] ?? [], 'id'), true));
+sjekk('a-ordning: rollene er merket (gruppe er, visningskilde Enhetsregisteret)', array_reduce($p['roller'] ?? [], fn($ok, $r) => $ok && ($r['gruppe'] ?? '') === 'er'
+    && ($r['visningskilde'] ?? '') === 'Enhetsregisteret', ($p['roller'] ?? []) !== []), json_encode($p['roller'] ?? null, JSON_UNESCAPED_UNICODE));
+sjekk('a-ordning kan gis videre av den som har tilgangspakken Hovedadministrator, og er ikke vergemålsområde', ($p['delegerbarAvHovedadministrator'] ?? null) === true
+    && ($p['kanGiVidere'] ?? null) === [] && array_key_exists('vergemalsomrade', $p) && $p['vergemalsomrade'] === null);
+$ph = hent('GET', '/api/pakke/hovedadministrator')['json'];
+$gv = array_column($ph['kanGiVidere'] ?? [], 'id');
+sjekk('tilgangspakken Hovedadministrator: kan gi videre 135 pakker (med navn og område), sortert, uten seg selv', count($gv) === 135 && in_array('a-ordning', $gv, true)
+    && !in_array('hovedadministrator', $gv, true) && har_nokler($ph['kanGiVidere'][0] ?? null, ['id', 'navn', 'omrade'])
+    && array_column($ph['kanGiVidere'], 'navn') === (function (array $l) { usort($l, 'sammenlign_norsk_test'); return $l; })(array_column($ph['kanGiVidere'], 'navn')), (string) count($gv));
+$gvt = array_column($ph['kanGiVidere'] ?? [], 'kanTildeles', 'id');
+sjekk('kanGiVidere har kanTildeles: Eksplisitt tjenestedelegering kan ikke tildeles (gis som enkelttilganger), de andre 134 kan', ($gvt['eksplisitt'] ?? null) === false
+    && count(array_filter($gvt, fn($v) => $v === true)) === 134, json_encode(array_keys(array_filter($gvt, fn($v) => $v !== true))));
+sjekk('Konkursbo administrator står i perKonkursbo på Hovedadministrator, Konkursbo lesetilgang og skrivetilgang, og ikke på A-ordningen',
+    array_column($ph['perKonkursbo'] ?? [], 'id') === ['innbygger-konkursbo-administrator']
+    && array_column(hent('GET', '/api/pakke/konkursbo-lesetilgang')['json']['perKonkursbo'] ?? [], 'id') === ['innbygger-konkursbo-administrator']
+    && array_column(hent('GET', '/api/pakke/konkursbo-skrivetilgang')['json']['perKonkursbo'] ?? [], 'id') === ['innbygger-konkursbo-administrator']
+    && ($p['perKonkursbo'] ?? null) === [] && ($ph['perKonkursbo'][0]['gruppe'] ?? '') === 'konkursbo', json_encode($ph['perKonkursbo'] ?? null, JSON_UNESCAPED_UNICODE));
+sjekk('tilgangspakken Hovedadministrator gis av 7 ER-roller (daglig leder, styrets leder, innehaver …) og gir 8 tjenester', ($ph['antall']['roller'] ?? 0) === 7
+    && in_array('daglig-leder', array_column($ph['roller'] ?? [], 'id'), true) && ($ph['antall']['tjenester'] ?? 0) === 8, json_encode($ph['antall'] ?? null));
+$pakkerFil = json_decode((string) file_get_contents(dirname(__DIR__) . '/data/pakker.json'), true);
+$rollerFil = array_column(json_decode((string) file_get_contents(dirname(__DIR__) . '/data/roller.json'), true), null, 'id');
+$medSkjult = array_filter($pakkerFil, fn($x) => array_filter($x['roller'], fn($r) => !empty($rollerFil[$r]['skjult'])) !== []);
+sjekk('data: ingen pakke har skjulte roller (Hovedadministrator, vergemålsområder) i roller', $medSkjult === [], implode(', ', array_slice(array_column($medSkjult, 'id'), 0, 5)));
+sjekk('data: 135 pakker delegerbarAvHovedadministrator, alle pakker har feltet', count(array_filter($pakkerFil, fn($x) => ($x['delegerbarAvHovedadministrator'] ?? null) === true)) === 135
+    && count(array_filter($pakkerFil, fn($x) => is_bool($x['delegerbarAvHovedadministrator'] ?? null))) === 223);
+$pv = hent('GET', '/api/pakke/vergemal-nav-pensjon')['json'];
+sjekk('vergemålspakke: vergemålsområdet er slått sammen med pakken (roller tom, vergemalsomrade satt)', ($pv['roller'] ?? null) === [] && ($pv['antall']['roller'] ?? -1) === 0
+    && ($pv['vergemalsomrade']['id'] ?? '') === 'nav-pensjon' && ($pv['vergemalsomrade']['navn'] ?? '') === 'Nav - Pensjon'
+    && ($pv['vergemalsomrade']['visningskilde'] ?? '') === 'Vergemålsregisteret (Sivilrettsforvaltningen)' && ($pv['pakke']['vergemalsomrade'] ?? '') === 'nav-pensjon',
+    json_encode([$pv['roller'] ?? null, $pv['vergemalsomrade'] ?? null], JSON_UNESCAPED_UNICODE));
 sjekk('område Personale', ($p['omrade']['id'] ?? '') === 'personale');
 $amelding = array_values(array_filter($p['tilganger'], fn($t) => $t['tjeneste']['id'] === 'ske-innrapportering-amelding'))[0] ?? null;
 sjekk('A-melding: read, subscribe, write', ($amelding['handlinger'] ?? []) === ['read', 'subscribe', 'write']);
@@ -202,7 +248,25 @@ $p = array_values(array_filter(hent('GET', '/api/tjeneste/svv-maskinportenschema
 sjekk('via: Delegerbare Maskinporten scopes - NUF (ingen roller i Altinns metadata, kan ikke delegeres) har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 $p = array_values(array_filter(hent('GET', '/api/tjeneste/altinn_access_management_consent')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'ffor-tilgangsstyrer-nuf'))[0] ?? null;
 sjekk('via: Forretningsfører-tilgangsstyrer NUF har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
-sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'handlinger']));
+sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'handlinger', 'gruppe', 'visningskilde', 'teknisk', 'skjult', 'tilsvarendePakke', 'troligFeil']));
+// Alle rollekodene i reglene er med i gisAv.roller, merket: tekniske koder og pakke-id-er brukt som rollekode kan holdes utenfor «Gis av».
+$tk = array_column(hent('GET', '/api/tjeneste/app_krt_krt-1015a-1')['json']['gisAv']['roller'] ?? [], null, 'id');
+$rk = $tk['regnskap-okonomi-rapport'] ?? [];
+sjekk('KRT-1015A: pakke-id-en regnskap-okonomi-rapport som rollekode er merket pakkekode, teknisk, skjult, trolig feil, med pakken', ($rk['gruppe'] ?? '') === 'pakkekode'
+    && ($rk['teknisk'] ?? null) === true && ($rk['skjult'] ?? null) === true && ($rk['troligFeil'] ?? null) === true && ($rk['tilsvarendePakke'] ?? '') === 'regnskap-okonomi-rapport'
+    && ($rk['visningskilde'] ?? '') === 'Rollekode i tjenestens regler', json_encode($rk, JSON_UNESCAPED_UNICODE));
+$td = array_column(hent('GET', '/api/tjeneste/app_digdir_oed-declaration')['json']['gisAv']['roller'] ?? [], null, 'id');
+$sk = $td['urn:domstolene:digitaltdodsbo:skifteattest'] ?? [];
+$sa = $td['urn:altinn:digitaltdodsbo:superadmin'] ?? [];
+sjekk('Digitalt dødsbo: arverollene har lesbart navn og kilde Domstolene, de interne kodene er tekniske', ($sk['navn'] ?? '') === 'Skifteattest' && ($sk['gruppe'] ?? '') === 'dodsbo'
+    && ($sk['visningskilde'] ?? '') === 'Domstolene / Digitalt dødsbo' && ($sk['teknisk'] ?? null) === false && ($sk['skjult'] ?? null) === false
+    && ($sa['gruppe'] ?? '') === 'intern-kode' && ($sa['teknisk'] ?? null) === true && ($sa['navn'] ?? '') === 'urn:altinn:digitaltdodsbo:superadmin'
+    && ($td['oed']['teknisk'] ?? null) === true, json_encode([$sk, $sa], JSON_UNESCAPED_UNICODE));
+$tf = array_column(hent('GET', '/api/tjeneste/app_dsb_uhell-med-fyrverkeri')['json']['gisAv']['roller'] ?? [], null, 'id');
+sjekk('Selvregistrert bruker er en brukertype (ikke teknisk, ikke skjult), Privatperson har kilde Folkeregisteret', ($tf['selvregistrert']['gruppe'] ?? '') === 'brukertype'
+    && ($tf['selvregistrert']['visningskilde'] ?? '') === 'Brukertype i Altinn' && ($tf['selvregistrert']['skjult'] ?? null) === false
+    && ($tf['privatperson']['gruppe'] ?? '') === 'folkeregisteret' && ($tf['privatperson']['visningskilde'] ?? '') === 'Folkeregisteret'
+    && ($tf['daglig-leder']['gruppe'] ?? '') === 'er', json_encode([$tf['selvregistrert'] ?? null, $tf['privatperson'] ?? null], JSON_UNESCAPED_UNICODE));
 $tv = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=virksomhet')['json'];
 $tp = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?for=person')['json'];
 sjekk('for= filtrerer gisAv.pakker (6 virksomhet + 1 person)', count($tv['gisAv']['pakker']) === 6 && count($tp['gisAv']['pakker']) === 1);
@@ -216,6 +280,33 @@ sjekk('form', har_nokler($ro, ['rolle', 'pakker', 'direkteTilganger', 'antall'])
 sjekk('daglig-leder gir pakken a-ordning', in_array('a-ordning', array_column($ro['pakker'] ?? [], 'id'), true));
 sjekk('direkte tilganger begrenset til 500', count($ro['direkteTilganger']) <= 500 && $ro['antall']['direkteTilganger'] >= count($ro['direkteTilganger']));
 sjekk('ukjent rolle gir 404', hent('GET', '/api/rolle/ingen-slik-rolle')['status'] === 404);
+sjekk('daglig-leder: ekte rolle i Enhetsregisteret (gruppe er, telles, ikke skjult), sendes ikke videre', array_key_exists('omdiriger', $ro) && $ro['omdiriger'] === null
+    && ($ro['rolle']['gruppe'] ?? '') === 'er' && ($ro['rolle']['telles'] ?? null) === true && ($ro['rolle']['skjult'] ?? null) === false);
+$rh = hent('GET', '/api/rolle/hovedadministrator')['json'];
+sjekk('den interne rollen Hovedadministrator sendes til tilgangspakken Hovedadministrator, og gir ingen pakker selv', ($rh['omdiriger'] ?? null) === ['type' => 'pakke', 'id' => 'hovedadministrator']
+    && ($rh['rolle']['teknisk'] ?? null) === true && ($rh['rolle']['tilsvarendePakke'] ?? '') === 'hovedadministrator' && ($rh['pakker'] ?? null) === []
+    && ($rh['rolle']['pakker'] ?? null) === [], json_encode([$rh['omdiriger'] ?? null, $rh['antall'] ?? null]));
+$rv = hent('GET', '/api/rolle/nav-pensjon')['json'];
+sjekk('vergemålsområdet Nav - Pensjon sendes til vergemålspakken', ($rv['omdiriger'] ?? null) === ['type' => 'pakke', 'id' => 'vergemal-nav-pensjon'] && ($rv['rolle']['gruppe'] ?? '') === 'vergemal', json_encode($rv['omdiriger'] ?? null));
+$rv = hent('GET', '/api/rolle/ovrige-disponere-inntekter-dekke-utgifter')['json'];
+sjekk('vergemålsområde uten pakke vises som vergemålsområde (ikke skjult, sendes ikke videre)', array_key_exists('omdiriger', $rv) && $rv['omdiriger'] === null && ($rv['rolle']['gruppe'] ?? '') === 'vergemal'
+    && ($rv['rolle']['skjult'] ?? null) === false);
+$rp = hent('GET', '/api/rolle/regnskap-okonomi-rapport')['json'];
+sjekk('pakke-id som rollekode: sendes ikke videre (regelen gir ikke pakken), merket trolig feil', array_key_exists('omdiriger', $rp) && $rp['omdiriger'] === null && ($rp['rolle']['troligFeil'] ?? null) === true
+    && str_contains((string) ($rp['rolle']['beskrivelse'] ?? ''), 'trolig feil i tjenestens regel'));
+foreach (['agent', 'rettighetshaver', 'appstyrt-rettighetshaver', 'supplier'] as $tid_) {
+    $x = hent('GET', '/api/rolle/' . $tid_)['json'];
+    if (($x['rolle']['gruppe'] ?? '') !== 'teknisk' || ($x['rolle']['teknisk'] ?? null) !== true || ($x['rolle']['telles'] ?? null) !== false || !array_key_exists('omdiriger', $x) || $x['omdiriger'] !== null) {
+        sjekk("teknisk kobling $tid_", false, json_encode($x['rolle'] ?? null));
+    }
+}
+sjekk('Agent, Rettighetshaver, Appstyrt Rettighetshaver og Supplier er tekniske koblinger (finnes for «Alle», telles ikke)', true);
+$rk = hent('GET', '/api/rolle/konsern-mor')['json'];
+sjekk('ER-relasjonen «Har som mor i konsern» er merket er-relasjon og skjult', ($rk['rolle']['gruppe'] ?? '') === 'er-relasjon' && ($rk['rolle']['skjult'] ?? null) === true
+    && ($rk['rolle']['visningskilde'] ?? '') === 'Enhetsregisteret');
+$rk = hent('GET', '/api/rolle/innbygger-konkursbo-administrator')['json'];
+sjekk('Konkursbo administrator er en ekte rolle (telles) med de tre pakkene per konkursbo', ($rk['rolle']['gruppe'] ?? '') === 'konkursbo' && ($rk['rolle']['telles'] ?? null) === true
+    && ($rk['rolle']['pakkerPerKonkursbo'] ?? null) === ['hovedadministrator', 'konkursbo-lesetilgang', 'konkursbo-skrivetilgang']);
 
 echo "eier\n";
 $r = hent('GET', '/api/eier/skatteetaten');
@@ -241,6 +332,33 @@ $s = hent('GET', '/api/sok?q=sykefravaer&type=pakke')['json'];
 sjekk('diakritikk-tolerant (sykefravaer → Sykefravær)', ($s[0]['id'] ?? '') === 'sykefravaer');
 $s = hent('GET', '/api/sok?q=' . rawurlencode('regnskapsfører') . '&type=rolle')['json'];
 sjekk('type=rolle gir bare roller', count($s) >= 1 && count(array_filter($s, fn($x) => $x['type'] !== 'rolle')) === 0);
+$s = hent('GET', '/api/sok?q=hovedadm')['json'];
+sjekk('søk på «hovedadm» gir tilgangspakken Hovedadministrator, ikke den interne rollen', in_array(['pakke', 'hovedadministrator'], array_map(fn($x) => [$x['type'], $x['id']], $s), true)
+    && count(array_filter($s, fn($x) => $x['type'] === 'rolle')) === 0, json_encode(array_map(fn($x) => $x['type'] . ':' . $x['id'], $s)));
+$skjulteTreff = [];
+$antSkjulte = count(array_filter($rollerFil, fn($x) => !empty($x['skjult'])));
+// Hver skjult «rolle» søkes opp på navnet sitt (og på id-en): ingen av dem skal komme som rolletreff.
+$sokeord = [];
+foreach ($rollerFil as $x) {
+    if (!empty($x['skjult'])) {
+        $sokeord[] = mb_substr($x['navn'], 0, 100);
+        $sokeord[] = mb_substr($x['id'], 0, 100);
+    }
+}
+foreach (array_unique($sokeord) as $q) {
+    foreach (hent('GET', '/api/sok?type=rolle&q=' . rawurlencode($q))['json'] ?? [] as $x) {
+        if (!empty($rollerFil[$x['id']]['skjult'])) {
+            $skjulteTreff[] = "$q → {$x['id']}";
+        }
+    }
+}
+sjekk("søket gir ingen av de $antSkjulte skjulte (tekniske koblinger, koder i reglene, ER-relasjoner, vergemålsområder som er pakker)", $antSkjulte === 78 && $skjulteTreff === [], implode('; ', array_slice($skjulteTreff, 0, 8)));
+$s = array_column(hent('GET', '/api/sok?type=rolle&q=selvregistrert')['json'], null, 'id');
+$s2 = array_column(hent('GET', '/api/sok?type=rolle&q=privatperson')['json'], null, 'id');
+$s3 = array_column(hent('GET', '/api/sok?type=rolle&q=skifteattest')['json'], null, 'id');
+sjekk('søket finner Selvregistrert bruker (brukertype), Privatperson (Folkeregisteret) og Skifteattest (Digitalt dødsbo), med visningskilde som undertekst',
+    ($s['selvregistrert']['undertekst'] ?? '') === 'Brukertype i Altinn' && ($s2['privatperson']['undertekst'] ?? '') === 'Folkeregisteret'
+    && ($s3['urn:domstolene:digitaltdodsbo:skifteattest']['undertekst'] ?? '') === 'Domstolene / Digitalt dødsbo', json_encode([$s, $s2, $s3], JSON_UNESCAPED_UNICODE));
 $s = hent('GET', '/api/sok?q=skatt&grense=3')['json'];
 sjekk('grense virker', count($s) === 3);
 sjekk('for kort søk gir 400', hent('GET', '/api/sok?q=a')['status'] === 400);
@@ -497,7 +615,7 @@ foreach ($ro as $x) {
     $sjekkRen('/api/rolle/' . rawurlencode($x['id']));
 }
 sjekk('alle ' . count($ro) . ' roller', count($ro) === 128 && $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
-sjekk('meta: rolletallet er antall roller', (hent('GET', '/api/meta')['json']['antall']['roller'] ?? -1) === count($ro));
+sjekk('meta: rolletallet er antall roller som telles (telles = true)', (hent('GET', '/api/meta')['json']['antall']['roller'] ?? -1) === count(array_filter($ro, fn($x) => ($x['telles'] ?? null) === true)));
 $skitne = [];
 foreach ($ei as $x) {
     if ($x['tjenester'] === []) {
@@ -582,6 +700,21 @@ sjekk('ingen spor av utfasede valg (tekst, id-er, Altinn 2-sone, rolleflagg)', u
     && !str_contains((string) $k['kropp'], '"altinn2"') && !in_array('Migrert app', $kj['ty'], true)
     && array_filter($kj['r'], fn($r) => ($r[3] & 1) === 1) === [] && !in_array('Altinn 2', $kj['rk'], true),
     utfaset_spor($k, $utgatt, $UNNTAK['altinn-broker-test-resource-2']));
+// Rollene i kartet: roller i Enhetsregisteret, Privatperson, brukertypen og rollene i Digitalt dødsbo (med tjenester eller
+// pakker), men ingen tekniske koblinger, koder i reglene, ER-relasjoner eller den interne Hovedadministrator-rollen.
+$kr = array_combine($kj['id']['r'], array_map(fn($r) => $kj['rk'][$r[4]] ?? '', $kj['r']));
+sjekk('kartet har Selvregistrert bruker og de fire rollene i Digitalt dødsbo (de har direkte tjenester), med visningskilden',
+    ($kr['selvregistrert'] ?? '') === 'Brukertype i Altinn' && ($kr['urn:domstolene:digitaltdodsbo:skifteattest'] ?? '') === 'Domstolene / Digitalt dødsbo'
+    && count(array_filter($kr, fn($k) => $k === 'Domstolene / Digitalt dødsbo')) === 4 && ($kr['daglig-leder'] ?? '') === 'Enhetsregisteret'
+    && ($kr['privatperson'] ?? '') === 'Folkeregisteret', json_encode($kr, JSON_UNESCAPED_UNICODE));
+sjekk('kartet har ingen skjulte koder (tekniske koblinger, koder i reglene, ER-relasjoner, den interne Hovedadministrator-rollen)',
+    array_values(array_filter(array_keys($kr), fn($id) => !empty($rollerFil[$id]['skjult']))) === []
+    && count(array_diff(array_unique(array_values($kr)), ['Enhetsregisteret', 'Folkeregisteret', 'Brukertype i Altinn', 'Domstolene / Digitalt dødsbo'])) === 0,
+    json_encode(array_values(array_unique(array_values($kr))), JSON_UNESCAPED_UNICODE));
+$pvK = array_map(fn($x) => [$kj['id']['p'][$x[0]] ?? '?', $x[1]], $kj['pv'] ?? []);
+sjekk('kartet har vergemålsområdene til vergemålspakkene med tjenester (pv), og de stemmer med vergemalsomrade i pakkene',
+    count($pvK) >= 1 && array_filter($pvK, fn($x) => ($pakkerFil[array_search($x[0], array_column($pakkerFil, 'id'), true)]['vergemalsomrade'] ?? '') !== $x[1]) === []
+    && in_array(['vergemal-bank-representasjon-dagligbank', 'bank-representasjon-dagligbank'], $pvK, true), json_encode($pvK));
 foreach (['sektor=offentlig', 'for=person', 'versjon=3', 'versjon=begge', 'versjon=2', 'a2=1', 'versjon=4'] as $q) {
     $x = hent('GET', "/api/kart?$q");
     sjekk("samme kart med $q", $x['status'] === 200 && $x['kropp'] === $k['kropp']);

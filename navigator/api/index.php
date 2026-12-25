@@ -398,11 +398,15 @@ function pakke_tilganger(array $D, array $p): array
  * utenlandske foretak (id som slutter på -nuf). To av NUF-pakkene (Delegerbare Maskinporten scopes - NUF og
  * Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata og kan ikke delegeres; uten 'nuf' ville de stått
  * uten ikon. Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
- * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke. Rekkefølgen er fast: er, privatperson, vergemal, nuf.
+ * Vergemålspakkene har feltet vergemalsomrade (vergemålsområdet er slått sammen med pakken og står ikke i roller).
+ * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke, og står heller ikke i roller på pakkene. Rekkefølgen er fast: er, privatperson, vergemal, nuf.
  */
 function pakke_via(array $D, array $p): array
 {
     $via = [];
+    if (!empty($p['vergemalsomrade'])) {
+        $via['vergemal'] = true; // vergemålsområdet er slått sammen med pakken (står ikke lenger i roller)
+    }
     foreach ($p['roller'] as $rid) {
         $r = $D['roller'][$rid] ?? [];
         $kilde = $r['kilde'] ?? '';
@@ -418,6 +422,47 @@ function pakke_via(array $D, array $p): array
         $via['nuf'] = true;
     }
     return array_values(array_filter(['er', 'privatperson', 'vergemal', 'nuf'], fn($k) => !empty($via[$k])));
+}
+
+/*
+ * Rollene i dataene er merket i byggingen (marker_roller() i verktoy/bygg-data-lib.php): gruppe, visningskilde, teknisk,
+ * skjult, telles, tilsvarendePakke og troligFeil. Data bygget før merkingen har ikke feltene; da regnes alle som roller.
+ */
+function rolle_skjult(array $r): bool
+{
+    return !empty($r['skjult']);
+}
+
+function rolle_telles(array $r): bool
+{
+    return (bool) ($r['telles'] ?? true);
+}
+
+/** Feltene som forteller hva en rolle er, til lister der rollen vises (Gis av, Roller med direkte tilgang). */
+function rolle_merking(array $r): array
+{
+    return ['gruppe' => $r['gruppe'] ?? null, 'visningskilde' => $r['visningskilde'] ?? (($r['kilde'] ?? '') !== '' ? $r['kilde'] : null),
+        'teknisk' => !empty($r['teknisk']), 'skjult' => rolle_skjult($r), 'tilsvarendePakke' => $r['tilsvarendePakke'] ?? null,
+        'troligFeil' => !empty($r['troligFeil'])];
+}
+
+/**
+ * Rollesiden sendes videre til pakken når «rollen» egentlig er en tilgangspakke: den interne Hovedadministrator-rollen
+ * (til tilgangspakken Hovedadministrator) og vergemålsområder som er slått sammen med pakken sin. En pakke-id brukt som
+ * rollekode (gruppe pakkekode) sendes ikke videre: regelen gir ikke pakken.
+ */
+function rolle_omdiriger(array $D, array $r): ?array
+{
+    $pid = $r['tilsvarendePakke'] ?? null;
+    if (!is_string($pid) || !isset($D['pakker'][$pid]) || !in_array($r['gruppe'] ?? '', ['teknisk', 'vergemal'], true)) {
+        return null;
+    }
+    return ['type' => 'pakke', 'id' => $pid];
+}
+
+function antall_roller(array $D): int
+{
+    return count(array_filter($D['roller'], 'rolle_telles'));
 }
 
 function tjeneste_kort(array $D, string $tid): array
@@ -448,7 +493,25 @@ function norm(string $t): string
 function rute_meta(array $D): array
 {
     $f = filtre();
-    return $D['meta'] + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f)];
+    return $D['meta'] + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f), 'rolleoversikt' => rolleoversikt($D)];
+}
+
+/**
+ * Det i rollelisten som ikke er en rolle i Enhetsregisteret eller Privatperson, og som ikke er slått sammen med en
+ * tilgangspakke (vergemålsområdene med pakke): id, navn og gruppe, i rekkefølgen i roller.json. Til Om-siden, som viser
+ * «Andre registreringer i Enhetsregisteret», tekniske koblinger og koder i reglene samlet (de står ikke i søket).
+ */
+function rolleoversikt(array $D): array
+{
+    $ut = [];
+    foreach ($D['roller'] as $r) {
+        $g = $r['gruppe'] ?? 'annen';
+        if ($g === 'er' || $g === 'folkeregisteret' || ($g === 'vergemal' && !empty($r['tilsvarendePakke']))) {
+            continue;
+        }
+        $ut[] = ['id' => $r['id'], 'navn' => $r['navn'], 'gruppe' => $g];
+    }
+    return $ut;
 }
 
 /** Nøkkeltall for valgte filtre (for), slik at toppfeltet kan følge innstillingene. */
@@ -485,7 +548,7 @@ function utvalg(array $D, array $f): array
     return [
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
-        'pakketilganger' => $tilganger, 'roller' => count($D['roller']), 'enkelttilganger' => $enkelt,
+        'pakketilganger' => $tilganger, 'roller' => antall_roller($D), 'enkelttilganger' => $enkelt,
     ];
 }
 
@@ -524,7 +587,34 @@ function rute_pakke(array $D, string $id): array
     $roller = [];
     foreach ($p['roller'] as $rid) {
         $r = $D['roller'][$rid];
-        $roller[] = ['id' => $rid, 'navn' => $r['navn'], 'kilde' => $r['kilde']];
+        if (rolle_skjult($r)) {
+            continue; // tekniske koblinger gir ikke pakken (står ikke i roller i data bygget etter merkingen)
+        }
+        $roller[] = ['id' => $rid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'gruppe' => $r['gruppe'] ?? null,
+            'visningskilde' => $r['visningskilde'] ?? $r['kilde']];
+    }
+    // Pakkene den som har tilgangspakken Hovedadministrator, kan gi videre (bare på pakken Hovedadministrator).
+    $giVidere = [];
+    foreach ($p['kanGiVidere'] ?? [] as $pid) {
+        if (isset($D['pakker'][$pid])) {
+            $q = $D['pakker'][$pid];
+            $giVidere[] = ['id' => $pid, 'navn' => $q['navn'], 'omrade' => $q['omrade'], 'kanTildeles' => !empty($q['kanTildeles'])];
+        }
+    }
+    usort($giVidere, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
+    // Roller som får pakken for hvert konkursbo (Konkursbo administrator, pakkerPerKonkursbo fra marker_roller()).
+    $perBo = [];
+    foreach ($D['roller'] as $rid => $r) {
+        if (in_array($p['id'], $r['pakkerPerKonkursbo'] ?? [], true)) {
+            $perBo[] = ['id' => (string) $rid, 'navn' => $r['navn'], 'gruppe' => $r['gruppe'] ?? null,
+                'visningskilde' => $r['visningskilde'] ?? $r['kilde']];
+        }
+    }
+    $vm = null;
+    $vid = $p['vergemalsomrade'] ?? null;
+    if (is_string($vid) && isset($D['roller'][$vid])) {
+        $vr = $D['roller'][$vid];
+        $vm = ['id' => $vid, 'navn' => $vr['navn'], 'urn' => $vr['urn'], 'visningskilde' => $vr['visningskilde'] ?? $vr['kilde']];
     }
     $tilganger = [];
     $antall = 0;
@@ -540,6 +630,10 @@ function rute_pakke(array $D, string $id): array
         'pakke' => $p,
         'omrade' => ['id' => $o['id'], 'navn' => $o['navn'], 'gruppetype' => $o['gruppetype']],
         'roller' => $roller,
+        'delegerbarAvHovedadministrator' => !empty($p['delegerbarAvHovedadministrator']),
+        'kanGiVidere' => $giVidere,
+        'vergemalsomrade' => $vm,
+        'perKonkursbo' => $perBo,
         'tilganger' => $tilganger,
         'antall' => ['tjenester' => count($tilganger), 'tilganger' => $antall, 'roller' => count($roller)],
         'synligMedFiltre' => pakke_synlig($D, $p, $f),
@@ -579,7 +673,9 @@ function rute_tjeneste(array $D, string $id): array
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
-            $roller[] = ['id' => $sid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'handlinger' => $h];
+            // Alle rollekodene i reglene er med, også tekniske og ukjente koder: merkingen sier hva de er, så nettleseren
+            // kan holde dem utenfor «Gis av» og bare vise dem i utvidet informasjon («Alle»).
+            $roller[] = ['id' => $sid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'handlinger' => $h] + rolle_merking($r);
         }
     }
     // Pakker som lister tjenesten i pakke-API-et, men mangler regel i policyen.
@@ -629,6 +725,8 @@ function rute_rolle(array $D, string $id): array
     $totalt = count($direkte);
     return [
         'rolle' => $r,
+        // {type: 'pakke', id} når rollen egentlig er en tilgangspakke (siden sendes dit), ellers null
+        'omdiriger' => rolle_omdiriger($D, $r),
         'pakker' => $pakker,
         'direkteTilganger' => array_slice($direkte, 0, ROLLE_TILGANG_GRENSE),
         'antall' => ['pakker' => count($pakker), 'direkteTilganger' => $totalt, 'vist' => min($totalt, ROLLE_TILGANG_GRENSE)],
@@ -716,7 +814,10 @@ function rute_sok(array $D): array
     }
     if ($type === 'alle' || $type === 'rolle') {
         foreach ($D['roller'] as $r) {
-            $legg('rolle', $r['id'], $r['navn'], $r['kilde'] ?: 'Rolle', $rang($r['navn'], $r['id']));
+            if (rolle_skjult($r)) {
+                continue; // tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+            }
+            $legg('rolle', $r['id'], $r['navn'], ($r['visningskilde'] ?? '') ?: ($r['kilde'] ?: 'Rolle'), $rang($r['navn'], $r['id']));
         }
     }
     if ($type === 'alle' || $type === 'eier') {

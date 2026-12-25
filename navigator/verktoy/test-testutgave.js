@@ -489,8 +489,8 @@ let nettleser;
   sjekk('API (lokalt): forRolle som ikke er tekst gir 400 med samme melding som roller.php', talRolle[0] === 400 && talRolle[1].felt === 'forRolle' && talRolle[1].feil === 'forRolle må være id-en til en rolle.', JSON.stringify(talRolle));
   // Altinn-roller er utfaset som kilde for skreddersydde pakker: samme avvisning og melding som roller.php.
   const medRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', tilganger: [{ tjeneste: 'altinn-profil-api-varslingsdaresser-for-virksomheter', handlinger: ['read'], kilde: 'rolle:daglig-leder' }] });
-  sjekk('API (lokalt): ny tilgang fra Altinn-rolle gir 400 med samme melding som roller.php', medRolle[0] === 400 && medRolle[1].felt === 'tilganger'
-    && medRolle[1].feil === 'Altinn-roller er utfaset som kilde for skreddersydde pakker. Velg en Altinn-pakke eller enkelttilgang for «altinn-profil-api-varslingsdaresser-for-virksomheter».', JSON.stringify(medRolle));
+  sjekk('API (lokalt): ny tilgang fra en rolle gir 400 med samme melding som roller.php', medRolle[0] === 400 && medRolle[1].felt === 'tilganger'
+    && medRolle[1].feil === 'En rolle kan ikke være kilde i en skreddersydd pakke. I Altinn 3 delegeres tilganger som tilgangspakker eller enkelttilganger. Velg en tilgangspakke eller enkelttilgang for «altinn-profil-api-varslingsdaresser-for-virksomheter».', JSON.stringify(medRolle));
   // Uten forRolle: 201, pakken er felles (lagetFor null, brukes ikke i noen rolle). Slettes igjen så resten av flyten er uendret.
   const utenRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'API felles', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
   const utenRollePakke = (utenRolle[1].pakker || []).find((p) => p.id === utenRolle[1].pakke);
@@ -509,7 +509,7 @@ let nettleser;
   // Altinn-roller er utfaset som kilde: pakkeeditoren tilbyr bare Altinn-pakker og enkelttilgang.
   await side.click('#r-fane-tjenester');
   await side.waitForSelector('#r-velg-tjsok');
-  sjekk('pakkeeditoren: «Fra tjenester» sier at Altinn-roller ikke kan velges', /Altinn-roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
+  sjekk('pakkeeditoren: «Fra tjenester» sier at roller ikke kan velges', /Roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
   await side.fill('#r-velg-tjsok', 'varslingsadresser for virksomheter');
   await side.waitForSelector('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
   await side.click('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
@@ -520,7 +520,7 @@ let nettleser;
   await side.waitForSelector('#r-velg-app_brg_lovregulerte-yrker');
   await side.click('#r-velg-app_brg_lovregulerte-yrker');
   await side.waitForSelector('.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]');
-  sjekk('pakkeeditoren: tjeneste som bare gis av Altinn-roller kan ikke velges, med forklaring', /bare gjennom Altinn-roller/.test(await tekst(side, '.r-kunrolle'))
+  sjekk('pakkeeditoren: tjeneste som bare følger av roller kan ikke velges, med forklaring', /følger bare direkte av en oppføring/.test(await tekst(side, '.r-kunrolle'))
     && !(await finnes(side, '.r-gruppe [data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
   await side.click('#r-fane-pakker');
   await side.waitForSelector('#r-velg-omrade');
@@ -848,7 +848,7 @@ let nettleser;
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
   const figurTekster = ['Slik fungerer tilgangsstyringen i Altinn', 'Hvem gir?', 'Hva gis?', 'Hva gir det?', 'i Enhetsregisteret', 'Tilgangspakke', 'Enkelttilgang', 'Gir manuelt', 'Automatisk', '– eller –',
-    'Gir tilgangspakker automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Én tjeneste per enkelttilgang', 'Én tjeneste', 'Bestemt av tjenesteeieren'];
+    'Tilgangspakker følger automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Én tjeneste per enkelttilgang', 'Én tjeneste', 'Bestemt av tjenesteeieren'];
   sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));
   sjekk('Rediger tekster: «Tilgangsstyrer» i figuren er Altinn-data og kan ikke redigeres', !harTekst('Tilgangsstyrer') && await side.evaluate(() => !!document.querySelector('#forside-figur .tf-styrer a[href="#/pakke/tilgangsstyrer"]')));
@@ -916,8 +916,8 @@ let nettleser;
   await gaaDk('#/datakart?merk=rolle:daglig-leder');
   await side.waitForSelector('#ov-rot .ov-graf .kart-g-boks', { timeout: 10000 });
   await side.waitForTimeout(400);
-  const ikkeMk = await kanRedigeres(['Markert', 'Tilgangspakker i området fra rollen', 'Åpne rollen', 'Fjern markeringen', 'Rollen har også pakker i:']);
-  sjekk('Rediger tekster: markeringslinjen for rollens pakker og «Rollen har også pakker i:» kan redigeres', ikkeMk.length === 0, ikkeMk.join(', '));
+  const ikkeMk = await kanRedigeres(['Markert', 'Tilgangspakker i området som følger av rollen', 'Åpne rollen', 'Fjern markeringen', 'Tilgangspakkene fra rollen ligger også i:']);
+  sjekk('Rediger tekster: markeringslinjen for rollens pakker og «Tilgangspakkene fra rollen ligger også i:» kan redigeres', ikkeMk.length === 0, ikkeMk.join(', '));
   const notisTekst = async (hash) => {
     await gaaDk(hash);
     await side.waitForSelector('#ov-rot .ov-notis', { timeout: 10000 });
@@ -925,7 +925,7 @@ let nettleser;
     return side.evaluate(() => { const s = [...document.querySelectorAll('.ov-notis > span:not(.ov-notis-navn)')].pop(); return s ? [s.textContent.trim(), !!s.dataset.tuTekst] : null; });
   };
   const nNest = await notisTekst('#/datakart?merk=rolle:nestleder');
-  sjekk('Rediger tekster: notisen for en rolle uten pakker (Nestleder) kan redigeres', !!nNest && /^Rollen gir ingen tilgangspakker/.test(nNest[0]) && nNest[1], JSON.stringify(nNest));
+  sjekk('Rediger tekster: notisen for en rolle uten pakker (Nestleder) kan redigeres', !!nNest && /^Ingen tilgangspakker som vises, følger av rollen/.test(nNest[0]) && nNest[1], JSON.stringify(nNest));
   const nUkjent = await notisTekst('#/datakart?valgt=pakke:finnesikke');
   sjekk('Rediger tekster: notisen for en lenke til noe som ikke finnes, kan redigeres', !!nUkjent && /^Finnes ikke i dataene for Datakart/.test(nUkjent[0]) && nUkjent[1], JSON.stringify(nUkjent));
   await gaaDk('#/datakart?omrade=forhold-ved-virksomheten&liste=uten');
@@ -1127,6 +1127,24 @@ let nettleser;
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
   sjekk('eksempel: samlet tilgang viser Skoleleder og de to enkelttilgangene', await finnes(ex, 'tr[data-tjeneste="nav_tiltak_arbeidstrening"]')
     && await finnes(ex, 'tr[data-tjeneste="nav_rekruttering_stillingsannonser"]') && /Skoleleder/.test(await tekst(ex, '#innhold')) && await finnes(ex, '#tu-eksempel-varsel'));
+  // Eldre lagret rolle med den interne rollen Hovedadministrator (og et vergemålsområde): flyttes til tilgangspakkene med én
+  // linje i endringsloggen, og samlet tilgang er tjenestene i tilgangspakkene, ikke ≈1 349 fra de 135 pakkene.
+  await ex.evaluate(async () => (await import('./assets/roller-lokal.js')).testLeggUtfasedeValgIEksempel('rrektorer', ['hovedadministrator', 'nav-pensjon', 'agent']));
+  const hadmV = await ex.evaluate(async () => { const s = await fetch('api/arbeidsomrade/eksempel'); return [s.status, await s.json()]; });
+  const hadmR = ((hadmV[1].roller || []).find((r) => r.id === 'rrektorer')) || {};
+  sjekk('eksempel: eldre rolle med Hovedadministrator og et vergemålsområde: begge er flyttet til tilgangspakker (som i roller.php), den tekniske koden er borte',
+    hadmV[0] === 200 && JSON.stringify(hadmR.altinnRoller) === '[]' && JSON.stringify(hadmR.pakker) === JSON.stringify(['skoleleder', 'hovedadministrator', 'vergemal-nav-pensjon']),
+    JSON.stringify({ a: hadmR.altinnRoller, p: hadmR.pakker }));
+  const hadmLinjer = ((await ex.evaluate(async () => (await (await fetch('api/arbeidsomrade/eksempel/logg')).json()))).logg || []).filter((l) => l.av === 'Navigatøren');
+  sjekk('eksempel: flyttingen står én gang i endringsloggen, av Navigatøren', hadmLinjer.length === 1 && hadmLinjer[0].type === 'rolle.endret' && hadmLinjer[0].objekt === 'Rektorer'
+    && hadmLinjer[0].detaljer === '«Hovedadministrator» og «Nav - Pensjon» er tilgangspakker i Altinn 3 og er flyttet fra roller til tilgangspakker. Samlet tilgang er regnet ut på nytt.',
+    JSON.stringify(hadmLinjer));
+  const hadmSam = await ex.evaluate(async () => (await (await fetch('api/arbeidsomrade/eksempel/roller/rrektorer/samlet')).json()));
+  sjekk('eksempel: samlet tilgang med tilgangspakken Hovedadministrator er noen titalls tjenester, ikke ≈1 349', (hadmSam.antall || {}).tjenester > 8 && (hadmSam.antall || {}).tjenester < 100,
+    JSON.stringify(hadmSam.antall));
+  const hadmTilbake = await ex.evaluate(async () => { const r = await fetch('api/arbeidsomrade/eksempel/roller/rrektorer', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pakker: ['skoleleder'] }) });
+    const j = await r.json(); return [r.status, ((j.roller || []).find((x) => x.id === 'rrektorer') || {}).pakker]; });
+  sjekk('eksempel: tilgangspakkene kan settes tilbake', hadmTilbake[0] === 200 && JSON.stringify(hadmTilbake[1]) === '["skoleleder"]', JSON.stringify(hadmTilbake));
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer');
   sjekk('eksempel: listen uten skreddersydde pakker har ingen tom gruppe og ingen løs «null»-tekst', await ex.evaluate(() => { const s = document.querySelector('#r-tilganger');
     const tekstnoder = (e) => [...e.childNodes].flatMap((n) => n.nodeType === 3 ? [n] : tekstnoder(n));
@@ -1158,8 +1176,8 @@ let nettleser;
     tilganger: [{ tjeneste: t, handlinger: ['read', 'write'], kilde: 'rolle:daglig-leder' }, { tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }, 'rrektorer'), RTJ);
   await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${eldrePid}`);
   const tuUtf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
-  sjekk('eksempel: eldre pakke viser tilgangen fra Altinn-rollen merket «Altinn-rolle (utfases)», med forklaring', /Altinn-rolle \(utfases\)/.test(await tekst(ex, tuUtf)) && /Daglig leder/.test(await tekst(ex, tuUtf))
-    && /utfaset som kilde/.test(await tekst(ex, '#r-rolle-utfases')), await tekst(ex, '.r-ipakken'));
+  sjekk('eksempel: eldre pakke viser tilgangen fra rollen merket «Fra rolle (eldre valg)», med forklaring', /Fra rolle \(eldre valg\)/.test(await tekst(ex, tuUtf)) && /Daglig leder/.test(await tekst(ex, tuUtf))
+    && /Det kan ikke velges lenger/.test(await tekst(ex, '#r-rolle-utfases')), await tekst(ex, '.r-ipakken'));
   await ex.click('#r-lagre-pakke');
   await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
   await klar(ex);
@@ -1168,7 +1186,7 @@ let nettleser;
   const nyHl = await ex.evaluate(async ([p, t]) => { const r = await fetch('api/arbeidsomrade/eksempel/pakker/' + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tilganger: [{ tjeneste: t, handlinger: ['read', 'delete'], kilde: 'rolle:daglig-leder' }] }) }); return [r.status, await r.json()]; }, [eldrePid, RTJ]);
   sjekk('API (lokalt): eksisterende Altinn-rolle-kilde kan ikke få nye handlinger, samme melding som roller.php', nyHl[0] === 400
-    && nyHl[1].feil === 'Altinn-roller er utfaset som kilde for skreddersydde pakker: «altinn-profil-api-varslingsdaresser-for-virksomheter» kan ikke få nye handlinger fra rolle:daglig-leder.', JSON.stringify(nyHl));
+    && nyHl[1].feil === 'En rolle kan ikke være kilde i en skreddersydd pakke: «altinn-profil-api-varslingsdaresser-for-virksomheter» kan ikke få nye handlinger fra rolle:daglig-leder.', JSON.stringify(nyHl));
   await gaa(ex, '#/roller/eksempel/rolle/rrektorer/samlet');
   sjekk('eksempel: samlet tilgang virker med eldre Altinn-rolle-kilde', await finnes(ex, `tr[data-tjeneste="${RTJ}"]`));
   await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${eldrePid}`);

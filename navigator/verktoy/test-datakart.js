@@ -579,9 +579,54 @@ const grafen = (side) => side.evaluate(() => {
   const om = await side.textContent('#om-datakart');
   sjekk('Om-siden har avsnittet Datakart (klyngeoversikt, «Hvem eier hva», tema, nettverkskartet skjult)', /vår egen inndeling/.test(om) && /Klyngeoversikt/.test(om) && /Hvem eier hva/.test(om)
     && /Tjenestene i en celle/.test(om) && /skjult inntil videre/.test(om) && !/Bobler|Perler|temafelt/.test(om), om.slice(0, 120));
-  const omAlt = await side.textContent('.om-tekst');
+  // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
+  // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
+  const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
   sjekk('Om-siden: ingen sektor, «Alle virksomheter» forklart', !/sektor|offentlig og privat|forslagsliste|navigator-sektor/i.test(omAlt) && /Alle virksomheter/.test(omAlt),
     (omAlt.match(/.{0,40}(sektor|offentlig og privat|forslagsliste).{0,40}/i) || [''])[0]);
+
+  // ---------- tilgangspakker og «roller»: hva som følger av hva, og hvem som kan dele ut ----------
+  const sideTekst = async (h) => {
+    await side.evaluate((x) => { location.hash = x; }, h);
+    await side.waitForFunction((x) => location.hash === x || location.hash.startsWith('#/pakke/'), h, { timeout: 5000 }).catch(() => {});
+    await side.waitForSelector('#innhold:not([aria-busy]) .h1', { timeout: 15000 }).catch(() => {});
+    await rolig(side);
+    return side.evaluate(() => ({ hash: location.hash, tekst: document.querySelector('#innhold').innerText.replace(/\s+/g, ' '),
+      fakta: [...document.querySelectorAll('#innhold .fakta')].map((e) => e.innerText.replace(/\s+/g, ' ')).join(' | '),
+      kart: !!document.querySelector('#innhold .til-kart a[href^="#/datakart"]'), rapport: !!document.querySelector('#innhold .til-kart button, #innhold [data-rapport]'),
+      smuler: [...document.querySelectorAll('#smuler li')].map((e) => e.textContent.trim()).join(' › '),
+      hoyre: ((document.querySelector('#hoyre .etikett') || {}).textContent || '').trim() }));
+  };
+  let pt = await sideTekst('#/pakke/eksplisitt');
+  sjekk('pakkeside Eksplisitt tjenestedelegering: kan ikke tildeles, og Hovedadministrator kan gi tjenestene som enkelttilganger (ikke «Kan deles ut av …»)',
+    /og den kan ikke tildeles\./.test(pt.tekst) && /Den som har tilgangspakken Hovedadministrator, kan gi tjenestene i den som enkelttilganger\./.test(pt.tekst)
+    && !/Kan deles ut av den som har tilgangspakken Hovedadministrator/.test(pt.tekst), pt.tekst.slice(0, 400));
+  pt = await sideTekst('#/pakke/maskinporten-scopes-nuf');
+  sjekk('pakkeside Maskinporten scopes - NUF: lover ikke at Tilgangsstyrer eller Hovedadministrator kan dele den ut, og viser til Kjente mangler',
+    !/Tilgangsstyrer eller Hovedadministrator/.test(pt.tekst) && /står ikke blant tilgangspakkene den som har Hovedadministrator, kan gi videre/.test(pt.tekst) && /Kjente mangler/.test(pt.tekst), pt.tekst.slice(0, 400));
+  pt = await sideTekst('#/pakke/forretningsforer-eiendom');
+  sjekk('pakkeside Forretningsforer eiendom (kan ikke tildeles, ingen roller i dataene): viser til Kjente mangler, ingen «må deles ut»',
+    /og den kan ikke tildeles\./.test(pt.tekst) && /Kjente mangler/.test(pt.tekst) && !/må deles ut|Kan deles ut av/.test(pt.tekst), pt.tekst.slice(0, 400));
+  pt = await sideTekst('#/pakke/tilgangsstyrer');
+  sjekk('pakkeside Tilgangsstyrer: kan deles ut av Hovedadministrator, og Altinn merker den som ikke delegerbar',
+    /Kan deles ut av den som har tilgangspakken Hovedadministrator\. Altinn merker den som ikke delegerbar, så den kan ikke gis videre av andre\./.test(pt.tekst), pt.tekst.slice(0, 400));
+  pt = await sideTekst('#/pakke/vergemal-kommune-helse-omsorg');
+  sjekk('pakkeside for en vergemålspakke: faktaraden viser «Vergemålsområde 1», ikke «Roller 0»', /Vergemålsområde 1/.test(pt.fakta) && !/Roller/.test(pt.fakta), pt.fakta);
+  pt = await sideTekst('#/pakke/konkursbo-lesetilgang');
+  sjekk('pakkeside Konkursbo lesetilgang: nevner at Konkursbo administrator får den for hvert konkursbo', /Den som har fått rollen Konkursbo administrator av bostyreren, får også tilgangspakken for hvert konkursbo bostyreren har\./.test(pt.tekst), pt.tekst.slice(0, 400));
+  pt = await sideTekst('#/pakke/hovedadministrator');
+  sjekk('pakkeside Hovedadministrator: Konkursbo administrator nevnt, og Eksplisitt i lista merket «bare tjenestene, som enkelttilganger»',
+    /Den som har fått rollen Konkursbo administrator/.test(pt.tekst) && /Eksplisitt tjenestedelegering Forhold ved virksomheten · bare tjenestene, som enkelttilganger/.test(pt.tekst), pt.tekst.slice(0, 300));
+  pt = await sideTekst('#/rolle/selvregistrert');
+  sjekk('rolleside Selvregistrert bruker: «Den som er selvregistrert bruker i Altinn, får …» (uten feil komma), «brukertypen», og Vis i datakart',
+    /Den som er selvregistrert bruker i Altinn, får automatisk direkte tilgang til \d+ tjenester i Altinn\./.test(pt.tekst) && !/En selvregistrert bruker,/.test(pt.tekst)
+    && /Ingen tilgangspakker følger av brukertypen/.test(pt.tekst) && pt.kart && pt.hoyre === 'Om brukertypen', JSON.stringify(Object.assign({}, pt, { tekst: pt.tekst.slice(0, 300) })));
+  for (const [h, smule, hoyre] of [['#/rolle/agent', 'Tekniske koblinger i Altinn', 'Om koblingen'], ['#/rolle/konsern-mor', 'Registreringer i Enhetsregisteret', 'Om registreringen'], ['#/rolle/dsb', 'Koder i reglene', 'Om koden']]) {
+    pt = await sideTekst(h);
+    sjekk(`${h}: brødsmula «${smule}» og «${hoyre}», uten «Vis i datakart» og «Skriv ut og last ned»`, pt.smuler.startsWith(smule) && pt.hoyre === hoyre && !pt.kart && !/Skriv ut og last ned/.test(pt.tekst), JSON.stringify(Object.assign({}, pt, { tekst: pt.tekst.slice(0, 200) })));
+  }
+  pt = await sideTekst('#/rolle/observator');
+  sjekk('rolleside for en ER-rolle uten tilgangspakker og tjenester: ingen «Vis i datakart» (rollen står ikke i kartet), men rapporten', !pt.kart && /Skriv ut og last ned/.test(pt.tekst), JSON.stringify(Object.assign({}, pt, { tekst: pt.tekst.slice(0, 200) })));
 
   // ---------- sektor= etter andre ruter (gamle lenker): ryddes, og id-en tolkes riktig ----------
   for (const [inn, ut, tittel] of [['#/pakke/skoleleder?sektor=privat', '#/pakke/skoleleder', 'Skoleleder'], ['#/rolle/daglig-leder?sektor=offentlig', '#/rolle/daglig-leder', 'Daglig leder']]) {
@@ -695,7 +740,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
     fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Én tjeneste per enkelttilgang/.test(fg.tekst) && /Bestemt av tjenesteeieren/.test(fg.tekst) && /Rolle ?i Enhetsregisteret/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
   sjekk('figuren: pilene er pynt (aria-hidden), og det de sier, står som tekst for skjermlesere (skjult på bred skjerm)', fg.pilerSkjult && fg.pilerSynlige === 7 && !fg.flytSynlig
-    && fg.flyt.map((x) => x.join(':')).join('|') === 'tf-a:Gir tilgangspakker automatisk|tf-a:Gir en hel tilgangspakke|tf-k:Gir én enkelttilgang direkte', JSON.stringify([fg.pilerSynlige, fg.flyt]));
+    && fg.flyt.map((x) => x.join(':')).join('|') === 'tf-a:Tilgangspakker følger automatisk|tf-a:Gir en hel tilgangspakke|tf-k:Gir én enkelttilgang direkte', JSON.stringify([fg.pilerSynlige, fg.flyt]));
   sjekk('figuren: den direkte enkelttilgangen tegnes i kobber (--kobber, ikke --ok), pakken i aksent', /^#[0-9a-f]{6}$/.test(fg.kobberVar) && /^#[0-9a-f]{6}$/.test(fg.kobberInkVar) && fg.kobber !== fg.ok
     && fg.pilEnk === fg.kobber && fg.pilEt === fg.kobber && fg.enkelKant === fg.kobber && fg.nokkel === fg.kobber && fg.pilAuto === fg.aksent && fg.pilPt === fg.aksent && fg.pakkeKant === fg.aksent, JSON.stringify(fg));
   sjekk('figuren: ingenting går ut over figuren og siden ruller ikke vannrett', fg.ut.length === 0 && fg.rull <= 0, JSON.stringify(fg.ut.slice(0, 5)));
@@ -1604,8 +1649,8 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('flere pakker: uten område åpnes området med flest av pakkene, og alle pakkene står i adressen', f.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&' + ROLLE, f.hash);
       sjekk('flere pakker: alle pakkene i området er markert (aria-pressed, fremhevet), resten tonet ned', f.trykket.sort().join() === 'skatt-naering,toll' && f.paa && f.dimG > 0 && f.nTjOn > 0 && f.tjOn, JSON.stringify(f.trykket));
       sjekk('flere pakker: markeringen er tydelig (ramme på minst 3 px i tekstfargen, ikke bare farge)', f.ramme.length === 2 && f.ramme.every((r) => r >= 3), f.ramme.join());
-      sjekk('flere pakker: linjen «Markert: Rollens tilgangspakker i området (2 av 4): Skatt næring og Toll»', /^Markert:? Rollens tilgangspakker i området \(2 av 4\): Skatt næring og Toll/.test(f.mk), f.mk);
-      sjekk('flere pakker: linjen «Rollen har også pakker i:» med lenker til de andre områdene (med antall)', f.ogsa === 'Rollen har også pakker i:' && f.lenker.map((l) => l.t).join(' | ') === 'Oppvekst og utdanning (1) | Personale (1)'
+      sjekk('flere pakker: linjen «Markert: Tilgangspakker i området fra den egne rollen (2 av 4): Skatt næring og Toll»', /^Markert:? Tilgangspakker i området fra den egne rollen \(2 av 4\): Skatt næring og Toll/.test(f.mk), f.mk);
+      sjekk('flere pakker: linjen «Tilgangspakkene fra rollen ligger også i:» med lenker til de andre områdene (med antall)', f.ogsa === 'Tilgangspakkene fra rollen ligger også i:' && f.lenker.map((l) => l.t).join(' | ') === 'Oppvekst og utdanning (1) | Personale (1)'
         && f.lenker.every((l) => l.href.startsWith('#/datakart?omrade=') && l.href.endsWith('&' + ROLLE)), JSON.stringify(f.lenker));
       sjekk('flere pakker: «Utforsk» går til fullmaktsområdet når flere av pakkene ligger der', f.liste === '#/omrade/skatt-avgift-regnskap-og-toll', f.liste);
       await bilde(ov, '50b-oversikt-rollens-pakker');
@@ -1622,8 +1667,8 @@ const grafen = (side) => side.evaluate(() => {
       await visFor(ov, 'Integrasjoner', 'Område');
       await ov.waitForFunction(() => /^#\/datakart\?omrade=integrasjoner&merk=/.test(location.hash)); await rolig(ov);
       f = await flere();
-      sjekk('flere pakker: område uten noen av pakkene: ingen markert, «Rollen har ingen pakker i dette området. Pakkene ligger i:» med lenkene', f.trykket.length === 0 && f.dimG === 0 && /\(0 av 4\)$/.test(f.mk.replace(/\s*Fjern markeringen$/, ''))
-        && f.ogsa === 'Rollen har ingen pakker i dette området. Pakkene ligger i:' && f.lenker.length === 3, JSON.stringify({ mk: f.mk, o: f.ogsa, n: f.lenker.length }));
+      sjekk('flere pakker: område uten noen av pakkene: ingen markert, «Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:» med lenkene', f.trykket.length === 0 && f.dimG === 0 && /\(0 av 4\)$/.test(f.mk.replace(/\s*Fjern markeringen$/, ''))
+        && f.ogsa === 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' && f.lenker.length === 3, JSON.stringify({ mk: f.mk, o: f.ogsa, n: f.lenker.length }));
       // klikk på en gruppe markerer bare den (eget punkt i historikken), «Fjern markeringen» fjerner alle
       await tilOv('#/datakart?' + ROLLE);
       await ov.click('.kart-g-gruppe[aria-pressed="true"]');
@@ -1652,7 +1697,7 @@ const grafen = (side) => side.evaluate(() => {
         await tilOv('#/datakart?' + inn); await ov.waitForTimeout(100);
         f = await flere();
         sjekk(`flere pakker: ${navn} → ${f.hash.replace('#/datakart?', '')}`, ut.test(f.hash) && (n < 0 ? f.trykket.length > 1 : f.trykket.length === n), JSON.stringify({ h: f.hash, t: f.trykket }));
-        if (navn === 'Altinn-rolle') sjekk('flere pakker: en Altinn-rolle markerer pakkene den gir, med «Åpne rollen» og «Rollen har også pakker i:»', /^Markert:? Tilgangspakker i området fra rollen Daglig leder \(18 av 124\)/.test(f.mk) && /Åpne rollen/.test(f.mk) && f.ogsa === 'Rollen har også pakker i:' && f.lenker.length >= 10 && f.liste === '#/rolle/daglig-leder', JSON.stringify({ mk: f.mk.slice(0, 120), l: f.lenker.length, liste: f.liste }));
+        if (navn === 'Altinn-rolle') sjekk('flere pakker: en rolle markerer tilgangspakkene som følger av den, med «Åpne rollen» og «Tilgangspakkene fra rollen ligger også i:»', /^Markert:? Tilgangspakker i området som følger av rollen Daglig leder \(18 av 124\)/.test(f.mk) && /Åpne rollen/.test(f.mk) && f.ogsa === 'Tilgangspakkene fra rollen ligger også i:' && f.lenker.length >= 10 && f.liste === '#/rolle/daglig-leder', JSON.stringify({ mk: f.mk.slice(0, 120), l: f.lenker.length, liste: f.liste }));
         if (navn === 'område i adressen, uten rolle') sjekk('flere pakker uten rolle: «Markerte tilgangspakker i området» og «De markerte pakkene ligger også i:»', /^Markert:? Markerte tilgangspakker i området \(1 av 2\): A-ordningen/.test(f.mk) && f.ogsa === 'De markerte pakkene ligger også i:', f.mk + ' / ' + f.ogsa);
       }
       // en Altinn-rolle uten pakker: området med flest av tjenestene rollen gir, uten markering
@@ -1660,6 +1705,14 @@ const grafen = (side) => side.evaluate(() => {
       const nl = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, D = K.D, ri = K.IX.r.get('nestleder'), n = {}; K.rS[ri].forEach(([si]) => { const t = D.s.t[si]; if (t > 0 && K.valid('t:' + t)) n[t] = (n[t] || 0) + 1; });
         const best = Object.keys(n).map(Number).sort((a, b) => n[b] - n[a])[0]; return { hash: location.hash, best: D.id.th[best], trykket: document.querySelectorAll('.kart-g-gruppe[aria-pressed="true"]').length, pakker: K.rPf[ri].length }; });
       sjekk('flere pakker: en Altinn-rolle uten pakker åpner området med flest av tjenestene den gir, uten markering', nl.pakker === 0 && nl.hash === '#/datakart?omrade=' + nl.best && nl.trykket === 0, JSON.stringify(nl));
+      // brukertypen Selvregistrert bruker og rollen Skifteattest (Digitalt dødsbo) står i kartet: «Vis i datakart» på rollesiden
+      // åpner området med flest av tjenestene, med en notis om at ingen tilgangspakker følger av den (ikke «Finnes ikke»)
+      for (const rid of ['selvregistrert', 'urn:domstolene:digitaltdodsbo:skifteattest']) {
+        await tilOv('#/datakart?valgt=rolle:' + encodeURIComponent(rid));
+        const sv = await ov.evaluate(() => ({ hash: location.hash, notis: (document.querySelector('.ov-notis') || {}).textContent || '' }));
+        sjekk(`flere pakker: «${rid}» finnes i Datakart (åpner et område, notis om at ingen tilgangspakker følger av den)`, /^#\/datakart\?omrade=/.test(sv.hash)
+          && /Ingen tilgangspakker som vises, følger av rollen/.test(sv.notis) && !/Finnes ikke/.test(sv.notis), JSON.stringify(sv));
+      }
       // to Altinn-roller: pakkene til begge regnes med
       await tilOv('#/datakart?merk=rolle:daglig-leder&merk=rolle:privatperson');
       f = await flere();
@@ -1832,14 +1885,33 @@ const grafen = (side) => side.evaluate(() => {
       await bilde(ov, '80-archimate-lagdelt');
       // en rolle i diagrammet bytter utsnitt (tastatur: Tab og Enter), Tilbake gir pakken igjen
       await ov.evaluate(() => document.querySelector('.am-rull').focus());
-      await ov.keyboard.press('Tab'); await ov.keyboard.press('Tab');   // området (rammen), så Hovedadministrator
-      // Hovedadministrator er en tilgangspakke (Contract) som inneholder A-ordningen (aggregering med hul rombe), ikke en rolle
-      const hadm = await ov.evaluate(() => { const a = document.activeElement, o = window.__oversikt, M = o.amModell(o.S.ut), r = M.roller.find((x) => x.id === 'hovedadministrator');
-        return { navn: a.getAttribute('aria-label'), ikon: !!a.querySelector('.am-ikon rect'), rombe: [...document.querySelectorAll('.am-svg .am-linje-aggregering')].filter((l) => l.getAttribute('marker-start') === 'url(#am-m-rombe)').length,
-          type: o.amVisning().M.el.get(r.k).type, rel: M.rel.some((x) => x.type === 'Aggregation' && x.fra === r.k), sum: document.querySelector('.ov-am .ov-sum').textContent, tekst: o.amTekstHtml(M, o.amVisning().L, o.amVis, 'lagdelt') }; });
-      sjekk('ArchiMate: Hovedadministrator står som tilgangspakke (Contract) som inneholder A-ordningen (aggregering), ikke som rolle, i diagrammet, teksten og sammendraget',
-        /^Hovedadministrator, Tilgangspakke \(Altinn 3\)\. Tilgangspakke\. Vis ArchiMate for tilgangspakken$/.test(hadm.navn) && hadm.ikon && hadm.rombe === 1 && hadm.type === 'pakke' && hadm.rel
-        && /^10 roller · 1 tilgangspakke \(Hovedadministrator inneholder den\)/.test(hadm.sum) && /Tilgangspakke \(Contract\) Hovedadministrator fra Altinn 3 inneholder tilgangspakken A-ordningen/.test(hadm.tekst) && !/Rolle \(Business Role\) Hovedadministrator/.test(hadm.tekst), JSON.stringify(Object.assign({}, hadm, { tekst: '' })));
+      await ov.keyboard.press('Tab');   // området (rammen)
+      // Den interne Hovedadministrator-rollen er ikke lenger i kartdataene: tilgangspakken Hovedadministrator er en pakke, og
+      // ArchiMate viser bare roller i Enhetsregisteret (og Privatperson / vergemålsområder) som Business Role
+      const hadm = await ov.evaluate(() => { const o = window.__oversikt, M = o.amModell(o.S.ut), D = o.K.D;
+        return { hadm: M.roller.some((x) => x.id === 'hovedadministrator') || D.id.r.includes('hovedadministrator'), kilder: [...new Set(M.roller.map((x) => x.kilde))],
+          rk: D.rk, samle: M.roller.some((x) => x.pakke), lenker: [...document.querySelectorAll('.am-svg a[aria-label^="Hovedadministrator"]')].length,
+          sum: document.querySelector('.ov-am .ov-sum').textContent, tekst: o.amTekstHtml(M, o.amVisning().L, o.amVis, 'lagdelt') }; });
+      sjekk('ArchiMate: A-ordningen har bare roller i Enhetsregisteret (10 roller), ingen Hovedadministrator som rolle eller tilgangspakke, i diagrammet, teksten og sammendraget',
+        !hadm.hadm && hadm.kilder.length === 1 && hadm.kilder[0] === 'Enhetsregisteret' && !hadm.samle && hadm.lenker === 0 && !hadm.rk.includes('Altinn 3')
+        && /^10 roller\b/.test(hadm.sum) && !/Hovedadministrator/.test(hadm.sum) && !/Hovedadministrator/.test(hadm.tekst), JSON.stringify(Object.assign({}, hadm, { tekst: '' })));
+      // Vergemålspakkene: vergemålsområdet (slått sammen med pakken i dataene) er Business Role pakken følger av. Brukertypen
+      // Selvregistrert bruker og rollene i Digitalt dødsbo står i kartet (Vis i datakart virker), men tegnes ikke i ArchiMate.
+      const vg = await ov.evaluate(() => { const o = window.__oversikt, D = o.K.D;
+        const M = o.amModell('pakke:vergemal-bank-representasjon-dagligbank'), r = M.roller[0] || {};
+        const rel = M.rel.filter((x) => x.fra === r.k && x.til.startsWith('p:'));
+        const S = o.amModell('rolle:selvregistrert'), DB = o.amModell('rolle:urn:domstolene:digitaltdodsbo:skifteattest');
+        const A = o.amModell('pakke:a-ordning');
+        return { ok: M.ok, n: M.roller.length, vergemal: !!r.vergemal, navn: r.navn, type: (M.el.get(r.k) || {}).type, kilde: ((M.el.get(r.k) || {}).eg || {}).kilde,
+          rel: rel.map((x) => x.navn), aRel: [...new Set(A.rel.filter((x) => x.fra.startsWith('r:') && x.til.startsWith('p:')).map((x) => x.navn))],
+          selvIKart: D.id.r.includes('selvregistrert'), dodsboIKart: D.id.r.includes('urn:domstolene:digitaltdodsbo:skifteattest'), selvAm: S.ok, dbAm: DB.ok,
+          sok: o.sokKilde().filter((x) => x.type === 'rolle' && /Selvregistrert|Skifteattest/.test(x.navn)).length };
+      });
+      sjekk('ArchiMate: vergemålspakken følger av vergemålsområdet som Business Role (Vergemålsregisteret), med relasjonen «får automatisk»',
+        vg.ok && vg.n === 1 && vg.vergemal && vg.navn === 'Bank - Representasjon dagligbank' && vg.type === 'rolle' && vg.kilde === 'Vergemålsområde i Vergemålsregisteret'
+        && vg.rel.join() === 'får automatisk' && vg.aRel.join() === 'får automatisk', JSON.stringify(vg));
+      sjekk('ArchiMate: Selvregistrert bruker og Skifteattest står i kartdataene, men tegnes ikke som Business Role (og tilbys ikke i «Vis for» i ArchiMate)',
+        vg.selvIKart && vg.dodsboIKart && !vg.selvAm && !vg.dbAm && vg.sok === 0, JSON.stringify(vg));
       await ov.keyboard.press('Tab');   // den første rollen (fra Enhetsregisteret)
       const rolle = await ov.evaluate(() => { const a = document.activeElement; return { href: a.getAttribute('href'), fokus: a.matches('.am-svg a[data-am-k^="r:"]'), stroke: (() => { const r = a.querySelector('.am-boks'); return getComputedStyle(r).stroke + ' ' + getComputedStyle(r).strokeWidth; })() }; });
       sjekk('ArchiMate: boksene for roller er lenker som kan få fokus, med synlig fokus (tykk blå ramme)', rolle.fokus && /^#\/datakart\?visning=archimate&utsnitt=rolle:/.test(rolle.href) && /rgb\(11, 87, 208\) 3\.5px/.test(rolle.stroke), JSON.stringify(rolle));
@@ -1854,7 +1926,7 @@ const grafen = (side) => side.evaluate(() => {
       await ov.keyboard.press('ArrowRight');
       await ov.waitForFunction(() => /&fane=bokser$/.test(location.hash) && document.activeElement.id === 'ov-fane-bokser' && document.querySelector('#ov-fane-bokser').getAttribute('aria-selected') === 'true');
       const b1 = await ov.evaluate(() => ({ rammer: [...document.querySelectorAll('.am-svg .am-rammetittel')].map((t) => t.textContent), linjer: document.querySelectorAll('.am-svg .am-linje').length, panel: document.querySelector('[role=tabpanel]').getAttribute('aria-labelledby') }));
-      sjekk('ArchiMate: pil høyre går til «Bokser» (fane=bokser), med nesting i rammer og ingen linjer', b1.linjer === 0 && b1.rammer.some((t) => /^Roller og tilgangspakker som gir pakken \(11\)/.test(t)) && b1.rammer.includes('Fullmaktsområde: Personale') && b1.rammer.includes('Altinn 3 (systemer)') && b1.panel === 'ov-fane-bokser', JSON.stringify(b1));
+      sjekk('ArchiMate: pil høyre går til «Bokser» (fane=bokser), med nesting i rammer og ingen linjer', b1.linjer === 0 && b1.rammer.some((t) => /^Roller som pakken følger av \(10\)/.test(t)) && !b1.rammer.some((t) => /tilgangspakker som gir/.test(t)) && b1.rammer.includes('Fullmaktsområde: Personale') && b1.rammer.includes('Altinn 3 (systemer)') && b1.panel === 'ov-fane-bokser', JSON.stringify(b1));
       await bilde(ov, '81-archimate-bokser');
       await ov.keyboard.press('End');
       await ov.waitForFunction(() => /&fane=systemer$/.test(location.hash) && document.activeElement.id === 'ov-fane-systemer');
@@ -2017,7 +2089,7 @@ const grafen = (side) => side.evaluate(() => {
           ut.fil.maskinporten = mp;
           // Bokser med flere pakker: tjenestene står i en ramme per pakke, og pakkeboksen sier hvor mange roller som gir den
           v = til('omrade:fullmakter-for-regnskapsforer', 'bokser');
-          ut.bokser = { rammer: v.L.rammer.map((f) => f.t).filter((t) => / gir tilgang til \(\d+ tjenester\)$/.test(t)).length, pakker: v.M.pakker.length, gis: v.L.bokser.filter((b) => /^p:/.test(b.k)).every((b) => / · gis av 1 rolle$/.test(b.u || '')) };
+          ut.bokser = { rammer: v.L.rammer.map((f) => f.t).filter((t) => / gir tilgang til \(\d+ tjenester\)$/.test(t)).length, pakker: v.M.pakker.length, gis: v.L.bokser.filter((b) => /^p:/.test(b.k)).every((b) => / · følger av 1 rolle$/.test(b.u || '')) };
           // lange navn: områdene i Bokser for Skatteetaten kan leses (ingen titler kuttet)
           til('eier:skatteetaten', 'bokser');
           ut.kutt = [...document.querySelectorAll('.am-svg .am-rammetittel')].filter((t) => t.querySelector('tspan[aria-hidden="true"]')).map((t) => t.textContent);
@@ -2262,7 +2334,7 @@ const grafen = (side) => side.evaluate(() => {
       else if (type === 'eier') { if (!/&u=e&merk=eier:/.test(r.hash) || !r.hash.endsWith(':' + id) || trykket.length !== 1) nei('tjenesteeieren er ikke markert'); }
       else if (type === 'rolle') { const ri = K.IX.r.get(id);
         if (K.rPf[ri].length) { if (!r.hash.endsWith('&merk=rolle:' + id + '&fra=rolle') || !trykket.length || !trykket.every((k) => K.rPf[ri].includes(Number(k.slice(2))))) nei('rollens pakker er ikke markert'); }
-        else if (S.mk || S.mm.length || trykket.length || !/^[^:]+: Rollen gir ingen tilgangspakker som vises, så ingenting er markert\. Området er det med flest av tjenestene rollen gir\.$/.test(notis)) nei('rolle uten pakker skal ikke markere noe, og forklare det'); }
+        else if (S.mk || S.mm.length || trykket.length || !/^[^:]+: Ingen tilgangspakker som vises, følger av rollen, så ingenting er markert\. Området er det med flest av tjenestene som følger direkte av rollen\.$/.test(notis)) nei('rolle uten pakker skal ikke markere noe, og forklare det'); }
       if (!type && !mt && notis) nei('uventet forklaring: ' + notis);
       if (!r.graf || r.h1 !== 'Datakart' || r.nettverk || r.vis !== 'klynge') nei('oversikten vises ikke');
       return r;
@@ -2975,7 +3047,7 @@ const grafen = (side) => side.evaluate(() => {
     const t0 = await tips();
     sjekk('detaljkort: «?» er en knapp med navn, koblet til forklaringen med aria-describedby (role=tooltip), skjult til den brukes', !t0.vist && t0.rolle === 'tooltip' && t0.kobling && t0.navn === 'Hva betyr ikonene?', JSON.stringify(t0));
     sjekk('detaljkort: forklaringen gjelder bare ikonene som vises (ER-rolle med Hovedadministrator, Privatperson, enkelttilgang og handlingsikonene; ikke «må delegeres»)',
-      /rolle i Enhetsregisteret/.test(t0.tekst) && /tilgangspakken Hovedadministrator/.test(t0.tekst) && /rollen Privatperson fra Folkeregisteret/.test(t0.tekst) && /enkelttilgang/.test(t0.tekst)
+      /Følger av at du er oppført i Enhetsregisteret, for eksempel som daglig leder eller regnskapsfører\. Den som er daglig leder eller styreleder, får også tilgangspakken Hovedadministrator\./.test(t0.tekst) && /Følger av at du er registrert i Folkeregisteret/.test(t0.tekst) && !/Altinn-rolle|roller i Altinn/.test(t0.tekst) && /enkelttilgang/.test(t0.tekst)
       && /Handlingsikonene viser hva tilgangen gir, her å lese og skrive/.test(t0.tekst) && !/må delegeres/.test(t0.tekst) && !/Agent|Rettighetshaver/.test(t0.tekst), t0.tekst);
     await ks.hover('#hoyre .k-sp');
     const t1 = await tips();

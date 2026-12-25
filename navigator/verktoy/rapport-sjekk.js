@@ -150,11 +150,23 @@ function sjekkFil(format, buf, forvent = {}) {
   return avvik;
 }
 
-/** Klikker formatknappene i rapportvisningen og gir [{ format, filnavn, buf }]. */
+/** Klikker formatknappene i rapportvisningen og gir [{ format, filnavn, buf }]. Venter til knappen kan brukes, og prøver
+ *  klikket én gang til hvis nedlastingen ikke kommer: under full last hender det at nettleseren ikke starter den andre av
+ *  to raske nedlastinger (sett i Playwright, også på koden før rolleoppryddingen). Filen sjekkes like strengt. */
 async function lastNedAlle(side, formater = FORMATER, prefiks = 'rapport-fil-') {
   const ut = [];
   for (const f of formater) {
-    const [d] = await Promise.all([side.waitForEvent('download', { timeout: 15000 }), side.click('#' + prefiks + f)]);
+    const knapp = '#' + prefiks + f;
+    let d = null;
+    for (let forsok = 1; !d; forsok++) {
+      await side.waitForSelector(knapp + ':not([disabled])', { timeout: 15000 });
+      try {
+        [d] = await Promise.all([side.waitForEvent('download', { timeout: 20000 }), side.click(knapp)]);
+      } catch (e) {
+        if (forsok >= 2 || e.name !== 'TimeoutError') throw e;
+        await side.waitForTimeout(500);
+      }
+    }
     const fil = await d.path();
     ut.push({ format: f, filnavn: d.suggestedFilename(), buf: fs.readFileSync(fil) });
   }

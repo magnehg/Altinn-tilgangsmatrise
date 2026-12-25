@@ -33,7 +33,7 @@ const S = {
   pakke: null,        // utkast i pakkeredigeringen
   pakkeData: new Map(),   // pakke-id → GET /api/pakke/{id}
   tjData: new Map(),      // tjeneste-id → GET /api/tjeneste/{id}
-  rolleData: new Map(),   // Altinn-rolle-id → GET /api/rolle/{id}
+  rolleData: new Map(),   // rolle-id (eldre valg) → GET /api/rolle/{id}
   omrader: null,          // løfte: GET /api/omrader
   loggFilter: 'alle',
   delt: null,         // delingslenken i lesevisningen
@@ -449,7 +449,7 @@ function visMineInnhold(k) {
   const skjema = h('form', { class: 'r-kort', id: 'r-nytt', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const navn = skjema.querySelector('#r-nytt-navn').value.trim();
-    if (!navn) { visFeil(feil, T.navnPaakrevd.replace('Rollen', 'Arbeidsområdet'), skjema.querySelector('#r-nytt-navn')); return; }
+    if (!navn) { visFeil(feil, T.wsNavnPaakrevd, skjema.querySelector('#r-nytt-navn')); return; }
     try {
       const ws = await rapi('POST', 'arbeidsomrade', { navn });
       location.hash = rlenke(ws.arbeidsomrade.id);
@@ -479,17 +479,19 @@ function rolleChips(r, opp, skrNavn) {
     ...r.pakker.map((id) => chip('pakke', (opp.pakker[id] || {}).navn || id, opp.pakker[id] || {})),
     ...r.skreddersydde.map((id) => chip('skr', skrNavn[id] || id)),
     ...(enkelt.length ? [chip('enkelt', T.antallEnkelt(enkelt.length), { title: enkelt.map((e) => (opp.tjenester[e.tjeneste] || {}).tittel || e.tjeneste).join(', ') })] : []),
-    ...roller.map((id) => chip('arolle', (opp.roller[id] || {}).navn || id, opp.roller[id] || {})),
+    ...roller.map((id) => { const x = opp.roller[id] || {}; return chip('arolle', x.navn || id, { ...x, title: T.rolleTittel(x) }); }),
     r.pakker.length + roller.length + r.skreddersydde.length + enkelt.length ? null : h('span', { class: 'r-dempet r-liten' }, T.ingenValgt));
 }
 const tallPar = (n, etikett) => h('span', { class: 'r-tallpar' }, h('strong', {}, fmt(n)), ' ', etikett);
-function tegnforklaring() {
+/** Tegnforklaringen. Linjen for roller (eldre valg) vises bare når arbeidsområdet har slike valg. */
+const harEldreRoller = (ws) => ws.roller.some((r) => r.altinnRoller.length);
+function tegnforklaring(medRoller = false) {
   return h('section', { class: 'r-kort r-tf', 'aria-labelledby': 'r-tf-t' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-tf-t' }, T.tegnforklaring),
     h('dl', {},
       h('div', {}, h('dt', {}, chip('pakke', T.tfEksPakke)), h('dd', {}, T.tfPakke)),
       h('div', {}, h('dt', {}, chip('skr', T.tfEksSkr)), h('dd', {}, T.tfSkr)),
       h('div', {}, h('dt', {}, chip('enkelt', T.tfEksEnkelt)), h('dd', {}, T.tfEnkelt)),
-      h('div', {}, h('dt', {}, chip('arolle', T.tfEksRolle)), h('dd', {}, T.tfRolle)),
+      medRoller ? h('div', {}, h('dt', {}, chip('arolle', T.tfEksRolle)), h('dd', {}, T.tfRolle)) : null,
       h('div', {}, h('dt', {}, obs()), h('dd', {}, T.tfEgen))));
 }
 function visOversikt(ws) {
@@ -525,7 +527,7 @@ function visOversikt(ws) {
     ws.pakker.length ? h('div', { class: 'r-skrsok' }, h('label', { for: 'r-skrsok', class: 'r-etikett' }, T.sokSkr), skrSok, skrStatus) : null,
     ws.pakker.length ? skrUl : null);
   const side = h('aside', { class: 'r-sidekolonne' }, skrListe,
-    ws.roller.length ? tegnforklaring() : h('section', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.redaktorerAntall(ws.medlemmer.length)),
+    ws.roller.length ? tegnforklaring(harEldreRoller(ws)) : h('section', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.redaktorerAntall(ws.medlemmer.length)),
       avsnitt(ws.medlemmer.length === 1 ? T.bareDeg(ws.meg.maskert) : ws.medlemmer.map((m) => m.maskert).join(', '), 'r-liten')),
     h('p', { class: 'r-merknad' }, ik('info'), h('span', {}, T.merknad)));
   let innhold;
@@ -557,7 +559,7 @@ function visOversikt(ws) {
           h('div', { class: 'r-knapperad' }, lenkeKnapp(T.samletTilgang, rlenke(aid, 'rolle', r.id, 'samlet'), { ikon: 'liste' }),
             lenkeKnapp(T.rediger, rlenke(aid, 'rolle', r.id), { klasse: 'primar', ikon: 'blyant' }))),
         h('div', { class: 'r-rolle-innhold' }, rolleChips(r, opp, skrNavn),
-          h('p', { class: 'r-mini' }, [T.antallAltinnPakker(r.pakker.length), T.antallAltinnRoller(r.altinnRoller.length), T.antallSkr(r.skreddersydde.length),
+          h('p', { class: 'r-mini' }, [T.antallAltinnPakker(r.pakker.length), ...(r.altinnRoller.length ? [T.antallAltinnRoller(r.altinnRoller.length)] : []), T.antallSkr(r.skreddersydde.length),
             ...(r.enkelttilganger.length ? [T.antallEnkelt(r.enkelttilganger.length)] : [])].join('   '))),
         h('div', { class: 'r-rolle-tall' }, tallPar(r.antall.tjenester, T.tall.tjenester), tallPar(r.antall.tilganger, T.tall.tilganger)))));
       if (!roller.length) listeEl.append(h('li', { class: 'r-tom' }, T.ingenTreff));
@@ -666,7 +668,7 @@ function visRolle(ws, rid) {
       felt({ id: 'r-rolle-behov', etikett: T.behov, verdi: u.behov, hjelp: T.behovHjelp, flerlinje: true, maks: 1000, oninput: (e) => { u.behov = e.target.value; endre(); } })));
 
   /* ---------- Tilganger i rollen: én liste, gruppert i fast rekkefølge (offisielle pakker → skreddersydde → enkelttilganger,
-   * og Altinn-roller sist når rollen har dem fra før). «Legg til» er en menyknapp med tre valg; hvert valg åpner velgeren for
+   * og roller (eldre valg) sist når rollen har dem fra før). «Legg til» er en menyknapp med tre valg; hvert valg åpner velgeren for
    * typen under knappen. Varsel om stor overlapp med en offisiell pakke og merket «Overflødig» regnes ut etter hver endring. */
   u.velger ??= null;
   u.avvist ??= new Set();
@@ -691,7 +693,7 @@ function visRolle(ws, rid) {
   const varselEl = h('div', { class: 'r-overlappvarsler', id: 'r-overlapp' });
   const listeEl = h('div', { class: 'r-tilgliste', id: 'r-tilgliste' });
   const velgerEl = h('div', { class: 'r-velger', id: 'r-velger', role: 'region', 'aria-labelledby': 'r-velger-t', hidden: true });
-  // Altinn-roller lagret fra før: bidraget hentes fra serverens samlede tilgang (GET /api/rolle/{id} er kuttet ved 500 tjenester).
+  // Roller lagret fra før (eldre valg): bidraget hentes fra serverens samlede tilgang (GET /api/rolle/{id} er kuttet ved 500 tjenester).
   const serverSam = lagret && lagret.altinnRoller.length ? hentSamlet(ws, lagret.id).catch(() => null) : null;
   const alle = alleSeksjon({ hent: () => samletUtkast(u, ws, u.info, serverSam), ws, rolle: () => u, merknad: T.alleUlagret, lenke: forlat });
 
@@ -999,7 +1001,7 @@ const TYPEIKON = {
   rolle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4.2-6 7.5-6s6.5 2 7.5 6"/></svg>',
 };
 const TYPETEKST = () => ({ pakke: T.typePakke, skr: T.typeSkr, enkelt: T.typeEnkelt, rolle: T.typeRolle });
-/** Typeetiketten på hver rad: ikon og tekst («Offisiell pakke», «Skreddersydd pakke», «Enkelttilgang», «Altinn-rolle»). */
+/** Typeetiketten på hver rad: ikon og tekst («Offisiell pakke», «Skreddersydd pakke», «Enkelttilgang», «Rolle (eldre valg)»). */
 const typeEtikett = (type, tekst = null) => h('span', { class: 'r-typeetikett r-te-' + type },
   h('span', { class: 'r-ik', 'aria-hidden': 'true', html: TYPEIKON[type] }), h('span', {}, tekst || TYPETEKST()[type]));
 /** Kildetypene i samlet tilgang (pakke, skreddersydd, enkelttilgang, rolle) → typene i listen. */
@@ -1188,7 +1190,8 @@ function tilgangListe(r, o) {
   });
   const roller = r.altinnRoller.map((id) => {
     const x = opp.roller[id] || { navn: id };
-    return rad({ type: 'rolle', id, navn: x.navn, info: x.kilde || '', data: { 'data-rolle': id } });
+    // Eldre rollevalg: vis registeret rollen er fra (visningskilde, f.eks. Enhetsregisteret), ikke rå kilde fra Altinn.
+    return rad({ type: 'rolle', id, navn: x.navn, info: x.visningskilde || x.kilde || '', data: { 'data-rolle': id, title: T.rolleTittel(x) } });
   });
   return [
     gruppe('pakke', 'r-gr-pakker', T.gruppePakker(pakker.length), pakker),
@@ -1218,7 +1221,7 @@ function girNa(gir, hs) {
 
 /** Samlet tilgang for en rolle regnet ut i nettleseren, med samme form som GET …/roller/{rid}/samlet (r_samlet i
  *  api/roller.php). Brukes i redigeringen, så listen også viser endringer som ikke er lagret. Skreddersydde tilganger og
- *  enkelttilganger snittes med det kilden gir i dag, som på serveren. Altinn-roller (kan bare være lagret fra før) tas fra
+ *  enkelttilganger snittes med det kilden gir i dag, som på serveren. Roller (kan bare være lagret fra før) tas fra
  *  serverens samlede tilgang (serverSam: løfte eller null), for GET /api/rolle/{id} gir høyst 500 direkte tilganger. */
 async function samletUtkast(r, ws, info, serverSam = null) {
   const u = new Map();
@@ -1284,7 +1287,7 @@ async function samletUtkast(r, ws, info, serverSam = null) {
 }
 
 /** Grupperer samlet tilgang tematisk: fullmaktsområde → kilde → tjenester. Hver tjeneste står én gang, under første kilde i
- *  rekkefølgen pakke → skreddersydd → enkelttilgang → Altinn-rolle; de andre kildene vises ved tjenesten. Området er pakkens;
+ *  rekkefølgen pakke → skreddersydd → enkelttilgang → rolle (eldre valg); de andre kildene vises ved tjenesten. Området er pakkens;
  *  for skreddersydde pakker området til pakken tilgangen er hentet fra. For enkelttilganger (og skreddersydde tilganger uten
  *  pakke) velges blant pakkene som gir tjenesten: først en pakke i rollen, så pakker for virksomheter framfor privatpersoner,
  *  vanlige områder framfor særskilte fullmakter (revisor, regnskapsfører, konkursbo), så pakken som gir flest av rollens
@@ -1502,7 +1505,7 @@ async function visPakke(ws, pid, rid) {
       h('select', { id: 'r-kopi-av', class: 'felt r-felt r-velger', 'aria-describedby': 'r-kopi-hjelp', onchange: (e) => {
         const p = ws.pakker.find((x) => x.id === e.target.value);
         u.tilganger = new Map();
-        // Altinn-roller er utfaset som kilde for skreddersydde pakker: tilganger fra roller kopieres ikke.
+        // En rolle kan ikke være kilde i en skreddersydd pakke: tilganger fra roller kopieres ikke.
         const utenRolle = (p ? p.tilganger : []).filter((x) => erRolleKilde(x.kilde)).length;
         kopiMerknad.textContent = utenRolle ? T.kopiUtenRoller(utenRolle) : '';
         kopiMerknad.hidden = !utenRolle;
@@ -1639,10 +1642,11 @@ async function visPakke(ws, pid, rid) {
           if (t.enkeltvis) rader.push(tjRad(t.id, info, 'enkelttilgang', d.enkeltHandlinger || [], T.enkelttilgangNavn));
           if (!enk) {
             for (const p of d.gisAv.pakker) rader.push(tjRad(t.id, info, 'pakke:' + p.id, p.handlinger, `${T.kildeType.pakke} ${p.navn}`));
-            // Altinn-roller er utfaset som kilde for skreddersydde pakker og tilbys ikke som valg.
-            for (const r of d.gisAv.roller) u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde };
+            // Roller kan ikke være kilde i en skreddersydd pakke og tilbys ikke som valg. Tekniske koblinger og koder
+            // ingen kan ha (skjult) teller ikke som «gis bare direkte».
+            for (const r of d.gisAv.roller) u.rolleInfo[r.id] = { navn: r.navn, kilde: r.kilde, visningskilde: r.visningskilde };
           }
-          if (!rader.length) rader.push(h('li', { class: 'r-tom r-kunrolle', 'data-tjeneste': t.id }, enk ? T.ikkeEnkeltvis : d.gisAv.roller.length ? T.kunRolleKilde : T.ingenPakkeKilde));
+          if (!rader.length) rader.push(h('li', { class: 'r-tom r-kunrolle', 'data-tjeneste': t.id }, enk ? T.ikkeEnkeltvis : d.gisAv.roller.some((r) => !r.skjult) ? T.kunRolleKilde : T.ingenPakkeKilde));
           return h('div', { class: 'r-gruppe' },
             h('div', { class: 'r-gruppe-hode' }, h('strong', {}, t.tittel), h('span', { class: 'r-liten' }, t.eier || ''), t.enkeltvis ? enkIkon() : null,
               h('button', { type: 'button', class: 'r-ikonknapp', 'aria-label': `${T.lukkGruppe} ${t.tittel}`, html: ikon.kryss, onclick: () => { apne.splice(apne.indexOf(t.id), 1); tegnVelg(); } })),
@@ -1725,8 +1729,8 @@ function rapportKnappR(hva, ws, { rid = null, pid = null, deling = null, tekst =
 
 /* ---------- RS12 samlet tilgang ---------- */
 /** «Vis i datakart» for en egen rolle: alle Altinn-pakkene rollen bygger på (også dem de skreddersydde pakkene henter fra) og
- *  Altinn-rollene (som står for pakkene de gir) markeres i klyngeoversikten. Den åpner området med flest av pakkene og lenker
- *  til de andre områdene (fra=rolle). En tilgang i en skreddersydd pakke som er hentet fra en Altinn-rolle (eldre pakker),
+ *  rollene (eldre valg, som står for tilgangspakkene som følger av dem) markeres i klyngeoversikten. Den åpner området med flest av pakkene og lenker
+ *  til de andre områdene (fra=rolle). En tilgang i en skreddersydd pakke som er hentet fra en rolle (eldre pakker),
  *  gjelder bare den ene tjenesten, ikke alt rollen gir. Uten pakker og roller: den første tjenesten rollen gir. */
 function kartForRolle(r, ws) {
   const opp = ws.oppslag;
@@ -1747,7 +1751,7 @@ function kartForRolle(r, ws) {
   return '#/datakart?' + valg.map((v) => 'merk=' + enc(v).replace(/%3A/gi, ':')).join('&') + '&fra=rolle';
 }
 /** De egne rollene i arbeidsområdet som sist var åpent, til «Vis for» i Datakart (bare når brukeren er logget inn):
- *  { roller: [{ id, navn, href, pakker: [pakke-id], roller: [Altinn-rolle-id], tjenester: [{ id, handlinger: [navn] }] }] }
+ *  { roller: [{ id, navn, href, pakker: [pakke-id], roller: [rolle-id], tjenester: [{ id, handlinger: [navn] }] }] }
  *  eller null. Pakkene og tjenestene regnes som for «Vis i datakart» (kartForRolle), med de skreddersydde pakkene. */
 export async function egneRollerForKart(hlNavn) {
   if (!nokkel()) return null;
@@ -1938,7 +1942,7 @@ async function visDelt(token, rid, samlet) {
     roller.length || ws.pakker.length ? h('div', { class: 'rapport-rad' }, rapportKnappR('ws', ws, { deling: token })) : null,
     roller.length ? h('div', { class: 'r-lesrutenett' }, h('div', {}, h('h2', { class: 'r-h2' }, T.rollerTittel, h('span', { class: 'r-antall' }, ` (${roller.length})`)), liste), detalj)
       : h('div', {}, h('h1', { class: 'h1', tabindex: '-1' }, T.rollerTittel), avsnitt(T.ingenRollerLes, 'r-tekst')),
-    tegnforklaring());
+    tegnforklaring(harEldreRoller(ws)));
   if (alle) {
     alle.oppdater();
     // Merket «Overflødig» på enkelttilganger som en pakke i rollen allerede gir (varselet om overlapp vises bare i redigeringen).

@@ -31,14 +31,14 @@ Alle svarene kan gis som valg eller miljøvariabler, også for en kjøring uten 
 
 `sudo bash navigator/verktoy/test-installer.sh --ja-slett-testoppsettet` prøver skriptet fra rent oppsett, også ny kjøring, feil og forsøk på å misbruke driftsbrukeren, og kjører `test-api.php` og `test-drift.js` mot resultatet. Testen sletter oppsettet til Navigatøren og trenger root og apt, så den kjøres bare i en container eller på en testmaskin, ikke i GitHub Actions (der sjekkes skriptet med `shellcheck`). `sudo bash navigator/verktoy/test-installer.sh --rydd` fjerner testoppsettet.
 
-Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (med driftssjekklista) og «Oppdatere dataene».
+Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Ditt arbeidsområde» (med driftssjekklista) og «Oppdatere dataene».
 
 Kort om hvordan Navigatøren kjører:
 
 - **Siden** (`index.html`, `assets/`) er statiske filer. Webserveren leverer dem som de er.
 - **API-et** er én PHP-fil, `api/index.php`. Alt under `/api/` går dit. Ingen andre PHP-filer skal kunne kjøres over HTTP.
 - **Dataene** er flate JSON-filer i `navigator/data/`. Det trengs ingen database. Etter første henting ligger de i en versjonsmappe `data/.v-…`, og pekerfila `data/.aktiv` sier hvilken versjon som gjelder.
-- **Egne roller** lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
+- **Ditt arbeidsområde** (tidligere «Egne roller») lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
 - **Oppdateringen** av dataene startes av et kall fra en annen server («ekstern ping»), fordi serveren ikke trenger egen cron.
 - **Koden** kan oppdateres automatisk fra grenen `main` på GitHub: en webhook sier fra, og en utruller som kjører som driftsbrukeren, lager en ny utgave, sjekker den, bytter og ruller tilbake ved feil (avsnitt 12).
 
@@ -70,7 +70,7 @@ Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen 
 | `…/navigator/` | Webroten (`DocumentRoot` / `root`) | Som over |
 | `…/navigator/data/` | Datafilene fra git, og versjonsmappene, `.aktiv` og `.cache/` som PHP lager | `deploy:www-data`, **2775** (PHP må kunne skrive her; setgid gjør at nye filer får gruppen `www-data`) |
 | `…/navigator/konfig/roller.php` | Konfig med hemmeligheter (ikke i git) | `root:www-data`, **0640** |
-| `/var/lib/datanavigator/` | Lagringsmappa: Egne roller, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
+| `/var/lib/datanavigator/` | Lagringsmappa: Ditt arbeidsområde, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
 | `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter). |
 
 `www-data` er webserverbrukeren på Debian og Ubuntu. Med PHP-FPM er det brukeren i poolen (`user =`). På et webhotell er det kontoens egen bruker. Kjør alle verktøyene på kommandolinjen som den samme brukeren, for eksempel `sudo -u www-data php …`, så filene får riktig eier.
@@ -139,7 +139,7 @@ Fyll inn:
 
 Konfigfila har hemmeligheter. Den skal aldri i git (den står i `navigator/.gitignore`), aldri i lagringsmappa (API-et nekter da å kjøre) og aldri i samme sikkerhetskopi som lagringsmappa. Endringer gjelder med en gang, eller etter høyst 2 sekunder med opcache (`opcache.revalidate_freq`). Med `opcache.validate_timestamps=0` må PHP startes på nytt.
 
-Sjekk at Egne roller er satt opp: `curl -s https://navigator.eksempel.no/api/konto` skal gi `401` med `"kode":"ikke-innlogget"`. Får du `503`, står årsaken i svaret, se «Feilsøking».
+Sjekk at Ditt arbeidsområde er satt opp: `curl -s https://navigator.eksempel.no/api/konto` skal gi `401` med `"kode":"ikke-innlogget"`. Får du `503`, står årsaken i svaret, se «Feilsøking».
 
 ## 6. Første datahenting
 
@@ -195,7 +195,7 @@ read -rs -p "Oppdateringsnøkkel: " OPPDATER_NOKKEL; echo; export OPPDATER_NOKKE
 node navigator/verktoy/test-drift.js https://navigator.eksempel.no --oppdater   # med en full henting
 ```
 
-Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og Cross-Origin-Opener-Policy, at hvert hode bare står én gang, og ingen versjon i `Server`) og at `http://` sender videre. Den sjekker også at `verktoy/`, `data/`, `konfig/`, `lagring/`, skjulte filer, eksempelfiler og andre PHP-filer gir 403 eller 404, også med `%2F`, `//` og `../`, og at oppdateringssiden avviser feil nøkkel. Til slutt åpner den forsiden, et område, en pakke, en tjeneste, Datakart i begge visningene og Egne roller i Chromium, uten konsollfeil og uten brudd på CSP. `--uten-nettleser` hopper over Chromium. `php navigator/verktoy/test-api.php https://navigator.eksempel.no` sjekker API-et grundigere. Begge rører bare data som er offentlige. `test-drift.js` sender ingen e-post og lager ingen konto. Bare med `--smtp-mappe <mappe>` (SMTP-tjeneren for test, se «Feilsøking») ber den om en innloggingslenke til en adresse på det reserverte domenet `.invalid`, logger inn med lenken og sletter arbeidsområdet og kontoen etterpå. Den brukte lenken ryddes bort av seg selv etter et døgn.
+Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og Cross-Origin-Opener-Policy, at hvert hode bare står én gang, og ingen versjon i `Server`) og at `http://` sender videre. Den sjekker også at `verktoy/`, `data/`, `konfig/`, `lagring/`, skjulte filer, eksempelfiler og andre PHP-filer gir 403 eller 404, også med `%2F`, `//` og `../`, og at oppdateringssiden avviser feil nøkkel. Til slutt åpner den forsiden, et område, en pakke, en tjeneste, Datakart i begge visningene og Ditt arbeidsområde i Chromium, uten konsollfeil og uten brudd på CSP. `--uten-nettleser` hopper over Chromium. `php navigator/verktoy/test-api.php https://navigator.eksempel.no` sjekker API-et grundigere. Begge rører bare data som er offentlige. `test-drift.js` sender ingen e-post og lager ingen konto. Bare med `--smtp-mappe <mappe>` (SMTP-tjeneren for test, se «Feilsøking») ber den om en innloggingslenke til en adresse på det reserverte domenet `.invalid`, logger inn med lenken og sletter arbeidsområdet og kontoen etterpå. Den brukte lenken ryddes bort av seg selv etter et døgn.
 
 Sikkerhetshodene står tre steder: `navigator/.htaccess` (fasit), `nginx.conf.eksempel` og `router.php` (utviklingsserveren). CSP tillater bare det innebygde skriptet i `index.html` med hashen. Endres det skriptet, skriver `test-api.php` ut den nye hashen, og den må byttes alle tre stedene og i nginx-oppsettet på serveren.
 
@@ -259,7 +259,7 @@ Loggene: PHPs feillogg, med linjer som begynner med `Navigatøren-roller:`, `Nav
 | `/api/…` gir 404 fra Apache (HTML, ikke JSON) | `mod_rewrite` er ikke på, eller `AllowOverride` er ikke `All`. |
 | `/api/…` gir 403 fra Apache med «AH10411» i feilloggen | Gammel `api/.htaccess` uten flagget `B`. Oppdater koden. |
 | Siden er blank, og konsollen sier «Refused to execute inline script» | Hashen i CSP stemmer ikke med skriptet i `index.html`. `php navigator/verktoy/test-api.php <adresse>` skriver ut den riktige. Bytt den i `.htaccess`, nginx-oppsettet og `router.php`. |
-| Egne roller: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS. |
+| Ditt arbeidsområde: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS. |
 | 500 med kode `skadet` | En fil i lagringsmappa er skadet (ikke gyldig JSON), har feil id (byttet med en annen fil), eller har et filformat denne utgaven ikke kan lese (for eksempel fra en utviklingsutgave). Feilloggen sier hvilken fil og hvorfor (`Navigatøren-roller: avviste …`). Ingenting er skrevet over. Gjenopprett fila fra sikkerhetskopien, eller slett den hvis den ikke trengs. De andre arbeidsområdene virker som før. |
 | 503 med kode `epost`, «Vi fikk ikke sendt e-posten akkurat nå …» | SMTP feilet. Feilloggen har linjen `Navigatøren-roller: e-post feilet: SMTP: …`: «får ikke kontakt» (vert, port eller brannmur), «STARTTLS feilet (sertifikatet kunne ikke godkjennes)» (sertifikatet passer ikke til `vert`, eller `cafil` mangler for en intern CA), «CA-fila i cafil kan ikke leses av PHP-brukeren» (feil sti, mappa eller fila kan ikke leses av `www-data`, eller fila ligger i `/tmp`, som Apache ikke ser med `PrivateTmp=true`), «tjeneren tilbyr ikke STARTTLS» (bruk port 587 med `tls` eller 465 med `ssl`), «uventet svar (innlogging): 535» (feil bruker eller passord), «uventet svar (RCPT TO): 550» (tjeneren avviser mottakeren eller avsenderen), eller «tidsavbrudd». En invitasjon som ikke kom fram, er lagret og kan sendes på nytt. Varselet før sletting prøves igjen ved neste rydding. |
 | E-postene kommer ikke fram, men ingen feil | Sjekk søppelpost, og SPF, DKIM og DMARC for avsenderdomenet. `fra` må være en adresse SMTP-tjenesten får sende fra. |
@@ -287,12 +287,12 @@ Slik virker det:
 1. GitHub sender en **webhook** til `https://<vert>/api/github` for hver push. `api/github.php` sjekker signaturen (HMAC-SHA256 med hemmeligheten), at den gjelder riktig repo og grenen `main`, og at leveringen ikke er sett før (verken leverings-id-en eller den samme kroppen). Så legger den et ønske i kømappa og svarer med en gang (202). Webserveren kjører aldri git og skriver aldri kode.
 2. **Utrulleren** `verktoy/utrull.php kjor` kjøres hvert minutt av driftsbrukeren `deploy` (cron eller systemd). Er køen tom, gjør den ingenting, bortsett fra at den selv ser etter ny commit hvert tiende minutt (`sjekkHvert`), i tilfelle en webhook ikke kom fram. Pingen `/api/oppdater?kode=1` legger også et ønske i køen.
 3. For en ny commit: `git fetch` til `repo.git`, sjekk at commit-en er en etterkommer av den som kjører (ellers avvises den, se `--tillat-tilbakespoling`), eventuelt at sjekkene i GitHub er grønne (`krevGronneSjekker`), og så `git archive` til en ny mappe `releases/<tid>-<sha>/`.
-4. **Sjekkene før byttet**: `php -l` på alle PHP-filer, at de nødvendige filene finnes, at CSP-hashen i `.htaccess`, `nginx.conf.eksempel` og `router.php` stemmer med skriptet i `index.html`, og en røyktest med `php -S` mot den nye utgaven. Røyktesten bruker en tom konfig for Egne roller og en egen, midlertidig tilstandsmappe, så den aldri skriver der webserveren kan skrive. Feiler noe, byttes ingenting, og commit-en er «avvist».
+4. **Sjekkene før byttet**: `php -l` på alle PHP-filer, at de nødvendige filene finnes, at CSP-hashen i `.htaccess`, `nginx.conf.eksempel` og `router.php` stemmer med skriptet i `index.html`, og en røyktest med `php -S` mot den nye utgaven. Røyktesten bruker en tom konfig for Ditt arbeidsområde og en egen, midlertidig tilstandsmappe, så den aldri skriver der webserveren kan skrive. Feiler noe, byttes ingenting, og commit-en er «avvist».
 5. **Byttet**: pågår en datahenting, venter utrulleren til den er ferdig (høyst `ventPaDatahenting`, 15 minutter), fordi omlastingen i neste punkt ellers ville stoppet den. Så byttes symlenken `current` atomisk til den nye utgaven, og kommandoene i `etterBytte` kjøres (får PHP til å bruke den nye koden).
-6. **Røyktesten over HTTP** mot den ekte adressen: `/api/utrulling` må melde den nye commit-en (beviser at PHP kjører den nye koden), forsiden må ha en CSP som tillater skriptet i den nye `index.html`, API-et må svare, Egne roller (`/api/konto` uten innlogging) og oppdateringssiden (`/api/oppdater` uten nøkkel) må svare som før byttet, og webhooken og konfigen må være sperret. Feiler den, **rulles det tilbake** til forrige utgave med en gang.
+6. **Røyktesten over HTTP** mot den ekte adressen: `/api/utrulling` må melde den nye commit-en (beviser at PHP kjører den nye koden), forsiden må ha en CSP som tillater skriptet i den nye `index.html`, API-et må svare, Ditt arbeidsområde (`/api/konto` uten innlogging) og oppdateringssiden (`/api/oppdater` uten nøkkel) må svare som før byttet, og webhooken og konfigen må være sperret. Feiler den, **rulles det tilbake** til forrige utgave med en gang.
 7. De 5 nyeste utgavene beholdes (`behold`). Forrige utgave beholdes alltid.
 
-Datafilene (`data/`), konfigen og lagringsmappa til Egne roller deles av alle utgavene og røres ikke av en utrulling.
+Datafilene (`data/`), konfigen og lagringsmappa til Ditt arbeidsområde deles av alle utgavene og røres ikke av en utrulling.
 
 ### Mapper og rettigheter
 
@@ -305,7 +305,7 @@ Datafilene (`data/`), konfigen og lagringsmappa til Egne roller deles av alle ut
 | `/var/www/navigator/repo.git/` | Bart git-repo som koden hentes til | `deploy`, 0755 |
 | `/var/lib/navigator-utrulling/` | Tilstanden: `status.json`, låsfila `utrulling.laas` (0600, bare `deploy`), `logg/utrulling.logg` | `deploy:www-data`, **2750** |
 | `/var/lib/navigator-utrulling/ko/` | Køen: ønsker fra webhooken og pingen, leverings-id-ene (`.leveringer.json`), `.webhook.logg` og `.webhook-avvist.logg`. Bare webserveren skriver her; utrulleren leser og sletter. | `deploy:www-data`, **3770** (sticky-bit: webserveren kan ikke bytte ut filer som ikke er dens egne) |
-| `/var/lib/datanavigator/` | Lagringsmappa til Egne roller, som før | `www-data:www-data`, 0700 |
+| `/var/lib/datanavigator/` | Lagringsmappa til Ditt arbeidsområde, som før | `www-data:www-data`, 0700 |
 
 Mappa over rota (`/var/www/navigator`) er sperret i vhost-fila (`Require all denied`), og bare `current/navigator` er webroten. `delt/` og `repo.git/` kan derfor ikke nås over HTTP.
 
@@ -476,7 +476,7 @@ og sett `'tokenFil' => '/home/deploy/.config/navigator-github-token'` under `git
 | «git fetch feilet: Permission denied (publickey)» | Deploy key mangler i GitHub, eller `sshNokkel` peker feil. «Host key verification failed»: `github.com` mangler i `known_hosts` ved siden av nøkkelen (se «Driftsbrukeren og deploy key»). |
 | «avvist: Commit-en er ikke en etterkommer av den som kjører …» | Historikken på `main` er skrevet om eller spolt tilbake (force push). Sjekk hva som har skjedd, og kjør `kjor --tillat-tilbakespoling` hvis det er meningen. |
 | «avvist: Utgaven bestod ikke sjekkene før byttet: php -l …» | Syntaksfeil, manglende fil eller feil CSP-hash i commit-en. Ingenting er byttet. Rett det med en ny commit på `main`. |
-| «avvist: … /api/konto gir 500» | Egne roller feiler i den nye utgaven. Ingenting er byttet. Rett det med en ny commit på `main`. |
+| «avvist: … /api/konto gir 500» | Ditt arbeidsområde feiler i den nye utgaven. Ingenting er byttet. Rett det med en ny commit på `main`. |
 | «tilbakerullet: … kjørende commit … ikke …» | PHP kjører fortsatt den gamle koden: `etterBytte` mangler eller virker ikke (sudoers). Se tabellen over, og kjør `kjor --tving`. |
 | «tilbakerullet: … CSP-hodet fra serveren …» | nginx med gammel hash, se «CSP-hashen med nginx». |
 | Status `"henger": true` | En kjøring har gått lenger enn `hengerEtter` (15 minutter). Se loggen; neste kjøring tar over når låsen er ledig. |

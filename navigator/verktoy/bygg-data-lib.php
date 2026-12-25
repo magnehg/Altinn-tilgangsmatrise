@@ -24,9 +24,14 @@
  *     kilde, og ukjente rollekoder som bare finnes på grunn av slike tjenester. Referanser til de gamle
  *     tjenestekodene fjernes fra tjenesteregisterpostene, og regler for de utfasede rollene fra reglene.
  *   - data/fjernede.json: {"roller": [...], "tjenester": [...]}, id-ene som er tatt ut.
+ *   - «Rollene» er merket med hva de er for brukeren (marker_roller(): gruppe, visningskilde, teknisk, skjult, telles,
+ *     tilsvarendePakke, troligFeil). Den interne Hovedadministrator-rollen og vergemålsområdene står ikke i «roller» på
+ *     pakkene; pakken Hovedadministrator har kanGiVidere, alle pakker delegerbarAvHovedadministrator, og vergemålspakkene
+ *     vergemalsomrade. meta.antall.roller teller bare roller med telles; meta.rollegrupper har alle, fordelt på gruppe.
  *
- * Utdataene er byte for byte de samme som fra den tidligere Python-utgaven (bygg-data.py, nå fjernet); se py-kompat.php for
- * hvordan Pythons oppførsel etterlignes. Bare PHP 8.1+ med curl, json og mbstring.
+ * Utdataene ble laget byte for byte likt den tidligere Python-utgaven (bygg-data.py, nå fjernet); se py-kompat.php for
+ * hvordan Pythons oppførsel etterlignes. Rollemerkingen (marker_roller()) og utvalget av roller i kartet kom senere og
+ * finnes bare i PHP-utgaven. Bare PHP 8.1+ med curl, json og mbstring.
  */
 declare(strict_types=1);
 
@@ -99,6 +104,55 @@ const REFERANSEKILDE = ['Altinn3' => 'Altinn 3', 'ExternalPlatform' => 'Ekstern 
 const UTFASET_ROLLEKILDE = 'Altinn 2';
 const UTFASET_REFERANSEKILDE = 'Altinn2';
 const UTFASEDE_REFERANSETYPER = ['ServiceCode', 'ServiceEditionCode', 'ServiceEditionVersion'];
+
+/*
+ * Hva «rollene» i dataene er for brukeren (se marker_roller()). Rollelisten i Altinn og rollekodene i tjenestenes regler
+ * blander roller i Enhetsregisteret med vergemålsområder, brukertyper, tekniske koblinger og koder ingen kan ha.
+ * Feltet gruppe skiller dem, så API-et og nettleseren kan vise ekte roller som roller og holde resten utenfor lister,
+ * søk, nøkkeltall og «Gis av».
+ */
+// Koblingstyper og interne maler i Altinn 3 (IsAssignable = false): ingen har dem som rolle.
+const TEKNISKE_ROLLER = ['hovedadministrator', 'agent', 'rettighetshaver', 'appstyrt-rettighetshaver', 'supplier'];
+// Den interne rollen urn:altinn:role:hovedadministrator samler pakkene den som har tilgangspakken Hovedadministrator,
+// kan gi videre. Den er ikke noe som gir pakkene: den tas ut av «roller» på pakkene og blir lista kanGiVidere på pakken.
+const HOVEDADMIN = 'hovedadministrator';
+// Registreringer i Enhetsregisteret som beskriver forholdet mellom to enheter (konsern, fusjon, adresser …), ikke en
+// rolle en person har. 0 pakker og 0 regler i dataene fra desember 2026.
+const ER_RELASJONER = ['administrativ-enhet-offentlig-sektor', 'eierkommune', 'felles-registrert-med', 'fisjonsovertaker',
+    'foretaksgruppe-med', 'fusjonsovertaker', 'helseforetak', 'hovedenhet', 'hovedforetak', 'ikke-naeringsdrivende-hovedenhet',
+    'kirkelig-fellesraad', 'konsern-datter', 'konsern-grunnlag', 'konsern-mor', 'kontorfelleskapmedlem',
+    'organisasjonsledd-offentlig-sektor', 'personlige-konkurs', 'regnskapsforeradressat', 'revisoradressat',
+    'saerskilt-oppdelt-enhet', 'utleiebygg', 'virksomhet-fellesskap-drifter'];
+// Roller for arvinger i Digitalt dødsbo (oed-authz). De står ikke i rollelisten i Altinn, bare i tjenestenes regler.
+const DODSBO_ROLLER = [
+    'urn:domstolene:digitaltdodsbo:skifteattest' => ['Skifteattest',
+        'Arving som har overtatt gjeldsansvaret og fått skifteattest. Kan handle på vegne av dødsboet sammen med de andre arvingene som har skifteattest. Tildeles av tingretten.'],
+    'urn:domstolene:digitaltdodsbo:formuesfullmakt' => ['Formuesfullmakt',
+        'Arving med formuesfullmakt. Gir innsyn i verdiene i dødsboet. Tildeles av tingretten.'],
+    'urn:altinn:digitaltdodsbo:skiftefullmakt:individuell' => ['Skiftefullmakt (individuell)',
+        'Fullmakt fra én arving med skifteattest til å handle på vegne av den arvingen i dødsboet. Gis av arvingen i Digitalt dødsbo.'],
+    'urn:altinn:digitaltdodsbo:skiftefullmakt:kollektiv' => ['Skiftefullmakt (kollektiv)',
+        'Fullmakt fra alle arvingene med skifteattest. Kan handle på vegne av dødsboet alene. Gis av arvingene i Digitalt dødsbo.'],
+];
+// Andre koder i reglene til Digitalt dødsbo: eldre eller interne koder som ingen tildeles.
+const INTERNE_KODER = ['oed', 'oed:proxy', 'urn:altinn:digitaltdodsbo:superadmin'];
+// Pakkene mottakeren av rollen Konkursbo administrator får for hvert konkursbo (BankruptcyEstateDelegationService i altinn-auth).
+const KONKURSBO_ROLLE = 'innbygger-konkursbo-administrator';
+const KONKURSBO_PAKKER = ['hovedadministrator', 'konkursbo-lesetilgang', 'konkursbo-skrivetilgang'];
+// Grupper som telles som «Roller» i nøkkeltallene: personroller i Enhetsregisteret, Privatperson og Konkursbo administrator.
+const TELLES_SOM_ROLLE = ['er', 'folkeregisteret', 'konkursbo'];
+// Grupper som ikke er noe man tildeles eller har (tekniske koblinger og koder i reglene).
+const TEKNISKE_GRUPPER = ['teknisk', 'intern-kode', 'ukjent', 'pakkekode'];
+const VISNINGSKILDE = [
+    'er' => 'Enhetsregisteret', 'er-relasjon' => 'Enhetsregisteret', 'folkeregisteret' => 'Folkeregisteret',
+    'konkursbo' => 'Konkursbo (tildeles av bostyrer)', 'vergemal' => 'Vergemålsregisteret (Sivilrettsforvaltningen)',
+    'brukertype' => 'Brukertype i Altinn', 'dodsbo' => 'Domstolene / Digitalt dødsbo', 'teknisk' => 'Teknisk kobling i Altinn',
+    'intern-kode' => 'Intern kode i tjenestens regler', 'ukjent' => 'Rollekode i tjenestens regler',
+    'pakkekode' => 'Rollekode i tjenestens regler',
+];
+// Rekkefølgen i meta.rollegrupper.
+const ROLLEGRUPPER = ['er', 'folkeregisteret', 'konkursbo', 'vergemal', 'brukertype', 'dodsbo', 'er-relasjon', 'teknisk',
+    'intern-kode', 'ukjent', 'pakkekode'];
 const SUBJEKTTYPE = [
     'org' => 'Tjenesteeier (orgkode)', 'partytype' => 'Partstype', 'access-list' => 'Tilgangsliste',
     'delegation' => 'Delegering', 'identifier-no' => 'Fødselsnummer', 'organizationnumber' => 'Organisasjonsnummer',
@@ -1137,6 +1191,17 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
         $advarsler[] = 'Rollekoder uten treff, tatt med som kilde «Ukjent»: ' . implode(', ', sorterte_nokler($ukjente_roller));
     }
 
+    // Hva hver «rolle» er (rolle i Enhetsregisteret, vergemålsområde, teknisk kobling, kode i reglene …), se marker_roller().
+    [$roller, $pakker, $rollegrupper] = marker_roller($roller, $pakker);
+    $pakkekoder = [];
+    $telles = 0;
+    foreach ($roller as $r) {
+        $telles += $r['telles'] ? 1 : 0;
+        if ($r['gruppe'] === 'pakkekode') {
+            $pakkekoder[] = $r['id'];
+        }
+    }
+
     // Alle felt per tjeneste (Tillegg 2): ressurslisten, ellers pakke-API-posten, pluss alle regler.
     $detaljer = [];
     $uten_regler = 0;
@@ -1215,8 +1280,11 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
         'hentet' => g($altinn, 'fetched'),
         'generert' => gmdate('Y-m-d\TH:i:sP'),
         'kilder' => KILDER,
-        'antall' => ['omrader' => count($omrader), 'pakker' => count($pakker), 'roller' => count($roller), 'tilganger' => $par,
+        // roller: bare det som telles som rolle (personroller i Enhetsregisteret, Privatperson, Konkursbo administrator).
+        // Alle «rollene» i roller.json, fordelt på gruppe, står i rollegrupper.
+        'antall' => ['omrader' => count($omrader), 'pakker' => count($pakker), 'roller' => $telles, 'tilganger' => $par,
             'tjenester' => count($tjenester), 'eiere' => count($eierliste), 'enkelttilganger' => $enkelttilganger],
+        'rollegrupper' => $rollegrupper,
         'handlinger' => dikt($handlinger),
         'kildebeskrivelser' => array_map(static fn($x) => ['url' => $x[0], 'beskrivelse' => $x[1]], KILDEBESKRIVELSER),
         'kjenteMangler' => [
@@ -1226,6 +1294,8 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
             'tjenesterUtenEier' => $uten_eier,
             'rollekoderUtenTreff' => sorterte_nokler($ukjente_roller),
             'ukjentePakkerIRegler' => sorterte_nokler($ukjente_pakker),
+            // Pakke-id-er som tjenestenes regler bruker som rollekode (trolig feil i tjenestens regel).
+            'pakkeIderSomRollekode' => sortert($pakkekoder),
         ],
     ];
     $data = ['meta' => $meta, 'omrader' => $omrader, 'pakker' => $pakker, 'roller' => $roller,
@@ -1233,6 +1303,121 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
         'tjenester-detaljer' => dikt($detaljer), 'fjernede' => $fjernede];
     valider($data);
     return [$data, $advarsler];
+}
+
+/**
+ * Merker hva hver «rolle» er for brukeren, og rydder i koblingene mellom roller og pakker. Gir [roller, pakker, antall
+ * per gruppe]. Nye felt på hver rolle:
+ *   gruppe          er | er-relasjon | folkeregisteret | konkursbo | vergemal | brukertype | dodsbo | teknisk |
+ *                   intern-kode | ukjent | pakkekode | annen (se konstantene over)
+ *   visningskilde   kilden slik den bør vises (Folkeregisteret for Privatperson, Vergemålsregisteret for vergemål …)
+ *   teknisk         ikke noe man tildeles eller har (tekniske koblinger og koder i reglene)
+ *   skjult          holdes utenfor rollelister, søk, nøkkeltall og «Gis av» (teknisk, ER-relasjoner og vergemålsområder
+ *                   som er slått sammen med pakken sin); vises bare i utvidet informasjon («Alle»)
+ *   telles          telles som «Roller» i nøkkeltallene
+ *   tilsvarendePakke  pakken rollen egentlig er (hovedadministrator, vergemålsområdet) eller har kode som (pakkekode)
+ *   troligFeil      rollekoden i tjenestens regel finnes ikke i Altinn (ukjent kode, eller pakke-id brukt som rollekode)
+ * Pakkene mister skjulte roller i «roller» (den interne Hovedadministrator-rollen og vergemålsområdene), og får
+ * delegerbarAvHovedadministrator; pakken Hovedadministrator får kanGiVidere, og vergemålspakkene vergemalsomrade.
+ * Den interne Hovedadministrator-rollen får tom pakkeliste: pakkene står i kanGiVidere på tilgangspakken.
+ */
+function marker_roller(array $roller, array $pakker): array
+{
+    $pk = [];
+    foreach ($pakker as $i => $p) {
+        $pk[$p['id']] = $i;
+    }
+    $giVidere = [];
+    foreach ($roller as $r) {
+        if ($r['id'] === HOVEDADMIN && $r['kilde'] === 'Altinn 3') {
+            $giVidere = array_values(array_filter($r['pakker'], static fn($p) => isset($pk[$p])));
+        }
+    }
+    $antall = array_fill_keys(ROLLEGRUPPER, 0);
+    $vergemal_for = []; // pakke-id → vergemålsområdet (rolle-id)
+    $skjulte = [];
+    foreach ($roller as $i => $r) {
+        $id = $r['id'];
+        $urn = (string) $r['urn'];
+        $kilde = (string) $r['kilde'];
+        $navn = $r['navn'];
+        $beskrivelse = $r['beskrivelse'];
+        $tilsvarende = null;
+        if ($kilde === 'Enhetsregisteret') {
+            $gruppe = in_array($id, ER_RELASJONER, true) ? 'er-relasjon' : 'er';
+        } elseif ($id === 'privatperson') {
+            $gruppe = 'folkeregisteret';
+        } elseif ($id === KONKURSBO_ROLLE) {
+            $gruppe = 'konkursbo';
+        } elseif ($id === 'selvregistrert') {
+            $gruppe = 'brukertype';
+        } elseif ($kilde === 'Altinn 3' && in_array($id, TEKNISKE_ROLLER, true)) {
+            $gruppe = 'teknisk';
+            if ($id === HOVEDADMIN && isset($pk[HOVEDADMIN])) {
+                $tilsvarende = HOVEDADMIN;
+            }
+        } elseif ($kilde === 'Sivilrettsforvaltningen' || str_starts_with($urn, 'urn:altinn:external-role:cra:')) {
+            $gruppe = 'vergemal';
+            if (count($r['pakker']) === 1 && isset($pk[$r['pakker'][0]])) {
+                $tilsvarende = $r['pakker'][0];
+                $vergemal_for[$tilsvarende] = $id;
+            }
+        } elseif (isset(DODSBO_ROLLER[$id])) {
+            $gruppe = 'dodsbo';
+            [$navn, $beskrivelse] = DODSBO_ROLLER[$id];
+        } elseif (in_array($id, INTERNE_KODER, true)) {
+            $gruppe = 'intern-kode';
+            if ($beskrivelse === '') {
+                $beskrivelse = 'Kode i reglene til Digitalt dødsbo. Den står ikke i rollelisten i Altinn og tildeles ikke.';
+            }
+        } elseif ($kilde === 'Ukjent' && isset($pk[$id])) {
+            $gruppe = 'pakkekode';
+            $tilsvarende = $id;
+            if ($beskrivelse === '') {
+                $beskrivelse = 'Tjenestens regel bruker id-en til tilgangspakken «' . $pakker[$pk[$id]]['navn'] . '» som rollekode. '
+                    . 'Ingen har en rolle med denne koden, så regelen gir trolig ingen tilgang (trolig feil i tjenestens regel).';
+            }
+        } elseif ($kilde === 'Ukjent') {
+            $gruppe = 'ukjent';
+            if ($beskrivelse === '') {
+                $beskrivelse = 'Rollekoden står i tjenestens regler, men finnes ikke i rollelisten i Altinn. Ingen kan ha den, '
+                    . 'så regelen gir trolig ingen tilgang (trolig feil i tjenestens regel).';
+            }
+        } else {
+            $gruppe = 'annen';
+        }
+        $teknisk = in_array($gruppe, TEKNISKE_GRUPPER, true);
+        $skjult = $teknisk || $gruppe === 'er-relasjon' || ($gruppe === 'vergemal' && $tilsvarende !== null);
+        if ($skjult) {
+            $skjulte[$id] = true;
+        }
+        $ny = ['id' => $id, 'urn' => $r['urn'], 'navn' => $navn, 'beskrivelse' => $beskrivelse, 'kilde' => $r['kilde'],
+            'pakker' => $id === HOVEDADMIN && $gruppe === 'teknisk' ? [] : $r['pakker'],
+            'gruppe' => $gruppe, 'visningskilde' => VISNINGSKILDE[$gruppe] ?? ($kilde !== '' ? $kilde : 'Ukjent'),
+            'teknisk' => $teknisk, 'skjult' => $skjult, 'telles' => in_array($gruppe, TELLES_SOM_ROLLE, true),
+            'tilsvarendePakke' => $tilsvarende, 'troligFeil' => in_array($gruppe, ['ukjent', 'pakkekode'], true)];
+        if ($gruppe === 'konkursbo') {
+            $ny['pakkerPerKonkursbo'] = array_values(array_filter(KONKURSBO_PAKKER, static fn($p) => isset($pk[$p])));
+        }
+        $roller[$i] = $ny;
+        $antall[$gruppe] = ($antall[$gruppe] ?? 0) + 1;
+    }
+    $gv = array_fill_keys($giVidere, true);
+    foreach ($pakker as $i => $p) {
+        $pakker[$i]['roller'] = array_values(array_filter($p['roller'], static fn($r) => !isset($skjulte[$r])));
+        $pakker[$i]['delegerbarAvHovedadministrator'] = isset($gv[$p['id']]);
+        if ($p['id'] === HOVEDADMIN) {
+            $pakker[$i]['kanGiVidere'] = $giVidere;
+        }
+        if (isset($vergemal_for[$p['id']])) {
+            $pakker[$i]['vergemalsomrade'] = $vergemal_for[$p['id']];
+        }
+    }
+    // 'annen' (en ny rolle fra Altinn som ikke er klassifisert ennå) står sist i meta.rollegrupper, og bare når den finnes.
+    if (($antall['annen'] ?? 0) === 0) {
+        unset($antall['annen']);
+    }
+    return [$roller, $pakker, $antall];
 }
 
 /** Sjekker at alle id-er som refereres, finnes. */
@@ -1696,6 +1881,9 @@ function sjekk_mot_forrige(array $antall, string $ut, float $maksFall): void
     $forrige = is_array($m) && is_array($m['antall'] ?? null) ? $m['antall'] : [];
     $fall = [];
     foreach ($antall as $k => $n) {
+        if ($k === 'roller' && !isset($m['rollegrupper'])) {
+            continue; // de gjeldende dataene talte alle «roller» (128), de nye bare ekte roller: ikke et fall
+        }
         $f = $forrige[$k] ?? null;
         if (is_int($f) && is_int($n) && $f >= 20 && $n < $f * (1 - $maksFall)) {
             $fall[] = sprintf('%s %d → %d', $k, $f, $n);

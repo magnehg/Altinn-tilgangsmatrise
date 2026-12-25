@@ -1,4 +1,4 @@
-/* Egne roller – alle brukertekster i grensesnittet, samlet ett sted så de er lette å oppdatere
+/* Ditt arbeidsområde (egne roller og skreddersydde tilgangspakker) – alle brukertekster i grensesnittet, samlet ett sted så de er lette å oppdatere
  * når sideskissene RS00–RS17 er redigert. Skjermnummeret (RSxx) står ved hver gruppe.
  * Tekster med tall eller navn er små funksjoner. E-posttekstene ligger i api/roller.php (r_epost_*).
  * Ikke legg HTML her: alt settes inn som tekst. Unntak er merket «(avsnitt)» og deles opp i avsnitt på \n. */
@@ -16,11 +16,11 @@ export const T = {
   app: 'Navigatøren',
   slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger',
   bunntekst: 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.',
-  egneRoller: 'Egne roller',
+  egneRoller: 'Ditt arbeidsområde',
   obs: 'obs: Ikke en funksjon i Altinn',
   skreddersyddMerke: 'Skreddersydd pakke – finnes ikke i Altinn i dag',
   skreddersydd: 'Skreddersydd',
-  merknad: 'Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring.',
+  merknad: 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring.',
   henter: 'Henter …',
   lagrer: 'Lagrer …',
   avbryt: 'Avbryt',
@@ -42,8 +42,8 @@ export const T = {
   enkeltvisTittel: 'Kan delegeres enkeltvis',
   utenHandlinger: 'Ingen kjente handlinger',
   utenHandlingerHjelp: 'Tjenesten har ingen publiserte regler med handlinger. Den lagres uten handlinger; Altinn avgjør hva som kan delegeres.',
-  kildeType: { pakke: 'Altinn-pakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' },
-  fraKilde: (type, navn) => (type === 'enkelttilgang' ? 'enkelttilgang' : type === 'rolle' ? `fra Altinn-rollen ${navn}` : `fra Altinn-pakken ${navn}`),
+  kildeType: { pakke: 'Tilgangspakke', rolle: 'Rolle (eldre valg)', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' },
+  fraKilde: (type, navn) => (type === 'enkelttilgang' ? 'enkelttilgang' : type === 'rolle' ? `fra rollen ${navn} (eldre valg)` : `fra tilgangspakken ${navn}`),
   enkelttilgangNavn: 'Enkelttilgang',
 
   /* ---------- toppfelt og arbeidsområde ---------- */
@@ -62,9 +62,9 @@ export const T = {
   smuleRoller: 'Roller',
 
   /* ---------- RS00 forside ---------- */
-  forsideOverlinje: 'Roller · egne roller',
-  forsideTittel: 'Egne roller og skreddersydde tilgangspakker',
-  forsideIngress: 'Løsningen gjør det mulig å bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, f.eks. Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger. Rollen er ikke en teknisk rolle i Altinn, men en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring.',
+  forsideOverlinje: 'Ditt arbeidsområde',
+  forsideTittel: 'Ditt arbeidsområde: egne roller og skreddersydde tilgangspakker',
+  forsideIngress: 'Løsningen gjør det mulig å bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, f.eks. Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger. Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring.',
   forsideSkreddersydd: 'Skreddersydde tilgangspakker, eksempelvis "Enhetsleder" er ikke en funksjon som eksisterer i Altinn, men noe mange virksomheter (egen empiri) ønsker, for å forenkle tilgangsstyringen.',
   loggInnMedEpost: 'Logg inn med e-post',
   apneDeltLenke: 'Åpne delt lenke',
@@ -74,7 +74,7 @@ export const T = {
   apneDeltUgyldig: 'Lenken er ufullstendig eller ugyldig. Kopier hele lenken du har fått.',
   hvaDetEr: 'Hva det er',
   hvaDetErPunkter: [
-    'En liste over tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger for en type ansatt.',
+    'En liste over tilgangspakker, skreddersydde tilgangspakker og enkelttilganger for en type ansatt.',
     'Et grunnlag for oppsett av integrasjoner eller manuell tilgangsstyring.',
     'Delbar: kolleger kan lese via lenke, redaktører kan endre.',
   ],
@@ -105,7 +105,7 @@ export const T = {
   ],
 
   /* ---------- RS01 logg inn ---------- */
-  loggInnTittel: 'Logg inn til Egne roller',
+  loggInnTittel: 'Logg inn til Ditt arbeidsområde',
   loggInnIngress: 'Du trenger ikke passord. Skriv e-postadressen din, så sender vi en lenke som logger deg inn i denne nettleseren.',
   epostadresse: 'E-postadresse',
   epostEksempel: 'navn@virksomhet.no',
@@ -142,7 +142,7 @@ export const T = {
   delingUgyldigTittel: 'Delingslenken virker ikke',
   delingUgyldigTekst: 'Lenken er ufullstendig eller ugyldig. Kopier hele lenken du har fått, eller be den som delte den om en ny.',
   sendNyLenke: 'Send meg en ny lenke',
-  tilForsiden: 'Til forsiden for Egne roller',
+  tilForsiden: 'Til forsiden for Ditt arbeidsområde',
   innlogger: 'Logger inn …',
   innlogget: 'Du er logget inn. Tilgangen er lagret i denne nettleseren.',
   utlogget: 'Du er logget ut i denne nettleseren.',
@@ -165,15 +165,15 @@ export const T = {
 
   /* ---------- RS07 rolleoversikt ---------- */
   rollerTittel: 'Egne roller',
-  rollerIngress: 'Rollene er virksomhetens egne og finnes ikke i Altinn. Tallene er samlet tilgang for hver rolle: alle tjenester og handlinger fra pakkene, rollene og enkelttilgangene den består av.',
+  rollerIngress: 'Rollene er virksomhetens egne og finnes ikke i Altinn. Tallene er samlet tilgang for hver rolle: alle tjenester og handlinger fra tilgangspakkene, de skreddersydde pakkene og enkelttilgangene den består av.',
   nyRolle: 'Ny rolle',
   sokRoller: 'Søk i rollene',
   sokRollerPlass: 'Søk i roller, pakker og tjenester',
   sortertEtter: (dato) => `Sortert etter navn${dato ? ` · sist endret ${dato}` : ''}`,
   ingenTreff: 'Ingen roller passer med søket.',
   ansvarlig: (a) => `Ansvarlig: ${a}`,
-  antallAltinnPakker: (n) => fl(n, 'Altinn-pakke', 'Altinn-pakker'),
-  antallAltinnRoller: (n) => fl(n, 'Altinn-rolle', 'Altinn-roller'),
+  antallAltinnPakker: (n) => fl(n, 'tilgangspakke', 'tilgangspakker'),
+  antallAltinnRoller: (n) => fl(n, 'rolle (eldre valg)', 'roller (eldre valg)'),
   antallSkr: (n) => fl(n, 'skreddersydd', 'skreddersydde'),
   antallEnkelt: (n) => fl(n, 'enkelttilgang', 'enkelttilganger'),
   samletTilgang: 'Samlet tilgang',
@@ -191,7 +191,7 @@ export const T = {
   tegnforklaring: 'Tegnforklaring',
   tfPakke: 'Altinns tilgangspakke (offisiell, uendret)',
   tfSkr: 'Skreddersydd pakke (virksomhetens egen, stiplet)',
-  tfRolle: 'Altinn-rolle',
+  tfRolle: 'Rolle (eldre valg, kan ikke legges til)',
   tfEnkelt: 'Enkelttilgang (tjeneste valgt enkeltvis)',
   tfEgen: 'Egen rolle',
   tfEksPakke: 'SFO-leder',
@@ -236,12 +236,17 @@ export const T = {
   gruppePakker: (n) => `Offisielle tilgangspakker (${n})`,
   gruppeSkr: (n) => `Skreddersydde tilgangspakker (${n})`,
   gruppeEnkelt: (n) => `Enkelttilganger (${n})`,
-  gruppeRoller: (n) => `Altinn-roller (utfases) (${n})`,
+  gruppeRoller: (n) => `Roller (eldre valg, kan ikke legges til) (${n})`,
   typePakke: 'Offisiell pakke',
   typeSkr: 'Skreddersydd pakke',
   typeEnkelt: 'Enkelttilgang',
-  typeRolle: 'Altinn-rolle',
-  rolleUtfases: 'Altinn-roller er utfaset og kan ikke legges til lenger. Rollen er beholdt fra før; du kan fjerne den.',
+  typeRolle: 'Rolle (eldre valg)',
+  rolleUtfases: 'Roller kan ikke legges til. I Altinn 3 deles tilgang ut som tilgangspakker og enkelttilganger, og det som følger av en oppføring i Enhetsregisteret, kommer automatisk. Valget er beholdt fra før. Du kan fjerne det, eller erstatte det med tilgangspakkene den som er oppført med rollen, får automatisk.',
+  // x: oppslaget for rollen (gruppe og visningskilde fra API-et, se marker_roller() i bygg-data-lib.php)
+  rolleTittel: (x) => `${({ er: 'Rolle i Enhetsregisteret', folkeregisteret: 'Rolle fra Folkeregisteret', konkursbo: 'Rolle for konkursbo',
+    vergemal: 'Vergemålsområde i Vergemålsregisteret', brukertype: 'Brukertype i Altinn', dodsbo: 'Rolle i Digitalt dødsbo (domstolene)',
+    'er-relasjon': 'Registrering i Enhetsregisteret (gir ingen tilganger)' })[x && x.gruppe]
+    || (x && x.kilde === 'Enhetsregisteret' ? 'Rolle i Enhetsregisteret' : 'Rolle')}. Eldre valg som ikke kan legges til lenger.`,
   leggTilMeny: 'Legg til',
   ltPakke: 'Tilgangspakke',
   ltPakkeHjelp: 'Altinns offisielle pakker',
@@ -315,7 +320,7 @@ export const T = {
   alleTom: 'Rollen gir ingen tjenester ennå.',
   alleHenter: 'Regner ut …',
   utenOmrade: 'Utenfor fullmaktsområdene',
-  rollerOmrade: 'Fra Altinn-roller',
+  rollerOmrade: 'Fra roller (eldre valg)',
   kilderTil: (t) => `Kilder til ${t}`,
   ogsaFra: 'Også fra',
   flereKilder: (n) => `Overlapp: ${tall(n)} kilder`,
@@ -329,6 +334,7 @@ export const T = {
   rolleLagret: 'Rollen er lagret.',
   rolleSlettet: (n) => `Rollen «${n}» er slettet.`,
   navnPaakrevd: 'Rollen må ha et navn.',
+  wsNavnPaakrevd: 'Arbeidsområdet må ha et navn.',
 
   /* ---------- RS10 / RS11 skreddersydd pakke ---------- */
   nyPakkeTittel: 'Ny skreddersydd pakke',
@@ -352,22 +358,21 @@ export const T = {
   fullmaktsomrade: 'Fullmaktsområde',
   velgOmrade: 'Velg fullmaktsområde',
   velgPakkeHjelp: 'Velg en pakke for å se tjenestene og handlingene den gir.',
-  kryssAv: 'Kryss av tjenesten, så handlingene. Bare handlinger den offisielle kilden faktisk gir kan velges; en skreddersydd pakke kan aldri gi mer enn Altinn-kilden.',
-  kryssAvTjenester: 'Søk etter en tjeneste og velg hvilken kilde tilgangen hentes fra: en Altinn-pakke eller enkelttilgang (hvis tjenesten kan delegeres enkeltvis). Altinn-roller kan ikke velges; de er utfaset før Navigatøren kommer i drift.',
-  kunRolleKilde: 'Tjenesten gis bare gjennom Altinn-roller og kan ikke legges i en skreddersydd pakke. Altinn-roller er utfaset som kilde før Navigatøren kommer i drift.',
-  ingenPakkeKilde: 'Ingen Altinn-pakke gir tjenesten, og den kan ikke delegeres enkeltvis. Den kan ikke legges i en skreddersydd pakke.',
+  kryssAv: 'Kryss av tjenesten, så handlingene. Bare handlinger den offisielle kilden faktisk gir kan velges; en skreddersydd pakke kan aldri gi mer enn kilden i Altinn.',
+  kryssAvTjenester: 'Søk etter en tjeneste og velg hvilken kilde tilgangen hentes fra: en tilgangspakke eller enkelttilgang (hvis tjenesten kan delegeres enkeltvis). Roller kan ikke velges: i Altinn 3 deles tilgang ut som tilgangspakker og enkelttilganger.',
+  kunRolleKilde: 'Ingen tilgangspakke gir tjenesten, og den kan ikke delegeres enkeltvis. Tilgangen følger bare direkte av en oppføring, for eksempel som daglig leder i Enhetsregisteret eller som privatperson, og kan derfor ikke legges i en skreddersydd pakke.',
+  ingenPakkeKilde: 'Ingen tilgangspakke gir tjenesten, og den kan ikke delegeres enkeltvis. Den kan ikke legges i en skreddersydd pakke.',
   ikkeEnkeltvis: 'Tjenesten kan ikke delegeres enkeltvis.',
-  rolleKildeUtfasesMerke: 'Altinn-rolle (utfases)',
-  rolleKildeUtfaset: 'Pakken har tilganger hentet fra Altinn-roller. Altinn-roller er utfaset som kilde for skreddersydde pakker før Navigatøren kommer i drift, og nye tilganger kan ikke hentes fra dem. Tilgangene beholdes til du fjerner dem; velg gjerne samme tjeneste fra en Altinn-pakke eller som enkelttilgang i stedet.',
-  kopiUtenRoller: (n) => `${fl(n, 'tilgang', 'tilganger')} fra Altinn-roller ble ikke kopiert. Altinn-roller er utfaset som kilde for skreddersydde pakker.`,
+  rolleKildeUtfasesMerke: 'Fra rolle (eldre valg)',
+  rolleKildeUtfaset: 'Pakken har tilganger hentet direkte fra roller, for eksempel daglig leder i Enhetsregisteret. Det kan ikke velges lenger, fordi tilgang i Altinn 3 deles ut som tilgangspakker og enkelttilganger, og nye tilganger kan ikke hentes fra roller. Tilgangene beholdes til du fjerner dem; velg gjerne samme tjeneste fra en tilgangspakke eller som enkelttilgang i stedet.',
+  kopiUtenRoller: (n) => `${fl(n, 'tilgang', 'tilganger')} fra roller ble ikke kopiert. En rolle kan ikke være kilde i en skreddersydd pakke.`,
   kryssAvEnkelt: 'Bare tjenester som kan delegeres enkeltvis vises. Tilgangen hentes da ikke fra en pakke, men velges enkeltvis.',
-  pakkeHode: (omr, n) => `Altinn-pakke · ${omr} · ${fl(n, 'tjeneste', 'tjenester')}`,
-  pakkeHodeViser: (omr, v, n) => `Altinn-pakke · ${omr} · viser ${tall(v)} av ${fl(n, 'tjeneste', 'tjenester')} (søk)`,
+  pakkeHode: (omr, n) => `Tilgangspakke · ${omr} · ${fl(n, 'tjeneste', 'tjenester')}`,
+  pakkeHodeViser: (omr, v, n) => `Tilgangspakke · ${omr} · viser ${tall(v)} av ${fl(n, 'tjeneste', 'tjenester')} (søk)`,
   lukkGruppe: 'Lukk',
   utenRegel: 'Uten regel',
   utenRegelHjelp: 'Pakken lister tjenesten, men det finnes ingen regel med handlinger. Den kan ikke velges.',
   velgTjeneste: (t) => `Velg ${t}`,
-  kildeRolle: 'Altinn-rolle',
   iPakken: 'I pakken',
   iPakkenTall: (tj, ti, e) => `${fl(tj, 'tjeneste', 'tjenester')} · ${fl(ti, 'tilgang', 'tilganger')} · ${fl(e, 'tjenesteeier', 'tjenesteeiere')}`,
   ingenTilgangerValgt: 'Ingen tilganger valgt ennå',
@@ -407,7 +412,7 @@ export const T = {
     archimate: 'Last ned som ArchiMate-modell (.xml) for Archi og andre arkitekturverktøy',
   },
   visIDatakart: 'Vis i datakart',
-  datakartTittel: 'Datakartet markerer tilgangspakkene rollen bygger på, også dem de skreddersydde pakkene henter fra, og pakkene Altinn-rollene i rollen gir. Ligger pakkene i flere fullmaktsområder, åpnes området med flest, med lenker til de andre. Har rollen bare enkelttilganger, vises den første tjenesten.',
+  datakartTittel: 'Datakartet markerer tilgangspakkene den egne rollen bygger på, også dem de skreddersydde pakkene henter fra. Har rollen eldre rollevalg, markeres også tilgangspakkene som følger av dem. Ligger pakkene i flere fullmaktsområder, åpnes området med flest, med lenker til de andre. Har rollen bare enkelttilganger, vises den første tjenesten.',
   formatForklaring: [
     ['PDF og Word:', 'til dokumentasjon og godkjenning.'],
     ['CSV:', 'én linje per tjeneste og handling, med tjeneste-id, handling og kilde.'],
@@ -417,12 +422,11 @@ export const T = {
   union: (deler) => `Union av alt rollen gir: ${deler}. Hver tjeneste vises én gang med handlingene samlet; kilden står til høyre, og tjenester som gis av flere kilder er markert som overlapp.`,
   unionDeler: (p, r, s, e) => {
     const d = [];
-    if (p) d.push(fl(p, 'Altinn-pakke', 'Altinn-pakker'));
+    if (p) d.push(fl(p, 'tilgangspakke', 'tilgangspakker'));
     if (s) d.push(fl(s, 'skreddersydd pakke', 'skreddersydde pakker'));
     if (e) d.push(fl(e, 'enkelttilgang', 'enkelttilganger'));
-    if (r) d.push(fl(r, 'Altinn-rolle', 'Altinn-roller'));
-    const t = d.length ? liste(d) : 'ingen kilder';
-    return r ? t : `${t} (ingen Altinn-roller)`;
+    if (r) d.push(fl(r, 'rolle (eldre valg)', 'roller (eldre valg)'));
+    return d.length ? liste(d) : 'ingen kilder';
   },
   tall: { tjenester: 'tjenester', tilganger: 'tilganger', tjenesteeiere: 'tjenesteeiere', kilder: 'kilder', overlapp: 'overlapp' },
   kilder: 'Kilder:',
@@ -431,13 +435,13 @@ export const T = {
   bareFra: (h, k) => `${h} (bare ${k})`,
   gisAvFlere: (n, bare) => `Gis av ${n} kilder${bare.length ? ': ' + bare.join('; ') : ''}`,
   bareFraNote: (h, k) => `${h} bare fra ${k}`,
-  tomSamlet: 'Rollen gir ingen tilganger ennå. Legg til pakker, roller eller enkelttilganger.',
+  tomSamlet: 'Rollen gir ingen tilganger ennå. Legg til tilgangspakker, skreddersydde tilgangspakker eller enkelttilganger.',
   eksportFeil: 'Eksporten feilet.',
   eksportLastet: (f) => `Lastet ned ${f}.`,
   utskriftTips: 'Velg «Lagre som PDF» i utskriftsdialogen.',
   dokTittel: (r) => `Samlet tilgang – ${r}`,
   dokGenerert: (dato, ws) => `Generert ${dato} fra arbeidsområdet «${ws}» i Navigatøren.`,
-  dokKilde: 'Kilde: Altinns åpne API-er. Rollen gir ingen tilganger i Altinn.',
+  dokKilde: 'Kilde: Altinns åpne API-er. Den egne rollen gir ingen tilganger i Altinn.',
   dokFelt: { behov: 'Tjenestelig behov', ansvarlig: 'Ansvarlig', kilder: 'Kilder' },
 
   /* ---------- RS13 deling ---------- */

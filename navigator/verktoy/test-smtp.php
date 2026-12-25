@@ -1,6 +1,6 @@
 <?php
 /**
- * Tester e-postutsendingen i Egne roller (api/roller.php) med SMTP ende til ende, uten nett: skriptet starter selv en
+ * Tester e-postutsendingen i Ditt arbeidsområde (api/roller.php) med SMTP ende til ende, uten nett: skriptet starter selv en
  * liten SMTP-tjener for test (STARTTLS med et sertifikat fra en CA som lages for testen, AUTH PLAIN og LOGIN), og en
  * utviklingsserver med testkonfig der e-posten går dit. Så sjekkes:
  *   - innloggingslenken, invitasjonen og varselet før sletting: konvolutt, hoder (avsender «Navigatøren», emne, dato,
@@ -418,7 +418,7 @@ sjekk('innloggingslenke: 202', $r['status'] === 202, $r['status'] . ' ' . substr
 $post = ny_post($KARI);
 sjekk('innloggingslenke: én e-post tatt imot', count($post) === 1, (string) count($post));
 $p = $post[0] ?? ['hoder' => [], 'data' => '', 'raa' => '', 'tekst' => '', 'emne' => '', 'avsender' => '', 'fra' => '', 'til' => [], 'tls' => false];
-sjekk_form('innloggingslenke', $p, $KARI, 'Innloggingslenke til Egne roller i Navigatøren');
+sjekk_form('innloggingslenke', $p, $KARI, 'Innloggingslenke til Ditt arbeidsområde i Navigatøren');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $token = $m[1] ?? '';
@@ -447,7 +447,7 @@ $r = hent('POST', '/api/konto/lenke', ['epost' => $KARI]);
 $p = ny_post($KARI)[0] ?? ['tekst' => ''];
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 sjekk('innloggingslenke for eksisterende konto: 202 og egen tekst', $r['status'] === 202
-    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å logge inn på Egne roller i Navigatøren med denne e-postadressen.\n\nLogg inn på Egne roller:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
+    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde i Navigatøren med denne e-postadressen.\n\nLogg inn på Ditt arbeidsområde:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
 
 /* --- invitasjon --- */
 $r = hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Personal og lønn (se www.svindel.no eller https://svindel.no/x)'], $NOKKEL);
@@ -458,15 +458,15 @@ $MID = (string) ($r['json']['medlem']['id'] ?? '');
 $post = ny_post($OLA);
 sjekk('invitasjon: én e-post tatt imot', count($post) === 1, (string) count($post));
 $p = $post[0] ?? $p;
-sjekk_form('invitasjon', $p, $OLA, 'Du er invitert som redaktør i Egne roller i Navigatøren');
+sjekk_form('invitasjon', $p, $OLA, 'Du er invitert som redaktør av et arbeidsområde i Navigatøren');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $invToken = $m[1] ?? '';
-$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren – Egne roller. Invitasjonen er sendt av k***@k***.no.\n\n"
+$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren. Invitasjonen er sendt av k***@k***.no.\n\n"
     . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
     . "Godta og logg inn:\nhttps://navigator.eksempel.no/#/roller/inn/$invToken\n\n"
     . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
-    . "Rollene i arbeidsområdet er ikke roller i Altinn, men lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
+    . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
     . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
     . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
     . "Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.";
@@ -504,9 +504,9 @@ $r = hent('POST', '/api/arbeidsomrade', ['navn' => 'Et tredje arbeidsområde'], 
 $post = ny_post($KARI);
 sjekk('varsel før sletting: sendt til eieren (ikke til den som bare er invitert)', count($post) === 1 && ny_post($OLA) === [], (string) count($post));
 $p = $post[0] ?? $p;
-sjekk_form('varsel før sletting', $p, $KARI, 'Et arbeidsområde i Egne roller i Navigatøren slettes om 30 dager');
+sjekk_form('varsel før sletting', $p, $KARI, 'Et arbeidsområde i Navigatøren slettes om 30 dager');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
-$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren – Egne roller er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
     . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
     . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n"
     . "Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.";

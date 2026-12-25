@@ -17,7 +17,7 @@
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
  * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»
- * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Rollen har også pakker i: …»),
+ * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Tilgangspakkene fra rollen ligger også i: …»),
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
  * pakker (fjernes stille: vises ikke i noen form, gir ingen feil og er borte etter neste lagring; søkene i oversikten, skreddersydde
@@ -168,7 +168,7 @@ let server;
   console.log('Forside og toppfelt');
   await side.goto(BASIS + '/#/roller');
   await klar(side);
-  sjekk('forsiden har tittel og «Logg inn med e-post»', /Egne roller/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
+  sjekk('forsiden har tittel og «Logg inn med e-post»', /Ditt arbeidsområde/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
   // Slagordet i Egne roller kommer fra roller-tekster.js (redigeres for seg); forsiden i Utforsk har «Navigatøren skaper …».
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
@@ -179,7 +179,7 @@ let server;
   // Områdevelgeren heter .omradevelger i nyere utgaver av index.html (.omrader før); begge godtas, men den må finnes og være skjult.
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.nokkeltall', '.omrader, .omradevelger'].every((s) => { const e = document.querySelector(s); return !!e && !e.checkVisibility(); })));
   sjekk('toppfeltet sier «Ikke innlogget»', /Ikke innlogget/.test(await tekst(side, '#roller-konto')));
-  sjekk('tittel i fanen', (await side.title()).startsWith('Egne roller'), await side.title());
+  sjekk('tittel i fanen', (await side.title()).startsWith('Ditt arbeidsområde'), await side.title());
   await bilde(side, 'RS00-forside');
 
   // ---------- RS01/RS02 logg inn ----------
@@ -363,7 +363,7 @@ let server;
   await side.waitForSelector('#r-velg-tjsok');
   sjekk('tastatur: pil til høyre åpner fanen «Fra tjenester»', await side.getAttribute('#r-fane-tjenester', 'aria-selected') === 'true' && await side.evaluate(() => document.activeElement.id) === 'r-fane-tjenester');
   // Altinn-roller er utfaset som kilde: bare Altinn-pakker og enkelttilgang tilbys.
-  sjekk('«Fra tjenester»: teksten sier at Altinn-roller ikke kan velges', /Altinn-pakke eller enkelttilgang/.test(await tekst(side, '#r-velg-innhold')) && /Altinn-roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
+  sjekk('«Fra tjenester»: teksten sier at roller ikke kan velges', /tilgangspakke eller enkelttilgang/.test(await tekst(side, '#r-velg-innhold')) && /Roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
   await side.fill('#r-velg-tjsok', 'varslingsadresser for virksomheter');
   await side.waitForSelector('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
   await side.click('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
@@ -375,7 +375,7 @@ let server;
   await side.waitForSelector('#r-velg-app_brg_lovregulerte-yrker');
   await side.click('#r-velg-app_brg_lovregulerte-yrker');
   await side.waitForSelector('.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]');
-  sjekk('pakkeeditoren: tjeneste som bare gis av Altinn-roller kan ikke velges, med forklaring', /bare gjennom Altinn-roller/.test(await tekst(side, '.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]'))
+  sjekk('pakkeeditoren: tjeneste som bare gis av Altinn-roller kan ikke velges, med forklaring', /følger bare direkte av en oppføring/.test(await tekst(side, '.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]'))
     && !(await finnes(side, '.r-gruppe [data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
   await side.focus('#r-fane-tjenester');
   await side.keyboard.press('ArrowRight');
@@ -418,8 +418,8 @@ let server;
   { const w = lesFil(wsFil); w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' }); skrivFil(wsFil, w); }
   await gaa(side, pakkeHash);
   const utf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
-  sjekk('eldre pakke: tilgangen fra Altinn-rollen vises i «I pakken», merket «Altinn-rolle (utfases)»', await finnes(side, utf) && /Altinn-rolle \(utfases\)/.test(await tekst(side, utf)) && /Daglig leder/.test(await tekst(side, utf)), await tekst(side, utf));
-  sjekk('eldre pakke: forklaring om at Altinn-roller er utfaset som kilde', /utfaset som kilde/.test(await tekst(side, '#r-rolle-utfases')), await tekst(side, '.r-ipakken'));
+  sjekk('eldre pakke: tilgangen fra rollen vises i «I pakken», merket «Fra rolle (eldre valg)»', await finnes(side, utf) && /Fra rolle \(eldre valg\)/.test(await tekst(side, utf)) && /Daglig leder/.test(await tekst(side, utf)), await tekst(side, utf));
+  sjekk('eldre pakke: forklaring om at roller ikke kan velges som kilde lenger', /Det kan ikke velges lenger/.test(await tekst(side, '#r-rolle-utfases')), await tekst(side, '.r-ipakken'));
   sjekk('eldre pakke: velgeren tilbyr fortsatt ingen Altinn-rolle', !(await finnes(side, '#r-velg-innhold [data-kilde^="rolle:"]')));
   await side.click('#r-lagre-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
@@ -432,8 +432,8 @@ let server;
   sjekk('kopi: merknaden er skjult før noe er valgt', await side.evaluate(() => document.querySelector('#r-kopi-merknad').hidden));
   await side.selectOption('#r-kopi-av', PID);
   await side.waitForTimeout(150);
-  sjekk('kopi av eldre pakke: merknad om at 1 tilgang fra Altinn-roller ikke ble kopiert',
-    await side.evaluate(() => !document.querySelector('#r-kopi-merknad').hidden) && /1 tilgang fra Altinn-roller ble ikke kopiert/.test(await tekst(side, '#r-kopi-merknad')), await tekst(side, '#r-kopi-merknad'));
+  sjekk('kopi av eldre pakke: merknad om at 1 tilgang fra roller ikke ble kopiert',
+    await side.evaluate(() => !document.querySelector('#r-kopi-merknad').hidden) && /1 tilgang fra roller ble ikke kopiert/.test(await tekst(side, '#r-kopi-merknad')), await tekst(side, '#r-kopi-merknad'));
   sjekk('kopi av eldre pakke: Altinn-rolle-kilden er ikke med i «I pakken», de andre tilgangene er det',
     !(await finnes(side, '#r-ipakken-liste [data-kilde^="rolle:"]')) && await finnes(side, '#r-ipakken-liste [data-kilde="pakke:skoleleder"]'));
   await side.fill('#r-pakke-navn', 'Kopi uten Altinn-rolle');
@@ -477,7 +477,7 @@ let server;
       && alfa.filter((x) => x.o).every((x) => x.k >= 2), JSON.stringify(alfa.filter((x) => x.o)));
     // Kildebrikkene sier typen som tekst (ikke bare farge og strek): «Offisiell pakke: SFO-leder», «Skreddersydd pakke: …».
     const brikker = await side.$$eval('#r-alle-liste .r-chip', (l) => l.map((x) => x.textContent));
-    sjekk('kildebrikkene har typen som tekst (offisiell / skreddersydd / enkelttilgang)', brikker.length > 0 && brikker.every((t) => /^(Offisiell pakke: |Skreddersydd pakke: |Altinn-rolle: |Enkelttilgang$)/.test(t))
+    sjekk('kildebrikkene har typen som tekst (offisiell / skreddersydd / enkelttilgang)', brikker.length > 0 && brikker.every((t) => /^(Offisiell pakke: |Skreddersydd pakke: |Rolle \(eldre valg\): |Enkelttilgang$)/.test(t))
       && brikker.some((t) => t === 'Offisiell pakke: SFO-leder') && brikker.some((t) => t === 'Skreddersydd pakke: Skoleleder standard'), [...new Set(brikker)].join(' | '));
     sjekk('overskriften sier «Alle tjenester rollen gir»', /^Alle tjenester rollen gir/.test(await tekst(side, '#r-alle-t')), await tekst(side, '#r-alle-t'));
     await side.click('#r-alle-tema');
@@ -661,7 +661,7 @@ let server;
   await gaa(side, `#/roller/${aid}`);
   const kortTekst = await tekst(side, '[data-rolle] .r-rolle-innhold');
   sjekk('rolleoversikt: pakke, skreddersydd og enkelttilganger på kortet', /SFO-leder/.test(kortTekst) && /Skoleleder standard/.test(kortTekst) && /1 enkelttilgang/.test(kortTekst), kortTekst);
-  sjekk('rolleoversikt: «obs: Ikke en funksjon i Altinn» og merknaden', /Ikke en funksjon i Altinn/i.test(await tekst(side, '[data-rolle]')) && /ikke en teknisk rolle i Altinn/.test(await tekst(side, '.r-sidekolonne')));
+  sjekk('rolleoversikt: «obs: Ikke en funksjon i Altinn» og merknaden', /Ikke en funksjon i Altinn/i.test(await tekst(side, '[data-rolle]')) && /Rollen finnes ikke i Altinn/.test(await tekst(side, '.r-sidekolonne')));
   sjekk('rolleoversikt: tegnforklaringen har enkelttilgang', /Enkelttilgang/.test(await tekst(side, '.r-tf')));
   await side.fill('#r-rollesok', 'sykefravær');
   sjekk('søk i roller finner rollen via enkelttilgangen', (await side.$$eval('[data-rolle]', (l) => l.length)) === 1);
@@ -734,7 +734,7 @@ let server;
   await side.waitForTimeout(300);
   let kt = await kartTilstand();
   sjekk('«Vis i datakart» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
-    && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Rollens tilgangspakker i området \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
+    && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Tilgangspakker i området fra den egne rollen \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
   await bilde(side, 'RS12b-datakart-rollens-pakker');
   await side.goBack();
   await klar(side);
@@ -755,8 +755,8 @@ let server;
     await side.waitForSelector('.ov-ogsa a', { timeout: 15000 });
     await side.waitForTimeout(300);
     kt = await kartTilstand();
-    sjekk('Datakart: området med flest av pakkene, begge markert, og «Rollen har også pakker i: Personale (1)»', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&' + href2.split('?')[1]
-      && kt.trykket.join() === 'SFO-leder,Skoleleder' && /\(2 av 3\): SFO-leder og Skoleleder/.test(kt.mk) && kt.ogsa === 'Rollen har også pakker i:' && kt.lenker.join() === 'Personale (1)', JSON.stringify(kt));
+    sjekk('Datakart: området med flest av pakkene, begge markert, og «Tilgangspakkene fra rollen ligger også i: Personale (1)»', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&' + href2.split('?')[1]
+      && kt.trykket.join() === 'SFO-leder,Skoleleder' && /\(2 av 3\): SFO-leder og Skoleleder/.test(kt.mk) && kt.ogsa === 'Tilgangspakkene fra rollen ligger også i:' && kt.lenker.join() === 'Personale (1)', JSON.stringify(kt));
     await bilde(side, 'RS12c-datakart-rollen-har-ogsa-pakker-i');
     await side.click('.ov-ogsa a');
     await side.waitForFunction(() => /^#\/datakart\?omrade=personale&/.test(location.hash) && document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 1);
@@ -983,8 +983,8 @@ let server;
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
   await side.reload();
   await klar(side);
-  sjekk('Altinn-rolle lagret fra før: står sist i listen, merket «Altinn-roller (utfases)» og «Altinn-rolle»', (await grupper(side)).endsWith(',rolle')
-    && /Altinn-roller \(utfases\) \(1\)/.test(await tekst(side, '#r-gr-roller-t')) && /Daglig leder/.test(await tekst(side, '#r-gr-roller')) && /Altinn-rolle/i.test(await tekst(side, '#r-gr-roller .r-typeetikett')), await tekst(side, '#r-gr-roller'));
+  sjekk('rolle lagret fra før: står sist i listen, merket «Roller (eldre valg, kan ikke legges til)» og «Rolle (eldre valg)»', (await grupper(side)).endsWith(',rolle')
+    && /Roller \(eldre valg, kan ikke legges til\) \(1\)/.test(await tekst(side, '#r-gr-roller-t')) && /Daglig leder/.test(await tekst(side, '#r-gr-roller')) && /^Rolle \(eldre valg\)$/.test(await tekst(side, '#r-gr-roller .r-typeetikett')), await tekst(side, '#r-gr-roller'));
   {
     // «Alle tjenester» med en Altinn-rolle lagret fra før (Daglig leder har over 500 direkte tilganger, som GET /api/rolle kutter):
     // samme antall og samme overlapp som serverens samlede tilgang.
@@ -1304,7 +1304,7 @@ let server;
   await side.click('#r-logg-ut');
   await side.waitForFunction(() => !localStorage.getItem('navigator-roller-nokkel'));
   await klar(side);
-  sjekk('logg ut glemmer nettleseren og viser forsiden', /Ikke innlogget/.test(await tekst(side, '#roller-konto')) && /Egne roller/.test(await tekst(side, '#innhold .h1')));
+  sjekk('logg ut glemmer nettleseren og viser forsiden', /Ikke innlogget/.test(await tekst(side, '#roller-konto')) && /Ditt arbeidsområde/.test(await tekst(side, '#innhold .h1')));
   await k4.close();
 
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.join(' | '));

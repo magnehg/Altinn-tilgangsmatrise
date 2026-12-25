@@ -12,7 +12,7 @@ const TU_TEKSTER = {
   apneDeltLenke: 'Åpne med delingskode',
   apneDeltHjelp: 'Har du fått en delingskode fra en kollega, limer du den inn under «Opprett eller åpne». Koden gir lesetilgang; redaktører kan også endre.',
   hvaDetErPunkter: [
-    'En liste over tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger for en type ansatt.',
+    'En liste over tilgangspakker, skreddersydde tilgangspakker og enkelttilganger for en type ansatt.',
     'Et grunnlag for oppsett av integrasjoner eller manuell tilgangsstyring.',
     'Delbar: kolleger kan lese med en delingskode, redaktører kan endre.',
   ],
@@ -137,7 +137,7 @@ function visRedaktorHjelp() {
 /* ---------- eksempelarbeidsområdet (bare i minnet i fanen; se roller-lokal.js) ---------- */
 const TU_EKS_KNAPP = 'Prøv eksempelarbeidsområdet';
 const TU_EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
-const TU_EKS_INNGANG = 'Se hvordan Egne roller virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
+const TU_EKS_INNGANG = 'Se hvordan Ditt arbeidsområde virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
 const TU_EKS_LOGG = 'Alle endringer i eksemplet, nyeste først. Loggen ligger bare i denne nettleserfanen, som resten av eksemplet, og forsvinner når du laster siden på nytt eller tilbakestiller eksemplet. I et ekte arbeidsområde vises loggen bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.';
 const TU_EKS_INNST = 'Gjelder hele eksemplet. Navnet og visningen kan endres her, men bare i denne fanen. Deling, sikkerhetskopi, overføring av eierskap og sletting finnes bare i ekte arbeidsområder.';
 const eksKnapp = (id, klasse = 'primar') => lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { klasse, ikon: 'mappe', id });
@@ -289,7 +289,7 @@ function visIngenLagring(venter) {
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-ingen-lagring' },
     overlinje(T.forsideOverlinje),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
-    avsnitt('Egne roller lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
+    avsnitt('Ditt arbeidsområde lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,
     h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/'))),
     eksKort('r-prov-eksempel-uten')));
@@ -720,7 +720,7 @@ function delDialog(ws) {
             if (!await dialog({ tittel: T.bForny, tekst: T.bFornyTekst, knapp: T.bFornyKnapp })) return;
             try { const s = await rapi('POST', `arbeidsomrade/${aid}/del/forny`, {}); ws.delingslenke = s.delingslenke; ws.delingFornyet = s.delingFornyet; C.meld(T.fornyet); tegn(); dlg.querySelector('#r-forny-lenke').focus(); } catch (f) { visFeil(feil, f); }
           } })),
-        h('p', { class: 'r-mini', id: 'r-del-hjelp' }, T.fornyHjelp), avsnitt('Mottakeren åpner Egne roller, velger «Opprett eller åpne» og limer inn koden. Koden står aldri i adressen.', 'r-mini'),
+        h('p', { class: 'r-mini', id: 'r-del-hjelp' }, T.fornyHjelp), avsnitt('Mottakeren åpner Ditt arbeidsområde, velger «Opprett eller åpne» og limer inn koden. Koden står aldri i adressen.', 'r-mini'),
         avsnitt(T.delIkkeEpost, 'r-mini'), avsnitt(T.sistFornyet(dato(ws.delingFornyet, false)), 'r-mini')),
       h('section', { class: 'r-del-seksjon' }, h('h3', { class: 'r-h3' }, T.redaktorer(ws.medlemmer.length)), avsnitt(T.redaktorerTekst, 'r-liten'),
         h('ul', { class: 'r-medlemmer', id: 'r-medlemmer' }, ws.medlemmer.map(medlem)), feil,

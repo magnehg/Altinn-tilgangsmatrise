@@ -673,7 +673,7 @@ async function visStart() {
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Velkommen!</h1>
 <p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
-<p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i datakartet. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.</p>
+<p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.</p>
 <div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
 <nav class="forside-snarveier" aria-label="Snarveier">
 <a class="knapp sekundar" href="${utforsk}">Utforsk fullmaktsområdene</a>

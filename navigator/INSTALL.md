@@ -198,7 +198,7 @@ Dette trengs for å gjenopprette:
 
 | Hva | Hvor | Hvordan |
 |---|---|---|
-| Lagringsmappa | `/var/lib/datanavigator/` | Daglig kopi med eiere og rettigheter, i en mappe bare root kan lese: `sudo install -d -m 0700 /backup` én gang, så `sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'`. Arkivet får da rettighet 0600. Arkivet har e-postadressene til redaktørene og innholdet i arbeidsområdene: oppbevar det som personopplysninger. |
+| Lagringsmappa | `/var/lib/datanavigator/` | Daglig kopi med eiere og rettigheter, i en mappe bare root kan lese: `sudo install -d -m 0700 /backup` én gang, så `sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'`. Arkivet får da rettighet 0600. |
 | Hemmeligheten | `hemmelighet` i konfig | I kommunens passordhvelv. Uten den samme verdien finnes ikke kontoene (konto-id-ene er HMAC av e-postadressen med den), og delingslenkene virker ikke. |
 | Resten av konfigen | `konfig/roller.php` (med automatisk oppdatering: `/var/www/navigator/delt/konfig/roller.php`, og `utrulling.php` ved siden av) | SMTP-passordet og nøkkelen til oppdateringssiden kan lages på nytt. Ta gjerne vare på hele fila i passordhvelvet. |
 | Koden og dataene | git og `data/` | Trengs ikke. Koden hentes fra git, og dataene hentes på nytt med oppdateringssiden. |

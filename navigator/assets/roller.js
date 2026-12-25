@@ -313,7 +313,7 @@ async function visStart() {
     h('ol', { class: 'r-steg' }, T.steg.map(([t, x], i) => h('li', {}, h('span', { class: 'r-stegnr', 'aria-hidden': 'true' }, String(i + 1)), h('div', {}, h('strong', {}, t), avsnitt(x, 'r-liten')))))),
   h('section', { class: 'r-kort r-personvern', 'aria-labelledby': 'r-pv-t' }, ik('skjold'),
     h('div', {}, h('h2', { class: 'r-h2', id: 'r-pv-t' }, T.personvernTittel),
-      punkter([...T.personvernPunkter, h('span', {}, T.rosTekst, ' ', h('a', { href: T.rosUrl, target: '_blank', rel: 'noopener noreferrer' }, T.rosLenke), '.')]))));
+      punkter(T.personvernPunkter))));
 }
 /** «Åpne delt lenke»: lim inn lenken, så åpnes lesevisningen. */
 async function apneDeltDialog() {
@@ -1482,7 +1482,7 @@ function visInnst(ws) {
         epFeil, avsnitt(T.glemHjelp, 'r-mini'), avsnitt(T.fjernEpostHjelp, 'r-mini')),
       h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-lagringstid-t' }, h('h2', { class: 'r-h2', id: 'r-lagringstid-t' }, T.lagringstid),
         punkter(T.lagringstidPunkter, 'r-punkter r-liten'),
-        h('p', { class: 'r-liten' }, T.lesMerOm, h('a', { href: T.rosUrl, target: '_blank', rel: 'noopener noreferrer' }, T.rosLenkeKort), '.')),
+        h('p', { class: 'r-liten' }, T.lesMerOm, h('a', { href: '#/om/personvern' }, T.omSidenKort), '.')),
       eier ? h('section', { class: 'r-kort r-seksjon r-fareseksjon', 'aria-labelledby': 'r-slettws-t' }, h('h2', { class: 'r-h2', id: 'r-slettws-t' }, T.slettWs),
         avsnitt(T.slettWsTekst(ws.roller.length, ws.pakker.length), 'r-tekst'), knapp(T.slettWs, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-ws', onclick: slettWs })) : null));
 }

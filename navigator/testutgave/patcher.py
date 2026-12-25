@@ -47,7 +47,7 @@ APP += [
      "    ['navigator-tu-koder', 'Egne roller (testutgaven): delingskodene du har valgt å huske på denne enheten'],\n"
      "    ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],\n"),
     ("    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Egne roller: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],\n",
-     "    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Egne roller: arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport. I testutgaven svarer siden selv på disse kallene og lagrer kryptert i claude.ai (ingen server, ingen e-post).'],\n"),
+     "    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Egne roller: arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport. I testutgaven svarer siden selv på disse kallene og lagrer i claude.ai (ingen server, ingen e-post).'],\n"),
     ("kan eksporteres til PDF, Word, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>",
      "kan kopieres som tabell, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>"),
     ('<div><dt>Innlogging</dt><dd>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</dd></div>\n'
@@ -55,11 +55,11 @@ APP += [
      '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
      '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</dd></div>\n',
      '<div><dt>Innlogging</dt><dd>I testutgaven er det ingen e-post og ingen passord. Du bruker claude.ai-innloggingen din.</dd></div>\n'
-     '<div><dt>Deling</dt><dd>Et arbeidsområde krypteres i nettleseren med en delingskode som nøkkel. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre; se «Om testutgaven» øverst for hva det betyr og ikke betyr.</dd></div>\n'
-     '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), kryptert som resten av arbeidsområdet, og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
-     '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres kryptert i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</dd></div>\n'),
+     '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre; se «Om testutgaven» øverst for hva det betyr og ikke betyr.</dd></div>\n'
+     '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
+     '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</dd></div>\n'),
     ('Unntaket er <a href="#/om/egne-roller">Egne roller</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker og invitasjoner, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse».',
-     'Unntaket er <a href="#/om/egne-roller">Egne roller</a>: i testutgaven lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, kryptert sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises.'),
+     'Unntaket er <a href="#/om/egne-roller">Egne roller</a>: i testutgaven lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, lagret sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises.'),
 ]
 
 # Funksjonene som roller-tillegg.js erstatter, får nytt navn her (to funksjoner med samme navn er ikke lov i en modul).
@@ -113,7 +113,7 @@ ROLLER = [
     # Det sist åpnede arbeidsområdet huskes ikke for eksemplet.
     ("  S.ws = ws;\n  skriv(LS.sist, aid);\n",
      "  S.ws = ws;\n  if (aid !== TU.EKSEMPEL_ID) skriv(LS.sist, aid);\n"),
-    # Endringsloggen i eksemplet: egen innledning (verken kryptert eller lagret), og «Du» i stedet for «deg» som redaktør.
+    # Endringsloggen i eksemplet: egen innledning (ikke lagret), og «Du» i stedet for «deg» som redaktør.
     ("avsnitt(T.loggIngress, 'r-tekst')",
      "avsnitt(ws.eksempel ? TU_EKS_LOGG : T.loggIngress, 'r-tekst')"),
     ("h('td', {}, x.av)",

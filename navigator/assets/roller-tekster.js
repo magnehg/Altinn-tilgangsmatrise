@@ -100,13 +100,9 @@ export const T = {
   personvernTittel: 'Personvern og sikkerhet',
   personvernPunkter: [
     'E-postadressen din brukes bare til å sende innloggingslenker og vises ikke for andre. Redaktører ser den maskert.',
-    'Arbeidsområdet, endringsloggen og e-postadressen din lagres kryptert på serveren. Nøkkelen som låser dem opp, ligger ikke sammen med dataene.',
     'Skriv ikke personnavn eller andre personopplysninger i roller og pakker. «Ansvarlig» er en funksjon, ikke en person.',
     'Delingslenken gir bare lesetilgang. Endringer krever innlogging og føres i en endringslogg.',
   ],
-  rosTekst: 'Det er gjort en risiko- og sårbarhetsanalyse (ROS) av lagringen.',
-  rosLenke: 'Les ROS-analysen',
-  rosUrl: 'https://claude.ai/artifact/9Y88gJYtoL7zCmMfM1bPZ6',
 
   /* ---------- RS01 logg inn ---------- */
   loggInnTittel: 'Logg inn til Egne roller',
@@ -469,8 +465,8 @@ export const T = {
     'Innloggingslenker virker i 30 minutter og slettes etter 24 timer, brukt eller ikke. Invitasjoner virker i 7 dager.',
     'E-postadresser lagres bare så lenge personen er redaktør, og ligger i en egen kontofil – ikke i arbeidsområdet.',
   ],
-  lesMerOm: 'Les mer på Om-siden og i ',
-  rosLenkeKort: 'risiko- og sårbarhetsanalysen',
+  lesMerOm: 'Les mer om personvern på ',
+  omSidenKort: 'Om-siden',
   slettWs: 'Slett arbeidsområdet',
   slettWsTekst: (r, p) => `Sletter alle ${fl(r, 'rolle', 'roller')}, ${fl(p, 'skreddersydd pakke', 'skreddersydde pakker')}, delingslenken, redaktørlisten og endringsloggen. Delingslenken slutter straks å virke. Kan ikke angres.`,
   bareEier: 'Bare eieren kan gjøre dette.',

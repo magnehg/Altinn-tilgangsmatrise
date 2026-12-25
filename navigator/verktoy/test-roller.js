@@ -20,8 +20,7 @@
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
  * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt,
  * mobil og nettbrett (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema: ingen vannrett rulling, ingen tekst oppå annen tekst,
- * 44 px trykkflate, se mobil.js), ingen konsollfeil, og at arbeidsområdet, endringsloggen og kontoene ligger kryptert på disken
- * (filene leses og endres i testen med verktoy/roller-krypter.php vis/skriv).
+ * 44 px trykkflate, se mobil.js), og ingen konsollfeil.
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
@@ -30,7 +29,7 @@ const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const net = require('net');
 
 const PORT = Number(process.argv[2] || 8796);
@@ -40,15 +39,11 @@ const NAV = path.dirname(__dirname);
 const BASIS = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'datanavigator-test-roller-js-'));
 const LAGRING = path.join(TMP, 'lagring');
-const HOVEDNOKKEL = require('crypto').randomBytes(32).toString('base64');
 fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'],
-  'hovednokkel' => '${HOVEDNOKKEL}',
   'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 20, 'ipPerTime' => 200, 'invitasjonerPerTime' => 20]];\n`);
-/* Filene i lagringen er kryptert: testen leser og endrer dem med verktoy/roller-krypter.php (vis og skriv). */
-const KRYPTER = path.join(NAV, 'verktoy', 'roller-krypter.php');
-const KRYPT_ENV = { ...process.env, DATANAVIGATOR_KONFIG: path.join(TMP, 'konfig.php') };
-const lesFil = (fil) => JSON.parse(execFileSync('php', [KRYPTER, 'vis', fil], { env: KRYPT_ENV, encoding: 'utf8' }));
-const skrivFil = (fil, data) => execFileSync('php', [KRYPTER, 'skriv', fil], { env: KRYPT_ENV, input: JSON.stringify(data) });
+/* Testen leser og endrer filene i lagringen direkte (JSON). */
+const lesFil = (fil) => JSON.parse(fs.readFileSync(fil, 'utf8'));
+const skrivFil = (fil, data) => fs.writeFileSync(fil, JSON.stringify(data));
 
 const EIER = 'per.eier@eksempel.kommune.no';
 const RED = 'kari.redaktor@eksempel.kommune.no';
@@ -156,7 +151,7 @@ let server;
   // Slagordet i Egne roller kommer fra roller-tekster.js (redigeres for seg); forsiden i Utforsk har «Navigatøren skaper …».
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
-  sjekk('forsiden lenker til ROS-vurderingen', await side.evaluate(() => [...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/artifact/'))));
+  sjekk('forsiden har ingen lenke til claude.ai', await side.evaluate(() => ![...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));
   sjekk('toppfeltet: Utforsk / Datakart / Ditt arbeidsområde, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Datakart|Ditt arbeidsområde*', topp.join('|'));
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.nokkeltall', '.omrader'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none')));
@@ -352,13 +347,6 @@ let server;
   const PID = pakkeHash.split('/').pop();
   const RTJ = 'altinn-profil-api-varslingsdaresser-for-virksomheter';
   const harRolleKilde = () => lesFil(wsFil).pakker.find((p) => p.id === PID).tilganger.some((t) => t.kilde === 'rolle:daglig-leder');
-  {
-    const raa = fs.readFileSync(wsFil, 'utf8');
-    const klartekst = [...fs.readdirSync(path.join(LAGRING, 'kontoer')), ...fs.readdirSync(path.join(LAGRING, 'logg'))].map((f) => fs.readFileSync(path.join(LAGRING, /^[0-9a-f]{20}\.json$/.test(f) ? 'logg' : 'kontoer', f), 'utf8'));
-    sjekk('arbeidsområdet ligger kryptert på disken: verken rollenavn, pakkenavn eller e-post i klartekst, men lesbart med hovednøkkelen',
-      JSON.parse(raa).kryptert === 'roller-krypt-1' && !/Skoleleder|Mitt arbeidsområde|eksempel\.kommune/.test(raa) && lesFil(wsFil).roller.some((r) => r.navn === 'Skoleleder'));
-    sjekk('endringsloggen og kontoene (med e-postadressen) ligger også kryptert', klartekst.length >= 2 && klartekst.every((t) => JSON.parse(t).kryptert === 'roller-krypt-1' && !/eksempel\.kommune|Skoleleder/.test(t)));
-  }
   { const w = lesFil(wsFil); w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' }); skrivFil(wsFil, w); }
   await gaa(side, pakkeHash);
   const utf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
@@ -489,7 +477,7 @@ let server;
   // pakken markeres også, og linjen over treet lenker til Personale. Tilgangen fra Altinn-rollen gjelder bare én tjeneste, så rollen
   // (og alle pakkene den gir) tas ikke med. Arbeidsområdet settes tilbake etterpå.
   {
-    const for0 = fs.readFileSync(wsFil, 'utf8'); // den krypterte fila, som legges tilbake uendret etterpå
+    const for0 = fs.readFileSync(wsFil, 'utf8'); // fila legges tilbake uendret etterpå
     const w = lesFil(wsFil);
     w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'pakke:a-ordning' }, { tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' });
     skrivFil(wsFil, w);

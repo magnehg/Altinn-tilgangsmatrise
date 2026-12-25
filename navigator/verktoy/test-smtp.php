@@ -247,7 +247,7 @@ function smtp_post(string $mappe): array
 /* ---------- direkte: r_smtp() med vanskelig tekst ---------- */
 
 if (($argv[1] ?? '') === 'direkte') {
-    // Kjøres som egen prosess av testen under: laster roller.php som verktoy/roller-krypter.php gjør.
+    // Kjøres som egen prosess av testen under: laster roller.php slik api/index.php gjør.
     define('DATANAVIGATOR_API', true);
     class ApiFeil extends Exception
     {
@@ -294,7 +294,6 @@ function skriv_konfig(array $smtp): void
         'lagring' => $LAGRING,
         'basisUrl' => 'https://navigator.eksempel.no/',
         'hemmelighet' => str_repeat('h', 64),
-        'hovednokkel' => base64_encode(str_repeat("\x2a", 32)),
         'epost' => ['metode' => 'smtp', 'fra' => $FRA, 'fraNavn' => 'Navigatøren', 'smtp' => $smtp],
         'grenser' => ['epostMellomrom' => 0, 'epostPerTime' => 100, 'ipPerTime' => 200, 'invitasjonerPerTime' => 100,
             'invitasjonerPerKontoPerTime' => 100],
@@ -306,7 +305,6 @@ function skriv_konfig(array $smtp): void
 skriv_konfig($SMTP);
 
 $env = ['DATANAVIGATOR_KONFIG' => "$TMP/konfig.php"] + getenv();
-unset($env['DATANAVIGATOR_HOVEDNOKKEL'], $env['DATANAVIGATOR_TIDLIGERE_HOVEDNOKLER']);
 $smtpTjener = proc_open([PHP_BINARY, __FILE__, 'tjener', (string) $SMTP_PORT, $POST], [0 => ['file', '/dev/null', 'r'],
     1 => ['file', "$TMP/smtp.log", 'a'], 2 => ['file', "$TMP/smtp.log", 'a']], $rør);
 // Uten opcache: konfigen skrives om underveis, og opcache i utviklingsserveren ville brukt den gamle i opptil 2 sekunder.
@@ -478,25 +476,19 @@ sjekk('invitasjon: inviterende adresse står ikke i e-posten', !str_contains($p[
 /* --- varsel før sletting --- */
 function sett_inaktiv(string $aid): void
 {
-    global $TMP, $LAGRING;
+    global $LAGRING;
     $fil = "$LAGRING/arbeidsomrader/$aid.json";
-    $env = 'DATANAVIGATOR_KONFIG=' . escapeshellarg("$TMP/konfig.php");
-    $ws = json_decode((string) shell_exec("$env " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/roller-krypter.php') . ' vis ' . escapeshellarg($fil)), true);
+    $ws = json_decode((string) file_get_contents($fil), true);
     $ws['sistApnet'] = time() - 731 * 86400;
     $ws['varslet'] = null;
-    $p = proc_open("$env " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/roller-krypter.php') . ' skriv ' . escapeshellarg($fil),
-        [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $r);
-    fwrite($r[0], json_encode($ws, JSON_UNESCAPED_UNICODE));
-    fclose($r[0]);
-    proc_close($p);
+    file_put_contents($fil, json_encode($ws, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    chmod($fil, 0600);
     @unlink("$LAGRING/.rydd"); // ryddingen kjører ellers bare én gang i timen
 }
 function varslet(string $aid): mixed
 {
-    global $TMP, $LAGRING;
-    $env = 'DATANAVIGATOR_KONFIG=' . escapeshellarg("$TMP/konfig.php");
-    $raa = (string) shell_exec("$env " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/roller-krypter.php') . ' vis '
-        . escapeshellarg("$LAGRING/arbeidsomrader/$aid.json") . ' 2>&1');
+    global $LAGRING;
+    $raa = (string) @file_get_contents("$LAGRING/arbeidsomrader/$aid.json");
     $ws = json_decode($raa, true);
     return is_array($ws) && array_key_exists('varslet', $ws) ? $ws['varslet'] : 'ukjent: ' . substr($raa, 0, 300);
 }
@@ -574,7 +566,7 @@ foreach ([['sertifikatet kan ikke godkjennes', ['cafil' => ''], 'STARTTLS feilet
 }
 skriv_konfig(array_replace($SMTP, ['kryptering' => 'ingen']));
 $r = hent('POST', '/api/konto/lenke', ['epost' => $PER]);
-sjekk('SMTP uten kryptering med innlogging nektes (503 konfig)', $r['status'] === 503 && ($r['json']['kode'] ?? '') === 'konfig', $r['status'] . ' ' . substr($r['kropp'], 0, 200));
+sjekk('SMTP uten TLS med innlogging nektes (503 konfig)', $r['status'] === 503 && ($r['json']['kode'] ?? '') === 'konfig', $r['status'] . ' ' . substr($r['kropp'], 0, 200));
 skriv_konfig($SMTP);
 
 /* --- invitasjon når e-posten ikke kommer fram --- */
@@ -623,11 +615,20 @@ sjekk('feilloggen har ikke SMTP-passordet (heller ikke i base64)', !str_contains
     && !str_contains($logg, base64_encode("\0navigator-test\0$PASSORD")));
 sjekk('feilloggen har [e-post] der tjeneren gjentok adressen', str_contains($logg, '<[e-post]>'));
 sjekk('ingen epost.logg i SMTP-modus', !is_file("$LAGRING/epost.logg"));
-$klartekst = '';
+$utenfor = [];
+$iKonto = false;
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($LAGRING, FilesystemIterator::SKIP_DOTS)) as $f) {
-    $klartekst .= (string) file_get_contents((string) $f);
+    $innhold = (string) file_get_contents((string) $f);
+    if (array_filter([$KARI, $OLA, $PER], fn($e) => str_contains($innhold, $e)) === []) {
+        continue;
+    }
+    $mappe = basename(dirname((string) $f));
+    $iKonto = $iKonto || $mappe === 'kontoer';
+    if (!in_array($mappe, ['kontoer', 'lenker'], true)) {
+        $utenfor[] = $mappe . '/' . basename((string) $f);
+    }
 }
-sjekk('ingen e-postadresser i klartekst i lagringsmappa', !str_contains($klartekst, '@kommune.no'));
+sjekk('fulle e-postadresser står bare i kontofilene (og i lenker til nye adresser), ikke i arbeidsområder, logger, nøkler eller grenser', $iKonto && $utenfor === [], implode(' ', $utenfor));
 
 echo "\n$ok ok, $feil feil\n";
 exit($feil === 0 ? 0 : 1);

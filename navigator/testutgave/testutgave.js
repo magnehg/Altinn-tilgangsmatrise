@@ -1,7 +1,7 @@
 /* Navigatøren, testutgaven – oppstart. Vanlig skript (ikke modul) som lastes før assets/app.js.
  *
  * Kobler om fetch for stier som begynner på api/ (relativt til siden): lese-API-et svares av api-lokal.js
- * (porten av api/index.php) og Egne roller av roller-lokal.js (kryptert lagring i claude.ai). Alt annet går
+ * (porten av api/index.php) og Egne roller av roller-lokal.js (lagring i claude.ai). Alt annet går
  * uendret til nettet. Starter deretter testutgavens tillegg i grensesnittet (tekster-lokal.js: merket «Testutgave»,
  * «Rediger tekster» og Om testutgaven). */
 (function () {

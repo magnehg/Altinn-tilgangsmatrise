@@ -2,14 +2,14 @@
 
 Denne veiledningen gjelder en vanlig Linux-server (LAMP) med Apache eller nginx. Den er prøvd på Ubuntu 24.04 med Apache 2.4.58 (mod_php, og med PHP-FPM 8.3) og med nginx 1.24 og PHP-FPM 8.3, alle med HTTPS.
 
-Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (ROS-analysen) og «Oppdatere dataene».
+Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (med driftssjekklista) og «Oppdatere dataene».
 
 Kort om hvordan Navigatøren kjører:
 
 - **Siden** (`index.html`, `assets/`) er statiske filer. Webserveren leverer dem som de er.
 - **API-et** er én PHP-fil, `api/index.php`. Alt under `/api/` går dit. Ingen andre PHP-filer skal kunne kjøres over HTTP.
 - **Dataene** er flate JSON-filer i `navigator/data/`. Det trengs ingen database. Etter første henting ligger de i en versjonsmappe `data/.v-…`, og pekerfila `data/.aktiv` sier hvilken versjon som gjelder.
-- **Egne roller** lagrer arbeidsområder, kontoer og lenker kryptert i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
+- **Egne roller** lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
 - **Oppdateringen** av dataene startes av et kall fra en annen server («ekstern ping»), fordi serveren ikke trenger egen cron.
 - **Koden** kan oppdateres automatisk fra grenen `main` på GitHub: en webhook sier fra, og en utruller som kjører som driftsbrukeren, lager en ny utgave, sjekker den, bytter og ruller tilbake ved feil (avsnitt 12).
 
@@ -19,7 +19,7 @@ Kort om hvordan Navigatøren kjører:
 |---|---|
 | Webserver | Apache 2.4.13 eller nyere med `mod_rewrite`, `mod_headers` og `mod_ssl` (og helst `mod_deflate`), med mod_php eller PHP-FPM. Eller nginx (prøvd med 1.24) med PHP-FPM. |
 | PHP | 8.1 eller nyere (prøvd med 8.3). Støttet versjon med sikkerhetsoppdateringer. |
-| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `sodium` (krypteringen i Egne roller; API-et svarer 503 uten den), `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring` (sodium, json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
+| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
 | `memory_limit` | Minst **256M** for datahentingen (bruker opptil rundt 160 MB). Skriptet hever selv til 512M hvis `ini_set` er tillatt. Er grensen låst (`php_admin_value`), sett den til 512M. |
 | `serialize_precision` | Må være **-1**, som er standard i PHP. Gamle `php.ini` kan ha 17. Da stopper datahentingen med en melding, fordi flyttallene i datafilene ellers blir feil. Sjekk med `php -i \| grep serialize_precision`, og for webserveren på status-siden til oppdateringen (feilen står i loggen). |
 | Tidsavbrudd | Med PHP-FPM: `request_terminate_timeout` i poolen `0` eller minst `600`. Med mod_fcgid: `FcgidIOTimeout` og `FcgidBusyTimeout` minst 600. `max_execution_time` overstyres av skriptet. |
@@ -41,7 +41,7 @@ Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen 
 | `…/navigator/` | Webroten (`DocumentRoot` / `root`) | Som over |
 | `…/navigator/data/` | Datafilene fra git, og versjonsmappene, `.aktiv` og `.cache/` som PHP lager | `deploy:www-data`, **2775** (PHP må kunne skrive her; setgid gjør at nye filer får gruppen `www-data`) |
 | `…/navigator/konfig/roller.php` | Konfig med hemmeligheter (ikke i git) | `root:www-data`, **0640** |
-| `/var/lib/datanavigator/` | Lagringsmappa: Egne roller (kryptert), låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
+| `/var/lib/datanavigator/` | Lagringsmappa: Egne roller, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
 | `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter). |
 
 `www-data` er webserverbrukeren på Debian og Ubuntu. Med PHP-FPM er det brukeren i poolen (`user =`). På et webhotell er det kontoens egen bruker. Kjør alle verktøyene på kommandolinjen som den samme brukeren, for eksempel `sudo -u www-data php …`, så filene får riktig eier.
@@ -104,8 +104,6 @@ Fyll inn:
 | `lagring` | `/var/lib/datanavigator` (utenfor webroten, eid av `www-data`, 0700) |
 | `basisUrl` | `https://navigator.eksempel.no/`. Lenkene i e-postene peker hit. Må begynne med `https://`. |
 | `hemmelighet` | 64 tilfeldige tegn: `openssl rand -hex 32`. Gir konto-id-ene (HMAC av e-postadressen) og delingslenkene. Byttes den, finnes ikke kontoene lenger, og alle delingslenker slutter å virke. |
-| `hovednokkel` | Hovednøkkelen for krypteringen av lagringen: `openssl rand -base64 32` (eller `php navigator/verktoy/roller-krypter.php ny-nokkel`). Den kan i stedet stå i miljøvariabelen `DATANAVIGATOR_HOVEDNOKKEL` (`SetEnv` i vhost-fila, eller `env[DATANAVIGATOR_HOVEDNOKKEL]` i FPM-poolen), som går foran. Står den i miljøet, må `roller-krypter.php` få den samme variabelen. Se README, «Kryptering av lagringen». |
-| `godtaUkryptert` | `false` (standard). Med `true` leses ukrypterte filer, og da kan den som kan skrive i lagringsmappa, men ikke har hovednøkkelen, legge inn en falsk konto. Oppgraderer du fra en utgave uten kryptering, kjør heller `sudo -u www-data php navigator/verktoy/roller-krypter.php migrer`. |
 | `epost` | `metode => 'smtp'`, `fra` (avsenderadressen på domenet med SPF/DKIM/DMARC), `fraNavn => 'Navigatøren'`, og `smtp`: `vert`, `port` (587 med `kryptering => 'tls'`, eller 465 med `'ssl'`), `bruker`, `passord`, `tidsavbrudd` (15). Har SMTP-tjeneren et sertifikat fra en intern CA, sett `cafil` til CA-fila. Sertifikatet sjekkes alltid. Uten STARTTLS hos tjeneren sendes ingenting. |
 | `oppdatering.nokkel` | Nøkkelen den eksterne pingen bruker, minst 32 tegn: `openssl rand -hex 32`. Uten nøkkel er oppdateringssiden stengt (403). |
 | `grenser` | Rate-begrensningen. Standardverdiene passer vanligvis. |
@@ -200,13 +198,12 @@ Dette trengs for å gjenopprette:
 
 | Hva | Hvor | Hvordan |
 |---|---|---|
-| Lagringsmappa | `/var/lib/datanavigator/` | Daglig kopi med eiere og rettigheter, i en mappe bare root kan lese: `sudo install -d -m 0700 /backup` én gang, så `sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'`. Arkivet får da rettighet 0600. Innholdet er kryptert, bortsett fra metadata som `nokler/`, `grenser/` og oppdateringsloggen (se README). |
-| Hovednøkkelen | `hovednokkel` i konfig, eller `DATANAVIGATOR_HOVEDNOKKEL` | **Separat**, i kommunens passordhvelv, aldri i samme sikkerhetskopi som lagringsmappa. Uten den kan kontoene, endringsloggene og arbeidsområdene ikke åpnes for redigering. Arbeidsområdene kan da bare leses med delingslenkene. |
-| Hemmeligheten | `hemmelighet` i konfig | Også i passordhvelvet. Uten den samme verdien finnes ikke kontoene (konto-id-ene er HMAC av e-postadressen med den), og delingslenkene virker ikke. |
+| Lagringsmappa | `/var/lib/datanavigator/` | Daglig kopi med eiere og rettigheter, i en mappe bare root kan lese: `sudo install -d -m 0700 /backup` én gang, så `sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'`. Arkivet får da rettighet 0600. Arkivet har e-postadressene til redaktørene og innholdet i arbeidsområdene: oppbevar det som personopplysninger. |
+| Hemmeligheten | `hemmelighet` i konfig | I kommunens passordhvelv. Uten den samme verdien finnes ikke kontoene (konto-id-ene er HMAC av e-postadressen med den), og delingslenkene virker ikke. |
 | Resten av konfigen | `konfig/roller.php` (med automatisk oppdatering: `/var/www/navigator/delt/konfig/roller.php`, og `utrulling.php` ved siden av) | SMTP-passordet og nøkkelen til oppdateringssiden kan lages på nytt. Ta gjerne vare på hele fila i passordhvelvet. |
 | Koden og dataene | git og `data/` | Trengs ikke. Koden hentes fra git, og dataene hentes på nytt med oppdateringssiden. |
 
-Ta sikkerhetskopien uten konfigfila og uten miljøet (vhost-fila eller FPM-poolen med `DATANAVIGATOR_HOVEDNOKKEL`), eller lagre dem adskilt. Ellers ligger nøkkelen ved siden av dataene den beskytter. Sikkerhetskopier skal slettes etter avtalt tid (README, «Lagringstid»). En gammel sikkerhetskopi kan ha med kontoer og arbeidsområder som er slettet siden.
+Sikkerhetskopier skal slettes etter avtalt tid (README, «Lagringstid»). En gammel sikkerhetskopi kan ha med kontoer og arbeidsområder som er slettet siden.
 
 Gjenoppretting:
 
@@ -214,13 +211,12 @@ Gjenoppretting:
 cd /var/www/altinn-tilgangsmatrise          # med automatisk oppdatering (avsnitt 12): cd /var/www/navigator/current
 sudo tar -C /var/lib -xzpf /backup/datanavigator-<dato>.tar.gz      # til en tom /var/lib/datanavigator
 sudo chown -R www-data:www-data /var/lib/datanavigator && sudo chmod 0700 /var/lib/datanavigator
-# Legg hovednokkel og hemmelighet fra passordhvelvet inn i navigator/konfig/roller.php (0640 root:www-data; med
+# Legg hemmelighet fra passordhvelvet inn i navigator/konfig/roller.php (0640 root:www-data; med
 # automatisk oppdatering i /var/www/navigator/delt/konfig/roller.php), så:
-sudo -u www-data php navigator/verktoy/roller-krypter.php status
 curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?tving=1"   # nye data
 ```
 
-`status` skriver én linje per mappe, for eksempel `kontoer: 3 kryptert med den gjeldende hovednøkkelen, 0 med en tidligere, 0 ukryptert, 0 med en hovednøkkel som ikke er satt opp, 0 avvist (skadet eller endret)`, og til slutt `Sist skrevet med: den gjeldende hovednøkkelen`. Alt er i orden når tallene for «ukryptert», «med en hovednøkkel som ikke er satt opp» og «avvist» er 0 i alle mappene, og utgangskoden er 0. Er tallet for «med en hovednøkkel som ikke er satt opp» over 0, eller står det «Sist skrevet med: en hovednøkkel som ikke er satt opp», er hovednøkkelen feil (kode 1). API-et svarer da 503 «hovednokkel» og lager eller endrer ingen filer, heller ikke for nye brukere. «Avvist» betyr at filene er endret, og API-et svarer 500 «skadet». Gjenopprettes lagringsmappa til en ny server, må `basisUrl` peke på den nye adressen.
+Sjekk etterpå at `curl -s https://navigator.eksempel.no/api/konto` gir `401` med `"kode":"ikke-innlogget"`, og at feilloggen ikke har linjer med `Navigatøren-roller: avviste`. Gjenopprettes lagringsmappa til en ny server, må `basisUrl` peke på den nye adressen.
 
 Med automatisk oppdatering (avsnitt 12) på en ny server: lag driftsbrukeren, deploy key og en git-utsjekk som i avsnitt 2, legg `roller.php` fra passordhvelvet i utsjekken (`navigator/konfig/roller.php`, `root:www-data` 0640), og kjør installeren (avsnitt 12, «Første installasjon»). Den kopierer `roller.php` til `/var/www/navigator/delt/konfig/` og lager en ny `utrulling.php` med ny hemmelighet for webhooken; legg den nye hemmeligheten inn i webhooken i GitHub. Har du tatt vare på `utrulling.php`, kan du i stedet legge den i `/var/www/navigator/delt/konfig/` (`deploy:www-data` 0640) før installeren kjøres. Gjenopprett så lagringsmappa som over, med kommandoene fra `/var/www/navigator/current`. Slett utsjekken når alt virker.
 
@@ -233,9 +229,8 @@ Loggene: PHPs feillogg, med linjer som begynner med `Navigatøren-roller:`, `Nav
 | `/api/…` gir 404 fra Apache (HTML, ikke JSON) | `mod_rewrite` er ikke på, eller `AllowOverride` er ikke `All`. |
 | `/api/…` gir 403 fra Apache med «AH10411» i feilloggen | Gammel `api/.htaccess` uten flagget `B`. Oppdater koden. |
 | Siden er blank, og konsollen sier «Refused to execute inline script» | Hashen i CSP stemmer ikke med skriptet i `index.html`. `php navigator/verktoy/test-api.php <adresse>` skriver ut den riktige. Bytt den i `.htaccess`, nginx-oppsettet og `router.php`. |
-| Egne roller: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, SMTP uten TLS, eller hovednøkkelen mangler eller ikke er 32 byte. |
-| 503 med kode `hovednokkel` | Hovednøkkelen er feil (for eksempel etter en flytting), eller en tidligere nøkkel mangler under rotasjon. Ingenting er skrevet over, og det lages ingen nye filer. Sett riktig nøkkel og sjekk med `roller-krypter.php status`. Feilloggen sier om det er en enkelt fil, eller at lagringen ble sist skrevet med en annen nøkkel (`lagring/.hovednokkel-id` har id-en, ikke nøkkelen). Er nøkkelen virkelig tapt, kan arbeidsområdene bare leses med delingslenkene. |
-| 500 med kode `skadet` | En fil i lagringsmappa er endret, byttet eller flyttet, eller den er ukryptert og `godtaUkryptert` er `false`. Feilloggen sier hvilken. Gjenopprett fila fra sikkerhetskopien, eller kjør `roller-krypter.php migrer` hvis den er fra en utgave før krypteringen. |
+| Egne roller: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS. |
+| 500 med kode `skadet` | En fil i lagringsmappa er skadet (ikke gyldig JSON), har feil id (byttet med en annen fil), eller har et filformat denne utgaven ikke kan lese (for eksempel fra en utviklingsutgave). Feilloggen sier hvilken fil og hvorfor (`Navigatøren-roller: avviste …`). Ingenting er skrevet over. Gjenopprett fila fra sikkerhetskopien, eller slett den hvis den ikke trengs. De andre arbeidsområdene virker som før. |
 | 503 med kode `epost`, «Vi fikk ikke sendt e-posten akkurat nå …» | SMTP feilet. Feilloggen har linjen `Navigatøren-roller: e-post feilet: SMTP: …`: «får ikke kontakt» (vert, port eller brannmur), «STARTTLS feilet (sertifikatet kunne ikke godkjennes)» (sertifikatet passer ikke til `vert`, eller `cafil` mangler for en intern CA), «CA-fila i cafil kan ikke leses av PHP-brukeren» (feil sti, mappa eller fila kan ikke leses av `www-data`, eller fila ligger i `/tmp`, som Apache ikke ser med `PrivateTmp=true`), «tjeneren tilbyr ikke STARTTLS» (bruk port 587 med `tls` eller 465 med `ssl`), «uventet svar (innlogging): 535» (feil bruker eller passord), «uventet svar (RCPT TO): 550» (tjeneren avviser mottakeren eller avsenderen), eller «tidsavbrudd». En invitasjon som ikke kom fram, er lagret og kan sendes på nytt. Varselet før sletting prøves igjen ved neste rydding. |
 | E-postene kommer ikke fram, men ingen feil | Sjekk søppelpost, og SPF, DKIM og DMARC for avsenderdomenet. `fra` må være en adresse SMTP-tjenesten får sende fra. |
 | Oppdateringssiden svarer alltid 403 | Nøkkelen i konfig mangler eller er kortere enn 32 tegn, eller den eksterne tjenesten sender feil nøkkel. Med `Authorization: Bearer` på Apache trengs `CGIPassAuth On` (står i `api/.htaccess`). |

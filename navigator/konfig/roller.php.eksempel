@@ -4,11 +4,11 @@
  * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig virker Egne roller bare i utvikling
  * (php -S): da ligger lagringen i navigator/lagring og e-post går i logg-modus (lenkene skrives til lagring/epost.logg).
  * I drift svarer API-et 503 hvis fila mangler, hvis e-post er i logg-modus, hvis basisUrl ikke er https://, hvis
- * lagringen ligger inne i navigator/ (webroten), hvis hovednøkkelen mangler eller er ugyldig, eller hvis denne fila
- * ligger i lagringsmappa. Se README, «Drift av Egne roller», for sjekklista fra ROS-analysen og for krypteringen.
+ * lagringen ligger inne i navigator/ (webroten), eller hvis denne fila ligger i lagringsmappa. Se README, «Drift av
+ * Egne roller», for driftssjekklista.
  * En annen plassering kan settes med miljøvariabelen DATANAVIGATOR_KONFIG.
  *
- * Fila inneholder hemmeligheter (hovednøkkel, hemmelighet, SMTP-passord): rettighet 0600 eller 0640, eid av
+ * Fila inneholder hemmeligheter (hemmelighet, SMTP-passord): rettighet 0600 eller 0640, eid av
  * PHP-brukeren, aldri i git (konfig/roller.php står i .gitignore) og aldri i lagringsmappa eller i samme
  * sikkerhetskopi som den.
  */
@@ -22,32 +22,9 @@ return [
 
     // Minst 32 tegn. Står den tom, lages en tilfeldig hemmelighet i lagring/.hemmelighet første gang.
     // Brukes til konto-id-er (HMAC av e-post) og delingslenker. Byttes den, slutter alle delingslenker å virke.
-    // Anbefalt: sett den her. Ligger den i lagringsmappa, kan den som får tak i mappa (eller en sikkerhetskopi)
-    // sjekke om en bestemt e-postadresse har en konto. Finnes lagring/.hemmelighet allerede, kopier innholdet
-    // hit og slett fila (verdien må være den samme, ellers slutter innlogging og delingslenker å virke).
+    // Anbefalt: sett den her, så den ikke ligger i lagringsmappa. Finnes lagring/.hemmelighet allerede, kopier
+    // innholdet hit og slett fila (verdien må være den samme, ellers slutter innlogging og delingslenker å virke).
     'hemmelighet' => '',
-
-    // Hovednøkkelen for krypteringen av lagringen (arbeidsområder, endringslogger, kontoer med e-postadresser og lenker).
-    // 32 tilfeldige byte som base64 eller heks. Påkrevd i drift. Lag den med en av disse og lim inn:
-    //   php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
-    //   openssl rand -base64 32
-    //   php navigator/verktoy/roller-krypter.php ny-nokkel
-    // Den kan i stedet settes i miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL (f.eks. SetEnv i vhost-konfigen utenfor
-    // webroten, eller env[] i PHP-FPM-poolen), som går foran verdien her. Den skal ALDRI ligge i lagringsmappa.
-    // Ta vare på den et trygt sted (passordhvelv) adskilt fra sikkerhetskopien av lagringen: uten den kan
-    // arbeidsområdene bare åpnes med delingslenkene, og kontoer og endringslogger ikke i det hele tatt.
-    'hovednokkel' => '',
-
-    // Under nøkkelrotasjon: den gamle hovednøkkelen (eller flere), som fortsatt kan låse opp det som ikke er
-    // kryptert på nytt ennå. Alt som lagres, bruker 'hovednokkel'. Kjør verktoy/roller-krypter.php roter, og fjern
-    // så den gamle herfra. Kan også settes kommaskilt i miljøvariabelen DATANAVIGATOR_TIDLIGERE_HOVEDNOKLER.
-    // 'tidligereHovednokler' => [],
-
-    // Ukrypterte filer (fra en utgave før krypteringen) avvises som om de var endret utenfor Navigatøren (false,
-    // standard). Ellers kunne den som kan skrive i lagringsmappa, men ikke har hovednøkkelen, legge inn en ukryptert
-    // konto og få serveren til å dekryptere arbeidsområder for seg. Oppgraderer du fra en slik utgave: kjør
-    // verktoy/roller-krypter.php migrer (virker uansett denne verdien) og sjekk at status viser 0 ukryptert.
-    'godtaUkryptert' => false,
 
     'epost' => [
         'metode' => 'smtp', // mail (PHPs mail()) | smtp  (logg er bare for utvikling og avvises i drift)

@@ -6,7 +6,7 @@
 # Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
 #   a2enmod rewrite headers ssl && a2ensite datanavigator && apachectl configtest && systemctl reload apache2
 #
-# Bare HTTPS (ROS-analysen, vilkår 5): innloggingsnøkkelen, delingslenken og engangslenkene skal aldri gå i klartekst.
+# Bare HTTPS (README, driftssjekklista punkt 5): innloggingsnøkkelen, delingslenken og engangslenkene skal aldri gå i klartekst.
 # Port 80 sender bare videre til HTTPS. Sertifikatet kan f.eks. hentes med certbot; overvåk at det fornyes.
 <VirtualHost *:80>
     ServerName navigator.eksempel.no
@@ -69,12 +69,6 @@
     # Påkrevd i drift: lagringen for Egne roller skal ligge utenfor webroten, f.eks. /var/lib/datanavigator
     # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700. API-et nekter (503)
     # hvis lagringen ligger inne i navigator/, hvis konfig/roller.php mangler eller hvis basisUrl ikke er https://.
-    # Lagringen krypteres med en hovednøkkel som aldri skal ligge i lagringsmappa: 'hovednokkel' i konfig/roller.php,
-    # eller miljøvariabelen under (går foran konfig). Lag nøkkelen med: openssl rand -base64 32
-    # Står den her, må denne fila bare kunne leses av root (den er det vanligvis). Husk at verktøyene på kommandolinjen
-    # (verktoy/roller-krypter.php) da må få den samme variabelen. Med PHP-FPM kan den i stedet settes i poolen:
-    # env[DATANAVIGATOR_HOVEDNOKKEL] = …  Se README, «Kryptering av lagringen».
-    # SetEnv DATANAVIGATOR_HOVEDNOKKEL "<32 tilfeldige byte i base64>"
 
     # Automatisk oppdatering fra GitHub: etter hvert bytte av «current» må PHP slutte å bruke den gamle koden. Med
     # mod_php gjør utrulleren det med «apache2ctl graceful» / «systemctl reload apache2», med PHP-FPM med

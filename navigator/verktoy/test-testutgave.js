@@ -19,7 +19,7 @@
  * (gammel kode stenges, og en samtidig lagring med gammel kode angrer ikke fornyelsen), nøkkelskjermen kan ikke forlates
  * før avkrysning, husk på enheten, sikkerhetskopi
  * og gjenoppretting, slett), eksempelarbeidsområdet (uten innlogging, som leser uten skrivetilgang og uten lagring; endre,
- * tilbakestill og omlasting; aldri i lagringen), ingen klartekst i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
+ * tilbakestill og omlasting; aldri i lagringen), ingenting lesbart i lagringen, Rediger tekster (eier lagrer, andre ser endringen, andre kan
  * ikke lagre, Endrede tekster, Tilbakestill), at utfasede roller og tjenester er fjernet (ingen valg i Innstillinger; hovedsøket, søk i rolleoversikten, Altinn-roller,
  * enkelttilganger og pakkens tjenester treffer ikke utfasede roller og tjenester; utfasede valg sendt til API-et eller lagret i en eldre
  * rolle eller pakke fjernes stille, som i roller.php), fargetema, mobilbredde 390 px,
@@ -265,7 +265,8 @@ let nettleser;
   await side.waitForSelector('#tu-om', { timeout: 5000 }).catch(() => {});
   const om = await tekst(side, '#tu-om');
   sjekk('Om: «Om testutgaven» med ærlig sikkerhetstekst', /ikke en tilgangskontroll på serveren/.test(om) && /med tekniske grep endre innholdet/.test(om) && /overskrive eller slette/.test(om) && /heller ikke vi/.test(om) && /Contributor/.test(om), om.slice(0, 200));
-  sjekk('Om: synlige metadata og klartekst i tekster nevnes', /uten nøkkel/.test(om) && /loggdokumenter/.test(om) && /klartekst sammen med eierens bruker-id/.test(om), om.slice(0, 300));
+  sjekk('Om: synlige metadata og lesbare tekster nevnes', /uten delingskode/.test(om) && /loggdokumenter/.test(om) && /lesbart for alle sammen med eierens bruker-id/.test(om), om.slice(0, 300));
+  sjekk('Om: ingen omtale av kryptering', !/krypt|AES|fingeravtrykk av nøkkelen/i.test(om), (om.match(/.{40}(krypt|AES).{40}/i) || [''])[0]);
   const omSide = await side.evaluate(() => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelector('#tu-om')?.remove(); return k.textContent; });
   sjekk('Om: ingen påstander om e-post og kontofil i testutgaven', !/kontofil|innlogging med e-post|engangslenke|PDF, Word/i.test(omSide), (omSide.match(/.{60}(kontofil|innlogging med e-post|engangslenke|PDF, Word).{60}/i) || [''])[0]);
   await bilde(side, 'T02-om-testutgaven', false);
@@ -296,30 +297,31 @@ let nettleser;
   await side.click('#r-opprett');
   await side.waitForSelector('#r-nokkelside', { timeout: 15000 });
   const kode = await tekst(side, '#r-nokkel');
-  sjekk('nøkkelskjermen: «Krypteringsnøkkelen er <delingskode>.»', /^NAV1-[0-9a-f]{20}\.[A-Za-z0-9_-]{43}$/.test(kode) && (await tekst(side, '#r-nokkeltekst')) === `Krypteringsnøkkelen er ${kode}.`, await tekst(side, '#r-nokkeltekst'));
-  sjekk('nøkkelskjermen: varselteksten', (await tekst(side, '#r-nokkelvarsel')) === 'Ta godt vare på denne. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.');
+  sjekk('kodeskjermen: «Delingskoden er <delingskode>.»', /^NAV1-[0-9a-f]{20}\.[A-Za-z0-9_-]{43}$/.test(kode) && (await tekst(side, '#r-nokkeltekst')) === `Delingskoden er ${kode}.`, await tekst(side, '#r-nokkeltekst'));
+  sjekk('kodeskjermen: overskriften er «Ta vare på delingskoden», og kryptering nevnes ikke', (await tekst(side, '#r-nokkelside h1')) === 'Ta vare på delingskoden' && !/krypt/i.test(await tekst(side, '#r-nokkelside')), await tekst(side, '#r-nokkelside h1'));
+  sjekk('kodeskjermen: varselteksten', (await tekst(side, '#r-nokkelvarsel')) === 'Ta godt vare på denne. Uten koden kan dataene ikke hentes fram igjen – heller ikke av oss.');
   {
     const [dl] = await Promise.all([side.waitForEvent('download', { timeout: 10000 }).catch(() => null), side.click('#r-last-ned-nokkel')]);
     let inn = '';
     if (dl) { const fs = require('fs'); const f = await dl.path(); inn = f ? fs.readFileSync(f, 'utf8') : ''; }
-    sjekk('nøkkelskjermen: «Last ned nøkkelen som tekstfil» gir en .txt med nøkkelen', !!dl && /^krypteringsnokkel-[a-z0-9-]+\.txt$/.test(dl.suggestedFilename()) && inn.includes(kode), dl ? dl.suggestedFilename() : 'ingen nedlasting');
+    sjekk('kodeskjermen: «Last ned koden som tekstfil» gir en .txt med koden', !!dl && /^delingskode-[a-z0-9-]+\.txt$/.test(dl.suggestedFilename()) && inn.includes(kode) && !/krypt/i.test(inn), dl ? dl.suggestedFilename() : 'ingen nedlasting');
   }
-  sjekk('nøkkelskjermen: kan ikke gå videre før avkrysning', await side.isDisabled('#r-fortsett'));
+  sjekk('kodeskjermen: kan ikke gå videre før avkrysning', await side.isDisabled('#r-fortsett'));
   await side.click('#r-kopier-nokkel');
   const utklipp = await side.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  sjekk('«Kopier nøkkelen» kopierer setningen med koden', utklipp === `Krypteringsnøkkelen er ${kode}.`, utklipp);
+  sjekk('«Kopier koden» kopierer setningen med koden', utklipp === `Delingskoden er ${kode}.`, utklipp);
   await bilde(side, 'T12-nokkel', false);
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#r-nokkelside', { timeout: 10000 });
-  sjekk('nøkkelskjermen: navigasjon bort før avkrysning sender tilbake til nøkkelen', (await tekst(side, '#r-nokkel')) === kode && /^#\/roller/.test(await side.evaluate(() => location.hash)));
+  sjekk('kodeskjermen: navigasjon bort før avkrysning sender tilbake til nøkkelen', (await tekst(side, '#r-nokkel')) === kode && /^#\/roller/.test(await side.evaluate(() => location.hash)));
   await side.evaluate(() => { location.hash = '#/roller/eksempel'; });
   await side.waitForSelector('#r-nokkelside', { timeout: 10000 });
   await side.waitForTimeout(300);
-  sjekk('nøkkelskjermen: eksemplet kan ikke åpnes før avkrysning (nøkkelen vises fortsatt)', (await tekst(side, '#r-nokkel')) === kode
+  sjekk('kodeskjermen: eksemplet kan ikke åpnes før avkrysning (nøkkelen vises fortsatt)', (await tekst(side, '#r-nokkel')) === kode
     && await finnes(side, '#r-nokkelside') && !(await finnes(side, '#tu-eksempel-varsel')));
   await side.reload();
   await side.waitForSelector('#r-nokkelside', { timeout: 20000 });
-  sjekk('nøkkelskjermen: vises igjen etter omlasting før avkrysning (nøkkelen er ikke tapt)', (await tekst(side, '#r-nokkel')) === kode);
+  sjekk('kodeskjermen: vises igjen etter omlasting før avkrysning (nøkkelen er ikke tapt)', (await tekst(side, '#r-nokkel')) === kode);
   await side.check('#r-tatt-vare');
   await side.click('#r-fortsett');
   await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}$/.test(location.hash));
@@ -535,15 +537,15 @@ let nettleser;
   await klar(side);
   sjekk('den felles pakken og rollen er slettet igjen', /\(1\)/.test(await tekst(side, '#r-skr-t')) && (await side.$$eval('[data-rolle]', (l) => l.length)) === 1);
 
-  // ---------- ingen klartekst i lagringen ----------
-  console.log('Kryptering');
+  // ---------- ingenting lesbart i lagringen ----------
+  console.log('Lagring');
   const alt = JSON.stringify([...lager]);
-  const klartekst = ['Skoleleder', 'oppvekst', 'Kommunalsjef', 'Rektor', 'nav_syfo_dialog', 'sfo-leder', EIER, 'Eksempel kommune'].filter((x) => alt.includes(x));
-  sjekk('ingen klartekst i lagrede dokumenter (navn, roller, tjenester, bruker-id)', klartekst.length === 0, klartekst.join(', '));
+  const lesbart = ['Skoleleder', 'oppvekst', 'Kommunalsjef', 'Rektor', 'nav_syfo_dialog', 'sfo-leder', EIER, 'Eksempel kommune'].filter((x) => alt.includes(x));
+  sjekk('ingenting står lesbart i lagrede dokumenter (navn, roller, tjenester, bruker-id)', lesbart.length === 0, lesbart.join(', '));
   const ws = lager.get('arbeidsomrader/' + aid);
   sjekk('arbeidsområdet er { v:1, kid, z, iv, ct, endret }', ws && ws.v === 1 && Object.keys(ws).sort().join() === 'ct,endret,iv,kid,v,z', ws && Object.keys(ws).join());
   const loggDok = [...lager.keys()].filter((k) => k.startsWith(`arbeidsomrader/${aid}/logg/`));
-  sjekk('endringsloggen er kryptert i egne dokumenter', loggDok.length >= 1 && loggDok.every((k) => lager.get(k).v === 1 && lager.get(k).ct));
+  sjekk('endringsloggen ligger i egne dokumenter, i samme format som arbeidsområdet', loggDok.length >= 1 && loggDok.every((k) => lager.get(k).v === 1 && lager.get(k).ct));
   const ivFor = ws.iv;
   await gaa(side, `#/roller/${aid}/innstillinger`);
   await side.fill('#r-wsnavn', 'Eksempel kommune – oppvekst og skole');
@@ -623,7 +625,7 @@ let nettleser;
   sjekk('ingen bruker-id vises i delingsdialogen', !/user_/.test(await tekst(side, '#r-deldialog')));
   sjekk('delingsdialogen: ærlig om at redigering er en regel i siden', /tekniske grep/.test(await tekst(side, '#r-deldialog')) && /Contributor/.test(await tekst(side, '#r-deldialog')));
   await side.keyboard.press('Escape');
-  sjekk('redaktørlisten er kryptert (bruker-id-en står ikke i lagringen)', !JSON.stringify([...lager]).includes(LESER));
+  sjekk('redaktørlisten står ikke lesbart i lagringen (bruker-id-en finnes ikke der)', !JSON.stringify([...lager]).includes(LESER));
   await gaa(les, `#/roller/${aid}/rolle/${rid}`);
   sjekk('redaktøren åpner rollen for redigering', await finnes(les, '#r-lagre-rolle'));
   await les.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.');
@@ -636,6 +638,7 @@ let nettleser;
   const logg = await tekst(side, '#r-loggtabell tbody');
   sjekk('endringslogg: oppføringer fra begge redaktørene, med navn', /Lars Leser/.test(logg) && /Eva Eier/.test(logg) && /Redaktør lagt til/.test(logg) && !/user_|…/.test(logg), logg.slice(0, 300));
   sjekk('ingen bruker-id i endringsloggen', !/user_/.test(await side.evaluate(() => document.body.innerText)));
+  sjekk('endringslogg: opprettelsen har teksten om delingskoden, uten omtale av kryptering', /Bare de som har delingskoden, kan lese\./.test(logg) && !/krypt/i.test(logg), logg.slice(-300));
   await bilde(side, 'T21-endringslogg');
   await side.click('#r-logg-csv');
   await side.waitForSelector('#r-eksport-tekst');
@@ -648,7 +651,7 @@ let nettleser;
   await side.click('#r-kopier-kopi');
   await side.waitForSelector('#r-eksport-tekst');
   const kopi = await side.inputValue('#r-eksport-tekst');
-  sjekk('sikkerhetskopi: kryptert JSON med koden', /navigator\.testutgave\.sikkerhetskopi\.v1/.test(kopi) && kopi.includes(kode) && !kopi.includes('Skoleleder'));
+  sjekk('sikkerhetskopi: JSON med koden, uten lesbart innhold', /navigator\.testutgave\.sikkerhetskopi\.v1/.test(kopi) && kopi.includes(kode) && !kopi.includes('Skoleleder'));
   await side.keyboard.press('Escape');
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
   await side.click('#r-slett-rolle');
@@ -1123,7 +1126,7 @@ let nettleser;
   sjekk('eksempel: fjerningen er lagret', !(await eldreKilder()).includes('rolle:daglig-leder'), (await eldreKilder()).join());
   await gaa(ex, '#/roller/eksempel/logg');
   const eksLoggInn = await tekst(ex, '#innhold .r-tittelrad');
-  sjekk('eksempel: endringsloggen har egen innledning (ikke kryptert eller lagret)', /bare i denne nettleserfanen/.test(eksLoggInn) && !/Loggen er kryptert som resten/.test(eksLoggInn), eksLoggInn);
+  sjekk('eksempel: endringsloggen har egen innledning (ikke lagret)', /bare i denne nettleserfanen/.test(eksLoggInn) && !/Loggen vises bare for redaktører, og redaktørene/.test(eksLoggInn) && !/krypt/i.test(eksLoggInn), eksLoggInn);
   sjekk('eksempel: endringsloggen viser «Du», ikke «deg», som redaktør', (await ex.$$eval('#r-loggtabell tbody tr td:nth-child(2)', (l) => l.map((x) => x.textContent))).some((x) => x === 'Du')
     && !(await ex.$$eval('#r-loggtabell tbody tr td:nth-child(2)', (l) => l.map((x) => x.textContent))).includes('deg'));
   sjekk('eksempel: endringsloggen viser endringene', /Inspektører/.test(await tekst(ex, '#r-loggtabell tbody')) && /Opprettet arbeidsområdet/.test(await tekst(ex, '#r-loggtabell tbody')), await tekst(ex, '#r-loggtabell tbody'));
@@ -1414,10 +1417,10 @@ let nettleser;
 
   // ---------- generelt ----------
   sjekk('ingen alert/confirm/prompt eller popup', dialoger.length === 0, dialoger.join(' | '));
-  // Den eneste tillatte nedlastingen er nøkkelfilen fra nøkkelskjermen (brukeren ba om den).
+  // Den eneste tillatte nedlastingen er kodefilen fra kodeskjermen (brukeren ba om den).
   // Rapportene går via downloads.save; bare .odt og .ods (som claude.ai ikke tar imot) bruker reserven med en nedlastingslenke.
-  const andre = nedlastinger.filter((x) => !/^eier: krypteringsnokkel-[a-z0-9-]+\.txt$/.test(x) && !/^rapport: navigatoren-pakke-a-ordning\.(odt|ods)$/.test(x));
-  sjekk('ingen andre nedlastinger enn nøkkelfilen (og reserven for .odt og .ods i rapportene)', andre.length === 0, andre.join(' | '));
+  const andre = nedlastinger.filter((x) => !/^eier: delingskode-[a-z0-9-]+\.txt$/.test(x) && !/^rapport: navigatoren-pakke-a-ordning\.(odt|ods)$/.test(x));
+  sjekk('ingen andre nedlastinger enn kodefilen (og reserven for .odt og .ods i rapportene)', andre.length === 0, andre.join(' | '));
   sjekk('ingen delingskode i adressen', !adresser.some((a) => /NAV1-/.test(a)), adresser.filter((a) => /NAV1-/.test(a)).join(' '));
   const filer = fs.readdirSync(path.join(UT, 'assets')).concat(['index.html']).filter((f) => /\.(js|html|css)$/.test(f))
     .filter((f) => /tuTestDb|falskClaude/.test(fs.readFileSync(path.join(UT, f === 'index.html' ? '' : 'assets', f), 'utf8'))).join(', ');

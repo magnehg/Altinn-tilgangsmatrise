@@ -14,7 +14,7 @@ map $request_uri $datanavigator_sti {
     ~^(?<sti>[^?]*) $sti;
 }
 
-# Bare HTTPS (ROS-analysen, vilkår 5). Port 80 sender bare videre.
+# Bare HTTPS (README, driftssjekklista punkt 5). Port 80 sender bare videre.
 server {
     listen 80;
     listen [::]:80;             # IPv6; fjern linjene med [::] hvis serveren ikke har IPv6 (nginx -t sier da «Address family not supported»)
@@ -104,7 +104,5 @@ server {
 # PHP-FPM-poolen (f.eks. /etc/php/8.3/fpm/pool.d/www.conf) trenger for oppdateringssiden og Egne roller:
 #   request_terminate_timeout = 600          ; eller 0: hentingen fortsetter etter svaret og tar et par minutter
 #   php_admin_value[memory_limit] = 512M     ; minst 256M
-#   ; Valgfritt i stedet for 'hovednokkel' i konfig (går foran konfig). Fila må da bare kunne leses av root.
-#   ; env[DATANAVIGATOR_HOVEDNOKKEL] = <32 tilfeldige byte i base64>
 # Lagringsmappa (med lås, status og logg) skal ligge utenfor root, for eksempel /var/lib/datanavigator.
 # fastcgi_read_timeout trenger ikke økes, fordi svaret fra oppdateringssiden kommer med en gang.

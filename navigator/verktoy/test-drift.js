@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Sjekk av en utrullet Navigatøren (Apache eller nginx) utenfra, over HTTP(S). Kjøres etter hver utrulling
- * (ROS-analysen, vilkår 4 og 5), fra en maskin som når serveren:
+ * (README, driftssjekklista punkt 4 og 5), fra en maskin som når serveren:
  *
  *   node navigator/verktoy/test-drift.js <basis-URL> [valg]
  *     --ca <fil>            CA-sertifikat for et selvsignert testsertifikat (ellers brukes systemets rotsertifikater)
@@ -117,7 +117,7 @@ function cspFraHtaccess() {
 
   // ---------- sperrer ----------
   console.log('sperrer (skal gi 403 eller 404 uten innhold)');
-  const sperrer = ['/verktoy/', '/verktoy/test-api.php', '/verktoy/bygg-data.php', '/verktoy/roller-krypter.php', '/verktoy/test-smtp.php',
+  const sperrer = ['/verktoy/', '/verktoy/test-api.php', '/verktoy/bygg-data.php', '/verktoy/test-smtp.php',
     '/verktoy/bygg-data-lib.php', '/verktoy/.htaccess', '/data/', '/data/meta.json', '/data/tjenester-detaljer.json', '/data/.aktiv',
     '/data/.cache/', '/data/.bygg.laas', '/konfig/', '/konfig/roller.php', '/konfig/roller.php.eksempel', '/lagring/', '/lagring/.hemmelighet',
     '/lagring/epost.logg', '/api/oppdater.php', '/api/roller.php', '/api/.htaccess', '/.htaccess', '/.gitignore', '/.git/config',
@@ -132,7 +132,7 @@ function cspFraHtaccess() {
   for (const sti of sperrer) {
     let r;
     try { r = await hent(sti); } catch (e) { sjekk(`${sti} kan ikke hentes`, false, e.message); continue; }
-    const lekker = /"generert"|<\?php|hovednokkel|'nokkel'|'hemmelighet'|roller-krypt-1|"tjenester"\s*:|DATANAVIGATOR_API|"utgave"\s*:|\[remote/.test(r.kropp);
+    const lekker = /"generert"|<\?php|'nokkel'|'hemmelighet'|"tjenester"\s*:|DATANAVIGATOR_API|"utgave"\s*:|\[remote/.test(r.kropp);
     sjekk(`${sti}: ${r.status}`, (r.status === 403 || r.status === 404 || (r.status === 400 && sti.includes('%00'))) && !lekker, r.status + ' ' + r.kropp.slice(0, 120));
   }
   for (const [sti, type] of [['/', 'text/html'], ['/assets/app.js', 'javascript'], ['/assets/app.css', 'text/css'], ['/assets/favicon.svg', 'image/svg+xml'], ['/api/meta', 'application/json']]) {

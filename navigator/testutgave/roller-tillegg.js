@@ -3,7 +3,7 @@
  * Koden kjører i samme modul som roller.js og bruker hjelperne der (h, knapp, felt, dialog, rapi, sett …).
  * Funksjonene under erstatter dem med samme navn i roller.js (de opprinnelige er omdøpt i patcher.py):
  * innlogging med e-post → delingskode og claude-bruker-id; nedlasting → «Kopier»; delingslenke → delingskode.
- * Lagringen og krypteringen er i roller-lokal.js (TU).
+ * Lagringen er i roller-lokal.js (TU).
  * ========================================================================================================== */
 
 /* ---------- tekster som er annerledes i testutgaven (originalene huskes, så de ikke regnes som repoets tekster) ---------- */
@@ -23,11 +23,10 @@ const TU_TEKSTER = {
     ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
   personvernPunkter: [
-    'Alt i et arbeidsområde krypteres i nettleseren din før det lagres. Bare de som har delingskoden, kan lese det.',
+    'Bare de som har delingskoden, kan lese arbeidsområdet.',
     'Skriv ikke personnavn eller andre personopplysninger i roller og pakker. «Ansvarlig» er en funksjon, ikke en person.',
-    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en kryptert endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren: se Om testutgaven.',
+    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren: se Om testutgaven.',
   ],
-  rosTekst: 'Risiko- og sårbarhetsanalysen (ROS) gjelder Navigatøren med egen server, ikke lagringen i denne testutgaven.',
   lesBanner: (ws) => `Du ser «${ws}» med delingskoden. Du kan se roller, pakker og samlet tilgang og kopiere dem, men ikke endre. Vil du endre, `,
   lesBannerLenke: 'be eieren legge deg til som redaktør',
   lesBannerSlutt: '. Eieren finner deg ved å søke på navnet ditt.',
@@ -43,18 +42,18 @@ const TU_TEKSTER = {
   glemNettleser: 'Glem på denne enheten',
   loggUt: 'Glem på denne enheten',
   utlogget: 'Delingskodene er glemt på denne enheten.',
-  nyttTekst: 'Et nytt arbeidsområde er tomt og krypteres med en ny nøkkel. Du blir eier og får en delingskode som du må ta godt vare på.',
+  nyttTekst: 'Et nytt arbeidsområde er tomt. Du blir eier og får en delingskode som du må ta godt vare på.',
   tommeSteg: [
     ['Gi rollen et navn på en stillingstype', 'For eksempel «Skoleleder». Ikke bruk navnet på en person.'],
     ['Velg det rollen trenger', 'Altinns tilgangspakker, Altinn-roller, enkelttilganger og skreddersydde pakker. Roller arver ikke fra hverandre.'],
     ['Lag skreddersydde pakker ved behov', 'Velg enkelttjenester og handlinger fra Altinns pakker, for eksempel en pakke for «Enhetsleder».'],
     ['Legg til redaktører og del lesetilgang', 'Delingskoden gir lesetilgang. Redaktører legges til ved å søke opp navnet deres under «Del arbeidsområdet».'],
   ],
-  loggIngress: 'Alle endringer i arbeidsområdet, nyeste først. Loggen er kryptert som resten av arbeidsområdet, vises bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.',
+  loggIngress: 'Alle endringer i arbeidsområdet, nyeste først. Loggen vises bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.',
   wsNavnHjelp: 'Vises for redaktører og for alle med delingskoden. Ikke skriv personnavn.',
   lagringstidPunkter: [
-    'Arbeidsområdet lagres kryptert i lagringen til denne siden i claude.ai, til en redaktør sletter det.',
-    'Endringsloggen beholdes i 12 måneder, kryptert med samme nøkkel.',
+    'Arbeidsområdet lagres i lagringen til denne siden i claude.ai, til en redaktør sletter det.',
+    'Endringsloggen beholdes i 12 måneder.',
     'Delingskoden lagres bare i nettleseren din, og bare hvis du krysser av for «Husk på denne enheten».',
     'Mister alle delingskoden, er dataene tapt. Ta vare på koden, og ta sikkerhetskopi under «Delingskode og sikkerhet».',
   ],
@@ -64,7 +63,7 @@ const TU_TEKSTER = {
   delingslenke: 'Delingskode',
   kopierLenke: 'Kopier koden',
   fornyLenke: 'Forny koden',
-  fornyHjelp: '«Forny koden» krypterer arbeidsområdet på nytt med en ny nøkkel. Den gamle koden slutter straks å virke, også for dem du har delt med.',
+  fornyHjelp: '«Forny koden» gir arbeidsområdet en ny delingskode. Den gamle koden slutter straks å virke, også for dem du har delt med.',
   delIkkeEpost: 'Redaktørlisten og endringsloggen vises ikke for dem som bare har koden.',
   sistFornyet: (d) => `Koden ble sist fornyet ${d}.`,
   fornyet: 'Delingskoden er fornyet. Den gamle virker ikke lenger.',
@@ -79,7 +78,7 @@ const TU_TEKSTER = {
   godtok: (d) => `Lagt til ${d}`,
   minstEn: 'Det må alltid være minst én redaktør. Bare eieren kan legge til og fjerne redaktører. Redaktørene vises med navnet sitt fra claude.ai.',
   bForny: 'Forny delingskoden?',
-  bFornyTekst: ['Arbeidsområdet krypteres på nytt med en ny nøkkel. Den gamle koden slutter straks å virke, også for dem du har delt med og for redaktørene. Du må dele den nye koden på nytt.', 'Ta godt vare på den nye koden.'],
+  bFornyTekst: ['Arbeidsområdet får en ny delingskode. Den gamle koden slutter straks å virke, også for dem du har delt med og for redaktørene. Du må dele den nye koden på nytt.', 'Ta godt vare på den nye koden.'],
   bFornyKnapp: 'Forny koden',
   formatForklaring: [
     ['Tabell:', 'kopieres som en tabell du kan lime inn i Word eller e-post, til dokumentasjon og godkjenning.'],
@@ -139,7 +138,7 @@ function visRedaktorHjelp() {
 const TU_EKS_KNAPP = 'Prøv eksempelarbeidsområdet';
 const TU_EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
 const TU_EKS_INNGANG = 'Se hvordan Egne roller virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
-const TU_EKS_LOGG = 'Alle endringer i eksemplet, nyeste først. Loggen ligger bare i denne nettleserfanen, som resten av eksemplet, og forsvinner når du laster siden på nytt eller tilbakestiller eksemplet. I et ekte arbeidsområde er loggen kryptert, vises bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.';
+const TU_EKS_LOGG = 'Alle endringer i eksemplet, nyeste først. Loggen ligger bare i denne nettleserfanen, som resten av eksemplet, og forsvinner når du laster siden på nytt eller tilbakestiller eksemplet. I et ekte arbeidsområde vises loggen bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.';
 const TU_EKS_INNST = 'Gjelder hele eksemplet. Navnet og visningen kan endres her, men bare i denne fanen. Deling, sikkerhetskopi, overføring av eierskap og sletting finnes bare i ekte arbeidsområder.';
 const eksKnapp = (id, klasse = 'primar') => lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { klasse, ikon: 'mappe', id });
 function eksKort(id) {
@@ -252,7 +251,7 @@ function tuLesBanner(ws, aid) {
 /* ---------- inngangen: lagring må være tilgjengelig ---------- */
 export async function vis(deler, ctx) {
   C = ctx;
-  // Eksemplet virker uten lagring og uten innlogging (men ikke forbi nøkkelskjermen til et nytt arbeidsområde).
+  // Eksemplet virker uten lagring og uten innlogging (men ikke forbi kodeskjermen til et nytt arbeidsområde).
   if (deler[0] === TU.EKSEMPEL_ID && !S.tuVentende && !TU.ventende()) return visOriginal(deler, ctx);
   let ferdig = false;
   setTimeout(() => { if (!ferdig && gyldig()) sett(h('p', { class: 'henter', id: 'r-kobler' }, 'Kobler til lagringen i claude.ai …')); }, 200);
@@ -267,7 +266,7 @@ export async function vis(deler, ctx) {
     const v = TU.ventende();
     if (v && v.aid && v.kode) S.tuVentende = { arbeidsomrade: { id: v.aid, navn: v.navn || '' }, delingskode: v.kode };
   }
-  // Nøkkelskjermen etter opprettelse kan ikke forlates før nøkkelen er tatt vare på.
+  // Kodeskjermen etter opprettelse kan ikke forlates før delingskoden er tatt vare på.
   if (S.tuVentende) return visNokkel(S.tuVentende);
   // Står du i redaktørlisten, men kan ikke lagre i claude.ai, sier lesebanneret det (ikke «be eieren legge deg til»).
   if (deler[0] === 'delt') S.tuRedaktorUtenLagring = /^[0-9a-f]{20}$/.test(deler[1] || '') && kanLagre() === 'nei' && await TU.bareLes(deler[1]) === false ? deler[1] : null;
@@ -288,7 +287,7 @@ function visIngenLagring(venter) {
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-ingen-lagring' },
     overlinje(T.forsideOverlinje),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
-    avsnitt('Egne roller lagrer krypterte data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
+    avsnitt('Egne roller lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,
     h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/'))),
     eksKort('r-prov-eksempel-uten')));
@@ -396,7 +395,7 @@ function visLoggInn(melding = '') {
       h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, 'Slik virker det i testutgaven'),
       punkter([
         'Du bruker claude.ai-innloggingen din. Det er ingen e-post og ingen passord.',
-        'Alt i et arbeidsområde krypteres i nettleseren før det lagres. Delingskoden er nøkkelen: den som har den, kan lese.',
+        'Delingskoden gir lesetilgang: den som har den, kan lese arbeidsområdet.',
         'Siden lar bare redaktører endre. Eieren legger til redaktører ved å søke opp navnet deres. Det er en regel i siden, ikke en tilgangskontroll på serveren: den som har koden og kan lagre på nettstedet, kan med tekniske grep endre uansett (se Om testutgaven).',
         'Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen.',
       ], 'r-punkter r-liten'),
@@ -404,7 +403,7 @@ function visLoggInn(melding = '') {
   if (S.tuFokusKode) { S.tuFokusKode = false; setTimeout(() => { const f = document.getElementById('r-kode'); if (f) f.focus(); }, 30); }
 }
 
-/** Vises én gang når et arbeidsområde er opprettet: krypteringsnøkkelen (= delingskoden) må tas vare på.
+/** Vises én gang når et arbeidsområde er opprettet: delingskoden må tas vare på.
  *  Til brukeren har krysset av, kommer hen tilbake hit uansett hvor hen navigerer (også etter omlasting i fanen). */
 function visNokkel(ws) {
   const aid = ws.arbeidsomrade.id;
@@ -413,7 +412,7 @@ function visNokkel(ws) {
   TU.settVentende({ aid, kode, navn: ws.arbeidsomrade.navn });
   vaktNokkel();
   settKonto('ute');
-  C.tittel('Ta vare på krypteringsnøkkelen');
+  C.tittel('Ta vare på delingskoden');
   const tatt = h('input', { type: 'checkbox', id: 'r-tatt-vare' });
   const husk = h('input', { type: 'checkbox', id: 'r-husk-ny' });
   const videre = knapp('Gå til arbeidsområdet', { klasse: 'primar', id: 'r-fortsett', disabled: true, onclick: async () => {
@@ -424,38 +423,38 @@ function visNokkel(ws) {
     location.hash = rlenke(aid);
   } });
   tatt.addEventListener('change', () => { videre.disabled = !tatt.checked; });
-  // Last ned nøkkelen som en tekstfil (brukeren bekrefter nedlastingen i claude.ai).
-  const filnavn = `krypteringsnokkel-${String(ws.arbeidsomrade.navn).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arbeidsomrade'}.txt`;
-  const filtekst = `Navigatøren (testutgaven) – krypteringsnøkkel\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nKrypteringsnøkkel: ${kode}\r\n\r\nNøkkelen er også delingskoden: den som har den, kan lese arbeidsområdet.\r\nUten nøkkelen kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
-  const lastNed = knapp('Last ned nøkkelen som tekstfil', { klasse: 'sekundar', id: 'r-last-ned-nokkel', onclick: async () => {
+  // Last ned delingskoden som en tekstfil (brukeren bekrefter nedlastingen i claude.ai).
+  const filnavn = `delingskode-${String(ws.arbeidsomrade.navn).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arbeidsomrade'}.txt`;
+  const filtekst = `Navigatøren (testutgaven) – delingskode\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nDelingskode: ${kode}\r\n\r\nDen som har delingskoden, kan lese arbeidsområdet.\r\nUten koden kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
+  const lastNed = knapp('Last ned koden som tekstfil', { klasse: 'sekundar', id: 'r-last-ned-nokkel', onclick: async () => {
     lastNed.disabled = true;
     const r = await tuLastNedTekst(filnavn, filtekst);
     lastNed.disabled = false;
-    if (C) C.meld({ lagret: `Nøkkelen er lastet ned som ${filnavn}.`, reserve: `Prøvde å laste ned nøkkelen som ${filnavn}. Kommer det ingen fil, kopier nøkkelen i stedet.`, avslatt: 'Nedlastingen ble avbrutt.', opptatt: 'Vent litt, og prøv igjen.', feil: 'Kunne ikke laste ned filen. Kopier nøkkelen i stedet.' }[r] || '');
+    if (C) C.meld({ lagret: `Koden er lastet ned som ${filnavn}.`, reserve: `Prøvde å laste ned koden som ${filnavn}. Kommer det ingen fil, kopier koden i stedet.`, avslatt: 'Nedlastingen ble avbrutt.', opptatt: 'Vent litt, og prøv igjen.', feil: 'Kunne ikke laste ned filen. Kopier koden i stedet.' }[r] || '');
   } });
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt tu-nokkelkort', id: 'r-nokkelside' },
     overlinje(`Arbeidsområdet «${ws.arbeidsomrade.navn}» er opprettet`),
-    h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Ta vare på krypteringsnøkkelen'),
-    h('p', { class: 'r-tekst tu-nokkeltekst', id: 'r-nokkeltekst' }, 'Krypteringsnøkkelen er ', h('code', { class: 'tu-kode', id: 'r-nokkel' }, kode), '.'),
-    h('p', { class: 'r-tekst', id: 'r-nokkelvarsel' }, h('strong', {}, 'Ta godt vare på denne. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.')),
-    h('div', { class: 'r-knapperad' }, knapp('Kopier nøkkelen', { klasse: 'sekundar', id: 'r-kopier-nokkel', onclick: () => kopierMedMelding(`Krypteringsnøkkelen er ${kode}.`, 'Nøkkelen er kopiert.') }),
+    h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Ta vare på delingskoden'),
+    h('p', { class: 'r-tekst tu-nokkeltekst', id: 'r-nokkeltekst' }, 'Delingskoden er ', h('code', { class: 'tu-kode', id: 'r-nokkel' }, kode), '.'),
+    h('p', { class: 'r-tekst', id: 'r-nokkelvarsel' }, h('strong', {}, 'Ta godt vare på denne. Uten koden kan dataene ikke hentes fram igjen – heller ikke av oss.')),
+    h('div', { class: 'r-knapperad' }, knapp('Kopier koden', { klasse: 'sekundar', id: 'r-kopier-nokkel', onclick: () => kopierMedMelding(`Delingskoden er ${kode}.`, 'Koden er kopiert.') }),
       lastNed),
-    avsnitt('Nøkkelen er også delingskoden: den som har den, kan lese arbeidsområdet. Del den bare med dem som skal se rollene, og helst ikke i samme melding som lenken til nettstedet. Du finner den igjen under «Del arbeidsområdet» så lenge arbeidsområdet er åpnet her.', 'r-hjelp'),
-    h('div', { class: 'r-avkryssrad' }, tatt, h('label', { for: 'r-tatt-vare' }, 'Jeg har tatt vare på nøkkelen')),
+    avsnitt('Den som har delingskoden, kan lese arbeidsområdet. Del den bare med dem som skal se rollene, og helst ikke i samme melding som lenken til nettstedet. Du finner den igjen under «Del arbeidsområdet» så lenge arbeidsområdet er åpnet her.', 'r-hjelp'),
+    h('div', { class: 'r-avkryssrad' }, tatt, h('label', { for: 'r-tatt-vare' }, 'Jeg har tatt vare på koden')),
     h('div', { class: 'r-avkryssrad' }, husk, h('label', { for: 'r-husk-ny' }, 'Husk på denne enheten')),
-    avsnitt('Du kommer tilbake hit til du har krysset av for at du har tatt vare på nøkkelen.', 'r-mini'),
+    avsnitt('Du kommer tilbake hit til du har krysset av for at du har tatt vare på koden.', 'r-mini'),
     h('div', { class: 'r-knapperad' }, videre))));
   const k = midt().querySelector('#r-kopier-nokkel');
   if (k) k.focus();
 }
-/** Sender tilbake til nøkkelskjermen hvis noen navigerer bort før nøkkelen er tatt vare på. */
+/** Sender tilbake til kodeskjermen hvis noen navigerer bort før koden er tatt vare på. */
 function vaktNokkel() {
   if (vaktNokkel.paa) return;
   vaktNokkel.paa = true;
   window.addEventListener('hashchange', () => {
     if (!S.tuVentende || /^#\/roller(\/|$)/.test(location.hash)) return;
     location.replace(rlenke('logg-inn'));
-    if (C) C.meld('Kryss av for at du har tatt vare på krypteringsnøkkelen før du går videre.');
+    if (C) C.meld('Kryss av for at du har tatt vare på delingskoden før du går videre.');
   });
 }
 
@@ -555,11 +554,11 @@ function visInnst(ws) {
       ws.delingslenke = s.delingslenke;
       C.meld(T.fornyet);
       visInnst(ws);
-      visEksport('Ny delingskode', `Krypteringsnøkkelen er ${s.delingslenke}.`, 'Den gamle koden virker ikke lenger. Ta godt vare på den nye. Uten nøkkelen kan dataene ikke hentes fram igjen – heller ikke av oss.');
+      visEksport('Ny delingskode', `Delingskoden er ${s.delingslenke}.`, 'Den gamle koden virker ikke lenger. Ta godt vare på den nye. Uten koden kan dataene ikke hentes fram igjen – heller ikke av oss.');
     } catch (f) { visFeil(sikFeil, f); }
   };
   const kopi = async () => {
-    try { visEksport(`sikkerhetskopi-${filnavn(ws.arbeidsomrade.navn)}.json`, await TU.sikkerhetskopi(aid), 'Sikkerhetskopien inneholder det krypterte arbeidsområdet, endringsloggen og delingskoden. Lagre teksten et trygt sted; den som har den, kan lese arbeidsområdet.'); } catch (f) { visFeil(sikFeil, f); }
+    try { visEksport(`sikkerhetskopi-${filnavn(ws.arbeidsomrade.navn)}.json`, await TU.sikkerhetskopi(aid), 'Sikkerhetskopien inneholder arbeidsområdet, endringsloggen og delingskoden. Lagre teksten et trygt sted; den som har den, kan lese arbeidsområdet.'); } catch (f) { visFeil(sikFeil, f); }
   };
   const gjenopprett = () => {
     const felt2 = h('textarea', { id: 'r-gjenopprett-tekst', class: 'felt r-felt r-mono tu-eksport', rows: '8', spellcheck: 'false' });
@@ -609,7 +608,7 @@ function visInnst(ws) {
     h('div', { class: 'r-innst' },
       navnSkjema,
       h('section', { class: 'r-kort r-seksjon', id: 'r-sikkerhet', 'aria-labelledby': 'r-sikkerhet-t' }, h('h2', { class: 'r-h2', id: 'r-sikkerhet-t' }, 'Delingskode og sikkerhet'),
-        avsnitt('Arbeidsområdet er kryptert i nettleseren med delingskoden som nøkkel. Den som har koden, kan lese. Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen. Ta derfor vare på koden, og ta sikkerhetskopi.', 'r-tekst'),
+        avsnitt('Den som har delingskoden, kan lese arbeidsområdet. Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen. Ta derfor vare på koden, og ta sikkerhetskopi.', 'r-tekst'),
         kodeFelt('r-innst-kode', ws.delingslenke, T.delingslenke),
         h('div', { class: 'r-knapperad' }, knapp(T.kopierLenke, { klasse: 'primar liten', id: 'r-innst-kopier', onclick: () => kopierMedMelding(ws.delingslenke) }),
           knapp(T.fornyLenke, { klasse: 'sekundar liten', id: 'r-innst-forny', onclick: forny })),
@@ -617,7 +616,7 @@ function visInnst(ws) {
         h('div', { class: 'r-knapperad' }, knapp('Kopier sikkerhetskopi', { klasse: 'sekundar liten', id: 'r-kopier-kopi', onclick: kopi }),
           knapp('Gjenopprett fra sikkerhetskopi', { klasse: 'sekundar liten', id: 'r-gjenopprett', onclick: gjenopprett })),
         sikFeil,
-        avsnitt('Redigering: redaktørlisten ligger kryptert i arbeidsområdet, og siden lar bare redaktører endre. I testutgaven er dette en regel i siden, ikke en tilgangskontroll på serveren. Den som har delingskoden og kan lagre på nettstedet, kan med tekniske grep endre innholdet, også redaktørlisten. Den som ikke har koden, kan ikke lese innholdet, men kan overskrive eller slette det. Forny koden når noen ikke skal ha tilgang lenger, og ta sikkerhetskopi.', 'r-mini')),
+        avsnitt('Redigering: redaktørlisten ligger i arbeidsområdet, og siden lar bare redaktører endre. I testutgaven er dette en regel i siden, ikke en tilgangskontroll på serveren. Den som har delingskoden og kan lagre på nettstedet, kan med tekniske grep endre innholdet, også redaktørlisten. Den som ikke har koden, kan ikke lese innholdet, men kan overskrive eller slette det. Forny koden når noen ikke skal ha tilgang lenger, og ta sikkerhetskopi.', 'r-mini')),
       h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-minepost-t' }, h('h2', { class: 'r-h2', id: 'r-minepost-t' }, 'Deg og denne enheten'),
         avsnitt(`Du er ${S.tuId ? S.tuNavn || 'deg' : 'ikke innlogget'} og er ${eier ? 'eier av arbeidsområdet' : 'redaktør'}.`, 'r-tekst'),
         h('div', { class: 'r-knapperad' }, eier ? knapp(T.overforEierskap, { id: 'r-overfor', onclick: overfor }) : knapp(T.fjernMeg, { id: 'r-forlat', onclick: forlat }),
@@ -672,7 +671,7 @@ function delDialog(ws) {
   const tegn = () => {
     const kodeInn = h('input', { id: 'r-delingslenke', class: 'felt r-felt r-mono', type: 'text', readonly: true, value: ws.delingslenke, 'aria-describedby': 'r-del-hjelp' });
     const feil = feilboks('r-del-feil');
-    // Redaktører velges ved å søke på navn (capability user, search()); bare id-en lagres, kryptert, og vises aldri.
+    // Redaktører velges ved å søke på navn (capability user, search()); bare id-en lagres, og den vises aldri.
     const treff = h('ul', { class: 'tu-treff', id: 'r-redaktor-treff', role: 'listbox', 'aria-label': 'Treff' });
     const leggTil = async (p) => {
       try {

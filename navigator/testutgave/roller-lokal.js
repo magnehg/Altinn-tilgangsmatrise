@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – Egne roller uten PHP, med kryptering i nettleseren.
+/* Navigatøren, testutgaven – Egne roller uten PHP, lagret i claude.ai-lagringen.
  *
  * Svarer på de samme kallene som api/roller.php (arbeidsomrade…, delt, konto) slik at roller.js virker nesten uendret,
  * men lagrer i claude.ai-lagringen (capability db) og bruker claude-bruker-id (capability user) i stedet for e-post.
@@ -6,26 +6,25 @@
  * roller.php (samme grenser: navn 80 tegn, tekst 1000, 500 tilganger per pakke, bare delegable enkelttilganger,
  * CSV med ; og formelvern, integrasjonsformatet datanavigator.egen-rolle.v1, ArchiMate-modell i XML).
  *
- * Kryptering: hvert arbeidsområde har en tilfeldig 256-biters nøkkel. Dokumentet arbeidsomrader/<id> er
- * { v: 1, kid, z, iv, ct, endret } der ct er hele arbeidsområdet (navn, roller, pakker, redaktørliste) kryptert med
- * AES-GCM (ny tilfeldig IV for hver lagring, id-en som tilleggsdata, gzip før kryptering når nettleseren kan).
- * Endringsloggen ligger kryptert med samme nøkkel i arbeidsomrader/<id>/logg/<nnnnnn> (100 hendelser per dokument).
- * kid er et kort fingeravtrykk av nøkkelen. «gamle» er fingeravtrykkene til nøkler som er fornyet bort, så en fornyet
- * kode («virker ikke lenger») kan skilles fra en feil kode («passer ikke»). Ingen navn, roller, bruker-id-er eller
- * tekst står i klartekst. Synlig uten nøkkel: id, endret-tidspunkt, fingeravtrykkene, antall loggdokumenter og
- * omtrentlig størrelse (står i Om testutgaven).
+ * Lagringsformat: hvert arbeidsområde har en tilfeldig nøkkel, som er delen etter punktumet i delingskoden. Dokumentet
+ * arbeidsomrader/<id> er { v: 1, kid, z, iv, ct, endret } der ct er hele arbeidsområdet (navn, roller, pakker,
+ * redaktørliste), pakket med pakkInn() nedenfor (ny tilfeldig iv for hver lagring, id-en som tilleggsdata, gzip når
+ * nettleseren kan). Endringsloggen pakkes på samme måte i arbeidsomrader/<id>/logg/<nnnnnn> (100 hendelser per dokument).
+ * kid er en kort id avledet av nøkkelen. «gamle» er id-ene til nøkler som er fornyet bort, så en fornyet
+ * kode («virker ikke lenger») kan skilles fra en feil kode («passer ikke»). Uten nøkkelen ses bare id, endret-tidspunkt,
+ * kid og «gamle», antall loggdokumenter og omtrentlig størrelse (står i Om testutgaven).
  *
  * Samtidige endringer: før hver lagring leses dokumentet på nytt. Er det endret siden denne fanen leste det (en annen
  * fane, en annen redaktør, eller koden er fornyet), avvises lagringen med 409/410 i stedet for å skrive over. Slik kan
  * en lagring med den gamle nøkkelen ikke angre «Forny koden». (db har ingen transaksjoner, så et lite vindu mellom
  * kontrollen og skrivingen gjenstår; se Om testutgaven.)
  *
- * Hvem som endret noe, lagres som claude-bruker-id (kryptert) med merket ⟦b:…⟧ og byttes mot navnet fra claude.ai
+ * Hvem som endret noe, lagres som claude-bruker-id (inne i ct) med merket ⟦b:…⟧ og byttes mot navnet fra claude.ai
  * (user.profiles) når svaret lages. Id-en vises aldri.
  *
  * Delingskoden «NAV1-<id>.<nøkkel i base64url>» er det eneste som gir lesetilgang. Den står aldri i adressen; den
  * holdes i minnet, og lagres i localStorage bare når brukeren krysser av for «Husk på denne enheten».
- * Redigering: redaktørlisten (claude-bruker-id-er) ligger kryptert i arbeidsområdet, og siden lar bare redaktører
+ * Redigering: redaktørlisten (claude-bruker-id-er) ligger i arbeidsområdet, og siden lar bare redaktører
  * endre. Det er en regel i siden, ikke tilgangskontroll på serveren (se Om testutgaven).
  *
  * Eksempelarbeidsområdet (id «eksempel») ligger bare i minnet i denne fanen: det leses og skrives aldri i claude.ai-
@@ -113,19 +112,19 @@ function huskBrukertekster(ws) {
   for (const p of ws.pakker || []) { legg(p.navn); legg(p.beskrivelse); }
 }
 
-/* ---------- kryptering ---------- */
+/* ---------- pakking av dokumentene ---------- */
 async function gzip(u8, inn) {
   const s = new Blob([u8]).stream().pipeThrough(inn ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 const kanGzip = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
-async function fingeravtrykk(raa) {
+async function nokkelId(raa) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('navigator-testutgave|kid|' + b64url(raa))));
   return b64url(h.subarray(0, 12));
 }
 async function lagNokkel(aid, raa) {
   const key = await crypto.subtle.importKey('raw', raa, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  return { aid, raa, key, kid: await fingeravtrykk(raa), kode: 'NAV1-' + aid + '.' + b64url(raa) };
+  return { aid, raa, key, kid: await nokkelId(raa), kode: 'NAV1-' + aid + '.' + b64url(raa) };
 }
 async function pakkInn(verdi, n, tillegg) {
   let data = enc.encode(JSON.stringify(verdi));
@@ -147,7 +146,7 @@ async function pakkUt(dok, n, tillegg) {
   try {
     data = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fraB64(dok.iv), additionalData: enc.encode(tillegg) }, n.key, fraB64(dok.ct)));
   } catch {
-    throw new RFeil('Dataene kunne ikke låses opp, selv om delingskoden er riktig. De kan være skadet; gjenopprett fra sikkerhetskopi under Innstillinger.', 500, 'odelagt');
+    throw new RFeil('Dataene kunne ikke leses, selv om delingskoden er riktig. De kan være skadet; gjenopprett fra sikkerhetskopi under Innstillinger.', 500, 'odelagt');
   }
   if (dok.z) data = await gzip(data, false);
   return JSON.parse(dec.decode(data));
@@ -233,7 +232,7 @@ async function slettDok(sti) { const { db } = await tilk(); await db.doc(sti).de
 const wsSti = (aid) => 'arbeidsomrader/' + aid;
 const loggSti = (aid) => 'arbeidsomrader/' + aid + '/logg';
 
-/** Arbeidsområdet dekryptert. Kaster 404 (finnes ikke / ikke åpnet), 410 (koden er fornyet). */
+/** Arbeidsområdet, pakket ut. Kaster 404 (finnes ikke / ikke åpnet), 410 (koden er fornyet). */
 async function lesWs(aid, fraDeling = false) {
   if (erEks(aid)) return eksWs();
   await lastRing();
@@ -253,7 +252,7 @@ async function lesWs(aid, fraDeling = false) {
 const sistLest = new Map(); // aid → iv i dokumentet slik denne fanen sist leste (eller skrev) det
 /** Lagrer arbeidsområdet. Leser dokumentet på nytt først og avviser lagringen hvis det er endret et annet sted siden
  *  det ble lest, eller hvis koden er fornyet (så en lagring med gammel nøkkel aldri angrer en fornyelse).
- *  fornyFra = fingeravtrykket til nøkkelen som byttes ut (bare fra «Forny koden»). */
+ *  fornyFra = kid til nøkkelen som byttes ut (bare fra «Forny koden»). */
 async function lagreWs(ws, fornyFra = null) {
   ws.endret = na();
   if (erEks(ws.id)) { (await eksempel()).ws = klon(ws); huskBrukertekster(ws); return; }
@@ -262,7 +261,7 @@ async function lagreWs(ws, fornyFra = null) {
   if (naa) {
     if (naa.kid !== (fornyFra || n.kid)) {
       if (Array.isArray(naa.gamle) && naa.gamle.includes(n.kid)) throw new RFeil(MELDING_FORNYET, 410, 'fornyet');
-      throw new RFeil('Arbeidsområdet er kryptert med en annen nøkkel enn den du har. Åpne det på nytt med den gjeldende delingskoden.', 409, 'annen-nokkel');
+      throw new RFeil('Arbeidsområdet er lagret med en annen delingskode enn den du har. Åpne det på nytt med den gjeldende delingskoden.', 409, 'annen-nokkel');
     }
     if (sistLest.has(ws.id) && naa.iv !== sistLest.get(ws.id)) {
       throw new RFeil('Arbeidsområdet er endret et annet sted (i en annen fane eller av en annen redaktør) etter at du åpnet det. Endringen din er ikke lagret. Last siden på nytt og gjør den igjen.', 409, 'endret-annet-sted');
@@ -276,7 +275,7 @@ async function lagreWs(ws, fornyFra = null) {
   huskBrukertekster(ws);
 }
 
-/* ---------- endringslogg (kryptert) ---------- */
+/* ---------- endringslogg ---------- */
 const LOGGTYPER = {
   'arbeidsomrade.opprettet': ['Opprettet arbeidsområdet', 'deling'],
   'arbeidsomrade.endret': ['Endret navn på arbeidsområdet', 'deling'],
@@ -326,12 +325,15 @@ async function lesLogg(aid) {
   }
   return ut;
 }
+/* Detaljene når et arbeidsområde opprettes. Eldre oppføringer med en tidligere ordlyd vises med den gjeldende. */
+const LOGG_OPPRETTET = 'Bare de som har delingskoden, kan lese.';
+const LOGG_OPPRETTET_TIDLIGERE = ['Kryptert med en ny nøkkel. Bare de som har delingskoden, kan lese.'];
 function loggvisning(liste) {
   const grense = na() - R_LOGG_BEHOLD;
   return liste.filter((x) => Number(x.tid) >= grense).reverse().map((x) => {
     const [navn, kat] = LOGGTYPER[x.type] || [x.type, 'annet'];
-    return { tid: iso(Number(x.tid)), av: x.av, type: x.type, handling: navn, kategori: kat, objekt: x.objekt,
-      detaljer: x.detaljer };
+    const detaljer = x.type === 'arbeidsomrade.opprettet' && LOGG_OPPRETTET_TIDLIGERE.includes(x.detaljer) ? LOGG_OPPRETTET : x.detaljer;
+    return { tid: iso(Number(x.tid)), av: x.av, type: x.type, handling: navn, kategori: kat, objekt: x.objekt, detaljer };
   });
 }
 
@@ -972,7 +974,7 @@ export async function apneMedKode(tekst, husk = false) {
   return { aid: n.aid, navn: ws.navn, rediger: !!(t.id && medlemFor(ws, t.id)) };
 }
 
-/** Sikkerhetskopi: de krypterte dokumentene og koden, som JSON. */
+/** Sikkerhetskopi: dokumentene slik de ligger i lagringen, og koden, som JSON. */
 export async function sikkerhetskopi(aid) {
   await lastRing();
   const n = ring.get(aid);
@@ -982,7 +984,7 @@ export async function sikkerhetskopi(aid) {
   const logg = await loggDokumenter(aid);
   return JSON.stringify({
     format: 'navigator.testutgave.sikkerhetskopi.v1', laget: iso(na()), delingskode: n.kode,
-    merknad: 'Innholdet er kryptert. Delingskoden låser det opp; ta vare på fila, og del den bare med dem som skal kunne lese.',
+    merknad: 'Innholdet kan bare leses med delingskoden. Ta vare på fila, og del den bare med dem som skal kunne lese.',
     arbeidsomrade: ws, logg: Object.fromEntries(logg.map((d) => [d.id, d.data])),
   }, null, 1);
 }
@@ -1096,7 +1098,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       try {
         await lagreWs(ws);
       } catch (e) { ring.delete(aid); throw e; }
-      await logg(ws, MERKE_BRUKER(id), 'arbeidsomrade.opprettet', navn, 'Kryptert med en ny nøkkel. Bare de som har delingskoden, kan lese.');
+      await logg(ws, MERKE_BRUKER(id), 'arbeidsomrade.opprettet', navn, LOGG_OPPRETTET);
       return ok(201, { ...L.visning(ws, ws.medlemmer[0], id), delingskode: nk.kode });
     }
     const aid = d[1];
@@ -1164,7 +1166,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
           await lagreWs(ws, gammel.kid);
         } catch (e) { ring.set(aid, gammel); throw e; }
         if (gammel.husk) huskKode(aid, true);
-        // Endringsloggen krypteres på nytt med den nye nøkkelen.
+        // Endringsloggen pakkes på nytt med den nye nøkkelen.
         const bitar = [];
         for (let i = 0; i < loggliste.length; i += R_LOGG_PER_DOK) bitar.push(loggliste.slice(i, i + R_LOGG_PER_DOK));
         for (let i = 0; i < bitar.length; i++) {

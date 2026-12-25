@@ -277,6 +277,19 @@ git($GAMMEL, 'add', 'navigator/assets/lokal-endring.txt');
     '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
 sjekk('installer: avviser en utsjekk med lokale endringer (uten --tving)', $k === 1 && str_contains($u, 'lokale endringer') && !is_link("$TMP/rot2/current"), $u);
 git($GAMMEL, 'reset', '-q', '--hard');
+// Uten --fra (ny server, slik installer-server.sh gjør): delt/data er tom, og datafilene fra git legges der før sjekkene.
+[$k, $u] = kjor([PHP_BINARY, "$GAMMEL/navigator/verktoy/utrull.php", 'installer', '--rot', "$TMP/rot3", '--tilstand', "$TMP/tilstand3",
+    '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
+sjekk('installer uten --fra: kode 0, current finnes, og delt/data har datafilene fra git (uten .aktiv)', $k === 0 && is_link("$TMP/rot3/current")
+    && is_file("$TMP/rot3/delt/data/meta.json") && is_file("$TMP/rot3/delt/data/.htaccess") && !file_exists("$TMP/rot3/delt/data/.aktiv"), $u);
+// Som root: en symlenke der installeren skal lage en mappe (lagt der av driftsbrukeren etter et avbrutt forsøk), stopper den.
+@mkdir("$TMP/rot4/delt", 0755, true);
+symlink("$TMP/mal-for-symlenke", "$TMP/rot4/delt/konfig");
+@mkdir("$TMP/mal-for-symlenke", 0700);
+[$k, $u] = kjor([PHP_BINARY, "$GAMMEL/navigator/verktoy/utrull.php", 'installer', '--rot', "$TMP/rot4", '--tilstand', "$TMP/tilstand4",
+    '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
+sjekk('installer: stopper ved en symlenke i stedet for delt/konfig, og målet er urørt', $k === 1 && str_contains($u, 'er en symlenke')
+    && (fileperms("$TMP/mal-for-symlenke") & 0777) === 0700 && !is_dir("$TMP/tilstand4"), $u);
 
 $kfg = require $KONFIG;
 $HEMMELIGHET = $kfg['github']['hemmelighet'];

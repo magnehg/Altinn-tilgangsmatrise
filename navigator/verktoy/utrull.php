@@ -1441,6 +1441,13 @@ function ut_installer(array $valg): int
     }
     echo "Installerer automatisk oppdatering i $rot (tilstand $tilstand, driftsbruker $bruker, webgruppe $webgruppe).\n";
     // Mappene. ko/ har sticky-bit: webserveren skriver ønsker der, men kan ikke bytte ut filer som tilhører andre.
+    // Som root: mappene kan eies av driftsbrukeren fra et tidligere forsøk. En symlenke der ville fått chmod og chown til å
+    // gjelde målet (lchown følger ikke lenker, men chmod gjør det), så da stopper installeren i stedet.
+    foreach ([$rot, "$rot/releases", "$rot/delt", "$rot/delt/data", "$rot/delt/konfig", $tilstand, "$tilstand/ko", "$tilstand/logg"] as $m) {
+        if (is_link($m)) {
+            throw new UtFeil("installer: $m er en symlenke. Fjern den og kjør installeren på nytt.");
+        }
+    }
     foreach ([[$rot, 0755], ["$rot/releases", 0755], ["$rot/delt", 0755]] as [$m, $modus]) {
         if (!is_dir($m) && !@mkdir($m, $modus, true)) {
             throw new UtFeil("installer: kan ikke lage $m.");
@@ -1605,6 +1612,11 @@ function ut_installer_utgave(array $valg): int
         echo '  Første utgave er tuppen av ' . $k['gren'] . ': ' . substr($sha, 0, 12) . ".\n";
     }
     $navn = ut_lag_utgave($k, $sha);
+    if ($fra === null) {
+        // Uten --fra er delt/data tom: legg datafilene fra git i utgaven der før sjekkene (navigator/data i utgaven er en
+        // symlenke hit, og sjekkene krever data/.htaccess og meta.json). Filer som finnes fra før, beholdes.
+        ut_synk_data($k, ut_releases($k) . "/$navn", null);
+    }
     $feil = ut_sjekk_utgave($k, ut_releases($k) . "/$navn", $sha);
     if ($feil !== []) {
         ut_fjern(ut_releases($k) . "/$navn");

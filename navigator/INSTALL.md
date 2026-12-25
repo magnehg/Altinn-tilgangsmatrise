@@ -2,6 +2,35 @@
 
 Denne veiledningen gjelder en vanlig Linux-server (LAMP) med Apache eller nginx. Den er prøvd på Ubuntu 24.04 med Apache 2.4.58 (mod_php, og med PHP-FPM 8.3) og med nginx 1.24 og PHP-FPM 8.3, alle med HTTPS.
 
+## Raskest: installasjonsskriptet
+
+På en server med Ubuntu eller Debian der Apache med mod_php (PHP 8.1 eller nyere) allerede kjører, gjør `navigator/verktoy/installer-server.sh` det avsnitt 1–12 beskriver: pakkene og Apache-modulene, driftsbrukeren `deploy` med deploy key, den første utgaven i `/var/www/navigator` med automatisk oppdatering fra GitHub, konfigen med nye hemmeligheter, vhosten med HTTPS (Let's Encrypt med certbot, eller et sertifikat du har), sudoers-regelen og cron for utrulleren, første datahenting og en sluttsjekk med ✔/✘. Det spør om domene, e-post til Let's Encrypt, SMTP (kan fylles inn senere), avsender, gren og repo, og stopper to ganger for det du gjør i GitHub: deploy key og webhook.
+
+Last ned skriptet til en mappe bare du kan skrive i (ikke `/tmp`, der en annen bruker kunne bytte ut fila mellom gjennomlesingen og kjøringen), les det, og kjør akkurat den fila. Vil du være sikker på hvilken utgave du får, bytter du `main` i adressen med commit-en du har sett gjennom på GitHub (hele sha-en):
+
+```bash
+mkdir -p -m 0700 ~/navigatoren-installasjon && cd ~/navigatoren-installasjon
+curl -fsSLO https://raw.githubusercontent.com/magnehg/Altinn-tilgangsmatrise/main/navigator/verktoy/installer-server.sh
+less installer-server.sh                      # les gjennom før du kjører det som root
+sudo bash installer-server.sh                 # --hjelp viser alle valgene
+sudo cat /root/navigatoren-oppsett.txt        # hemmelighetene: legg dem i passordhvelvet …
+sudo shred -u /root/navigatoren-oppsett.txt   # … og slett fila
+```
+
+Kjør det i en terminal (over SSH: `ssh -t`). Uten terminal stopper skriptet før det endrer noe, med mindre du bruker `--ikke-interaktiv` og gir svarene som valg.
+
+Før du starter: DNS for domenet peker på serveren, port 80 og 443 er åpne inn (Let's Encrypt og webhooken fra GitHub), og serveren når `github.com` på port 22 (SSH) og `platform.altinn.no` og `altinncdn.no` på 443. Med Let's Encrypt sjekker skriptet at domenet finnes i DNS før det setter opp noe.
+
+Skriptet kan kjøres på nytt etter en feil, eller for å legge inn SMTP senere (`--smtp-vert …`): det som er gjort, blir stående, og hemmelighetene beholdes. Svarene fra forrige gang er standardverdiene, også sertifikatet: et eget sertifikat som står i vhosten, brukes videre. Ble domenet feil, byttes det med `--domene <riktig> --bytt-domene` (eller ved å svare ja når skriptet spør); da skrives `adresse` i `utrulling.php`, `basisUrl` i `roller.php` og vhosten om, etter at sertifikatet for det nye domenet finnes. Feiler certbot, legges vhosten tilbake slik den var.
+
+Andre nettsteder: vhosten er en egen fil (`datanavigator.conf`), og PHP-innstillingene Navigatøren trenger (`memory_limit` og `serialize_precision`), står bare i den, som `php_admin_value`. Feiler `apachectl configtest` med den nye vhosten, legges den gamle tilbake. Dette gjelder hele Apache: modulene `rewrite`, `headers`, `ssl` og `alias` slås på hvis de er av (de endrer ikke andre nettsteder før de selv bruker dem, men `ssl` gir Apache `Listen 443`; lytter en annen tjener allerede på 443, stopper skriptet før det endrer noe), og `ServerTokens Prod` (avsnitt 3, med en kopi av den gamle `security.conf` i `/var/backups/navigatoren`). `mod_deflate` slås ikke på, fordi den ville komprimert svarene til alle nettstedene.
+
+Driftsbrukeren `deploy` lages hvis den ikke finnes. Finnes den fra før, må den være en ren driftsbruker (skallet `nologin`, ingen andre grupper, ingen andre sudo-regler, egen hjemmemappe); ellers stopper skriptet uten å endre den, fordi den kjører kode fra GitHub hvert minutt. Alt i hjemmemappa til `deploy` gjøres som `deploy`, og root kjører aldri `roller.php` (den ligger i en mappe `deploy` eier); den leses av `www-data`.
+
+Alle svarene kan gis som valg eller miljøvariabler, også for en kjøring uten spørsmål (`--ikke-interaktiv`). Loggen, uten hemmeligheter, er `/var/log/navigatoren-installasjon.log`. Sluttsjekken logger inn på SMTP-tjeneren og prøver avsenderadressen (uten å sende e-post). Når SMTP eller avsenderen endres, legges en kopi av den gamle `roller.php` i `/var/backups/navigatoren` (bare root, de tre siste); kopiene har hemmelighetene, så slett dem når du ikke trenger dem. Den eksterne pingen (avsnitt 7) settes opp på den andre serveren; skriptet skriver ut crontab-linjene. Med PHP-FPM eller nginx følger du avsnittene under.
+
+`sudo bash navigator/verktoy/test-installer.sh --ja-slett-testoppsettet` prøver skriptet fra rent oppsett, også ny kjøring, feil og forsøk på å misbruke driftsbrukeren, og kjører `test-api.php` og `test-drift.js` mot resultatet. Testen sletter oppsettet til Navigatøren og trenger root og apt, så den kjøres bare i en container eller på en testmaskin, ikke i GitHub Actions (der sjekkes skriptet med `shellcheck`). `sudo bash navigator/verktoy/test-installer.sh --rydd` fjerner testoppsettet.
+
 Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (med driftssjekklista) og «Oppdatere dataene».
 
 Kort om hvordan Navigatøren kjører:
@@ -136,11 +165,11 @@ sudo -u www-data php navigator/verktoy/bygg-data.php --versjonert --maks-fall 0.
 
 En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden henter bare når forrige vellykkede henting er eldre enn `minsteAvstand` (standard 6 timer), og venter `ventEtterFeil` (30 minutter) etter en feil. Kall hver time er derfor nok, og hyppigere kall gjør ingenting.
 
-På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på Navigatøren-serveren:
+På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på Navigatøren-serveren. Lim inn nøkkelen når kommandoen spør (den vises ikke, og havner ikke i historikken):
 
 ```bash
 sudo adduser --disabled-password --gecos '' navigator-ping
-sudo -u navigator-ping sh -c 'umask 077; printf "X-Oppdater-Nokkel: %s\n" "<nøkkel>" > ~/.navigator-nokkel'
+sudo -u navigator-ping bash -c 'umask 077; read -rs -p "Oppdateringsnøkkel: " n; echo; printf "X-Oppdater-Nokkel: %s\n" "$n" > ~/.navigator-nokkel'
 sudo crontab -u navigator-ping -e
 ```
 
@@ -162,7 +191,8 @@ Fra en maskin med Node.js og Playwright (for eksempel en utviklermaskin med repo
 
 ```bash
 node navigator/verktoy/test-drift.js https://navigator.eksempel.no
-OPPDATER_NOKKEL=<nøkkel> node navigator/verktoy/test-drift.js https://navigator.eksempel.no --oppdater   # med en full henting
+read -rs -p "Oppdateringsnøkkel: " OPPDATER_NOKKEL; echo; export OPPDATER_NOKKEL   # nøkkelen havner ikke i historikken
+node navigator/verktoy/test-drift.js https://navigator.eksempel.no --oppdater   # med en full henting
 ```
 
 Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og Cross-Origin-Opener-Policy, at hvert hode bare står én gang, og ingen versjon i `Server`) og at `http://` sender videre. Den sjekker også at `verktoy/`, `data/`, `konfig/`, `lagring/`, skjulte filer, eksempelfiler og andre PHP-filer gir 403 eller 404, også med `%2F`, `//` og `../`, og at oppdateringssiden avviser feil nøkkel. Til slutt åpner den forsiden, et område, en pakke, en tjeneste, Datakart i begge visningene og Egne roller i Chromium, uten konsollfeil og uten brudd på CSP. `--uten-nettleser` hopper over Chromium. `php navigator/verktoy/test-api.php https://navigator.eksempel.no` sjekker API-et grundigere. Begge rører bare data som er offentlige. `test-drift.js` sender ingen e-post og lager ingen konto. Bare med `--smtp-mappe <mappe>` (SMTP-tjeneren for test, se «Feilsøking») ber den om en innloggingslenke til en adresse på det reserverte domenet `.invalid`, logger inn med lenken og sletter arbeidsområdet og kontoen etterpå. Den brukte lenken ryddes bort av seg selv etter et døgn.

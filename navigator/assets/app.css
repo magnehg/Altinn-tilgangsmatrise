@@ -101,9 +101,8 @@ svg { flex: none; }
 .smuler ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .smuler li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .smuler li svg { stroke: var(--i2); }
-.smuler a, .smuler .smule-knapp { color: var(--text2); text-decoration: none; }
-.smuler a:hover, .smuler .smule-knapp:hover { color: var(--accent); text-decoration: underline; }
-.smule-knapp { border: 0; background: none; padding: 0; cursor: pointer; font-size: inherit; }
+.smuler a { color: var(--text2); text-decoration: none; }
+.smuler a:hover { color: var(--accent); text-decoration: underline; }
 .smuler [aria-current] { font-weight: 600; color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
 .filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
 .filter-gruppe { display: flex; align-items: center; gap: 12px; }
@@ -116,16 +115,16 @@ svg { flex: none; }
 .segment button:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
 .segment button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
 /* ---------- kolonner ---------- */
+/* Det er ingen venstrekolonne: fullmaktsområdene ligger i menyen i filterraden (megamenyen, se nederst). Midtkolonnen og
+   detaljkolonnen deler bredden omtrent 60/40 fra 901 px og opp; under det stables de. */
 .kolonner { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px; margin-top: 28px; }
-.omrader { flex: 1 1 280px; max-width: 360px; min-width: 0; }
-.midt { flex: 2 1 440px; min-width: 0; outline: none; }
-.hoyre { flex: 1 1 320px; max-width: 420px; min-width: 0; }
+.midt { flex: 3 1 440px; min-width: 0; outline: none; }
+.hoyre { flex: 2 1 320px; max-width: 560px; min-width: 0; }
 .hoyre:empty { display: none; }
-@media (min-width: 1180px) {
-  .omrader { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
+@media (min-width: 901px) {
   .hoyre { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
-  /* Forsiden med flytskjemaet: områdelisten står i siden og ruller med den, uten egen ramme og rulling. */
-  .forside-modus .omrader, .forside-modus .hoyre { position: static; max-height: none; overflow: visible; }
+  /* Forsiden med flytskjemaet: høyremenyen står i siden og ruller med den, uten egen ramme og rulling. */
+  .forside-modus .hoyre { position: static; max-height: none; overflow: visible; }
 }
 .etikett {
   font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px;
@@ -133,42 +132,6 @@ svg { flex: none; }
 }
 .etikett .tall { letter-spacing: 0.02em; text-transform: none; font-size: 13px; font-variant-numeric: tabular-nums; }
 .henter { color: var(--muted); font-size: 15px; margin: 0; }
-
-/* venstre: områder */
-.omrader-bryter { display: none; }
-.gruppe + .gruppe { margin-top: 28px; }
-.gruppe-tittel { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 400; display: flex; justify-content: space-between; gap: 8px; }
-.gruppe-tittel .tall { text-transform: none; letter-spacing: 0.02em; font-size: 13px; }
-.undergruppe { font-size: 13px; font-weight: 600; color: var(--text2); margin: 14px 0 0; padding: 0 0 6px 2px; }
-.undergruppe:first-of-type { margin-top: 0; }
-.omradeliste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--l3); }
-.omrade { border-bottom: 1px solid var(--l2); }
-.omrade-knapp {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px 8px 14px;
-  border: 0; background: none; cursor: pointer; text-align: left; font-size: 15px; color: var(--text2);
-}
-.omrade-knapp:hover { box-shadow: inset 0 0 0 1px var(--ab2); border-radius: 6px; }
-.omrade-knapp svg { stroke: var(--i2); transition: transform .15s ease; }
-.omrade-knapp .navn { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.omrade-knapp .tall { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.omrade.apen { margin: 6px 0 10px; }
-.omrade.apen .omrade-knapp { padding: 10px 12px 8px 14px; color: var(--ink); font-weight: 600; }
-.omrade.apen .omrade-knapp svg { stroke: var(--accent); transform: rotate(90deg); }
-.omrade.apen .omrade-knapp .navn { font-size: 16px; line-height: 1.3; }
-.omrade.apen .omrade-knapp .tall { margin-left: auto; white-space: nowrap; }
-.pakkeliste { list-style: none; margin: 0 0 4px 21px; padding: 2px 0 2px 8px; border-left: 2px solid var(--accent); }
-.pakke-rad {
-  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 12px; border-radius: 8px;
-  font-size: 15px; color: var(--ink); text-decoration: none;
-}
-.pakke-rad:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
-.pakke-rad .prikk { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--i1); }
-.pakke-rad .navn { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.pakke-rad .tall { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pakke-rad[aria-current] { background: var(--accentSoft); font-weight: 600; }
-.pakke-rad[aria-current] .prikk { background: var(--accent); border-color: var(--accent); }
-.pakke-rad.tom .navn { color: var(--muted); }
-.omrader-fot { padding: 12px 2px; font-size: 13px; color: var(--muted); }
 
 /* midten */
 .h1 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 46px; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: break-word; hyphens: auto; outline: none; }
@@ -327,7 +290,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .inn { animation: inn .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .inn, .skjelett i { animation: none; }
-  .omrade-knapp svg { transition: none; }
   /* Ingen bevegelse i hele Navigatøren (også Datakart, Egne roller og testutgaven): overganger og animasjoner blir øyeblikkelige. */
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
@@ -340,17 +302,9 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .nokkeltall > div:first-child { padding-left: 0; border-left: 0; }
   .h1 { font-size: 36px; }
   .kolonner { gap: 24px; margin-top: 20px; }
-  .omrader, .hoyre { max-width: none; }
-  /* Samme rekkefølge som i DOM-en (områder, innhold, detaljer), så Tab følger det man ser.
-     Områdelisten er lukket som standard på smale skjermer (se vis() i app.js). */
-  .omrader, .midt, .hoyre { flex-basis: 100%; }
-  .omrader-bryter {
-    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 16px;
-    border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); cursor: pointer; font-weight: 600; margin-bottom: 12px;
-  }
-  .omrader-bryter svg { stroke: var(--accent); }
-  .omrader-bryter[aria-expanded="false"] svg { transform: rotate(-90deg); }
-  .omrader-bryter[aria-expanded="false"] + div { display: none; }
+  .hoyre { max-width: none; }
+  /* Samme rekkefølge som i DOM-en (innhold, detaljer), så Tab følger det man ser. */
+  .midt, .hoyre { flex-basis: 100%; }
 }
 @media (max-width: 520px) {
   .merke-navn { font-size: 24px; }
@@ -529,7 +483,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tre-bool, .tre-tall { font-family: 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--accentInk); }
 
 /* ---------- #/om ---------- */
-.om-modus .omrader, .om-modus .hoyre, .om-modus .filtre { display: none; }
+.om-modus .omradevelger, .om-modus .hoyre, .om-modus .filtre { display: none; }
 .om-modus .midt { flex-basis: 100%; }
 .om { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 56px; max-width: 1180px; margin: 0 auto; }
 .om-toc { flex: 0 1 220px; min-width: 0; position: sticky; top: 16px; }
@@ -591,7 +545,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 @media (max-width: 760px) { .bunn .bunn-privat { margin-left: 0; text-align: left; } }
 @media (max-width: 900px) {
   .om-toc { position: static; flex-basis: 100%; }
-  .om-modus .omrader { display: none; }
 }
 @media (max-width: 520px) {
   .tema-rutenett { grid-template-columns: 1fr; }
@@ -625,7 +578,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 #kart-sok { display: none; }
 .kart-nettverk #kart-sok { display: block; }
 .kart-nettverk #sok-liste, .kart-nettverk #sok-fot { display: none; }
-.kart-modus .omrader, .kart-modus .hoyre { display: none; }
+.kart-modus .omradevelger, .kart-modus .hoyre { display: none; }
 .kart-modus .midt { flex-basis: 100%; }
 .kart-modus .kolonner { margin-top: 18px; }
 @media (max-width: 900px) {
@@ -678,6 +631,11 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tf-tekst { font-size: 0.93em; }
 .tf-liten { font-size: 0.85em; color: var(--muted); }
 .tf-liten a { color: var(--accentInk); }
+/* «223 pakker i 46 områder» åpner menyen over fullmaktsområdene: en knapp som ser ut som lenkene i figuren */
+.tf-lenkeknapp { padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: inherit; }
+.tf-lenkeknapp:hover { color: var(--ink); }
+.tf-lenkeknapp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+@media (pointer: coarse) { .tf-lenkeknapp { display: inline-flex; align-items: center; min-height: 44px; } }
 /* givere */
 .tf-giver { grid-column: 1; text-align: center; padding-bottom: 0.6em; }
 .tf-rolle { grid-row: 2; }
@@ -851,8 +809,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 }
 
 /* ---------- forsiden (skissen F01) ---------- */
-/* Områdelisten til venstre og detaljkolonnen til høyre vises som på de andre sidene. Nøkkeltallene står bare i
-   toppfeltet (ikke i innholdet), og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
+/* Det er ingen venstremeny; midtkolonnen og høyremenyen («Kom i gang») deler bredden. Nøkkeltallene står bare i
+   filterraden (ikke i innholdet), og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
 .forside { max-width: 1000px; margin: 0 auto; }
 .forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }
 .forside-sokrad .sok { order: 0; flex: 1 1 0; min-width: 0; max-width: none; }
@@ -876,7 +834,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
    Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
 @media (pointer: coarse) {
-  .knapp, .segment button, .visning-valg, .kart-lenke, .om-lenke, .innst-knapp, .omrader-bryter,
+  .knapp, .segment button, .visning-valg, .kart-lenke, .om-lenke, .innst-knapp, .mm-knapp,
   .bredde-valg button, .forside-sokknapp { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
@@ -885,7 +843,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .lukk, .ikonknapp { width: 44px; height: 44px; }
   .radio { min-height: 44px; }
   /* brødsmuler og lenken i bunnteksten: høyere trykkflate uten at teksten flytter seg */
-  .smuler a, .smuler .smule-knapp { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .smuler, .smuler ol { row-gap: 0; }
   .bunn-data a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
   /* søkeforslagene */
@@ -894,7 +852,9 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .eier-verdi .med-ikon > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
-/* forsiden: eksemplene står i høyremenyen */
+/* forsiden: eksemplene står i høyremenyen. Midtkolonnen med figuren trenger mer bredde enn på de andre sidene, så
+   høyremenyen står ved siden av fra ca. 1 100 px og under innholdet på smalere skjerm. */
+.forside-modus .midt { flex-basis: 640px; }
 .forside-hoyre .ogsa { margin-top: 0; }
 .forside-hoyre .side-merknad { margin-top: 14px; }
 
@@ -904,3 +864,219 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 body:not(.forside-modus) .nokkeltall { display: none; }
 .filterlinje .nokkeltall { margin: 0 0 0 auto; }
 .forside-modus .filterlinje .nokkeltall + .visning { margin-left: 0; }
+
+/* ---------- fullmaktsområdene: megamenyen (skissen F6, megameny-koden i app.js) ----------
+   Knappen står først i filterraden, foran brødsmulene, adskilt med en tynn strek. Panelet legger seg rett under filterraden,
+   over innholdet (position: absolute, så siden ikke flytter seg), med et slør bak. Kolonnene får like stor bredde; under
+   1100 px stables Særskilt under Allment (byggPanel() i app.js setter den rekkefølgen i HTML også, så tastaturet følger
+   den). Hver rad er minst 30 px høy, 44 px med grov peker. Under 900 px er menyen en dialog i fullskjerm.
+   Brødsmulene deler raden med knappen og visningsvalgene: de starter på 12rem og vokser til tekstens bredde, og en lang
+   sti brytes inne i brødsmulene i stedet for at visningsvalgene får en egen linje. */
+.filterlinje { position: relative; }
+.omradevelger { display: flex; align-items: center; flex: none; }
+.omradevelger + .smuler { flex: 1 1 12rem; max-width: max-content; padding-left: 20px; border-left: 1px solid var(--l5); margin-left: -12px; }
+/* Datakart, Om og Egne roller: knappen er skjult, så brødsmulene står ved sidens marg uten skillestrek. */
+:is(.om-modus, .kart-modus, .roller-modus) .omradevelger + .smuler { flex: 0 1 auto; max-width: none; padding-left: 0; border-left: 0; margin-left: 0; }
+.filterlinje { column-gap: 32px; }
+.mm-knapp {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px 0 14px;
+  border: 1px solid var(--l5); border-radius: 8px; background: var(--surface); color: var(--ink);
+  font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.mm-knapp:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
+.mm-knapp svg { stroke: currentColor; }
+.mm-knapp-ikon { color: var(--accent); }
+.mm-antall {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px;
+  border-radius: 12px; background: var(--l2); color: var(--text2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.mm-knapp-pil { color: var(--text2); transition: transform .15s ease; }
+.mm-knapp[aria-expanded="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.mm-knapp[aria-expanded="true"] .mm-knapp-ikon, .mm-knapp[aria-expanded="true"] .mm-knapp-pil { color: var(--surface); }
+.mm-knapp[aria-expanded="true"] .mm-antall { background: color-mix(in srgb, var(--surface) 22%, transparent); color: var(--surface); }
+.mm-knapp[aria-expanded="true"] .mm-knapp-pil { transform: rotate(180deg); }
+.mm-knapp:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.mm-slor { position: absolute; left: 0; right: 0; z-index: 25; background: rgb(8 20 18 / 0.32); }
+[data-tema="kontrollrom"] .mm-slor, [data-tema="terminal"] .mm-slor { background: rgb(0 0 0 / 0.55); }
+.mm-panel {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 40;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--l5); border-radius: 12px;
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.35);
+}
+.mm-panel[hidden] { display: none; }
+/* Områdene og forhåndsvisningen ruller hver for seg når panelet er høyere enn vinduet (lav skjerm, zoom). */
+.mm-hoved { flex: 1 1 auto; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 27%, 360px); grid-template-rows: minmax(0, 1fr); }
+.mm-kolonner, .mm-forh { min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.mm-kolonner { display: grid; grid-template-columns: repeat(var(--mm-kol, 4), minmax(0, 1fr)); align-content: stretch; }
+/* Skygge øverst og nederst når kolonnene ruller (lavt vindu, zoom), så det synes at det er mer å se. Dekklagene
+   (local) følger innholdet og skjuler skyggen ved start og slutt. */
+.mm-kolonner {
+  background:
+    linear-gradient(var(--surface) 40%, transparent) center top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--surface) 60%) center bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.18), transparent) center top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.18), transparent) center bottom / 100% 12px no-repeat scroll,
+    var(--surface);
+}
+/* Særskilt har færre og kortere navn enn Bransje og Privatperson, så kolonnene får litt ulik bredde. */
+.mm-fire .mm-kolonner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1.15fr); }
+.mm-kol { min-width: 0; padding: 18px 12px 16px; border-right: 1px solid var(--l2); }
+.mm-gtittel {
+  display: flex; justify-content: space-between; gap: 8px; margin: 0 6px 10px; font-size: 12px; font-weight: 400;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.mm-gtittel .tall { letter-spacing: 0.02em; font-size: 13px; }
+.mm-under { margin: 12px 6px 4px; font-size: 13px; font-weight: 700; color: var(--text2); }
+.mm-gtittel + .mm-under { margin-top: 0; }
+.mm-liste, .mm-pakker, .mm-d-liste, .mm-d-pakker { list-style: none; margin: 0; padding: 0; }
+.mm-omr {
+  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 4px 8px;
+  border: 0; border-radius: 6px; background: none; color: var(--text2); font: inherit; font-size: 14.5px; line-height: 1.3;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.mm-omr .navn, .mm-pakke .navn, .mm-d-knapp .navn, .mm-d-pakke .navn { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.mm-omr .tall, .mm-pakke .tall, .mm-d-knapp .tall, .mm-d-pakke .tall { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mm-omr:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
+.mm-omr.mm-vist { background: var(--accentSoft); color: var(--ink); }
+.mm-omr.mm-her { font-weight: 700; color: var(--ink); }
+.mm-omr.mm-her::before { content: ''; position: absolute; left: -6px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--accent); }
+.mm-omr:focus-visible, .mm-pakke:focus-visible, .mm-apne:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.mm-samle .navn { font-weight: 600; }
+.mm-forh {
+  padding: 18px;
+  background: var(--accentSoft); border-left: 1px solid var(--l3);
+}
+.mm-f-tittel { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 22px; line-height: 1.2; color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
+.mm-f-linje { margin: 2px 0 10px; font-size: 13.5px; color: var(--text2); }
+.mm-apne { display: inline-flex; align-items: center; min-height: 24px; font-weight: 700; color: var(--accentInk); text-decoration: none; }
+.mm-apne:hover { text-decoration: underline; color: var(--ink); }
+.mm-pakke {
+  display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 4px 8px; border-radius: 6px;
+  color: var(--ink); font-size: 14.5px; line-height: 1.3; text-decoration: none;
+}
+.mm-pakke:hover { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ab2); }
+.mm-pakke .prikk, .mm-d-pakke .prikk { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--i2); }
+.mm-pakke .tall { color: var(--text2); }
+.mm-pakke.tom .navn { color: var(--text2); }
+.mm-pakke.mm-her, .mm-d-pakke.mm-her { font-weight: 700; background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+.mm-pakke.mm-her .prikk, .mm-d-pakke.mm-her .prikk { background: var(--accent); border-color: var(--accent); }
+.mm-fot {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px;
+  padding: 10px 20px; border-top: 1px solid var(--l3); background: var(--surface); font-size: 13px; color: var(--muted);
+}
+.mm-fot p { margin: 0; }
+.mm-fot a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 700; color: var(--accentInk); }
+.mm-f-intro .mm-f-tittel { font-size: 20px; }
+.mm-f-intro .mm-f-under { display: block; max-width: 32ch; margin-top: 6px; font-size: 14.5px; line-height: 1.45; }
+.mm-hint kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-right: 3px; padding: 0 4px;
+  border: 1px solid var(--l6); border-radius: 4px; background: var(--input); font: 12px 'Source Sans 3', system-ui, sans-serif; color: var(--text2);
+}
+.mm-tom { padding: 20px; }
+@media (hover: none) and (pointer: coarse) { .mm-hint { display: none; } }
+/* 900–1099 px: fire kolonner blir for smale. Særskilt (4 områder) stables under Allment (7), den korteste kolonnen, så
+   begge gruppene synes øverst i panelet. byggPanel() legger Særskilt som nr. 2 i HTML (klassen mm-tre). */
+@media (max-width: 1099px) {
+  .mm-panel.mm-tre .mm-kolonner { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+  .mm-panel.mm-tre .mm-kol:nth-child(1) { grid-column: 1; grid-row: 1; border-bottom: 0; }
+  .mm-panel.mm-tre .mm-kol:nth-child(2) { grid-column: 1; grid-row: 2; padding-top: 14px; border-top: 1px solid var(--l2); }
+  .mm-panel.mm-tre .mm-kol:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+  .mm-panel.mm-tre .mm-kol:nth-child(4) { grid-column: 3; grid-row: 1 / span 2; }
+  .mm-hoved { grid-template-columns: minmax(0, 1fr) 290px; }
+}
+
+/* smal skjerm: knappen i full bredde over brødsmulene, dialog i fullskjerm */
+@media (max-width: 900px) {
+  .omradevelger { flex-basis: 100%; }
+  .mm-knapp { width: 100%; min-height: 48px; }
+  .mm-knapp-pil { margin-left: auto; }
+  .omradevelger + .smuler { padding-left: 0; border-left: 0; margin-left: 0; }
+  .mm-panel, .mm-slor { display: none !important; }
+}
+html.mm-laas, html.mm-laas body { overflow: hidden; }
+.mm-dialog {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: var(--surface); color: var(--ink);
+}
+.mm-dialog[hidden] { display: none; }
+.mm-d-hode { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--l3); }
+.mm-d-tittel { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 24px; line-height: 1.2; outline: none; }
+.mm-d-tittel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mm-lukk { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.mm-lukk svg { stroke: currentColor; }
+.mm-d-verktoy { padding: 12px 16px 12px; border-bottom: 1px solid var(--l3); }
+.mm-d-sok { position: relative; }
+.mm-d-sok .felt { height: 48px; }
+.mm-brikker { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.mm-brikke {
+  min-height: 44px; padding: 0 11px; border: 1px solid var(--l5); border-radius: 22px; background: var(--surface);
+  color: var(--text2); font: inherit; font-size: 14px; cursor: pointer;
+}
+.mm-brikke.aktiv { background: var(--ink); border-color: var(--ink); color: var(--surface); font-weight: 600; }
+.mm-d-rull { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 12px 32px; }
+.mm-d-gruppe { padding-top: 14px; scroll-margin-top: 0; }
+.mm-d-gtittel {
+  display: flex; justify-content: space-between; gap: 8px; margin: 0 4px 6px; font-size: 12px; font-weight: 400; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); outline: none;
+}
+.mm-d-gtittel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mm-d-gtittel .tall { letter-spacing: 0.02em; font-size: 13px; }
+.mm-d-under .mm-under { margin: 10px 4px 4px; }
+.mm-d-omr { border-bottom: 1px solid var(--l2); }
+.mm-d-knapp {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 6px 8px 10px;
+  border: 0; background: none; color: var(--ink); font: inherit; font-size: 15.5px; text-align: left; cursor: pointer;
+}
+.mm-d-knapp .mm-d-pil { stroke: var(--i2); transform: rotate(-90deg); transition: transform .15s ease; }
+.mm-d-knapp[aria-expanded="true"] { font-weight: 700; }
+.mm-d-knapp[aria-expanded="true"] .mm-d-pil { stroke: var(--accent); transform: none; }
+.mm-d-knapp.mm-her .navn { font-weight: 700; }
+.mm-d-knapp.mm-her { box-shadow: inset 3px 0 0 var(--accent); }
+.mm-d-pakker { margin: 0 0 8px 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--accent); }
+.mm-d-pakke {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: 8px;
+  color: var(--ink); font-size: 15px; text-decoration: none;
+}
+.mm-d-pakke.mm-her { background: var(--accentSoft); }
+.mm-d-pakke.tom .navn { color: var(--muted); }
+.mm-d-apne { font-weight: 700; color: var(--accentInk); }
+.mm-d-tom { padding: 16px 4px; color: var(--muted); }
+.mm-d-knapp:focus-visible, .mm-d-pakke:focus-visible, .mm-brikke:focus-visible, .mm-lukk:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Lav høyde (liggende telefon, 200–400 % zoom): topplinjen, filterfeltet og brikkene ville tatt nesten hele høyden og
+   latt listen bli igjen med noen få piksler. Da ruller hele dialogen som én flate (WCAG 1.4.10), og toppen blir lavere. */
+@media (max-height: 520px) {
+  .mm-dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .mm-d-rull { flex: none; min-height: auto; overflow: visible; }
+  .mm-d-hode { padding: 4px 12px; }
+  .mm-d-tittel { font-size: 20px; }
+  .mm-d-verktoy { padding: 8px 12px; }
+  .mm-brikker { margin-top: 8px; }
+}
+
+@media (pointer: coarse) {
+  .mm-omr, .mm-pakke { min-height: 44px; }
+  .mm-apne, .mm-fot a { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-knapp-pil, .mm-d-pil { transition: none; }
+}
+@media (forced-colors: active) {
+  .mm-knapp[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .mm-knapp[aria-expanded="true"] svg { color: HighlightText; }
+  .mm-knapp[aria-expanded="true"] .mm-antall { background: Canvas; color: CanvasText; }
+  .mm-panel, .mm-dialog { border: 2px solid CanvasText; }
+  .mm-slor { background: transparent; }
+  .mm-omr.mm-her::before { background: Highlight; }
+  .mm-omr.mm-vist, .mm-pakke.mm-her, .mm-d-pakke.mm-her { outline: 2px solid Highlight; outline-offset: -2px; }
+  .mm-d-knapp.mm-her { border-left: 3px solid Highlight; }
+  .mm-forh { border-left: 2px solid CanvasText; }
+  .mm-brikke.aktiv { outline: 2px solid Highlight; }
+  .mm-hint kbd { border-color: CanvasText; }
+  .mm-kolonner { background: Canvas; }
+  .tf-lenkeknapp { color: LinkText; }
+}
+/* Egne roller har ingen brødsmuler og ingen fullmaktsområder i filterraden */
+.roller-modus .omradevelger { display: none; }
+@media print { .omradevelger, .mm-panel, .mm-slor, .mm-dialog { display: none !important; } }

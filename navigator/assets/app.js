@@ -128,7 +128,6 @@ const tilstand = {
   omrader: [],
   omradeNavn: {},       // område-id → navn
   pakkeOmrade: {},      // pakke-id → område-id
-  apne: new Set(),      // åpne områder i venstre kolonne
   visAlle: false,       // vis alle rader i lange lister
   forrige: null,        // forrige rute (for fokusstyring)
   forsteVisning: true,
@@ -422,58 +421,512 @@ function tegnNokkeltall() {
   $('#nokkeltall').innerHTML = tall.map(([l, v, forkl, href]) => `<div${forkl ? ` title="${esc(forkl)}"` : ''}><dt>${l}</dt><dd>${href ? `<a href="${href}">${fmt(v)}<span class="skjult"> ${esc(l.toLowerCase())}: vis listen</span></a>` : fmt(v)}</dd></div>`).join('');
 }
 
-/* ---------- venstre: områder ---------- */
+/* ---------- fullmaktsområdene: megamenyen (skissen F6 «Megameny for områdene») ----------
+ * Det er ingen venstrekolonne. Knappen «Fullmaktsområder N» står først i filterraden, foran brødsmulene (N følger
+ * «Gjelder for»). Den åpner et bredt panel rett under filterraden, over innholdet, med et slør bak, så siden ikke flytter
+ * seg. Panelet åpnes bare ved klikk, Enter eller Mellomrom, aldri ved hover. Mønsteret er «disclosure navigation» i
+ * WAI-ARIA APG: en knapp med aria-expanded og aria-controls, ikke role="menu". Kolonnene er gruppene fra Altinn (Allment,
+ * Bransje, Særskilt og Privatperson med Innbygger og Vergemål), og «Gjelder for» skjuler kolonnene som ikke gjelder. Til
+ * høyre står en forhåndsvisning av pakkene i området som har fokus eller pekeren (ca. 150 ms forsinkelse og en trekantsone
+ * mot forhåndsvisningen, så en skrå musebevegelse ikke bytter område). Tastatur: Tab og piltastene mellom områdene,
+ * PageDown/PageUp mellom gruppene, bokstaver hopper til et område, → inn i pakkene, ← tilbake, Esc lukker og gir fokus
+ * til knappen. Panelet lukkes også ved klikk utenfor, når fokus
+ * forlater det, og ved navigasjon.
+ * Under 900 px er menyen en dialog i fullskjerm (role="dialog", aria-modal, fokusfelle) med filterfelt, brikker som
+ * hopper til en gruppe og et trekkspill der området folder ut pakkene. */
+const MM_SMAL = window.matchMedia('(max-width: 900px)');
+/** 901–1099 px: tre kolonner i panelet, og Særskilt står under Allment (den korteste kolonnen), se byggPanel(). */
+const MM_TRE = window.matchMedia('(max-width: 1099px)');
+const VERGEMAL = 'Vergemål';
+const mm = {
+  apen: false, dialog: false, forh: null, kilde: null,
+  timer: 0, fokusTimer: 0, over: null, pos: null, forrigePos: null, sistFlytt: 0,
+  apneD: new Set(), inert: [], lydTimer: 0, sokTekst: '', sokTid: 0,
+};
+const mmKnapp = $('#mm-knapp');
+const mmPanel = $('#mm-panel');
+const mmLukkIkon = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg>';
+const mmPilNed = '<svg aria-hidden="true" class="mm-d-pil" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>';
+
 function filterTekst() {
   return 'gjelder for ' + GJELDER[tilstand.for].toLowerCase();
 }
-function tegnOmrader(valgtPakke) {
-  const grupper = [['Organisasjon', 'Virksomhet'], ['Person', 'Privatperson']];
-  const ut = [];
-  for (const [gt, tittel] of grupper) {
-    const omr = tilstand.omrader.filter((o) => o.gruppetype === gt);
-    if (!omr.length) continue;
-    const nPakker = omr.reduce((n, o) => n + o.pakker.length, 0);
-    const under = [...new Set(omr.map((o) => o.gruppe))].sort((a, b) => a.localeCompare(b, 'nb'));
-    ut.push(`<section class="gruppe" aria-labelledby="gr-${gt}"><h2 class="gruppe-tittel" id="gr-${gt}"><span>${tittel}</span><span class="tall">${pl(omr.length, 'område', 'områder')} · ${pl(nPakker, 'pakke', 'pakker')}</span></h2>`);
-    for (const g of under) {
-      ut.push(`<h3 class="undergruppe">${esc(g)}</h3><ul class="omradeliste">`);
-      for (const o of omr.filter((x) => x.gruppe === g)) {
-        const apen = tilstand.apne.has(o.id);
-        const idL = 'pl-' + o.id;
-        ut.push(`<li class="omrade${apen ? ' apen' : ''}" data-omrade="${esc(o.id)}">
-<button type="button" class="omrade-knapp" aria-expanded="${apen}" aria-controls="${esc(idL)}">${ikon.ned}<span class="navn">${esc(o.navn)}</span><span class="tall">${apen ? pl(o.pakker.length, 'pakke', 'pakker') : fmt(o.pakker.length)}</span></button>`);
-        ut.push(`<ul class="pakkeliste" id="${esc(idL)}"${apen ? '' : ' hidden'}>`);
-        if (apen) {
-          for (const p of o.pakker) {
-            const valgt = p.id === valgtPakke;
-            ut.push(`<li><a class="pakke-rad${p.antallTjenester ? '' : ' tom'}" href="${lenke('pakke', p.id)}"${valgt ? ' aria-current="page"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(p.navn)}</span><span class="tall" title="Tjenester">${fmt(p.antallTjenester)}<span class="skjult"> tjenester</span></span></a></li>`);
-          }
-        }
-        ut.push('</ul></li>');
-      }
-      ut.push('</ul>');
-    }
-    ut.push('</section>');
-  }
-  if (!tilstand.omrader.length) ut.push(`<p class="tomt">Ingen fullmaktsområder passer med innstillingene. ${esc(tipsFiltre())}</p>`);
-  const totalt = tilstand.meta ? tilstand.meta.antall.omrader : tilstand.omrader.length;
-  ut.push(`<p class="omrader-fot">Viser ${fmt(tilstand.omrader.length)} av ${fmt(totalt)} fullmaktsområder (${esc(filterTekst())}).</p>`);
-  const boks = $('#omrader-innhold');
-  boks.innerHTML = ut.join('');
-  boks.removeAttribute('aria-busy');
+/** Området og pakken siden står i, for markeringen «du er her» i menyen. */
+function mmGjeldende() {
+  const r = lesRute();
+  if (r.type === 'pakke') return { omrade: tilstand.pakkeOmrade[r.id] || null, pakke: r.id };
+  if (r.type === 'omrade') return { omrade: r.id, pakke: null };
+  return { omrade: null, pakke: null };
 }
-function initOmrader() {
-  $('#omrader-innhold').addEventListener('click', (e) => {
-    const b = e.target.closest('.omrade-knapp');
-    if (!b) return;
-    const id = b.closest('.omrade').dataset.omrade;
-    if (tilstand.apne.has(id)) tilstand.apne.delete(id); else tilstand.apne.add(id);
-    tegnOmrader(lesRute().type === 'pakke' ? lesRute().id : null);
-    const ny = $(`.omrade[data-omrade="${CSS.escape(id)}"] .omrade-knapp`);
-    if (ny) ny.focus();
+/** Kolonnene: én per gruppe for virksomheter (Allment, Bransje, Særskilt, som i Altinn) og én for Privatperson med
+ *  Innbygger og Vergemål. Vergemål samles i én rad («Alle vergemålsområder») når virksomhetene også vises, så panelet
+ *  får plass i høyden. Med bare Privatperson får Innbygger og Vergemål hver sin kolonne, med alle områdene. */
+function mmKolonner({ samle = true } = {}) {
+  const omr = tilstand.omrader;
+  const grupper = (gt) => [...new Set(omr.filter((o) => o.gruppetype === gt).map((o) => o.gruppe))]
+    .sort((a, b) => a.localeCompare(b, 'nb'))
+    .map((g) => ({ navn: g, omrader: omr.filter((o) => o.gruppetype === gt && o.gruppe === g) }));
+  const org = grupper('Organisasjon');
+  const per = grupper('Person');
+  const kol = org.map((g) => ({ tittel: g.navn, antall: g.omrader.length, under: [{ navn: null, omrader: g.omrader }] }));
+  if (per.length && !org.length) {
+    per.forEach((g) => kol.push({ tittel: g.navn, antall: g.omrader.length, under: [{ navn: null, omrader: g.omrader }] }));
+  } else if (per.length) {
+    kol.push({ tittel: 'Privatperson', antall: per.reduce((n, g) => n + g.omrader.length, 0),
+      under: per.map((g) => ({ navn: g.navn, omrader: g.omrader, samle: samle && g.navn === VERGEMAL && g.omrader.length > 1 })) });
+  }
+  return kol;
+}
+const mmSamleTekst = (g) => (g === VERGEMAL ? 'Alle vergemålsområder' : 'Alle områdene i ' + g);
+const mmFold = (s) => String(s).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a');
+const mmTall = (n, en, flere) => `<span class="tall">${fmt(n)}<span class="skjult"> ${n === 1 ? en : flere}</span></span>`;
+
+/** Knappen i filterraden: antallet følger «Gjelder for». Panelet tegnes på nytt hvis det står åpent. */
+function tegnOmrader() {
+  tilstand.omraderLastet = true;
+  const a = $('#mm-antall');
+  a.innerHTML = `${fmt(tilstand.omrader.length)}<span class="skjult"> områder</span>`;
+  a.hidden = false;
+  oppdaterMMKnapper();
+  if (mm.apen) { if (mm.dialog) byggDialog(); else byggPanel(); }
+}
+/** Knappen og andre knapper som åpner menyen (snarveien på forsiden), styrer panelet på bred skjerm og dialogen på smal. */
+function oppdaterMMKnapper() {
+  document.querySelectorAll('#mm-knapp, [data-apne-omrader]').forEach((k) => {
+    k.setAttribute('aria-controls', MM_SMAL.matches ? 'mm-dialog' : 'mm-panel');
+    k.setAttribute('aria-expanded', String(mm.apen && (k === mm.kilde || k === mmKnapp)));
+    if (MM_SMAL.matches) k.setAttribute('aria-haspopup', 'dialog'); else k.removeAttribute('aria-haspopup');
   });
-  const bryter = $('#omrader-bryter');
-  bryter.addEventListener('click', () => bryter.setAttribute('aria-expanded', String(bryter.getAttribute('aria-expanded') !== 'true')));
+}
+
+/* --- bred skjerm: panelet --- */
+function mmForhNokkel(omradeId) {
+  const o = tilstand.omrader.find((x) => x.id === omradeId);
+  if (!o) return null;
+  return o.gruppetype === 'Person' && o.gruppe === VERGEMAL && $('#mm-panel [data-samle]') ? 'samle:' + VERGEMAL : o.id;
+}
+function byggPanel() {
+  const g = mmGjeldende();
+  const kol = mmKolonner();
+  // Med tre kolonner står Særskilt (kolonne 3) under Allment. Rekkefølgen i HTML blir da Allment, Særskilt, Bransje,
+  // Privatperson, så tastaturet og skjermleseren følger den synlige rekkefølgen (ned i kolonnen, så til høyre).
+  const tre = kol.length >= 4 && MM_TRE.matches;
+  if (tre) kol.splice(1, 0, kol.splice(2, 1)[0]);
+  const vergemalHer = g.omrade && (tilstand.omrader.find((o) => o.id === g.omrade) || {}).gruppe === VERGEMAL;
+  const rad = (o) => {
+    const her = o.id === g.omrade;
+    return `<li><a class="mm-omr${her ? ' mm-her' : ''}" href="${lenke('omrade', o.id)}" data-omrade="${esc(o.id)}"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}</a></li>`;
+  };
+  const kolonner = kol.map((k, i) => {
+    const deler = k.under.map((u) => {
+      const tittel = u.navn ? `<h3 class="mm-under">${esc(u.navn)}</h3>` : '';
+      if (u.samle) {
+        const her = vergemalHer && u.navn === VERGEMAL;
+        return `${tittel}<ul class="mm-liste"><li><button type="button" class="mm-omr mm-samle${her ? ' mm-her' : ''}" data-samle="${esc(u.navn)}" aria-controls="mm-forh"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(mmSamleTekst(u.navn))}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(u.omrader.length, 'område', 'områder')}</button></li></ul>`;
+      }
+      return `${tittel}<ul class="mm-liste">${u.omrader.map(rad).join('')}</ul>`;
+    }).join('');
+    return `<div class="mm-kol" role="group" aria-labelledby="mm-g-${i}" data-gruppe="${esc(k.tittel)}"><h2 class="mm-gtittel" id="mm-g-${i}"><span>${esc(k.tittel)}</span>${mmTall(k.antall, 'område', 'områder')}</h2>${deler}</div>`;
+  }).join('');
+  const nPakker = tilstand.omrader.reduce((n, o) => n + o.pakker.length, 0);
+  const tom = tilstand.omrader.length ? '' : (tilstand.omraderLastet
+    ? `<p class="tomt mm-tom">Ingen fullmaktsområder passer med innstillingene. ${esc(tipsFiltre())}</p>`
+    : '<p class="henter mm-tom" role="status">Henter fullmaktsområder …</p>');
+  mmPanel.className = 'mm-panel' + (kol.length >= 4 ? ' mm-fire' : '') + (tre ? ' mm-tre' : '');
+  mmPanel.innerHTML = `<div class="mm-hoved"><div class="mm-kolonner" style="--mm-kol:${kol.length || 1}">${kolonner}${tom}</div>
+<div class="mm-forh" id="mm-forh"></div></div>
+<div class="mm-fot"><p class="mm-hint"><span aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd></span><span class="skjult">Piltastene opp og ned</span> flytter · <kbd>A–Å</kbd> hopper · <span aria-hidden="true"><kbd>→</kbd></span><span class="skjult">høyre pil</span> til pakkene · <kbd>Esc</kbd> lukker</p>
+<p class="mm-sum">${tilstand.omraderLastet ? `${pl(tilstand.omrader.length, 'område', 'områder')} · ${pl(nPakker, 'pakke', 'pakker')} (${esc(filterTekst())}) · ` : ''}<a href="#/datakart">Se alle i datakartet</a></p></div>`;
+  // Uten gjeldende område (forsiden, søk) viser forhåndsvisningen en kort veiledning, og ingen rad ser valgt ut.
+  if (!mm.forh || !forhFinnes(mm.forh)) mm.forh = (g.omrade && mmForhNokkel(g.omrade)) || null;
+  tegnForh(mm.forh, true);
+}
+function forhFinnes(n) {
+  if (n.startsWith('samle:')) return !!mmPanel.querySelector(`[data-samle="${CSS.escape(n.slice(6))}"]`);
+  return tilstand.omrader.some((o) => o.id === n);
+}
+/** Forhåndsvisningen: pakkene i området (antall tjenester, lenke til pakken) og «Åpne området →», eller områdene i en
+ *  samlet gruppe (Vergemål). Live-regionen (høflig) leser bare navnet og tallene, ikke hele listen. */
+function tegnForh(nokkel, tvang = false) {
+  const f = $('#mm-forh');
+  if (!f) return;
+  if (!tvang && f.dataset.nokkel === (nokkel || '')) return;
+  const g = mmGjeldende();
+  let tittel, under, liste, apne = '';
+  if (!nokkel) {
+    // Veiledningen: ingen område er valgt ennå. Tallene står i bunnlinjen, så her står bare hva brukeren kan gjøre.
+    tittel = tilstand.omrader.length ? 'Velg et område' : '';
+    under = tilstand.omrader.length ? 'Pek på et område, eller gå til det med Tab eller piltastene, for å se pakkene i det her.' : '';
+    liste = '';
+  } else if (nokkel.startsWith('samle:')) {
+    const gr = nokkel.slice(6);
+    const omr = tilstand.omrader.filter((o) => o.gruppetype === 'Person' && o.gruppe === gr);
+    tittel = gr;
+    under = `${pl(omr.length, 'område', 'områder')} · ${pl(omr.reduce((n, o) => n + o.pakker.length, 0), 'pakke', 'pakker')}`;
+    liste = omr.map((o) => {
+      const her = o.id === g.omrade;
+      return `<li><a class="mm-pakke${her ? ' mm-her' : ''}" href="${lenke('omrade', o.id)}"${her ? ' aria-current="location"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}</a></li>`;
+    }).join('');
+  } else {
+    const o = tilstand.omrader.find((x) => x.id === nokkel);
+    if (!o) { mm.forh = null; tegnForh(null, true); return; }
+    const nTj = o.pakker.reduce((n, p) => n + p.antallTjenester, 0);
+    tittel = o.navn;
+    under = `${pl(o.pakker.length, 'pakke', 'pakker')} · ${pl(nTj, 'tjeneste', 'tjenester')}`;
+    apne = `<a class="mm-apne" href="${lenke('omrade', o.id)}"><span>Åpne området<span class="skjult"> ${esc(o.navn)}</span> <span aria-hidden="true">→</span></span></a>`;
+    liste = o.pakker.map((p) => {
+      const her = p.id === g.pakke;
+      return `<li><a class="mm-pakke${p.antallTjenester ? '' : ' tom'}${her ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${her ? ' aria-current="page"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
+    }).join('');
+  }
+  const forste = !('nokkel' in f.dataset);
+  f.dataset.nokkel = nokkel || '';
+  // Live-regionen står fast i forhåndsvisningen; bare teksten byttes, så endringen blir lest opp. Første gang panelet
+  // åpnes, er den tom (ingen opplesning før brukeren flytter seg).
+  if (!f.querySelector('.mm-f-status')) {
+    f.innerHTML = '<p class="skjult mm-f-status" aria-live="polite" aria-atomic="true"></p><h2 class="mm-f-tittel" id="mm-f-tittel"></h2><p class="mm-f-linje"></p><ul class="mm-pakker" aria-labelledby="mm-f-tittel"></ul>';
+  }
+  f.querySelector('.mm-f-tittel').textContent = tittel;
+  f.querySelector('.mm-f-linje').innerHTML = `<span class="mm-f-under">${esc(under)}</span>${apne ? ' · ' + apne : ''}`;
+  f.querySelector('.mm-pakker').innerHTML = liste;
+  f.classList.toggle('mm-f-intro', !nokkel);
+  // Opplesningen venter til brukeren har stoppet (ca. 0,7 s uten nytt område), så rask piling ikke gir en strøm av
+  // opplesninger. Navnet og antall pakker står allerede i lenken som har fokus.
+  clearTimeout(mm.lydTimer);
+  const st = f.querySelector('.mm-f-status');
+  if (!forste && nokkel) mm.lydTimer = setTimeout(() => { if (st.isConnected) st.textContent = `Forhåndsvisning: ${tittel}, ${under.replace(' · ', ', ')}.`; }, 700);
+  mm.forh = nokkel;
+  mmPanel.querySelectorAll('.mm-omr').forEach((el) => el.classList.toggle('mm-vist', nokkelFor(el) === nokkel));
+}
+const nokkelFor = (el) => (el.dataset.samle ? 'samle:' + el.dataset.samle : el.dataset.omrade);
+/** Trekantsonen (Amazon-mønsteret): beveger pekeren seg mot forhåndsvisningen, byttes ikke området underveis. */
+function motForh() {
+  const f = $('#mm-forh');
+  if (!f || !mm.pos || !mm.forrigePos) return false;
+  const r = f.getBoundingClientRect();
+  if (mm.pos.x >= r.left) return false;
+  const a = mm.forrigePos, b = { x: r.left, y: r.top - 24 }, c = { x: r.left, y: r.bottom + 24 }, p = mm.pos;
+  const s = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  const d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+function planleggForh(el) {
+  clearTimeout(mm.timer);
+  const sjekk = () => {
+    if (!mm.apen || mm.over !== el || !el.isConnected) return;
+    // Står fokus i forhåndsvisningen, byttes den ikke av pekeren (fokus ville da forsvinne).
+    if ($('#mm-forh') && $('#mm-forh').contains(document.activeElement)) return;
+    if (motForh() && Date.now() - mm.sistFlytt < 120) { mm.timer = setTimeout(sjekk, 100); return; }
+    tegnForh(nokkelFor(el));
+  };
+  mm.timer = setTimeout(sjekk, 150);
+}
+function lukkPanelVedFokusUt(e) {
+  const til = e.relatedTarget;
+  if (mm.apen && !mm.dialog && til && !til.closest('#omradevelger') && !til.closest('[data-apne-omrader]')) lukkMM(false);
+}
+function plasserPanel() {
+  if (!mm.apen || mm.dialog) return;
+  const linje = $('.filterlinje');
+  let r = linje.getBoundingClientRect();
+  // Står filterraden utenfor vinduet (åpnet fra snarveien lenger ned på forsiden), eller er det lite plass under den
+  // (lavt vindu, zoom), rulles filterraden opp mot toppen først, så panelet får mest mulig av høyden.
+  if (r.bottom < 0 || r.bottom > innerHeight * 0.6 || innerHeight - r.bottom - 24 < 360) {
+    window.scrollTo({ top: Math.max(0, scrollY + r.top - 8), behavior: 'instant' });
+    r = linje.getBoundingClientRect();
+  }
+  // Panelet er aldri høyere enn vinduet under filterraden; innholdet ruller inne i panelet.
+  const topp = r.bottom + 8;
+  mmPanel.style.maxHeight = Math.max(120, Math.floor(innerHeight - topp - 12)) + 'px';
+  const slor = $('#mm-slor');
+  const y = r.bottom + scrollY;
+  slor.style.top = y + 'px';
+  slor.style.height = Math.max(0, document.documentElement.scrollHeight - y) + 'px';
+}
+
+/* --- smal skjerm: dialogen i fullskjerm --- */
+function byggDialog() {
+  const d = $('#mm-dialog');
+  const g = mmGjeldende();
+  const kol = mmKolonner({ samle: false });
+  let n = 0;
+  const omrRad = (o) => {
+    const i = n++;
+    const her = o.id === g.omrade;
+    const apen = mm.apneD.has(o.id);
+    const sok = mmFold([o.navn, ...o.pakker.map((p) => p.navn)].join(' '));
+    const pakker = o.pakker.map((p) => {
+      const ph = p.id === g.pakke;
+      return `<li data-sok="${esc(mmFold(p.navn))}"><a class="mm-d-pakke${p.antallTjenester ? '' : ' tom'}${ph ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${ph ? ' aria-current="page"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
+    }).join('');
+    return `<li class="mm-d-omr" data-omrade="${esc(o.id)}" data-navn="${esc(mmFold(o.navn))}" data-sok="${esc(sok)}">
+<button type="button" class="mm-d-knapp${her ? ' mm-her' : ''}" aria-expanded="${apen}" aria-controls="mm-dp-${i}"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}${mmPilNed}</button>
+<ul class="mm-d-pakker" id="mm-dp-${i}"${apen ? '' : ' hidden'}><li class="mm-d-apne-rad"><a class="mm-d-pakke mm-d-apne" href="${lenke('omrade', o.id)}"><span class="navn">Åpne området<span class="skjult"> ${esc(o.navn)}</span> <span aria-hidden="true">→</span></span></a></li>${pakker}</ul></li>`;
+  };
+  const grupper = kol.map((k, i) => `<section class="mm-d-gruppe" id="mm-dg-${i}" aria-labelledby="mm-dgt-${i}"><h3 class="mm-d-gtittel" id="mm-dgt-${i}" tabindex="-1"><span>${esc(k.tittel)}</span>${mmTall(k.antall, 'område', 'områder')}</h3>
+${k.under.map((u) => `<div class="mm-d-under">${u.navn ? `<h4 class="mm-under">${esc(u.navn)}</h4>` : ''}<ul class="mm-d-liste">${u.omrader.map(omrRad).join('')}</ul></div>`).join('')}</section>`).join('');
+  const antall = tilstand.omrader.length;
+  d.innerHTML = `<div class="mm-d-hode"><h2 class="mm-d-tittel" id="mm-d-tittel" tabindex="-1">Fullmaktsområder</h2><button type="button" class="knapp sekundar mm-lukk" data-mm-lukk>${mmLukkIkon}Lukk</button></div>
+<div class="mm-d-verktoy"><div class="mm-d-sok"><label class="skjult" for="mm-filter">Filtrer fullmaktsområdene og pakkene</label><svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg><input id="mm-filter" class="felt" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer ${fmt(antall)} områder"></div>
+${kol.length > 1 ? `<div class="mm-brikker" role="group" aria-label="Hopp til gruppe">${kol.map((k, i) => `<button type="button" class="mm-brikke" data-hopp="mm-dg-${i}">${esc(k.tittel)}</button>`).join('')}</div>` : ''}</div>
+<div class="mm-d-rull" id="mm-d-rull">${grupper || `<p class="tomt mm-tom">Ingen fullmaktsområder passer med innstillingene. ${esc(tipsFiltre())}</p>`}<p class="mm-d-tom" id="mm-d-tom" hidden></p></div>
+<p class="skjult" role="status" id="mm-d-status"></p>`;
+  if (!d.hidden) markerBrikke();
+}
+function filtrerDialog(q) {
+  const d = $('#mm-dialog');
+  const f = mmFold(q.trim());
+  let n = 0;
+  d.querySelectorAll('.mm-d-omr').forEach((li) => {
+    const iNavn = !f || li.dataset.navn.includes(f);
+    const iPakke = !!f && !iNavn && li.dataset.sok.includes(f);
+    li.hidden = !(iNavn || iPakke);
+    if (!li.hidden) n++;
+    const knapp = li.querySelector('.mm-d-knapp'), liste = li.querySelector('.mm-d-pakker');
+    // Treff bare i en pakke: området foldes ut og viser bare de pakkene som passer.
+    const apen = iPakke || mm.apneD.has(li.dataset.omrade);
+    knapp.setAttribute('aria-expanded', String(apen));
+    liste.hidden = !apen;
+    liste.querySelectorAll('li[data-sok]').forEach((p) => { p.hidden = iPakke && !p.dataset.sok.includes(f); });
+  });
+  d.querySelectorAll('.mm-d-under').forEach((u) => { u.hidden = !u.querySelector('.mm-d-omr:not([hidden])'); });
+  d.querySelectorAll('.mm-d-gruppe').forEach((s) => { s.hidden = !s.querySelector('.mm-d-omr:not([hidden])'); });
+  const tom = $('#mm-d-tom');
+  tom.hidden = n > 0;
+  tom.textContent = n ? '' : `Ingen områder eller pakker passer med «${q.trim()}».`;
+  $('#mm-d-status').textContent = f ? (n ? `${pl(n, 'område', 'områder')} passer.` : 'Ingen treff.') : '';
+  markerBrikke();
+}
+/** Brikken for gruppen øverst i listen er markert (bare som utseende; brikkene er hoppknapper, ikke faner). */
+function markerBrikke() {
+  const rull = $('#mm-d-rull');
+  if (!rull) return;
+  // Ved lav høyde (zoom) ruller hele dialogen, ikke bare listen: da gjelder dialogens øvre kant.
+  const topp = Math.max(rull.getBoundingClientRect().top, $('#mm-dialog').getBoundingClientRect().top) + 8;
+  let aktiv = null;
+  rull.querySelectorAll('.mm-d-gruppe:not([hidden])').forEach((s) => { if (!aktiv || s.getBoundingClientRect().top <= topp) aktiv = s.id; });
+  document.querySelectorAll('#mm-dialog .mm-brikke').forEach((b) => b.classList.toggle('aktiv', b.dataset.hopp === aktiv));
+}
+function fokuserbare(el) {
+  return [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]')].filter((e) => e.getClientRects().length && !e.closest('[hidden]'));
+}
+
+/* --- åpne og lukke --- */
+function apneMM(kilde = mmKnapp) {
+  if (mm.apen) return;
+  if (!innstPanel.hidden) lukkInnstillinger(false);
+  lukkSok();
+  mm.apen = true;
+  mm.kilde = kilde;
+  mm.dialog = MM_SMAL.matches;
+  const g = mmGjeldende();
+  if (mm.dialog) {
+    const d = $('#mm-dialog');
+    if (g.omrade) mm.apneD.add(g.omrade);
+    byggDialog();
+    d.hidden = false;
+    // Resten av siden er inaktiv (inert) og ruller ikke mens dialogen er åpen.
+    mm.inert = [...document.body.children].filter((el) => el !== d && !el.inert && !['SCRIPT', 'STYLE'].includes(el.tagName));
+    mm.inert.forEach((el) => { el.inert = true; });
+    document.documentElement.classList.add('mm-laas');
+    const her = d.querySelector('.mm-d-knapp.mm-her');
+    if (her) her.scrollIntoView({ block: 'center' });
+    markerBrikke();
+    $('#mm-d-tittel').focus({ preventScroll: true });
+  } else {
+    mm.forh = null;
+    byggPanel();
+    mmPanel.hidden = false;
+    $('#mm-slor').hidden = false;
+    document.body.classList.add('mm-apen');
+    plasserPanel();
+    // Som i disclosure-mønsteret blir fokus stående på knappen; Tab eller pil ned går inn i panelet. Er menyen åpnet
+    // fra en annen knapp (snarveien på forsiden, som står etter panelet i tabulatorrekkefølgen), flyttes fokus inn i
+    // panelet, til området du står i eller det første.
+    if (kilde !== mmKnapp) mmFokusInn();
+  }
+  oppdaterMMKnapper();
+}
+function mmFokusInn() {
+  const start = mmPanel.querySelector('.mm-omr.mm-her') || mmPanel.querySelector('.mm-omr');
+  if (start) start.focus({ preventScroll: true });
+}
+function lukkMM(fokus = false) {
+  if (!mm.apen) return;
+  mm.apen = false;
+  clearTimeout(mm.timer);
+  clearTimeout(mm.fokusTimer);
+  const kilde = mm.kilde;
+  if (mm.dialog) {
+    const d = $('#mm-dialog');
+    d.hidden = true;
+    d.innerHTML = '';
+    mm.inert.forEach((el) => { el.inert = false; });
+    mm.inert = [];
+    document.documentElement.classList.remove('mm-laas');
+  } else {
+    mmPanel.hidden = true;
+    mmPanel.innerHTML = '';
+    $('#mm-slor').hidden = true;
+    document.body.classList.remove('mm-apen');
+  }
+  mm.kilde = null;
+  oppdaterMMKnapper();
+  if (fokus) ((kilde && kilde.isConnected && kilde.checkVisibility()) ? kilde : mmKnapp).focus();
+}
+
+function initOmrader() {
+  document.body.append(h('div', { class: 'mm-slor', id: 'mm-slor', hidden: true, 'aria-hidden': 'true' }));
+  document.body.append(h('div', { class: 'mm-dialog', id: 'mm-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mm-d-tittel', hidden: true }));
+  oppdaterMMKnapper();
+  mmKnapp.addEventListener('click', () => (mm.apen ? lukkMM(true) : apneMM(mmKnapp)));
+  mmKnapp.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mm.apen) { e.preventDefault(); lukkMM(true); }
+    else if (e.key === 'ArrowDown' && mm.apen && !mm.dialog) { e.preventDefault(); mmFokusInn(); }
+  });
+  // Andre knapper som åpner menyen (snarveien «Utforsk fullmaktsområdene» på forsiden).
+  document.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-apne-omrader]');
+    if (k) { if (mm.apen) lukkMM(true); else apneMM(k); return; }
+    if (!mm.apen) return;
+    if (e.target.closest('#omradevelger') || e.target.closest('#mm-dialog')) return;
+    lukkMM(false);
+  });
+  MM_SMAL.addEventListener('change', () => { if (mm.apen) lukkMM(false); oppdaterMMKnapper(); });
+  // Over eller under 1 100 px: panelet tegnes på nytt med fire eller tre kolonner, og fokus blir på samme område.
+  MM_TRE.addEventListener('change', () => {
+    if (!mm.apen || mm.dialog) return;
+    const a = document.activeElement, n = a && mmPanel.contains(a) && a.matches('.mm-omr') ? nokkelFor(a) : null;
+    byggPanel();
+    if (n) { const ny = [...mmPanel.querySelectorAll('.mm-omr')].find((x) => nokkelFor(x) === n); if (ny) ny.focus({ preventScroll: true }); }
+  });
+  window.addEventListener('resize', plasserPanel);
+
+  // Panelet (bred skjerm): pekeren og fokus styrer forhåndsvisningen.
+  mmPanel.addEventListener('pointermove', (e) => {
+    const p = { x: e.clientX, y: e.clientY };
+    if (!mm.pos || Math.abs(p.x - mm.pos.x) + Math.abs(p.y - mm.pos.y) > 2) { mm.forrigePos = mm.pos; mm.pos = p; mm.sistFlytt = Date.now(); }
+  });
+  mmPanel.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest('.mm-omr');
+    if (el && el !== mm.over) { mm.over = el; planleggForh(el); }
+    else if (!el && e.target.closest('.mm-forh')) { mm.over = null; clearTimeout(mm.timer); }
+  });
+  mmPanel.addEventListener('pointerleave', () => { mm.over = null; clearTimeout(mm.timer); });
+  mmPanel.addEventListener('focusin', (e) => {
+    const el = e.target.closest('.mm-omr');
+    if (!el) return;
+    clearTimeout(mm.fokusTimer);
+    mm.fokusTimer = setTimeout(() => { if (mm.apen && document.activeElement === el) tegnForh(nokkelFor(el)); }, 150);
+  });
+  mmPanel.addEventListener('focusout', lukkPanelVedFokusUt);
+  mmKnapp.addEventListener('focusout', lukkPanelVedFokusUt);
+  mmPanel.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-samle]');
+    if (s) {
+      clearTimeout(mm.timer);
+      tegnForh(nokkelFor(s));
+      // Med tastaturet (Enter/Mellomrom, e.detail === 0) går fokus til det første området i listen. Med musen blir fokus
+      // stående, så pekeren fortsatt styrer forhåndsvisningen.
+      if (e.detail === 0) { const forste = $('#mm-forh .mm-pakke'); if (forste) forste.focus(); }
+      return;
+    }
+    const a = e.target.closest('a[href]');
+    // Lenken går til siden som allerede vises: ingen navigasjon, så panelet lukkes her og fokus går tilbake til knappen.
+    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); lukkMM(true); }
+  });
+  mmPanel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); lukkMM(true); return; }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const omr = [...mmPanel.querySelectorAll('.mm-omr')];
+    const i = omr.indexOf(document.activeElement);
+    const forh = $('#mm-forh');
+    const flytt = (liste, j) => { if (liste.length) { e.preventDefault(); liste[(j + liste.length) % liste.length].focus(); } };
+    if (i >= 0) {
+      const gruppe = (el) => el.closest('.mm-kol');
+      if (e.key === 'ArrowDown') flytt(omr, i + 1);
+      else if (e.key === 'ArrowUp') flytt(omr, i - 1);
+      else if (e.key === 'Home') flytt(omr, 0);
+      else if (e.key === 'End') flytt(omr, omr.length - 1);
+      else if (e.key === 'PageDown' || e.key === 'PageUp') {
+        // Første område i neste eller forrige gruppe (kolonne).
+        const forste = omr.filter((x, j) => j === 0 || gruppe(omr[j - 1]) !== gruppe(x));
+        const g0 = forste.findIndex((x) => gruppe(x) === gruppe(omr[i]));
+        flytt(forste, g0 + (e.key === 'PageDown' ? 1 : -1));
+      } else if (e.key.length === 1 && /\S/.test(e.key)) {
+        // Bokstavsøk: hopper til neste område som begynner med bokstavene som er skrevet (innen 0,7 s).
+        const naa = Date.now();
+        mm.sokTekst = (naa - mm.sokTid < 700 ? mm.sokTekst : '') + e.key.toLowerCase();
+        mm.sokTid = naa;
+        const navn = (x) => x.querySelector('.navn').textContent.trim().toLowerCase();
+        // Samme bokstav flere ganger blar gjennom områdene som begynner på den (som i lister og trær).
+        const lik = [...mm.sokTekst].every((c) => c === mm.sokTekst[0]);
+        const sok = lik ? mm.sokTekst[0] : mm.sokTekst;
+        const start = sok.length > 1 ? i : i + 1;
+        const rekke = [...omr.slice(start), ...omr.slice(0, start)];
+        const treff = rekke.find((x) => navn(x).startsWith(sok));
+        if (treff) { e.preventDefault(); treff.focus(); }
+      }
+      else if (e.key === 'ArrowRight') {
+        clearTimeout(mm.fokusTimer);
+        tegnForh(nokkelFor(omr[i]));
+        const mal = forh.querySelector('.mm-pakke') || forh.querySelector('.mm-apne');
+        if (mal) { e.preventDefault(); mal.focus(); }
+      }
+    } else if (forh && forh.contains(document.activeElement)) {
+      const lenker = fokuserbare(forh);
+      const j = lenker.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') flytt(lenker, j + 1);
+      else if (e.key === 'ArrowUp') flytt(lenker, j - 1);
+      else if (e.key === 'Home') flytt(lenker, 0);
+      else if (e.key === 'End') flytt(lenker, lenker.length - 1);
+      else if (e.key === 'ArrowLeft') {
+        const til = omr.find((x) => nokkelFor(x) === mm.forh);
+        if (til) { e.preventDefault(); til.focus(); }
+      }
+    }
+  });
+
+  // Dialogen (smal skjerm).
+  const d = $('#mm-dialog');
+  d.addEventListener('click', (e) => {
+    if (e.target.closest('[data-mm-lukk]')) { lukkMM(true); return; }
+    const k = e.target.closest('.mm-d-knapp');
+    if (k) {
+      const li = k.closest('.mm-d-omr'), apen = k.getAttribute('aria-expanded') !== 'true';
+      k.setAttribute('aria-expanded', String(apen));
+      li.querySelector('.mm-d-pakker').hidden = !apen;
+      if (apen) mm.apneD.add(li.dataset.omrade); else mm.apneD.delete(li.dataset.omrade);
+      return;
+    }
+    const b = e.target.closest('[data-hopp]');
+    if (b) {
+      const s = document.getElementById(b.dataset.hopp);
+      if (s && !s.hidden) { s.scrollIntoView({ block: 'start' }); s.querySelector('.mm-d-gtittel').focus({ preventScroll: true }); markerBrikke(); }
+      return;
+    }
+    const a = e.target.closest('a[href]');
+    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); lukkMM(true); }
+  });
+  d.addEventListener('input', (e) => { if (e.target.id === 'mm-filter') filtrerDialog(e.target.value); });
+  d.addEventListener('scroll', markerBrikke, true);
+  d.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      // Esc i et filterfelt med tekst tømmer feltet først (som ellers i søkefelt).
+      if (e.target.id === 'mm-filter' && e.target.value) { e.preventDefault(); e.target.value = ''; filtrerDialog(''); return; }
+      e.preventDefault();
+      lukkMM(true);
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    // Fokusfelle: Tab og Shift+Tab går rundt inne i dialogen.
+    const f = fokuserbare(d);
+    if (!f.length) return;
+    const forste = f[0], siste = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === forste || document.activeElement === $('#mm-d-tittel'))) { e.preventDefault(); siste.focus(); }
+    else if (!e.shiftKey && document.activeElement === siste) { e.preventDefault(); forste.focus(); }
+  });
 }
 
 /* ---------- brødsmuler ---------- */
@@ -483,25 +936,11 @@ function tegnSmuler(smuler) {
     let inn;
     if (i === smuler.length - 1) inn = `<span aria-current="page">${esc(s.tekst)}</span>`;
     else if (s.href) inn = `<a href="${s.href}">${esc(s.tekst)}</a>`;
-    else if (s.omrade) inn = `<button type="button" class="smule-knapp" data-vis-omrade="${esc(s.omrade)}">${esc(s.tekst)}</button>`;
     else inn = `<span>${esc(s.tekst)}</span>`;
     return `<li>${sep}${inn}</li>`;
   });
   $('#smuler').innerHTML = `<ol>${deler.join('')}</ol>`;
 }
-function initSmuler() {
-  $('#smuler').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-vis-omrade]');
-    if (!b) return;
-    const id = b.dataset.visOmrade;
-    tilstand.apne.add(id);
-    $('#omrader-bryter').setAttribute('aria-expanded', 'true');
-    tegnOmrader(lesRute().type === 'pakke' ? lesRute().id : null);
-    const k = $(`.omrade[data-omrade="${CSS.escape(id)}"] .omrade-knapp`);
-    if (k) { k.scrollIntoView({ block: 'nearest' }); k.focus(); }
-  });
-}
-
 /* ---------- lasting og feil ---------- */
 const skjelett = (n = 3) => `<div class="skjelett" aria-hidden="true"><i class="kort-l"></i><i class="stor"></i><i></i><i class="kort-l"></i>${'<i class="blokk-l"></i>'.repeat(n > 2 ? 1 : 0)}</div><p class="henter">Henter …</p>`;
 function feilBoks(f, hoved = false) {
@@ -552,17 +991,16 @@ function velgFigurBredde(knapp) {
   fig.querySelectorAll('#figur-bredde [data-bredde]').forEach((b) => b.setAttribute('aria-pressed', String(b === knapp)));
   meld(hel ? 'Figuren bruker hele bredden i vinduet.' : 'Figuren bruker standard bredde.');
 }
-/** Figuren på forsiden med «Hele bredden»: står ikke midt i vinduet når områdelisten vises til venstre, så venstremargen
- *  og bredden regnes ut fra hvor kortet faktisk står (--fx, --fw), i stedet for å anta at det er sentrert. Figuren dekker
- *  aldri områdelisten. */
+/** Figuren på forsiden med «Hele bredden»: forsidens innhold står ikke midt i vinduet når høyremenyen «Kom i gang» står
+ *  ved siden av, så venstremargen og bredden regnes ut fra hvor kortet faktisk står (--fx, --fw), i stedet for å anta at
+ *  det er sentrert. Det er ingen venstremeny (fullmaktsområdene ligger i menyen i filterraden), så figuren går fra 16 px
+ *  fra venstre kant av vinduet, som grafene i Datakart med «Hele bredden». */
 function plasserHelFigur() {
   const fig = $('#forside-figur');
   if (!fig || !fig.parentElement) return;
   const f = fig.parentElement, st = getComputedStyle(f);
   const venstre = f.getBoundingClientRect().left + parseFloat(st.paddingLeft || '0') + parseFloat(st.borderLeftWidth || '0');
-  // Figuren går fra midtkolonnens venstre kant (ikke over områdelisten) til 16 px fra høyre kant av vinduet.
-  const midt = fig.closest('.midt'), m = midt ? midt.getBoundingClientRect().left : 16;
-  const fra = Math.max(16, m), vb = document.documentElement.clientWidth;
+  const fra = 16, vb = document.documentElement.clientWidth;
   // Står høyremenyen ved siden av og rekker ned til figuren, stopper figuren foran den.
   let til = vb - 16;
   const hy = $('#hoyre');
@@ -606,7 +1044,6 @@ function tilgangsfigur(u) {
   const nokkel = '<g class="tf-nokkel"><circle cx="33" cy="9" r="4.5"></circle><path d="M33 13.5V27M33 23h4"></path></g>';
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
   const tj = '<span class="tf-tj"></span>';
-  const utforsk = tilstand.omrader[0] ? lenke('omrade', tilstand.omrader[0].id) : '#/om';
   // Eksemplene (rolle i Enhetsregisteret, Tilgangsstyrer, Ansettelsesforhold) gjelder virksomheter; tallene følger «Gjelder for».
   const merknad = tilstand.for === 'person'
     ? '<p class="tf-merknad">Eksemplene i figuren gjelder virksomheter. Tallene følger innstillingen «Gjelder for: Privatperson».</p>' : '';
@@ -621,7 +1058,7 @@ ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-str
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
 <div class="tf-hva tf-hva-p"><div class="tf-pakke"><p class="tf-navn">Tilgangspakke</p><span class="tf-ruter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
 <p class="tf-liten">For eksempel <a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a></p>
-<p class="tf-liten"><a href="${utforsk}">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></a></p></div>
+<p class="tf-liten"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div>
 <p class="tf-eller">– eller –</p>
 <div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" aria-hidden="true"></span><p class="tf-navn">Enkelttilgang</p></div>
 <p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
@@ -648,7 +1085,7 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden (skissen F01) har verken områdelisten til venstre eller detaljkolonnen til høyre. Søkefeltet fra
+/* Forsiden (skissen F01) har midtkolonnen og høyremenyen «Kom i gang». Søkefeltet fra
  * toppfeltet flyttes inn i forsidens innhold mens forsiden vises (samme felt med forslag og tastatur), og settes
  * tilbake i toppfeltet før hver ny visning, slik at det aldri blir borte når #innhold tegnes på nytt. */
 function sokTilTopp() {
@@ -673,8 +1110,7 @@ async function visStart() {
   const p = del('Person');
   const boks = (tittel, d, tekst) => `<div class="kort boks"><h2>${tittel}</h2><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
-  // «Utforsk fullmaktsområdene» åpner det første området med innstillingene som er valgt; da vises områdelisten igjen.
-  const utforsk = alle[0] ? lenke('omrade', alle[0].id) : '#/om';
+  // «Utforsk fullmaktsområdene» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   sokTilTopp();
   $('#innhold').innerHTML = `<div class="inn forside">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
@@ -683,7 +1119,7 @@ async function visStart() {
 <p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.</p>
 <div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
 <nav class="forside-snarveier" aria-label="Snarveier">
-<a class="knapp sekundar" href="${utforsk}">Utforsk fullmaktsområdene</a>
+<button type="button" class="knapp sekundar" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>Utforsk fullmaktsområdene</button>
 <a class="knapp sekundar" href="#/datakart">Åpne Datakart</a>
 <a class="knapp sekundar" href="#/enkelttilganger">Enkelttilganger</a>
 </nav>
@@ -717,10 +1153,6 @@ async function visPakke(rute, nr) {
   const pk = d.pakke;
   tilstand.omradeNavn[d.omrade.id] = d.omrade.navn;
   const tjId = rute.tj || (d.tilganger[0] && d.tilganger[0].tjeneste.id) || null;
-  if (!tilstand.apne.has(d.omrade.id) && tilstand.forrige?.id !== rute.id) {
-    tilstand.apne.add(d.omrade.id);
-    tegnOmrader(pk.id);
-  }
   const { rader, rest } = begrens(d.tilganger);
   const sum = pl(d.antall.tjenester, 'tjeneste', 'tjenester') + ' · ' + pl(d.antall.tilganger, 'tilgang', 'tilganger');
   const roller = d.roller.map((r) => `<li><a class="brikke" href="${lenke('rolle', r.id)}">${ikon.person}${esc(r.navn)}</a></li>`).join('');
@@ -743,7 +1175,7 @@ ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" hr
 <span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
-  const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, omrade: d.omrade.id }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel }] : [])]);
+  const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, href: lenke('omrade', d.omrade.id) }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel }] : [])]);
   const pos = tjId ? d.tilganger.findIndex((t) => t.tjeneste.id === tjId) : -1;
   smuler(pos >= 0 ? d.tilganger[pos].tjeneste.tittel : tjId ? 'Tjeneste' : null);
   if (!tjId) {
@@ -1103,8 +1535,6 @@ async function visOmrade(rute) {
     f.status = 404;
     throw f;
   }
-  tilstand.apne.add(o.id);
-  tegnOmrader(null);
   const nTj = o.pakker.reduce((n, p) => n + p.antallTjenester, 0);
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Fullmaktsområde · ${esc(gruppeNavn(o.gruppetype))} · ${esc(o.gruppe)}</span></p>
@@ -1446,6 +1876,7 @@ async function visOm(rute) {
     [NOKLER.for, 'Gjelder for: alle, privatperson (verdien person) eller virksomhet'],
     ['navigator-roller-nokkel', 'Egne roller: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Egne roller: din e-postadresse, maskert'], ['navigator-roller-sist', 'Egne roller: sist åpnede arbeidsområde'],
+    ['navigator-roller-visning', 'Egne roller: om «Alle tjenester rollen gir» vises alfabetisk eller tematisk'],
     [NOKLER.alleData, 'Vis alle data om tjenesten'], [NOKLER.bredde, 'Full sidebredde'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'], [NOKLER.figurBredde, 'Figuren på forsiden: standard bredde (0) eller hele bredden (1)'],
   ];
@@ -1560,21 +1991,14 @@ async function vis({ filterEndring = false } = {}) {
       tilstand.omradeNavn[o.id] = o.navn;
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
-    if (tilstand.forsteVisning && rute.type !== 'pakke' && omr[0]) tilstand.apne.add(omr[0].id);
-    if (rute.type === 'pakke' && tilstand.pakkeOmrade[rute.id] && !sammePakke) tilstand.apne.add(tilstand.pakkeOmrade[rute.id]);
     tegnNokkeltall();
-    tegnOmrader(rute.type === 'pakke' ? rute.id : null);
+    tegnOmrader();
     $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <a href="#/om">Om tjenesten og dataene</a>`;
   } catch (f) {
     sokTilTopp();
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
-    $('#omrader-innhold').innerHTML = '';
     return;
-  }
-  // På smale skjermer står områdelisten øverst (samme rekkefølge som for tastaturet), lukket ved hver navigasjon.
-  if (!filterEndring && matchMedia('(max-width: 900px)').matches) {
-    $('#omrader-bryter').setAttribute('aria-expanded', 'false');
   }
   if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && (iNettverk(rute) ? kart.inst : kart.ov))) {
     midt.innerHTML = skjelett(3);
@@ -1793,7 +2217,6 @@ initVindusbredde();
 initInnstillinger();
 initFiltre();
 initOmrader();
-initSmuler();
 initSok();
 initHandlinger();
 // «Hopp til innholdet»: adressen brukes til ruting, så lenken flytter fokus selv i stedet for å endre adressen til #innhold
@@ -1804,5 +2227,6 @@ $('.hopp').addEventListener('click', (e) => {
   m.focus({ preventScroll: true });
   m.scrollIntoView({ block: 'start' });
 });
-window.addEventListener('hashchange', () => { ryddSektor(); vis(); });
+// Navigasjon lukker menyen over fullmaktsområdene (fokus flyttes til den nye overskriften av vis()).
+window.addEventListener('hashchange', () => { lukkMM(false); ryddSektor(); vis(); });
 vis();

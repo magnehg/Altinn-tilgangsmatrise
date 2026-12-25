@@ -87,6 +87,15 @@
 
 <div class="side">
   <div class="filterlinje">
+    <nav class="omradevelger" id="omradevelger" aria-label="Fullmaktsområder">
+      <button type="button" class="mm-knapp" id="mm-knapp" aria-expanded="false" aria-controls="mm-panel">
+        <svg aria-hidden="true" class="mm-knapp-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>
+        <span class="mm-knapp-tekst">Fullmaktsområder</span>
+        <span class="mm-antall" id="mm-antall" hidden></span>
+        <svg aria-hidden="true" class="mm-knapp-pil" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>
+      </button>
+      <div class="mm-panel" id="mm-panel" hidden></div>
+    </nav>
     <nav aria-label="Brødsmuler" class="smuler" id="smuler"></nav>
     <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
     <nav class="visning" aria-label="Visning">
@@ -97,13 +106,6 @@
   </div>
 
   <div class="kolonner">
-    <nav class="omrader" id="omrader" aria-label="Fullmaktsområder">
-      <button type="button" class="omrader-bryter" id="omrader-bryter" aria-expanded="true" aria-controls="omrader-innhold">
-        <span>Fullmaktsområder</span>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M5 9 L12 16 L19 9"></path></svg>
-      </button>
-      <div id="omrader-innhold" aria-busy="true"><p class="henter">Henter fullmaktsområder …</p></div>
-    </nav>
     <main id="innhold" class="midt" tabindex="-1" aria-busy="true"><p class="henter">Henter …</p></main>
     <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
   </div>

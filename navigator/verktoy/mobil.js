@@ -56,8 +56,8 @@ function sjekkISiden(opt) {
     if ((r.right > vb + 1 || r.left < -1) && !iRullboks(e) && !iFast(e)) { brede++; ut.push({ regel: 'bred', mal: beskriv(e), tekst: `går utenfor skjermen (${Math.round(r.left)}–${Math.round(r.right)} px, skjermen er ${vb} px)` }); }
   }
 
-  // tekst oppå tekst
-  const unntatt = '.kart-flate, .kart-panel-innhold, #innst-panel, #sok-panel, #rapport-visning, .kart-del-panel, .kart-tip, .kart-oy-tip, dialog, .skjult, .hopp, [hidden], svg' + (opt.unntak ? ', ' + opt.unntak : '');
+  // tekst oppå tekst (innhold som er inert, ligger bak en modal dialog i fullskjerm og vises ikke)
+  const unntatt = '[inert], .kart-flate, .kart-panel-innhold, #innst-panel, #sok-panel, #rapport-visning, .kart-del-panel, .kart-tip, .kart-oy-tip, dialog, .skjult, .hopp, [hidden], svg' + (opt.unntak ? ', ' + opt.unntak : '');
   const biter = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {

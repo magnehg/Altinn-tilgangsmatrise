@@ -8,8 +8,8 @@
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at utfasede roller og tjenester er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
  * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
- * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
- * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde), figuren
+ * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (med høyremenyen,
+ * uten venstremeny, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde), figuren
  * «Slik fungerer tilgangsstyringen i Altinn» etter skissen F-3 «Tre spørsmål» (tre kolonner, faktaene og lenkene, pilene som
  * tekst for skjermlesere, den direkte enkelttilgangen i kobber, kontrast i alle temaene, stablet på 390 px, større med «Hele bredden»),
  * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
@@ -23,6 +23,8 @@
  * Innstillinger, søkeforslag, utskriftsvisningen og klyngegrafen; klyngeoversikten og «Hvem eier hva» i alle temaene i temaer.css, med kontrast
  * for tallene i cellene, det oransje hjørnet, søylene, kantene, pilene, teksten i boksene og fokusmarkeringen; tastatur og synlig fokus, fokus etter rutebytte, reflow på 320 og
  * 640 px og prefers-reduced-motion.
+ * Fullmaktsområdene i megamenyen (ingen venstrekolonne): knappen i filterraden, panelet med kolonner og forhåndsvisning, tastatur,
+ * «Gjelder for», bredder, dialogen på mobil, kontrast i alle temaene, forced-colors og prefers-reduced-motion.
  * Mobil og nettbrett (iPhone 13 og iPad Mini i lyst og mørkt tema, og 360 px): ingen vannrett rulling, ingenting utenfor
  * skjermkanten, ingen tekst oppå annen tekst og 44 px trykkflate på alle ruter og åpne paneler (se mobil.js), og Datakart med
  * berøring (zoom, et trykk like ved et punkt i kartet, skuffen).
@@ -622,28 +624,28 @@ const grafen = (side) => side.evaluate(() => {
     const sok = document.querySelector('.sok');
     const midt = document.querySelector('#innhold .forside').getBoundingClientRect();
     return {
-      venstre: synlig('#omrader'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('.filterlinje > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
+      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('.filterlinje > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
       sokIForside: !!sok && !!sok.closest('#innhold .forside-sokrad') && !!document.querySelector('#innhold #sok-felt'), knapp: (document.querySelector('#forside-sokknapp') || {}).textContent,
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
-      snarveier: [...document.querySelectorAll('.forside-snarveier a')].map((x) => [x.textContent, x.getAttribute('href')]),
+      snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
       rekkefolge: [...document.querySelector('#innhold .forside').children].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
       figur: !!document.querySelector('.forside-figur .tilgangsfigur .tf-rute') && document.querySelector('.forside-figur .kort-hode h2').textContent,
       eksempler: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#hoyre .side-merknad a[href="#/om"]'),
     };
   });
-  sjekk('forsiden: områdelisten til venstre, høyremenyen «Kom i gang» til høyre og nøkkeltallene i filterraden vises', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.toppTall]));
-  sjekk('forsiden: midtkolonnen står mellom sidemenyene (1440 px: 500–700 piksler bred)', fs.bredde <= 700 && fs.bredde > 500, String(fs.bredde));
+  sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, høyremenyen «Kom i gang» til høyre og nøkkeltallene i filterraden vises', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.toppTall]));
+  sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && fs.ingress === FORSIDE_INGRESS
     && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort$/.test(fs.rekkefolge), fs.rekkefolge + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
-  sjekk('forsiden: snarveiene Utforsk fullmaktsområdene, Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && /^#\/omrade\//.test(fs.snarveier[0][1])
+  sjekk('forsiden: snarveiene Utforsk fullmaktsområdene (åpner menyen over områdene), Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
   sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», fem eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 5 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
   // ---------- figuren etter skissen F-3 «Tre spørsmål»: tre kolonner, pakken i aksent og den direkte enkelttilgangen i kobber ----------
   const figurSjekk = (pg) => pg.evaluate(() => {
     const f = document.querySelector('#forside-figur .tilgangsfigur'), q = (s) => f.querySelector(s), r = (e) => e.getBoundingClientRect();
-    const lenker = [...f.querySelectorAll('.tf-rute a')].map((a) => [a.textContent.trim(), a.getAttribute('href')]);
+    const lenker = [...f.querySelectorAll('.tf-rute a, .tf-rute button[data-apne-omrader]')].map((a) => [a.textContent.trim(), a.matches('button') ? 'meny:' + a.getAttribute('aria-controls') + ':' + a.getAttribute('aria-expanded') : a.getAttribute('href')]);
     const sp = [...f.querySelectorAll('.tf-sp')].map((h) => ({ t: h.textContent, tag: h.tagName, x: Math.round(r(h).left), y: Math.round(r(h).top) }));
     const rot = getComputedStyle(document.documentElement), farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
     const pil = (sel) => { const e = q(sel); return e && e.checkVisibility() ? getComputedStyle(e).color : null; };
@@ -666,9 +668,9 @@ const grafen = (side) => side.evaluate(() => {
   const fg = await figurSjekk(side);
   sjekk('figuren: tre spørsmål som overskrifter i én rad, venstre mot høyre (Hvem gir? Hva gis? Hva gir det?)', fg.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && fg.sp.every((x) => x.tag === 'H3' && x.y === fg.sp[0].y) && fg.sp[0].x < fg.sp[1].x && fg.sp[1].x < fg.sp[2].x, JSON.stringify(fg.sp));
   sjekk('figuren: rolle → pakke → tjenester på samme rad, tilgangsstyrer → enkelttilgang → tjeneste på raden under', fg.rader[0][0] < fg.rader[1][0] && fg.rader[1][0] < fg.rader[2][0] && fg.rader[3][1] > fg.rader[0][1] + 80 && fg.rader[4][1] > fg.rader[1][1] + 80 && fg.rader[3][0] < fg.rader[4][0] && fg.rader[4][0] < fg.rader[5][0], JSON.stringify(fg.rader));
-  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder, 1 699 enkelttilganger)',
+  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder som åpner megamenyen, 1 699 enkelttilganger)',
     fg.lenker.some(([t, h]) => t === 'daglig leder' && h === '#/rolle/daglig-leder') && fg.lenker.some(([t, h]) => t === 'Tilgangsstyrer' && h === '#/pakke/tilgangsstyrer') && fg.lenker.some(([t, h]) => t === 'Ansettelsesforhold' && h === '#/pakke/ansettelsesforhold')
-    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && /^#\/omrade\//.test(h)) && fg.lenker.some(([t, h]) => /^1.699 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
+    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && h === 'meny:mm-panel:false') && fg.lenker.some(([t, h]) => /^1.699 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
     && fg.figcaption === 'Se tjenestene som kan gis som enkelttilgang', JSON.stringify(fg.lenker));
   sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
     fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Én tjeneste per enkelttilgang/.test(fg.tekst) && /Bestemt av tjenesteeieren/.test(fg.tekst) && /Rolle ?i Enhetsregisteret/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
@@ -680,7 +682,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('figuren: skjermlesere hører hva resultatene hører til («Tilgangspakken gir:», «Enkelttilgangen gir:»), og handlingene er Altinn-navn (translate="no")',
     fg.skjermleser.join('|') === 'Tilgangspakken gir:|Enkelttilgangen gir:' && fg.chipsFast === 'no' && !fg.merknad, JSON.stringify([fg.skjermleser, fg.chipsFast, fg.merknad]));
   {
-    // Med områdelisten til venstre: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
+    // Uten venstremeny, med høyremenyen ved siden av: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
     // Med «Gjelder for: Privatperson»: en merknad om at eksemplene gjelder virksomheter.
     const fk2 = await nettleser.newContext({ viewport: { width: 1100, height: 900 } });
     const f2 = await fk2.newPage();
@@ -691,7 +693,7 @@ const grafen = (side) => side.evaluate(() => {
     await f2.waitForSelector('#forside-figur .tf-rute');
     const b = {};
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
-    sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med sidemenyene) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
+    sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
     await f2.click('#gjelder-for button[data-for="person"]');
     await f2.waitForSelector('#forside-figur .tf-merknad');
     sjekk('figuren: med «Gjelder for: Privatperson» står en merknad om at eksemplene gjelder virksomheter', /Eksemplene i figuren gjelder virksomheter/.test(await f2.textContent('#forside-figur .tf-merknad')));
@@ -705,8 +707,8 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('#forside-sokknapp');
   // Vent til forsiden faktisk er byttet ut: rett etter adresseendringen står forsidens overskrift ennå i innholdet.
   await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/sok/lønn' && document.querySelector('#innhold .h1') && !document.querySelector('#innhold .forside') && !document.querySelector('#innhold[aria-busy]'));
-  const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#omrader').checkVisibility(), tall: !document.querySelector('#nokkeltall').checkVisibility(), modus: document.body.classList.contains('forside-modus') }));
-  sjekk('forsiden: «Søk» viser alle treff, søkefeltet og områdelisten er tilbake i vanlig oppsett, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
+  const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#mm-knapp').checkVisibility(), tall: !document.querySelector('#nokkeltall').checkVisibility(), modus: document.body.classList.contains('forside-modus') }));
+  sjekk('forsiden: «Søk» viser alle treff, søkefeltet og menyknappen for fullmaktsområdene er tilbake i vanlig oppsett, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside-sokrad .sok');
@@ -984,7 +986,7 @@ const grafen = (side) => side.evaluate(() => {
   const figurInfo = (pg) => pg.evaluate(() => {
     const f = document.querySelector('#forside-figur'), r = f.getBoundingClientRect(), g = f.querySelector('#figur-bredde'), svg = f.querySelector('.tf-rute').getBoundingClientRect(), skrift = parseFloat(getComputedStyle(f.querySelector('.tf-rute')).fontSize);
     return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight, skrift,
-      midt: Math.round(document.querySelector('.midt').getBoundingClientRect().left), meny: Math.round(document.querySelector('#omrader').getBoundingClientRect().right),
+      midt: Math.round(document.querySelector('.midt').getBoundingClientRect().left), venstreKolonne: !!document.querySelector('#omrader, .omrader'),
       aria: g.getAttribute('aria-label'), rolle: g.getAttribute('role'), trykket: [...g.querySelectorAll('button')].map((k) => k.getAttribute('aria-pressed')), lagret: localStorage.getItem('navigator-figur-bredde'),
       forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), snarveier: Math.round(document.querySelector('#innhold .forside-snarveier').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
@@ -993,8 +995,8 @@ const grafen = (side) => side.evaluate(() => {
   await br.click('#figur-bredde [data-bredde="hel"]');
   await rolig(br);
   const f1 = await figurInfo(br);
-  sjekk('bredde: «Hele bredden» gir figuren bredden fra midtkolonnen til vinduets kant (over ikke områdelisten), større tegning som får plass i høyden, og resten av forsiden står som før',
-    f1.venstre === f1.midt && f1.venstre > f1.meny && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.skrift > f0.skrift && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
+  sjekk('bredde: «Hele bredden» gir figuren hele vinduets bredde (16 px fra begge kanter, ingen venstremeny), større tegning som får plass i høyden, og resten av forsiden står som før',
+    f1.venstre === 16 && !f1.venstreKolonne && f1.midt > 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.skrift > f0.skrift && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
   await bilde(br, '26-bredde-figur-hel');
   // Nullstill innstillinger setter begge tilbake til standard bredde
   await br.click('#innst-knapp');
@@ -2055,6 +2057,442 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('rapport i klyngeoversikten og «Hvem eier hva»: ingen konsollfeil', konsoll.length === ok0, konsoll.slice(ok0, ok0 + 3).join(' | '));
   }
 
+  // ---------- fullmaktsområdene: megamenyen (skissen F6) i stedet for venstremenyen ----------
+  // Ingen venstrekolonne på noen bredde; knappen «Fullmaktsområder N» først i filterraden (disclosure: aria-expanded og
+  // aria-controls, ikke role="menu"), panelet over innholdet med slør, kolonner per gruppe, forhåndsvisning med forsinkelse og
+  // trekantsone, tastatur, «Gjelder for», 1 440/1 280/1 024 px, dialog i fullskjerm på mobil, kontrast i alle temaene,
+  // forced-colors og prefers-reduced-motion.
+  console.log('Fullmaktsområdene: megamenyen');
+  {
+    const mk = await nettleser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ms = await mk.newPage();
+    ms.on('pageerror', (e) => konsoll.push('megameny: ' + e.message));
+    const ventSide = (hash) => ms.waitForFunction((h) => location.hash === h && !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold .h1'), hash, { timeout: 20000 });
+    await ms.goto(BASIS + '/#/pakke/a-ordning/ske-arbeidsgiverkontroll');
+    await ventSide('#/pakke/a-ordning/ske-arbeidsgiverkontroll');
+    await ms.waitForSelector('#hoyre .panel-tittel');
+    await rolig(ms);
+    const r = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+    const oppsett = () => ms.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const linje = document.querySelector('.filterlinje'), knapp = document.querySelector('#mm-knapp'), smuler = document.querySelector('#smuler');
+      return { venstreKolonne: !!document.querySelector('#omrader, .omrader, #omrader-innhold, #omrader-bryter, .omrader-bryter'),
+        forst: linje.firstElementChild.classList.contains('omradevelger') && linje.firstElementChild.contains(knapp) && linje.firstElementChild.nextElementSibling === smuler,
+        strek: parseFloat(getComputedStyle(smuler).borderLeftWidth), knapp: r(knapp), smuler: r(smuler), vis: r(document.querySelector('.filterlinje .visning')), midt: r(document.querySelector('.midt')), hoyre: r(document.querySelector('.hoyre')), linje: r(linje),
+        side: r(document.querySelector('.side')), vb: document.documentElement.clientWidth, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    const o = await oppsett();
+    sjekk('megameny: ingen venstrekolonne (#omrader/.omrader finnes ikke)', !o.venstreKolonne);
+    sjekk('megameny 1280: midtkolonnen og detaljkolonnen deler bredden side om side (detaljkolonnen minst 440 px, midten bredest)', o.midt.l === 40 && Math.abs(o.hoyre.r - 1240) <= 2 && Math.abs(o.midt.t - o.hoyre.t) <= 4 && o.hoyre.w >= 440 && o.midt.w > o.hoyre.w && o.rull <= 0, JSON.stringify([o.midt, o.hoyre]));
+    sjekk('megameny: knappen står først i filterraden, foran brødsmulene, med en tynn skillestrek', o.forst && o.strek >= 1 && o.knapp.r < o.smuler.l && Math.abs((o.knapp.t + o.knapp.b) / 2 - (o.smuler.t + o.smuler.b) / 2) <= 6, JSON.stringify([o.forst, o.strek, o.knapp, o.smuler]));
+    sjekk('megameny 1280: med en lang brødsmulesti (pakke med valgt tjeneste) står knappen, brødsmulene og visningsvalgene på samme rad (stien brytes inne i brødsmulene)', o.vis.t < o.knapp.b && o.vis.b > o.knapp.t && o.smuler.r <= o.vis.l, JSON.stringify([o.knapp, o.smuler, o.vis]));
+    const k0 = await ms.evaluate(() => { const k = document.querySelector('#mm-knapp'); return { tag: k.tagName, type: k.type, tekst: k.textContent.replace(/\s+/g, ' ').trim(), utvidet: k.getAttribute('aria-expanded'), styrer: k.getAttribute('aria-controls'), popup: k.getAttribute('aria-haspopup'), h: k.getBoundingClientRect().height, rolle: k.getAttribute('role') }; });
+    sjekk('megameny: knappen «Fullmaktsområder 46» er en disclosure-knapp (button, aria-expanded=false, aria-controls=mm-panel, ingen role=menu/haspopup på bred skjerm)', k0.tag === 'BUTTON' && k0.type === 'button' && /^Fullmaktsområder 46( områder)?$/.test(k0.tekst) && k0.utvidet === 'false' && k0.styrer === 'mm-panel' && !k0.popup && !k0.rolle && k0.h >= 24, JSON.stringify(k0));
+    sjekk('megameny: smulen for fullmaktsområdet er en lenke til området', await ms.evaluate(() => { const a = document.querySelector('#smuler a[href="#/omrade/personale"]'); return !!a && a.textContent === 'Personale'; }));
+    await ms.hover('#mm-knapp');
+    await ms.waitForTimeout(400);
+    sjekk('megameny: pekeren over knappen åpner ikke panelet (bare klikk, Enter og Mellomrom)', await ms.evaluate(() => document.querySelector('#mm-panel').hidden && document.querySelector('#mm-knapp').getAttribute('aria-expanded') === 'false'));
+    const midtFor = o.midt;
+    await ms.click('#mm-knapp');
+    await ms.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
+    await rolig(ms);
+    const p = await ms.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const panel = document.querySelector('#mm-panel'), slor = document.querySelector('#mm-slor'), linje = document.querySelector('.filterlinje');
+      const kol = [...panel.querySelectorAll('.mm-kol')].map((k) => { const id = k.getAttribute('aria-labelledby'), h = document.getElementById(id); return { rolle: k.getAttribute('role'), tittel: h && h.querySelector('span').textContent, antall: h && h.querySelector('.tall').firstChild.textContent, synlig: !!h && h.checkVisibility(), under: [...k.querySelectorAll('.mm-under')].map((u) => u.textContent) }; });
+      const her = [...panel.querySelectorAll('[aria-current="location"]')];
+      const h0 = her[0], cs = h0 && getComputedStyle(h0), strek = h0 && getComputedStyle(h0, '::before');
+      const samle = panel.querySelector('[data-samle]');
+      const forh = panel.querySelector('#mm-forh');
+      const pakker = [...forh.querySelectorAll('.mm-pakke')];
+      const rader = [...panel.querySelectorAll('.mm-omr, .mm-pakke')].map((e) => e.getBoundingClientRect().height);
+      return { panel: r(panel), linje: r(linje), slor: !slor.hidden && r(slor), slorFarge: getComputedStyle(slor).backgroundColor, vh: innerHeight, maks: parseFloat(panel.style.maxHeight),
+        utvidet: document.querySelector('#mm-knapp').getAttribute('aria-expanded'), meny: !!document.querySelector('[role="menu"], [role="menuitem"]'), midt: r(document.querySelector('.midt')),
+        kol, nOmr: panel.querySelectorAll('.mm-omr').length, her: her.length, herTekst: h0 && h0.textContent, herFet: cs && parseInt(cs.fontWeight, 10), herStrek: strek && strek.content !== 'none' && strek.backgroundColor !== 'rgba(0, 0, 0, 0)',
+        herSkjult: h0 && (h0.querySelector('.skjult') || {}).textContent,
+        samle: samle && [samle.tagName, samle.textContent.replace(/\s+/g, ' ').trim()],
+        forhTittel: forh.querySelector('.mm-f-tittel').textContent, live: (forh.querySelector('[aria-live="polite"]') || {}).className || '',
+        apne: (forh.querySelector('.mm-apne') || {}).getAttribute?.('href'), pakker: pakker.length, aktivPakke: (forh.querySelector('.mm-pakke[aria-current="page"]') || {}).textContent || '',
+        fot: panel.querySelector('.mm-fot').textContent.replace(/\s+/g, ' ').trim(), dk: (panel.querySelector('.mm-fot a[href="#/datakart"]') || {}).textContent, minRad: Math.min(...rader) };
+    });
+    sjekk('megameny: klikk åpner panelet (aria-expanded=true) rett under filterraden, like bredt som innholdet, innenfor vinduet', p.utvidet === 'true' && p.panel.t >= p.linje.b && p.panel.t <= p.linje.b + 16 && p.panel.l === p.linje.l && p.panel.r === p.linje.r && p.panel.b <= p.vh && p.maks <= p.vh - p.panel.t, JSON.stringify([p.panel, p.linje, p.vh, p.maks]));
+    sjekk('megameny: panelet legger seg over innholdet (siden flytter seg ikke), med et slør bak fra filterraden og ned', p.midt.t === midtFor.t && p.midt.l === midtFor.l && !!p.slor && p.slor.t <= p.linje.b + 1 && p.slor.b >= p.vh && p.slorFarge !== 'rgba(0, 0, 0, 0)', JSON.stringify([p.midt, midtFor, p.slor]));
+    sjekk('megameny: ingen role="menu" eller menuitem (disclosure-mønsteret)', !p.meny);
+    sjekk('megameny: kolonnene Allment (7), Bransje (10), Særskilt (4) og Privatperson (25) som grupper med synlige overskrifter', p.kol.map((k) => `${k.tittel}:${k.antall}`).join('|') === 'Allment:7|Bransje:10|Særskilt:4|Privatperson:25' && p.kol.every((k) => k.rolle === 'group' && k.synlig), JSON.stringify(p.kol));
+    sjekk('megameny: Privatperson har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
+    sjekk('megameny: gjeldende område (Personale) har markørstrek, fet skrift, aria-current="location" og skjult «(du er her)»', p.her === 1 && /^Personale/.test(p.herTekst) && p.herFet >= 600 && p.herStrek && p.herSkjult === ' (du er her)', JSON.stringify([p.her, p.herTekst, p.herFet, p.herStrek]));
+    sjekk('megameny: forhåndsvisningen viser gjeldende område med pakkene, gjeldende pakke (A-ordningen) med aria-current="page", «Åpne området» og en høflig live-region', p.forhTittel === 'Personale' && p.pakker === 9 && p.aktivPakke.startsWith('A-ordningen') && p.apne === '#/omrade/personale' && /mm-f-status/.test(p.live), JSON.stringify([p.forhTittel, p.pakker, p.aktivPakke, p.apne, p.live]));
+    sjekk('megameny: bunnlinjen har tastaturhint, totaltallene og «Se alle i datakartet»', /Esc/.test(p.fot) && /46 områder · 223 pakker/.test(p.fot) && p.dk === 'Se alle i datakartet', p.fot);
+    sjekk('megameny: radene i panelet er minst 24 px høye (WCAG 2.5.8)', p.minRad >= 24, String(p.minRad));
+    if (BILDER) await bilde(ms, '70-megameny-1280');
+    // Pekeren: forhåndsvisningen byttes etter en kort forsinkelse, ikke med en gang
+    const forhTittel = () => ms.evaluate(() => document.querySelector('#mm-forh .mm-f-tittel').textContent);
+    await ms.hover('.mm-omr[data-omrade="skatt-avgift-regnskap-og-toll"]');
+    await ms.waitForTimeout(40);
+    const straks = await forhTittel();
+    await ms.waitForTimeout(400);
+    const etter = await forhTittel();
+    const status0 = await ms.evaluate(() => document.querySelector('#mm-forh .mm-f-status').textContent);
+    await ms.waitForTimeout(700);
+    const status = await ms.evaluate(() => document.querySelector('#mm-forh .mm-f-status').textContent);
+    sjekk('megameny: pekeren over et område viser pakkene etter ca. 150 ms (ikke med en gang), og live-regionen sier hva som vises når brukeren har stoppet (ikke ved hvert steg)', straks === 'Personale' && etter === 'Skatt, avgift, regnskap og toll' && await ms.$$eval('#mm-forh .mm-pakke', (l) => l.length) === 13 && !/Skatt/.test(status0) && /Skatt, avgift, regnskap og toll, 13 pakker/.test(status), JSON.stringify([straks, etter, status0, status]));
+    // Trekantsonen: en skrå bevegelse mot forhåndsvisningen over andre områder bytter ikke område underveis
+    await ms.hover('.mm-omr[data-omrade="administrere-tilganger"]');
+    await ms.waitForTimeout(400);
+    const fra = await ms.evaluate(() => { const a = document.querySelector('.mm-omr[data-omrade="administrere-tilganger"]').getBoundingClientRect(), f = document.querySelector('#mm-forh').getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top + a.height / 2, fx: f.left + 30, fy: f.top + f.height * 0.55 }; });
+    const steg = 30;
+    for (let i = 1; i <= steg; i++) { await ms.mouse.move(fra.x + (fra.fx - fra.x) * i / steg, fra.y + (fra.fy - fra.y) * i / steg); await ms.waitForTimeout(45); }
+    await ms.waitForTimeout(300);
+    const trekant = await forhTittel();
+    sjekk('megameny: trekantsonen – en skrå bevegelse mot forhåndsvisningen bytter ikke område underveis', trekant === 'Administrere tilganger', trekant);
+    await ms.hover('.mm-omr[data-omrade="integrasjoner"]');
+    await ms.waitForTimeout(400);
+    sjekk('megameny: en bevegelse bort fra forhåndsvisningen (rett ned i kolonnen) bytter område etter forsinkelsen', await forhTittel() === 'Integrasjoner');
+    await ms.click('[data-samle]');
+    await ms.waitForTimeout(100);
+    const verge = await ms.evaluate(() => ({ t: document.querySelector('#mm-forh .mm-f-tittel').textContent, n: document.querySelectorAll('#mm-forh .mm-pakke').length, lenker: [...document.querySelectorAll('#mm-forh .mm-pakke')].every((a) => /^#\/omrade\//.test(a.getAttribute('href'))), fokus: document.activeElement.matches('#mm-forh .mm-pakke') }));
+    await ms.hover('.mm-omr[data-omrade="integrasjoner"]');
+    await ms.waitForTimeout(400);
+    const vergeEtter = await forhTittel();
+    sjekk('megameny: klikk på «Alle vergemålsområder» viser de 15 vergemålsområdene; fokus blir der, så pekeren over et annet område fortsatt bytter forhåndsvisningen', verge.t === 'Vergemål' && verge.n === 15 && verge.lenker && !verge.fokus && vergeEtter === 'Integrasjoner', JSON.stringify([verge, vergeEtter]));
+    await ms.focus('[data-samle]');
+    await ms.keyboard.press('Enter');
+    await ms.waitForTimeout(50);
+    const vergeTast = await ms.evaluate(() => [document.querySelector('#mm-forh .mm-f-tittel').textContent, document.activeElement.matches('#mm-forh .mm-pakke')]);
+    sjekk('tastatur megameny: Enter på «Alle vergemålsområder» viser vergemålsområdene og gir fokus til det første', vergeTast[0] === 'Vergemål' && vergeTast[1], JSON.stringify(vergeTast));
+    // Lukking: klikk utenfor
+    await ms.mouse.click(1250, 790);
+    await ms.waitForTimeout(100);
+    sjekk('megameny: klikk utenfor (på sløret) lukker panelet', await ms.evaluate(() => document.querySelector('#mm-panel').hidden && document.querySelector('#mm-slor').hidden && document.querySelector('#mm-knapp').getAttribute('aria-expanded') === 'false'));
+    // Tastatur: Enter åpner, fokus blir på knappen; Tab og piltaster mellom områdene, → inn i pakkene, ← tilbake, Esc lukker
+    const aktiv = () => ms.evaluate(() => { const e = document.activeElement; return e ? (e.id === 'mm-knapp' ? 'knapp' : (e.textContent || '').replace(/\s+/g, ' ').trim()) : ''; });
+    await ms.focus('#mm-knapp');
+    await ms.keyboard.press('Enter');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const t0 = await aktiv();
+    await ms.keyboard.press('Tab');
+    const t1 = await aktiv();
+    await ms.keyboard.press('ArrowDown');
+    const t2 = await aktiv();
+    await ms.keyboard.press('End');
+    const t3 = await aktiv();
+    await ms.keyboard.press('Home');
+    const t4 = await aktiv();
+    await ms.keyboard.press('ArrowUp');
+    const t5 = await aktiv();
+    sjekk('tastatur megameny: Enter åpner og fokus blir på knappen; Tab går til første område; pil ned/opp, Home og End flytter mellom områdene (rundt)', t0 === 'knapp' && /^Administrere tilganger/.test(t1) && /^Forhold ved virksomheten/.test(t2) && /^Alle vergemålsområder/.test(t3) && /^Administrere tilganger/.test(t4) && /^Alle vergemålsområder/.test(t5), JSON.stringify([t0, t1, t2, t3, t4, t5]));
+    await ms.keyboard.press('Home');
+    await ms.keyboard.press('PageDown');
+    const g1 = await aktiv();
+    await ms.keyboard.press('PageDown');
+    const g2 = await aktiv();
+    await ms.keyboard.press('PageUp');
+    const g3 = await aktiv();
+    await ms.keyboard.type('tr');
+    const b1 = await aktiv();
+    await ms.waitForTimeout(800);
+    await ms.keyboard.press('i');
+    const b2 = await aktiv();
+    await ms.keyboard.press('i');
+    const b3 = await aktiv();
+    sjekk('tastatur megameny: PageDown/PageUp hopper til første område i neste/forrige gruppe; bokstaver hopper til området som begynner med dem (samme bokstav blar videre)', /^Andre tjenesteytende/.test(g1) && /^Fullmakter for forretningsfører/.test(g2) && /^Andre tjenesteytende/.test(g3) && /^Transport og lagring/.test(b1) && /^Integrasjoner/.test(b2) && /^Industrier/.test(b3), JSON.stringify([g1, g2, g3, b1, b2, b3]));
+    await ms.keyboard.press('Home');
+    for (let i = 0; i < 4; i++) await ms.keyboard.press('ArrowDown');
+    await ms.waitForTimeout(250);
+    const f0 = await forhTittel();
+    await ms.keyboard.press('ArrowRight');
+    const t6 = await ms.evaluate(() => [document.activeElement.matches('#mm-forh .mm-pakke'), document.activeElement.textContent.trim()]);
+    await ms.keyboard.press('ArrowDown');
+    const t7 = await ms.evaluate(() => document.activeElement.matches('#mm-forh .mm-pakke'));
+    await ms.keyboard.press('ArrowLeft');
+    const t8 = await aktiv();
+    sjekk('tastatur megameny: fokus på et område viser pakkene, → går inn i pakkelisten, pil ned flytter der, ← går tilbake til området', f0 === 'Personale' && t6[0] && /^Oppgi nærmeste leder/.test(t6[1]) && t7 && /^Personale/.test(t8), JSON.stringify([f0, t6, t7, t8]));
+    const ringer = await ms.evaluate(() => { const cs = getComputedStyle(document.activeElement); return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2; });
+    sjekk('tastatur megameny: synlig fokus (minst 2 px ramme) på områdene', ringer);
+    await ms.keyboard.press('Escape');
+    sjekk('tastatur megameny: Esc lukker og gir fokus til knappen', await ms.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp') && document.querySelector('#mm-knapp').getAttribute('aria-expanded') === 'false'));
+    await ms.keyboard.press(' ');
+    const mellomrom = await ms.evaluate(() => !document.querySelector('#mm-panel').hidden);
+    await ms.keyboard.press(' ');
+    sjekk('tastatur megameny: Mellomrom åpner og lukker', mellomrom && await ms.evaluate(() => document.querySelector('#mm-panel').hidden));
+    await ms.keyboard.press('Enter');
+    await ms.keyboard.press('Shift+Tab');
+    await ms.waitForTimeout(50);
+    sjekk('tastatur megameny: panelet lukkes når fokus forlater det (Shift+Tab fra knappen)', await ms.evaluate(() => document.querySelector('#mm-panel').hidden));
+    await ms.focus('#mm-knapp');
+    await ms.keyboard.press('Enter');
+    await ms.focus('#mm-panel .mm-fot a[href="#/datakart"]');
+    await ms.keyboard.press('Tab');
+    await ms.waitForTimeout(50);
+    sjekk('tastatur megameny: Tab ut av panelet (fra «Se alle i datakartet» til brødsmulene) lukker det', await ms.evaluate(() => document.querySelector('#mm-panel').hidden && document.querySelector('#smuler').contains(document.activeElement)));
+    // Navigasjon fra panelet lukker det, og fokus går til den nye overskriften
+    await ms.click('#mm-knapp');
+    await ms.click('#mm-panel .mm-omr[data-omrade="integrasjoner"]');
+    await ventSide('#/omrade/integrasjoner');
+    await ms.waitForFunction(() => document.activeElement && document.activeElement.matches('#innhold .h1') && /Integrasjoner/.test(document.activeElement.textContent), null, { timeout: 5000 }).catch(() => {});
+    sjekk('megameny: et område åpner områdesiden, panelet lukkes og fokus står på overskriften', await ms.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement.matches('#innhold .h1') && document.querySelector('#mm-knapp').getAttribute('aria-expanded') === 'false'));
+    await ms.click('#mm-knapp');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const herOmr = await ms.evaluate(() => [document.querySelector('#mm-panel [aria-current="location"]').dataset.omrade, document.querySelector('#mm-forh .mm-f-tittel').textContent]);
+    await ms.click('#mm-forh .mm-pakke');
+    await ms.waitForFunction(() => location.hash.startsWith('#/pakke/') && document.querySelector('#mm-panel').hidden && !document.querySelector('#innhold[aria-busy]'), null, { timeout: 5000 }).catch(() => {});
+    sjekk('megameny: på områdesiden er området markert og forhåndsvist, og en pakke i forhåndsvisningen åpner pakken', herOmr.join('|') === 'integrasjoner|Integrasjoner' && await ms.evaluate(() => document.querySelector('#mm-panel').hidden), JSON.stringify(herOmr));
+    // «Gjelder for»: Virksomhet skjuler Privatperson-kolonnen, Privatperson skjuler virksomhetskolonnene
+    const gjelder = async (v) => {
+      await ms.click(`#gjelder-for button[data-for="${v}"]`);
+      await ms.waitForFunction(() => !document.querySelector('#innhold[aria-busy]'));
+      await ms.waitForTimeout(150);
+      const antall = (await ms.textContent('#mm-antall')).replace(/\D/g, '');
+      await ms.click('#mm-knapp');
+      await ms.waitForSelector('#mm-panel:not([hidden])');
+      const k = await ms.$$eval('#mm-panel .mm-gtittel > span:first-child', (l) => l.map((x) => x.textContent).join('|'));
+      const fot = (await ms.textContent('#mm-panel .mm-sum')).replace(/\s+/g, ' ');
+      await ms.keyboard.press('Escape');
+      return { antall, k, fot };
+    };
+    const gv = await gjelder('virksomhet');
+    const gp = await gjelder('person');
+    const ga = await gjelder('alle');
+    sjekk('megameny: «Gjelder for» Virksomhet gir 21 områder uten Privatperson-kolonnen; Privatperson gir 25 med Innbygger og Vergemål; Alle gir 46', gv.antall === '21' && gv.k === 'Allment|Bransje|Særskilt' && /^21 områder · 147 pakker/.test(gv.fot)
+      && gp.antall === '25' && gp.k === 'Innbygger|Vergemål' && /^25 områder/.test(gp.fot) && ga.antall === '46' && ga.k === 'Allment|Bransje|Særskilt|Privatperson', JSON.stringify([gv, gp, ga]));
+    // Synlig i Utforsk, skjult i Datakart, Om og Egne roller (der var venstremenyen også skjult)
+    const synlig = {};
+    for (const h of ['#/', '#/sok/lønn', '#/enkelttilganger', '#/rolle/daglig-leder', '#/datakart', '#/om', '#/roller']) {
+      await ms.evaluate((x) => { location.hash = x; }, h);
+      await ms.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.querySelector('#innhold h1, #innhold .h1'), null, { timeout: 20000 });
+      await ms.waitForTimeout(150);
+      synlig[h] = await ms.evaluate(() => document.querySelector('#mm-knapp').checkVisibility());
+      if (h === '#/om' || h === '#/datakart') synlig[h + ' smuler'] = await ms.evaluate(() => { const s = document.querySelector('#smuler'), cs = getComputedStyle(s); return [Math.round(s.getBoundingClientRect().left - document.querySelector('.filterlinje').getBoundingClientRect().left), parseFloat(cs.borderLeftWidth)]; });
+    }
+    sjekk('megameny: i Datakart og Om (knappen skjult) står brødsmulene ved sidens marg, uten skillestrek', ['#/om smuler', '#/datakart smuler'].every((x) => synlig[x] && synlig[x][0] === 0 && synlig[x][1] === 0), JSON.stringify([synlig['#/om smuler'], synlig['#/datakart smuler']]));
+    sjekk('megameny: knappen vises på forsiden, i søk, enkelttilganger og rolle, men ikke i Datakart, Om og Egne roller', synlig['#/'] && synlig['#/sok/lønn'] && synlig['#/enkelttilganger'] && synlig['#/rolle/daglig-leder'] && !synlig['#/datakart'] && !synlig['#/om'] && !synlig['#/roller'], JSON.stringify(synlig));
+    // Forsiden: «Utforsk fullmaktsområdene» åpner menyen og flytter fokus inn i panelet; Esc gir fokus tilbake til snarveien
+    await ms.evaluate(() => { location.hash = '#/'; });
+    await ms.waitForSelector('#innhold .forside [data-apne-omrader]');
+    await ms.click('#mm-knapp');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const intro = await ms.evaluate(() => { const a = document.querySelector('#mm-panel .mm-fot a').getBoundingClientRect(); return { t: document.querySelector('#mm-forh .mm-f-tittel').textContent, vist: document.querySelectorAll('#mm-panel .mm-omr.mm-vist').length, her: document.querySelectorAll('#mm-panel [aria-current]').length, dk: Math.round(a.height) }; });
+    await ms.keyboard.press('Escape');
+    sjekk('megameny: på forsiden (uten gjeldende område) viser forhåndsvisningen en veiledning, og ingen rad ser valgt ut', intro.t === 'Velg et område' && intro.vist === 0 && intro.her === 0, JSON.stringify(intro));
+    sjekk('megameny: «Se alle i datakartet» har minst 24 px trykkflate', intro.dk >= 24, String(intro.dk));
+    await ms.click('#forside-figur .tf-lenkeknapp');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const fig = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('#forside-figur .tf-lenkeknapp').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
+    await ms.keyboard.press('Escape');
+    sjekk('megameny: «223 pakker i 46 områder» i figuren åpner menyen, og Esc gir fokus tilbake', fig.fokus && fig.utvidet === 'true' && fig.b && await ms.evaluate(() => document.activeElement.matches('#forside-figur .tf-lenkeknapp')), JSON.stringify(fig));
+    await ms.click('[data-apne-omrader]');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const fsx = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
+    await ms.keyboard.press('Escape');
+    sjekk('megameny: «Utforsk fullmaktsområdene» på forsiden åpner menyen (fokus i panelet), og Esc gir fokus tilbake til snarveien', fsx.fokus && fsx.utvidet === 'true' && fsx.b && await ms.evaluate(() => document.activeElement.matches('[data-apne-omrader]') && document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded') === 'false'), JSON.stringify(fsx));
+    // Bredder: 1 440 (60/40, panelet like bredt som innholdet) og 1 024 (Særskilt under Allment)
+    await ms.setViewportSize({ width: 1440, height: 900 });
+    await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });
+    await ventSide('#/pakke/a-ordning/ske-arbeidsgiverkontroll');
+    await ms.waitForSelector('#hoyre .panel-tittel');
+    const o14 = await oppsett();
+    await ms.click('#mm-knapp');
+    const p14 = await ms.evaluate(() => { const b = document.querySelector('#mm-panel').getBoundingClientRect(), l = document.querySelector('.filterlinje').getBoundingClientRect(); return { w: Math.round(b.width), lw: Math.round(l.width), bunn: b.bottom <= innerHeight, rull: document.querySelector('#mm-panel .mm-kolonner').scrollHeight <= document.querySelector('#mm-panel .mm-kolonner').clientHeight + 1 }; });
+    await ms.keyboard.press('Escape');
+    const andel = o14.midt.w / (o14.midt.w + o14.hoyre.w);
+    sjekk('megameny 1440: midt og detalj deler bredden ca. 60/40, og panelet er like bredt som innholdet (1 360 px) med alle områdene uten rulling', andel > 0.55 && andel < 0.65 && Math.abs(o14.midt.t - o14.hoyre.t) <= 4 && p14.w === 1360 && p14.w === p14.lw && p14.bunn && p14.rull, JSON.stringify([andel, p14]));
+    await ms.setViewportSize({ width: 1024, height: 800 });
+    await ms.waitForTimeout(200);
+    const o10 = await oppsett();
+    await ms.click('#mm-knapp');
+    const p10 = await ms.evaluate(() => {
+      const k = [...document.querySelectorAll('#mm-panel .mm-kol')].map((x) => { const b = x.getBoundingClientRect(), h = x.querySelector('.mm-gtittel').getBoundingClientRect(); return { g: x.dataset.gruppe, l: Math.round(b.left), t: Math.round(b.top), hb: Math.round(h.bottom) }; });
+      const b = document.querySelector('#mm-panel').getBoundingClientRect(), f = document.querySelector('#mm-panel .mm-kolonner').getBoundingClientRect();
+      return { k, rekke: k.map((x) => x.g).join('|'), flate: Math.round(f.bottom), bunn: b.bottom <= innerHeight, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    await ms.keyboard.press('Escape');
+    const g = Object.fromEntries(p10.k.map((x) => [x.g, x]));
+    sjekk('megameny 1024: midt og detalj står side om side; i panelet stables Særskilt under Allment (tre kolonner, samme rekkefølge i HTML), med overskriften synlig, innenfor vinduet', Math.abs(o10.midt.t - o10.hoyre.t) <= 4 && o10.hoyre.l > o10.midt.r && g['Særskilt'].l === g.Allment.l && g['Særskilt'].t > g.Allment.t && g['Særskilt'].hb <= p10.flate && g.Allment.l < g.Bransje.l && g.Bransje.l < g.Privatperson.l
+      && p10.rekke === 'Allment|Særskilt|Bransje|Privatperson' && p10.bunn && p10.rull <= 0 && o10.rull <= 0, JSON.stringify([o10.midt, o10.hoyre, p10]));
+    // 1 024 × 768 (vanlig bærbar, iPad liggende): Særskilt-overskriften er synlig uten å rulle i panelet
+    await ms.setViewportSize({ width: 1024, height: 768 });
+    await ms.click('#mm-knapp');
+    const p768 = await ms.evaluate(() => { const h = document.querySelector('#mm-panel .mm-kol[data-gruppe="Særskilt"] .mm-gtittel').getBoundingClientRect(), f = document.querySelector('#mm-panel .mm-kolonner').getBoundingClientRect(); return { hb: Math.round(h.bottom), flate: Math.round(f.bottom) }; });
+    await ms.keyboard.press('Escape');
+    sjekk('megameny 1024 × 768: overskriften Særskilt er synlig i panelet uten rulling', p768.hb <= p768.flate, JSON.stringify(p768));
+    // Lavt vindu (960 × 540, som 1 920 × 1 080 ved 200 % zoom): panelet med bunnlinjen får plass i vinduet
+    await ms.setViewportSize({ width: 960, height: 540 });
+    await ms.click('#mm-knapp');
+    await ms.waitForTimeout(100);
+    const lav = await ms.evaluate(() => { const p = document.querySelector('#mm-panel').getBoundingClientRect(), f = document.querySelector('#mm-panel .mm-fot').getBoundingClientRect(), a = document.querySelector('#mm-panel .mm-fot a').getBoundingClientRect(); return { t: Math.round(p.top), b: Math.round(p.bottom), fot: Math.round(f.bottom), dk: Math.round(a.bottom), vh: innerHeight, knapp: Math.round(document.querySelector('#mm-knapp').getBoundingClientRect().top) }; });
+    await ms.keyboard.press('Escape');
+    sjekk('megameny 960 × 540: panelet og bunnlinjen («Se alle i datakartet») ligger innenfor vinduet, og knappen er synlig', lav.t >= 0 && lav.b <= lav.vh && lav.fot <= lav.vh && lav.dk <= lav.vh && lav.knapp >= 0, JSON.stringify(lav));
+    // prefers-reduced-motion: ingen bevegelse i pilen; forced-colors: markeringene er synlige
+    await ms.emulateMedia({ reducedMotion: 'reduce' });
+    const rolig1 = await ms.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.mm-knapp-pil')).transitionDuration) < 0.001);
+    sjekk('megameny: prefers-reduced-motion gir ingen overgang i knappen', rolig1);
+    await ms.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+    await ms.setViewportSize({ width: 1280, height: 800 });
+    await ms.click('#mm-knapp');
+    await ms.waitForSelector('#mm-panel:not([hidden])');
+    const fc = await ms.evaluate(() => {
+      const her = document.querySelector('#mm-panel .mm-omr.mm-her'), vist = document.querySelector('#mm-panel .mm-omr.mm-vist'), k = document.querySelector('#mm-knapp');
+      const b = getComputedStyle(her, '::before'), v = getComputedStyle(vist), p = getComputedStyle(document.querySelector('#mm-panel'));
+      return { her: b.content !== 'none' && b.backgroundColor !== 'rgba(0, 0, 0, 0)', vist: v.outlineStyle !== 'none' && parseFloat(v.outlineWidth) >= 2, kant: parseFloat(p.borderTopWidth) >= 2, knapp: getComputedStyle(k).backgroundColor !== getComputedStyle(document.body).backgroundColor };
+    });
+    await ms.keyboard.press('Escape');
+    await ms.emulateMedia({ forcedColors: 'none' });
+    sjekk('megameny: forced-colors – gjeldende område har markørstreken, forhåndsvist område ramme, panelet kant og den åpne knappen egen farge', fc.her && fc.vist && fc.kant && fc.knapp, JSON.stringify(fc));
+    // Grov peker over 900 px (berøringsskjerm i liggende format): radene er 44 px
+    await mk.close();
+    const gk = await nettleser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    const gs = await gk.newPage();
+    await gs.goto(BASIS + '/#/pakke/a-ordning');
+    await gs.waitForSelector('#innhold:not([aria-busy]) .h1');
+    if (await gs.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+      await gs.tap('#mm-knapp');
+      await gs.waitForSelector('#mm-panel:not([hidden])');
+      const min = await gs.evaluate(() => Math.min(...[...document.querySelectorAll('#mm-panel .mm-omr, #mm-panel .mm-pakke, #mm-knapp')].map((e) => e.getBoundingClientRect().height)));
+      sjekk('megameny: med grov peker er radene og knappen minst 44 px', min >= 44, String(min));
+    }
+    await gk.close();
+  }
+  {
+    // Kontrast i alle fargetemaene: panelet med et område forhåndsvist (bred skjerm) og dialogen (mobil)
+    const temaCss = require('fs').readFileSync(path.join(__dirname, '..', 'assets', 'temaer.css'), 'utf8');
+    const temaer = [...new Set([...temaCss.matchAll(/\[data-tema="([a-z-]+)"\]/g)].map((m) => m[1]))];
+    const brudd = [];
+    for (const tema of temaer) {
+      const tk = await nettleser.newContext({ viewport: { width: 1280, height: 800 } });
+      await tk.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+      const ts = await tk.newPage();
+      await ts.goto(BASIS + '/#/pakke/a-ordning');
+      await ts.waitForSelector('#innhold:not([aria-busy]) .h1');
+      await ts.click('#mm-knapp');
+      await ts.waitForSelector('#mm-panel:not([hidden])');
+      await ts.hover('.mm-omr[data-omrade="skatt-avgift-regnskap-og-toll"]');
+      await ts.waitForTimeout(350);
+      const b = (await tilgjengelighet(ts)).filter((x) => /mm-|omradevelger/.test(x.mal || ''));
+      if (b.length) brudd.push(`${tema}: ${beskrivBrudd(b)}`);
+      await ts.setViewportSize({ width: 390, height: 844 });
+      await ts.waitForTimeout(150);
+      await ts.click('#mm-knapp');
+      await ts.waitForSelector('#mm-dialog:not([hidden])');
+      const bd = (await tilgjengelighet(ts)).filter((x) => /mm-|omradevelger/.test(x.mal || ''));
+      if (bd.length) brudd.push(`${tema} (dialog): ${beskrivBrudd(bd)}`);
+      await tk.close();
+    }
+    sjekk(`megameny: kontrast og tilgjengelighet i panelet og i dialogen i alle ${temaer.length} temaene`, temaer.length >= 11 && brudd.length === 0, brudd.join(' || '));
+  }
+  {
+    // Mens /api/omrader lastes: panelet sier at områdene hentes (ikke «ingen områder passer»)
+    const lk = await nettleser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ls = await lk.newPage();
+    await ls.route('**/api/omrader*', async (rt) => { await new Promise((x) => setTimeout(x, 2000)); await rt.continue(); });
+    await ls.goto(BASIS + '/#/');
+    await ls.waitForSelector('#mm-knapp');
+    await ls.click('#mm-knapp');
+    await ls.waitForSelector('#mm-panel:not([hidden])');
+    const laster = await ls.evaluate(() => document.querySelector('#mm-panel').textContent.replace(/\s+/g, ' '));
+    await ls.waitForSelector('#mm-panel .mm-omr', { timeout: 10000 }).catch(() => {});
+    const lastet = await ls.evaluate(() => document.querySelectorAll('#mm-panel .mm-omr').length);
+    sjekk('megameny: mens områdene lastes, sier panelet «Henter fullmaktsområder …» (ikke «Ingen fullmaktsområder passer»), og tegnes når dataene kommer', /Henter fullmaktsområder/.test(laster) && !/Ingen fullmaktsområder|0 områder/.test(laster) && lastet === 32, JSON.stringify([laster.slice(0, 80), lastet]));
+    await lk.close();
+    // 400 % zoom (320 × 256 og 320 × 180 CSS-px): hele dialogen ruller, så områdene kan nås (WCAG 1.4.10)
+    const zk = await nettleser.newContext({ viewport: { width: 320, height: 256 } });
+    const zs = await zk.newPage();
+    await zs.goto(BASIS + '/#/omrade/personale');
+    await zs.waitForSelector('#innhold:not([aria-busy]) .h1');
+    const zoom = {};
+    for (const hoyde of [256, 180]) {
+      await zs.setViewportSize({ width: 320, height: hoyde });
+      await zs.click('#mm-knapp');
+      await zs.waitForSelector('#mm-dialog:not([hidden])');
+      for (let i = 0; i < 6; i++) await zs.keyboard.press('Tab');
+      const f = await zs.evaluate(() => { const a = document.activeElement.getBoundingClientRect(); return a.top >= 0 && a.bottom <= innerHeight + 1; });
+      await zs.mouse.move(160, hoyde / 2);
+      await zs.mouse.wheel(0, 400);
+      await zs.waitForTimeout(150);
+      zoom[hoyde] = await zs.evaluate((f) => { const d = document.querySelector('#mm-dialog'); return { fokusSynlig: f, ruller: d.scrollHeight > d.clientHeight && d.scrollTop > 0, synlige: [...d.querySelectorAll('.mm-d-knapp, .mm-d-pakke')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).length, vannrett: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }, f);
+      await zs.keyboard.press('Escape');
+    }
+    sjekk('megameny mobil 400 % zoom: dialogen ruller som helhet, områdene kan nås, og fokus er synlig (320 × 256 og 320 × 180)', [256, 180].every((h) => zoom[h].fokusSynlig && zoom[h].ruller && zoom[h].synlige >= 2 && zoom[h].vannrett <= 0), JSON.stringify(zoom));
+    await zk.close();
+  }
+  {
+    // Mobil (iPhone 13): dialog i fullskjerm med fokusfelle, filterfelt, brikker og trekkspill
+    const mk = await nettleser.newContext({ ...ENHETER['iPhone 13'] });
+    const ms = await mk.newPage();
+    ms.on('pageerror', (e) => konsoll.push('megameny mobil: ' + e.message));
+    await ms.goto(BASIS + '/#/pakke/a-ordning');
+    await ms.waitForSelector('#innhold:not([aria-busy]) .h1');
+    const k = await ms.evaluate(() => { const k = document.querySelector('#mm-knapp').getBoundingClientRect(), l = document.querySelector('.filterlinje').getBoundingClientRect(), s = document.querySelector('#smuler').getBoundingClientRect(), b = document.querySelector('#mm-knapp');
+      return { w: Math.round(k.width), lw: Math.round(l.width), over: k.bottom <= s.top, h: Math.round(k.height), popup: b.getAttribute('aria-haspopup'), styrer: b.getAttribute('aria-controls') }; });
+    sjekk('megameny mobil: knappen er full bredde over brødsmulene, 44 px høy, og styrer dialogen (aria-haspopup=dialog)', k.w === k.lw && k.over && k.h >= 44 && k.popup === 'dialog' && k.styrer === 'mm-dialog', JSON.stringify(k));
+    await ms.tap('#mm-knapp');
+    await ms.waitForSelector('#mm-dialog:not([hidden])');
+    await rolig(ms);
+    const d = await ms.evaluate(() => {
+      const d = document.querySelector('#mm-dialog'), b = d.getBoundingClientRect();
+      const tittel = document.getElementById(d.getAttribute('aria-labelledby'));
+      const her = d.querySelector('.mm-d-knapp[aria-current="location"]');
+      const rader = [...d.querySelectorAll('.mm-d-knapp, .mm-d-pakke, .mm-brikke, .mm-lukk')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().height);
+      return { rolle: d.getAttribute('role'), modal: d.getAttribute('aria-modal'), tittel: tittel && tittel.textContent, full: b.left === 0 && b.top === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight,
+        fokusInne: d.contains(document.activeElement), inert: document.querySelector('.side').inert && document.querySelector('.topp').inert, laas: getComputedStyle(document.documentElement).overflow === 'hidden',
+        lukk: (d.querySelector('[data-mm-lukk]') || {}).textContent, felt: !!d.querySelector('label[for="mm-filter"]') && d.querySelector('#mm-filter').placeholder,
+        brikker: [...d.querySelectorAll('.mm-brikke')].map((x) => x.textContent).join('|'), her: her && [her.textContent.replace(/\s+/g, ' ').trim(), her.getAttribute('aria-expanded')],
+        pakke: (d.querySelector('.mm-d-pakke[aria-current="page"]') || {}).textContent || '', minRad: Math.min(...rader), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    sjekk('megameny mobil: dialog i fullskjerm (role=dialog, aria-modal, overskrift «Fullmaktsområder»), resten av siden inert og låst mot rulling, fokus i dialogen', d.rolle === 'dialog' && d.modal === 'true' && d.tittel === 'Fullmaktsområder' && d.full && d.fokusInne && d.inert && d.laas, JSON.stringify(d));
+    sjekk('megameny mobil: «Lukk», filterfelt med etikett, brikkene Allment, Bransje, Særskilt og Privatperson', d.lukk === 'Lukk' && d.felt === 'Filtrer 46 områder' && d.brikker === 'Allment|Bransje|Særskilt|Privatperson', JSON.stringify([d.lukk, d.felt, d.brikker]));
+    sjekk('megameny mobil: gjeldende område (Personale) er foldet ut og markert (aria-current=location), gjeldende pakke har aria-current=page', d.her && /^Personale/.test(d.her[0]) && d.her[1] === 'true' && d.pakke.startsWith('A-ordningen'), JSON.stringify([d.her, d.pakke]));
+    sjekk('megameny mobil: radene, brikkene og «Lukk» er minst 44 px, og ingenting ruller vannrett', d.minRad >= 44 && d.rull <= 0, String(d.minRad));
+    const avvik = await mobilsjekk(ms);
+    sjekk('megameny mobil: ingen tekst utenfor skjermen eller oppå annen tekst, og 44 px trykkflate (mobil.js)', avvik.length === 0, beskrivMobil(avvik));
+    if (BILDER) await bilde(ms, '71-megameny-mobil');
+    // Trekkspill: et trykk folder ut og inn
+    await ms.tap('#mm-dialog .mm-d-omr[data-omrade="integrasjoner"] .mm-d-knapp');
+    const ut1 = await ms.evaluate(() => { const li = document.querySelector('#mm-dialog .mm-d-omr[data-omrade="integrasjoner"]'); return [li.querySelector('.mm-d-knapp').getAttribute('aria-expanded'), li.querySelector('.mm-d-pakker').hidden, li.querySelectorAll('.mm-d-pakke').length]; });
+    await ms.tap('#mm-dialog .mm-d-omr[data-omrade="integrasjoner"] .mm-d-knapp');
+    const inn1 = await ms.evaluate(() => document.querySelector('#mm-dialog .mm-d-omr[data-omrade="integrasjoner"] .mm-d-pakker').hidden);
+    sjekk('megameny mobil: området folder ut pakkene («Åpne området» og pakkene) og inn igjen', ut1[0] === 'true' && !ut1[1] && ut1[2] === 4 && inn1, JSON.stringify([ut1, inn1]));
+    // Filter: treff i pakkenavn folder ut området og viser bare pakkene som passer
+    await ms.fill('#mm-filter', 'sykefravær');
+    await ms.waitForTimeout(50);
+    const fl = await ms.evaluate(() => ({ omr: [...document.querySelectorAll('#mm-dialog .mm-d-omr:not([hidden])')].map((x) => x.dataset.omrade), pakker: [...document.querySelectorAll('#mm-dialog .mm-d-omr[data-omrade="personale"] li[data-sok]:not([hidden]) .navn')].map((x) => x.textContent), status: document.querySelector('#mm-d-status').textContent }));
+    sjekk('megameny mobil: filteret finner også pakker (Sykefravær i Personale), folder ut området og viser bare pakkene som passer', fl.omr.includes('personale') && fl.pakker.length === 2 && fl.pakker.every((x) => /Sykefravær/i.test(x)) && /passer/.test(fl.status), JSON.stringify(fl));
+    await ms.fill('#mm-filter', 'qqqzzz');
+    await ms.waitForTimeout(50);
+    const tom = await ms.evaluate(() => ({ synlig: !document.querySelector('#mm-d-tom').hidden, tekst: document.querySelector('#mm-d-tom').textContent, grupper: document.querySelectorAll('#mm-dialog .mm-d-gruppe:not([hidden])').length }));
+    sjekk('megameny mobil: uten treff vises en melding, og gruppene skjules', tom.synlig && /Ingen områder eller pakker passer med «qqqzzz»/.test(tom.tekst) && tom.grupper === 0, JSON.stringify(tom));
+    await ms.fill('#mm-filter', '');
+    await ms.waitForTimeout(50);
+    // Brikkene hopper til gruppen og flytter fokus til overskriften
+    await ms.tap('#mm-dialog .mm-brikke[data-hopp="mm-dg-3"]');
+    await ms.waitForTimeout(150);
+    const hopp = await ms.evaluate(() => { const h = document.querySelector('#mm-dg-3 .mm-d-gtittel'), rull = document.querySelector('#mm-d-rull').getBoundingClientRect(); return { fokus: document.activeElement === h, topp: Math.round(h.getBoundingClientRect().top - rull.top), aktiv: document.querySelector('#mm-dialog .mm-brikke.aktiv').textContent }; });
+    sjekk('megameny mobil: brikken «Privatperson» hopper til gruppen og gir fokus til overskriften', hopp.fokus && hopp.topp < 40 && hopp.aktiv === 'Privatperson', JSON.stringify(hopp));
+    // Fokusfelle: Tab fra siste og Shift+Tab fra første går rundt i dialogen
+    const felle = await ms.evaluate(() => {
+      const d = document.querySelector('#mm-dialog');
+      const f = [...d.querySelectorAll('a[href], button, input')].filter((e) => e.getClientRects().length && !e.closest('[hidden]'));
+      return f.length;
+    });
+    await ms.evaluate(() => { const d = document.querySelector('#mm-dialog'); const f = [...d.querySelectorAll('a[href], button, input')].filter((e) => e.getClientRects().length && !e.closest('[hidden]')); f[f.length - 1].focus(); });
+    await ms.keyboard.press('Tab');
+    const rundt1 = await ms.evaluate(() => document.activeElement.matches('#mm-dialog [data-mm-lukk]'));
+    await ms.keyboard.press('Shift+Tab');
+    const rundt2 = await ms.evaluate(() => document.querySelector('#mm-dialog').contains(document.activeElement) && !document.activeElement.matches('[data-mm-lukk]'));
+    sjekk('megameny mobil: fokusfellen – Tab fra siste går til «Lukk», Shift+Tab fra «Lukk» til siste', felle > 10 && rundt1 && rundt2, JSON.stringify([felle, rundt1, rundt2]));
+    await ms.keyboard.press('Escape');
+    const lukket = await ms.evaluate(() => ({ skjult: document.querySelector('#mm-dialog').hidden, fokus: document.activeElement === document.querySelector('#mm-knapp'), inert: [...document.body.children].some((e) => e.inert), laas: document.documentElement.classList.contains('mm-laas') }));
+    sjekk('megameny mobil: Esc lukker dialogen, fokus går til knappen, siden er ikke lenger inert eller låst', lukket.skjult && lukket.fokus && !lukket.inert && !lukket.laas, JSON.stringify(lukket));
+    await ms.tap('#mm-knapp');
+    await ms.waitForSelector('#mm-dialog:not([hidden])');
+    await ms.tap('#mm-dialog .mm-d-pakke[href="#/pakke/sykefravaer"]');
+    await ms.waitForFunction(() => location.hash === '#/pakke/sykefravaer' && document.querySelector('#mm-dialog').hidden && !document.querySelector('#innhold[aria-busy]'), null, { timeout: 5000 }).catch(() => {});
+    sjekk('megameny mobil: en pakke i dialogen åpner pakken og lukker dialogen', await ms.evaluate(() => document.querySelector('#mm-dialog').hidden && !document.documentElement.classList.contains('mm-laas')));
+    await ms.tap('#mm-knapp');
+    await ms.waitForSelector('#mm-dialog:not([hidden])');
+    await ms.tap('#mm-dialog [data-mm-lukk]');
+    sjekk('megameny mobil: «Lukk» lukker dialogen og gir fokus til knappen', await ms.evaluate(() => document.querySelector('#mm-dialog').hidden && document.activeElement === document.querySelector('#mm-knapp')));
+    await mk.close();
+  }
   // ---------- tilgjengelighet (WCAG 2.1 AA): axe-core når AXE_CORE er satt, ellers de egne sjekkene i tilgjengelighet.js ----------
   console.log(`Tilgjengelighet (${axeKilde() ? 'axe-core og egne sjekker' : 'bare egne sjekker; sett AXE_CORE til axe.min.js for axe-core'})`);
   const TILGJ_RUTER = [
@@ -2372,7 +2810,13 @@ const grafen = (side) => side.evaluate(() => {
       if (d && !d.ring) utenRing.push(d.navn);
     }
     sjekk('tastatur: synlig fokus på de 60 første tabulatorstoppene', utenRing.length === 0, utenRing.join(' | '));
-    await fs1.evaluate(() => { const a = document.querySelector('.omrader a[href^="#/pakke/"]:not([aria-current])'); a.focus(); a.click(); });
+    // Rutebytte fra megamenyen med tastaturet: Enter på knappen, Tab til første område, → til første pakke, Enter.
+    await fs1.focus('#mm-knapp');
+    await fs1.keyboard.press('Enter');
+    await fs1.keyboard.press('Tab');
+    await fs1.keyboard.press('ArrowRight');
+    await fs1.evaluate(() => { const a = document.activeElement.matches('#mm-forh a.mm-pakke:not([aria-current])') ? document.activeElement : document.querySelector('#mm-forh a.mm-pakke:not([aria-current])'); a.focus(); });
+    await fs1.keyboard.press('Enter');
     await fs1.waitForFunction(() => !document.querySelector('#innhold[aria-busy]') && document.activeElement && document.activeElement.matches('#innhold .h1'), null, { timeout: 10000 }).catch(() => {});
     sjekk('fokus: etter rutebytte står fokus på den nye overskriften, og sidetittelen er oppdatert', await fs1.evaluate(() => document.activeElement.matches('#innhold .h1') && document.title.startsWith(document.activeElement.textContent.trim())));
     // Merkelappen ved en lenke i kartet (vist ved fokus) lukkes med Escape uten å flytte fokus, og kommer igjen ved nytt fokus (WCAG 1.4.13)
@@ -2448,7 +2892,9 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('#sok-liste [role=option]');
     await mål('søkeforslag');
     await ms.keyboard.press('Escape');
-    if (await ms.isVisible('#omrader-bryter')) { await ms.tap('#omrader-bryter'); await rolig(ms); await mål('områdemenyen åpen'); await ms.tap('#omrader-bryter'); }
+    // Megamenyen er en dialog i fullskjerm på smal skjerm (under 900 px).
+    await ms.tap('#mm-knapp'); await ms.waitForSelector('#mm-dialog:not([hidden]) .mm-d-knapp'); await rolig(ms); await mål('fullmaktsområdene (dialog)'); await ms.tap('#mm-dialog [data-mm-lukk]');
+    await ms.waitForSelector('#mm-dialog', { state: 'hidden' });
     await ms.tap('#rapport-knapp');
     await ms.waitForSelector('#rapport-visning');
     await mål('utskriftsvisningen (rapport)');

@@ -1,0 +1,117 @@
+<?php
+/**
+ * Konfig for den automatiske oppdateringen av koden fra GitHub (webhooken api/github.php, statussiden api/utrulling.php
+ * og utrulleren verktoy/utrull.php). Se INSTALL.md, «Automatisk oppdatering fra GitHub».
+ *
+ * I drift ligger fila i <rot>/delt/konfig/utrulling.php, og hver utgave har en symlenke til den i navigator/konfig/.
+ * «utrull.php installer» lager den med nye hemmeligheter. En annen plassering kan settes med miljøvariabelen
+ * DATANAVIGATOR_UTRULLING (både for webserveren og for utrulleren).
+ *
+ * Fila har hemmeligheter (hemmeligheten til webhooken og statusnøkkelen) og leses både av webserveren og av
+ * driftsbrukeren: eier deploy, gruppe www-data, rettighet 0640. Aldri i git (konfig/utrulling.php står i .gitignore).
+ * Rediger den med sudoedit <rot>/delt/konfig/utrulling.php (sudoedit nekter å redigere symlenken i en utgave).
+ * Hemmeligheten til webhooken kan i stedet stå i miljøvariabelen DATANAVIGATOR_GITHUB_HEMMELIGHET, som går foran. Den
+ * trengs bare av webserveren (SetEnv i vhost-fila, eller env[…] i FPM-poolen). Tokenet for GitHub-API-et trengs bare av
+ * utrulleren: legg det i github.tokenFil (eller DATANAVIGATOR_GITHUB_TOKEN for driftsbrukeren), ikke i denne fila, som
+ * webserveren kan lese.
+ */
+return [
+    // Mappa med releases/, current, delt/ og repo.git. DocumentRoot / root i webserveren er <rot>/current/navigator.
+    'rot' => '/var/www/navigator',
+
+    // Kø, status, lås og logg for utrullingen. Utenfor webroten og ikke i lagringsmappa til Egne roller.
+    // deploy:www-data 2750, med undermappa ko/ 2770 (webserveren skriver ønsker dit) og logg/.
+    'tilstand' => '/var/lib/navigator-utrulling',
+
+    // Hvor koden hentes fra. Med en deploy key (anbefalt, også for et offentlig repo):
+    //   git@github.com:<eier>/<repo>.git  og 'sshNokkel' under.
+    // Et offentlig repo kan også hentes uten nøkkel: https://github.com/<eier>/<repo>.git
+    'kilde' => 'git@github.com:magnehg/Altinn-tilgangsmatrise.git',
+
+    // Grenen serveren følger. Endringer kommer ut når de er flettet inn her (via pull request).
+    'gren' => 'main',
+
+    // Den private delen av deploy key (bare lesetilgang i GitHub), eid av deploy med rettighet 0600. Tom: ssh-oppsettet
+    // til deploy (~/.ssh/config) eller HTTPS. github.com må stå i known_hosts i samme mappe (se INSTALL.md).
+    'sshNokkel' => '/home/deploy/.ssh/navigator_deploy',
+    // known_hosts med vertsnøkkelen til github.com. Standard: known_hosts ved siden av sshNokkel. Oppgis med full sti, så
+    // det ikke avhenger av hjemmemappa til driftsbrukeren.
+    // 'sshKnownHosts' => '/home/deploy/.ssh/known_hosts',
+
+    'github' => [
+        // Repoet slik GitHub skriver det (repository.full_name). Webhooken avviser leveringer fra andre repoer.
+        'repo' => 'magnehg/Altinn-tilgangsmatrise',
+        // Secret for webhooken i GitHub, minst 32 tegn: openssl rand -hex 32. Tom = webhooken er av (503), og bare
+        // reserven (sjekkHvert) og pingen (/api/oppdater?kode=1) virker.
+        'hemmelighet' => '',
+        // Største kropp webhooken tar imot. Vanlige push-hendelser er noen få kB; en større gir 413, og da tar
+        // reserven commit-en innen sjekkHvert.
+        'maksStorrelse' => 1048576,
+        // Rull bare ut commits der alle sjekkene i GitHub (check runs, for eksempel .github/workflows/test.yml) er
+        // ferdige og grønne. Røde sjekker gir «avvist»; uferdige gir «venter på sjekker» (prøves igjen hvert annet
+        // minutt, i høyst ventPaSjekkerMaks sekunder). Standard av.
+        'krevGronneSjekker' => false,
+        // Token for GitHub-API-et, bare for et privat repo med krevGronneSjekker: et finkornet token (fine-grained
+        // personal access token) for dette ene repoet med bare lesetilgang til «Checks» (og «Metadata», som alltid
+        // følger med). Tomt for et offentlig repo (uten token tillater GitHub 60 kall i timen, som er nok).
+        // Legg tokenet i en egen fil som bare driftsbrukeren kan lese (deploy, 0600), og pek på den med tokenFil. Feltet
+        // token finnes også, men da står tokenet i denne fila, som webserveren kan lese.
+        'tokenFil' => '',   // f.eks. '/home/deploy/.config/navigator-github-token'
+        'ventPaSjekkerMaks' => 3600,
+        // 'api' => 'https://api.github.com', // GitHub Enterprise: https://<vert>/api/v3
+    ],
+
+    // Reserven: utrulleren ser selv etter ny commit på grenen så ofte (sekunder), også når ingen webhook har kommet.
+    'sjekkHvert' => 600,
+
+    // Antall utgaver i releases/ som beholdes (gjeldende og forrige beholdes alltid).
+    'behold' => 5,
+
+    // Adressen til Navigatøren. Etter byttet kjører utrulleren røyktesten hit og ruller tilbake hvis den feiler.
+    'adresse' => 'https://navigator.eksempel.no/',
+
+    // Nøkkelen røyktesten bruker mot /api/utrulling for å se at serveren faktisk kjører den nye utgaven, minst 32 tegn:
+    // openssl rand -hex 32. Statussiden godtar også oppdatering.nokkel fra roller.php (den eksterne overvåkingen).
+    'statusNokkel' => '',
+
+    // Kommandoer etter hvert bytte (og etter en tilbakerulling), før røyktesten. De tømmer OPcache og PHPs hurtigbuffer
+    // for stier, så den nye koden brukes med en gang. Kjøres som deploy; sudo trenger en smal sudoers-regel
+    // (verktoy/utrulling/navigatoren-utrulling.sudoers.eksempel).
+    //   Apache med mod_php:    'sudo -n /usr/bin/systemctl reload apache2'   (påkrevd)
+    //   Apache med PHP-FPM:    'sudo -n /usr/bin/systemctl reload php8.3-fpm' (påkrevd)
+    //   nginx med PHP-FPM:     ingenting, når nginx-oppsettet bruker $realpath_root (som i nginx.conf.eksempel).
+    // En reload av PHP-FPM stopper forespørsler som pågår (process_control_timeout = 0 er standard), også en datahenting
+    // fra /api/oppdater. Derfor venter utrulleren før byttet til en datahenting er ferdig (høyst ventPaDatahenting).
+    // Uten etterBytte med Apache ser røyktesten at PHP kjører den gamle koden, og hver utrulling rulles tilbake.
+    'etterBytte' => [
+        // 'sudo -n /usr/bin/systemctl reload apache2',
+    ],
+
+    // Sekunder utrulleren høyst venter på en datahenting som pågår, før byttet og etterBytte (krever adresse og
+    // statusNokkel). Vanligvis tar hentingen et par minutter.
+    'ventPaDatahenting' => 900,
+
+    // Sekunder røyktesten venter på at serveren kjører den nye utgaven (etter etterBytte).
+    'rokTidsavbrudd' => 60,
+
+    // Røyktesten sjekker alltid forsiden og CSP-hodet, /api/meta, /api/omrader, /api/kart, /assets/app.js, Egne roller
+    // (/api/konto uten innlogging: samme svar som før byttet), oppdateringssiden (/api/oppdater uten nøkkel: 403), at
+    // webhooken avviser et kall uten signatur, og at konfig/ er sperret.
+    // Ekstra sjekker i røyktesten (både med php -S før byttet og over HTTP etter):
+    // 'rokSjekker' => [['sti' => '/api/sok?q=skatt', 'status' => 200, 'inneholder' => '"treff"']],
+
+    // Bare for test: CA-fil for et selvsignert sertifikat, og IP-adressen røyktesten kobler til (som curl --resolve).
+    // 'ca' => '/etc/ssl/navigator-test/ca.pem',
+    // 'koble' => '127.0.0.1',
+
+    // Mellomtjener for kallene til GitHub-API-et (bare krevGronneSjekker). git bruker sitt eget oppsett (http.proxy).
+    // 'proxy' => 'tcp://proxy.eksempel.no:3128',
+
+    // Sekunder: er siste vellykkede sjekk mot GitHub eldre, sier statusen «iOrden»: false.
+    'maksAlder' => 3600,
+    // Sekunder: en kjøring som har gått lenger, meldes som «henger».
+    'hengerEtter' => 900,
+    // 'logg' => '/var/log/navigator-utrulling.logg', // standard: <tilstand>/logg/utrulling.logg
+    // 'git' => '/usr/bin/git',
+    // 'php' => '/usr/bin/php8.3',
+];

@@ -1,0 +1,98 @@
+# Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM). Se også navigator/INSTALL.md.
+# Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
+# symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
+# Uten automatisk oppdatering (en vanlig git-utsjekk): bytt /var/www/navigator/current med /var/www/altinn-tilgangsmatrise
+# overalt i fila, og fjern blokken for /var/www/navigator.
+# Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
+#   a2enmod rewrite headers ssl && a2ensite datanavigator && apachectl configtest && systemctl reload apache2
+#
+# Bare HTTPS (README, driftssjekklista punkt 5): innloggingsnøkkelen, delingslenken og engangslenkene skal aldri gå i klartekst.
+# Port 80 sender bare videre til HTTPS. Sertifikatet kan f.eks. hentes med certbot; overvåk at det fornyes.
+<VirtualHost *:80>
+    ServerName navigator.eksempel.no
+    ServerSignature Off
+    Redirect permanent / https://navigator.eksempel.no/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName navigator.eksempel.no
+    DocumentRoot /var/www/navigator/current/navigator
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/navigator.eksempel.no/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/navigator.eksempel.no/privkey.pem
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+
+    # HSTS: nettleseren bruker bare HTTPS mot verten i ett år. De andre sikkerhetshodene (CSP, X-Frame-Options,
+    # nosniff, Referrer-Policy, Permissions-Policy) står i navigator/.htaccess, så de følger med også i en undermappe.
+    Header always set Strict-Transport-Security "max-age=31536000"
+
+    # Serverens versjon og operativsystem skal ikke stå i feilsider. I hodet «Server» styres det av ServerTokens, som
+    # bare kan settes globalt: «ServerTokens Prod» i /etc/apache2/conf-available/security.conf.
+    ServerSignature Off
+
+    # En id med kodet skråstrek (%2F) skal nå API-et og få 400 «Ugyldig id», ikke 404 fra Apache.
+    AllowEncodedSlashes NoDecode
+
+    # Største kropp i en forespørsel (1 MB, som client_max_body_size i nginx-eksemplet). Egne roller tar imot høyst
+    # 256 KB, og webhooken fra GitHub (/api/github) avviser selv kropper over maksStorrelse i konfig/utrulling.php.
+    LimitRequestBody 1048576
+
+    # Utgavene, det delte (data, konfig) og git-repoet: ikke over HTTP, bortsett fra webroten under. FollowSymLinks
+    # trengs for symlenkene current og navigator/data.
+    <Directory /var/www/navigator>
+        Options FollowSymLinks
+        AllowOverride None
+        Require all denied
+    </Directory>
+    <Directory /var/www/navigator/current/navigator>
+        # .htaccess trengs (omskriving av /api/*, sperrer, sikkerhetshoder). Uten AllowOverride All må alt i
+        # navigator/.htaccess og undermappenes .htaccess flyttes hit.
+        Options FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    # Ekstra sikring i tillegg til .htaccess
+    <Directory /var/www/navigator/current/navigator/verktoy>
+        Require all denied
+    </Directory>
+    <Directory /var/www/navigator/current/navigator/data>
+        Require all denied
+    </Directory>
+    <Directory /var/www/navigator/current/navigator/lagring>
+        Require all denied
+    </Directory>
+    <Directory /var/www/navigator/current/navigator/konfig>
+        Require all denied
+    </Directory>
+    # Påkrevd i drift: lagringen for Egne roller skal ligge utenfor webroten, f.eks. /var/lib/datanavigator
+    # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700. API-et nekter (503)
+    # hvis lagringen ligger inne i navigator/, hvis konfig/roller.php mangler eller hvis basisUrl ikke er https://.
+
+    # Automatisk oppdatering fra GitHub: etter hvert bytte av «current» må PHP slutte å bruke den gamle koden. Med
+    # mod_php gjør utrulleren det med «apache2ctl graceful» / «systemctl reload apache2», med PHP-FPM med
+    # «systemctl reload php8.3-fpm» (etterBytte i konfig/utrulling.php, med en smal sudoers-regel). Se INSTALL.md, avsnitt 12.
+
+    # Oppdateringssiden (/api/oppdater, kalt av en ekstern tjeneste) fortsetter hentingen etter svaret. Med PHP-FPM må
+    # request_terminate_timeout i poolen være 0 eller minst 600; med mod_fcgid må FcgidIOTimeout og FcgidBusyTimeout
+    # være minst 600. Se README, «Oppdatere dataene».
+    # Med PHP-FPM i stedet for mod_php (a2enmod proxy_fcgi; a2dismod php8.3 mpm_prefork; a2enmod mpm_event):
+    # <FilesMatch "\.php$">
+    #     SetHandler "proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost"
+    # </FilesMatch>
+    # (navigator/api/.htaccess har CGIPassAuth On, så «Authorization: Bearer <nøkkel>» når oppdateringssiden i begge tilfeller.)
+    # Med PHP-FPM sender Apache API-svarene uten Content-Length (chunked). Det er lov; test-api.php godtar det.
+    # Prøvd med Apache 2.4.58, mpm_event og PHP-FPM 8.3: test-api.php og test-drift.js er grønne.
+
+    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu bufres dataene i navigator/data/.cache/.
+
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE application/json text/html text/css application/javascript image/svg+xml
+    </IfModule>
+
+    # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet
+    # X-Oppdater-Nokkel, ikke som ?nokkel=, og la loggene ha kort lagringstid.
+    ErrorLog ${APACHE_LOG_DIR}/datanavigator-error.log
+    CustomLog ${APACHE_LOG_DIR}/datanavigator-access.log combined
+</VirtualHost>

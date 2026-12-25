@@ -1,0 +1,110 @@
+# Testene for Navigatøren. Kjøres for hver push og hver pull request.
+#
+# Når konfig/utrulling.php på serveren har github.krevGronneSjekker => true, rulles en commit på main bare ut når alle
+# sjekkene her (check runs) er grønne. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
+#
+# test-bygg-data.php trenger rådata fra Altinn og kjøres ikke her. test-drift.js kjøres mot en server i drift.
+name: Tester
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tester-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP (syntaks, API, Egne roller, e-post, utrulling)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, curl
+          ini-values: memory_limit=512M
+          coverage: none
+
+      - name: Syntaks (php -l) for alle PHP-filer
+        run: |
+          feil=0
+          while IFS= read -r -d '' f; do
+            php -n -l "$f" > /dev/null || feil=1
+          done < <(git ls-files -z -- '*.php' '*.php.eksempel')
+          exit $feil
+
+      - name: API mot php -S (test-api.php)
+        run: |
+          php -S 127.0.0.1:8765 -t navigator navigator/router.php > /tmp/php-s.logg 2>&1 &
+          for _ in $(seq 50); do curl -fsS -o /dev/null http://127.0.0.1:8765/api/meta && break; sleep 0.2; done
+          php navigator/verktoy/test-api.php http://127.0.0.1:8765
+          kill %1
+
+      - name: Egne roller (test-roller.php)
+        run: php navigator/verktoy/test-roller.php 8791
+
+      - name: E-post med SMTP (test-smtp.php)
+        run: php navigator/verktoy/test-smtp.php 8781
+
+      - name: Automatisk oppdatering (test-utrulling.php)
+        run: |
+          git config --global user.name "Navigatøren CI"
+          git config --global user.email "ci@example.invalid"
+          php navigator/verktoy/test-utrulling.php 8801
+
+  nettleser:
+    name: Nettleser (datakartet og Egne roller)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, curl
+          ini-values: memory_limit=512M
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright og Chromium (utenfor repoet)
+        run: |
+          mkdir -p "$RUNNER_TEMP/node"
+          cd "$RUNNER_TEMP/node"
+          npm init -y > /dev/null
+          npm i --no-save --no-audit --no-fund playwright axe-core
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/node/node_modules" >> "$GITHUB_ENV"
+          echo "AXE_CORE=$RUNNER_TEMP/node/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+
+      - name: Datakartet og rutene (test-datakart.js)
+        run: |
+          php -S 127.0.0.1:8765 -t navigator navigator/router.php > /tmp/php-s.logg 2>&1 &
+          for _ in $(seq 50); do curl -fsS -o /dev/null http://127.0.0.1:8765/api/meta && break; sleep 0.2; done
+          node navigator/verktoy/test-datakart.js http://127.0.0.1:8765 "$RUNNER_TEMP/bilder"
+          kill %1
+
+      - name: Egne roller i nettleseren (test-roller.js)
+        run: node navigator/verktoy/test-roller.js 8796 "$RUNNER_TEMP/bilder-roller"
+
+      - name: Skjermbilder ved feil
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skjermbilder
+          path: ${{ runner.temp }}/bilder*
+          if-no-files-found: ignore
+          retention-days: 7

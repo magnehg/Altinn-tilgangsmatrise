@@ -1,0 +1,13 @@
+# Navigatøren: lar driftsbrukeren deploy tømme OPcache etter et bytte av utgave (etterBytte i konfig/utrulling.php),
+# og ingenting annet. Ta bare med linja for oppsettet du har. Installer med
+#   sudo install -m 0440 navigatoren-utrulling.sudoers.eksempel /etc/sudoers.d/navigatoren-utrulling
+#   sudo visudo -cf /etc/sudoers.d/navigatoren-utrulling
+# Kommandoen i etterBytte må være nøyaktig den samme, med full sti og -n (for eksempel
+# 'sudo -n /usr/bin/systemctl reload php8.3-fpm'), ellers spør sudo etter passord og kommandoen feiler.
+
+# nginx med PHP-FPM og $realpath_root (som i nginx.conf.eksempel) trenger ingen regel og ingen etterBytte.
+
+# Apache med PHP-FPM:
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.3-fpm
+# Apache med mod_php (bruk denne i stedet for linja over):
+# deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload apache2

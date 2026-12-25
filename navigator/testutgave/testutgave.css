@@ -1,0 +1,96 @@
+/* Navigatøren, testutgaven – merket, «Rediger tekster», dialoger og kodefelt. Bruker temaets fargevariabler. */
+.tu-navnlinje { display: flex; align-items: center; gap: 10px; }
+.tu-merke {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
+  border: 1px dashed var(--l5); color: var(--text2); background: var(--surface);
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+}
+.tu-bryter, .tu-lenke {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--l5); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tu-lenke { border-color: transparent; color: var(--accent); text-decoration: underline; padding: 0 4px; }
+.tu-bryter[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.tu-bryter[hidden], .tu-lenke[hidden] { display: none; }
+.tu-bryter:focus-visible, .tu-lenke:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+body.tu-rediger .tu-redigerbar { outline: 1px dashed var(--accent); outline-offset: 2px; cursor: text; }
+body.tu-rediger .tu-redigerbar:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+.tu-dialog { border: 1px solid var(--l5); border-radius: 12px; padding: 20px 22px; width: min(620px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+.tu-dialog::backdrop { background: rgb(13 43 39 / .45); }
+.tu-dialog-hode { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tu-dialog h2 { margin: 0; font-size: 20px; }
+.tu-lukk { border: 0; background: none; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; min-width: 40px; min-height: 40px; }
+.tu-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.tu-etikett { display: block; font-weight: 600; margin: 10px 0 4px; }
+.tu-knapper { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tu-liten { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.tu-feil { color: #b3261e; font-weight: 600; }
+.tu-endrede-liste { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; max-height: 50vh; overflow: auto; }
+.tu-endrede-liste li { border: 1px solid var(--l3); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; justify-items: start; }
+
+.tu-melding {
+  position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 8px; font-size: 14px; transition: opacity .2s, transform .2s; z-index: 1000;
+  max-width: calc(100vw - 32px);
+}
+.tu-melding.vis { opacity: 1; transform: translate(-50%, 0); }
+.tu-skjult-felt { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+
+.tu-om { border: 1px solid var(--l3); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 16px 0 24px; background: var(--surface); }
+.tu-om h2 { margin: 0 0 8px; font-size: 20px; }
+.tu-om p { margin: 6px 0; }
+
+/* Egne roller i testutgaven */
+.tu-kode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-all; }
+code.tu-kode { background: color-mix(in srgb, var(--accent) 8%, transparent); padding: 2px 4px; border-radius: 4px; }
+input.tu-kode { width: 100%; box-sizing: border-box; }
+.tu-nokkeltekst { font-size: 17px; }
+.tu-eksport { width: 100%; box-sizing: border-box; min-height: 180px; white-space: pre; }
+.tu-forhandsvisning { width: 100%; height: min(55vh, 520px); border: 1px solid var(--l3); border-radius: 8px; background: #fff; }
+.tu-rdialog { max-width: min(760px, calc(100vw - 24px)); }
+.tu-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 24px; align-items: start; }
+.tu-start > div { display: grid; gap: 16px; }
+.tu-epost { overflow-wrap: anywhere; }
+.tu-treff { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 760px) {
+  .tu-start { grid-template-columns: 1fr; }
+}
+/* Smal skjerm: når «Rediger tekster» vises (eieren), får verktøyene en egen rad under navnet, så knappen aldri
+   ligger oppå navnet, merket «Testutgave» eller undertittelen. */
+@media (max-width: 700px) {
+  .tu-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
+  .merke-under { white-space: normal; }
+  body:has(#tu-rediger:not([hidden])) .topp .verktoy { order: 1; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; }
+}
+@media (max-width: 520px) {
+  .tu-lenke { display: none; }
+  .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; }
+  .tu-merke { height: 20px; padding: 0 6px; font-size: 11px; }
+}
+
+/* banner: testversjon, data slettes ved flytting til produksjon */
+.tu-banner { padding: 9px 20px; background: #7a1f12; color: #fff; font-size: 14px; line-height: 1.4; text-align: center; }
+.tu-banner strong { font-weight: 700; }
+
+/* Eksempelarbeidsområdet: varsel øverst (lagres ikke nå, men i produksjonsversjonen) og inngangskortet */
+.tu-eksempel-topp { display: contents; }
+.tu-eksempel-varsel {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 16px; border: 1px solid var(--l5); border-left: 4px solid var(--accent); border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--ink); font-size: 15px;
+}
+.tu-eksempel-varsel p { margin: 0; flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.tu-eksempel-kort { border-left: 4px solid var(--accent); }
+/* Varsel ved lesetilgang: den som ikke kan lagre i testutgaven, får vite det med en gang. */
+.tu-lesevarsel {
+  margin: 12px 0 16px; padding: 12px 16px; border: 1px solid var(--l5); border-left: 4px solid var(--accent); border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--ink); font-size: 15px;
+}
+.tu-lesevarsel p { margin: 0; overflow-wrap: anywhere; }
+.tu-last-kort h2 { display: flex; align-items: center; gap: 8px; }
+.tu-last-kort { border-style: dashed; }
+/* Endret tekst med flere avsnitt i et element som ikke er et avsnitt: vis skillet som en tom linje. */
+.tu-avsnitt { white-space: pre-line; }

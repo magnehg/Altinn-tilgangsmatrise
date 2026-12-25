@@ -1,0 +1,352 @@
+/* Fargetema for Navigatøren: 11 tema × 26 fargeroller.
+ * Generert fra themes.json (designutkastene). Alle farger i grensesnittet hentes fra disse variablene.
+ * Petrol er standard (:root). Petrol grå har samme aksent og tekst, men nøytral grå bakgrunn.
+ * --kobber og --kobberInk er lagt til for hånd: fargen for direkte (manuelt tildelt) enkelttilgang, i figuren på
+ * forsiden, for enkelttilganger i Datakart og for «Kan delegeres enkeltvis» på tjenestesidene. Kobber i alle temaer (også
+ * der --ok er grønn, grå eller rød), minst 3:1 mot flaten (--kobber, streker og flater) og minst 4,5:1 (--kobberInk,
+ * tekst) mot både --surface og --bg. Der --ok selv er brun, oransje eller rød (Petrol, Petrol grå, Skog, Kontrollrom,
+ * Terminal og Kartotek), er kobber valgt så den skiller seg tydelig fra --ok (ΔE76 minst 29), fordi --ok også brukes
+ * for leverandører i Datakart og skreddersydde pakker i Egne roller. */
+
+/* Petrol */
+:root,
+[data-tema="petrol"] {
+  color-scheme: light;
+  --bg: #eef6f2;
+  --surface: #ffffff;
+  --input: #f9fbfa;
+  --l1: #e2eee8;
+  --l2: #d9e8e2;
+  --l3: #cfe0da;
+  --l4: #c6d9d3;
+  --l5: #bfd0cb;
+  --l6: #aec1bc;
+  --i1: #93aaa5;
+  --i2: #738b87;
+  --muted: #4a605d;
+  --text2: #2d4341;
+  --ink: #0d2b27;
+  --accent: #007162;
+  --accentInk: #00594d;
+  --accentSoft: #dff2ed;
+  --ab1: #afd7ce;
+  --ab2: #8bc4b8;
+  --ab3: #62aea0;
+  --okSoft: #f6ecdc;
+  --okB: #e0c79b;
+  --ok: #8a5410;
+  --okInk: #6e430c;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
+}
+
+/* Petrol grå */
+[data-tema="petrol-graa"] {
+  color-scheme: light;
+  --bg: #eeeeee;
+  --surface: #ffffff;
+  --input: #f7f7f7;
+  --l1: #e7e7e7;
+  --l2: #e2e2e2;
+  --l3: #d8d8d8;
+  --l4: #d2d2d2;
+  --l5: #c9c9c9;
+  --l6: #b8b8b8;
+  --i1: #9c9c9c;
+  --i2: #7e7e7e;
+  --muted: #4a605d;
+  --text2: #2d4341;
+  --ink: #0d2b27;
+  --accent: #007162;
+  --accentInk: #00594d;
+  --accentSoft: #dff2ed;
+  --ab1: #afd7ce;
+  --ab2: #8bc4b8;
+  --ab3: #62aea0;
+  --okSoft: #f6ecdc;
+  --okB: #e0c79b;
+  --ok: #8a5410;
+  --okInk: #6e430c;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
+}
+
+/* Skog */
+[data-tema="skog"] {
+  color-scheme: light;
+  --bg: #eef3ee;
+  --surface: #ffffff;
+  --input: #f7faf6;
+  --l1: #e4ede3;
+  --l2: #dde8dc;
+  --l3: #cfdecd;
+  --l4: #c8d9c6;
+  --l5: #bccfb9;
+  --l6: #a9bfa6;
+  --i1: #8ea78b;
+  --i2: #6f8a6c;
+  --muted: #435a42;
+  --text2: #283d29;
+  --ink: #0f2417;
+  --accent: #2e6b45;
+  --accentInk: #245637;
+  --accentSoft: #e0efe3;
+  --ab1: #b9d8c1;
+  --ab2: #9dc8a8;
+  --ab3: #82b78f;
+  --okSoft: #f5ecd6;
+  --okB: #dfcb98;
+  --ok: #7a5a12;
+  --okInk: #634a0f;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
+}
+
+/* Fjord */
+[data-tema="fjord"] {
+  color-scheme: light;
+  --bg: #f3f7fa;
+  --surface: #ffffff;
+  --input: #f8fbfd;
+  --l1: #eaf2f9;
+  --l2: #e4ecf3;
+  --l3: #d7e2ec;
+  --l4: #d2e1ef;
+  --l5: #c9d8e8;
+  --l6: #b9c7d6;
+  --i1: #9fb2c6;
+  --i2: #7d8fa3;
+  --muted: #4a5d73;
+  --text2: #2c3f57;
+  --ink: #0b2545;
+  --accent: #1d5fb8;
+  --accentInk: #174d96;
+  --accentSoft: #e4eefb;
+  --ab1: #b6cdee;
+  --ab2: #9fbbe0;
+  --ab3: #8fb0dc;
+  --okSoft: #e3f0e8;
+  --okB: #b7d6c3;
+  --ok: #2f6b4f;
+  --okInk: #24563f;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
+}
+
+/* Kontrollrom */
+[data-tema="kontrollrom"] {
+  color-scheme: dark;
+  --bg: #0b0f14;
+  --surface: #121922;
+  --input: #0e141b;
+  --l1: #1a2430;
+  --l2: #1e2935;
+  --l3: #243140;
+  --l4: #263445;
+  --l5: #2c3a4b;
+  --l6: #36475a;
+  --i1: #6f8396;
+  --i2: #8496a8;
+  --muted: #9fb0c0;
+  --text2: #c5d1dc;
+  --ink: #e8eef3;
+  --accent: #38c6e8;
+  --accentInk: #7fdcf2;
+  --accentSoft: #0f2a33;
+  --ab1: #1f5463;
+  --ab2: #2a6c7f;
+  --ab3: #33819a;
+  --okSoft: #2b2110;
+  --okB: #5c4419;
+  --ok: #f0b450;
+  --okInk: #f5c56f;
+  --kobber: #f2734a;
+  --kobberInk: #f79a78;
+}
+
+/* Avis */
+[data-tema="avis"] {
+  color-scheme: light;
+  --bg: #f4efe4;
+  --surface: #fbf8f1;
+  --input: #fffdf8;
+  --l1: #ece4d4;
+  --l2: #e6dcc9;
+  --l3: #ddd1bb;
+  --l4: #d8cbb3;
+  --l5: #cfc0a5;
+  --l6: #bfae91;
+  --i1: #a3927a;
+  --i2: #8a7a63;
+  --muted: #5a5046;
+  --text2: #3a332c;
+  --ink: #1a1714;
+  --accent: #a4161a;
+  --accentInk: #8a1216;
+  --accentSoft: #f6e3df;
+  --ab1: #e8c1ba;
+  --ab2: #dca59c;
+  --ab3: #cf8b80;
+  --okSoft: #ebe6dc;
+  --okB: #cfc6b6;
+  --ok: #4a443c;
+  --okInk: #2e2a25;
+  --kobber: #9c5a20;
+  --kobberInk: #7f4615;
+}
+
+/* Raster */
+[data-tema="raster"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --input: #ffffff;
+  --l1: #eeeeee;
+  --l2: #e5e5e5;
+  --l3: #d4d4d4;
+  --l4: #cfcfcf;
+  --l5: #111111;
+  --l6: #111111;
+  --i1: #777777;
+  --i2: #555555;
+  --muted: #4d4d4d;
+  --text2: #262626;
+  --bryter-knott: var(--surface); /* sporet (--l5) er svart, så knotten i en avslått bryter må være lys */
+  --ink: #0a0a0a;
+  --accent: #0a0a0a;
+  --accentInk: #0a0a0a;
+  --accentSoft: #ffd400;
+  --ab1: #0a0a0a;
+  --ab2: #0a0a0a;
+  --ab3: #0a0a0a;
+  --okSoft: #f2f2f2;
+  --okB: #0a0a0a;
+  --ok: #0a0a0a;
+  --okInk: #0a0a0a;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
+}
+
+/* Terminal */
+[data-tema="terminal"] {
+  color-scheme: dark;
+  --bg: #07090a;
+  --surface: #0c1110;
+  --input: #0a0e0d;
+  --l1: #15201d;
+  --l2: #182420;
+  --l3: #1d2b26;
+  --l4: #20302a;
+  --l5: #26392f;
+  --l6: #2f4639;
+  --i1: #4f7a62;
+  --i2: #5f8f73;
+  --muted: #8fb89c;
+  --text2: #c3e6cc;
+  --ink: #d8f5dd;
+  --accent: #5cf28f;
+  --accentInk: #8affb0;
+  --accentSoft: #0f2a1b;
+  --ab1: #1f5235;
+  --ab2: #2a6b45;
+  --ab3: #358556;
+  --okSoft: #2a2008;
+  --okB: #5e4613;
+  --ok: #ffb547;
+  --okInk: #ffc566;
+  --kobber: #f2683c;
+  --kobberInk: #f79574;
+}
+
+/* Lune */
+[data-tema="lune"] {
+  color-scheme: light;
+  --bg: #fbf6ef;
+  --surface: #fffdf9;
+  --input: #ffffff;
+  --l1: #f3ebe0;
+  --l2: #efe5d8;
+  --l3: #e7dccc;
+  --l4: #e3d6c5;
+  --l5: #dccdb9;
+  --l6: #cdbba4;
+  --i1: #b0a08b;
+  --i2: #968671;
+  --muted: #5e5448;
+  --text2: #3d362e;
+  --ink: #2b2620;
+  --accent: #6a4fb0;
+  --accentInk: #563c99;
+  --accentSoft: #efe9fb;
+  --ab1: #d9cdf3;
+  --ab2: #c6b5ec;
+  --ab3: #b39ee3;
+  --okSoft: #e5f0e4;
+  --okB: #bcd6b9;
+  --ok: #3f6b3c;
+  --okInk: #335a31;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
+}
+
+/* Bento */
+[data-tema="bento"] {
+  color-scheme: light;
+  --bg: #eef0f4;
+  --surface: #ffffff;
+  --input: #f6f7f9;
+  --l1: #eceef2;
+  --l2: #e6e9ee;
+  --l3: #dde1e8;
+  --l4: #d8dce4;
+  --l5: #cfd4dd;
+  --l6: #bfc5d0;
+  --i1: #9aa1ad;
+  --i2: #7c8492;
+  --muted: #555d6b;
+  --text2: #2f3540;
+  --ink: #111318;
+  --accent: #5b3df5;
+  --accentInk: #4a2ed6;
+  --accentSoft: #ece8fe;
+  --ab1: #d3cafd;
+  --ab2: #bcaefb;
+  --ab3: #a593f9;
+  --okSoft: #e4f3ec;
+  --okB: #b5dcc8;
+  --ok: #1b6e47;
+  --okInk: #186340;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
+}
+
+/* Kartotek */
+[data-tema="kartotek"] {
+  color-scheme: light;
+  --bg: #e9dfcb;
+  --surface: #f6f0e2;
+  --input: #fbf7ee;
+  --l1: #e4d9c3;
+  --l2: #ded2b9;
+  --l3: #d3c5a9;
+  --l4: #cfc0a2;
+  --l5: #c4b393;
+  --l6: #b3a080;
+  --i1: #998668;
+  --i2: #7f6d52;
+  --muted: #5b4d3a;
+  --text2: #3e3426;
+  --ink: #2a2318;
+  --accent: #24467a;
+  --accentInk: #1d3a66;
+  --accentSoft: #e2e6ee;
+  --ab1: #b8c3d6;
+  --ab2: #9daecb;
+  --ab3: #8396bd;
+  --okSoft: #f3e1dc;
+  --okB: #dcb2a8;
+  --ok: #9e2b1f;
+  --okInk: #86231a;
+  --kobber: #8a5612;
+  --kobberInk: #70450d;
+}

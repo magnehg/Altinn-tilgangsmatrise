@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="nb" data-tema="petrol">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Navigatøren – tilganger fra fullmakt til tjenesteeier</title>
+<meta name="claude:search" content="Navigatøren er en oversikt over tilganger i Altinn: tilgangspakker, roller, enkelttilganger, tjenester og tjenesteeiere, med søk, liste og et datakart. Man kan bla fra fullmaktsområde til tjeneste og bygge egne roller og skreddersydde tilgangspakker. Rolig petrolblått utseende, ligner et oppslagsverk eller en tilgangsmatrise.">
+<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. Navigatøren lar deg bla i tilgangspakker, roller, tjenester og tjenesteeiere i Altinn, og bygge egne roller og skreddersydde tilgangspakker.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>
+  // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
+  // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
+    var gyldige = ['petrol', 'petrol-graa', 'skog', 'fjord', 'kontrollrom', 'avis', 'raster', 'terminal', 'lune', 'bento', 'kartotek'];
+    if (gyldige.indexOf(t) < 0) {
+      t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
+    }
+    document.documentElement.setAttribute('data-tema', t);
+    try { if (localStorage.getItem('navigator-full-bredde') === '1') document.documentElement.classList.add('full-bredde'); } catch (e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/temaer.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/rapport.css">
+<script type="module" src="assets/app.js"></script>
+</head>
+<body>
+<a class="hopp" href="#innhold">Hopp til innholdet</a>
+
+<header class="topp">
+  <div class="topp-indre">
+    <a class="merke" href="#/" aria-label="Navigatøren – Skaper oversikt over dine Altinn-tilganger. Til forsiden">
+      <svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="60" height="60" rx="14" stroke-width="1.5" class="merke-bunn"></rect><path d="M46 46V20" stroke-width="7" class="merke-mal"></path><circle cx="46" cy="17.5" r="8" class="merke-malpunkt"></circle><path d="M18 47V17" stroke-width="7" class="merke-start"></path><path d="M18 17L46 47" stroke-width="7" class="merke-rute"></path><circle cx="18" cy="47" r="5.5" class="merke-startpunkt"></circle></svg>
+      <span>
+        <span class="merke-navn">Navigatøren</span>
+        <span class="merke-under">Skaper oversikt over dine Altinn-tilganger</span>
+      </span>
+    </a>
+
+    <div class="sok" role="search">
+      <label for="sok-felt" class="skjult">Søk i pakker, tjenester, roller og eiere</label>
+      <div class="sok-boks">
+        <svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg>
+        <input id="sok-felt" class="felt" type="search" autocomplete="off" spellcheck="false"
+          placeholder="Søk i pakker, tjenester, roller og eiere"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-liste">
+        <div id="sok-panel" class="sok-panel" hidden>
+          <div id="sok-liste" role="listbox" aria-label="Søkeresultater"></div>
+          <div id="kart-sok" role="dialog" aria-label="Søketreff i datakartet"></div>
+          <div class="sok-fot" id="sok-fot"></div>
+        </div>
+      </div>
+      <div id="sok-status" class="skjult" role="status" aria-live="polite"></div>
+    </div>
+
+    <nav class="visning" aria-label="Visning">
+      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
+      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
+      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Ditt arbeidsområde</a>
+    </nav>
+
+    <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
+
+    <div class="roller-konto" id="roller-konto" hidden></div>
+
+    <div class="verktoy">
+      <a class="om-lenke" href="#/om">Om dataene</a>
+      <div class="innst">
+        <button type="button" class="innst-knapp" id="innst-knapp" aria-haspopup="dialog" aria-expanded="false" aria-controls="innst-panel">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Innstillinger</span>
+        </button>
+        <div class="innst-panel" id="innst-panel" role="dialog" aria-labelledby="innst-tittel" hidden></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="side">
+  <div class="filterlinje">
+    <nav aria-label="Brødsmuler" class="smuler" id="smuler"></nav>
+    <div class="filtre" role="region" aria-label="Utvalg">
+      <div role="group" aria-labelledby="gf-etikett" class="filter-gruppe">
+        <span id="gf-etikett" class="filter-etikett">Gjelder for</span>
+        <div class="segment" id="gjelder-for">
+          <button type="button" data-for="virksomhet" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 14.5V2.5h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2.5M4.5 7.5h2.5M4.5 10h2.5M11.5 9h0.5M11.5 11.5h0.5"/></svg>Virksomhet</button>
+          <button type="button" data-for="person" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="5" r="2.6"/><path d="M2.8 14.5c0-3 2.3-5 5.2-5s5.2 2 5.2 5z"/></svg>Privatperson</button>
+          <button type="button" data-for="alle" aria-pressed="true"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5V3.5h5.5v11M3.5 6h1.5M3.5 8.5h1.5M3.5 11h1.5M0.8 14.5h7"/><circle cx="11.8" cy="6.5" r="1.9"/><path d="M8.8 14.5c0-2.2 1.3-3.8 3-3.8s3 1.6 3 3.8z"/></svg>Alle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kolonner">
+    <nav class="omrader" id="omrader" aria-label="Fullmaktsområder">
+      <button type="button" class="omrader-bryter" id="omrader-bryter" aria-expanded="true" aria-controls="omrader-innhold">
+        <span>Fullmaktsområder</span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M5 9 L12 16 L19 9"></path></svg>
+      </button>
+      <div id="omrader-innhold" aria-busy="true"><p class="henter">Henter fullmaktsområder …</p></div>
+    </nav>
+    <main id="innhold" class="midt" tabindex="-1" aria-busy="true"><p class="henter">Henter …</p></main>
+    <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
+  </div>
+
+  <footer class="bunn" id="bunn">
+    <p class="bunn-data" id="bunn-data"></p>
+    <p class="bunn-privat" id="bunn-privat">Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+  </footer>
+</div>
+
+<noscript><p class="noscript">Navigatøren trenger JavaScript.</p></noscript>
+</body>
+</html>

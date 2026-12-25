@@ -12,8 +12,9 @@
  *    {"0": …} og store heltall, html.unescape, str.lower med sluttsigma, datoer) og av skrivingen (publiser: versjonert
  *    med pekerfil, og tilbakerulling når en fil ikke kan flyttes), lås og avvisning ved stort fall.
  * 2. Kommandolinjen: bygger fra rådataene til en midlertidig mappe og sammenligner alle filene byte for byte med de
- *    innsjekkede navigator/data/*.json (laget med Python-utgaven fra de samme rådataene). Eneste lovlige avvik er
- *    tidsstempelet meta.generert.
+ *    innsjekkede navigator/data/*.json (laget med Python-utgaven fra de samme rådataene; kart.json er bygget på nytt med
+ *    PHP-utgaven etter at kartlayout.php fikk med tjenestene pakkene lister uten regel, se pakkekoblinger()). Eneste
+ *    lovlige avvik er tidsstempelet meta.generert.
  * 3. Oppdateringssiden over HTTP: starter en egen utviklingsserver (php -S med 4 arbeidere) på en midlertidig kopi av
  *    navigator/ med testkonfig (testFraMappe = rådatamappa, så ingenting hentes fra nett), og sjekker feil nøkkel (403),
  *    riktig nøkkel (202 innen ett sekund), samtidig kall (200 «kjører allerede»), status, at dataene blir byte-like med
@@ -175,6 +176,13 @@ try {
 sjekk('kall som feilet for godt stopper bygget', str_contains($h, '1 kall for policy-regler feilet'), $h);
 exec('rm -rf ' . escapeshellarg($P));
 
+echo "\nKartdata: pakke–tjeneste-koblingene\n";
+$kob = pakkekoblinger(['t1' => ['pakke:a' => ['read']], 't2' => ['rolle:R' => ['read']]],
+    [['id' => 'a', 'tjenester' => ['t1', 't2', 't3']], ['id' => 'b', 'tjenester' => ['t4']], ['id' => 'c']],
+    ['t1' => [], 't2' => [], 't4' => []]);
+sjekk('pakkekoblinger: en tjeneste pakken lister uten regel, får koblingen uten handlinger; regler og andre subjekter er urørt',
+    $kob === ['t1' => ['pakke:a' => ['read']], 't2' => ['rolle:R' => ['read'], 'pakke:a' => []], 't4' => ['pakke:b' => []]], json_encode($kob));
+
 if ($RAA === null || !is_dir($RAA)) {
     echo "\nIngen rådatamappe oppgitt: hopper over bygget og oppdateringssiden.\n";
     echo "Bruk: php navigator/verktoy/test-bygg-data.php <rådatamappe> [altinn-data.js] [port]\n";
@@ -205,6 +213,32 @@ sjekk('siste linje er «Skrev …: {antall}»', (bool) preg_match('#^Skrev .+/ut
 $avvik = sammenlign("$TMP/ut", "$NAV/data", $FILER);
 sjekk('alle ' . count($FILER) . ' datafiler er byte-like med navigator/data (unntatt meta.generert)', !$avvik, implode(', ', $avvik));
 sjekk('ingen .tmp-filer igjen', !glob("$TMP/ut/*.tmp"));
+// kartdataene: hver pakke har de samme tjenestene som pakke-API-et lister (pakker.json), også dem uten regel («Uten regel»)
+$kd = json_les((string) file_get_contents("$TMP/ut/kart.json"));
+$pkj = array_column(json_les((string) file_get_contents("$TMP/ut/pakker.json")), null, 'id');
+$tjj = json_les((string) file_get_contents("$TMP/ut/tjenester.json"));
+$ulike = [];
+$utenRegel = 0;
+$ur = array_search(['Uten regel', 0], $kd['acts'], true);
+foreach ($kd['p'] as $pi => $p) {
+    $id = $kd['id']['p'][$pi];
+    $har = array_map(static fn($si) => (string) $kd['id']['s'][$si], kart_dec_set($p[4]));
+    $liste = array_values(array_filter(array_map('strval', $pkj[$id]['tjenester'] ?? []), static fn($t) => array_key_exists($t, $tjj)));
+    sort($har);
+    sort($liste);
+    if ($har !== $liste) {
+        $ulike[] = $id;
+    }
+    $utenRegel += count(array_keys(kart_dec($p[5]), $ur, true));
+}
+sjekk('kart.json: alle 174 pakker har de samme tjenestene som i pakker.json', count($kd['p']) === 174 && !$ulike, implode(', ', array_slice($ulike, 0, 5)));
+sjekk('kart.json: 9 koblinger «Uten regel» (listet i pakken, ingen regel), og ikke lenger noe eget felt pl', $ur !== false && $utenRegel === 9 && !array_key_exists('pl', $kd),
+    "$utenRegel");
+$si = array_search('app_krt_krt-1178a-1', $kd['id']['s'], true);
+$tema = $kd['th'][kart_dec($kd['s']['t'])[$si]][0] ?? '';
+sjekk('kart.json: KRT-1178 har tema Forhold ved virksomheten fra pakken (ikke fra tekst)', $tema === 'Forhold ved virksomheten'
+    && kart_dec($kd['s']['ty'])[$si] % 3 === 0, $tema);
+sjekk('kart.json: 1 406 tjenester har pakke (temakilde pakke)', $kd['tema']['pakke'] === 1406, json_encode($kd['tema']));
 printf("        (bygget tok %.1f s)\n", $sek);
 sjekk('feil argument gir kode 2', (function (): bool {
     exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/bygg-data.php') . ' --fra-mappe x 2>/dev/null', $u, $k);
@@ -302,6 +336,7 @@ $r = kall('/api/oppdater?nokkel=' . substr($NOKKEL, 0, 63));
 sjekk('nesten riktig nøkkel: 403', $r['status'] === 403);
 $r = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 sjekk('status før første kjøring', $r['status'] === 200 && $r['json']['kjorer'] === false && $r['json']['sisteStart'] === null, $r['kropp']);
+sjekk('status før første kjøring: iOrden = false (ingen vellykket henting ennå)', ($r['json']['iOrden'] ?? null) === false, $r['kropp']);
 
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL);
 sjekk('riktig nøkkel: 202 «startet»', $r['status'] === 202 && ($r['json']['status'] ?? '') === 'startet', $r['status'] . ' ' . $r['kropp']);
@@ -324,6 +359,7 @@ do {
     $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 } while (($st['json']['kjorer'] ?? true) && microtime(true) - $t0 < 300);
 sjekk('hentingen ble ferdig og lyktes', ($st['json']['kjorer'] ?? null) === false && ($st['json']['lyktes'] ?? null) === true, $st['kropp']);
+sjekk('… og status sier iOrden = true', ($st['json']['iOrden'] ?? null) === true, $st['kropp']);
 sjekk('status har start, slutt, varighet og antall', isset($st['json']['sisteStart'], $st['json']['sisteSlutt'], $st['json']['varighetSek'],
     $st['json']['sisteVellykkede'], $st['json']['nesteTidligst']) && ($st['json']['antall']['tjenester'] ?? 0) > 0, $st['kropp']);
 printf("        (hentingen i bakgrunnen tok %s s)\n", $st['json']['varighetSek'] ?? '?');
@@ -372,7 +408,7 @@ do {
     usleep(300000);
     $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 } while (($st['json']['kjorer'] ?? true) && microtime(true) - $t0 < 60);
-sjekk('feilet henting vises i status uten detaljer', ($st['json']['lyktes'] ?? null) === false
+sjekk('feilet henting vises i status uten detaljer, med iOrden = false', ($st['json']['lyktes'] ?? null) === false && ($st['json']['iOrden'] ?? null) === false
     && ($st['json']['melding'] ?? '') === 'Hentingen feilet; se loggen.' && !str_contains($st['kropp'], $TMP), $st['kropp']);
 $etter = [];
 foreach ($FILER as $f) {
@@ -405,6 +441,53 @@ file_put_contents($sf, json_encode(['kjorer' => true, 'sisteStart' => time() - 7
 $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 sjekk('drept kjøring: status viser feilet, ikke «kjører»', ($st['json']['kjorer'] ?? null) === false && ($st['json']['henger'] ?? null) === false
     && ($st['json']['lyktes'] ?? null) === false && str_contains((string) ($st['json']['melding'] ?? ''), 'stoppet uten å bli ferdig'), $st['kropp']);
+
+// Overvåkingen (iOrden): siste vellykkede henting er eldre enn maksAlder, eller en kjøring henger, selv om «lyktes» er true.
+$gammel = (array) json_decode((string) file_get_contents($sf), true);
+file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => false, 'lyktes' => true, 'sisteStart' => time() - 3 * 86400,
+    'sisteSlutt' => time() - 3 * 86400, 'sisteVellykkede' => time() - 3 * 86400])));
+$st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+sjekk('siste vellykkede henting er 3 døgn gammel: lyktes = true, men iOrden = false', ($st['json']['lyktes'] ?? null) === true && ($st['json']['iOrden'] ?? null) === false, $st['kropp']);
+file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => true, 'lyktes' => true, 'sisteStart' => time() - 7200, 'sisteVellykkede' => time() - 7200])));
+$laas = fopen("$TMP/lagring/oppdatering.laas", 'c');
+flock($laas, LOCK_EX);
+$st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+flock($laas, LOCK_UN);
+fclose($laas);
+sjekk('en kjøring som henger (låsen holdes i 2 timer): henger = true og iOrden = false, selv om lyktes = true', ($st['json']['henger'] ?? null) === true
+    && ($st['json']['lyktes'] ?? null) === true && ($st['json']['iOrden'] ?? null) === false, $st['kropp']);
+file_put_contents($sf, json_encode($gammel));
+
+// Kommandolinjen med --versjonert --maks-fall (anbefalt på en server med git-utsjekk): ny versjonsmappe og .aktiv, og
+// filene som ligger rett i mappa (de fra git), røres ikke, så git pull ikke stopper på dem.
+$CLI = "$TMP/cli-versjonert";
+mkdir($CLI);
+foreach ($FILER as $f) {
+    copy("$NAV/data/$f.json", "$CLI/$f.json");
+}
+$forCli = md5_file("$CLI/meta.json");
+[$k, , $e] = $kjor(['--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', $CLI, '--versjonert', '--maks-fall', '0.3']);
+sjekk('bygg-data.php --versjonert --maks-fall 0.3: ny versjonsmappe og .aktiv, filene fra git er urørt', $k === 0 && str_starts_with(basename(aktiv_datamappe($CLI)), '.v-')
+    && md5_file("$CLI/meta.json") === $forCli, "kode $k: $e");
+file_put_contents(aktiv_datamappe($CLI) . '/meta.json', preg_replace('/"tilganger":\d+/', '"tilganger":20000', (string) file_get_contents(aktiv_datamappe($CLI) . '/meta.json'), 1));
+$aktivCli = aktiv_datamappe($CLI);
+[$k, , $e] = $kjor(['--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', $CLI, '--versjonert', '--maks-fall', '0.3']);
+sjekk('… og --maks-fall avviser et bygg med stort fall mot de gjeldende dataene (kode 1), pekeren står', $k === 1 && str_contains($e, 'Nye data avvist')
+    && aktiv_datamappe($CLI) === $aktivCli, "kode $k: $e");
+
+// Loggen roteres selv: over 1 MB flyttes den til .1 ved neste linje.
+$lf = "$TMP/lagring/logg/oppdatering.logg";
+file_put_contents($lf, str_repeat("x\n", 600000));
+$konfig(['testFraMappe' => "$TMP/finnes-ikke"] + $standard);
+kall('/api/oppdater?tving=1&nokkel=' . $NOKKEL);
+$t0 = microtime(true);
+do {
+    usleep(300000);
+    $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+} while (($st['json']['kjorer'] ?? true) && microtime(true) - $t0 < 60);
+sjekk('loggen over 1 MB er flyttet til oppdatering.logg.1, og den nye loggen er liten', is_file("$lf.1") && filesize("$lf.1") >= 1048576 && filesize($lf) < 100000,
+    @filesize($lf) . ' / ' . @filesize("$lf.1"));
+$konfig($standard);
 
 // Nøkkel i konfig som er for kort, eller ingen nøkkel: siden er stengt.
 $konfig(['nokkel' => 'kort'] + $standard);

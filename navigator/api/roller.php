@@ -8,15 +8,28 @@
  *
  * Lagring: JSON-filer i en egen skrivbar mappe (standard ../lagring, sperret med .htaccess og i router.php;
  * anbefalt utenfor webroten i produksjon, se konfig/roller.php.eksempel):
- *   kontoer/<hmac(e-post)>.json   e-postadressen (det eneste stedet den lagres), arbeidsområder, nøkkel-hasher
- *   arbeidsomrader/<aid>.json     navn, medlemmer (intern konto-id + maskert adresse), roller, skreddersydde pakker
- *   logg/<aid>.json               endringslogg (12 måneder)
+ *   kontoer/<hmac(e-post)>.json   e-postadressen (det eneste stedet den lagres), arbeidsområder, nøkkel-hasher   [kryptert]
+ *   arbeidsomrader/<aid>.json     navn, medlemmer (intern konto-id + maskert adresse), roller, skreddersydde pakker [kryptert]
+ *   logg/<aid>.json               endringslogg (12 måneder)                                                       [kryptert]
  *   nokler/<sha256>.json          innlogging i en nettleser (nøkkelen selv lagres ikke)
- *   lenker/<sha256>.json          engangslenker (innlogging 30 min, invitasjon 7 dager; slettes etter 24 t / ved utløp)
+ *   lenker/<sha256>.json          engangslenker (innlogging 30 min, invitasjon 7 dager; slettes etter 24 t / ved utløp) [kryptert]
  *   grenser/<sha256>.json         rate-begrensning
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
+ *   .hovednokkel-utvikling        bare i utvikling, når ingen hovednøkkel er satt opp (aldri i drift)
+ *   .hovednokkel-id               id-en til hovednøkkelen lagringen sist ble skrevet med (ikke nøkkelen; se r_hovednokkel_kontroll)
  *   epost.logg                    bare i utvikling (epost.metode = logg)
- * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp + rename).
+ * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp med rettighet 0600, fsync, rename).
+ *
+ * Kryptering på disken (libsodium, XChaCha20-Poly1305 med tilleggsdata, se «kryptering på disken» under og README):
+ *   Hvert arbeidsområde har sin egen tilfeldige datanøkkel (32 byte). Innholdet og endringsloggen krypteres med den.
+ *   Datanøkkelen ligger i arbeidsområdets fil, pakket (kryptert) to ganger: med en nøkkel avledet av hovednøkkelen
+ *   (konfig 'hovednokkel' eller miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL, aldri i lagringsmappa), og med en nøkkel
+ *   avledet av delingslenken, så delingslenken alene låser opp lesevisningen. Kontoer og lenker krypteres med en
+ *   nøkkel avledet av hovednøkkelen. Tilleggsdataene binder hver fil til sin type og sitt filnavn, så en fil som er
+ *   endret, byttet ut eller flyttet, avvises. Ukrypterte filer fra før krypteringen leses bare når 'godtaUkryptert'
+ *   er satt til true (standard er false), og krypteres da ved neste lagring; ellers krypteres de med
+ *   verktoy/roller-krypter.php migrer. Fornyes delingslenken, får arbeidsområdet også en ny datanøkkel, så den gamle
+ *   lenken ikke låser opp noe som lagres etterpå. Med feil hovednøkkel skrives ingenting (r_hovednokkel_kontroll).
  *
  * Ruter (alle svar har Cache-Control: no-store; skriveoperasjoner krever JSON-kropp og nøkkel i X-Nokkel):
  *   POST   /api/konto/lenke                        {epost}  → 202 (likt svar om adressen finnes eller ikke)
@@ -75,6 +88,9 @@ const R_LOGG_MAKS = 5000;
 const R_INAKTIV = 730 * 86400;            // 24 mnd uten åpning → varsel
 const R_INAKTIV_FRIST = 30 * 86400;       // … og sletting 30 dager etter varselet
 const R_MAKS_KROPP = 262144;              // 256 KB
+// Svar når e-posten ikke kunne sendes (SMTP-tjeneren svarer ikke, avviser innloggingen o.l.). Detaljene står i feilloggen.
+const R_EPOST_FEILET = 'Vi fikk ikke sendt e-posten akkurat nå. Prøv igjen om noen minutter. Hjelper ikke det, kontakt driftsansvarlig.';
+const R_INVITASJON_FEILET = 'Invitasjonen er lagret, men e-posten kunne ikke sendes. Prøv «Send på nytt» om noen minutter. Hjelper ikke det, kontakt driftsansvarlig.';
 const R_MAKS_FIL = 1048576;               // 1 MB per arbeidsområde
 const R_MAKS_ROLLER = 200;
 const R_MAKS_PAKKER = 200;
@@ -119,6 +135,13 @@ function rk(): array
         'basisUrl' => '',
         'utvikling' => false,
         'hemmelighet' => '',
+        // Hovednøkkelen (32 byte, base64 eller heks). Miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL går foran.
+        'hovednokkel' => '',
+        // Tidligere hovednøkler som fortsatt kan låse opp (under nøkkelrotasjon). Nye lagringer bruker alltid 'hovednokkel'.
+        'tidligereHovednokler' => [],
+        // Ukrypterte filer fra før krypteringen: avvises som endrede filer (false), eller leses og krypteres ved neste
+        // lagring (true, bare under en overgang fra en eldre utgave; kjør heller roller-krypter.php migrer).
+        'godtaUkryptert' => false,
         'epost' => [
             'metode' => 'logg', // logg | mail | smtp
             'fra' => 'ikke-svar@localhost',
@@ -128,7 +151,11 @@ function rk(): array
         'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
             'invitasjonerPerKontoPerTime' => 30],
     ], $fil);
+    if (isset($fil['tidligereHovednokler'])) {
+        $k['tidligereHovednokler'] = $fil['tidligereHovednokler']; // en liste, ikke flettet med standardverdien
+    }
     $k['_konfigfil'] = $finnes;
+    $k['_konfigsti'] = $sti;
     return $k;
 }
 
@@ -151,6 +178,7 @@ function r_lokal_vert(string $vert): bool
  */
 function r_driftssjekk(): void
 {
+    r_sodium_sjekk(); // også i utvikling: uten libsodium kan ingenting lagres
     if (r_utvikling()) {
         return;
     }
@@ -178,9 +206,15 @@ function r_driftssjekk(): void
     if ($webrot !== false && ($lagring === $webrot || str_starts_with(rtrim($lagring, '/') . '/', $webrot . '/'))) {
         $ikke('lagringsmappa må ligge utenfor webroten');
     }
+    // Konfigfila har hovednøkkelen (eller kan ha den). Ligger den i lagringsmappa, følger nøkkelen med dataene.
+    $konfig = realpath((string) $k['_konfigsti']);
+    if ($konfig !== false && str_starts_with($konfig, rtrim($lagring, '/') . '/')) {
+        $ikke('konfigfila med hovednøkkelen kan ikke ligge i lagringsmappa');
+    }
     if ($metode === 'smtp') {
         r_smtp_sjekk($k['epost']['smtp']);
     }
+    r_hovednokler(); // 503 hvis hovednøkkelen mangler eller er ugyldig
 }
 
 /** SMTP uten TLS bare mot lokal vert og uten innlogging (ellers går passord og innloggingslenker i klartekst). */
@@ -262,7 +296,9 @@ function r_hemmelighet(): string
     }
     $ny = bin2hex(random_bytes(32));
     $tmp = $fil . '.' . getmypid() . '.tmp';
+    $maske = umask(0077);
     file_put_contents($tmp, $ny);
+    umask($maske);
     @chmod($tmp, 0600);
     // link() feiler hvis en annen prosess kom først; da brukes dens hemmelighet.
     if (!@link($tmp, $fil)) {
@@ -300,18 +336,32 @@ function r_les(string $sti): ?array
     return is_array($v) ? $v : null;
 }
 
-function r_skriv(string $sti, array $data, int $maks = 0): void
+function r_json(array $data): string
 {
-    $t = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    if ($maks > 0 && strlen($t) > $maks) {
-        throw new RFeil('Arbeidsområdet er for stort. Fjern noe før du legger til mer.', 413, 'for-stort');
-    }
+    return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+}
+
+/** Ukryptert fil (nøkler og grenser, som ikke har personopplysninger). */
+function r_skriv(string $sti, array $data): void
+{
+    r_skriv_raa($sti, r_json($data));
+}
+
+/**
+ * Atomisk skriving: en ny tmp-fil med rettighet 0600 fra start (umask), fsync, så rename over den gamle.
+ * Den gamle fila er urørt til den nye er helt skrevet, så et avbrudd gir aldri en halv fil.
+ */
+function r_skriv_raa(string $sti, string $tekst): void
+{
     $tmp = $sti . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, $t, LOCK_EX) === false) {
-        throw new RFeil('Kunne ikke lagre.', 503, 'lagring');
+    $maske = umask(0077);
+    $fh = @fopen($tmp, 'xb');
+    umask($maske);
+    $ok = $fh !== false && @fwrite($fh, $tekst) === strlen($tekst) && @fflush($fh) && (!function_exists('fsync') || @fsync($fh));
+    if ($fh !== false) {
+        @fclose($fh);
     }
-    @chmod($tmp, 0600);
-    if (!@rename($tmp, $sti)) {
+    if (!$ok || !@chmod($tmp, 0600) || !@rename($tmp, $sti)) {
         @unlink($tmp);
         throw new RFeil('Kunne ikke lagre.', 503, 'lagring');
     }
@@ -322,6 +372,491 @@ function r_slett(string $sti): void
     if (is_file($sti)) {
         @unlink($sti);
     }
+}
+
+/* ---------- kryptering på disken ----------
+ *
+ * Format (JSON, alle binærverdier base64; n = nonce (24 byte), c = chiffertekst med autentiseringskode):
+ *   arbeidsomrader/<aid>.json  {kryptert: R_KRYPT, nokkel: <hovednøkkel-id>,
+ *                               dek: [{id, n, c}, …],   datanøkkelen pakket med hovednøkkelen (den første er gjeldende)
+ *                               deling: {id, n, c},     samme datanøkkel pakket med delingslenken
+ *                               n, c}                   arbeidsområdet, kryptert med datanøkkelen
+ *   logg/<aid>.json            {kryptert, dek: <datanøkkel-id>, n, c}   endringsloggen, kryptert med datanøkkelen
+ *   kontoer/<kid>.json         {kryptert, nokkel, n, c}                 hele kontoen (også e-postadressen)
+ *   lenker/<hash>.json         {kryptert, nokkel, n, c}                 hele lenken (en ny konto har e-postadressen her)
+ * Nøkler (sodium_crypto_kdf, 32 byte):  postnøkkel = kdf(hovednøkkel, 1, 'NavPost_'), pakkenøkkel = kdf(hovednøkkel,
+ * 2, 'NavDek__'), delingsnøkkel = generichash(R_KRYPT . '|delingslenke|' . aid, nøkkel = de 24 bytene i delingslenken).
+ * Tilleggsdata (AD) = R_KRYPT|<type>|<id>[|<datanøkkel-id>] med type arbeidsomrade, logg, konto, lenke, dek eller deling.
+ * Id-ene er generichash av en fast tekst med nøkkelen som nøkkel (16 byte, heks), så de røper ikke nøkkelen.
+ */
+const R_KRYPT = 'roller-krypt-1';
+
+/** Feiler tydelig hvis PHP mangler libsodium (følger med PHP fra 7.2, men kan være slått av). */
+function r_sodium_sjekk(): void
+{
+    foreach (['sodium_crypto_aead_xchacha20poly1305_ietf_encrypt', 'sodium_crypto_aead_xchacha20poly1305_ietf_decrypt',
+        'sodium_crypto_kdf_derive_from_key', 'sodium_crypto_generichash'] as $f) {
+        if (!function_exists($f)) {
+            throw new RFeil('Egne roller er ikke ferdig satt opp på denne serveren (PHP-utvidelsen sodium mangler, den trengs for å kryptere dataene). Kontakt driftsansvarlig.', 503, 'konfig');
+        }
+    }
+}
+
+function r_b64(string $b): string
+{
+    return base64_encode($b);
+}
+
+function r_fra_b64(mixed $v): ?string
+{
+    $b = is_string($v) ? base64_decode($v, true) : false;
+    return $b === false ? null : $b;
+}
+
+/** En nøkkel fra konfig eller miljø: 32 byte, skrevet som base64 (også URL-sikker) eller 64 heks-tegn. */
+function r_tolk_nokkel(#[\SensitiveParameter] string $v, string $hvor): string
+{
+    $v = trim($v);
+    $b = preg_match('/^[0-9a-fA-F]{64}\z/', $v) ? hex2bin($v) : base64_decode(strtr($v, '-_', '+/'), true);
+    if (!is_string($b) || strlen($b) !== SODIUM_CRYPTO_KDF_KEYBYTES) {
+        throw new RFeil("Egne roller er ikke ferdig satt opp på denne serveren ($hvor må være 32 tilfeldige byte, skrevet som base64 eller heks). Kontakt driftsansvarlig.", 503, 'konfig');
+    }
+    return $b;
+}
+
+function r_nokkel_id(#[\SensitiveParameter] string $nokkel, string $hva = 'hovednokkel'): string
+{
+    return bin2hex(sodium_crypto_generichash(R_KRYPT . '|id|' . $hva, $nokkel, 16));
+}
+
+/**
+ * Hovednøklene som id => nøkkel, den gjeldende først. Gjeldende: miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL, ellers
+ * 'hovednokkel' i konfig. Tidligere (under rotasjon): DATANAVIGATOR_TIDLIGERE_HOVEDNOKLER (kommaskilt) og
+ * 'tidligereHovednokler'. Bare i utvikling, og bare når ingen er satt opp, brukes lagring/.hovednokkel-utvikling.
+ */
+function r_hovednokler(): array
+{
+    static $n = null;
+    if ($n !== null) {
+        return $n;
+    }
+    r_sodium_sjekk();
+    $k = rk();
+    $miljo = getenv('DATANAVIGATOR_HOVEDNOKKEL');
+    $gjeldende = is_string($miljo) && trim($miljo) !== '' ? $miljo : (string) ($k['hovednokkel'] ?? '');
+    $hvor = is_string($miljo) && trim($miljo) !== '' ? 'DATANAVIGATOR_HOVEDNOKKEL' : 'hovednokkel i konfig';
+    if (trim($gjeldende) === '') {
+        if (!r_utvikling() && !defined('R_VERKTOY_UTVIKLING')) {
+            throw new RFeil('Egne roller er ikke ferdig satt opp på denne serveren (hovednøkkelen mangler: sett hovednokkel i konfig eller miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL). Kontakt driftsansvarlig.', 503, 'konfig');
+        }
+        $gjeldende = r_utviklingsnokkel();
+        $hvor = 'lagring/.hovednokkel-utvikling';
+    }
+    $alle = [r_tolk_nokkel($gjeldende, $hvor)];
+    $tidligere = getenv('DATANAVIGATOR_TIDLIGERE_HOVEDNOKLER');
+    $liste = array_merge(is_string($tidligere) && trim($tidligere) !== '' ? explode(',', $tidligere) : [],
+        is_array($k['tidligereHovednokler'] ?? null) ? $k['tidligereHovednokler'] : []);
+    foreach ($liste as $t) {
+        if (is_string($t) && trim($t) !== '') {
+            $alle[] = r_tolk_nokkel($t, 'en tidligere hovednøkkel');
+        }
+    }
+    $n = [];
+    foreach ($alle as $x) {
+        $n[r_nokkel_id($x)] ??= $x;
+    }
+    return $n;
+}
+
+/** Bare for utvikling (php -S) uten hovednøkkel i konfig: en tilfeldig nøkkel i lagringsmappa. Gir ingen vern. */
+function r_utviklingsnokkel(): string
+{
+    r_klargjor();
+    $fil = rsti('.hovednokkel-utvikling');
+    $v = @file_get_contents($fil);
+    if (is_string($v) && trim($v) !== '') {
+        return trim($v);
+    }
+    $ny = r_b64(random_bytes(32));
+    $tmp = $fil . '.' . getmypid() . '.tmp';
+    $maske = umask(0077);
+    file_put_contents($tmp, $ny);
+    umask($maske);
+    if (!@link($tmp, $fil)) { // en annen prosess kom først
+        @unlink($tmp);
+        return trim((string) file_get_contents($fil));
+    }
+    @unlink($tmp);
+    return $ny;
+}
+
+/** [id, nøkkel] for den gjeldende hovednøkkelen (brukes til alt som skrives). Feil hovednøkkel gir 503, se under. */
+function r_gjeldende_hoved(): array
+{
+    r_hovednokkel_kontroll();
+    $n = r_hovednokler();
+    return [array_key_first($n), reset($n)];
+}
+
+/**
+ * Vern mot å skrive med feil hovednøkkel: lagring/.hovednokkel-id har id-en til hovednøkkelen lagringen sist ble skrevet
+ * med (id-en er en hash med nøkkelen som nøkkel og røper den ikke). Før noe krypteres, må den id-en være blant
+ * hovednøklene som er satt opp (den gjeldende, eller en tidligere under rotasjon). Ellers svarer API-et 503
+ * «hovednokkel», og ingenting opprettes: heller ikke nye kontoer, lenker og arbeidsområder, som ellers ville blitt
+ * kryptert med en nøkkel som ikke låser opp resten. Svaret er da det samme for adresser med og uten konto.
+ * Finnes ikke fila (ny lagring, eller lagring fra før vernet), lages den, men bare når alle krypterte filer har en
+ * hovednøkkel som er satt opp. Under rotasjon oppdateres den til den nye gjeldende nøkkelen ved første skriving.
+ * Lesing med delingslenken bruker ikke hovednøkkelen og virker også når den er feil.
+ */
+function r_hovednokkel_kontroll(): void
+{
+    static $ok = false;
+    if ($ok) {
+        return;
+    }
+    $n = r_hovednokler();
+    $gjeldende = (string) array_key_first($n);
+    r_klargjor();
+    $fil = rsti('.hovednokkel-id');
+    $lagret = @file_get_contents($fil);
+    $lagret = is_string($lagret) ? trim($lagret) : '';
+    $nekt = function (string $hvorfor): never {
+        r_feillogg("skriver ikke: $hvorfor. Sjekk hovednokkel i konfig og DATANAVIGATOR_HOVEDNOKKEL (se roller-krypter.php status)");
+        throw new RFeil('Lagrede data kan ikke låses opp med hovednøkkelen som er satt opp på serveren. Ingenting er endret eller slettet. Kontakt driftsansvarlig.', 503, 'hovednokkel');
+    };
+    if ($lagret === '') {
+        foreach (['arbeidsomrader', 'kontoer', 'lenker'] as $mappe) {
+            foreach (glob(rsti($mappe, '*.json')) ?: [] as $f) {
+                $v = json_decode((string) @file_get_contents($f), true);
+                if (is_array($v) && r_er_kryptert($v) && !(is_string($v['nokkel'] ?? null) && isset($n[$v['nokkel']]))) {
+                    $nekt('lagringen har filer kryptert med en hovednøkkel som ikke er satt opp (for eksempel ' . r_filnavn_logg($f) . ')');
+                }
+            }
+        }
+        $tmp = $fil . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $maske = umask(0077);
+        $skrevet = @file_put_contents($tmp, $gjeldende . "\n");
+        umask($maske);
+        if ($skrevet === false) {
+            throw new RFeil('Kunne ikke lagre.', 503, 'lagring');
+        }
+        if (!@link($tmp, $fil)) { // en annen prosess kom først: sjekk mot dens id
+            @unlink($tmp);
+            $lagret = trim((string) @file_get_contents($fil));
+            if (!isset($n[$lagret])) {
+                $nekt('lagringen ble sist skrevet med en annen hovednøkkel');
+            }
+        }
+        @unlink($tmp);
+    } elseif (!isset($n[$lagret])) {
+        $nekt('lagringen ble sist skrevet med en annen hovednøkkel (id ' . substr(preg_replace('/[^0-9a-f]/', '', $lagret), 0, 12) . '…)');
+    } elseif ($lagret !== $gjeldende) {
+        r_skriv_raa($fil, $gjeldende . "\n"); // rotasjon: den nye nøkkelen er gjeldende, den forrige står blant de tidligere
+    }
+    $ok = true;
+}
+
+/** Hovednøkkelen med id-en fra en fil, eller en tydelig 503 (feil eller manglende hovednøkkel). Ingenting skrives. */
+function r_hoved_for(mixed $id, string $sti): string
+{
+    $n = r_hovednokler();
+    if (!is_string($id) || !isset($n[$id])) {
+        r_feillogg('kan ikke låse opp ' . r_filnavn_logg($sti) . ': kryptert med en hovednøkkel som ikke er satt opp (id ' . (is_string($id) ? substr(preg_replace('/[^0-9a-f]/', '', $id), 0, 32) : '?') . ')');
+        throw new RFeil('Lagrede data kan ikke låses opp med hovednøkkelen som er satt opp på serveren. Ingenting er endret eller slettet. Kontakt driftsansvarlig.', 503, 'hovednokkel');
+    }
+    return $n[$id];
+}
+
+/** Mappe/fil, uten resten av stien (til feilloggen). */
+function r_filnavn_logg(string $sti): string
+{
+    return basename(dirname($sti)) . '/' . basename($sti);
+}
+
+/** En fil som er endret, byttet ut, skadet eller ukryptert (når det ikke er tillatt), avvises. Ingenting skrives. */
+function r_skadet(string $sti, string $hvorfor): never
+{
+    r_feillogg('avviste ' . r_filnavn_logg($sti) . ": $hvorfor");
+    throw new RFeil('En lagret fil er skadet eller endret utenfor Navigatøren og ble ikke brukt. Ingenting er endret eller slettet. Kontakt driftsansvarlig.', 500, 'skadet');
+}
+
+function r_undernokkel(#[\SensitiveParameter] string $hoved, int $nr, string $kontekst): string
+{
+    return sodium_crypto_kdf_derive_from_key(32, $nr, $kontekst, $hoved);
+}
+
+/** Krypterer med XChaCha20-Poly1305 (IETF) og tilfeldig nonce: ['n' => …, 'c' => …]. */
+function r_lukk(#[\SensitiveParameter] string $klartekst, string $ad, #[\SensitiveParameter] string $nokkel): array
+{
+    $n = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+    return ['n' => r_b64($n), 'c' => r_b64(sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($klartekst, $ad, $n, $nokkel))];
+}
+
+/** Dekrypterer og autentiserer; null hvis noe er endret (innhold, nonce, tilleggsdata) eller nøkkelen er feil. */
+function r_aapne(mixed $boks, string $ad, #[\SensitiveParameter] string $nokkel): ?string
+{
+    $n = is_array($boks) ? r_fra_b64($boks['n'] ?? null) : null;
+    $c = is_array($boks) ? r_fra_b64($boks['c'] ?? null) : null;
+    if ($n === null || $c === null || strlen($n) !== SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES
+        || strlen($c) < SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES) {
+        return null;
+    }
+    $t = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($c, $ad, $n, $nokkel);
+    return $t === false ? null : $t;
+}
+
+/** Fila som JSON, eller null om den ikke finnes. Ugyldig JSON avvises. */
+function r_les_raa(string $sti): ?array
+{
+    if (!is_file($sti)) {
+        return null;
+    }
+    $t = @file_get_contents($sti);
+    if ($t === false) {
+        throw new RFeil('Kunne ikke lese lagringen.', 503, 'lagring');
+    }
+    $v = json_decode($t, true);
+    return is_array($v) ? $v : r_skadet($sti, 'ikke gyldig JSON');
+}
+
+function r_er_kryptert(array $v): bool
+{
+    return array_key_exists('kryptert', $v);
+}
+
+/** En fil fra før krypteringen: brukes som den er bare når 'godtaUkryptert' er true (og krypteres ved neste lagring). */
+function r_ukryptert(array $v, string $sti): array
+{
+    if (rk()['godtaUkryptert'] !== true && !defined('R_VERKTOY_MIGRER')) {
+        r_skadet($sti, 'ukryptert fil, og godtaUkryptert er av (kjør roller-krypter.php migrer)');
+    }
+    return $v;
+}
+
+function r_sjekk_format(array $v, string $sti): void
+{
+    if (($v['kryptert'] ?? null) !== R_KRYPT) {
+        r_skadet($sti, 'ukjent krypteringsformat');
+    }
+}
+
+/** En kryptert post (konto eller lenke). Null om fila ikke finnes. */
+function r_les_post(string $type, string $id, string $sti): ?array
+{
+    $v = r_les_raa($sti);
+    if ($v === null) {
+        return null;
+    }
+    if (!r_er_kryptert($v)) {
+        return r_ukryptert($v, $sti);
+    }
+    r_sjekk_format($v, $sti);
+    $nokkel = r_undernokkel(r_hoved_for($v['nokkel'] ?? null, $sti), 1, 'NavPost_');
+    $t = r_aapne($v, R_KRYPT . "|$type|$id", $nokkel);
+    $d = $t === null ? null : json_decode($t, true);
+    return is_array($d) ? $d : r_skadet($sti, 'autentiseringen feilet');
+}
+
+function r_skriv_post(string $type, string $id, string $sti, array $data): void
+{
+    [$hid, $hoved] = r_gjeldende_hoved();
+    r_skriv_raa($sti, r_json(['kryptert' => R_KRYPT, 'nokkel' => $hid]
+        + r_lukk(r_json($data), R_KRYPT . "|$type|$id", r_undernokkel($hoved, 1, 'NavPost_'))));
+}
+
+/**
+ * Datanøklene som er låst opp i denne forespørselen, per arbeidsområde: [dek-id => nøkkel], den gjeldende først.
+ * Med $sett lagres listen; med $sett = [] glemmes den (fila er ukryptert eller slettet).
+ */
+function r_deks(string $aid, ?array $sett = null): ?array
+{
+    static $l = [];
+    if ($sett !== null) {
+        if ($sett === []) {
+            unset($l[$aid]);
+            return null;
+        }
+        $l[$aid] = $sett;
+    }
+    return $l[$aid] ?? null;
+}
+
+/** Nøkkelen delingslenken låser opp datanøkkelen med (avledet av de 24 tilfeldige bytene i lenken). */
+function r_delingsnokkel(string $aid, string $lenke): ?string
+{
+    $del = explode('.', $lenke, 2)[1] ?? '';
+    $b = base64_decode(strtr($del, '-_', '+/'), true);
+    return is_string($b) && strlen($b) === 24 ? sodium_crypto_generichash(R_KRYPT . '|delingslenke|' . $aid, $b, 32) : null;
+}
+
+/** Låser opp datanøklene i en kryptert arbeidsområdefil med hovednøkkelen. */
+function r_ws_deks(string $aid, array $v, string $sti): array
+{
+    r_sjekk_format($v, $sti);
+    $pakk = r_undernokkel(r_hoved_for($v['nokkel'] ?? null, $sti), 2, 'NavDek__');
+    $deks = [];
+    foreach (is_array($v['dek'] ?? null) ? $v['dek'] : [] as $b) {
+        $id = is_array($b) && is_string($b['id'] ?? null) ? $b['id'] : '';
+        $d = r_aapne($b, R_KRYPT . "|dek|$aid|$id", $pakk);
+        if ($d === null || strlen($d) !== 32 || !hash_equals(r_nokkel_id($d, 'datanokkel'), $id)) {
+            r_skadet($sti, 'datanøkkelen kan ikke låses opp');
+        }
+        $deks[$id] = $d;
+    }
+    return $deks !== [] ? $deks : r_skadet($sti, 'datanøkkelen mangler');
+}
+
+/** Innholdet i en kryptert arbeidsområdefil (kryptert med den gjeldende datanøkkelen). */
+function r_ws_innhold(string $aid, array $v, string $sti, #[\SensitiveParameter] string $dek): array
+{
+    $t = r_aapne($v, R_KRYPT . "|arbeidsomrade|$aid", $dek);
+    $ws = $t === null ? null : json_decode($t, true);
+    return is_array($ws) && ($ws['id'] ?? null) === $aid ? $ws : r_skadet($sti, 'autentiseringen feilet');
+}
+
+function r_ws(string $aid): ?array
+{
+    if (!preg_match('/^[0-9a-f]{20}\z/', $aid)) {
+        return null;
+    }
+    $sti = rsti('arbeidsomrader', "$aid.json");
+    $v = r_les_raa($sti);
+    if ($v === null) {
+        r_deks($aid, []);
+        return null;
+    }
+    if (!r_er_kryptert($v)) {
+        r_deks($aid, []);
+        $ws = r_ukryptert($v, $sti);
+        return ($ws['id'] ?? null) === $aid ? $ws : r_skadet($sti, 'feil id i fila');
+    }
+    $deks = r_ws_deks($aid, $v, $sti);
+    $ws = r_ws_innhold($aid, $v, $sti, reset($deks));
+    r_deks($aid, $deks);
+    return $ws;
+}
+
+/** Datanøklene for et arbeidsområde: fra denne forespørselen, ellers fra fila. [] hvis fila er ukryptert eller borte. */
+function r_ws_nokler(string $aid): array
+{
+    if (r_deks($aid) === null) {
+        r_ws($aid);
+    }
+    return r_deks($aid) ?? [];
+}
+
+/** Id-en til datanøkkelen endringsloggen er kryptert med (fra starten av fila), eller null. */
+function r_logg_dek_id(string $aid): ?string
+{
+    $fh = @fopen(rsti('logg', "$aid.json"), 'rb');
+    if ($fh === false) {
+        return null;
+    }
+    $start = (string) fread($fh, 200);
+    fclose($fh);
+    return preg_match('/^\{"kryptert":"[^"]*","dek":"([0-9a-f]{32})"/', $start, $m) ? $m[1] : null;
+}
+
+/**
+ * Lagrer arbeidsområdet kryptert. Datanøkkelen beholdes (eller lages første gang), pakkes med den gjeldende
+ * hovednøkkelen og med delingslenken. En eldre datanøkkel beholdes bare så lenge endringsloggen er kryptert med den
+ * (under rotasjon). $nyDek (bare rotasjon): en ny datanøkkel som blir gjeldende.
+ */
+function r_skriv_ws(array $ws, #[\SensitiveParameter] ?string $nyDek = null): void
+{
+    $aid = (string) $ws['id'];
+    $json = r_json($ws);
+    if (strlen($json) > R_MAKS_FIL) {
+        throw new RFeil('Arbeidsområdet er for stort. Fjern noe før du legger til mer.', 413, 'for-stort');
+    }
+    $deks = r_ws_nokler($aid);
+    $nyDek ??= $deks === [] ? random_bytes(32) : null;
+    if ($nyDek !== null) {
+        $deks = [r_nokkel_id($nyDek, 'datanokkel') => $nyDek] + $deks;
+    }
+    $gjeldende = array_key_first($deks);
+    $logg = r_logg_dek_id($aid);
+    $deks = array_filter($deks, fn($id) => $id === $gjeldende || $id === $logg, ARRAY_FILTER_USE_KEY);
+    [$hid, $hoved] = r_gjeldende_hoved();
+    $pakk = r_undernokkel($hoved, 2, 'NavDek__');
+    $v = ['kryptert' => R_KRYPT, 'nokkel' => $hid, 'dek' => []];
+    foreach ($deks as $id => $d) {
+        $v['dek'][] = ['id' => $id] + r_lukk($d, R_KRYPT . "|dek|$aid|$id", $pakk);
+    }
+    if (is_string($ws['deling']['salt'] ?? null) && ($dn = r_delingsnokkel($aid, r_delingslenke($ws))) !== null) {
+        $v['deling'] = ['id' => $gjeldende] + r_lukk($deks[$gjeldende], R_KRYPT . "|deling|$aid|$gjeldende", $dn);
+    }
+    $v += r_lukk($json, R_KRYPT . "|arbeidsomrade|$aid", $deks[$gjeldende]);
+    r_skriv_raa(rsti('arbeidsomrader', "$aid.json"), r_json($v));
+    r_deks($aid, $deks);
+}
+
+/** Endringsloggene som er lest i denne forespørselen (aid => liste). Med $sett lagres, med $glem fjernes. */
+function r_logg_minne(string $aid, ?array $sett = null, bool $glem = false): ?array
+{
+    static $m = [];
+    if ($glem) {
+        unset($m[$aid]);
+    } elseif ($sett !== null) {
+        $m[$aid] = $sett;
+    }
+    return $m[$aid] ?? null;
+}
+
+/** Endringsloggen (liste), [] om den ikke finnes. */
+function r_les_logg(string $aid): array
+{
+    if (($l = r_logg_minne($aid)) !== null) {
+        return $l;
+    }
+    $l = r_les_logg_fil($aid);
+    r_logg_minne($aid, $l);
+    return $l;
+}
+
+function r_les_logg_fil(string $aid): array
+{
+    $sti = rsti('logg', "$aid.json");
+    $v = r_les_raa($sti);
+    if ($v === null) {
+        return [];
+    }
+    if (!r_er_kryptert($v)) {
+        $l = r_ukryptert($v, $sti);
+        return array_is_list($l) ? $l : r_skadet($sti, 'ikke en liste');
+    }
+    r_sjekk_format($v, $sti);
+    $deks = r_ws_nokler($aid);
+    $id = is_string($v['dek'] ?? null) ? $v['dek'] : '';
+    $t = isset($deks[$id]) ? r_aapne($v, R_KRYPT . "|logg|$aid", $deks[$id]) : null;
+    $l = $t === null ? null : json_decode($t, true);
+    return is_array($l) && array_is_list($l) ? $l : r_skadet($sti, 'autentiseringen feilet');
+}
+
+function r_skriv_logg(string $aid, array $l): void
+{
+    $deks = r_ws_nokler($aid);
+    if ($deks === []) {
+        // Arbeidsområdet er ennå ukryptert (fra før krypteringen): krypter det først, så får det en datanøkkel.
+        $ws = r_ws($aid) ?? throw new RuntimeException('endringslogg uten arbeidsområde');
+        r_skriv_ws($ws);
+        $deks = r_ws_nokler($aid);
+    }
+    $id = array_key_first($deks);
+    // «dek» står rett etter «kryptert», så r_logg_dek_id() kan lese den fra starten av fila.
+    r_skriv_raa(rsti('logg', "$aid.json"), r_json(['kryptert' => R_KRYPT, 'dek' => $id]
+        + r_lukk(r_json($l), R_KRYPT . "|logg|$aid", $deks[$id])));
+    r_logg_minne($aid, $l);
+}
+
+function r_lenke(string $hash): ?array
+{
+    return preg_match('/^[0-9a-f]{64}\z/', $hash) ? r_les_post('lenke', $hash, rsti('lenker', "$hash.json")) : null;
+}
+
+function r_lagre_lenke(string $hash, array $l): void
+{
+    r_skriv_post('lenke', $hash, rsti('lenker', "$hash.json"), $l);
 }
 
 function r_token(int $byte = 32): string
@@ -358,6 +893,16 @@ function r_masker(string $epost): string
 {
     [$lokal, $domene] = explode('@', $epost, 2);
     return mb_substr($lokal, 0, 1) . '***@' . $domene;
+}
+
+/** k***@orland.kommune.no → k***@o***.no (til e-post til andre, så domenet ikke blir en lenke i e-postprogrammet). */
+function r_masker_domene(string $maskert): string
+{
+    [$lokal, $domene] = array_pad(explode('@', $maskert, 2), 2, '');
+    $deler = explode('.', $domene);
+    $tld = count($deler) > 1 ? array_pop($deler) : '';
+    $tld = preg_match('/^\p{L}{2,24}\z/u', $tld) ? $tld : '';
+    return $lokal . '@' . mb_substr($domene, 0, 1) . '***' . ($tld !== '' ? '.' . $tld : '');
 }
 
 function r_konto_id(string $epost): string
@@ -417,20 +962,36 @@ function r_send_epost(string $til, string $emne, string $tekst): void
     }
 }
 
-/** Minimal SMTP-klient: STARTTLS eller implisitt TLS, AUTH LOGIN, én mottaker. */
+/**
+ * Minimal SMTP-klient: STARTTLS eller implisitt TLS, AUTH PLAIN eller LOGIN, én mottaker.
+ * Sertifikatet til SMTP-tjeneren sjekkes alltid (mot systemets rotsertifikater, eller mot 'cafil' i konfig for en intern
+ * CA). Kroppen sendes som quoted-printable, så den er 7-biters og virker også mot tjenere uten 8BITMIME.
+ * Feil kastes som RuntimeException med en melding for feilloggen (r_feillogg fjerner adresser fra den).
+ */
 function r_smtp(array $s, string $fra, string $fraNavn, string $til, string $emne, string $tekst): void
 {
     r_smtp_sjekk($s);
     $krypt = (string) ($s['kryptering'] ?? 'tls');
     $vert = (string) $s['vert'];
+    $tid = max(1, (int) ($s['tidsavbrudd'] ?? 15));
     $adr = ($krypt === 'ssl' ? 'ssl://' : 'tcp://') . $vert . ':' . (int) $s['port'];
-    $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $vert]]);
-    $c = @stream_socket_client($adr, $en, $es, (float) ($s['tidsavbrudd'] ?? 15), STREAM_CLIENT_CONNECT, $ctx);
-    if ($c === false) {
-        throw new RuntimeException("SMTP: får ikke kontakt ($es)");
+    $ssl = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $vert, 'SNI_enabled' => true];
+    if ((string) ($s['cafil'] ?? '') !== '') {
+        if (!is_readable((string) $s['cafil'])) {
+            // Ellers feiler TLS bare med «STARTTLS feilet», uten at årsaken (fila) står noe sted.
+            throw new RuntimeException('SMTP: CA-fila i cafil kan ikke leses av PHP-brukeren (finnes ikke, mangler leserettighet, eller ligger i en privat /tmp for webserveren)');
+        }
+        $ssl['cafile'] = (string) $s['cafil'];
     }
-    stream_set_timeout($c, (int) ($s['tidsavbrudd'] ?? 15));
-    $les = function (int $forventet) use ($c): string {
+    $ctx = stream_context_create(['ssl' => $ssl]);
+    $c = @stream_socket_client($adr, $en, $es, (float) $tid, STREAM_CLIENT_CONNECT, $ctx);
+    if ($c === false) {
+        $tls = error_get_last()['message'] ?? '';
+        throw new RuntimeException("SMTP: får ikke kontakt med $vert:" . (int) $s['port'] . " ($es"
+            . (str_contains($tls, 'certificate') ? '; sertifikatet kunne ikke godkjennes' : '') . ')');
+    }
+    stream_set_timeout($c, $tid);
+    $les = function (int $forventet, string $steg) use ($c): string {
         $svar = '';
         while (($l = fgets($c, 1024)) !== false) {
             $svar .= $l;
@@ -438,42 +999,72 @@ function r_smtp(array $s, string $fra, string $fraNavn, string $til, string $emn
                 break;
             }
         }
+        if ($svar === '' && (stream_get_meta_data($c)['timed_out'] ?? false)) {
+            throw new RuntimeException("SMTP: tidsavbrudd ($steg)");
+        }
         if ((int) substr($svar, 0, 3) !== $forventet) {
-            throw new RuntimeException('SMTP: uventet svar: ' . trim($svar));
+            throw new RuntimeException("SMTP: uventet svar ($steg): " . ($svar === '' ? 'forbindelsen ble lukket' : trim($svar)));
         }
         return $svar;
     };
-    $si = function (string $kmd, int $forventet) use ($c, $les): string {
+    $si = function (string $kmd, int $forventet, string $steg) use ($c, $les): string {
         fwrite($c, $kmd . "\r\n");
-        return $les($forventet);
+        return $les($forventet, $steg);
+    };
+    /** Utvidelsene tjeneren oppgir i svaret på EHLO (store bokstaver), f.eks. ['STARTTLS' => '', 'AUTH' => 'PLAIN LOGIN']. */
+    $utvidelser = function (string $svar): array {
+        $u = [];
+        foreach (array_slice(preg_split('/\r?\n/', trim($svar)), 1) as $l) {
+            $ord = explode(' ', strtoupper(trim(substr($l, 4))), 2);
+            $u[$ord[0]] = $ord[1] ?? '';
+        }
+        return $u;
     };
     try {
-        $les(220);
-        $navn = preg_replace('/[^A-Za-z0-9.-]/', '', (string) (gethostname() ?: 'localhost'));
-        $si("EHLO $navn", 250);
+        $les(220, 'hilsen');
+        $navn = preg_replace('/[^A-Za-z0-9.-]/', '', (string) (gethostname() ?: 'localhost')) ?: 'localhost';
+        $ehlo = $utvidelser($si("EHLO $navn", 250, 'EHLO'));
         if ($krypt === 'tls') {
-            $si('STARTTLS', 220);
-            if (!stream_socket_enable_crypto($c, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) {
-                throw new RuntimeException('SMTP: STARTTLS feilet');
+            // Uten STARTTLS ville brukernavn, passord og innloggingslenken gå i klartekst: stopp heller.
+            if (!array_key_exists('STARTTLS', $ehlo)) {
+                throw new RuntimeException('SMTP: tjeneren tilbyr ikke STARTTLS (kryptering tls i konfig)');
             }
-            $si("EHLO $navn", 250);
+            $si('STARTTLS', 220, 'STARTTLS');
+            if (!@stream_socket_enable_crypto($c, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) {
+                $tls = error_get_last()['message'] ?? '';
+                throw new RuntimeException('SMTP: STARTTLS feilet' . (str_contains($tls, 'certificate') ? ' (sertifikatet kunne ikke godkjennes)' : ''));
+            }
+            $ehlo = $utvidelser($si("EHLO $navn", 250, 'EHLO etter STARTTLS'));
         }
         if ((string) ($s['bruker'] ?? '') !== '') {
-            $si('AUTH LOGIN', 334);
-            $si(base64_encode((string) $s['bruker']), 334);
-            $si(base64_encode((string) $s['passord']), 235);
+            $metoder = preg_split('/\s+/', (string) ($ehlo['AUTH'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+            if (in_array('PLAIN', $metoder, true)) {
+                $si('AUTH PLAIN ' . base64_encode("\0" . $s['bruker'] . "\0" . $s['passord']), 235, 'innlogging');
+            } elseif (in_array('LOGIN', $metoder, true)) {
+                $si('AUTH LOGIN', 334, 'innlogging');
+                $si(base64_encode((string) $s['bruker']), 334, 'innlogging');
+                $si(base64_encode((string) $s['passord']), 235, 'innlogging');
+            } else {
+                throw new RuntimeException('SMTP: tjeneren tilbyr ikke innlogging med PLAIN eller LOGIN');
+            }
         }
-        $si("MAIL FROM:<$fra>", 250);
-        $si("RCPT TO:<$til>", 250);
-        $si('DATA', 354);
-        $kropp = preg_replace('/^\./m', '..', str_replace(["\r\n", "\r"], "\n", $tekst));
+        $si("MAIL FROM:<$fra>", 250, 'MAIL FROM');
+        $si("RCPT TO:<$til>", 250, 'RCPT TO');
+        $si('DATA', 354, 'DATA');
+        // Kroppen: CRLF, quoted-printable (høyst 76 tegn per linje), og punktum først på en linje dobles (RFC 5321).
+        $kropp = quoted_printable_encode(str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n", rtrim($tekst, "\r\n"))));
+        $kropp = preg_replace('/^\./m', '..', $kropp);
         $melding = 'From: ' . mb_encode_mimeheader($fraNavn, 'UTF-8', 'Q') . " <$fra>\r\nTo: <$til>\r\n"
             . 'Subject: ' . mb_encode_mimeheader($emne, 'UTF-8', 'Q') . "\r\nDate: " . date('r') . "\r\n"
             . 'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . substr(strrchr($fra, '@') ?: '@localhost', 1) . ">\r\n"
-            . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nAuto-Submitted: auto-generated\r\n\r\n"
-            . str_replace("\n", "\r\n", $kropp) . "\r\n.";
-        $si($melding, 250);
-        $si('QUIT', 221);
+            . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n"
+            . "Auto-Submitted: auto-generated\r\n\r\n" . $kropp . "\r\n.";
+        $si($melding, 250, 'sending');
+        // E-posten er tatt imot. Et manglende svar på QUIT er ikke en feil i utsendingen.
+        try {
+            $si('QUIT', 221, 'QUIT');
+        } catch (RuntimeException) {
+        }
     } finally {
         fclose($c);
     }
@@ -496,6 +1087,8 @@ function r_epost_innlogging(string $til, string $lenke, bool $ny): void
 function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $avMaskert): void
 {
     $wsNavn = r_epost_navn($wsNavn);
+    // Domenet i avsenderens adresse er også fritekst (et eget domene kan se ut som en lenke): maskert som k***@o***.no.
+    $avMaskert = r_masker_domene($avMaskert);
     $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Navigatøren – Egne roller. Invitasjonen er sendt av {$avMaskert}.\n\n"
         . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
@@ -641,12 +1234,14 @@ function r_liste(mixed $v, string $felt, int $maks): array
 
 function r_konto(string $kid): ?array
 {
-    return preg_match('/^[0-9a-f]{64}\z/', $kid) ? r_les(rsti('kontoer', "$kid.json")) : null;
+    $k = preg_match('/^[0-9a-f]{64}\z/', $kid) ? r_les_post('konto', $kid, rsti('kontoer', "$kid.json")) : null;
+    return $k === null || ($k['id'] ?? null) === $kid ? $k : r_skadet(rsti('kontoer', "$kid.json"), 'feil id i fila');
 }
 
 function r_lagre_konto(array $k): void
 {
-    r_skriv(rsti('kontoer', $k['id'] . '.json'), $k);
+    unset($k['_nokkel']);
+    r_skriv_post('konto', $k['id'], rsti('kontoer', $k['id'] . '.json'), $k);
 }
 
 /** Sletter kontoen (e-postadressen) når personen ikke lenger er redaktør eller invitert noe sted. */
@@ -708,15 +1303,12 @@ function r_innlogget(bool $paakrevd = true): ?array
 
 /* ---------- arbeidsområder ---------- */
 
-function r_ws(string $aid): ?array
-{
-    return preg_match('/^[0-9a-f]{20}\z/', $aid) ? r_les(rsti('arbeidsomrader', "$aid.json")) : null;
-}
-
 function r_lagre_ws(array &$ws): void
 {
+    // Endringsloggen leses før noe lagres: kan den ikke leses (avvist eller feil nøkkel), lagres heller ikke endringen.
+    r_les_logg((string) $ws['id']);
     $ws['endret'] = time();
-    r_skriv(rsti('arbeidsomrader', $ws['id'] . '.json'), $ws, R_MAKS_FIL);
+    r_skriv_ws($ws);
 }
 
 function r_ny_ws(array &$konto, string $navn): array
@@ -759,6 +1351,8 @@ function r_slett_ws(array $ws): void
     }
     r_slett(rsti('logg', $ws['id'] . '.json'));
     r_slett(rsti('arbeidsomrader', $ws['id'] . '.json'));
+    r_deks($ws['id'], []);
+    r_logg_minne($ws['id'], null, true);
 }
 
 function r_delingslenke(array $ws): string
@@ -767,11 +1361,37 @@ function r_delingslenke(array $ws): string
     return $ws['id'] . '.' . rtrim(strtr(base64_encode(substr($mac, 0, 24)), '+/', '-_'), '=');
 }
 
+/**
+ * Arbeidsområdet låst opp med delingslenken selv (uten hovednøkkelen): delingsnøkkelen pakker opp datanøkkelen.
+ * Null når lenken ikke låser opp fila (feil eller fornyet lenke, eller en fil fra før krypteringen); da prøves
+ * hovednøkkelen, som gir 404 eller 410 som før. Lenken må også være den gjeldende (HMAC med salt og hemmelighet).
+ */
+function r_ws_med_deling(string $aid, string $token): ?array
+{
+    $sti = rsti('arbeidsomrader', "$aid.json");
+    $v = r_les_raa($sti);
+    if ($v === null || !r_er_kryptert($v) || !is_array($v['deling'] ?? null) || ($dn = r_delingsnokkel($aid, $token)) === null) {
+        return null;
+    }
+    r_sjekk_format($v, $sti);
+    $id = is_string($v['deling']['id'] ?? null) ? $v['deling']['id'] : '';
+    $dek = r_aapne($v['deling'], R_KRYPT . "|deling|$aid|$id", $dn);
+    if ($dek === null || strlen($dek) !== 32 || !hash_equals(r_nokkel_id($dek, 'datanokkel'), $id)) {
+        return null;
+    }
+    $ws = r_ws_innhold($aid, $v, $sti, $dek);
+    return hash_equals(r_delingslenke($ws), $token) ? $ws : null;
+}
+
 /** Arbeidsområdet for en delingslenke (X-Delingslenke). 404 ugyldig, 410 fornyet. */
 function r_ws_fra_deling(string $token): array
 {
     if (!preg_match('/^([0-9a-f]{20})\.[A-Za-z0-9_-]{32}\z/', $token, $m)) {
         throw new RFeil('Lenken er ufullstendig eller ugyldig.', 404, 'ugyldig');
+    }
+    $ws = r_ws_med_deling($m[1], $token);
+    if ($ws !== null) {
+        return $ws;
     }
     $ws = r_ws($m[1]);
     if ($ws === null) {
@@ -848,15 +1468,14 @@ const R_LOGGTYPER = [
 
 function r_logg(array $ws, string $av, string $type, string $objekt, string $detaljer): void
 {
-    $fil = rsti('logg', $ws['id'] . '.json');
-    $l = r_les($fil) ?? [];
+    $l = r_les_logg($ws['id']);
     $grense = time() - R_LOGG_BEHOLD;
     $l = array_values(array_filter($l, fn($x) => (int) ($x['tid'] ?? 0) >= $grense));
     $l[] = ['tid' => time(), 'av' => $av, 'type' => $type, 'objekt' => $objekt, 'detaljer' => $detaljer];
     if (count($l) > R_LOGG_MAKS) {
         $l = array_slice($l, -R_LOGG_MAKS);
     }
-    r_skriv($fil, $l);
+    r_skriv_logg($ws['id'], $l);
 }
 
 /** Endringsloggen. Eldre oppføringer kan ha et ekstra felt med en lengre tekst; bare «detaljer» vises. */
@@ -864,7 +1483,7 @@ function r_loggvisning(array $ws): array
 {
     $grense = time() - R_LOGG_BEHOLD;
     $ut = [];
-    foreach (array_reverse(r_les(rsti('logg', $ws['id'] . '.json')) ?? []) as $x) {
+    foreach (array_reverse(r_les_logg($ws['id'])) as $x) {
         if ((int) $x['tid'] < $grense) {
             continue;
         }
@@ -1589,11 +2208,25 @@ function r_rydd(bool $tving = false): array
     if (!$tving && is_file($merke) && filemtime($merke) > time() - 3600) {
         return [];
     }
+    // Feil hovednøkkel stopper hele ryddingen før noe slettes (503 «hovednokkel»). Er nøkkelen riktig, er en enkelt fil
+    // med en ukjent hovednøkkel en fil som ikke hører til (står i feilloggen): den hoppes over, så resten blir ryddet.
+    r_hovednokkel_kontroll();
     @touch($merke);
     $na = time();
     $tall = ['lenker' => 0, 'nokler' => 0, 'grenser' => 0, 'invitasjoner' => 0, 'varslet' => 0, 'slettet' => 0];
     foreach (glob(rsti('lenker', '*.json')) ?: [] as $f) {
-        $l = r_les($f);
+        try {
+            $l = r_uten_skadet(fn() => r_lenke(basename($f, '.json')));
+        } catch (RFeil $e) {
+            // Ukjent hovednøkkel: lenken kan ikke brukes. Den slettes når den uansett ville vært utløpt og ryddet.
+            if ($e->kode === 'hovednokkel' && (int) @filemtime($f) < $na - R_INVITASJON_LEVETID - R_LENKE_BEHOLD) {
+                @unlink($f);
+                $tall['lenker']++;
+            } elseif ($e->kode !== 'hovednokkel') {
+                throw $e;
+            }
+            continue;
+        }
         $grense = ($l['type'] ?? '') === 'invitasjon' ? (int) ($l['utloper'] ?? 0) : (int) ($l['opprettet'] ?? 0) + R_LENKE_BEHOLD;
         if ($l === null || $grense < $na) {
             @unlink($f);
@@ -1611,51 +2244,89 @@ function r_rydd(bool $tving = false): array
         if ($n === null || (int) ($n['sistBrukt'] ?? 0) < $na - R_NOKKEL_LEVETID) {
             @unlink($f);
             $tall['nokler']++;
-            if ($n !== null && ($k = r_konto((string) $n['konto'])) !== null) {
+            if ($n !== null && ($k = r_uten_skadet(fn() => r_konto((string) $n['konto']), true)) !== null) {
                 $k['nokler'] = array_values(array_diff($k['nokler'] ?? [], [basename($f, '.json')]));
                 r_lagre_konto($k);
             }
         }
     }
     foreach (glob(rsti('arbeidsomrader', '*.json')) ?: [] as $f) {
-        $ws = r_les($f);
-        if ($ws === null) {
-            continue;
-        }
-        $endret = false;
-        foreach ($ws['medlemmer'] as $i => $m) {
-            if ($m['godtatt'] === null && (int) $m['invitasjonUtloper'] < $na - R_INVITASJON_BEHOLD) {
-                unset($ws['medlemmer'][$i]);
-                $endret = true;
-                $tall['invitasjoner']++;
-                if (($k = r_konto($m['konto'])) !== null) {
-                    $k['invitasjoner'] = array_values(array_diff($k['invitasjoner'] ?? [], [$ws['id']]));
-                    r_lagre_konto($k);
-                    r_konto_rydd($k['id']);
-                }
-            }
-        }
-        if ($endret) {
-            $ws['medlemmer'] = array_values($ws['medlemmer']);
-            r_skriv($f, $ws);
-        }
-        if ((int) $ws['sistApnet'] < $na - R_INAKTIV) {
-            if ($ws['varslet'] === null) {
-                foreach ($ws['medlemmer'] as $m) {
-                    if ($m['godtatt'] !== null && ($k = r_konto($m['konto'])) !== null) {
-                        r_send_trygt(fn() => r_epost_inaktiv($k['epost'], $ws['navn']));
-                    }
-                }
-                $ws['varslet'] = $na;
-                r_skriv($f, $ws);
-                $tall['varslet']++;
-            } elseif ((int) $ws['varslet'] < $na - R_INAKTIV_FRIST) {
-                r_slett_ws($ws);
-                $tall['slettet']++;
+        try {
+            r_rydd_ws(basename($f, '.json'), $na, $tall);
+        } catch (RFeil $e) {
+            // En fil som er avvist eller har en ukjent hovednøkkel (står i feilloggen): den slettes ikke, resten ryddes.
+            if ($e->kode !== 'skadet' && $e->kode !== 'hovednokkel') {
+                throw $e;
             }
         }
     }
     return $tall;
+}
+
+/** Ryddingen av ett arbeidsområde: utløpte invitasjoner, varsel før sletting og sletting etter fristen. */
+function r_rydd_ws(string $aid, int $na, array &$tall): void
+{
+    $ws = r_ws($aid);
+    if ($ws === null) {
+        return;
+    }
+    $endret = false;
+    foreach ($ws['medlemmer'] as $i => $m) {
+        if ($m['godtatt'] === null && (int) $m['invitasjonUtloper'] < $na - R_INVITASJON_BEHOLD) {
+            unset($ws['medlemmer'][$i]);
+            $endret = true;
+            $tall['invitasjoner']++;
+            if (($k = r_konto($m['konto'])) !== null) {
+                $k['invitasjoner'] = array_values(array_diff($k['invitasjoner'] ?? [], [$ws['id']]));
+                r_lagre_konto($k);
+                r_konto_rydd($k['id']);
+            }
+        }
+    }
+    if ($endret) {
+        $ws['medlemmer'] = array_values($ws['medlemmer']);
+        r_skriv_ws($ws);
+    }
+    if ((int) $ws['sistApnet'] < $na - R_INAKTIV) {
+        if ($ws['varslet'] === null) {
+            $mottakere = 0;
+            $sendt = 0;
+            foreach ($ws['medlemmer'] as $m) {
+                if ($m['godtatt'] !== null && ($k = r_konto($m['konto'])) !== null) {
+                    $mottakere++;
+                    $sendt += r_send_trygt(fn() => r_epost_inaktiv($k['epost'], $ws['navn'])) ? 1 : 0;
+                }
+            }
+            if ($mottakere > 0 && $sendt === 0) {
+                // Ingen fikk varselet: prøv igjen ved neste rydding, så ingenting slettes uten varsel.
+                r_feillogg('varsel før sletting kunne ikke sendes for et arbeidsområde; prøver igjen ved neste rydding');
+                return;
+            }
+            $ws['varslet'] = $na;
+            r_skriv_ws($ws);
+            $tall['varslet']++;
+        } elseif ((int) $ws['varslet'] < $na - R_INAKTIV_FRIST) {
+            r_slett_ws($ws);
+            $tall['slettet']++;
+        }
+    }
+}
+
+/**
+ * Leser én fil der en fil som er avvist som skadet eller endret, skal hoppes over (null), så resten blir behandlet
+ * (ryddingen og lista over arbeidsområder). Feil hovednøkkel stopper alt, så ingenting slettes fordi det ikke kunne leses.
+ * Med $ukjent hoppes også en enkelt fil med en ukjent hovednøkkel over (bare etter r_hovednokkel_kontroll()).
+ */
+function r_uten_skadet(callable $les, bool $ukjent = false): ?array
+{
+    try {
+        return $les();
+    } catch (RFeil $e) {
+        if ($e->kode === 'skadet' || ($ukjent && $e->kode === 'hovednokkel')) {
+            return null;
+        }
+        throw $e;
+    }
 }
 
 /* ---------- ruter ---------- */
@@ -1686,6 +2357,8 @@ function roller_kjor(array $deler, string $metode): void
     if (($_SERVER['HTTPS'] ?? '') !== '' && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         header('Strict-Transport-Security: max-age=31536000');
     }
+    // Funksjonsargumenter (som nøkler) skal aldri med i stakksporet i feilloggen.
+    ini_set('zend.exception_ignore_args', '1');
     try {
         date_default_timezone_set('Europe/Oslo');
         foreach ($deler as $d) {
@@ -1834,8 +2507,15 @@ function r_rute(array $d, string $m, bool $hode): array
         $ws['deling']['gamle'] = array_slice($ws['deling']['gamle'], -20);
         $ws['deling']['salt'] = r_token(16);
         $ws['deling']['fornyet'] = time();
-        r_lagre_ws($ws);
+        // Ny datanøkkel: den gamle lenken pakket opp den gamle datanøkkelen, og med den kunne den som også har en kopi av
+        // lagringsmappa, ellers lest alt som lagres etterpå (også det nye saltet, og dermed den nye lenken). Som ved
+        // rotasjon: 1) arbeidsområdet med den nye datanøkkelen (den gamle beholdes så lenge loggen er kryptert med den),
+        // 2) loggen med den nye, 3) arbeidsområdet igjen, nå uten den gamle. Et avbrudd etterlater alltid lesbare filer.
+        r_les_logg((string) $ws['id']);
+        $ws['endret'] = time();
+        r_skriv_ws($ws, random_bytes(32));
         r_logg($ws, $meg['maskert'], 'deling.fornyet', '', 'Den gamle lenken virker ikke lenger.');
+        r_skriv_ws($ws);
         return [200, ['delingslenke' => r_delingslenke($ws), 'delingFornyet' => r_iso($ws['deling']['fornyet'])]];
     }
     if ($del === 'redaktorer') {
@@ -1859,7 +2539,9 @@ function r_konto_vis(): array
     $k = r_innlogget();
     $ws = [];
     foreach ($k['arbeidsomrader'] ?? [] as $aid) {
-        $w = r_ws($aid);
+        // Et arbeidsområde som er avvist (skadet eller endret utenfor Navigatøren, se feilloggen), vises ikke i lista,
+        // men de andre gjør det. Feil hovednøkkel gir fortsatt 503 for hele svaret.
+        $w = r_uten_skadet(fn() => r_ws($aid));
         $m = $w === null ? null : r_medlem($w, $k['id']);
         if ($m !== null) {
             $ws[] = ['id' => $aid, 'navn' => $w['navn'], 'rolle' => $m['rolle'], 'roller' => count($w['roller']),
@@ -1886,8 +2568,13 @@ function r_lenke_send(): array
     if ($k === null) {
         $data['epost'] = $epost; // slettes sammen med lenken etter 24 timer
     }
-    r_skriv(rsti('lenker', r_hash($token) . '.json'), $data);
-    r_send_trygt(fn() => r_epost_innlogging($epost, $lenke, $ny));
+    r_lagre_lenke(r_hash($token), $data);
+    if (!r_send_trygt(fn() => r_epost_innlogging($epost, $lenke, $ny))) {
+        // Feilen gjelder utsendingen (SMTP-tjeneren), ikke adressen: svaret er det samme for alle adresser, så det sier
+        // ikke noe om hvem som har en konto. Lenken som ikke kom fram, slettes.
+        r_slett(rsti('lenker', r_hash($token) . '.json'));
+        throw new RFeil(R_EPOST_FEILET, 503, 'epost');
+    }
     return [202, ['melding' => 'Hvis adressen er gyldig, har vi sendt en lenke. Den virker i 30 minutter og kan brukes én gang.',
         'gyldigMinutter' => 30, 'ventSekunder' => (int) $g['epostMellomrom']]];
 }
@@ -1900,8 +2587,15 @@ function r_lenke_bruk(): array
     if (!is_string($token) || !preg_match('/^[A-Za-z0-9_-]{43}\z/', $token)) {
         $ugyldig();
     }
-    $fil = rsti('lenker', r_hash($token) . '.json');
-    $l = r_les($fil);
+    $hash = r_hash($token);
+    try {
+        $l = r_lenke($hash);
+    } catch (RFeil $e) {
+        if ($e->kode !== 'skadet') {
+            throw $e;
+        }
+        $l = null; // en endret lenkefil gir samme svar som en ukjent lenke (avvisningen står i feilloggen)
+    }
     if ($l === null) {
         $ugyldig();
     }
@@ -1913,7 +2607,7 @@ function r_lenke_bruk(): array
             : 'Innloggingslenker virker i 30 minutter. Denne lenken er eldre enn det. Be om en ny lenke.', 410, 'utlopt');
     }
     $l['brukt'] = time();
-    r_skriv($fil, $l);
+    r_lagre_lenke($hash, $l);
     $k = r_konto((string) $l['konto']);
     $aid = null;
     if ($l['type'] === 'inn') {
@@ -1928,7 +2622,7 @@ function r_lenke_bruk(): array
             $k = ['id' => (string) $l['konto'], 'epost' => (string) $l['epost'], 'opprettet' => time(), 'arbeidsomrader' => [], 'invitasjoner' => [], 'nokler' => []];
         }
         unset($l['epost']);
-        r_skriv($fil, $l);
+        r_lagre_lenke($hash, $l);
         if (($k['arbeidsomrader'] ?? []) === []) {
             $aid = r_ny_ws($k, 'Mitt arbeidsområde')['id'];
         }
@@ -2028,7 +2722,7 @@ function r_ws_vis(string $aid): array
             if ($w !== null) {
                 $w['sistApnet'] = time();
                 $w['varslet'] = null;
-                r_skriv(rsti('arbeidsomrader', "$aid.json"), $w);
+                r_skriv_ws($w);
             }
         }
         return [200, r_visning($D, r_uten_intern($ws), $ws['_meg'])];
@@ -2079,9 +2773,9 @@ function r_redaktorer(string $aid, array $rest, string $m): array
             'lagtTil' => time(), 'godtatt' => null, 'invitasjonUtloper' => null, 'invitasjonLenke' => null];
         $ws['medlemmer'][] = $nytt;
         $i = count($ws['medlemmer']) - 1;
-        r_inviter($ws, $i, $epost, $meg);
-        r_logg($ws, $meg['maskert'], 'redaktor.invitert', $nytt['maskert'], 'Invitasjon sendt på e-post. Utløper ' . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
-        return [201, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)]];
+        $sendt = r_inviter($ws, $i, $epost, $meg);
+        r_logg($ws, $meg['maskert'], 'redaktor.invitert', $nytt['maskert'], ($sendt ? 'Invitasjon sendt på e-post. Utløper ' : 'Invitasjonen er lagret, men e-posten kunne ikke sendes. Utløper ') . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
+        return [201, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)] + ($sendt ? [] : ['epostFeilet' => true, 'melding' => R_INVITASJON_FEILET])];
     }
     $mid = $rest[0];
     $ws = r_ws_redaktor($aid, $k);
@@ -2110,9 +2804,9 @@ function r_redaktorer(string $aid, array $rest, string $m): array
         r_grense('inv|' . $aid, (int) $g['invitasjonerPerTime']);
         r_grense('invkonto|' . $k['id'], (int) $g['invitasjonerPerKontoPerTime']);
         r_grense('epost|' . $kt['id'], (int) $g['epostPerTime'], (int) $g['epostMellomrom']);
-        r_inviter($ws, $i, $kt['epost'], $meg);
-        r_logg($ws, $meg['maskert'], 'redaktor.sendt', $mal['maskert'], 'Utløper ' . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
-        return [200, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)]];
+        $sendt = r_inviter($ws, $i, $kt['epost'], $meg);
+        r_logg($ws, $meg['maskert'], 'redaktor.sendt', $mal['maskert'], ($sendt ? '' : 'E-posten kunne ikke sendes. ') . 'Utløper ' . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
+        return [200, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)] + ($sendt ? [] : ['epostFeilet' => true, 'melding' => R_INVITASJON_FEILET])];
     }
     if ($n !== 1) {
         throw new RFeil('Ukjent rute.', 404, 'rute');
@@ -2148,7 +2842,8 @@ function r_redaktorer(string $aid, array $rest, string $m): array
     return [200, ['fjernet' => true]];
 }
 
-function r_inviter(array &$ws, int $i, string $epost, array $meg): void
+/** Lagrer invitasjonen og sender den. Gir false hvis e-posten ikke kunne sendes (invitasjonen er lagret likevel). */
+function r_inviter(array &$ws, int $i, string $epost, array $meg): bool
 {
     $m = &$ws['medlemmer'][$i];
     if ($m['invitasjonLenke']) {
@@ -2159,11 +2854,11 @@ function r_inviter(array &$ws, int $i, string $epost, array $meg): void
     $m['invitasjonLenke'] = r_hash($token);
     $m['invitasjonUtloper'] = time() + R_INVITASJON_LEVETID;
     $m['lagtTil'] = time();
-    r_skriv(rsti('lenker', r_hash($token) . '.json'), ['type' => 'invitasjon', 'konto' => $m['konto'], 'arbeidsomrade' => $ws['id'],
+    r_lagre_lenke(r_hash($token), ['type' => 'invitasjon', 'konto' => $m['konto'], 'arbeidsomrade' => $ws['id'],
         'medlem' => $m['id'], 'opprettet' => time(), 'utloper' => $m['invitasjonUtloper'], 'brukt' => null]);
     unset($m);
     r_lagre_ws($ws);
-    r_send_trygt(fn() => r_epost_invitasjon($epost, $lenke, $ws['navn'], $meg['maskert']));
+    return r_send_trygt(fn() => r_epost_invitasjon($epost, $lenke, $ws['navn'], $meg['maskert']));
 }
 
 function r_eier_overfor(string $aid): array

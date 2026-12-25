@@ -1,0 +1,101 @@
+# Eksempel på serverblokk for Navigatøren med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
+# Repoet ligger her i /var/www/altinn-tilgangsmatrise, og webroten er mappa navigator/ i det.
+# Kopier til /etc/nginx/sites-available/datanavigator, tilpass navn, stier og PHP-versjon, og kjør
+#   ln -s ../sites-available/datanavigator /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
+#
+# .htaccess virker ikke med nginx, så alt som står i navigator/.htaccess og undermappenes .htaccess (omskriving av
+# /api/*, sperrer og sikkerhetshoder) står her. Holdes i takt med .htaccess; test-api.php sjekker sikkerhetshodene.
+
+# Stien til API-et slik klienten sendte den (uten spørrestrengen, ikke dekodet og ikke normalisert). nginx gjør ellers
+# om «%2F» og «../» i $uri før PHP ser den, og en ugyldig id som «..%2Fdata» ville fått 404 i stedet for 400 fra API-et.
+map $request_uri $datanavigator_sti {
+    ~^(?<sti>[^?]*) $sti;
+}
+
+# Bare HTTPS (ROS-analysen, vilkår 5). Port 80 sender bare videre.
+server {
+    listen 80;
+    listen [::]:80;             # IPv6; fjern linjene med [::] hvis serveren ikke har IPv6 (nginx -t sier da «Address family not supported»)
+    server_name navigator.eksempel.no;
+    return 301 https://navigator.eksempel.no$request_uri;
+}
+
+server {
+    # nginx 1.24 (Ubuntu 24.04, Debian 12). Fra nginx 1.25.1: «listen 443 ssl;» og en egen linje «http2 on;».
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name navigator.eksempel.no;
+    root /var/www/altinn-tilgangsmatrise/navigator;
+    index index.html;
+
+    ssl_certificate     /etc/letsencrypt/live/navigator.eksempel.no/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/navigator.eksempel.no/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    server_tokens off;          # ikke versjonen i svar og feilsider
+    charset utf-8;
+    charset_types text/css application/javascript application/json image/svg+xml;
+    client_max_body_size 1m;    # Egne roller tar imot høyst 256 KB JSON
+
+    # Sikkerhetshoder (som i navigator/.htaccess). «always» gjør at de også står på feilsvar.
+    # NB: en location med egen add_header arver ikke disse, så gjenta dem der.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Verktøy (og testene), data (med data/.cache, data/.aktiv og versjonsmappene), lagring, konfig, skjulte filer,
+    # eksempelfiler, dokumentasjon og logger skal aldri kunne hentes eller kjøres.
+    location ~ ^/(verktoy|data|lagring|konfig)(/|$) { return 403; }
+    location ~ /\.                                  { return 403; }
+    location ~ \.(py|md|ser|tmp|eksempel|logg)$     { return 403; }
+
+    # Oppdateringssiden sender svaret før hentingen er ferdig (fastcgi_finish_request); uten komprimering, så svaret
+    # ikke holdes tilbake. Kalles av en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel.
+    location = /api/oppdater {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
+        fastcgi_param SCRIPT_NAME /api/index.php;
+        fastcgi_param PATH_INFO $datanavigator_sti;
+        # API-et setter noen av de samme hodene selv; skjul dem, så de ikke står to ganger.
+        fastcgi_hide_header X-Content-Type-Options;
+        fastcgi_hide_header Referrer-Policy;
+        fastcgi_hide_header Strict-Transport-Security;
+        gzip off;
+    }
+
+    # Alt annet under /api går til api/index.php. Ingen andre PHP-filer kjøres.
+    location ~ ^/api(/|$) {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root/api/index.php;
+        fastcgi_param SCRIPT_NAME /api/index.php;
+        fastcgi_param PATH_INFO $datanavigator_sti;
+        fastcgi_hide_header X-Content-Type-Options;
+        fastcgi_hide_header Referrer-Policy;
+        fastcgi_hide_header Strict-Transport-Security;
+    }
+    location ~ \.php$ { return 403; }
+
+    location / { try_files $uri $uri/ =404; }
+
+    # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet, ikke
+    # som ?nokkel=, og la loggene ha kort lagringstid.
+    access_log /var/log/nginx/datanavigator-access.log;
+    error_log  /var/log/nginx/datanavigator-error.log;
+}
+
+# PHP-FPM-poolen (f.eks. /etc/php/8.3/fpm/pool.d/www.conf) trenger for oppdateringssiden og Egne roller:
+#   request_terminate_timeout = 600          ; eller 0: hentingen fortsetter etter svaret og tar et par minutter
+#   php_admin_value[memory_limit] = 512M     ; minst 256M
+#   ; Valgfritt i stedet for 'hovednokkel' i konfig (går foran konfig). Fila må da bare kunne leses av root.
+#   ; env[DATANAVIGATOR_HOVEDNOKKEL] = <32 tilfeldige byte i base64>
+# Lagringsmappa (med lås, status og logg) skal ligge utenfor root, for eksempel /var/lib/datanavigator.
+# fastcgi_read_timeout trenger ikke økes, fordi svaret fra oppdateringssiden kommer med en gang.

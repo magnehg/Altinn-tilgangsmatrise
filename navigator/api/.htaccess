@@ -1,11 +1,16 @@
 # Sender /api/<rute> til index.php?r=<rute>. Relative regler, så det virker også i en undermappe.
 Options -Indexes
 DirectoryIndex index.php
+# Apache gir ikke hodet Authorization videre til PHP uten dette (verken mod_php eller PHP-FPM), og oppdateringssiden
+# tar nøkkelen også som «Authorization: Bearer <nøkkel>». Apache 2.4.13 eller nyere.
+CGIPassAuth On
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteRule ^(.*)$ index.php?r=$1 [L,QSA]
+    # B: ruten kodes på nytt i spørrestrengen. Uten B avviser Apache 2.4.56+ ruter med mellomrom eller linjeskift
+    # med 403 (AH10411) i stedet for at API-et svarer 400, og & eller # i ruten ville blitt tolket som nye parametre.
+    RewriteRule ^(.*)$ index.php?r=$1 [B,L,QSA]
 </IfModule>
 
 # Bare index.php skal kunne kjøres direkte (roller.php lastes av index.php).

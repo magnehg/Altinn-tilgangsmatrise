@@ -1505,8 +1505,10 @@ function delDialog(ws) {
       try {
         const svar = await rapi('POST', `arbeidsomrade/${aid}/redaktorer`, { epost });
         ws.medlemmer.push(svar.medlem);
-        C.meld(T.invitasjonSendt);
-        tegn(); dlg.querySelector('#r-ny-redaktor').focus();
+        tegn();
+        // Invitasjonen er lagret, men e-posten kom ikke fram: si det i feilboksen (role=alert), ikke «sendt».
+        if (svar.epostFeilet) visFeil(dlg.querySelector('#r-del-feil'), svar.melding || T.invitasjonIkkeSendt);
+        else { C.meld(T.invitasjonSendt); dlg.querySelector('#r-ny-redaktor').focus(); }
       } catch (f) { visFeil(feil, f); }
     } }, felt({ id: 'r-ny-redaktor', etikett: T.leggTilRedaktor, type: 'email', plass: T.epostEksempel, hjelp: T.inviterHjelp, maks: 254 }),
     h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-inviter' }, h('span', {}, T.inviter)));
@@ -1526,7 +1528,10 @@ function delDialog(ws) {
         if (m.status === 'aktiv') knapper.push(knapp(T.fjern, { klasse: 'sekundar liten', aria: `${T.fjern} ${m.maskert}`, onclick: () => fjern(T.bFjernRed, T.bFjernRedTekst(m.maskert), T.bFjernRedKnapp, T.redaktorFjernet) }));
         else {
           knapper.push(knapp(T.sendPaaNyttInv, { klasse: 'sekundar liten', aria: `${T.sendPaaNyttInv} ${m.maskert}`, onclick: async () => {
-            try { const s = await rapi('POST', `arbeidsomrade/${aid}/redaktorer/${m.id}/send`, {}); Object.assign(m, s.medlem); C.meld(T.invitasjonSendt); tegn(); } catch (f) { visFeil(feil, f); }
+            try {
+              const s = await rapi('POST', `arbeidsomrade/${aid}/redaktorer/${m.id}/send`, {}); Object.assign(m, s.medlem); tegn();
+              if (s.epostFeilet) visFeil(dlg.querySelector('#r-del-feil'), s.melding || T.invitasjonIkkeSendt); else C.meld(T.invitasjonSendt);
+            } catch (f) { visFeil(feil, f); }
           } }));
           knapper.push(knapp(T.trekkTilbake, { klasse: 'sekundar liten', aria: `${T.trekkTilbake} ${m.maskert}`, onclick: () => fjern(T.bTrekk, T.bTrekkTekst(m.maskert), T.bTrekkKnapp, T.invTrukket) }));
         }

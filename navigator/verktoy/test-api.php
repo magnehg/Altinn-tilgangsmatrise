@@ -534,7 +534,12 @@ $kj = $k['json'];
 sjekk('status 200', $k['status'] === 200, (string) $k['status']);
 sjekk('Content-Type JSON utf-8', ($k['hoder']['content-type'] ?? '') === 'application/json; charset=utf-8');
 sjekk('Cache-Control og ETag', ($k['hoder']['cache-control'] ?? '') === 'public, max-age=300' && isset($k['hoder']['etag']));
-sjekk('Content-Length stemmer', (int) ($k['hoder']['content-length'] ?? -1) === strlen((string) $k['kropp']));
+// Apache med PHP-FPM (mod_proxy_fcgi) sender svaret uten Content-Length, selv om PHP setter hodet: chunked til
+// HTTP/1.1-klienter, og med Connection: close til HTTP/1.0 (som denne testen). Det er lov; da er kroppen hel når
+// forbindelsen lukkes. Står hodet, må det stemme.
+$utenLengde = !isset($k['hoder']['content-length']) && (stripos((string) ($k['hoder']['transfer-encoding'] ?? ''), 'chunked') !== false
+    || stripos((string) ($k['hoder']['connection'] ?? ''), 'close') !== false);
+sjekk('Content-Length stemmer (eller er utelatt av webserveren)', $utenLengde || (int) ($k['hoder']['content-length'] ?? -1) === strlen((string) $k['kropp']));
 sjekk('form (ett kart, uten Altinn 2-sone)', !isset($kj['nA3']) && !isset($kj['HB']) && har_nokler($kj, ['W', 'H', 'th', 'gr', 'reg', 's', 'ty', 'e', 'p', 'acts', 'x', 'rca', 'rd', 'rk', 'r', 'id', 'regd', 'regt', 'thg', 'tema']) && !isset($kj['ps'])
     && har_nokler($kj['s'] ?? null, ['n', 'xy', 't', 'e', 'ty']) && har_nokler($kj['id'] ?? null, ['s', 'p', 'e', 'r', 'th']));
 $ns = count($kj['s']['n'] ?? []);
@@ -616,6 +621,41 @@ $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && har_logo($gammel)
     && str_contains($gammel, "M18 17L46 47' stroke='%235fb0a3'")
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && str_contains($gammel, ">$BUNN</p>"));
+
+echo "sikkerhetshoder (CSP m.fl. i .htaccess, nginx.conf.eksempel og router.php)\n";
+// Fasiten er navigator/.htaccess. nginx-eksemplet og utviklingsserveren skal ha de samme hodene med samme verdi.
+$ht = (string) file_get_contents("$NAVDIR/.htaccess");
+$ngx = (string) file_get_contents("$NAVDIR/nginx.conf.eksempel");
+$rtr = (string) file_get_contents("$NAVDIR/router.php");
+preg_match_all('/^\s*Header always set ([A-Za-z-]+) "((?:[^"\\\\]|\\\\.)*)"/m', $ht, $m, PREG_SET_ORDER);
+$hoderHt = [];
+foreach ($m as $x) {
+    $hoderHt[$x[1]] = $x[2];
+}
+unset($hoderHt['Strict-Transport-Security']); // bare på HTTPS; står i vhost-fila og nginx-eksemplet
+$csp = $hoderHt['Content-Security-Policy'] ?? '';
+$html = (string) file_get_contents("$NAVDIR/index.html");
+preg_match_all('~<script>(.*?)</script>~s', $html, $sk);
+$hasher = array_map(fn($t) => "'sha256-" . base64_encode(hash('sha256', $t, true)) . "'", $sk[1]);
+sjekk('index.html har ett innebygd skript (temaet settes før første tegning)', count($hasher) === 1, (string) count($hasher));
+sjekk('CSP i .htaccess har hashen av det innebygde skriptet i index.html', $hasher !== [] && array_filter($hasher, fn($h) => !str_contains($csp, $h)) === [],
+    'riktig hash: ' . implode(' ', $hasher) . ' – bytt den i .htaccess, nginx.conf.eksempel og router.php');
+sjekk("CSP: script-src uten 'unsafe-inline' og 'unsafe-eval', frame-ancestors 'none', object-src 'none'", $csp !== ''
+    && !preg_match("/script-src[^;]*'unsafe-(inline|eval)'/", $csp) && str_contains($csp, "frame-ancestors 'none'") && str_contains($csp, "object-src 'none'"), $csp);
+sjekk('.htaccess har CSP, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og COOP', count(array_intersect(array_keys($hoderHt),
+    ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Cross-Origin-Opener-Policy'])) === 6, implode(', ', array_keys($hoderHt)));
+foreach ($hoderHt as $navn => $verdi) {
+    sjekk("nginx.conf.eksempel har $navn som i .htaccess", str_contains($ngx, "add_header $navn \"$verdi\" always;"));
+    sjekk("router.php har $navn som i .htaccess", str_contains($rtr, "'$navn' => " . (str_contains($verdi, "'") ? "\"$verdi\"" : "'$verdi'")));
+}
+sjekk('HSTS i ett år i vhost-fila og nginx-eksemplet', str_contains((string) file_get_contents("$NAVDIR/apache-vhost.conf.eksempel"), 'Strict-Transport-Security "max-age=31536000"')
+    && str_contains($ngx, 'add_header Strict-Transport-Security "max-age=31536000" always;'));
+$side = hent('GET', '/');
+sjekk('siden serveres med CSP og de andre hodene som i .htaccess', array_filter($hoderHt, fn($v, $k) => ($side['hoder'][strtolower($k)] ?? null) !== $v, ARRAY_FILTER_USE_BOTH) === [],
+    json_encode(array_intersect_key($side['hoder'], array_change_key_case($hoderHt))));
+if (str_starts_with($BASIS, 'https://')) {
+    sjekk('HSTS på HTTPS', (bool) preg_match('/max-age=(\d+)/', $side['hoder']['strict-transport-security'] ?? '', $hs) && (int) $hs[1] >= 31536000);
+}
 
 echo "\n$ok ok, $feil feil\n";
 exit($feil === 0 ? 0 : 1);

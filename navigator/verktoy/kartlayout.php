@@ -11,6 +11,7 @@
  * math.fma og rekkefølgen i settet av kanter når omrissene av temafeltene settes sammen.
  *
  * Hva som regnes ut:
+ *   - pakke–tjeneste-koblingene: reglene i tilganger.json og tjenestene pakkene lister i pakker.json (se pakkekoblinger());
  *   - tema for hver tjeneste: fullmaktsområdet med flest av tjenestens pakker (særskilte områder teller bare
  *     når tjenesten ikke har andre pakker), ellers en enkel ordmatch mot områdenavn og pakkenavn (vår
  *     inndeling), ellers «Uten tema»;
@@ -401,6 +402,27 @@ function pkt(array $p): string
 /* ---------------- hovedberegning ---------------- */
 
 /**
+ * Pakke–tjeneste-koblingene kartet regnes fra: reglene i tilganger.json, pluss tjenestene som pakke-API-et lister i en pakke
+ * (pakker.json) uten at pakken har noen regel for dem. De siste får koblingen «pakke:<id>» uten handlinger, så de teller med
+ * overalt i kartet: i temaet (fullmaktsområdet med flest av tjenestens pakker), i pakkens tjenester, i plassene og som linje
+ * i nettverkskartet. Tjenestesidene og pakkesidene regner dem med på samme måte («Uten regel»).
+ * Bare tjenester som er i dataene, tas med. Rekkefølgen er pakkenes rekkefølge i pakker.json, deretter tjenestenes.
+ */
+function pakkekoblinger(array $ti, array $pa, array $tj): array
+{
+    foreach ($pa as $p) {
+        $kobling = 'pakke:' . $p['id'];
+        foreach (sann($p['tjenester'] ?? null) ? $p['tjenester'] : [] as $t) {
+            $t = (string) $t;
+            if (array_key_exists($t, $tj) && !array_key_exists($kobling, is_array($ti[$t] ?? null) ? $ti[$t] : [])) {
+                $ti[$t][$kobling] = [];
+            }
+        }
+    }
+    return $ti;
+}
+
+/**
  * d: ordbok med omrader, pakker, tjenester, tilganger, eiere, meta, roller, tjenester-detaljer
  * (samme form som data/*.json). Returnerer alt som trengs for å lage kartdataene.
  */
@@ -409,7 +431,8 @@ function beregn(array $d): array
     $om = $d['omrader'];
     $pa = $d['pakker'];
     $tj = is_array($d['tjenester']) ? $d['tjenester'] : [];
-    $ti = is_array($d['tilganger']) ? $d['tilganger'] : [];
+    $ti = pakkekoblinger(is_array($d['tilganger']) ? $d['tilganger'] : [], $pa, $tj);
+    $d['tilganger'] = $ti; // lag_data() leser koblingene herfra (bare kopien kartet regnes fra; tilganger.json er urørt)
     $ei = $d['eiere'];
     $me = $d['meta'];
     $ro = $d['roller'];
@@ -1290,7 +1313,8 @@ function lag_data(array $L): array
             $h = $HNB[$a] ?? null;
             $deler[] = sann($h) ? $h : $readable($a);
         }
-        $lab = implode(' · ', $deler);
+        // en pakke som bare lister tjenesten (ingen regel, se pakkekoblinger()) gir ingen handlinger: «Uten regel», 0 handlinger
+        $lab = $deler ? implode(' · ', $deler) : 'Uten regel';
         $k = $lab . '|' . count($alist);
         if (!array_key_exists($k, $AI)) {
             $AI[$k] = count($ACTS);
@@ -1483,28 +1507,6 @@ function lag_data(array $L): array
     $DATA['regt'] = array_map(static fn($k) => $L['tint'][$k], array_keys($REG)); // tone 0–4 per temafelt (farge fra fargetemaet)
     $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Gjelder for»
     $DATA['tema'] = ['antall' => count($TH), 'pakke' => $kilde[0] ?? 0, 'tekst' => $kilde[1] ?? 0, 'uten' => $kilde[2] ?? 0];
-    // tjenester som pakke-API-et lister i en pakke, men som pakken ikke har noen regel for (ingen linje i kartet):
-    // [pakke, tjeneste] (indekser i p og s). Brukes av «Hvem eier hva», som teller begge, slik tjenestesidene gjør.
-    $pl = [];
-    foreach ($PV as $j => $p) {
-        $har = [];
-        foreach ($pk_svcs[$p['id']] as [$t]) {
-            $har[$t] = true;
-        }
-        $ekstra = [];
-        foreach ($p['tjenester'] ?? [] as $t) {
-            $t = (string) $t;
-            if (isset($SI[$t]) && !isset($har[$t])) {
-                $ekstra[$SI[$t]] = true;
-            }
-        }
-        $ekstra = array_keys($ekstra);
-        sort($ekstra);
-        foreach ($ekstra as $si_) {
-            $pl[] = [$j, $si_];
-        }
-    }
-    $DATA['pl'] = $pl;
     return $DATA;
 }
 

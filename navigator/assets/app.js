@@ -584,42 +584,46 @@ function initVindusbredde() {
   window.addEventListener('resize', sett);
 }
 
-/** Figuren «Slik gis tilgang» på forsiden (skissen G01, tegnet stående så den får plass i midtkolonnen).
- *  Rolle i Enhetsregisteret gir pakken automatisk; manuell tildeling (krever tilgangsstyring) gir pakken eller én
- *  enkelttilgang direkte. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. */
+/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden (skissen F-3 «Tre spørsmål»): tre kolonner – Hvem gir?
+ *  Hva gis? Hva gir det? En rolle i Enhetsregisteret gir tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel
+ *  pakke eller én enkelttilgang. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.
+ *  Fargen skiller veien: aksent for pakken, kobber (--kobber) for den direkte enkelttilgangen.
+ *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere, lenkene virker og tekstene kan
+ *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (skjult på bred
+ *  skjerm, synlig når kolonnene stables på smal skjerm). Størrelsen følger bredden (container query), så «Hele bredden»
+ *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
+ *  rutenettet med CSS. */
 function tilgangsfigur(u) {
-  const boks = (x, y, w, h, kl) => `<rect class="tf-boks${kl ? ' ' + kl : ''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"></rect>`;
-  const pil = (d, kl) => `<path class="tf-pil${kl ? ' ' + kl : ''}" d="${d}" marker-end="url(#tf-${kl === 'tf-enk' ? 'b' : 'a'})"></path>`;
-  const E = [['A', 'Les, skriv'], ['B', 'Les'], ['C', 'Les, skriv, signer'], ['D', 'Les, skriv, signer']];
-  const X = [0, 145, 290, 435];
-  let rad = '';
-  E.forEach(([b, h], i) => {
-    const x = X[i], m = x + 62.5;
-    rad += boks(x, 340, 125, 52) + `<text class="tf-t2" x="${x + 12}" y="${361}">Enkelttilgang ${b}</text><text class="tf-l" x="${x + 12}" y="${380}">${h}</text>`;
-    rad += boks(x, 420, 125, 42) + `<text class="tf-l tf-mork" x="${m}" y="${446}" text-anchor="middle">Tjeneste ${b}</text>`;
-    const v = m < 155 ? -8 : 8;
-    rad += pil(`M155 286 L155 305 Q155 313 ${155 + v} 313 L${m - v} 313 Q${m} 313 ${m} 321 L${m} 337`) + pil(`M${m} 392 L${m} 417`);
-  });
-  return `<figure class="tilgangsfigur">
-<div class="tf-rull"><svg viewBox="-2 -2 564 474" role="img" aria-labelledby="tf-tittel tf-besk">
-<title id="tf-tittel">Slik gis tilgang til tjenester i Altinn 3</title>
-<desc id="tf-besk">En rolle i Enhetsregisteret gir en tilgangspakke automatisk. En som har rettighet til tilgangsstyring kan tildele en tilgangspakke manuelt, eller tildele én enkelttilgang direkte. Tilgangspakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.</desc>
-<defs><marker id="tf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode"></path></marker><marker id="tf-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tf-hode tf-enk"></path></marker></defs>
-${boks(0, 0, 265, 112)}<text class="tf-t" x="14" y="26">Rolle i Enhetsregisteret</text><text class="tf-l" x="14" y="48">For eksempel daglig leder,</text><text class="tf-l" x="14" y="66">styreleder eller regnskapsfører</text><text class="tf-l tf-kursiv" x="14" y="92">Følger rollen, uten at noen gjør noe</text>
-${boks(285, 0, 265, 112)}<text class="tf-t" x="299" y="26">Manuell tildeling</text><text class="tf-l" x="299" y="48">Gis av en som har rettighet til</text><text class="tf-l tf-uth" x="299" y="66">tilgangsstyring</text><text class="tf-l tf-kursiv" x="299" y="92">En hel pakke, eller én enkelttilgang</text>
-${boks(0, 166, 310, 120, 'tf-pakke')}<text class="tf-t" x="16" y="192">Tilgangspakke</text><text class="tf-l" x="16" y="213">For eksempel «Ansettelsesforhold»</text><text class="tf-l" x="16" y="233">En samling enkelttilganger, ordnet i et</text><text class="tf-l" x="16" y="251">fullmaktsområde, for eksempel «Personale»</text><text class="tf-l tf-uth" x="16" y="273">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder</text>
-${pil('M110 112 L110 163')}<text class="tf-etikett" x="102" y="141" text-anchor="end">AUTOMATISK</text>
-${pil('M340 112 L340 131 Q340 139 332 139 L258 139 Q250 139 250 147 L250 163')}<text class="tf-etikett" x="348" y="134">MANUELT</text>
-${pil('M421 112 L421 290 Q421 298 413 298 L400 298 Q392 298 392 306 L392 337', 'tf-enk')}${pil('M421 282 L421 290 Q421 298 429 298 L442 298 Q450 298 450 306 L450 337', 'tf-enk')}
-<text class="tf-etikett tf-enk" x="431" y="196">MANUELT TILDELT</text><text class="tf-etikett tf-enk" x="431" y="211">ENKELTTILGANG</text>
-${rad}
-</svg></div>
-<ol class="steg tf-liste">
-<li><span>En <b>rolle i Enhetsregisteret</b>, for eksempel daglig leder, gir tilgangspakker automatisk.</span></li>
-<li><span>En som har rettighet til <b>tilgangsstyring</b> kan gi en hel pakke, eller én enkelttilgang direkte.</span></li>
-<li><span>En <b>tilgangspakke</b> er en samling enkelttilganger, ordnet i ${fmt(u.omrader)} fullmaktsområder (${fmt(u.pakker)} pakker).</span></li>
-<li><span>Hver <b>enkelttilgang</b> gir tilgang til én tjeneste.</span></li>
-</ol>
+  const person = (merke) => `<svg class="tf-person" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="17" cy="11" r="8"></circle><path d="M2 38a15 15 0 0 1 30 0z"></path>${merke}</svg>`;
+  const rolleMerke = '<rect class="tf-merke-a" x="20" y="27" width="9" height="7" rx="1.5"></rect>';
+  const nokkel = '<g class="tf-nokkel"><circle cx="33" cy="9" r="4.5"></circle><path d="M33 13.5V27M33 23h4"></path></g>';
+  const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
+  const tj = '<span class="tf-tj"></span>';
+  const utforsk = tilstand.omrader[0] ? lenke('omrade', tilstand.omrader[0].id) : '#/om';
+  // Eksemplene (rolle i Enhetsregisteret, Tilgangsstyrer, Ansettelsesforhold) gjelder virksomheter; tallene følger «Gjelder for».
+  const merknad = tilstand.for === 'person'
+    ? '<p class="tf-merknad">Eksemplene i figuren gjelder virksomheter. Tallene følger innstillingen «Gjelder for: Privatperson».</p>' : '';
+  return `<figure class="tilgangsfigur">${merknad}
+<div class="tf"><div class="tf-rute">
+<h3 class="tf-sp tf-sp1">Hvem gir?</h3>
+<div class="tf-giver tf-rolle">${person(rolleMerke)}<p class="tf-navn">Rolle</p><p class="tf-tekst">i Enhetsregisteret</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>
+<ul class="tf-flyt"><li class="tf-a">Gir tilgangspakker automatisk</li></ul></div>
+<div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn"><a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a></p><p class="tf-liten">Gir manuelt</p>
+<ul class="tf-flyt"><li class="tf-a">Gir en hel tilgangspakke</li><li class="tf-k">Gir én enkelttilgang direkte</li></ul></div>
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-opp', '<i class="tf-bue"></i>')}${pil('tf-p-midt', '<i></i>')}${pil('tf-p-ned', '<i></i>')}${pil('tf-p-enk tf-pk', '<i class="tf-strek"></i>')}
+<h3 class="tf-sp tf-sp2">Hva gis?</h3>
+<div class="tf-hva tf-hva-p"><div class="tf-pakke"><p class="tf-navn">Tilgangspakke</p><span class="tf-ruter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+<p class="tf-liten">For eksempel <a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a></p>
+<p class="tf-liten"><a href="${utforsk}">${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></a></p></div>
+<p class="tf-eller">– eller –</p>
+<div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" aria-hidden="true"></span><p class="tf-navn">Enkelttilgang</p></div>
+<p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
+${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="tf-strek"></i>')}
+<h3 class="tf-sp tf-sp3">Hva gir det?</h3>
+<div class="tf-res tf-res-p"><span class="skjult">Tilgangspakken gir:</span><span class="tf-tjenester" aria-hidden="true">${tj.repeat(4)}</span><p class="tf-tekst">Én tjeneste per enkelttilgang</p></div>
+<div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én tjeneste</p></div>
+<div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Bestemt av tjenesteeieren</p></div>
+</div></div>
 <figcaption>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer …) en enkelttilgang gir i tjenesten. Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</figcaption>
 </figure>`;
 }
@@ -669,7 +673,7 @@ async function visStart() {
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Velkommen!</h1>
 <p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
-<p class="ingress">En tilgangspakke gir tilgang til tjenester. Pakken består av en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste. Pakkene gis automatisk ut fra roller i Enhetsregisteret, eller manuelt av en som har rettighet til tilgangsstyring. En enkelttilgang kan også gis alene. Søk etter en pakke, tjeneste, rolle eller tjenesteeier, eller utforsk fullmaktsområdene.</p>
+<p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i datakartet. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Selv om det neppe er en sensitiv opplysning at en rektor skal ha tilgang til en bestemt tjeneste, ligger dataene kryptert på serveren. Dette innebærer at kun du og de du deler tilgangsnøkkelen med, kan se profilene. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.</p>
 <div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
 <nav class="forside-snarveier" aria-label="Snarveier">
 <a class="knapp sekundar" href="${utforsk}">Utforsk fullmaktsområdene</a>
@@ -1480,7 +1484,7 @@ ${seksjon('behandling', 4, 'Behandling', `<p>Skriptet <code class="mono kodeord"
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
 ${seksjon('datakart', 5, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Roller» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
 <dl class="om-dl">
-<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» åpner pakken eller tjenesteeieren med alle tjenestene; for «Uten pakke» og ressurstypene listes alle tjenestene i gruppen under treet. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
+<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» lister alle tjenestene i gruppen under treet, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
 <div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert. På en rolle (en Altinn-rolle eller en av Egne roller) markeres alle pakkene rollen gir: området med flest av dem åpnes, og en linje over treet lenker til de andre områdene pakkene ligger i.</dd></div>
 <div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
 <div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>

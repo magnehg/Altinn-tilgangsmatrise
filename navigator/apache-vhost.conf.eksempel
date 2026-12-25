@@ -1,27 +1,39 @@
-# Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM).
+# Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM). Se også navigator/INSTALL.md.
+# Repoet ligger her i /var/www/altinn-tilgangsmatrise, og webroten er mappa navigator/ i det.
 # Kopier til /etc/apache2/sites-available/datanavigator.conf, tilpass stier og navn, og kjør
-#   a2enmod rewrite headers ssl && a2ensite datanavigator && systemctl reload apache2
+#   a2enmod rewrite headers ssl && a2ensite datanavigator && apachectl configtest && systemctl reload apache2
 #
 # Bare HTTPS (ROS-analysen, vilkår 5): innloggingsnøkkelen, delingslenken og engangslenkene skal aldri gå i klartekst.
 # Port 80 sender bare videre til HTTPS. Sertifikatet kan f.eks. hentes med certbot; overvåk at det fornyes.
 <VirtualHost *:80>
-    ServerName datanavigator.example.no
-    Redirect permanent / https://datanavigator.example.no/
+    ServerName navigator.eksempel.no
+    ServerSignature Off
+    Redirect permanent / https://navigator.eksempel.no/
 </VirtualHost>
 
 <VirtualHost *:443>
-    ServerName datanavigator.example.no
+    ServerName navigator.eksempel.no
     DocumentRoot /var/www/altinn-tilgangsmatrise/navigator
 
     SSLEngine on
-    SSLCertificateFile    /etc/letsencrypt/live/datanavigator.example.no/fullchain.pem
-    SSLCertificateKeyFile /etc/letsencrypt/live/datanavigator.example.no/privkey.pem
+    SSLCertificateFile    /etc/letsencrypt/live/navigator.eksempel.no/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/navigator.eksempel.no/privkey.pem
     SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
 
-    # HSTS: nettleseren bruker bare HTTPS mot verten i ett år.
+    # HSTS: nettleseren bruker bare HTTPS mot verten i ett år. De andre sikkerhetshodene (CSP, X-Frame-Options,
+    # nosniff, Referrer-Policy, Permissions-Policy) står i navigator/.htaccess, så de følger med også i en undermappe.
     Header always set Strict-Transport-Security "max-age=31536000"
 
+    # Serverens versjon og operativsystem skal ikke stå i feilsider. I hodet «Server» styres det av ServerTokens, som
+    # bare kan settes globalt: «ServerTokens Prod» i /etc/apache2/conf-available/security.conf.
+    ServerSignature Off
+
+    # En id med kodet skråstrek (%2F) skal nå API-et og få 400 «Ugyldig id», ikke 404 fra Apache.
+    AllowEncodedSlashes NoDecode
+
     <Directory /var/www/altinn-tilgangsmatrise/navigator>
+        # .htaccess trengs (omskriving av /api/*, sperrer, sikkerhetshoder). Uten AllowOverride All må alt i
+        # navigator/.htaccess og undermappenes .htaccess flyttes hit.
         AllowOverride All
         Require all granted
     </Directory>
@@ -42,21 +54,32 @@
     # Påkrevd i drift: lagringen for Egne roller skal ligge utenfor webroten, f.eks. /var/lib/datanavigator
     # (sett 'lagring' i konfig/roller.php), eiet av webserverbrukeren med rettighet 0700. API-et nekter (503)
     # hvis lagringen ligger inne i navigator/, hvis konfig/roller.php mangler eller hvis basisUrl ikke er https://.
+    # Lagringen krypteres med en hovednøkkel som aldri skal ligge i lagringsmappa: 'hovednokkel' i konfig/roller.php,
+    # eller miljøvariabelen under (går foran konfig). Lag nøkkelen med: openssl rand -base64 32
+    # Står den her, må denne fila bare kunne leses av root (den er det vanligvis). Husk at verktøyene på kommandolinjen
+    # (verktoy/roller-krypter.php) da må få den samme variabelen. Med PHP-FPM kan den i stedet settes i poolen:
+    # env[DATANAVIGATOR_HOVEDNOKKEL] = …  Se README, «Kryptering av lagringen».
+    # SetEnv DATANAVIGATOR_HOVEDNOKKEL "<32 tilfeldige byte i base64>"
 
     # Oppdateringssiden (/api/oppdater, kalt av en ekstern tjeneste) fortsetter hentingen etter svaret. Med PHP-FPM må
     # request_terminate_timeout i poolen være 0 eller minst 600; med mod_fcgid må FcgidIOTimeout og FcgidBusyTimeout
     # være minst 600. Se README, «Oppdatere dataene».
-    # Med PHP-FPM i stedet for mod_php:
+    # Med PHP-FPM i stedet for mod_php (a2enmod proxy_fcgi; a2dismod php8.3 mpm_prefork; a2enmod mpm_event):
     # <FilesMatch "\.php$">
     #     SetHandler "proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost"
     # </FilesMatch>
+    # (navigator/api/.htaccess har CGIPassAuth On, så «Authorization: Bearer <nøkkel>» når oppdateringssiden i begge tilfeller.)
+    # Med PHP-FPM sender Apache API-svarene uten Content-Length (chunked). Det er lov; test-api.php godtar det.
+    # Prøvd med Apache 2.4.58, mpm_event og PHP-FPM 8.3: test-api.php og test-drift.js er grønne.
 
-    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu caches data i temp-mappen.
+    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu bufres dataene i navigator/data/.cache/.
 
     <IfModule mod_deflate.c>
-        AddOutputFilterByType DEFLATE application/json text/html text/css application/javascript
+        AddOutputFilterByType DEFLATE application/json text/html text/css application/javascript image/svg+xml
     </IfModule>
 
+    # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet
+    # X-Oppdater-Nokkel, ikke som ?nokkel=, og la loggene ha kort lagringstid.
     ErrorLog ${APACHE_LOG_DIR}/datanavigator-error.log
     CustomLog ${APACHE_LOG_DIR}/datanavigator-access.log combined
 </VirtualHost>

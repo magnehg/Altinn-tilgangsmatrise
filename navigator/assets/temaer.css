@@ -1,6 +1,12 @@
-/* Fargetema for Navigatøren: 11 tema × 24 fargeroller.
+/* Fargetema for Navigatøren: 11 tema × 26 fargeroller.
  * Generert fra themes.json (designutkastene). Alle farger i grensesnittet hentes fra disse variablene.
- * Petrol er standard (:root). Petrol grå har samme aksent og tekst, men nøytral grå bakgrunn. */
+ * Petrol er standard (:root). Petrol grå har samme aksent og tekst, men nøytral grå bakgrunn.
+ * --kobber og --kobberInk er lagt til for hånd: fargen for direkte (manuelt tildelt) enkelttilgang, i figuren på
+ * forsiden, for enkelttilganger i Datakart og for «Kan delegeres enkeltvis» på tjenestesidene. Kobber i alle temaer (også
+ * der --ok er grønn, grå eller rød), minst 3:1 mot flaten (--kobber, streker og flater) og minst 4,5:1 (--kobberInk,
+ * tekst) mot både --surface og --bg. Der --ok selv er brun, oransje eller rød (Petrol, Petrol grå, Skog, Kontrollrom,
+ * Terminal og Kartotek), er kobber valgt så den skiller seg tydelig fra --ok (ΔE76 minst 29), fordi --ok også brukes
+ * for leverandører i Datakart og skreddersydde pakker i Egne roller. */
 
 /* Petrol */
 :root,
@@ -30,6 +36,8 @@
   --okB: #e0c79b;
   --ok: #8a5410;
   --okInk: #6e430c;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
 }
 
 /* Petrol grå */
@@ -59,6 +67,8 @@
   --okB: #e0c79b;
   --ok: #8a5410;
   --okInk: #6e430c;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
 }
 
 /* Skog */
@@ -88,6 +98,8 @@
   --okB: #dfcb98;
   --ok: #7a5a12;
   --okInk: #634a0f;
+  --kobber: #b4380f;
+  --kobberInk: #962e0c;
 }
 
 /* Fjord */
@@ -117,6 +129,8 @@
   --okB: #b7d6c3;
   --ok: #2f6b4f;
   --okInk: #24563f;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
 }
 
 /* Kontrollrom */
@@ -146,6 +160,8 @@
   --okB: #5c4419;
   --ok: #f0b450;
   --okInk: #f5c56f;
+  --kobber: #f2734a;
+  --kobberInk: #f79a78;
 }
 
 /* Avis */
@@ -175,6 +191,8 @@
   --okB: #cfc6b6;
   --ok: #4a443c;
   --okInk: #2e2a25;
+  --kobber: #9c5a20;
+  --kobberInk: #7f4615;
 }
 
 /* Raster */
@@ -205,6 +223,8 @@
   --okB: #0a0a0a;
   --ok: #0a0a0a;
   --okInk: #0a0a0a;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
 }
 
 /* Terminal */
@@ -234,6 +254,8 @@
   --okB: #5e4613;
   --ok: #ffb547;
   --okInk: #ffc566;
+  --kobber: #f2683c;
+  --kobberInk: #f79574;
 }
 
 /* Lune */
@@ -263,6 +285,8 @@
   --okB: #bcd6b9;
   --ok: #3f6b3c;
   --okInk: #335a31;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
 }
 
 /* Bento */
@@ -292,6 +316,8 @@
   --okB: #b5dcc8;
   --ok: #1b6e47;
   --okInk: #186340;
+  --kobber: #a5581c;
+  --kobberInk: #8a4512;
 }
 
 /* Kartotek */
@@ -321,4 +347,6 @@
   --okB: #dcb2a8;
   --ok: #9e2b1f;
   --okInk: #86231a;
+  --kobber: #8a5612;
+  --kobberInk: #70450d;
 }

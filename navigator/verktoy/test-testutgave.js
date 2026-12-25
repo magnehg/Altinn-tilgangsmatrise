@@ -797,6 +797,19 @@ let nettleser;
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
   const oversiktTekster = ['Utforsk fullmaktsområdene', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
+  // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
+  const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside .ingress'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
+  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', /^Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn\./.test(forsideIngress[0])
+    && /denne utviklingsversjonen\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
+  // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
+  // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
+  const figurTekster = ['Slik fungerer tilgangsstyringen i Altinn', 'Hvem gir?', 'Hva gis?', 'Hva gir det?', 'i Enhetsregisteret', 'Tilgangspakke', 'Enkelttilgang', 'Gir manuelt', 'Automatisk', '– eller –',
+    'Gir tilgangspakker automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Én tjeneste per enkelttilgang', 'Én tjeneste', 'Bestemt av tjenesteeieren'];
+  sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
+  sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));
+  sjekk('Rediger tekster: «Tilgangsstyrer» i figuren er Altinn-data og kan ikke redigeres', !harTekst('Tilgangsstyrer') && await side.evaluate(() => !!document.querySelector('#forside-figur .tf-styrer a[href="#/pakke/tilgangsstyrer"]')));
+  sjekk('Rediger tekster: handlingene Les, Skriv og Signer i figuren er Altinn-navn (translate="no") og kan ikke redigeres', ['Les', 'Skriv', 'Signer'].every((t) => !harTekst(t))
+    && await side.evaluate(() => document.querySelector('#forside-figur .tf-chips').getAttribute('translate') === 'no' && document.querySelectorAll('#forside-figur .tf-chips li').length === 3));
   await gaa(side, '#/rolle/daglig-leder');
   await side.waitForTimeout(300);
   sjekk('Rediger tekster: Altinn-navn som er lik en katalogtekst («Daglig leder»), kan ikke redigeres', !(await side.evaluate(() => [...document.querySelectorAll('[data-tu-tekst]')].some((e) => e.textContent.trim() === 'Daglig leder'))));
@@ -867,6 +880,14 @@ let nettleser;
   await side.waitForTimeout(300);
   const ikkeGl = await kanRedigeres(['Lukk listen']);
   sjekk('Rediger tekster: listen under treet («+ N flere» i Uten pakke) har redigerbar knapp', ikkeGl.length === 0, ikkeGl.join(', '));
+  // «+ N flere» under en pakke eller leverandør: listehodet lenker til pakken eller tjenesteeieren
+  for (const [hash, lenke] of [['#/datakart?omrade=forhold-ved-virksomheten&liste=dokumentbasert-tilsyn', 'Åpne pakken'], ['#/datakart?omrade=forhold-ved-virksomheten&u=e&liste=statistisk-sentralbyra', 'Åpne tjenesteeieren']]) {
+    await gaaDk(hash);
+    await side.waitForSelector('#ov-gliste [data-ov-gside]', { timeout: 10000 });
+    await side.waitForTimeout(300);
+    const ikke = await kanRedigeres([lenke, 'Lukk listen']);
+    sjekk(`Rediger tekster: lenken «${lenke}» i listen under treet kan redigeres`, ikke.length === 0, ikke.join(', '));
+  }
   // Tekst fra roller-tekster.js
   await gaa(side, `#/roller/${aid}/logg`);
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });

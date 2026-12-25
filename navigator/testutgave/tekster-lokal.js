@@ -100,7 +100,8 @@ function delFor(p) {
 const brukertekst = (n) => { const b = globalThis.__tuBrukertekster; return !!(b && b.has(n)); };
 function behandle(node) {
   const p = node.parentElement;
-  if (!p || HOPP.has(p.tagName) || p.closest('.tu-ui, [data-tu-delt], [data-tu-ekstra]')) return;
+  // translate="no": navn fra Altinn som ikke skal oversettes eller redigeres (handlingene Les, Skriv, Signer i figuren).
+  if (!p || HOPP.has(p.tagName) || p.closest('.tu-ui, [data-tu-delt], [data-tu-ekstra], [translate="no"]')) return;
   const t = node.nodeValue;
   const n = norm(t);
   if (!n || S.utelatt.has(n)) return;

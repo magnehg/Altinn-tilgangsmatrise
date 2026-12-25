@@ -20,7 +20,8 @@
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
  * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt,
  * mobil og nettbrett (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema: ingen vannrett rulling, ingen tekst oppå annen tekst,
- * 44 px trykkflate, se mobil.js), ingen konsollfeil.
+ * 44 px trykkflate, se mobil.js), ingen konsollfeil, og at arbeidsområdet, endringsloggen og kontoene ligger kryptert på disken
+ * (filene leses og endres i testen med verktoy/roller-krypter.php vis/skriv).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
@@ -29,7 +30,7 @@ const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const net = require('net');
 
 const PORT = Number(process.argv[2] || 8796);
@@ -39,8 +40,15 @@ const NAV = path.dirname(__dirname);
 const BASIS = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'datanavigator-test-roller-js-'));
 const LAGRING = path.join(TMP, 'lagring');
+const HOVEDNOKKEL = require('crypto').randomBytes(32).toString('base64');
 fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'],
+  'hovednokkel' => '${HOVEDNOKKEL}',
   'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 20, 'ipPerTime' => 200, 'invitasjonerPerTime' => 20]];\n`);
+/* Filene i lagringen er kryptert: testen leser og endrer dem med verktoy/roller-krypter.php (vis og skriv). */
+const KRYPTER = path.join(NAV, 'verktoy', 'roller-krypter.php');
+const KRYPT_ENV = { ...process.env, DATANAVIGATOR_KONFIG: path.join(TMP, 'konfig.php') };
+const lesFil = (fil) => JSON.parse(execFileSync('php', [KRYPTER, 'vis', fil], { env: KRYPT_ENV, encoding: 'utf8' }));
+const skrivFil = (fil, data) => execFileSync('php', [KRYPTER, 'skriv', fil], { env: KRYPT_ENV, input: JSON.stringify(data) });
 
 const EIER = 'per.eier@eksempel.kommune.no';
 const RED = 'kari.redaktor@eksempel.kommune.no';
@@ -343,8 +351,15 @@ let server;
   const wsFil = path.join(LAGRING, 'arbeidsomrader', aid + '.json');
   const PID = pakkeHash.split('/').pop();
   const RTJ = 'altinn-profil-api-varslingsdaresser-for-virksomheter';
-  const harRolleKilde = () => JSON.parse(fs.readFileSync(wsFil, 'utf8')).pakker.find((p) => p.id === PID).tilganger.some((t) => t.kilde === 'rolle:daglig-leder');
-  { const w = JSON.parse(fs.readFileSync(wsFil, 'utf8')); w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' }); fs.writeFileSync(wsFil, JSON.stringify(w)); }
+  const harRolleKilde = () => lesFil(wsFil).pakker.find((p) => p.id === PID).tilganger.some((t) => t.kilde === 'rolle:daglig-leder');
+  {
+    const raa = fs.readFileSync(wsFil, 'utf8');
+    const klartekst = [...fs.readdirSync(path.join(LAGRING, 'kontoer')), ...fs.readdirSync(path.join(LAGRING, 'logg'))].map((f) => fs.readFileSync(path.join(LAGRING, /^[0-9a-f]{20}\.json$/.test(f) ? 'logg' : 'kontoer', f), 'utf8'));
+    sjekk('arbeidsområdet ligger kryptert på disken: verken rollenavn, pakkenavn eller e-post i klartekst, men lesbart med hovednøkkelen',
+      JSON.parse(raa).kryptert === 'roller-krypt-1' && !/Skoleleder|Mitt arbeidsområde|eksempel\.kommune/.test(raa) && lesFil(wsFil).roller.some((r) => r.navn === 'Skoleleder'));
+    sjekk('endringsloggen og kontoene (med e-postadressen) ligger også kryptert', klartekst.length >= 2 && klartekst.every((t) => JSON.parse(t).kryptert === 'roller-krypt-1' && !/eksempel\.kommune|Skoleleder/.test(t)));
+  }
+  { const w = lesFil(wsFil); w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' }); skrivFil(wsFil, w); }
   await gaa(side, pakkeHash);
   const utf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
   sjekk('eldre pakke: tilgangen fra Altinn-rollen vises i «I pakken», merket «Altinn-rolle (utfases)»', await finnes(side, utf) && /Altinn-rolle \(utfases\)/.test(await tekst(side, utf)) && /Daglig leder/.test(await tekst(side, utf)), await tekst(side, utf));
@@ -373,7 +388,7 @@ let server;
   sjekk('kopi av eldre pakke kan lagres (201, ikke 400)', kopiSvar.status() === 201, String(kopiSvar.status()));
   // Ved feil blir editoren stående; da venter vi ikke på at adressen skifter, men går videre.
   if (kopiSvar.status() === 201) { await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid); await klar(side); }
-  const kopi = JSON.parse(fs.readFileSync(wsFil, 'utf8')).pakker.find((p) => p.navn === 'Kopi uten Altinn-rolle');
+  const kopi = lesFil(wsFil).pakker.find((p) => p.navn === 'Kopi uten Altinn-rolle');
   sjekk('den lagrede kopien har ingen tilgang fra Altinn-roller, men har resten', !!kopi && kopi.tilganger.length > 0 && !kopi.tilganger.some((t) => String(t.kilde).startsWith('rolle:')), JSON.stringify(kopi && kopi.tilganger.map((t) => t.kilde)));
   sjekk('originalen beholder Altinn-rolle-kilden etter kopieringen', harRolleKilde());
   // Rydd bort kopien, så tellingene lenger ned i testen stemmer.
@@ -474,10 +489,10 @@ let server;
   // pakken markeres også, og linjen over treet lenker til Personale. Tilgangen fra Altinn-rollen gjelder bare én tjeneste, så rollen
   // (og alle pakkene den gir) tas ikke med. Arbeidsområdet settes tilbake etterpå.
   {
-    const for0 = fs.readFileSync(wsFil, 'utf8');
-    const w = JSON.parse(for0);
+    const for0 = fs.readFileSync(wsFil, 'utf8'); // den krypterte fila, som legges tilbake uendret etterpå
+    const w = lesFil(wsFil);
     w.pakker.find((p) => p.id === PID).tilganger.push({ tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'pakke:a-ordning' }, { tjeneste: RTJ, handlinger: ['read'], kilde: 'rolle:daglig-leder' });
-    fs.writeFileSync(wsFil, JSON.stringify(w));
+    skrivFil(wsFil, w);
     await gaa(side, `#/roller/${aid}`);   // samlet tilgang står allerede i adressen: en annen rute først, så den hentes på nytt
     await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
     const href2 = await side.getAttribute('#r-vis-kart', 'href');
@@ -634,7 +649,7 @@ let server;
   // ---------- utfasede valg i eldre lagrede roller og pakker fjernes stille ----------
   // Arbeidsområdet endres direkte på disken, som om det var lagret før de utfasede rollene og tjenestene ble tatt ut av dataene.
   const A2TJ = 'acn-migratedcorrespondence-3008-102';
-  const lagretWs = () => JSON.parse(fs.readFileSync(wsFil, 'utf8'));
+  const lagretWs = () => lesFil(wsFil);
   const gammelPakke = 'p0a2a2a2a2a2a';
   const rollerFor = [...lagretWs().roller.find((x) => x.id === rid).altinnRoller];
   {
@@ -646,7 +661,7 @@ let server;
     ws.pakker.push({ id: gammelPakke, navn: 'Fellespakke for gammel post', beskrivelse: 'Brukes i testen av søk.', lagetFor: null,
       tilganger: [{ tjeneste: A2TJ, handlinger: ['read'], kilde: 'enkelttilgang' }, { tjeneste: 'ske-innrapportering-amelding', handlinger: ['read'], kilde: 'rolle:a0236' },
         { tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }], opprettet: t, endret: t, endretAv: 'p***@eksempel.kommune.no' });
-    fs.writeFileSync(wsFil, JSON.stringify(ws));
+    skrivFil(wsFil, ws);
   }
   const a2spor = /Taushetsbelagt|Correspondence Sanity|acn-migratedcorrespondence|a0236|skjult|Altinn ?[2]|migrert fra Altinn/;
   const innhold = () => side.evaluate(() => document.querySelector('#innhold').innerText);

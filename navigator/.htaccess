@@ -21,12 +21,28 @@ Options -Indexes
 <FilesMatch "\.(py|md|ser|tmp|eksempel|logg)$">
     Require all denied
 </FilesMatch>
+# Ruteren er bare for utviklingsserveren (php -S). Den nekter selv, men skal ikke kjøres av Apache i det hele tatt.
+<Files "router.php">
+    Require all denied
+</Files>
 
+# Sikkerhetshoder. De samme står i nginx.conf.eksempel og i router.php (utviklingsserveren); test-api.php sjekker at
+# de er like, og at hashen i script-src er hashen av det innebygde skriptet i index.html (temaet settes før første
+# tegning). Endres det skriptet, må hashen endres alle tre stedene (test-api.php skriver ut den riktige).
+# style-src trenger 'unsafe-inline' (style-attributter i Datakart og figurene); skrifttypene hentes fra Google Fonts.
 <IfModule mod_headers.c>
+    # API-et setter noen av de samme hodene selv; fjern dem først, så de ikke står to ganger.
+    Header onsuccess unset X-Content-Type-Options
+    Header onsuccess unset Referrer-Policy
+    Header onsuccess unset Strict-Transport-Security
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "same-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
     # HSTS bare når forespørselen kom over HTTPS (Egne roller krever HTTPS i drift).
-    Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 </IfModule>
 
 <IfModule mod_mime.c>

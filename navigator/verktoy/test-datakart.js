@@ -9,7 +9,9 @@
  * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (uten områdeliste og
- * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde),
+ * detaljkolonne, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde), figuren
+ * «Slik fungerer tilgangsstyringen i Altinn» etter skissen F-3 «Tre spørsmål» (tre kolonner, faktaene og lenkene, pilene som
+ * tekst for skjermlesere, den direkte enkelttilgangen i kobber, kontrast i alle temaene, stablet på 390 px, større med «Hele bredden»),
  * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
@@ -57,6 +59,8 @@ const allTekst = (side) => side.evaluate(() => {
 const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'; // forsiden og Om-siden
+// Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
+const FORSIDE_INGRESS = 'Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i datakartet. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Selv om det neppe er en sensitiv opplysning at en rektor skal ha tilgang til en bestemt tjeneste, ligger dataene kryptert på serveren. Dette innebærer at kun du og de du deler tilgangsnøkkelen med, kan se profilene. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
@@ -94,12 +98,14 @@ const velg = async (side, sel) => {
   await rolig(side);
 };
 /** Tid fra en hendelse sendes til kartet er tegnet på nytt (ms), målt i siden. */
-const tidFor = (side, kode) => side.evaluate(async (kode) => {
+// Koden settes inn i et uttrykk som Playwright evaluerer, ikke med new Function i siden: CSP (script-src uten
+// 'unsafe-eval', som i drift) stopper eval i siden, men ikke uttrykk fra Playwright.
+const tidFor = (side, kode) => side.evaluate(`(async () => {
   const t0 = performance.now();
-  (new Function(kode))();
+  ${kode};
   await new Promise((r) => requestAnimationFrame(r));
   return performance.now() - t0;
-}, kode);
+})()`);
 /** Overlappende tekst i kartet (navn, merkelapper, bobler, temanavn), fra kartets egen plasseringsliste. */
 const overlapp = (side) => side.evaluate(() => {
   const v = window.__datakart.v; const b = v._lb || []; let n = 0; const eks = [];
@@ -311,6 +317,19 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('.kart-til-liste');
   await side.waitForFunction(() => location.hash === '#/pakke/a-ordning');
   sjekk('«Åpne i liste» fra skuffen', true);
+  // nettverkskartet: en tjeneste som pakken bare lister (uten regel), ligger i pakkens tema og har en linje til pakken, uten perle
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=tjeneste:app_krt_krt-1178a-1&nettverk=1'; });
+  await side.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'app_krt_krt-1178a-1' && document.querySelector('.kart-skuff h2'));
+  await rolig(side);
+  const krt = await side.evaluate(() => { const sk = document.querySelector('.kart-skuff').innerText;
+    return { tema: /Forhold ved virksomheten/.test(sk) && !/fra tekst/.test(sk), pakke: [...document.querySelectorAll('.kart-skuff .kart-rad')].some((r) => r.textContent.trim() === 'Tilgangspakke: Dokumentbasert tilsyn · Uten regel'), perler: [...document.querySelectorAll('[aria-label^="Tilgang: "]')].length, lenker: document.querySelectorAll('.kart-flate path').length }; });
+  sjekk('nettverkskartet: KRT-1178 ligger i Forhold ved virksomheten og er koblet til Dokumentbasert tilsyn («Uten regel», ingen perle)', krt.tema && krt.pakke && krt.perler === 0, JSON.stringify(krt));
+  await bilde(side, '07b-nettverk-krt-1178');
+  // pakkeskuffen: gruppen heter «Tjenester i pakken» (den har også tjenester uten regel, ikke bare tjenester med tilganger)
+  await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:dokumentbasert-tilsyn&nettverk=1'; });
+  await side.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'dokumentbasert-tilsyn' && /Tjenester i pakken|Tjenester med tilganger/.test(document.querySelector('.kart-skuff').textContent));
+  const pskuff = await side.evaluate(() => document.querySelector('.kart-skuff').textContent);
+  sjekk('nettverkskartet: pakkeskuffen har gruppen «Tjenester i pakken» med KRT-1178 («Uten regel»)', /Tjenester i pakken/.test(pskuff) && !/Tjenester med tilganger/.test(pskuff) && /Uten regel/.test(pskuff), pskuff.slice(0, 300));
   await side.evaluate(() => { location.hash = '#/omrade/personale'; });
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && document.querySelector('#innhold .h1').textContent.trim() === 'Personale');
   await side.click('#innhold .kart-lenke');
@@ -565,7 +584,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'a-ordning');
   await rolig(side);
   const ekB = () => side.evaluate(() => { const b = [...document.querySelectorAll('.kart-bryter')].find((x) => /Enkelttilganger/.test(x.textContent)); return b ? b.getAttribute('aria-pressed') : null; });
-  const ringer = () => side.evaluate(() => [...document.querySelectorAll('.kart-svg path')].filter((p) => /--ok/.test(p.getAttribute('style') || '') && p.getAttribute('stroke-width') === '14')
+  const ringer = () => side.evaluate(() => [...document.querySelectorAll('.kart-svg path')].filter((p) => /--kobber/.test(p.getAttribute('style') || '') && p.getAttribute('stroke-width') === '14')
     .reduce((n, p) => n + ((p.getAttribute('d') || '').match(/M/g) || []).length, 0));
   sjekk('Vis: «Enkelttilganger» finnes og er av som standard (ingen ringer)', (await ekB()) === 'false' && (await ringer()) === 0 && !/vis=[a-z]*i/.test(await side.evaluate(() => location.hash)));
   await side.evaluate(() => [...document.querySelectorAll('.kart-bryter')].find((x) => /Enkelttilganger/.test(x.textContent)).click());
@@ -609,18 +628,75 @@ const grafen = (side) => side.evaluate(() => {
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
       snarveier: [...document.querySelectorAll('.forside-snarveier a')].map((x) => [x.textContent, x.getAttribute('href')]),
       rekkefolge: [...document.querySelector('#innhold .forside').children].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
-      figur: !!document.querySelector('.forside-figur .tilgangsfigur svg #tf-tittel') && document.querySelector('.forside-figur .kort-hode h2').textContent,
+      figur: !!document.querySelector('.forside-figur .tilgangsfigur .tf-rute') && document.querySelector('.forside-figur .kort-hode h2').textContent,
       eksempler: document.querySelectorAll('.forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#innhold .side-merknad a[href="#/om"]'),
     };
   });
   sjekk('forsiden: områdelisten til venstre og nøkkeltallene i toppfeltet vises; detaljkolonnen er tom og skjult', fs.modus && fs.venstre && !fs.hoyre && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.toppTall]));
   sjekk('forsiden: innholdet er sentrert og høyst 1000 piksler bredt', fs.bredde <= 1000 && fs.bredde > 900, String(fs.bredde));
-  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && /eller utforsk fullmaktsområdene\.$/.test(fs.ingress)
-    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge);
+  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && fs.ingress === FORSIDE_INGRESS
+    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort,ogsa,side-merknad$/.test(fs.rekkefolge), fs.rekkefolge + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
   sjekk('forsiden: snarveiene Utforsk fullmaktsområdene, Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && /^#\/omrade\//.test(fs.snarveier[0][1])
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
-  sjekk('forsiden: figuren «Slik gis tilgang», fem eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 5 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
+  sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», fem eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 5 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
+  // ---------- figuren etter skissen F-3 «Tre spørsmål»: tre kolonner, pakken i aksent og den direkte enkelttilgangen i kobber ----------
+  const figurSjekk = (pg) => pg.evaluate(() => {
+    const f = document.querySelector('#forside-figur .tilgangsfigur'), q = (s) => f.querySelector(s), r = (e) => e.getBoundingClientRect();
+    const lenker = [...f.querySelectorAll('.tf-rute a')].map((a) => [a.textContent.trim(), a.getAttribute('href')]);
+    const sp = [...f.querySelectorAll('.tf-sp')].map((h) => ({ t: h.textContent, tag: h.tagName, x: Math.round(r(h).left), y: Math.round(r(h).top) }));
+    const rot = getComputedStyle(document.documentElement), farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+    const pil = (sel) => { const e = q(sel); return e && e.checkVisibility() ? getComputedStyle(e).color : null; };
+    const flyt = [...f.querySelectorAll('.tf-flyt li')].map((l) => [l.className, l.textContent]);
+    const fr = r(f), ut = [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (r(e).right > fr.right + 1 || r(e).left < fr.left - 1)).map((e) => e.className || e.tagName);
+    return {
+      sp, lenker, flyt, ut, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      flytSynlig: q('.tf-flyt').getBoundingClientRect().width > 10, pilerSynlige: [...f.querySelectorAll('.tf-pil')].filter((e) => e.checkVisibility()).length,
+      pilerSkjult: [...f.querySelectorAll('.tf-pil')].every((e) => e.getAttribute('aria-hidden') === 'true'),
+      kobber: farge('var(--kobber)'), ok: farge('var(--ok)'), aksent: farge('var(--accent)'), kobberVar: rot.getPropertyValue('--kobber').trim(), kobberInkVar: rot.getPropertyValue('--kobberInk').trim(),
+      pilEnk: pil('.tf-p-enk'), pilEt: pil('.tf-p-et'), pilAuto: pil('.tf-p-auto'), pilPt: pil('.tf-p-pt'), enkelKant: getComputedStyle(q('.tf-enkel')).borderTopColor, pakkeKant: getComputedStyle(q('.tf-pakke')).borderTopColor,
+      nokkel: getComputedStyle(q('.tf-nokkel circle')).stroke, ruter: f.querySelectorAll('.tf-pakke .tf-ruter i').length, tjP: f.querySelectorAll('.tf-res-p .tf-tj').length, tjE: f.querySelectorAll('.tf-res-e .tf-tj').length,
+      chips: [...f.querySelectorAll('.tf-chips li')].map((l) => l.textContent).join(','), tekst: f.querySelector('.tf-rute').textContent.replace(/\s+/g, ' '),
+      rader: ['.tf-rolle', '.tf-hva-p', '.tf-res-p', '.tf-styrer', '.tf-hva-e', '.tf-res-e'].map((s) => [Math.round(r(q(s)).left), Math.round(r(q(s)).top)]),
+      figcaption: (f.querySelector('figcaption a') || {}).textContent,
+      skjermleser: ['.tf-res-p', '.tf-res-e'].map((s) => (q(s + ' > .skjult') || {}).textContent), chipsFast: q('.tf-chips').getAttribute('translate'),
+      merknad: !!f.querySelector('.tf-merknad'),
+    };
+  });
+  const fg = await figurSjekk(side);
+  sjekk('figuren: tre spørsmål som overskrifter i én rad, venstre mot høyre (Hvem gir? Hva gis? Hva gir det?)', fg.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && fg.sp.every((x) => x.tag === 'H3' && x.y === fg.sp[0].y) && fg.sp[0].x < fg.sp[1].x && fg.sp[1].x < fg.sp[2].x, JSON.stringify(fg.sp));
+  sjekk('figuren: rolle → pakke → tjenester på samme rad, tilgangsstyrer → enkelttilgang → tjeneste på raden under', fg.rader[0][0] < fg.rader[1][0] && fg.rader[1][0] < fg.rader[2][0] && fg.rader[3][1] > fg.rader[0][1] + 80 && fg.rader[4][1] > fg.rader[1][1] + 80 && fg.rader[3][0] < fg.rader[4][0] && fg.rader[4][0] < fg.rader[5][0], JSON.stringify(fg.rader));
+  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder, 1 699 enkelttilganger)',
+    fg.lenker.some(([t, h]) => t === 'daglig leder' && h === '#/rolle/daglig-leder') && fg.lenker.some(([t, h]) => t === 'Tilgangsstyrer' && h === '#/pakke/tilgangsstyrer') && fg.lenker.some(([t, h]) => t === 'Ansettelsesforhold' && h === '#/pakke/ansettelsesforhold')
+    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && /^#\/omrade\//.test(h)) && fg.lenker.some(([t, h]) => /^1.699 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
+    && fg.figcaption === 'Se tjenestene som kan gis som enkelttilgang', JSON.stringify(fg.lenker));
+  sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
+    fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Én tjeneste per enkelttilgang/.test(fg.tekst) && /Bestemt av tjenesteeieren/.test(fg.tekst) && /Rolle ?i Enhetsregisteret/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
+  sjekk('figuren: pilene er pynt (aria-hidden), og det de sier, står som tekst for skjermlesere (skjult på bred skjerm)', fg.pilerSkjult && fg.pilerSynlige === 7 && !fg.flytSynlig
+    && fg.flyt.map((x) => x.join(':')).join('|') === 'tf-a:Gir tilgangspakker automatisk|tf-a:Gir en hel tilgangspakke|tf-k:Gir én enkelttilgang direkte', JSON.stringify([fg.pilerSynlige, fg.flyt]));
+  sjekk('figuren: den direkte enkelttilgangen tegnes i kobber (--kobber, ikke --ok), pakken i aksent', /^#[0-9a-f]{6}$/.test(fg.kobberVar) && /^#[0-9a-f]{6}$/.test(fg.kobberInkVar) && fg.kobber !== fg.ok
+    && fg.pilEnk === fg.kobber && fg.pilEt === fg.kobber && fg.enkelKant === fg.kobber && fg.nokkel === fg.kobber && fg.pilAuto === fg.aksent && fg.pilPt === fg.aksent && fg.pakkeKant === fg.aksent, JSON.stringify(fg));
+  sjekk('figuren: ingenting går ut over figuren og siden ruller ikke vannrett', fg.ut.length === 0 && fg.rull <= 0, JSON.stringify(fg.ut.slice(0, 5)));
+  sjekk('figuren: skjermlesere hører hva resultatene hører til («Tilgangspakken gir:», «Enkelttilgangen gir:»), og handlingene er Altinn-navn (translate="no")',
+    fg.skjermleser.join('|') === 'Tilgangspakken gir:|Enkelttilgangen gir:' && fg.chipsFast === 'no' && !fg.merknad, JSON.stringify([fg.skjermleser, fg.chipsFast, fg.merknad]));
+  {
+    // Med områdelisten til venstre: tre kolonner fra rundt 1 070 px (ikke stablet ved 1 100 og 1 140 px), stablet ved 1 024 px.
+    // Med «Gjelder for: Privatperson»: en merknad om at eksemplene gjelder virksomheter.
+    const fk2 = await nettleser.newContext({ viewport: { width: 1100, height: 900 } });
+    const f2 = await fk2.newPage();
+    const stablet = async (b) => { await f2.setViewportSize({ width: b, height: 900 }); await f2.waitForTimeout(150); return f2.evaluate(() => getComputedStyle(document.querySelector('#forside-figur .tf-rute')).display === 'block'); };
+    await f2.goto(BASIS + '/#/');
+    await f2.waitForSelector('#forside-figur .tf-rute');
+    const b = { 1024: await stablet(1024), 1100: await stablet(1100), 1140: await stablet(1140), 800: await stablet(800) };
+    const ut2 = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), fr = f.getBoundingClientRect(); return [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > fr.right + 1)).length; });
+    sjekk('figuren: tre kolonner ved 1 100 og 1 140 px (med områdelisten) og 800 px, stablet ved 1 024 px, og ingenting går utenfor', !b[1100] && !b[1140] && !b[800] && b[1024] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
+    await f2.click('#gjelder-for button[data-for="person"]');
+    await f2.waitForSelector('#forside-figur .tf-merknad');
+    sjekk('figuren: med «Gjelder for: Privatperson» står en merknad om at eksemplene gjelder virksomheter', /Eksemplene i figuren gjelder virksomheter/.test(await f2.textContent('#forside-figur .tf-merknad')));
+    await f2.click('#gjelder-for button[data-for="alle"]');
+    await fk2.close();
+  }
+  await bilde(side, '01b-forside-figur');
   await side.fill('#sok-felt', 'lønn');
   await side.waitForSelector('#sok-panel:not([hidden]) .sok-treff');
   sjekk('forsiden: søkefeltet i innholdet gir forslag under feltet', await side.evaluate(() => !!document.querySelector('#sok-panel').closest('#innhold .forside-sokrad')));
@@ -699,11 +775,11 @@ const grafen = (side) => side.evaluate(() => {
   // tunge tilstander: rollen Daglig leder (rundt 700 tjenester, 30 bobler, 700 rader i skuffen) og et bredt søk.
   // Målt fra endringen til etter neste ramme (med stil og layout). Én oppvarmingsrunde som ikke telles, og medianen
   // av fem målinger, så en enkelt treg ramme (søppeltømming, annen last på maskinen) ikke avgjør utfallet.
-  const tilRamme = (kode) => side.evaluate(async (kode) => {
+  const tilRamme = (kode) => side.evaluate(`(async () => {
     const d = window.__datakart; d.settHash(''); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-    const t0 = performance.now(); (new Function(kode))(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const t0 = performance.now(); ${kode}; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     return performance.now() - t0;
-  }, kode);
+  })()`);
   const median = async (kode) => { await tilRamme(kode); const r = []; for (let i = 0; i < 5; i++) r.push(await tilRamme(kode)); return r.sort((a, b) => a - b)[2]; };
   const tDL = await median("window.__datakart.settHash('valgt=rolle:daglig-leder')");
   const tSokEr = await median("window.__datakart.settHash('valgt=sok:er')");
@@ -904,19 +980,19 @@ const grafen = (side) => side.evaluate(() => {
   await br.waitForSelector('#forside-figur #figur-bredde');
   await rolig(br);
   const figurInfo = (pg) => pg.evaluate(() => {
-    const f = document.querySelector('#forside-figur'), r = f.getBoundingClientRect(), g = f.querySelector('#figur-bredde'), svg = f.querySelector('.tf-rull svg').getBoundingClientRect();
-    return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight,
+    const f = document.querySelector('#forside-figur'), r = f.getBoundingClientRect(), g = f.querySelector('#figur-bredde'), svg = f.querySelector('.tf-rute').getBoundingClientRect(), skrift = parseFloat(getComputedStyle(f.querySelector('.tf-rute')).fontSize);
+    return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight, skrift,
       midt: Math.round(document.querySelector('.midt').getBoundingClientRect().left), meny: Math.round(document.querySelector('#omrader').getBoundingClientRect().right),
       aria: g.getAttribute('aria-label'), rolle: g.getAttribute('role'), trykket: [...g.querySelectorAll('button')].map((k) => k.getAttribute('aria-pressed')), lagret: localStorage.getItem('navigator-figur-bredde'),
       forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), snarveier: Math.round(document.querySelector('#innhold .forside-snarveier').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
   const f0 = await figurInfo(br);
-  sjekk('bredde: figuren på forsiden har bryteren, med standard bredde i forsidens kolonne', f0.rolle === 'group' && f0.aria === 'Bredde på figuren' && f0.trykket.join('|') === 'true|false' && f0.hoyre - f0.venstre <= 1000 && f0.svg <= 700, JSON.stringify(f0));
+  sjekk('bredde: figuren på forsiden har bryteren, med standard bredde i forsidens kolonne', f0.rolle === 'group' && f0.aria === 'Bredde på figuren' && f0.trykket.join('|') === 'true|false' && f0.hoyre - f0.venstre <= 1000 && f0.svg <= 820, JSON.stringify(f0));
   await br.click('#figur-bredde [data-bredde="hel"]');
   await rolig(br);
   const f1 = await figurInfo(br);
   sjekk('bredde: «Hele bredden» gir figuren bredden fra midtkolonnen til vinduets kant (over ikke områdelisten), større tegning som får plass i høyden, og resten av forsiden står som før',
-    f1.venstre === f1.midt && f1.venstre > f1.meny && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
+    f1.venstre === f1.midt && f1.venstre > f1.meny && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.skrift > f0.skrift && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
   await bilde(br, '26-bredde-figur-hel');
   // Nullstill innstillinger setter begge tilbake til standard bredde
   await br.click('#innst-knapp');
@@ -1338,16 +1414,22 @@ const grafen = (side) => side.evaluate(() => {
     // etterarbeid: tallene stemmer med pakkesidene, «+ N flere» lister resten, Tab følger treet, lenker til noe som ikke finnes
     {
       const til = async (h, sel) => { await ov.evaluate((x) => { location.hash = x; }, h); await ov.waitForSelector(sel || graf); await rolig(ov); };
-      // pakkene i klyngeoversikten har alle tjenestene pakke-API-et lister (også dem uten regel, D.pl), som pakkesidene
+      // pakkene i kartdataene har alle tjenestene pakke-API-et lister (også dem uten regel, koblet som «Uten regel» i kartlayout.php),
+      // som pakkesidene; klyngeoversikten bruker koblingene direkte
       const pk = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'data', 'pakker.json'), 'utf8'));
       const tjAlle = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'data', 'tjenester.json'), 'utf8'));
-      const pAlle = await ov.evaluate(() => { const K = window.__oversikt.K; return K.D.id.p.map((id, pi) => [id, K.pAlle[pi].map((si) => K.D.id.s[si])]); });
+      const pAlle = await ov.evaluate(() => { const K = window.__oversikt.K; return K.D.id.p.map((id, pi) => [id, K.D.p[pi][4].map((si) => K.D.id.s[si])]); });
       const ulikeP = pAlle.filter(([id, l]) => { const P = pk.find((x) => x.id === id), f = new Set((P.tjenester || []).filter((t) => tjAlle[t])); return l.length !== f.size || l.some((t) => !f.has(t)); }).map(([id]) => id);
-      sjekk('oversikt: hver pakke har de samme tjenestene som pakke-API-et (pakkesiden), også dem uten regel', pAlle.length > 100 && ulikeP.length === 0, ulikeP.slice(0, 5).join(', '));
+      sjekk('oversikt: alle 174 pakker har de samme tjenestene som pakke-API-et (pakkesiden), også dem uten regel', pAlle.length === 174 && ulikeP.length === 0, ulikeP.slice(0, 5).join(', '));
+      const kd = await ov.evaluate(() => { const D = window.__oversikt.K.D, si = window.__oversikt.K.IX.s.get('app_krt_krt-1178a-1'), u = D.acts.findIndex((a) => a[0] === 'Uten regel');
+        const ur = D.p.reduce((n, p) => n + p[5].filter((c) => c === u).length, 0);
+        return { pl: 'pl' in D, tema: D.th[D.s.t[si]][0], kilde: D.s.src[si], u, n0: D.acts[u] ? D.acts[u][1] : -1, ur, nUten: window.__oversikt.K.cA[u].length }; });
+      sjekk('kartdata: KRT-1178 har tema Forhold ved virksomheten fra pakken (ikke fra tekst), og det trengs ikke lenger noe eget felt pl', kd.tema === 'Forhold ved virksomheten' && kd.kilde === 0 && !kd.pl, JSON.stringify(kd));
+      sjekk('kartdata: de 9 tjenestene pakkene lister uten regel, er koblet til pakken som «Uten regel» (0 handlinger)', kd.u >= 0 && kd.n0 === 0 && kd.ur === 9 && kd.nUten === 0, JSON.stringify(kd));
       await til('#/datakart?omrade=forhold-ved-virksomheten');
       const dok = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, t = K.IX.th.get('forhold-ved-virksomheten'), R = o.rutenett(), si = K.IX.s.get('app_krt_krt-1178a-1');
         const b = [...document.querySelectorAll('.kart-g-gruppe')].find((e) => /^Dokumentbasert tilsyn/.test(e.textContent));
-        return { boks: b ? b.querySelector('.kart-g-tall').textContent : '', n: o.omrListe(t).length, uten: K.aTxK[t].length, eiere: R.omN(t), krtHer: o.omrListe(t).includes(si),
+        return { boks: b ? b.querySelector('.kart-g-tall').textContent : '', n: o.omrListe(t).length, uten: K.aTx[t].length, eiere: R.omN(t), krtHer: o.omrListe(t).includes(si),
           krtPriv: o.omrListe(K.IX.th.get('skatt-avgift-bank-og-forsikring')).includes(si) }; });
       sjekk('oversikt: Dokumentbasert tilsyn har 30 tjenester som på pakkesiden, og KRT-1178 står i virksomhetsområdet, ikke i privatpersonområdet', dok.boks === '30 tjenester' && dok.krtHer && !dok.krtPriv, JSON.stringify(dok));
       sjekk('oversikt: tjenestene i pakkene i klyngetreet er de samme som «Hvem eier hva» teller (pluss «Uten pakke»)', dok.n === dok.eiere + dok.uten, JSON.stringify(dok));
@@ -1356,7 +1438,7 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('oversikt: «+ N flere» i «Uten pakke» er en knapp som viser listen under treet (aria-expanded, aria-controls)', !!fl && fl.tag === 'BUTTON' && fl.exp === 'false' && fl.ctrl === 'ov-gliste', JSON.stringify(fl));
       await ov.click('.kart-g-flere[data-ov-liste="uten"]');
       await ov.waitForFunction(() => /&liste=uten$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      const gl = await ov.evaluate(() => ({ n: document.querySelectorAll('#ov-gliste li').length, uten: window.__oversikt.K.aTxK[window.__oversikt.S.ti].length, fokus: document.activeElement.id, exp: document.querySelector('.kart-g-flere[data-ov-liste="uten"]').getAttribute('aria-expanded'),
+      const gl = await ov.evaluate(() => ({ n: document.querySelectorAll('#ov-gliste li').length, uten: window.__oversikt.K.aTx[window.__oversikt.S.ti].length, fokus: document.activeElement.id, exp: document.querySelector('.kart-g-flere[data-ov-liste="uten"]').getAttribute('aria-expanded'),
         t: document.querySelector('#ov-gliste-t').textContent, lenker: [...document.querySelectorAll('#ov-gliste a.ov-tj')].every((a) => /^#\/tjeneste\//.test(a.getAttribute('href'))) }));
       sjekk('oversikt: listen har alle tjenestene i «Uten pakke», med lenker, og fokus står på overskriften', gl.n === gl.uten && gl.n > 30 && gl.fokus === 'ov-gliste-t' && gl.exp === 'true' && gl.lenker && /^Uten pakke \(tema fra tekst\) · Forhold ved virksomheten$/.test(gl.t), JSON.stringify(gl));
       await ov.click('[data-ov-glukk]');
@@ -1370,6 +1452,58 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('oversikt: med ressurstype lister «+ N flere» alle tjenestene av typen (liste=altinn-app)', gy.n === gy.g && gy.n > 100 && gy.navn === 'Altinn-app', JSON.stringify(gy));
       await til('#/datakart?omrade=personale&liste=altinn-app');
       sjekk('oversikt: en liste som ikke finnes i området, tas bort fra adressen', await ov.evaluate(() => location.hash === '#/datakart?omrade=personale' && document.querySelector('#ov-gliste').hidden));
+      // «+ N flere» er likt for alle gruppene: alltid en knapp som lister gruppen under treet; listehodet lenker til pakken eller tjenesteeieren
+      const flereAlle = async () => ov.evaluate(() => { const F = window.__oversikt.F, b = [...document.querySelectorAll('.ov-graf .kart-g-flere')];
+        return { n: b.length, more: F.more.length, knapper: b.every((e) => e.tagName === 'BUTTON' && e.dataset.ovListe && e.getAttribute('aria-controls') === 'ov-gliste' && e.getAttribute('aria-expanded') === 'false' && !e.hasAttribute('href')),
+          slag: [...new Set(F.more.map((m) => F.gs[m.j].kind))].sort().join('') }; });
+      await til('#/datakart?omrade=forhold-ved-virksomheten');
+      const fp = await flereAlle();
+      sjekk('oversikt: alle «+ N flere» (pakkene og «Uten pakke») er knapper som viser listen under treet, ingen lenker', fp.n === fp.more && fp.n > 5 && fp.knapper && fp.slag === 'px', JSON.stringify(fp));
+      await ov.click('.kart-g-flere[data-ov-liste="dokumentbasert-tilsyn"]');
+      await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      const pl = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, pi = K.D.id.p.indexOf('dokumentbasert-tilsyn'), a = document.querySelector('#ov-gliste [data-ov-gside]');
+        return { n: document.querySelectorAll('#ov-gliste li').length, pk: K.D.p[pi][4].filter((si) => o.omrListe(o.S.ti).includes(si)).length, fokus: document.activeElement.id, t: document.querySelector('#ov-gliste-t').textContent,
+          a: a ? [a.textContent, a.getAttribute('href')] : null, eier: document.querySelectorAll('#ov-gliste .ov-tj-eier').length, sum: document.querySelector('#ov-gliste .ov-liste-sum').textContent,
+          exp: document.querySelector('.kart-g-flere[data-ov-liste="dokumentbasert-tilsyn"]').getAttribute('aria-expanded'), side: location.hash.startsWith('#/datakart') }; });
+      sjekk('oversikt: «+ N flere» under en pakke lister alle tjenestene i pakken under treet (ikke pakkesiden), med fokus på overskriften', pl.side && pl.n === 30 && pl.n === pl.pk && pl.fokus === 'ov-gliste-t' && pl.exp === 'true' && pl.t === 'Dokumentbasert tilsyn · Forhold ved virksomheten' && pl.eier === pl.n && pl.sum === '30 tjenester i gruppen.', JSON.stringify(pl));
+      sjekk('oversikt: listehodet for en pakke har lenken «Åpne pakken» til pakkesiden', !!pl.a && pl.a[0] === 'Åpne pakken' && pl.a[1] === '#/pakke/dokumentbasert-tilsyn', JSON.stringify(pl.a));
+      const rf = await ov.evaluate(() => Object.fromEntries(window.__oversikt.rapport().info.felt));
+      sjekk('oversikt: rapporten nevner gruppen som er listet under treet', rf['Listet under treet'] === 'Dokumentbasert tilsyn (30 tjenester)', JSON.stringify(rf['Listet under treet']));
+      await ov.click('[data-ov-glukk]');
+      await ov.waitForFunction(() => location.hash === '#/datakart?omrade=forhold-ved-virksomheten' && document.querySelector('#ov-gliste').hidden);
+      sjekk('oversikt: «Lukk listen» for en pakke gir fokus tilbake til «+ N flere» under pakken', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'dokumentbasert-tilsyn'));
+      await ov.goBack();
+      await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      sjekk('oversikt: Tilbake åpner listen for pakken igjen', true);
+      await ov.click('#ov-gliste [data-ov-gside]');
+      await ov.waitForFunction(() => location.hash === '#/pakke/dokumentbasert-tilsyn');
+      await ov.goBack();
+      await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      sjekk('oversikt: «Åpne pakken» åpner pakkesiden, og Tilbake gir Datakart med listen åpen', true);
+      // en gruppe uten «+ N flere» (alle tjenestene står i grafen) kan listes fra adressen; «Lukk listen» gir da fokus til overskriften
+      const hel = await ov.evaluate(() => { const F = window.__oversikt.F, g = F.gs.find((x) => x.kind === 'p' && !F.more.some((m) => m.j === x.j)); return g ? window.__oversikt.K.D.id.p[Number(g.sel.slice(2))] : ''; });
+      await til('#/datakart?omrade=forhold-ved-virksomheten&liste=' + hel, '#ov-gliste li');
+      await ov.click('[data-ov-glukk]');
+      await ov.waitForFunction(() => location.hash === '#/datakart?omrade=forhold-ved-virksomheten' && document.querySelector('#ov-gliste').hidden);
+      sjekk('oversikt: «Lukk listen» for en gruppe uten «+ N flere» gir fokus til overskriften over treet', !!hel && await ov.evaluate(() => document.activeElement.id === 'ov-kl-t'), hel);
+      // leverandør: listen har tjenesteeierens tjenester i området, uten eierkolonnen, og lenken «Åpne tjenesteeieren»
+      await til('#/datakart?omrade=forhold-ved-virksomheten&u=e');
+      const fe = await flereAlle();
+      sjekk('oversikt: med leverandør er alle «+ N flere» knapper som viser listen under treet', fe.n === fe.more && fe.n > 5 && fe.knapper && fe.slag === 'e', JSON.stringify(fe));
+      await ov.click('.kart-g-flere[data-ov-liste="statistisk-sentralbyra"]');
+      await ov.waitForFunction(() => /&u=e&liste=statistisk-sentralbyra$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      const el = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, e = K.D.id.e.indexOf('statistisk-sentralbyra'), a = document.querySelector('#ov-gliste [data-ov-gside]');
+        return { n: document.querySelectorAll('#ov-gliste li').length, sv: o.omrListe(o.S.ti).filter((si) => K.D.s.e[si] === e).length, fokus: document.activeElement.id, a: a ? [a.textContent, a.getAttribute('href')] : null, eier: document.querySelectorAll('#ov-gliste .ov-tj-eier').length }; });
+      sjekk('oversikt: «+ N flere» under en leverandør lister tjenesteeierens tjenester i området, uten eierkolonnen, med «Åpne tjenesteeieren»', el.n === el.sv && el.n > 100 && el.fokus === 'ov-gliste-t' && el.eier === 0 && !!el.a && el.a[0] === 'Åpne tjenesteeieren' && el.a[1] === '#/eier/statistisk-sentralbyra', JSON.stringify(el));
+      await bilde(ov, '50c-oversikt-liste-leverandor');
+      await ov.click('[data-ov-glukk]');
+      await ov.waitForFunction(() => /&u=e$/.test(location.hash) && document.querySelector('#ov-gliste').hidden);
+      sjekk('oversikt: «Lukk listen» for en leverandør gir fokus tilbake til «+ N flere»', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'statistisk-sentralbyra'));
+      // uten egen side: ingen lenke i listehodet
+      for (const h of ['#/datakart?omrade=forhold-ved-virksomheten&liste=uten', '#/datakart?omrade=forhold-ved-virksomheten&u=y&liste=altinn-app']) {
+        await til(h, '#ov-gliste li');
+        sjekk(`oversikt: listen for en gruppe uten egen side har ingen «Åpne …»-lenke (${h.split('&').pop()})`, await ov.evaluate(() => !document.querySelector('#ov-gliste [data-ov-gside]') && !!document.querySelector('#ov-gliste [data-ov-glukk]')));
+      }
       // «+ 1 til», aldri «+ 1 flere»
       const enFlere = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, ut = [];
         for (let t = 1; t < K.D.th.length; t++) { if (!K.valid('t:' + t)) continue; const l = o.omrListe(t); ['p', 'e', 'y'].forEach((u) => K.graf(t, u, l, 1200, { maks: 30 }).more.forEach((m) => { if (m.n === 1) ut.push(m.text); })); }
@@ -1517,7 +1651,6 @@ const grafen = (side) => side.evaluate(() => {
       const K = window.__oversikt.K, D = K.D, pk = new Map();
       const gi = (pi, si) => { if (!K.valid('p:' + pi)) return; if (!pk.has(si)) pk.set(si, new Set()); pk.get(si).add(pi); };
       D.p.forEach((p, pi) => p[4].forEach((si) => gi(pi, si)));
-      (D.pl || []).forEach(([pi, si]) => gi(pi, si));   // listet i pakken (pakke-API-et), men uten regel
       const omS = new Map(), eS = new Map(); let nfl = 0;
       pk.forEach((ps, si) => { if (ps.size > 1) nfl++; ps.forEach((pi) => { const t = D.p[pi][6]; if (!omS.has(t)) omS.set(t, new Set()); omS.get(t).add(si); }); const e = D.s.e[si]; eS.set(e, (eS.get(e) || 0) + 1); });
       const navnE = (e) => (e >= 0 ? D.e[e][0] : 'Ukjent eier');
@@ -1533,7 +1666,7 @@ const grafen = (side) => side.evaluate(() => {
       const fl = (sv) => [...sv].filter((si) => pk.get(si).size > 1).length;
       const merket = celler.every((b) => { const v = window.__oversikt.finnCelle(b.dataset.celle), c = v.rad.celler[v.c]; return b.classList.contains('ov-flere') === (fl(c.sv) * 2 >= c.n); });
       const radLenker = [...tabell.querySelectorAll('tbody th.ov-rad a')].map((a) => a.getAttribute('href')), kolLenker = [...tabell.querySelectorAll('thead th.ov-kol a')].map((a) => a.getAttribute('href'));
-      return { tot: pk.size, nfl, pl: (D.pl || []).length, sum: document.querySelector('.ov-eiere .ov-sum').textContent, rader: vist.length, kol: tabell.querySelectorAll('thead th.ov-kol').length, ulike: vist.filter((v, i) => v !== forventet[i]).slice(0, 3), forventet: forventet.length,
+      return { tot: pk.size, nfl, sum: document.querySelector('.ov-eiere .ov-sum').textContent, rader: vist.length, kol: tabell.querySelectorAll('thead th.ov-kol').length, ulike: vist.filter((v, i) => v !== forventet[i]).slice(0, 3), forventet: forventet.length,
         forste: radNavn[0] + ' / ' + navnE(eiere[0]), siste: radNavn[radNavn.length - 1], andreKol: [...tabell.querySelectorAll('thead th.ov-kol')].pop().textContent,
         aria: celler.every((b) => /^.+, .+: \d+ tjenester?(, \d+ via flere pakker)?\. Vis tjenestene$/.test(b.getAttribute('aria-label') || '') && b.getAttribute('aria-pressed') === 'false'), knapper: celler.every((b) => b.tagName === 'BUTTON'),
         merket, radLenker: radLenker.length && radLenker.every((h) => /^#\/omrade\/[a-z0-9-]+$/.test(h)), kolLenker: kolLenker.length === 12 && kolLenker.every((h) => /^#\/eier\/[a-z0-9-]+$/.test(h)),
@@ -1542,7 +1675,7 @@ const grafen = (side) => side.evaluate(() => {
     });
     sjekk('Hvem eier hva: 18 områder pluss resten samlet, 12 tjenesteeiere pluss «Andre»', R.rader === 19 && R.kol === 13 && /^Andre \d+ områder$/.test(R.siste) && /^Andre \(\d+\)$/.test(R.andreKol.trim()), JSON.stringify([R.rader, R.kol, R.siste, R.andreKol]));
     sjekk('Hvem eier hva: tallene stemmer med en ny utregning fra dataene (som i skissen D-3)', R.ulike.length === 0 && R.forventet === R.rader && new RegExp(R.tot.toLocaleString('nb').replace(/\s/g, '\\s') + ' tjenester nås via pakker, ' + R.nfl + ' av dem via flere pakker').test(R.sum), JSON.stringify(R.ulike) + ' ' + R.sum);
-    sjekk('Hvem eier hva: tjenester som pakken lister uten regel, telles med (D.pl i kartdataene, som tjenestesidene og skissen)', R.pl > 0, String(R.pl));
+    sjekk('Hvem eier hva: 1 406 tjenester nås via pakker, 622 via flere (også dem pakken lister uten regel, som tjenestesidene og skissen)', R.tot === 1406 && R.nfl === 622 && /1\s406 tjenester nås via pakker, 622 av dem via flere pakker/.test(R.sum), R.tot + ' / ' + R.nfl + ' / ' + R.sum);
     sjekk('Hvem eier hva: cellene er knapper med aria-label (område, eier, antall) og aria-pressed', R.aria && R.knapper);
     // tastatur: rutenettet er én Tab-stopp, piltastene flytter mellom cellene
     const tast = await ov.evaluate(() => [...document.querySelectorAll('.ov-celle')].filter((x) => x.tabIndex >= 0).length);
@@ -1767,6 +1900,23 @@ const grafen = (side) => side.evaluate(() => {
       await ls.waitForTimeout(150);
       const vb = await ls.getAttribute('#vb-kart', 'href');
       sjekk(`lenker til Datakart: «Datakart» i bryteren på ${side} går dit Datakart sist var`, vb === '#/datakart?omrade=personale&merk=pakke:a-ordning', vb);
+    }
+    // pekeren over en tjeneste i grafen, så en annen side uten at pekeren forlater tjenesten (grafen tas ut av siden uten
+    // «mouseout»): en lenke tilbake til Datakart skal markere det lenken ber om, ikke det pekeren sto på sist
+    {
+      await ls.evaluate((h) => { location.hash = h; }, '#/datakart?omrade=personale');
+      await ls.waitForSelector('#ov-rot .ov-graf .kart-g-tjeneste'); await rolig(ls);
+      await ls.evaluate(() => { const K = window.__oversikt.K, mal = K.IX.s.get('ske-innrapportering-amelding');
+        const b = [...document.querySelectorAll('#ov-rot .ov-graf .kart-g-tjeneste')].find((e) => Number(e.dataset.si) !== mal);
+        b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+      await ls.evaluate((h) => { location.hash = h; }, '#/tjeneste/ske-innrapportering-amelding');
+      await ls.waitForSelector('#innhold:not([aria-busy]) .h1');
+      const href = await ls.getAttribute('#innhold a.kart-lenke[href^="#/datakart?"]', 'href');
+      await ls.evaluate((h) => { location.hash = h; }, href);
+      await ls.waitForFunction(() => /^#\/datakart\?/.test(location.hash) && !/valgt=/.test(location.hash) && document.querySelector('#ov-rot .ov-graf .kart-g-boks'), null, { timeout: 10000 }).catch(() => {});
+      await rolig(ls);
+      const r = await etterLenke(href);
+      sjekk('lenker til Datakart: pekeren fra et tidligere besøk i grafen skjuler ikke markeringen lenken ber om', r.forventet, (r.hvorfor || '') + ' ' + r.hash);
     }
     sjekk(`lenker til Datakart: ${antall} lenker fulgt, ingen konsollfeil`, antall >= 20 && lfeil.length === 0, lfeil.join(' | '));
     await lk.close();
@@ -2093,6 +2243,108 @@ const grafen = (side) => side.evaluate(() => {
       'tekst i boksene (omrade)', 'tekst i boksene (flere)', 'markert gruppe: rammen', 'tekst og lenker i linjene over treet', 'piler (p)', 'piler (e)', 'piler (y)', 'pilspisser', 'fokusmarkering: celle i rutenettet', 'fokusmarkering: boks i treet', 'fokusmarkering: knapper og felt i oversikten'];
     const mangler = forventet.filter((h) => !maalt[h] || maalt[h].size !== ALLE_TEMAER.length);
     sjekk('kontrast i oversikten: cellene, hjørnet, søylene, kantene, pilene, teksten og fokusmarkeringen er målt i alle temaene', mangler.length === 0, mangler.join(', '));
+  }
+  {
+    // Figuren på forsiden («Tre spørsmål») i alle fargetemaene: kobberfargen (--kobber minst 3:1 og --kobberInk minst 4,5:1
+    // mot --surface og --bg), pilene, kantene, rutene og tjenestene minst 3:1 mot flaten, teksten minst 4,5:1. På 390 px
+    // stables kolonnene loddrett, pilene skjules, og teksten de står for, vises.
+    const temaCss = require('fs').readFileSync(path.join(__dirname, '..', 'assets', 'temaer.css'), 'utf8');
+    const TEMAER = [...new Set([...temaCss.matchAll(/\[data-tema="([a-z-]+)"\]/g)].map((m) => m[1]))];
+    const blokker = [...temaCss.matchAll(/\[data-tema="([a-z-]+)"\] \{([^}]*)\}/g)];
+    // Kobber skal ikke kunne forveksles med --ok (leverandører i Datakart, skreddersydde pakker): ΔE76 i CIELAB minst 25.
+    const lab = (hx) => {
+      const l = [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      const x = (0.4124 * l[0] + 0.3576 * l[1] + 0.1805 * l[2]) / 0.95047, y = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2], z = (0.0193 * l[0] + 0.1192 * l[1] + 0.9505 * l[2]) / 1.08883;
+      const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+    };
+    const dE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+    const naer = blokker.map((m) => [m[1], (/--ok: (#[0-9a-f]{6});/.exec(m[2]) || [])[1], (/--kobber: (#[0-9a-f]{6});/.exec(m[2]) || [])[1]])
+      .filter(([, o, k]) => !o || !k || dE(o, k) < 25).map(([t, o, k]) => `${t} (${o && k ? dE(o, k).toFixed(1) : '?'})`);
+    sjekk('temaer.css: --kobber skiller seg tydelig fra --ok i alle temaene (ΔE76 minst 25)', naer.length === 0, naer.join(', '));
+    sjekk('temaer.css: alle temaene har --kobber og --kobberInk', TEMAER.length >= 11 && blokker.length === TEMAER.length && blokker.every((m) => /--kobber: #[0-9a-f]{6};/.test(m[2]) && /--kobberInk: #[0-9a-f]{6};/.test(m[2])), blokker.filter((m) => !/--kobber:/.test(m[2])).map((m) => m[1]).join(', '));
+    const maalFigur = (pg) => pg.evaluate(() => {
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgb = (v, under = '#fff') => { c.fillStyle = under; c.fillRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      const L = (v) => 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
+      const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+      const rot = getComputedStyle(document.documentElement), v = (n) => rot.getPropertyValue(n).trim();
+      const bak = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return '#fff'; };
+      const f = document.querySelector('#forside-figur .tf-rute'), flate = rgb(bak(f));
+      const funn = [];
+      const legg = (hva, r, krav) => funn.push({ hva, r, krav });
+      legg('--kobber mot --surface', kf(rgb(v('--kobber')), rgb(v('--surface'))), 3);
+      legg('--kobber mot --bg', kf(rgb(v('--kobber')), rgb(v('--bg'))), 3);
+      legg('--kobberInk mot --surface', kf(rgb(v('--kobberInk')), rgb(v('--surface'))), 4.5);
+      legg('--kobberInk mot --bg', kf(rgb(v('--kobberInk')), rgb(v('--bg'))), 4.5);
+      for (const e of f.querySelectorAll('.tf-pil')) legg('pil ' + e.className, kf(rgb(getComputedStyle(e).color), flate), 3);
+      for (const [sel, hva] of [['.tf-pakke', 'kant rundt pakken'], ['.tf-enkel', 'kant rundt enkelttilgangen'], ['.tf-tj', 'kant rundt tjenestene'], ['.tf-chips li', 'kant rundt handlingene']]) {
+        const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).borderTopColor), rgb(bak(e.parentElement))), 3);
+      }
+      for (const [sel, hva] of [['.tf-ruter i', 'rutene i pakken'], ['.tf-rute-k', 'ruten i enkelttilgangen']]) { const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))), 3); }
+      legg('person', kf(rgb(getComputedStyle(f.querySelector('.tf-person circle')).fill), flate), 3);
+      legg('nøkkel', kf(rgb(getComputedStyle(f.querySelector('.tf-nokkel circle')).stroke), flate), 3);
+      for (const e of f.querySelectorAll('*')) {
+        if (!e.checkVisibility() || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        legg('tekst «' + e.textContent.trim().slice(0, 30) + '»', kf(rgb(getComputedStyle(e).color), rgb(bak(e))), 4.5);
+      }
+      return funn;
+    });
+    const fk = await nettleser.newContext({ viewport: { width: 1400, height: 900 } });
+    for (const tema of TEMAER) {
+      const ts = await fk.newPage();
+      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+      await ts.goto(BASIS + '/#/');
+      await ts.waitForSelector('#forside-figur .tf-rute');
+      const funn = await maalFigur(ts), brudd = funn.filter((x) => x.r + 0.005 < x.krav);
+      sjekk(`figuren [${tema}]: kobber, piler, kanter og tekst har nok kontrast (${funn.length} ting målt)`, funn.length >= 30 && brudd.length === 0, brudd.map((x) => `${x.hva} ${x.r}:1 < ${x.krav}:1`).join(' | '));
+      if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
+      await ts.close();
+    }
+    // Tjenestesiden: ikonet for enkelttilgang og boksen «Kan delegeres enkeltvis» har samme farge (kobber), med nok kontrast.
+    for (const tema of ['petrol', 'fjord', 'kontrollrom', 'raster', 'kartotek']) {
+      const ts = await fk.newPage();
+      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+      await ts.goto(BASIS + '/#/tjeneste/ske-innrapportering-amelding');
+      await ts.waitForSelector('#hoyre .enkeltvis-linje.ja');
+      const ek = await ts.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+        const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+        const L = (v) => 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
+        const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+        const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
+        const boks = getComputedStyle(document.querySelector('#hoyre .enkeltvis-linje.ja')), ikon = document.querySelector('#innhold .h1 .enk-ikon');
+        return { tekst: boks.color, kobberInk: farge('var(--kobberInk)'), ikon: ikon ? getComputedStyle(ikon).color : null, kobber: farge('var(--kobber)'), kontrast: kf(rgb(boks.color), rgb(boks.backgroundColor)) };
+      });
+      sjekk(`tjenestesiden [${tema}]: «Kan delegeres enkeltvis» og ikonet for enkelttilgang er kobber (ikke --ok), teksten minst 4,5:1`, ek.tekst === ek.kobberInk && ek.ikon === ek.kobber && ek.kontrast >= 4.5, JSON.stringify(ek));
+      if (BILDER && tema === 'fjord') await ts.screenshot({ path: path.join(BILDER, '63-tjeneste-enkeltvis-fjord.png') });
+      await ts.close();
+    }
+    await fk.close();
+    const mk = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
+    let ms = null;
+    for (const tema of ['petrol', 'kontrollrom', 'raster']) {
+      if (ms) await ms.close();
+      ms = await mk.newPage();
+      await ms.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
+      await ms.goto(BASIS + '/#/');
+      await ms.waitForSelector('#forside-figur .tf-rute');
+      const st = await ms.evaluate(() => {
+        const f = document.querySelector('#forside-figur'), r = (s) => f.querySelector(s).getBoundingClientRect();
+        const deler = ['.tf-sp1', '.tf-rolle', '.tf-styrer', '.tf-sp2', '.tf-hva-p', '.tf-eller', '.tf-hva-e', '.tf-sp3', '.tf-res-p', '.tf-res-e', '.tf-handl'].map((s) => Math.round(r(s).top));
+        return { deler, venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: [...f.querySelectorAll('.tf-pil')].filter((e) => e.checkVisibility()).length,
+          flyt: [...f.querySelectorAll('.tf-flyt li')].every((l) => l.checkVisibility() && l.getBoundingClientRect().width > 50), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          bryter: f.querySelector('#figur-bredde').checkVisibility(), tema: document.documentElement.dataset.tema };
+      });
+      sjekk(`figuren [${tema}, 390 px]: kolonnene stables loddrett (spørsmål, givere, pakke, eller, enkelttilgang, tjenester, handlinger), pilene er skjult og teksten deres vises`,
+        st.tema === tema && st.deler.every((y, i) => i === 0 || y > st.deler[i - 1]) && new Set(st.venstre).size === 1 && st.piler === 0 && st.flyt && st.rull <= 0 && !st.bryter, JSON.stringify(st));
+      if (BILDER) { await ms.waitForTimeout(450); await (await ms.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-390.png`) }); }
+    }
+    const tilgj = await tilgjengelighet(ms);
+    sjekk('tilgjengelighet: forsiden med figuren på 390 px', tilgj.length === 0, beskrivBrudd(tilgj));
+    await mk.close();
   }
   {
     // Tastatur og fokus: hopp-lenken, fokus til overskriften etter rutebytte, synlig fokus på alle stopp i toppfeltet og menyen

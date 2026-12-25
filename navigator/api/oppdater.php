@@ -46,6 +46,7 @@ function oppd_konfig(): array
         'ventEtterFeil' => 1800,    // sekunder før nytt forsøk etter en feilet henting
         'maksFall' => 0.3,          // avvis nye data hvis antall tjenester, tilganger o.l. faller mer enn 30 %
         'hengerEtter' => 3600,      // sekunder: en kjøring som har gått lenger, meldes som «henger» i status
+        'maksAlder' => 86400,       // sekunder: er siste vellykkede henting eldre, sier status «iOrden»: false
         'logg' => null,             // loggfil (standard: <lagring>/logg/oppdatering.logg)
         'testFraMappe' => null,     // bare for test: bygg fra lagrede rådata i stedet for å hente fra nettet
         'testAltinnData' => null,   //   (som --fra-mappe og --altinn-data på kommandolinjen)
@@ -92,6 +93,11 @@ function oppd_loggfil(array $k): string
 
 function oppd_logg(array $k, string $tekst): void
 {
+    // Loggen roteres selv (uten logrotate): over 1 MB flyttes den til <logg>.1, og den forrige .1 slettes.
+    $fil = oppd_loggfil($k);
+    if (@filesize($fil) > 1048576) {
+        @rename($fil, $fil . '.1');
+    }
     $linjer = '';
     foreach (explode("\n", rtrim($tekst, "\n")) as $l) {
         $linjer .= gmdate('Y-m-d\TH:i:s\Z') . ' [' . getmypid() . '] ' . $l . "\n";
@@ -305,10 +311,16 @@ function oppdater_kjor(string $metode): void
             flock($las, LOCK_UN);
         }
         $start = isset($s['sisteStart']) ? (int) $s['sisteStart'] : null;
+        // En kjøring som har holdt på lenger enn hengerEtter, har trolig hengt seg opp (låsen slippes når prosessen dør).
+        $henger = !$har_las && $start !== null && time() - $start > (int) $k['hengerEtter'];
+        $vellykket = isset($s['sisteVellykkede']) ? (int) $s['sisteVellykkede'] : null;
         oppd_svar(200, [
+            // Til overvåkingen: alt er i orden når forrige kjøring lyktes, ingen kjøring henger, og siste vellykkede
+            // henting er nyere enn maksAlder. «lyktes» alene er ikke nok: den står uendret mens en kjøring pågår eller
+            // henger, og når pingen har stoppet.
+            'iOrden' => !$henger && ($s['lyktes'] ?? null) === true && $vellykket !== null && time() - $vellykket <= (int) $k['maksAlder'],
             'kjorer' => !$har_las,
-            // En kjøring som har holdt på lenger enn hengerEtter, har trolig hengt seg opp (låsen slippes når prosessen dør).
-            'henger' => !$har_las && $start !== null && time() - $start > (int) $k['hengerEtter'],
+            'henger' => $henger,
             'sisteStart' => oppd_tid(isset($s['sisteStart']) ? (int) $s['sisteStart'] : null),
             'sisteSlutt' => oppd_tid(isset($s['sisteSlutt']) ? (int) $s['sisteSlutt'] : null),
             'varighetSek' => $s['varighetSek'] ?? null,

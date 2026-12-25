@@ -6,8 +6,13 @@
  * i eldre lagrede valg (fjernes stille: vises ikke, gir ingen feil, og er borte etter neste lagring), e-postene (navn og bunntekst som siste linje), og feiltilfeller
  * (ugyldige/utløpte/brukte lenker, validering, størrelsesgrenser, rate-begrensning, sperret lagring, ingen e-post i svar).
  *
+ * Kryptering på disken: ingen klartekst (navn, e-post) i filene, formatet dekryptert uavhengig med libsodium, filrettigheter,
+ * manipulerte og byttede filer avvises uten at noe skrives, feil hovednøkkel gir 503 uten datatap (delingslenken virker
+ * fortsatt), nøkkelrotasjon og migrering av filer fra før krypteringen (verktoy/roller-krypter.php), og ingen nøkler i loggene.
+ *
  * Skriptet starter selv en egen utviklingsserver med en midlertidig lagringsmappe og testkonfig (e-post i logg-modus),
- * og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa (navigator/lagring) berøres ikke.
+ * og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa (navigator/lagring) berøres ikke. Testene av
+ * kryptering starter i tillegg en server til på porten over, med en annen konfig mot samme lagringsmappe.
  *   php navigator/verktoy/test-roller.php [port]          (standard 8791)
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
@@ -24,11 +29,17 @@ $NAV = dirname(__DIR__);
 $TMP = sys_get_temp_dir() . '/datanavigator-test-roller-' . bin2hex(random_bytes(4));
 $LAGRING = "$TMP/lagring";
 mkdir($TMP, 0700, true);
-file_put_contents("$TMP/konfig.php", "<?php return " . var_export([
+$HOVED = base64_encode(random_bytes(32));     // hovednøkkelen i testkonfigen
+$HOVED_B = base64_encode(random_bytes(32));   // en annen hovednøkkel (feil nøkkel og rotasjon)
+$HEMMELIGHET = bin2hex(random_bytes(32));
+$KONFIG = [
     'lagring' => $LAGRING,
+    'hemmelighet' => $HEMMELIGHET,
+    'hovednokkel' => $HOVED,
     'epost' => ['metode' => 'logg'],
     'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 5, 'ipPerTime' => 60, 'invitasjonerPerTime' => 20],
-], true) . ";\n");
+];
+file_put_contents("$TMP/konfig.php", "<?php return " . var_export($KONFIG, true) . ";\n");
 
 $server = proc_open(['php', '-S', "127.0.0.1:$PORT", '-t', $NAV, "$NAV/router.php"], [0 => ['file', '/dev/null', 'r'],
     1 => ['file', "$TMP/server.log", 'a'], 2 => ['file', "$TMP/server.log", 'a']], $rør, null,
@@ -198,18 +209,48 @@ function archimate(string $xml): array
     return $ut;
 }
 
-/** Det lagrede arbeidsområdet slik det ligger på disken. */
+/** Kjører verktoy/roller-krypter.php med testkonfigen (eller en annen konfigfil): ['kode', 'ut', 'feil']. */
+function krypter(array $arg, string $inn = '', ?string $konfig = null): array
+{
+    global $TMP, $NAV;
+    $p = proc_open(array_merge(['php', "$NAV/verktoy/roller-krypter.php"], $arg), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $r, null, ['DATANAVIGATOR_KONFIG' => $konfig ?? "$TMP/konfig.php"] + getenv());
+    fwrite($r[0], $inn);
+    fclose($r[0]);
+    $ut = (string) stream_get_contents($r[1]);
+    $feil = (string) stream_get_contents($r[2]);
+    return ['kode' => proc_close($p), 'ut' => $ut, 'feil' => $feil];
+}
+
+/** En lagret fil dekryptert (med roller-krypter.php vis), eller null. */
+function les_fil(string $fil): ?array
+{
+    $x = krypter(['vis', $fil]);
+    return $x['kode'] === 0 ? json_decode($x['ut'], true) : null;
+}
+
+/** Krypterer og lagrer en fil direkte på disken (med roller-krypter.php skriv). */
+function skriv_fil(string $fil, array $d): void
+{
+    $x = krypter(['skriv', $fil], json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    if ($x['kode'] !== 0) {
+        fwrite(STDERR, "Kunne ikke skrive $fil: {$x['feil']}\n");
+        exit(1);
+    }
+}
+
+/** Det lagrede arbeidsområdet slik det ligger på disken (dekryptert). */
 function lagret(string $aid): array
 {
     global $LAGRING;
-    return json_decode((string) file_get_contents("$LAGRING/arbeidsomrader/$aid.json"), true);
+    return les_fil("$LAGRING/arbeidsomrader/$aid.json") ?? [];
 }
 
 /** Endrer det lagrede arbeidsområdet direkte på disken, som om det var lagret før de utfasede valgene ble tatt ut av dataene. */
 function endre_lagret(string $aid, callable $f): void
 {
     global $LAGRING;
-    file_put_contents("$LAGRING/arbeidsomrader/$aid.json", json_encode($f(lagret($aid)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    skriv_fil("$LAGRING/arbeidsomrader/$aid.json", $f(lagret($aid)));
 }
 
 /** Rollen med id-en i en liste av roller (eller []). */
@@ -317,9 +358,9 @@ foreach (['', 'abc', str_repeat('A', 43), str_repeat('A', 42) . '!', $t1 . 'x'] 
 }
 hent('POST', '/api/konto/lenke', ['epost' => $UTLOPT]);
 $tu = lenke_til($UTLOPT);
-$l = json_decode((string) file_get_contents(lenkefil($tu)), true);
+$l = les_fil(lenkefil($tu));
 $l['utloper'] = time() - 1;
-file_put_contents(lenkefil($tu), json_encode($l));
+skriv_fil(lenkefil($tu), $l);
 $x = hent('POST', '/api/konto/inn', ['token' => $tu]);
 sjekk('utløpt lenke gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
 sjekk('lenker lagres hashet (tokenet finnes ikke i noen fil)', trim((string) shell_exec('grep -rl ' . escapeshellarg($tu) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
@@ -472,14 +513,14 @@ $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_SL", ['tilganger' => array_m
 sjekk('PUT som legger til en ny Altinn-rolle-kilde gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'utfaset'), vis($x));
 // En eldre pakke med tilgang fra en Altinn-rolle (lagret før rollene ble utfaset som kilde): legges rett i fila.
 $fil = "$LAGRING/arbeidsomrader/$AID.json";
-$wsf = json_decode((string) file_get_contents($fil), true);
+$wsf = les_fil($fil);
 foreach ($wsf['pakker'] as &$pp) {
     if ($pp['id'] === $P_SL) {
         $pp['tilganger'][] = ['tjeneste' => $RTJ, 'handlinger' => ['read', 'write'], 'kilde' => 'rolle:daglig-leder'];
     }
 }
 unset($pp);
-file_put_contents($fil, json_encode($wsf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+skriv_fil($fil, $wsf);
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
 $pk = array_column($x['json']['pakker'] ?? [], null, 'id')[$P_SL] ?? [];
 sjekk('eldre pakke med Altinn-rolle-kilde vises, med rollen i oppslaget', $x['status'] === 200 && in_array('rolle:daglig-leder', array_column($pk['tilganger'] ?? [], 'kilde'), true)
@@ -765,9 +806,25 @@ foreach ([['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Hacket']], ['POST', "/a
 }
 sjekk('ugyldig delingslenke gir 404', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $AID . '.' . str_repeat('A', 32)])['status'] === 404);
 sjekk('delingslenke i feil format gir 404', hent('GET', '/api/delt', null, ['X-Delingslenke: x'])['status'] === 404);
+// En kopi av lagringsmappa fra før fornyingen og den gamle lenken skal ikke låse opp noe som lagres etterpå.
+$wsKopi = json_decode((string) file_get_contents("$LAGRING/arbeidsomrader/$AID.json"), true);
+$delNokkel = fn(string $aid, string $lenke) => sodium_crypto_generichash("roller-krypt-1|delingslenke|$aid", (string) base64_decode(strtr(explode('.', $lenke)[1], '-_', '+/')), 32);
+$pakkOpp = fn(array $v, string $aid, string $lenke) => sodium_crypto_aead_xchacha20poly1305_ietf_decrypt((string) base64_decode($v['deling']['c']),
+    "roller-krypt-1|deling|$aid|" . $v['deling']['id'], (string) base64_decode($v['deling']['n']), $delNokkel($aid, $lenke));
+$dekGammel = $pakkOpp($wsKopi, $AID, $DEL);
 $x = hent('POST', "/api/arbeidsomrade/$AID/del/forny", null, n($NE));
 sjekk('forny lenke', $x['status'] === 200 && ($x['json']['delingslenke'] ?? $DEL) !== $DEL, vis($x));
 $DEL2 = $x['json']['delingslenke'] ?? '';
+$wsEtter = json_decode((string) file_get_contents("$LAGRING/arbeidsomrader/$AID.json"), true);
+$loggEtter = json_decode((string) file_get_contents("$LAGRING/logg/$AID.json"), true);
+$dekNy = $pakkOpp($wsEtter, $AID, $DEL2);
+$aapneMed = fn(array $v, string $ad, $k) => is_string($k) && sodium_crypto_aead_xchacha20poly1305_ietf_decrypt((string) base64_decode($v['c']), $ad, (string) base64_decode($v['n']), $k) !== false;
+sjekk('fornyet lenke: arbeidsområdet har fått en ny datanøkkel (bare den nye ligger i fila, og loggen er kryptert med den)', is_string($dekGammel) && is_string($dekNy)
+    && $dekGammel !== $dekNy && ($wsEtter['deling']['id'] ?? '') !== ($wsKopi['deling']['id'] ?? '') && count($wsEtter['dek'] ?? []) === 1
+    && ($wsEtter['dek'][0]['id'] ?? '') === $wsEtter['deling']['id'] && ($loggEtter['dek'] ?? '') === $wsEtter['deling']['id'], json_encode([$wsEtter['dek'] ?? null, $loggEtter['dek'] ?? null]));
+sjekk('fornyet lenke: den gamle lenken og en gammel kopi av mappa låser ikke opp det som er lagret etterpå (arbeidsområdet, det nye saltet, loggen)',
+    $aapneMed($wsEtter, "roller-krypt-1|arbeidsomrade|$AID", $dekNy) && !$aapneMed($wsEtter, "roller-krypt-1|arbeidsomrade|$AID", $dekGammel)
+    && !$aapneMed($loggEtter, "roller-krypt-1|logg|$AID", $dekGammel) && $aapneMed($loggEtter, "roller-krypt-1|logg|$AID", $dekNy));
 $x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
 sjekk('gammel delingslenke gir 410 «fornyet»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'fornyet', vis($x));
 sjekk('ny delingslenke virker', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL2])['status'] === 200);
@@ -777,7 +834,8 @@ echo "redaktører\n";
 $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED], n($NE));
 sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem']['status'] ?? '') === 'invitert' && ($x['json']['medlem']['maskert'] ?? '') === 'k***@eksempel.kommune.no', vis($x));
 $MID = $x['json']['medlem']['id'] ?? '';
-sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
+sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'Invitasjonen er sendt av p***@e***.no.')
+    && !str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
 sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_contains(siste_epost($RED), "Emne: Du er invitert som redaktør i Egne roller i Navigatøren\n")
     && !preg_match('/^Emne:.*Eksempel kommune/m', siste_epost($RED)) && str_contains(siste_epost($RED), '«Eksempel kommune – oppvekst»'), siste_epost($RED));
 sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
@@ -803,9 +861,9 @@ $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer/$MID2/send", null, n($NE))
 sjekk('send invitasjonen på nytt', $x['status'] === 200, vis($x));
 sjekk('den første invitasjonslenken virker ikke etter ny utsending', hent('POST', '/api/konto/inn', ['token' => $tinv])['status'] === 404);
 $tinv2 = lenke_til($RED2);
-$l = json_decode((string) file_get_contents(lenkefil($tinv2)), true);
+$l = les_fil(lenkefil($tinv2));
 $l['utloper'] = time() - 1;
-file_put_contents(lenkefil($tinv2), json_encode($l));
+skriv_fil(lenkefil($tinv2), $l);
 $x = hent('POST', '/api/konto/inn', ['token' => $tinv2]);
 sjekk('utløpt invitasjon gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
 $x = hent('DELETE', "/api/arbeidsomrade/$AID/redaktorer/$MID2", null, n($NE));
@@ -881,14 +939,377 @@ for ($i = 0; $i < 40 && !$fikk413; $i++) {
 }
 sjekk('arbeidsområdet over 1 MB gir 413', $fikk413, "etter $i pakker");
 $fil = "$LAGRING/arbeidsomrader/$AID2.json";
-sjekk('fila er fortsatt gyldig JSON under 1 MB (atomisk skriving)', is_array(json_decode((string) file_get_contents($fil), true)) && filesize($fil) <= 1048576);
+$stor = les_fil($fil);
+sjekk('fila er fortsatt hel og kan dekrypteres, med innhold under 1 MB (atomisk skriving)', is_array($stor) && strlen(json_encode($stor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) <= 1048576
+    && is_array(json_decode((string) file_get_contents($fil), true)));
 sjekk('ingen tmp-filer ligger igjen', glob("$LAGRING/*/*.tmp") === []);
 
-echo "personvern: e-post bare i kontofila\n";
-$treff = trim((string) shell_exec('grep -rlF ' . escapeshellarg($EIER) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg'));
-sjekk('eierens e-post finnes bare i én kontofil', $treff !== '' && count(explode("\n", $treff)) === 1 && str_contains($treff, '/kontoer/'), $treff);
-sjekk('e-post for ukjent adresse er ikke lagret i noen konto', trim((string) shell_exec('grep -rlF ' . escapeshellarg($FINNES_IKKE) . ' ' . escapeshellarg("$LAGRING/kontoer"))) === '');
-sjekk('kontofila har rettighet 0600', $treff !== '' && (fileperms($treff) & 0777) === 0600);
+echo "personvern: e-post bare i kontofila (kryptert)\n";
+$kidEier = hash_hmac('sha256', 'konto|' . $EIER, $HEMMELIGHET);
+$kontoEier = les_fil("$LAGRING/kontoer/$kidEier.json");
+sjekk('eierens e-post ligger i kontofila (dekryptert)', ($kontoEier['epost'] ?? '') === $EIER, json_encode($kontoEier));
+sjekk('eierens e-post står ikke i klartekst i noen fil', trim((string) shell_exec('grep -rlF ' . escapeshellarg($EIER) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
+$medEier = array_filter(glob("$LAGRING/*/*.json"), fn($f) => str_contains(json_encode(les_fil($f)), json_encode($EIER)));
+sjekk('dekryptert finnes eierens e-post bare i én kontofil', array_values(array_map('basename', $medEier)) === ["$kidEier.json"], implode(' ', $medEier));
+sjekk('e-post for ukjent adresse er ikke lagret i noen konto', !is_file("$LAGRING/kontoer/" . hash_hmac('sha256', 'konto|' . $FINNES_IKKE, $HEMMELIGHET) . '.json'));
+sjekk('kontofila har rettighet 0600', (fileperms("$LAGRING/kontoer/$kidEier.json") & 0777) === 0600);
+
+echo "kryptering på disken\n";
+$raa = fn(string $f) => json_decode((string) file_get_contents($f), true);
+$nokkelId = fn(string $b64, string $hva = 'hovednokkel') => bin2hex(sodium_crypto_generichash("roller-krypt-1|id|$hva", $hva === 'hovednokkel' ? base64_decode($b64) : $b64, 16));
+$avledet = fn(string $hoved, int $nr, string $ktx) => sodium_crypto_kdf_derive_from_key(32, $nr, $ktx, base64_decode($hoved));
+$aapne = fn(array $b, string $ad, string $k) => sodium_crypto_aead_xchacha20poly1305_ietf_decrypt((string) base64_decode((string) ($b['c'] ?? '')), $ad, (string) base64_decode((string) ($b['n'] ?? '')), $k);
+$idA = $nokkelId($HOVED);
+$idB = $nokkelId($HOVED_B);
+/** Sha256 av alle filer i lagringsmappa som inneholder data (ikke grenser, som endres av hvert forsøk). */
+$fingeravtrykk = function () use ($LAGRING): array {
+    $h = [];
+    foreach (['kontoer', 'arbeidsomrader', 'logg', 'nokler', 'lenker'] as $m) {
+        foreach (glob("$LAGRING/$m/*") as $f) {
+            $h[$f] = hash_file('sha256', $f);
+        }
+    }
+    ksort($h);
+    return $h;
+};
+/** En konfigfil med endringer fra testkonfigen (for verktøyet og server nr. 2). */
+$konfigFil = function (array $endring) use ($KONFIG, $TMP): string {
+    $f = "$TMP/konfig-" . bin2hex(random_bytes(4)) . '.php';
+    file_put_contents($f, '<?php return ' . var_export(array_replace($KONFIG, $endring), true) . ";\n");
+    return $f;
+};
+/** Kjører $f mot en server nr. 2 (porten over) med en annen konfig mot samme lagringsmappe. */
+$server2 = function (array $endring, callable $f) use ($konfigFil, $TMP, $NAV, $PORT): void {
+    global $BASIS;
+    $port = $PORT + 1;
+    $p = proc_open(['php', '-S', "127.0.0.1:$port", '-t', $NAV, "$NAV/router.php"], [0 => ['file', '/dev/null', 'r'],
+        1 => ['file', "$TMP/server.log", 'a'], 2 => ['file', "$TMP/server.log", 'a']], $r, null, ['DATANAVIGATOR_KONFIG' => $konfigFil($endring)] + getenv());
+    for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $port) === false; $i++) {
+        usleep(100000);
+    }
+    $gammel = $BASIS;
+    $BASIS = "http://127.0.0.1:$port";
+    try {
+        $f();
+    } finally {
+        $BASIS = $gammel;
+        proc_terminate($p);
+        proc_close($p);
+        for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $port) !== false; $i++) {
+            usleep(100000);
+        }
+    }
+};
+$W = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['json'];
+$DELNA = $W['delingslenke'] ?? '';
+$ROLLER_FOR = array_column($W['roller'] ?? [], 'navn');
+$LOGG_FOR = count(hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? []);
+
+$KJENTE = [$EIER, $RED, 'Eksempel kommune', 'Personalleder', 'Skoleleder', 'Arkivleder', 'HR-sjef', 'rekruttering', 'p***@eksempel.kommune.no',
+    'k***@eksempel.kommune.no', 'nav_syfo_dialog', 'pakke:sykefravaer', 'arbeidsomrade.opprettet', 'Registrert til eierens e-postadresse', $HEMMELIGHET];
+$funn = [];
+foreach ($KJENTE as $t) {
+    $r = trim((string) shell_exec('grep -rlF ' . escapeshellarg($t) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg'));
+    if ($r !== '') {
+        $funn[] = "$t: " . str_replace("$LAGRING/", '', $r);
+    }
+}
+sjekk('ingen navn, e-postadresser (heller ikke maskerte), tjeneste-id-er eller loggtekster står i klartekst i lagringen (' . count($KJENTE) . ' søk)', $funn === [], implode('; ', $funn));
+$ukr = [];
+$antKrypt = 0;
+foreach (['arbeidsomrader', 'logg', 'kontoer', 'lenker'] as $m) {
+    foreach (glob("$LAGRING/$m/*.json") as $f) {
+        $antKrypt++;
+        if (($raa($f)['kryptert'] ?? null) !== 'roller-krypt-1') {
+            $ukr[] = "$m/" . basename($f);
+        }
+    }
+}
+sjekk("alle arbeidsområder, endringslogger, kontoer og lenker er kryptert ($antKrypt filer)", $ukr === [] && $antKrypt > 8, implode(' ', $ukr));
+$wsFil = "$LAGRING/arbeidsomrader/$AID.json";
+$v = $raa($wsFil);
+sjekk('arbeidsområdet på disken er bare konvolutten: format, hovednøkkel-id, pakket datanøkkel, delingspakke, nonce og chiffertekst',
+    array_keys($v) === ['kryptert', 'nokkel', 'dek', 'deling', 'n', 'c'] && $v['nokkel'] === $idA && count($v['dek']) === 1
+    && strlen((string) base64_decode($v['n'])) === 24, json_encode(array_keys($v)));
+// Uavhengig dekryptering med libsodium, slik formatet er beskrevet i README og i roller.php.
+$dekId = (string) ($v['dek'][0]['id'] ?? '');
+$dek = $aapne($v['dek'][0], "roller-krypt-1|dek|$AID|$dekId", $avledet($HOVED, 2, 'NavDek__'));
+$innhold = is_string($dek) ? json_decode((string) $aapne($v, "roller-krypt-1|arbeidsomrade|$AID", $dek), true) : null;
+sjekk('formatet: datanøkkelen pakkes opp med kdf(hovednøkkel, 2, «NavDek__»), og arbeidsområdet dekrypteres med den',
+    ($innhold['navn'] ?? '') === 'Eksempel kommune – oppvekst' && is_string($dek) && $dekId === $nokkelId($dek, 'datanokkel'));
+$lv = $raa("$LAGRING/logg/$AID.json");
+$logg = is_string($dek) ? json_decode((string) $aapne($lv, "roller-krypt-1|logg|$AID", $dek), true) : null;
+sjekk('formatet: endringsloggen er kryptert med den samme datanøkkelen', array_keys($lv) === ['kryptert', 'dek', 'n', 'c'] && $lv['dek'] === $dekId
+    && is_array($logg) && count($logg) === $LOGG_FOR, json_encode(array_keys($lv)));
+$kv = $raa("$LAGRING/kontoer/$kidEier.json");
+$konto = json_decode((string) $aapne($kv, "roller-krypt-1|konto|$kidEier", $avledet($HOVED, 1, 'NavPost_')), true);
+sjekk('formatet: kontoen (med e-postadressen) dekrypteres med kdf(hovednøkkel, 1, «NavPost_»)', ($konto['epost'] ?? '') === $EIER
+    && array_keys($kv) === ['kryptert', 'nokkel', 'n', 'c'] && !isset($konto['_nokkel']));
+$delBytes = (string) base64_decode(strtr(explode('.', $DELNA)[1] ?? '', '-_', '+/'));
+$dn = strlen($delBytes) === 24 ? sodium_crypto_generichash("roller-krypt-1|delingslenke|$AID", $delBytes, 32) : '';
+sjekk('formatet: delingslenken låser opp den samme datanøkkelen (generichash med de 24 bytene i lenken)', $dn !== ''
+    && ($v['deling']['id'] ?? '') === $dekId && $aapne($v['deling'], "roller-krypt-1|deling|$AID|$dekId", $dn) === $dek);
+sjekk('tilleggsdataene binder fila til arbeidsområdet (dekryptering som et annet arbeidsområde feiler)', is_string($dek)
+    && $aapne($v, "roller-krypt-1|arbeidsomrade|$AID2", $dek) === false && $aapne($v, "roller-krypt-1|logg|$AID", $dek) === false);
+$rett = [];
+foreach (glob("$LAGRING/*/*.json") as $f) {
+    if ((fileperms($f) & 0777) !== 0600) {
+        $rett[] = str_replace("$LAGRING/", '', $f) . ' ' . decoct(fileperms($f) & 0777);
+    }
+}
+foreach (glob("$LAGRING/*", GLOB_ONLYDIR) as $d) {
+    if ((fileperms($d) & 0777) !== 0700) {
+        $rett[] = basename($d) . '/ ' . decoct(fileperms($d) & 0777);
+    }
+}
+sjekk('alle filer i lagringen har rettighet 0600, og alle mapper 0700', $rett === [], implode(', ', $rett));
+
+echo "kryptering: endrede og byttede filer avvises uten at noe skrives\n";
+$ws2Fil = "$LAGRING/arbeidsomrader/$AID2.json";
+$for = (string) file_get_contents($ws2Fil);
+$v2 = json_decode($for, true);
+$c = (string) base64_decode($v2['c']);
+$c[200] = chr(ord($c[200]) ^ 1);
+$v2['c'] = base64_encode($c);
+file_put_contents($ws2Fil, json_encode($v2, JSON_UNESCAPED_SLASHES));
+$endret = (string) file_get_contents($ws2Fil);
+$x = hent('GET', "/api/arbeidsomrade/$AID2", null, n($NE));
+sjekk('én endret bit i chifferteksten: 500 «skadet» med forklaring', $x['status'] === 500 && ($x['json']['kode'] ?? '') === 'skadet'
+    && str_contains($x['json']['feil'] ?? '', 'skadet eller endret utenfor Navigatøren'), vis($x));
+$x = hent('PUT', "/api/arbeidsomrade/$AID2", ['navn' => 'Overskrevet'], n($NE));
+sjekk('… en lagring avvises også, og fila er ikke skrevet over', $x['status'] === 500 && file_get_contents($ws2Fil) === $endret, vis($x));
+$x = hent('GET', '/api/konto', null, n($NE));
+$ider = array_column($x['json']['arbeidsomrader'] ?? [], 'id');
+sjekk('… de andre arbeidsområdene vises fortsatt i lista', $x['status'] === 200 && in_array($AID, $ider, true) && !in_array($AID2, $ider, true), vis($x));
+sjekk('… avvisningen står i feilloggen, uten innhold', str_contains((string) file_get_contents("$TMP/server.log"), "avviste arbeidsomrader/$AID2.json: autentiseringen feilet"));
+copy($wsFil, $ws2Fil);
+$x = hent('GET', "/api/arbeidsomrade/$AID2", null, n($NE));
+sjekk('et annet arbeidsområdes (gyldige) fil lagt under dette navnet avvises', $x['status'] === 500 && ($x['json']['kode'] ?? '') === 'skadet', vis($x));
+$v2 = json_decode($for, true);
+$v2['dek'][0]['n'] = base64_encode(random_bytes(24));
+file_put_contents($ws2Fil, json_encode($v2, JSON_UNESCAPED_SLASHES));
+sjekk('en endret pakket datanøkkel avvises', hent('GET', "/api/arbeidsomrade/$AID2", null, n($NE))['status'] === 500);
+file_put_contents($ws2Fil, $for);
+$x = hent('GET', "/api/arbeidsomrade/$AID2", null, n($NE));
+sjekk('den riktige fila tilbake: arbeidsområdet er urørt', $x['status'] === 200 && ($x['json']['arbeidsomrade']['navn'] ?? '') === 'Eksempel kommune – helse og omsorg', vis($x));
+$lf = "$LAGRING/logg/$AID.json";
+$lfor = (string) file_get_contents($lf);
+$wfor = (string) file_get_contents($wsFil);
+$lv2 = json_decode($lfor, true);
+$lv2['n'] = base64_encode(random_bytes(24));
+file_put_contents($lf, json_encode($lv2, JSON_UNESCAPED_SLASHES));
+$lendret = (string) file_get_contents($lf);
+$x = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE));
+$y = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_PL", ['ansvarlig' => 'Overskrevet'], n($NE));
+sjekk('endret endringslogg: 500 «skadet», og en endring avvises før noe lagres (verken arbeidsområdet eller loggen)', $x['status'] === 500
+    && ($x['json']['kode'] ?? '') === 'skadet' && $y['status'] === 500 && file_get_contents($lf) === $lendret && file_get_contents($wsFil) === $wfor, vis($x) . ' / ' . vis($y));
+file_put_contents($lf, $lfor);
+sjekk('… den riktige loggen tilbake virker', count(hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? []) === $LOGG_FOR);
+$kf = "$LAGRING/kontoer/$kidEier.json";
+$kfor = (string) file_get_contents($kf);
+$annenKid = hash_hmac('sha256', 'konto|en.annen@eksempel.kommune.no', $HEMMELIGHET);
+$annen = "$LAGRING/kontoer/$annenKid.json";
+skriv_fil($annen, ['id' => $annenKid, 'epost' => 'en.annen@eksempel.kommune.no', 'opprettet' => time(), 'arbeidsomrader' => [$AID],
+    'invitasjoner' => [], 'nokler' => $kontoEier['nokler'] ?? []]);
+copy($annen, $kf);
+unlink($annen);
+$x = hent('GET', '/api/konto', null, n($NE));
+sjekk('en annen persons (gyldige) kontofil lagt under eierens navn avvises (500 «skadet»)', $x['status'] === 500 && ($x['json']['kode'] ?? '') === 'skadet', vis($x));
+file_put_contents($kf, $kfor);
+sjekk('… den riktige kontofila tilbake virker', hent('GET', '/api/konto', null, n($NE))['status'] === 200);
+$LENKETEST = 'lenke.test@eksempel.kommune.no';
+$EPOSTER[] = $LENKETEST;
+hent('POST', '/api/konto/lenke', ['epost' => $LENKETEST]);
+$tl = (string) lenke_til($LENKETEST);
+sjekk('en lenke til en ny adresse har e-postadressen kryptert', ($raa(lenkefil($tl))['kryptert'] ?? '') === 'roller-krypt-1'
+    && !str_contains((string) file_get_contents(lenkefil($tl)), 'lenke.test') && (les_fil(lenkefil($tl))['epost'] ?? '') === $LENKETEST);
+$lv3 = $raa(lenkefil($tl));
+$lv3['c'] = base64_encode(strrev((string) base64_decode($lv3['c'])));
+file_put_contents(lenkefil($tl), json_encode($lv3));
+$x = hent('POST', '/api/konto/inn', ['token' => $tl]);
+sjekk('en endret lenkefil gir samme svar som en ukjent lenke (404 «ugyldig»), og ingen konto lages', $x['status'] === 404 && ($x['json']['kode'] ?? '') === 'ugyldig'
+    && !is_file("$LAGRING/kontoer/" . hash_hmac('sha256', 'konto|' . $LENKETEST, $HEMMELIGHET) . '.json'), vis($x));
+unlink(lenkefil($tl)); // ellers melder status og roter den som avvist
+
+echo "kryptering: feil hovednøkkel gir tydelig feil uten datatap\n";
+$fa = $fingeravtrykk();
+sleep(1);
+$server2(['hovednokkel' => $HOVED_B], function () use ($NE, $AID, $R_PL, $EIER, $DELNA) {
+    $x = hent('GET', '/api/konto', null, n($NE));
+    sjekk('feil hovednøkkel: GET /api/konto gir 503 «hovednokkel» med forklaring', $x['status'] === 503 && ($x['json']['kode'] ?? '') === 'hovednokkel'
+        && str_contains($x['json']['feil'] ?? '', 'kan ikke låses opp med hovednøkkelen') && str_contains($x['json']['feil'] ?? '', 'Ingenting er endret'), vis($x));
+    sjekk('feil hovednøkkel: arbeidsområdet gir 503', hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['status'] === 503);
+    sjekk('feil hovednøkkel: endringer avvises med 503', hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_PL", ['ansvarlig' => 'Overskrevet'], n($NE))['status'] === 503);
+    $x = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
+    sjekk('feil hovednøkkel: innloggingslenke til en kjent adresse gir 503 (det lages ingen ny konto over den gamle)', $x['status'] === 503, vis($x));
+    $y = hent('POST', '/api/konto/lenke', ['epost' => 'helt.ny.person@eksempel.kommune.no']);
+    sjekk('feil hovednøkkel: en ny adresse får samme 503 «hovednokkel» (det lages ingen lenke, konto eller arbeidsområde, og svaret sier ikke hvem som har konto)',
+        $y['status'] === 503 && ($y['json']['kode'] ?? '') === 'hovednokkel' && $y['kropp'] === $x['kropp'], vis($y) . ' / ' . vis($x));
+    $x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DELNA]);
+    sjekk('feil hovednøkkel: delingslenken låser fortsatt opp lesevisningen (datanøkkelen er pakket med lenken)', $x['status'] === 200
+        && ($x['json']['tilgang'] ?? '') === 'les' && ($x['json']['arbeidsomrade']['navn'] ?? '') === 'Eksempel kommune – oppvekst', vis($x));
+    $x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_PL/samlet?format=csv", null, ['X-Delingslenke: ' . $DELNA]);
+    sjekk('feil hovednøkkel: samlet tilgang med delingslenken virker også', $x['status'] === 200 && str_contains($x['kropp'], 'tjeneste_id'), vis($x));
+});
+sjekk('feil hovednøkkel: ingen filer er endret, lagt til eller slettet', $fingeravtrykk() === $fa);
+sjekk('lagring/.hovednokkel-id har id-en til hovednøkkelen lagringen er skrevet med (0600, ikke nøkkelen)', trim((string) @file_get_contents("$LAGRING/.hovednokkel-id")) === $idA
+    && (fileperms("$LAGRING/.hovednokkel-id") & 0777) === 0600);
+$x = krypter(['skriv', "$LAGRING/lenker/" . str_repeat('ab', 32) . '.json'], '{"type":"inn"}', $konfigFil(['hovednokkel' => $HOVED_B]));
+sjekk('feil hovednøkkel: roller-krypter.php skriv nekter også (kode 1), og lager ingen fil', $x['kode'] === 1 && str_contains($x['feil'], 'kan ikke låses opp')
+    && !is_file("$LAGRING/lenker/" . str_repeat('ab', 32) . '.json'), $x['ut'] . $x['feil']);
+$st = krypter(['status'], '', $konfigFil(['hovednokkel' => $HOVED_B]));
+sjekk('feil hovednøkkel: roller-krypter.php status melder det (kode 1)', $st['kode'] === 1 && str_contains($st['ut'], 'med en hovednøkkel som ikke er satt opp'), $st['ut'] . $st['feil']);
+sjekk('med riktig hovednøkkel igjen virker alt', hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['status'] === 200 && hent('GET', '/api/konto', null, n($NE))['status'] === 200);
+
+echo "kryptering: ryddingen hopper over en enkelt fil med ukjent hovednøkkel\n";
+$fremmedHash = hash('sha256', 'fremmed lenke');
+$fremmed = "$LAGRING/lenker/$fremmedHash.json";
+$nb = random_bytes(24);
+file_put_contents($fremmed, json_encode(['kryptert' => 'roller-krypt-1', 'nokkel' => $idB, 'n' => base64_encode($nb), 'c' => base64_encode(
+    sodium_crypto_aead_xchacha20poly1305_ietf_encrypt('{"type":"inn","konto":"x","opprettet":1,"utloper":1,"brukt":null}', "roller-krypt-1|lenke|$fremmedHash", $nb, $avledet($HOVED_B, 1, 'NavPost_')))]));
+chmod($fremmed, 0600);
+$utlopt = "$LAGRING/lenker/" . hash('sha256', 'utløpt lenke') . '.json';
+krypter(['skriv', $utlopt], json_encode(['type' => 'inn', 'konto' => str_repeat('0', 64), 'opprettet' => time() - 3 * 86400, 'utloper' => time() - 3 * 86400, 'brukt' => null]));
+$rydd = function () use ($LAGRING, $NE, $AID) {
+    touch("$LAGRING/.rydd", time() - 7200);
+    return hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst'], n($NE));
+};
+$loggFor = strlen((string) @file_get_contents("$TMP/server.log"));
+$x = $rydd();
+$nyLogg = substr((string) @file_get_contents("$TMP/server.log"), $loggFor);
+sjekk('ryddingen går videre forbi en fil med ukjent hovednøkkel: den utløpte lenken er slettet, den ukjente står (ny), og ryddingen feiler ikke',
+    $x['status'] === 200 && is_file($fremmed) && !is_file($utlopt) && !str_contains($nyLogg, 'rydding feilet') && filemtime("$LAGRING/.rydd") > time() - 60, vis($x) . ' ' . substr($nyLogg, 0, 300));
+touch($fremmed, time() - 9 * 86400);
+$x = $rydd();
+sjekk('… og den ukjente lenkefila slettes når den er eldre enn en lenke kan leve (8 dager)', $x['status'] === 200 && !is_file($fremmed), vis($x));
+
+echo "kryptering: nøkkelrotasjon\n";
+$kBA = $konfigFil(['hovednokkel' => $HOVED_B, 'tidligereHovednokler' => [$HOVED]]);
+$kAB = $konfigFil(['hovednokkel' => $HOVED, 'tidligereHovednokler' => [$HOVED_B]]);
+$kB = $konfigFil(['hovednokkel' => $HOVED_B]);
+$server2(['hovednokkel' => $HOVED_B, 'tidligereHovednokler' => [$HOVED]], function () use ($NE, $AID, $R_PL, $raa, $wsFil, $idB, $dekId) {
+    sjekk('ny hovednøkkel med den gamle som tidligere: alt kan leses', hent('GET', '/api/konto', null, n($NE))['status'] === 200
+        && hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['status'] === 200);
+    $x = hent('PUT', "/api/arbeidsomrade/$AID/roller/$R_PL", ['ansvarlig' => 'HR-direktør'], n($NE));
+    sjekk('… det som lagres, pakkes med den nye hovednøkkelen (samme datanøkkel)', $x['status'] === 200 && ($raa($wsFil)['nokkel'] ?? '') === $idB
+        && ($raa($wsFil)['dek'][0]['id'] ?? '') === $dekId, vis($x));
+});
+sjekk('… og kan da ikke leses med bare den gamle nøkkelen (503, ikke tap)', hent('GET', "/api/arbeidsomrade/$AID", null, n($NE))['status'] === 503);
+$x = krypter(['roter'], '', $kBA);
+sjekk('roller-krypter.php roter (til den nye nøkkelen) går uten feil', $x['kode'] === 0 && str_contains($x['ut'], 'Rotert:'), $x['ut'] . $x['feil']);
+$st = krypter(['status'], '', $kB);
+sjekk('… etterpå trengs bare den nye nøkkelen (status: 0 med en tidligere, 0 ukryptert)', $st['kode'] === 0 && substr_count($st['ut'], ', 0 med en tidligere') === 3
+    && substr_count($st['ut'], ', 0 ukryptert') === 4, $st['ut'] . $st['feil']);
+$vNy = $raa($wsFil);
+$lNy = $raa("$LAGRING/logg/$AID.json");
+sjekk('… arbeidsområdet har fått en ny datanøkkel, og loggen er kryptert med den (den gamle er borte)', ($vNy['nokkel'] ?? '') === $idB && count($vNy['dek'] ?? []) === 1
+    && ($vNy['dek'][0]['id'] ?? $dekId) !== $dekId && ($lNy['dek'] ?? '') === $vNy['dek'][0]['id'] && $aapne($lNy, "roller-krypt-1|logg|$AID", (string) $dek) === false);
+$server2(['hovednokkel' => $HOVED_B], function () use ($NE, $AID, $ROLLER_FOR, $LOGG_FOR, $DELNA) {
+    $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+    sjekk('bare den nye nøkkelen: arbeidsområdet, loggen og delingslenken virker, og ingenting er tapt', $x['status'] === 200
+        && array_column($x['json']['roller'] ?? [], 'navn') === $ROLLER_FOR
+        && count(hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? []) === $LOGG_FOR + 1
+        && hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DELNA])['status'] === 200, vis($x));
+});
+$x = krypter(['roter'], '', $kAB);
+sjekk('roter tilbake til den første nøkkelen', $x['kode'] === 0 && krypter(['status'])['kode'] === 0, $x['ut'] . $x['feil']);
+$x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NE));
+sjekk('… og testserveren (med den første nøkkelen) leser alt igjen', $x['status'] === 200 && array_column($x['json']['roller'] ?? [], 'navn') === $ROLLER_FOR
+    && hent('GET', '/api/konto', null, n($NE))['status'] === 200 && count(hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? []) === $LOGG_FOR + 1, vis($x));
+
+echo "kryptering: migrering av filer fra før krypteringen\n";
+$GAMMEL = 'gammel.bruker@eksempel.kommune.no';
+$EPOSTER[] = $GAMMEL;
+$gkid = hash_hmac('sha256', 'konto|' . $GAMMEL, $HEMMELIGHET);
+$gnok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+$gtok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+$gaid = bin2hex(random_bytes(10));
+$gaid2 = bin2hex(random_bytes(10));
+$na = time();
+$gammeltWs = fn(string $aid, string $navn) => ['format' => 1, 'id' => $aid, 'navn' => $navn, 'opprettet' => $na - 2592000, 'endret' => $na - 2592000,
+    'sistApnet' => $na, 'varslet' => null, 'deling' => ['salt' => "gammeltsalt$aid", 'fornyet' => $na - 2592000, 'gamle' => []],
+    'medlemmer' => [['id' => 'm00000000a001', 'konto' => $gkid, 'rolle' => 'eier', 'maskert' => 'g***@eksempel.kommune.no', 'lagtTil' => $na - 2592000,
+        'godtatt' => $na - 2592000, 'invitasjonUtloper' => null, 'invitasjonLenke' => null]],
+    'roller' => [['id' => 'r00000000a001', 'navn' => "Gammel rolle i $navn", 'behov' => 'Lagret før krypteringen.', 'ansvarlig' => 'Arkivsjef',
+        'pakker' => ['lonn'], 'altinnRoller' => [], 'skreddersydde' => [], 'enkelttilganger' => [], 'opprettet' => $na - 2592000, 'endret' => $na - 2592000,
+        'endretAv' => 'g***@eksempel.kommune.no']],
+    'pakker' => []];
+$gammelLogg = fn(string $navn) => [['tid' => $na - 2592000, 'av' => 'g***@eksempel.kommune.no', 'type' => 'arbeidsomrade.opprettet', 'objekt' => $navn,
+    'detaljer' => 'Registrert til eierens e-postadresse.']];
+$gammelDeling = fn(string $aid) => $aid . '.' . rtrim(strtr(base64_encode(substr(hash_hmac('sha256', "deling|$aid|gammeltsalt$aid", $HEMMELIGHET, true), 0, 24)), '+/', '-_'), '=');
+$skrivUkryptert = function (string $f, array $d): void {
+    file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    chmod($f, 0600);
+};
+$skrivUkryptert("$LAGRING/arbeidsomrader/$gaid.json", $gammeltWs($gaid, 'Gamle Oppvekst'));
+$skrivUkryptert("$LAGRING/logg/$gaid.json", $gammelLogg('Gamle Oppvekst'));
+$skrivUkryptert("$LAGRING/arbeidsomrader/$gaid2.json", $gammeltWs($gaid2, 'Gamle Helse'));
+$skrivUkryptert("$LAGRING/logg/$gaid2.json", $gammelLogg('Gamle Helse'));
+$skrivUkryptert("$LAGRING/kontoer/$gkid.json", ['id' => $gkid, 'epost' => $GAMMEL, 'opprettet' => $na - 2592000, 'arbeidsomrader' => [$gaid, $gaid2],
+    'invitasjoner' => [], 'nokler' => [hash('sha256', $gnok)], '_nokkel' => hash('sha256', $gnok)]);
+$skrivUkryptert("$LAGRING/nokler/" . hash('sha256', $gnok) . '.json', ['konto' => $gkid, 'opprettet' => $na, 'sistBrukt' => $na]);
+$skrivUkryptert(lenkefil($gtok), ['type' => 'inn', 'konto' => $gkid, 'opprettet' => $na, 'utloper' => $na + 1800, 'brukt' => null]);
+$x = hent('GET', "/api/arbeidsomrade/$gaid", null, n($gnok));
+sjekk('med standardverdien (godtaUkryptert = false) avvises ukrypterte filer (500 «skadet»), også en ukryptert kontofil', $x['status'] === 500 && ($x['json']['kode'] ?? '') === 'skadet'
+    && hent('GET', '/api/konto', null, n($gnok))['status'] === 500, vis($x));
+$server2(['godtaUkryptert' => true], function () use ($gnok, $gtok, $gaid, $gkid, $raa, $gammelDeling, $LAGRING) {
+    $x = hent('GET', '/api/konto', null, n($gnok));
+    sjekk('ukrypterte filer fra før krypteringen leses: kontoen med begge arbeidsområdene', $x['status'] === 200
+        && array_column($x['json']['arbeidsomrader'] ?? [], 'navn') === ['Gamle Helse', 'Gamle Oppvekst'], vis($x));
+    $x = hent('GET', "/api/arbeidsomrade/$gaid", null, n($gnok));
+    sjekk('… arbeidsområdet med rollen, og endringsloggen', $x['status'] === 200 && ($x['json']['roller'][0]['navn'] ?? '') === 'Gammel rolle i Gamle Oppvekst'
+        && (hent('GET', "/api/arbeidsomrade/$gaid/logg", null, n($gnok))['json']['logg'][0]['objekt'] ?? '') === 'Gamle Oppvekst', vis($x));
+    sjekk('… og den gamle delingslenken', (hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $gammelDeling($gaid)])['json']['arbeidsomrade']['navn'] ?? '') === 'Gamle Oppvekst');
+    sjekk('å lese krypterer ikke (filene er urørt til neste lagring)', !isset($raa("$LAGRING/arbeidsomrader/$gaid.json")['kryptert'])
+        && !isset($raa("$LAGRING/kontoer/$gkid.json")['kryptert']));
+    $x = hent('PUT', "/api/arbeidsomrade/$gaid/roller/r00000000a001", ['ansvarlig' => 'Dokumentsenteret'], n($gnok));
+    $gv = $raa("$LAGRING/arbeidsomrader/$gaid.json");
+    $gl = les_fil("$LAGRING/logg/$gaid.json");
+    sjekk('første lagring krypterer arbeidsområdet og endringsloggen, uten tap', $x['status'] === 200 && ($gv['kryptert'] ?? '') === 'roller-krypt-1'
+        && ($raa("$LAGRING/logg/$gaid.json")['kryptert'] ?? '') === 'roller-krypt-1' && array_column($gl ?? [], 'type') === ['arbeidsomrade.opprettet', 'rolle.endret']
+        && (les_fil("$LAGRING/arbeidsomrader/$gaid.json")['roller'][0]['behov'] ?? '') === 'Lagret før krypteringen.', vis($x));
+    sjekk('… og den gamle delingslenken virker, nå med datanøkkelen pakket med lenken', isset($gv['deling'])
+        && hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $gammelDeling($gaid)])['status'] === 200);
+    $x = hent('POST', '/api/konto/inn', ['token' => $gtok]);
+    sjekk('en ukryptert innloggingslenke virker, og lenken og kontoen krypteres når de lagres', $x['status'] === 200 && strlen($x['json']['nokkel'] ?? '') === 43
+        && ($raa(lenkefil($gtok))['kryptert'] ?? '') === 'roller-krypt-1' && ($raa("$LAGRING/kontoer/$gkid.json")['kryptert'] ?? '') === 'roller-krypt-1'
+        && !array_key_exists('_nokkel', les_fil("$LAGRING/kontoer/$gkid.json") ?? ['_nokkel' => 1]), vis($x));
+});
+$st = krypter(['status']);
+sjekk('roller-krypter.php status viser det som ennå er ukryptert', $st['kode'] === 0 && str_contains($st['ut'], 'arbeidsomrader: ') && preg_match('/arbeidsomrader:\s.*1 ukryptert/', $st['ut'])
+    && preg_match('/logg:\s.*1 ukryptert/', $st['ut']), $st['ut'] . $st['feil']);
+$x = krypter(['migrer']);
+$st = krypter(['status']);
+sjekk('roller-krypter.php migrer krypterer resten, og status viser 0 ukryptert', $x['kode'] === 0 && str_contains($x['ut'], 'Migrert: 1 arbeidsområder, 1 endringslogger')
+    && $st['kode'] === 0 && substr_count($st['ut'], ', 0 ukryptert') === 4, $x['ut'] . $x['feil'] . $st['ut']);
+$x = krypter(['migrer']);
+sjekk('… en ny migrering endrer ingenting', $x['kode'] === 0 && str_contains($x['ut'], 'Migrert: 0 arbeidsområder, 0 endringslogger, 0 kontoer, 0 lenker'), $x['ut'] . $x['feil']);
+$funn = trim((string) shell_exec('grep -rlE ' . escapeshellarg('gammel\.bruker|Gammel rolle|Gamle (Helse|Oppvekst)|Arkivsjef') . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg'));
+sjekk('… ingen av de gamle dataene står i klartekst lenger', $funn === '', $funn);
+$server2(['godtaUkryptert' => false, 'hovednokkel' => $HOVED_B, 'tidligereHovednokler' => [$HOVED]], function () use ($gnok, $gaid2, $gammelDeling) {
+    $x = hent('GET', "/api/arbeidsomrade/$gaid2", null, n($gnok));
+    sjekk('etter migreringen virker alt med godtaUkryptert = false, uten tap', $x['status'] === 200 && ($x['json']['roller'][0]['navn'] ?? '') === 'Gammel rolle i Gamle Helse'
+        && (hent('GET', "/api/arbeidsomrade/$gaid2/logg", null, n($gnok))['json']['logg'][0]['objekt'] ?? '') === 'Gamle Helse'
+        && count(hent('GET', '/api/konto', null, n($gnok))['json']['arbeidsomrader'] ?? []) === 2, vis($x));
+});
+$server2(['hovednokkel' => $HOVED_B], function () use ($gaid2, $gammelDeling) {
+    sjekk('… og delingslenken til et migrert arbeidsområde låser opp uten hovednøkkelen', hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $gammelDeling($gaid2)])['status'] === 200);
+});
+$UTV = "$TMP/lagring-utvikling";
+$server2(['lagring' => $UTV, 'hovednokkel' => ''], function () use ($UTV) {
+    $x = hent('POST', '/api/konto/lenke', ['epost' => 'utvikling@eksempel.no']);
+    $f = glob("$UTV/lenker/*.json")[0] ?? '';
+    sjekk('utviklingsserveren uten hovednøkkel: en tilfeldig nøkkel i lagring/.hovednokkel-utvikling (0600), og lagringen krypteres med den',
+        $x['status'] === 202 && is_file("$UTV/.hovednokkel-utvikling") && (fileperms("$UTV/.hovednokkel-utvikling") & 0777) === 0600
+        && strlen((string) base64_decode((string) file_get_contents("$UTV/.hovednokkel-utvikling"), true)) === 32
+        && $f !== '' && (json_decode((string) file_get_contents($f), true)['kryptert'] ?? '') === 'roller-krypt-1', vis($x));
+});
+$st = krypter(['status'], '', $konfigFil(['lagring' => $UTV, 'hovednokkel' => '']));
+sjekk('… roller-krypter.php status bruker den, med en advarsel om at den ikke gir vern', $st['kode'] === 0 && str_contains($st['ut'], 'utviklingsnøkkelen')
+    && preg_match('/^lenker:\s+1 kryptert med den gjeldende/m', $st['ut']), $st['ut'] . $st['feil']);
+sjekk('verktøyet nekter filer utenfor undermappene i lagringen', krypter(['vis', "$TMP/konfig.php"])['kode'] !== 0 && krypter(['vis', "$LAGRING/epost.logg"])['kode'] !== 0);
+$nk = trim(krypter(['ny-nokkel'])['ut']);
+sjekk('roller-krypter.php ny-nokkel gir 32 tilfeldige byte i base64', strlen((string) base64_decode($nk, true)) === 32 && $nk !== trim(krypter(['ny-nokkel'])['ut']));
 
 echo "logg ut, fjern e-post, slett arbeidsområdet\n";
 $x = hent('DELETE', '/api/konto', null, n($NE));
@@ -943,15 +1364,15 @@ sjekk('per IP: 429 etter grensen (60 i testkonfig)', $ip429, "etter $i");
 
 echo "drift: utrygt oppsett nektes utenfor utviklingsserveren\n";
 // Kjøres med php-cli (ikke cli-server), slik at API-et oppfører seg som i drift.
-$drift = function (?array $konfig, string $kode) use ($TMP, $NAV): string {
-    $f = "$TMP/drift-" . bin2hex(random_bytes(4)) . '.php';
+$drift = function (?array $konfig, string $kode, string $env = '', string $php = '', ?string $f = null) use ($TMP, $NAV): string {
+    $f ??= "$TMP/drift-" . bin2hex(random_bytes(4)) . '.php';
     file_put_contents($f, '<?php return ' . var_export($konfig ?? [], true) . ';');
     $hode = 'define("DATANAVIGATOR_API", 1); class ApiFeil extends Exception {} require ' . var_export("$NAV/api/roller.php", true) . '; ';
-    $env = 'DATANAVIGATOR_KONFIG=' . escapeshellarg($konfig === null ? "$TMP/finnes-ikke.php" : $f);
-    return (string) shell_exec("$env php -d error_log=/dev/stdout -r " . escapeshellarg($hode . $kode) . ' 2>&1');
+    $env = 'DATANAVIGATOR_KONFIG=' . escapeshellarg($konfig === null ? "$TMP/finnes-ikke.php" : $f) . ' ' . $env;
+    return (string) shell_exec("$env php -d error_log=/dev/stdout $php -r " . escapeshellarg($hode . $kode) . ' 2>&1');
 };
 $sjekkDrift = 'try { r_driftssjekk(); echo "OK"; } catch (RFeil $e) { echo $e->getCode(), " ", $e->getMessage(); }';
-$god = ['lagring' => "$TMP/drift-lagring", 'basisUrl' => 'https://navigator.eksempel.no/',
+$god = ['lagring' => "$TMP/drift-lagring", 'basisUrl' => 'https://navigator.eksempel.no/', 'hovednokkel' => $HOVED,
     'epost' => ['metode' => 'smtp', 'fra' => 'ikke-svar@eksempel.no', 'smtp' => ['vert' => 'smtp.eksempel.no', 'kryptering' => 'tls']]];
 sjekk('drift: godt oppsett godtas', $drift($god, $sjekkDrift) === 'OK', $drift($god, $sjekkDrift));
 foreach ([
@@ -962,10 +1383,31 @@ foreach ([
     'lagring i webroten via ..' => [array_replace($god, ['lagring' => "$NAV/api/../lagring/ny"]), 'utenfor webroten'],
     'SMTP uten kryptering mot ekstern vert' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen']]]), 'uten kryptering'],
     'SMTP uten kryptering med passord mot localhost' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost', 'bruker' => 'u']]]), 'uten kryptering'],
+    'uten hovednøkkel' => [array_diff_key($god, ['hovednokkel' => 1]), 'hovednøkkelen mangler'],
+    'hovednøkkel som ikke er 32 byte' => [array_replace($god, ['hovednokkel' => base64_encode(random_bytes(16))]), '32 tilfeldige byte'],
+    'hovednøkkel som er tekst' => [array_replace($god, ['hovednokkel' => 'et passord som ikke er en nøkkel']), '32 tilfeldige byte'],
+    'tidligere hovednøkkel som er ugyldig' => [array_replace($god, ['tidligereHovednokler' => ['abc']]), '32 tilfeldige byte'],
 ] as $navn => [$k, $forventet]) {
     $ut = $drift($k, $sjekkDrift);
     sjekk("drift: $navn gir 503", str_starts_with($ut, '503 ') && str_contains($ut, $forventet), $ut);
 }
+$ut = $drift(array_replace($god, ['lagring' => $TMP]), $sjekkDrift);
+sjekk('drift: konfigfila (med hovednøkkelen) i lagringsmappa gir 503', str_starts_with($ut, '503 ') && str_contains($ut, 'kan ikke ligge i lagringsmappa'), $ut);
+$ut = $drift(array_diff_key($god, ['hovednokkel' => 1]), $sjekkDrift, 'DATANAVIGATOR_HOVEDNOKKEL=' . escapeshellarg($HOVED));
+sjekk('drift: hovednøkkel i miljøvariabelen DATANAVIGATOR_HOVEDNOKKEL godtas', $ut === 'OK', $ut);
+$ut = $drift($god, 'echo array_key_first(r_hovednokler());', 'DATANAVIGATOR_HOVEDNOKKEL=' . escapeshellarg($HOVED_B));
+$idB = bin2hex(sodium_crypto_generichash('roller-krypt-1|id|hovednokkel', base64_decode($HOVED_B), 16));
+sjekk('drift: miljøvariabelen går foran hovednokkel i konfig', $ut === $idB, $ut);
+$ut = $drift($god, 'echo count(r_hovednokler()), " ", array_key_first(r_hovednokler());', '', '', null);
+$ut2 = $drift(array_replace($god, ['tidligereHovednokler' => [$HOVED_B, bin2hex(base64_decode($HOVED_B))]]), 'echo count(r_hovednokler());');
+sjekk('drift: tidligere hovednøkler (base64 eller heks) legges til, og samme nøkkel telles én gang', str_starts_with($ut, '1 ') && $ut2 === '2', "$ut / $ut2");
+$ut = $drift($god, $sjekkDrift, '', '-d disable_functions=sodium_crypto_aead_xchacha20poly1305_ietf_encrypt');
+sjekk('drift: uten libsodium (sodium) gir 503 med forklaring', str_starts_with($ut, '503 ') && str_contains($ut, 'sodium mangler'), $ut);
+// Også med argumenter i stakksporet slått på (zend.exception_ignore_args=0): nøkkelparametrene er #[\SensitiveParameter].
+$ut = $drift($god, 'try { r_tolk_nokkel("hemmelig-nokkel-som-ikke-skal-i-loggen", "x"); } catch (Throwable $e) { r_feillogg((string) $e); }'
+    . ' try { r_lukk("hemmelig-klartekst", "ad", "for-kort"); } catch (Throwable $e) { r_feillogg((string) $e); }', '', '-d zend.exception_ignore_args=0');
+sjekk('drift: feil med nøkler i stakksporet får ikke nøkkelen eller klarteksten med i feilloggen', str_contains($ut, 'r_tolk_nokkel(') && str_contains($ut, 'SodiumException')
+    && !str_contains($ut, 'hemmelig-nokkel') && !str_contains($ut, 'hemmelig-klartekst') && !str_contains($ut, 'for-kort'), $ut);
 $lokal = array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost']]]);
 sjekk('drift: SMTP uten kryptering mot localhost uten passord godtas', $drift($lokal, $sjekkDrift) === 'OK', $drift($lokal, $sjekkDrift));
 $ut = $drift($god, 'r_feillogg("SMTP: uventet svar: 550 5.1.1 <ola.nordmann@eksempel.kommune.no>: Recipient address rejected (kari@x.no)");');
@@ -993,6 +1435,9 @@ foreach ($ALLE_SVAR as $s) {
 }
 sjekk('ingen av ' . count($ALLE_SVAR) . ' svar inneholder en full e-postadresse', $lekk === [], implode(', ', array_unique($lekk)));
 $slog = (string) @file_get_contents("$TMP/server.log");
+$nokkelTekster = [$HOVED, $HOVED_B, bin2hex(base64_decode($HOVED)), bin2hex(base64_decode($HOVED_B)), $HEMMELIGHET];
+$alleFiler = $slog . implode("\n", array_map(fn($f) => (string) file_get_contents($f), array_filter(array_merge(glob("$LAGRING/*"), glob("$LAGRING/.[!.]*"), glob("$LAGRING/*/*")), 'is_file')));
+sjekk('hovednøklene og hemmeligheten står verken i serverloggen eller i noen fil i lagringen', array_filter($nokkelTekster, fn($t) => str_contains($alleFiler, $t)) === []);
 sjekk('ingen PHP-advarsler eller -feil i serverloggen', !preg_match('/PHP (Warning|Notice|Fatal|Deprecated|Parse)/', $slog), substr((string) preg_replace('/^(?!.*PHP).*$\n?/m', '', $slog), 0, 400));
 
 echo "\n$ok ok, $feil feil\n";

@@ -563,8 +563,15 @@ function plasserHelFigur() {
   // Figuren går fra midtkolonnens venstre kant (ikke over områdelisten) til 16 px fra høyre kant av vinduet.
   const midt = fig.closest('.midt'), m = midt ? midt.getBoundingClientRect().left : 16;
   const fra = Math.max(16, m), vb = document.documentElement.clientWidth;
+  // Står høyremenyen ved siden av og rekker ned til figuren, stopper figuren foran den.
+  let til = vb - 16;
+  const hy = $('#hoyre');
+  if (hy && hy.offsetParent && hy.childElementCount) {
+    const hr = hy.getBoundingClientRect(), fr = fig.getBoundingClientRect();
+    if (hr.left > fra + 200 && hr.bottom > fr.top) til = hr.left - 24;
+  }
   fig.style.setProperty('--fx', (fra - venstre) + 'px');
-  fig.style.setProperty('--fw', (vb - 16 - fra) + 'px');
+  fig.style.setProperty('--fw', (til - fra) + 'px');
 }
 /** Vindusbredden uten rullefelt, som CSS-variabelen --vb: grafer med «Hele bredden» bruker den (100vw tar med rullefeltet).
  *  Rullefeltet kan komme og gå uten at vinduet endrer størrelse, så html-elementet følges med ResizeObserver der den finnes. */
@@ -686,6 +693,9 @@ ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å ha
 </div>
 <div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik fungerer tilgangsstyringen i Altinn</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
 ${tilgangsfigur(u)}</div>
+</div>`;
+  // Høyremenyen: samme oppbygging som på de andre sidene (etikett og innhold), her med eksempler og lenke til Om-siden.
+  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><p class="etikett"><span>Kom i gang</span></p>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
 <li><a class="ogsa-lenke" href="${lenke('pakke', 'a-ordning', 'ske-innrapportering-amelding')}"><span class="navn">A-meldingen i pakken A-ordningen</span><span class="hvor">Tjeneste</span>${ikon.hoyre}</a></li>
@@ -696,7 +706,6 @@ ${tilgangsfigur(u)}</div>
 </ul></section>
 <p class="side-merknad"><a href="#/om">Om tjenesten og dataene</a>: kilder, behandling og kjente mangler.</p>
 </div>`;
-  $('#hoyre').innerHTML = '';
   sokTilForside();
   plasserHelFigur();
   tegnSmuler([{ tekst: 'Oversikt' }]);

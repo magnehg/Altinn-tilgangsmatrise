@@ -125,7 +125,7 @@ svg { flex: none; }
   .omrader { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
   .hoyre { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
   /* Forsiden med flytskjemaet: områdelisten står i siden og ruller med den, uten egen ramme og rulling. */
-  .forside-modus .omrader { position: static; max-height: none; overflow: visible; }
+  .forside-modus .omrader, .forside-modus .hoyre { position: static; max-height: none; overflow: visible; }
 }
 .etikett {
   font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px;
@@ -629,10 +629,10 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kart-modus .midt { flex-basis: 100%; }
 .kart-modus .kolonner { margin-top: 18px; }
 @media (max-width: 900px) {
-  .visning { order: 2; }
+  .topp-indre .filtre { order: 2; }
 }
 @media (max-width: 520px) {
-  .visning { order: 3; }
+  .topp-indre .filtre { order: 3; }
 }
 /* søketreffene i kartet har to kolonner (navn og under-tekst): panelet får bredde nok selv når søkefeltet er smalt */
 .kart-nettverk #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }
@@ -752,7 +752,9 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* teksten pilene står for: for skjermlesere på bred figur, synlig når kolonnene stables */
 .tf-flyt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Smal figur: kolonnene stables loddrett. Spørsmålene står over hver sin del, med en pil ned mellom delene. */
-@container tf (max-width: 559px) {
+/* middels smal figur (forsiden med begge sidemenyene): litt mindre skrift, så de tre kolonnene får plass */
+@container tf (min-width: 500px) and (max-width: 640px) { .tf-rute { font-size: 13px; } }
+@container tf (max-width: 499px) {
   .tf-rute { display: block; font-size: 15px; }
   .tf-pil { display: none; }
   .tf-sp { margin: 0 0 0.8em !important; text-align: left; }
@@ -797,14 +799,13 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 #gjelder-for button { display: inline-flex; align-items: center; gap: 6px; }
 #gjelder-for .gf-ik { flex: none; }
 
-/* Toppfeltet på bred skjerm: navnet, søkefeltet i full bredde og visningsvalgene høyrejustert i margen på første linje;
-   nøkkeltall og verktøy på linjen under. */
+/* Toppfeltet på bred skjerm: navnet, søkefeltet, «Gjelder for» og verktøyene på én linje. */
 @media (min-width: 901px) {
   .topp-indre .merke { order: 1; }
   .topp-indre .sok { order: 2; flex: 1 1 260px; max-width: none; }
-  .topp-indre .visning { order: 3; margin-left: auto; }
-  .topp-indre::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
-  .topp-indre > .nokkeltall, .topp-indre > .roller-konto, .topp-indre > .verktoy { order: 5; }
+  .topp-indre .filtre { order: 3; margin-left: auto; }
+  .topp-indre > .roller-konto, .topp-indre > .verktoy { order: 5; }
+  .topp-indre > .verktoy { margin-left: auto; }
 }
 
 /* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
@@ -892,3 +893,14 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .om-toc a { min-height: 44px; }
   .eier-verdi .med-ikon > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* forsiden: eksemplene står i høyremenyen */
+.forside-hoyre .ogsa { margin-top: 0; }
+.forside-hoyre .side-merknad { margin-top: 14px; }
+
+/* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
+.filterlinje .visning { margin-left: auto; }
+/* Nøkkeltallene vises bare på forsiden, i filterraden foran visningsvalgene */
+body:not(.forside-modus) .nokkeltall { display: none; }
+.filterlinje .nokkeltall { margin: 0 0 0 auto; }
+.forside-modus .filterlinje .nokkeltall + .visning { margin-left: 0; }

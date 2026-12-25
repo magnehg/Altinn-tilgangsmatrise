@@ -59,13 +59,16 @@
       <div id="sok-status" class="skjult" role="status" aria-live="polite"></div>
     </div>
 
-    <nav class="visning" aria-label="Visning">
-      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
-      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
-      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Ditt arbeidsområde</a>
-    </nav>
-
-    <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
+    <div class="filtre" role="region" aria-label="Utvalg">
+      <div role="group" aria-labelledby="gf-etikett" class="filter-gruppe">
+        <span id="gf-etikett" class="filter-etikett">Gjelder for</span>
+        <div class="segment" id="gjelder-for">
+          <button type="button" data-for="virksomhet" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 14.5V2.5h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2.5M4.5 7.5h2.5M4.5 10h2.5M11.5 9h0.5M11.5 11.5h0.5"/></svg>Virksomhet</button>
+          <button type="button" data-for="person" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="5" r="2.6"/><path d="M2.8 14.5c0-3 2.3-5 5.2-5s5.2 2 5.2 5z"/></svg>Privatperson</button>
+          <button type="button" data-for="alle" aria-pressed="true"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5V3.5h5.5v11M3.5 6h1.5M3.5 8.5h1.5M3.5 11h1.5M0.8 14.5h7"/><circle cx="11.8" cy="6.5" r="1.9"/><path d="M8.8 14.5c0-2.2 1.3-3.8 3-3.8s3 1.6 3 3.8z"/></svg>Alle</button>
+        </div>
+      </div>
+    </div>
 
     <div class="roller-konto" id="roller-konto" hidden></div>
 
@@ -85,16 +88,12 @@
 <div class="side">
   <div class="filterlinje">
     <nav aria-label="Brødsmuler" class="smuler" id="smuler"></nav>
-    <div class="filtre" role="region" aria-label="Utvalg">
-      <div role="group" aria-labelledby="gf-etikett" class="filter-gruppe">
-        <span id="gf-etikett" class="filter-etikett">Gjelder for</span>
-        <div class="segment" id="gjelder-for">
-          <button type="button" data-for="virksomhet" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 14.5V2.5h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2.5M4.5 7.5h2.5M4.5 10h2.5M11.5 9h0.5M11.5 11.5h0.5"/></svg>Virksomhet</button>
-          <button type="button" data-for="person" aria-pressed="false"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="5" r="2.6"/><path d="M2.8 14.5c0-3 2.3-5 5.2-5s5.2 2 5.2 5z"/></svg>Privatperson</button>
-          <button type="button" data-for="alle" aria-pressed="true"><svg class="gf-ik" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5V3.5h5.5v11M3.5 6h1.5M3.5 8.5h1.5M3.5 11h1.5M0.8 14.5h7"/><circle cx="11.8" cy="6.5" r="1.9"/><path d="M8.8 14.5c0-2.2 1.3-3.8 3-3.8s3 1.6 3 3.8z"/></svg>Alle</button>
-        </div>
-      </div>
-    </div>
+    <dl class="nokkeltall" id="nokkeltall" aria-label="Nøkkeltall for valgte innstillinger"></dl>
+    <nav class="visning" aria-label="Visning">
+      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
+      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
+      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Ditt arbeidsområde</a>
+    </nav>
   </div>
 
   <div class="kolonner">

@@ -6,7 +6,9 @@
 .roller-modus .sok, .roller-modus .nokkeltall, .roller-modus .filtre, .roller-modus .omrader, .roller-modus .hoyre { display: none; }
 .roller-modus .midt { flex-basis: 100%; }
 .roller-modus .kolonner { margin-top: 0; }
-.roller-modus .filterlinje { display: none; }
+/* linjen under toppfeltet står igjen for visningsvalgene; brødsmulene skjules */
+.roller-modus .smuler { display: none; }
+.roller-modus .filterlinje { padding-bottom: 12px; border-bottom: 0; }
 .roller-konto { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--text2); }
 .roller-konto[hidden] { display: none; }
 .r-konto-navn { display: inline-flex; align-items: center; gap: 6px; }

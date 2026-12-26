@@ -50,7 +50,7 @@
  *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
  *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
  *   GET    /api/innlegg                            Nyheter, tips og triks: {kanSkrive, innlegg}. Krever ikke innlogging; en skribent får også utkastene
- *   POST   /api/innlegg                            {tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
+ *   POST   /api/innlegg                            {kategori, tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
  *   PUT    /api/innlegg/{id}                       som over, med «endret» fra det klienten leste (409 når innlegget er endret siden)
  *   DELETE /api/innlegg/{id}
  *          Id-ene om-<del> er tekstene på Om-siden: PUT lager dem, DELETE gir den opprinnelige teksten tilbake, og GET
@@ -104,6 +104,7 @@ const R_MAKS_NOKLER = 20;
 const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
 const R_MAKS_INNLEGG = 500;
+const R_INNLEGG_KATEGORIER = ['nyhet', 'tips']; // den første gjelder når kategorien mangler
 const R_INNLEGG_MAKS = 20000;             // tegn i teksten i ett innlegg
 const R_HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
@@ -562,7 +563,13 @@ function r_send_epost(string $til, string $emne, string $tekst): void
         case 'mail':
             $hoder = "From: " . mb_encode_mimeheader($fraNavn, 'UTF-8', 'Q') . " <$fra>\r\nMIME-Version: 1.0\r\n"
                 . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nAuto-Submitted: auto-generated";
-            if (!mail($til, mb_encode_mimeheader($emne, 'UTF-8', 'Q'), str_replace("\n", "\r\n", $tekst), $hoder, '-f' . $fra)) {
+            $send = fn(string ...$valg): bool => mail($til, mb_encode_mimeheader($emne, 'UTF-8', 'Q'), str_replace("\n", "\r\n", $tekst), $hoder, ...$valg);
+            try {
+                $ok = $send('-f' . $fra);
+            } catch (TypeError) {
+                $ok = $send(); // PHP hos one.com kaster TypeError for det femte argumentet uansett verdi; ingenting er sendt da
+            }
+            if (!$ok) {
                 throw new RuntimeException('mail() feilet');
             }
             return;
@@ -2266,7 +2273,7 @@ function r_innlegg_visning(array $x): array
     foreach ($treff as [, $type, $id]) {
         $objekter["$type:$id"] = objektnavn(data(), $type, $id);
     }
-    return ['tid' => r_iso($x['tid']), 'endret' => r_iso($x['endret']), 'objekter' => (object) $objekter] + $x;
+    return ['tid' => r_iso($x['tid']), 'endret' => r_iso($x['endret']), 'objekter' => (object) $objekter] + $x + ['kategori' => R_INNLEGG_KATEGORIER[0]];
 }
 
 /** @return array{0:int,1:array} */
@@ -2317,8 +2324,13 @@ function r_innlegg_rute(array $rest, string $m): array
         throw new RFeil('Du kan ha høyst ' . R_MAKS_INNLEGG . ' innlegg.', 409, 'for-mange');
     }
     $utkast = !$om && ($b['utkast'] ?? false) === true;
+    $kategori = $b['kategori'] ?? $gammel['kategori'] ?? R_INNLEGG_KATEGORIER[0];
+    if (!in_array($kategori, R_INNLEGG_KATEGORIER, true)) {
+        throw new RFeil('Ugyldig kategori.', 400, 'felt', ['felt' => 'kategori']);
+    }
     $x = [
         'id' => $rest[0] ?? bin2hex(random_bytes(5)),
+        'kategori' => $kategori,
         'tittel' => r_tekst($b['tittel'] ?? '', 'tittel', 120, true),
         'tekst' => r_tekst($b['tekst'] ?? '', 'tekst', R_INNLEGG_MAKS, !$utkast, true),
         'forfatter' => $gammel['forfatter'] ?? $navn,

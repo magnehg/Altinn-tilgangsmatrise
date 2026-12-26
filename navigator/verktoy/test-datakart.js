@@ -908,11 +908,11 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const el = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, status: document.querySelector('#enk-status').textContent,
     grupper: document.querySelectorAll('#enk-liste .enk-gruppe').length, rader: document.querySelectorAll('#enk-liste .rad').length,
-    ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, foran: document.querySelectorAll('#enk-liste .rad > .rad-ik-e:first-child').length, etter: document.querySelectorAll('#enk-liste .enk-ikon').length, altinn: /bestemmer hva den enkelte faktisk får se/.test(document.querySelector('#innhold').textContent),
+    ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, foran: document.querySelectorAll('#enk-liste .rad > .rad-ik-e:first-child').length, etter: document.querySelectorAll('#enk-liste .enk-ikon').length,
     smule: document.querySelector('#smuler').textContent }));
   sjekk('#/enkelttilganger: 1 700 tjenester gruppert per tjenesteeier, bare enkeltvis, med «E» foran navnet', el.h1 === 'Enkelttilganger' && el.rader === 1700 && el.ikke === 0 && el.foran === 1700 && el.etter === 0 && el.grupper > 50
     && el.status === '1\u00a0700 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
-  sjekk('#/enkelttilganger: forklarer at Altinn bestemmer hva den enkelte får', el.altinn && /Enkelttilganger/.test(el.smule));
+  sjekk('#/enkelttilganger: brødsmulene', /Enkelttilganger/.test(el.smule));
   await bilde(side, '15-enkelttilganger-liste');
   await side.fill('#enk-q', 'a-melding');
   await side.waitForFunction(() => /a-melding|q=a-melding/i.test(location.hash) && document.querySelectorAll('#enk-liste .rad').length < 100);

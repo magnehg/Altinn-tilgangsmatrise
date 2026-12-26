@@ -19,7 +19,12 @@ const TESTUTGAVE_NEDLASTER = null;
 /** Merknad under nedlastingsknappene (testutgaven setter en, se testutgave/patcher.py). */
 const NEDLASTING_MERKNAD = null;
 
-export const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+/** Bunnteksten: navnet er en lenke i PDF, Word, ODT, HTML og Markdown. CSV, ODS og SVG har ren tekst. */
+const BUNN = { foran: 'Navigatøren er et privat initiativ fra ', navn: 'Magne Haagen Grøtting', url: 'https://magnehg.no',
+  etter: '. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.' };
+export const BUNNTEKST = BUNN.foran + BUNN.navn + BUNN.etter;
+/** Gjør navnet i en ferdig escapet bunntekst om til en lenke (som åpnes i nytt vindu). */
+export const bunntekstLenke = (html) => html.replace(BUNN.navn, `<a href="${BUNN.url}" target="_blank" rel="noopener" aria-label="${BUNN.navn} (åpnes i nytt vindu)">${BUNN.navn}</a>`);
 export const FORMATER = [
   { id: 'pdf', navn: 'PDF', ext: 'pdf', mime: 'application/pdf', tittel: 'Ferdig PDF-fil' },
   { id: 'docx', navn: 'Word', ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', tittel: 'Word-dokument (.docx)' },
@@ -378,7 +383,7 @@ export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Ari
 .rapport-dok table.rp-bred th,.rapport-dok table.rp-bred td{padding:2px 3px;font-size:7.5pt}.rapport-dok table.rp-bred th{overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:7 3 3}
 .rapport-dok .rp-tom,.rapport-dok .rp-merknad{color:#4a605d;font-size:9.5pt}
 .rapport-dok footer{margin-top:24px;padding-top:6px;border-top:1px solid #bfd0cb;color:#4a605d;font-size:8.5pt}
-.rapport-dok footer p{margin:2px 0}
+.rapport-dok footer p{margin:2px 0}.rapport-dok a{color:inherit;text-decoration:underline}
 @page{size:A4;margin:16mm 14mm 18mm}`;
 
 /** Selve rapporten som HTML (innholdet i <article class="rapport-dok">). Alt er escapet. */
@@ -399,7 +404,7 @@ export function htmlArtikkel(m) {
     } else if (s.kolonner) d.push(`<p class="rp-tom">${escHtml(s.tom || 'Ingen.')}</p>`);
     d.push('</section>');
   });
-  d.push(`<footer><p class="rp-bunntekst">${escHtml(BUNNTEKST)}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · Navigatøren</p></footer>`);
+  d.push(`<footer><p class="rp-bunntekst">${bunntekstLenke(escHtml(BUNNTEKST))}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · Navigatøren</p></footer>`);
   return d.join('\n');
 }
 export function tilHtml(m) {
@@ -425,7 +430,7 @@ export function tilMarkdown(m) {
       u.push('');
     } else if (s.kolonner) u.push(`*${mdTekst(s.tom || 'Ingen.')}*`, '');
   }
-  u.push('---', '', mdTekst(BUNNTEKST), '', `${mdTekst(m.hentet)} · ${mdTekst(lagetTekst(m))}`, '');
+  u.push('---', '', `${mdTekst(BUNN.foran)}[${mdTekst(BUNN.navn)}](${BUNN.url})${mdTekst(BUNN.etter)}`, '', `${mdTekst(m.hentet)} · ${mdTekst(lagetTekst(m))}`, '');
   return u.join('\n');
 }
 
@@ -675,6 +680,8 @@ export function tilPdf(m) {
   // topptekst og bunntekst på alle sider
   const antall = sider.length;
   const topp = overlinje(m);
+  const lenkeX = venstre + tekstBredde(BUNN.foran, false, 7.5);
+  const lenkeB = tekstBredde(BUNN.navn, false, 7.5);
   sider.forEach((o, i) => {
     const t = [];
     t.push(`BT /F2 8 Tf ${FARGE.aksent} rg ${tall(venstre)} ${tall(PDF.h - 30)} Td ${pdfStreng('Navigatøren')} Tj ET`);
@@ -685,6 +692,7 @@ export function tilPdf(m) {
     t.push(`${FARGE.linje} RG 0.6 w ${tall(venstre)} ${tall(PDF.h - 36)} m ${tall(venstre + bredde)} ${tall(PDF.h - 36)} l S`);
     t.push(`${FARGE.linje} RG 0.6 w ${tall(venstre)} 46 m ${tall(venstre + bredde)} 46 l S`);
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre)} 35 Td ${pdfStreng(BUNNTEKST)} Tj ET`);
+    t.push(`${FARGE.dempet} RG 0.5 w ${tall(lenkeX)} 33.6 m ${tall(lenkeX + lenkeB)} 33.6 l S`); // understreking av navnet, som er en lenke
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre)} 25 Td ${pdfStreng(`${m.hentet} · ${lagetTekst(m)}`)} Tj ET`);
     const st = `Side ${i + 1} av ${antall}`;
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre + bredde - tekstBredde(st, false, 7.5))} 25 Td ${pdfStreng(st)} Tj ET`);
@@ -699,11 +707,13 @@ export function tilPdf(m) {
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('Navigatøren')} /Creator ${utf16Hex('Navigatøren')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
+  // lenken på navnet i bunnteksten (samme plass på alle sider)
+  const lenke = legg(`<< /Type /Annot /Subtype /Link /Rect [${tall(lenkeX)} 32.5 ${tall(lenkeX + lenkeB)} 42] /Border [0 0 0] /Contents ${utf16Hex(BUNN.navn)} /A << /Type /Action /S /URI /URI (${BUNN.url}) >> >>`);
   const kids = [];
   for (const o of sider) {
     const strom = o.join('\n');
     const c = legg(`<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`);
-    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R >>`));
+    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R /Annots [${lenke} 0 R] >>`));
   }
   obj[1] = `<< /Type /Pages /Kids [${kids.map((k) => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let ut = '%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n';
@@ -762,7 +772,7 @@ export function tilDocx(m) {
   const dok = `${XML}<w:document ${W_NS}><w:body>${k.join('')}${sekt}</w:body></w:document>`;
   const topp = `${XML}<w:hdr ${W_NS}>${wP('Navigatøren · ' + overlinje(m), 'Liten')}</w:hdr>`;
   const sidetall = '<w:r><w:rPr><w:color w:val="4A605D"/><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve"> · Side </w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';
-  const bunn = `${XML}<w:ftr ${W_NS}>${wP(BUNNTEKST, 'Liten')}<w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(`${m.hentet} · ${lagetTekst(m)}`, { farge: '4A605D', str: 16 })}${sidetall}</w:p></w:ftr>`;
+  const bunn = `${XML}<w:ftr ${W_NS}><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(BUNN.foran)}<w:hyperlink r:id="rIdLenke"><w:r><w:rPr><w:color w:val="1F5F5B"/><w:u w:val="single"/></w:rPr><w:t>${escXml(BUNN.navn)}</w:t></w:r></w:hyperlink>${wRun(BUNN.etter)}</w:p><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(`${m.hentet} · ${lagetTekst(m)}`, { farge: '4A605D', str: 16 })}${sidetall}</w:p></w:ftr>`;
   const kjerne = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escXml(overlinje(m))}</dc:title><dc:creator>Navigatøren</dc:creator><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${escXml(new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>`;
   return zip([
     ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
@@ -772,12 +782,13 @@ export function tilDocx(m) {
     ['word/styles.xml', DOCX_STILER],
     ['word/header1.xml', topp],
     ['word/footer1.xml', bunn],
+    ['word/_rels/footer1.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLenke" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${BUNN.url}" TargetMode="External"/></Relationships>`],
     ['docProps/core.xml', kjerne],
   ], new Date(m.laget || Date.now()));
 }
 
 /* ---------- OpenDocument (.odt og .ods) ---------- */
-const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"';
+const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
 const odfManifest = (mime) => `<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${mime}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
 const odfMeta = (m) => `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${ODF_NS} office:version="1.3"><office:meta><dc:title>${escXml(overlinje(m))}</dc:title><meta:generator>Navigatøren</meta:generator><dc:language>nb-NO</dc:language><meta:creation-date>${new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, '')}</meta:creation-date></office:meta></office:document-meta>`;
 const odfTekst = (s) => tekst(s).split(/\r?\n/).map(escXml).join('<text:line-break/>');
@@ -828,7 +839,7 @@ export function tilOdt(m) {
     + '</office:styles><office:automatic-styles><style:page-layout style:name="Side"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.4cm" fo:margin-bottom="1.4cm" fo:margin-left="2cm" fo:margin-right="2cm"/>'
     + '<style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.3cm"/></style:header-style><style:footer-style><style:header-footer-properties fo:min-height="0cm" fo:margin-top="0.3cm"/></style:footer-style></style:page-layout></office:automatic-styles>'
     + `<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Side"><style:header>${odP('Navigatøren · ' + overlinje(m), 'Liten')}</style:header>`
-    + `<style:footer>${odP(BUNNTEKST, 'Liten')}<text:p text:style-name="Liten">${odfTekst(`${m.hentet} · ${lagetTekst(m)} · Side `)}<text:page-number text:select-page="current">1</text:page-number></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>`;
+    + `<style:footer><text:p text:style-name="Liten">${odfTekst(BUNN.foran)}<text:a xlink:type="simple" xlink:href="${BUNN.url}">${odfTekst(BUNN.navn)}</text:a>${odfTekst(BUNN.etter)}</text:p><text:p text:style-name="Liten">${odfTekst(`${m.hentet} · ${lagetTekst(m)} · Side `)}<text:page-number text:select-page="current">1</text:page-number></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>`;
   return zip([['mimetype', ODT_MIME], ['META-INF/manifest.xml', odfManifest(ODT_MIME)], ['content.xml', innhold], ['styles.xml', stiler], ['meta.xml', odfMeta(m)]], new Date(m.laget || Date.now()));
 }
 

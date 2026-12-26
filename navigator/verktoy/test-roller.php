@@ -1202,10 +1202,10 @@ $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller w
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
 echo "e-postene: navn og bunntekst\n";
-$BUNN = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$BUNN = "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 $eposter = array_values(array_filter(preg_split('/^---- /m', (string) @file_get_contents("$LAGRING/epost.logg")), fn($d) => str_contains($d, 'Emne:')));
 $utenBunn = array_filter($eposter, fn($d) => !str_ends_with(rtrim($d), $BUNN));
-sjekk('alle ' . count($eposter) . ' e-poster har bunnteksten som siste linje', count($eposter) > 3 && $utenBunn === [], substr((string) reset($utenBunn), -300));
+sjekk('alle ' . count($eposter) . ' e-poster har bunnteksten som de to siste linjene', count($eposter) > 3 && $utenBunn === [], substr((string) reset($utenBunn), -300));
 sjekk('e-postene heter «Navigatøren» (emne og hilsen) og nevner aldri «Datanavigator»', $eposter !== []
     && array_filter($eposter, fn($d) => stripos($d, 'datanavigator') !== false || stripos($d, 'navigatoren') !== false) === []
     && array_filter($eposter, fn($d) => !str_contains($d, "Hilsen\nNavigatøren\n") || !preg_match('/^Emne: .*Navigatøren/m', $d)) === []);

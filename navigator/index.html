@@ -52,6 +52,7 @@
           placeholder="Søk i pakker, tjenester, roller og eiere"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-liste">
         <div id="sok-panel" class="sok-panel" hidden>
+          <div id="sok-utvalg"></div>
           <div id="sok-liste" role="listbox" aria-label="Søkeresultater"></div>
           <div id="kart-sok" role="dialog" aria-label="Søketreff i datakartet"></div>
           <div class="sok-fot" id="sok-fot"></div>
@@ -112,7 +113,10 @@
 
   <footer class="bunn" id="bunn">
     <p class="bunn-data" id="bunn-data"></p>
-    <p class="bunn-privat" id="bunn-privat">Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+    <div class="bunn-privat" id="bunn-privat">
+      <p>Navigatøren er et privat initiativ fra <a class="ekstern" href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<span class="ikon-boks" aria-hidden="true"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 H20 V10 M20 4 L11 13 M18 14 V20 H4 V6 H10"></path></svg></span><span class="skjult"> (åpnes i nytt vindu)</span></a>.</p>
+      <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+    </div>
   </footer>
 </div>
 

@@ -508,7 +508,7 @@ sjekk('ingen nøkkel i konfig: 403', $r['status'] === 403 && $r['json'] === $ing
 
 // Sperrer
 foreach (['/api/oppdater.php', '/verktoy/bygg-data.php', '/verktoy/bygg-data-lib.php', '/verktoy/py-kompat.php',
-             '/verktoy/test-bygg-data.php', '/verktoy/datamappe.php', '/data/.cache/', '/data/.aktiv', '/data/' . basename($AKTIV) . '/meta.json',
+             '/verktoy/test-bygg-data.php', '/verktoy/datamappe.php', '/verktoy/statuser.php', '/data/.cache/', '/data/.aktiv', '/data/' . basename($AKTIV) . '/meta.json',
              '/konfig/roller.php.eksempel', '/lagring/logg/oppdatering.logg'] as $sti) {
     $r = kall($sti . (str_contains($sti, 'oppdater') ? '?nokkel=' . $NOKKEL : ''));
     // /api/oppdater.php: 403 fra Apache (api/.htaccess); router.php sender den til index.php, som svarer 404.

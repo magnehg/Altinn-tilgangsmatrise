@@ -80,7 +80,7 @@ const allTekst = (side) => side.evaluate(() => {
   return deler.join('\n') + '\n' + location.href;
 });
 /** Navn, logo («Grønn rute»: bunn, startstrek og startpunkt, rute, mål og målpunkt), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'; // forsiden og Om-siden
 // Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
@@ -92,7 +92,11 @@ const merkevare = (side) => side.evaluate((bunn) => {
   if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][type="image/svg+xml"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
-  if (!b || b.textContent.trim() !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
+  // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
+  const bLenke = b && b.querySelector('a');
+  const bTekst = b ? [...b.querySelectorAll('p')].map((p) => { const k = p.cloneNode(true); k.querySelectorAll('.skjult').forEach((x) => x.remove()); return k.textContent.trim(); }).join(' ') : '';
+  if (!bLenke || bLenke.href !== 'https://magnehg.no/' || bLenke.target !== '_blank' || bLenke.rel !== 'noopener' || bLenke.textContent !== 'Magne Haagen Grøtting (åpnes i nytt vindu)') avvik.push('lenken i bunnteksten');
+  if (!b || bTekst !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
   if (!/ – Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
   const sett = [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')]
     .flatMap((e) => ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) || ''))].join('\n');
@@ -797,6 +801,79 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/sok/lønn' && document.querySelector('#innhold .h1') && !document.querySelector('#innhold .forside') && !document.querySelector('#innhold[aria-busy]'));
   const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#mm-knapp').checkVisibility(), tall: !document.querySelector('#nokkeltall'), modus: document.body.classList.contains('forside-modus') }));
   sjekk('forsiden: Enter i søkefeltet viser alle treff, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
+  // «Data for» gjelder også søket: linjen «Viser bare treff for virksomheter · Vis alle» over treffene i søkelisten og på #/sok
+  for (const [bredde, enhet] of [[1440, {}], [320, { hasTouch: true, isMobile: true }]]) {
+    const uk = await nettleser.newContext({ viewport: { width: bredde, height: 800 }, ...enhet });
+    const u = await uk.newPage();
+    u.on('pageerror', (e) => konsoll.push('pageerror (søk med utvalg): ' + e.message));
+    const kall = [];
+    u.on('request', (r) => { if (/\/api\/sok\?/.test(r.url())) kall.push(new URL(r.url()).searchParams.get('for')); });
+    const liste = () => u.evaluate(() => ({ apen: !document.querySelector('#sok-panel').hidden, linje: document.querySelector('#sok-utvalg').textContent, status: document.querySelector('#sok-status').textContent,
+      navn: [...document.querySelectorAll('#sok-liste [role=option]')].map((x) => x.textContent), fokus: document.activeElement.id || document.activeElement.textContent }));
+    // svaret kan ligge i nettleserens hurtiglager, så det ventes på statusmeldingen, ikke på nettet
+    const sok = async (q) => { await u.fill('#sok-felt', ''); await u.evaluate(() => { document.querySelector('#sok-status').textContent = ''; }); await u.fill('#sok-felt', q); await u.waitForFunction(() => document.querySelector('#sok-status').textContent && !document.querySelector('#sok-panel').hidden); return liste(); };
+    await u.goto(BASIS + '/#/');
+    await u.evaluate(() => { localStorage.setItem('navigator-for', 'virksomhet'); });
+    await u.reload();
+    await u.waitForSelector('#innhold .h1');
+    const v = await sok('privatperson');
+    sjekk(`søk med utvalg (${bredde} px): søket sender for=virksomhet, og linjen står i listen og i statusmeldingen`, kall.at(-1) === 'virksomhet' && v.linje === 'Viser bare treff for virksomheter · Vis alle' && / Viser bare treff for virksomheter\.$/.test(v.status), JSON.stringify([kall, v.linje, v.status]));
+    const maal = await u.evaluate(() => { const b = document.querySelector('#sok-utvalg [data-for-alle]').getBoundingClientRect(); return { b: b.width, h: b.height, vannrett: document.documentElement.scrollWidth > innerWidth }; });
+    sjekk(`søk med utvalg (${bredde} px): «Vis alle» er stor nok å treffe, og siden ruller ikke vannrett`, maal.h >= (enhet.hasTouch ? 44 : 24) && maal.b >= (enhet.hasTouch ? 44 : 24) && !maal.vannrett, JSON.stringify(maal));
+    const brudd = await tilgjengelighet(u);
+    sjekk(`søk med utvalg (${bredde} px): tilgjengelighet i søkelisten`, brudd.length === 0, beskrivBrudd(brudd));
+    if (BILDER) await u.screenshot({ path: path.join(BILDER, `22-sok-utvalg-${bredde}.png`) });
+    await u.focus('#sok-felt');
+    await u.keyboard.press('Tab');
+    const tab = await liste();
+    await u.keyboard.press('Escape');
+    const esc = await liste();
+    sjekk(`søk med utvalg (${bredde} px): Tab fra feltet går til «Vis alle» mens listen er åpen, og Escape lukker og gir fokus til feltet`, tab.apen && tab.fokus === 'Vis alle' && !esc.apen && esc.fokus === 'sok-felt', JSON.stringify([tab.fokus, tab.apen, esc.fokus, esc.apen]));
+    await sok('privatperson');
+    await u.focus('#sok-utvalg [data-for-alle]');
+    const s2 = u.waitForResponse((r) => /\/api\/sok\?/.test(r.url()));
+    await u.keyboard.press('Enter');
+    await s2;
+    await u.waitForFunction(() => !document.querySelector('#sok-utvalg').textContent && !document.querySelector('#sok-panel').hidden);
+    const alle = await liste();
+    sjekk(`søk med utvalg (${bredde} px): «Vis alle» søker på nytt uten utvalg, linjen er borte, listen er åpen og feltet har fokus`, kall.at(-1) === null && alle.fokus === 'sok-felt' && alle.navn.length > v.navn.length && !/Viser bare/.test(alle.status), JSON.stringify([kall.at(-1), alle.fokus, v.navn.length, alle.navn.length]));
+    await u.evaluate(() => document.querySelector('#gjelder-for button[data-for="person"]').click());
+    const p = await sok('daglig leder');
+    sjekk(`søk med utvalg (${bredde} px): Privatperson gir «privatpersoner», uten rollen Daglig leder`, p.linje === 'Viser bare treff for privatpersoner · Vis alle' && !p.navn.some((n) => /^Daglig leder/.test(n.trim())), JSON.stringify(p));
+    await u.evaluate(() => { location.hash = '#/sok/skatt'; });
+    await u.waitForSelector('#innhold .sok-utvalg');
+    const side1 = await u.textContent('#innhold .sok-utvalg');
+    if (BILDER) await u.screenshot({ path: path.join(BILDER, `23-sokeside-utvalg-${bredde}.png`) });
+    await u.click('#innhold .sok-utvalg [data-for-alle]');
+    await u.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold .sok-utvalg'));
+    sjekk(`søk med utvalg (${bredde} px): alle treff (#/sok) har samme linje, og «Vis alle» tar den bort`, side1 === 'Viser bare treff for privatpersoner · Vis alle');
+    // søket i nettverkskartet (skjult bak nettverk=1) følger det samme utvalget
+    await u.evaluate(() => { location.hash = '#/datakart?nettverk=1'; });
+    await u.waitForSelector('#kart-rot svg');
+    await u.fill('#sok-felt', 'daglig leder');
+    await u.waitForSelector('#kart-sok .kart-treff-b');
+    const kAlle = await u.evaluate(() => [...document.querySelectorAll('#kart-sok button')].map((x) => x.textContent));
+    await u.evaluate(() => document.querySelector('#gjelder-for button[data-for="person"]').click());
+    await u.fill('#sok-felt', 'privatperson');
+    await u.waitForSelector('#kart-sok .sok-utvalg');
+    const kPerson = await u.evaluate(() => document.querySelector('#kart-sok .sok-utvalg').textContent);
+    await u.fill('#sok-felt', 'daglig leder');
+    await u.waitForTimeout(400);
+    const kLeder = await u.evaluate(() => [...document.querySelectorAll('#kart-sok .kart-treff-b')].map((x) => x.textContent));
+    sjekk(`søk med utvalg (${bredde} px): nettverkskartets søk har linjen og tar ut roller utenfor utvalget`, kAlle.some((n) => /Daglig leder/.test(n)) && kPerson === 'Viser bare treff for privatpersoner · Vis alle' && !kLeder.some((n) => /^Daglig leder/.test(n.trim())), JSON.stringify([kAlle.slice(0, 3), kPerson, kLeder.slice(0, 3)]));
+    await uk.close();
+  }
+  // Om dataene: statusnavnene med lenker til kildene
+  {
+    const ok2 = await nettleser.newContext({ viewport: { width: 1280, height: 900 } });
+    const o = await ok2.newPage();
+    await o.goto(BASIS + '/#/om');
+    await o.waitForSelector('#innhold .om-dl');
+    const st = await o.evaluate(() => { const d = [...document.querySelectorAll('#innhold .om-dl dt')].find((x) => x.textContent === 'Status'); return d ? { tekst: d.nextElementSibling.textContent, lenker: [...d.nextElementSibling.querySelectorAll('a')].map((a) => [a.href.split('/').slice(3, 5).join('/'), a.target, a.rel, /\(åpnes i nytt vindu\)$/.test(a.textContent)].join(' ')) } : null; });
+    sjekk('Om dataene: statusnavnene og fire kildelenker i nytt vindu', !!st && ['Fullført', 'Under utvikling', 'Avviklet', 'Trukket tilbake', 'Aktiv', 'Nedlagt'].every((n) => st.tekst.includes(n))
+      && st.lenker.length === 4 && st.lenker.every((l) => / _blank noopener true$/.test(l)), JSON.stringify(st));
+    await ok2.close();
+  }
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside');
@@ -1051,7 +1128,8 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => document.querySelector('#innhold .om-tekst'));
   sjekk('Om-siden har slagordet, «Navigatøren» i ingressen og avsnittet om privat initiativ', await side.evaluate((s) => (document.querySelector('#innhold .slagord') || {}).textContent === s
     && /^Navigatøren viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva Navigatøren er/.test(document.querySelector('#innhold').innerText)
-    && /privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet/.test(document.querySelector('#innhold .om-tekst').innerText), SLAGORD_APP));
+    && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
+    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText), SLAGORD_APP));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen «Grønn rute» i SVG (grønn rute, kobberfarget mål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M18 17L46 47/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
@@ -1061,7 +1139,7 @@ const grafen = (side) => side.evaluate(() => {
   await gammel.waitForSelector('.merke-navn');
   const go = await gammel.evaluate((bunn) => ({ navn: document.querySelector('.merke-navn').textContent, slagord: (document.querySelector('.merke-slagord') || {}).textContent,
     logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav'),
-    bunn: (document.querySelector('footer.bunn') || {}).textContent === bunn, fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
+    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
   sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)
@@ -3183,7 +3261,7 @@ const grafen = (side) => side.evaluate(() => {
     });
     const s = await kortet();
     sjekk('detaljkort: bryteren «Sentrale | Alle» øverst til høyre i etikettraden (gruppe med aria-pressed), «Sentrale» som standard', s.bryter === 'Sentrale:true,Alle:false' && /^group\|/.test(s.gruppe) && s.hoyreIEtikett, JSON.stringify([s.bryter, s.gruppe, s.hoyreIEtikett]));
-    sjekk('detaljkort: status i en pille over tittelen («Status: Ferdig»), ingen avviksvarsel', s.status === 'Status: Ferdig' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
+    sjekk('detaljkort: status i en pille over tittelen («Status: Fullført»), ingen avviksvarsel', s.status === 'Status: Fullført' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
     sjekk('detaljkort: ikonene for Arbeidsgiverkontroll er ID-kort, person og pluss (ikke hånd)', s.ikoner.join(',') === 'er,privatperson,enkelt', s.ikoner.join(','));
     sjekk('detaljkort: hvert ikon er et bilde med tilgjengelig navn og title', s.navn.every(([r, a, t]) => r === 'img' && a && a === t), JSON.stringify(s.navn));
     sjekk('detaljkort: alle ikonene har samme grønne farge (accentInk på accentSoft), ingen kobber', s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
@@ -3241,7 +3319,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: Enter på «Alle» viser alle felt (id, org.nr., «Hva tilgangen gir», enkeltvis, kontaktpunkter, datoer) og «Alle data», og fokus blir på knappen',
       a1.bryter === 'Sentrale:false,Alle:true' && a1.egenskaper && a1.alleData && a1.enkLinje && /Org\.nr\. 974761076/.test(a1.panel) && /ske-arbeidsgiverkontroll/.test(a1.panel) && /Hva tilgangen gir/.test(a1.panel)
       && /Kontaktpunkter/.test(a1.panel) && /Opprettet/.test(a1.panel) && a1.rest === null && a1fokus && a1.lagret === 'alle', JSON.stringify([a1.bryter, a1.egenskaper, a1.alleData, a1.enkLinje, a1.lagret, a1fokus]));
-    sjekk('detaljkort: «Alle» har de sentrale opplysningene øverst (status, ikoner, tittel, setningen) og hele «Gis også av»', a1.status === 'Status: Ferdig' && a1.ikoner.join(',') === 'er,privatperson,enkelt'
+    sjekk('detaljkort: «Alle» har de sentrale opplysningene øverst (status, ikoner, tittel, setningen) og hele «Gis også av»', a1.status === 'Status: Fullført' && a1.ikoner.join(',') === 'er,privatperson,enkelt'
       && a1.gir === 'A-ordningen gir deg rett til å lese og skrive.' && a1.rader.length === 7 && a1.rader.every((r) => !r.skjult) && !a1.visAlle, JSON.stringify([a1.status, a1.rader.length, a1.visAlle]));
     await ks.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-innrapportering-amelding'; });
     await ventKort('#/pakke/a-ordning/ske-innrapportering-amelding');
@@ -3291,8 +3369,8 @@ const grafen = (side) => side.evaluate(() => {
     const omN = await ks.evaluate(() => document.querySelector('#innhold').textContent);
     sjekk('Om-siden: nøklene navigator-kort og navigator-ikon-tekst er på listen, navigator-alle-data er ikke', omN.includes('navigator-kort') && omN.includes('navigator-ikon-tekst') && !omN.includes('navigator-alle-data'));
     await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
-    // avvik: status som ikke er Ferdig, ikke synlig i Altinn og tilgangsliste på vises som varsel i «Sentrale»
-    for (const [hash, monster, navn] of [['#/pakke/jordbruk/aks-prod', /«Trukket tilbake», ikke «Ferdig» eller «Aktiv».*ikke synlig i Altinn/, 'trukket tilbake og ikke synlig'],
+    // avvik: status som ikke er Fullført, ikke synlig i Altinn og tilgangsliste på vises som varsel i «Sentrale»
+    for (const [hash, monster, navn] of [['#/pakke/jordbruk/aks-prod', /«Trukket tilbake», ikke «Fullført» eller «Aktiv».*ikke synlig i Altinn/, 'trukket tilbake og ikke synlig'],
       ['#/pakke/maskinporten-scopes-nuf/altinn-support-dashboard-tt02', /«Under utvikling».*Tilgangsliste er på/, 'under utvikling og tilgangsliste']]) {
       await ks.goto(BASIS + '/' + hash);
       await ventKort(hash);
@@ -3316,8 +3394,8 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: Eksplisitt tjenestedelegering (kan ikke delegeres, gis bare av Hovedadministrator) gir ikke «må delegeres»', ek.ikoner.join(',') === 'er,privatperson' && !/må delegeres/.test(ekTips), JSON.stringify([ek.ikoner, ekTips.slice(0, 120)]));
     const pp = ek.rader.find((r) => r.navn === 'Privatperson');
     sjekk('detaljkort: rollen Privatperson står med kilde Folkeregisteret i «Gis også av», som i forklaringen', pp && pp.type === 'privatperson' && pp.hvor === 'Folkeregisteret' && /Folkeregisteret/.test(ekTips), JSON.stringify(pp));
-    // Vergemål (skjold med person) og NUF (globus): egne ikoner i samme grønne farge, med navn, title, 24 px, i «?» bare når de gjelder,
-    // med tekst når «Vis forklaringer som tekst» er på, og i «Gis også av».
+    // Vergemål (skjold med person): eget ikon i samme grønne farge, med navn, title, 24 px, i «?» bare når det gjelder. NUF-pakkene
+    // har ikonet for Enhetsregisteret, der NUF registreres. Med tekst når «Vis forklaringer som tekst» er på, og i «Gis også av».
     const VG = '#/pakke/vergemal-bank-representasjon-dagligbank/app_nb_utbetaling-forsikringsoppgjor';
     await ks.evaluate((h) => { location.hash = h; }, VG);
     await ventKort(VG);
@@ -3326,18 +3404,18 @@ const grafen = (side) => side.evaluate(() => {
       const m = (k) => document.querySelector(`#hoyre .k-gis > .k-merke.k-${k}`);
       const svg = (k) => (m(k) ? m(k).querySelector('svg').innerHTML : null);
       // trykkflaten er minst 24 × 24 px (bredere når teksten fra «Vis forklaringer som tekst» står ved ikonet)
-      return { str: ['vergemal', 'nuf'].map((k) => (m(k) && m(k).getBoundingClientRect().width >= 24 && Math.round(m(k).getBoundingClientRect().height) === 24 ? '24x24' : m(k) ? m(k).getBoundingClientRect().width + 'x' + m(k).getBoundingClientRect().height : null)),
-        ulike: new Set(['vergemal', 'nuf', 'privatperson', 'er'].map(svg)).size === 4, tips: document.querySelector('#hoyre .k-tips').textContent };
+      return { str: ['vergemal', 'er'].map((k) => (m(k) && m(k).getBoundingClientRect().width >= 24 && Math.round(m(k).getBoundingClientRect().height) === 24 ? '24x24' : m(k) ? m(k).getBoundingClientRect().width + 'x' + m(k).getBoundingClientRect().height : null)),
+        ulike: new Set(['vergemal', 'privatperson', 'er'].map(svg)).size === 3, tips: document.querySelector('#hoyre .k-tips').textContent };
     });
-    sjekk('detaljkort: tjeneste i en vergemålspakke har vergemål-ikonet (og NUF fra Tjenester NUF), med navn og title, 24 px, i samme grønne farge',
-      vg.ikoner.includes('vergemal') && vg.ikoner.includes('nuf') && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via vergemål' && t === n)
-      && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via rolle for norskregistrert utenlandsk foretak (NUF)' && t === n) && vgM.str.every((x) => x === '24x24')
+    sjekk('detaljkort: tjeneste i en vergemålspakke har vergemål-ikonet (og Enhetsregisteret fra Tjenester NUF, ikke noe eget NUF-ikon), med navn og title, 24 px, i samme grønne farge',
+      vg.ikoner.includes('vergemal') && vg.ikoner.includes('er') && !vg.ikoner.includes('nuf') && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via vergemål' && t === n)
+      && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via rolle i Enhetsregisteret' && t === n) && vgM.str.every((x) => x === '24x24')
       && vg.farger.length === 1 && vg.farger[0] === vg.aksent && vgM.ulike, JSON.stringify([vg.ikoner, vg.navn, vgM.str, vg.farger, vgM.ulike]));
-    sjekk('detaljkort: «?» forklarer vergemål og NUF når de gjelder', /Følger av at Statsforvalteren har oppnevnt deg som verge for dette området\./.test(vgM.tips)
-      && /norskregistrert utenlandsk foretak \(NUF\) i Enhetsregisteret/.test(vgM.tips), vgM.tips.slice(0, 400));
+    sjekk('detaljkort: «?» forklarer vergemål når det gjelder, og nevner ikke NUF', /Følger av at Statsforvalteren har oppnevnt deg som verge for dette området\./.test(vgM.tips)
+      && !/NUF/.test(vgM.tips), vgM.tips.slice(0, 400));
     sjekk('detaljkort: «?» nevner ikke vergemål eller NUF der de ikke gjelder', !/verge|NUF/.test(t0.tekst), t0.tekst.slice(0, 200));
     const vgF = vg.rader.find((r) => r.navn === 'Forsikringsselskap - Forvalte forsikringsavtaler'), vgN = vg.rader.find((r) => r.navn === 'Tjenester NUF');
-    sjekk('detaljkort: «Gis også av» har vergemål-ikonet for vergemålspakker og NUF-ikonet for Tjenester NUF', vgF && vgF.type === 'vergemal' && vgN && vgN.type === 'nuf', JSON.stringify([vgF, vgN]));
+    sjekk('detaljkort: «Gis også av» har vergemål-ikonet for vergemålspakker og Enhetsregisteret-ikonet for Tjenester NUF', vgF && vgF.type === 'vergemal' && vgN && vgN.type === 'er', JSON.stringify([vgF, vgN]));
     if (BILDER) await (await ks.$('#hoyre')).screenshot({ path: path.join(BILDER, '71-detaljkort-vergemal.png') });
     await ks.evaluate(() => { localStorage.setItem('navigator-ikon-tekst', '1'); });
     await ks.reload();
@@ -3353,17 +3431,17 @@ const grafen = (side) => side.evaluate(() => {
     await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
     await ks.reload();
     await ventKort(VG);
-    sjekk('«Vis forklaringer som tekst»: «Via vergemål» og NUF med tekst øverst, «Vergemål» og «NUF» i «Gis også av»', vgT.ovre.includes('Via vergemål') && vgT.ovre.includes('Via rolle for norskregistrert utenlandsk foretak (NUF)')
-      && vgT.vg === 'Vergemål' && vgT.nuf === 'NUF', JSON.stringify(vgT));
-    // NUF-pakkene uten roller i Altinns metadata som heller ikke kan delegeres: NUF-ikonet, ikke hånden
+    sjekk('«Vis forklaringer som tekst»: «Via vergemål» og Enhetsregisteret med tekst øverst, og i «Gis også av»', vgT.ovre.includes('Via vergemål') && vgT.ovre.includes('Via rolle i Enhetsregisteret')
+      && vgT.vg === 'Vergemål' && vgT.nuf === 'Rolle i Enhetsregisteret', JSON.stringify(vgT));
+    // NUF-pakkene uten roller i Altinns metadata som heller ikke kan delegeres: ikonet for Enhetsregisteret, ikke hånden
     const NU = '#/pakke/maskinporten-scopes-nuf/svv-maskinportenschemaid-81';
     await ks.evaluate((h) => { location.hash = h; }, NU);
     await ventKort(NU);
     const nu = await kortet();
     const nuTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
-    sjekk('detaljkort: Delegerbare Maskinporten scopes - NUF gir NUF-ikonet (ikke «må delegeres»), med forklaring i «?»', nu.ikoner.includes('nuf') && !nu.ikoner.includes('delegeres')
-      && !nu.ikoner.includes('vergemal') && /\(NUF\)/.test(nuTips) && !/verge/.test(nuTips), JSON.stringify([nu.ikoner, nuTips.slice(0, 200)]));
-    // Status «Aktiv» er normal, som «Ferdig»: vanlig grønn pille og ingen avviksvarsel
+    sjekk('detaljkort: Delegerbare Maskinporten scopes - NUF gir ikonet for Enhetsregisteret (ikke «må delegeres»), med forklaring i «?»', nu.ikoner.includes('er') && !nu.ikoner.includes('nuf') && !nu.ikoner.includes('delegeres')
+      && !nu.ikoner.includes('vergemal') && /Enhetsregisteret/.test(nuTips) && !/verge/.test(nuTips), JSON.stringify([nu.ikoner, nuTips.slice(0, 200)]));
+    // Status «Aktiv» er normal, som «Fullført»: vanlig grønn pille og ingen avviksvarsel
     const AK = '#/pakke/maskinporten-scopes/dfo-maskinportenschemaid-155';
     await ks.evaluate((h) => { location.hash = h; }, AK);
     await ventKort(AK);
@@ -3372,7 +3450,7 @@ const grafen = (side) => side.evaluate(() => {
     await ks.evaluate((h) => { location.hash = h; }, KORT);
     await ventKort(KORT);
     const ferdigPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status'); return getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor; });
-    sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Ferdig») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
+    sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Fullført») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
       && akPille.farge === ferdigPille, JSON.stringify([ak.status, ak.avvik, akPille, ferdigPille]));
     // pakke som bare lister tjenesten uten regel, teller ikke i ikonene øverst
     await ks.evaluate(() => { location.hash = '#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff'; });

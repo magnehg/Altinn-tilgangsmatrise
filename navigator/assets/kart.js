@@ -15,6 +15,8 @@
  * fo = temaer foldet ut av bobler, V = synlige typer, z/cx/cy = zoom og midtpunkt, dr = detaljskuffen,
  * lp = pakkelisten, ui = underinndeling i klyngen. I adressen står id-er, ikke indekser.
  */
+/** Kildene (D.rk) til rollene som hører til privatpersoner; alle andre roller hører til virksomheter. */
+const PERSONKILDE = /^(Folkeregisteret|Brukertype|Domstolene|Vergemålsregisteret)/;
 export class Kart {
   constructor(D, valg) {
     this.D = D;
@@ -102,6 +104,10 @@ export class Kart {
     this.sPf = this.sP0.map(l => l.filter(x => this.pOk[x[0]]));
     this.aPf = this.aP0.map(l => l.filter(pi => this.pOk[pi]));
     this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
+    // Til søket: rollene som hører til utvalget (som rolle_gjelder i api/index.php), og tjenestene som enten gis av en pakke i
+    // utvalget eller ikke er med i noen pakke (kartdataene har ikke availableForType).
+    this.rOk = D.r.map(r => !gt || PERSONKILDE.test(D.rk[r[4]]) === (gt === 'Person'));
+    this.sOk = this.sP0.map((l, si) => !gt || !l.length || this.sPf[si].length > 0);
     this.fv = (this.fv || 0) + 1; this.memo = {}; this.fmemo = null;
     if (stille) return;
     const S = this.state, ok = k => this.valid(k);
@@ -261,9 +267,9 @@ export class Kart {
     q = (q || '').trim().toLowerCase(); const D = this.D, r = { p: [], s: [], e: [], r: [], t: [] };
     if (q.length < 2) return r;
     D.p.forEach((p, i) => { if (this.pOk[i] && p[0].toLowerCase().indexOf(q) >= 0 && p[4].length) r.p.push(i); });
-    for (let i = 0; i < this.N; i++) if (this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
-    D.e.forEach((e, i) => { if (e[0].toLowerCase().indexOf(q) >= 0) r.e.push(i); });
-    D.r.forEach((x, i) => { if (x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
+    for (let i = 0; i < this.N; i++) if (this.sOk[i] && this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
+    D.e.forEach((e, i) => { if (e[0].toLowerCase().indexOf(q) >= 0 && this.eS[i].some(si => this.sOk[si])) r.e.push(i); });
+    D.r.forEach((x, i) => { if (this.rOk[i] && x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
     D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i) > 0) r.t.push(i); });
     return r;
   }
@@ -1155,7 +1161,7 @@ export class Datakart {
   /** Taster i Navigatørens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
   sokTast(e) {
     const q = String(this.K.state.q || '').trim();
-    if (e.key === 'ArrowDown') { const b = this.sokBoks && this.sokBoks.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
+    if (e.key === 'ArrowDown') { const b = this.sokBoks && (this.sokBoks.querySelector('.kart-treff-b') || this.sokBoks.querySelector('button')); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
     if (e.key === 'Enter') { e.preventDefault(); if (q.length >= 2) { this.fokusEtter = 'skuff'; this.K.go({ sel: 'q:' + q.toLowerCase() }); } return true; }
     return false;
   }
@@ -1338,8 +1344,9 @@ export class Datakart {
   // ---------- søketreff (i Navigatørens søkepanel) ----------
   treffHtml(v) {
     if (!v.hasResults && !v.noResults) return '';
-    if (v.noResults) return '<p class="kart-treff-tom">Ingen treff i kartet.</p>';
-    const ut = ['<div class="kart-treff">'];
+    const utvalg = this.opt.sokUtvalg ? this.opt.sokUtvalg() : '';   // «Viser bare treff for virksomheter · Vis alle»
+    if (v.noResults) return utvalg + '<p class="kart-treff-tom">Ingen treff i kartet.</p>';
+    const ut = ['<div class="kart-treff">', utvalg];
     for (const g of v.hitGroups) {
       ut.push(`<h3 class="kart-treff-gruppe">${esc(g.label)}</h3><ul class="kart-treff-liste">`);
       for (const r of g.items) {
@@ -3305,7 +3312,7 @@ const AM_METODER = {
     ut.push('<?xml version="1.0" encoding="UTF-8"?>\n');
     ut.push('<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="' + amXmlId('modell.' + M.ut) + '">\n');
     ut.push('  ' + nb('Navigatøren: ' + tittel) + '\n');
-    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart i Navigatøren, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
+    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart i Navigatøren, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
     ut.push(eg({ utsnitt: AM_TYPE[M.type] + ': ' + M.navn, generert: new Date().toISOString().slice(0, 19) + 'Z' }, '  '));
     ut.push('  <elements>\n');
     for (const x of M.el.values()) ut.push(`    <element identifier="${amXmlId(x.k)}" xsi:type="${AM_XT[x.type]}">\n      ${nb(x.navn)}\n${x.dok ? '      ' + nb(x.dok, 'documentation') + '\n' : ''}${eg(x.eg, '      ')}    </element>\n`);
@@ -3427,7 +3434,7 @@ const OV_UI = {
     if (vis !== 'eiere') { const p = []; for (let pi = 0; pi < D.p.length; pi++) if (K.valid('p:' + pi) && K.valid('t:' + D.p[pi][6])) p.push({ type: 'pakke', id: D.id.p[pi], navn: K.pn[pi], under: D.th[D.p[pi][6]][0] }); l.push(...p.sort(nb)); }
     const e = []; for (let i = 0; i < D.e.length; i++) { const n = K.eS[i].filter((si) => K.sPf[si].length).length; if (n) e.push({ type: 'eier', id: D.id.e[i], navn: D.e[i][0], under: vis === 'eiere' ? K.tj(n) + ' i pakker' : K.tj(K.eS[i].filter((si) => K.sPf[si].length || !K.sP0[si].length).length) }); }
     l.push(...e.sort(nb));
-    if (vis !== 'eiere') { const r = []; for (let ri = 0; ri < D.r.length; ri++) if ((vis !== 'archimate' || this.amRolleOk(ri)) && ((K.rPf[ri] || []).some((pi) => K.valid('p:' + pi)) || (K.rS[ri] || []).length)) r.push({ type: 'rolle', id: D.id.r[ri], navn: K.rn[ri], under: rolleKildeTekst(D.rk[D.r[ri][4]]) }); l.push(...r.sort(nb)); }
+    if (vis !== 'eiere') { const r = []; for (let ri = 0; ri < D.r.length; ri++) if (K.rOk[ri] && (vis !== 'archimate' || this.amRolleOk(ri)) && ((K.rPf[ri] || []).some((pi) => K.valid('p:' + pi)) || (K.rS[ri] || []).length)) r.push({ type: 'rolle', id: D.id.r[ri], navn: K.rn[ri], under: rolleKildeTekst(D.rk[D.r[ri][4]]) }); l.push(...r.sort(nb)); }
     const norm = (s) => s.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     l.forEach((x) => { x.n = norm(x.navn); });
     this.skNorm = norm;

@@ -85,6 +85,9 @@ svg { flex: none; }
 .sok-fot { padding: 8px 12px 6px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--l2); margin-top: 4px; }
 .sok-fot:empty { display: none; }
 .sok-tom { padding: 14px 12px; color: var(--muted); font-size: 14px; }
+.sok-utvalg { margin: 0; padding: 6px 12px; font-size: 14px; color: var(--text2); } /* «Viser bare treff for virksomheter · Vis alle» */
+.sok-utvalg .tf-lenkeknapp { min-height: 24px; }
+#innhold .sok-utvalg { padding: 0; margin: -12px 0 20px; }
 
 .nokkeltall { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 14px 0; }
 .nokkeltall > div { padding: 0 10px; border-left: 1px solid var(--l3); display: flex; flex-direction: column-reverse; }
@@ -575,7 +578,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
    Søket i kartets egne data (#kart-sok) brukes bare i nettverkskartet (body.kart-nettverk); i oversikten er søket det vanlige. */
 #kart-sok { display: none; }
 .kart-nettverk #kart-sok { display: block; }
-.kart-nettverk #sok-liste, .kart-nettverk #sok-fot { display: none; }
+.kart-nettverk #sok-liste, .kart-nettverk #sok-utvalg, .kart-nettverk #sok-fot { display: none; }
 .kart-modus .omradevelger, .kart-modus .hoyre { display: none; }
 .kart-modus .midt { flex-basis: 100%; }
 .kart-modus .kolonner { margin-top: 18px; }
@@ -856,9 +859,10 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .smuler .smule-hjem { min-height: 44px; min-width: 44px; }
   .smuler, .smuler ol { row-gap: 0; }
-  .bunn-data a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .bunn a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
   /* søkeforslagene */
   #sok-liste [role="option"] { min-height: 44px; }
+  .sok-utvalg .tf-lenkeknapp { min-width: 44px; min-height: 44px; }
   .om-toc a { min-height: 44px; }
   .eier-verdi .med-ikon > a { display: inline-flex; align-items: center; min-height: 44px; }
 }

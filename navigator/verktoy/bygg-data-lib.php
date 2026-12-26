@@ -42,6 +42,7 @@ use stdClass;
 require_once __DIR__ . '/py-kompat.php';
 require_once __DIR__ . '/kartlayout.php';
 require_once __DIR__ . '/datamappe.php';
+require_once __DIR__ . '/statuser.php';
 
 /** Feil som stopper bygget (tilsvarer sys.exit('tekst') i Python-utgaven: tekst til stderr, kode 1). */
 class ByggFeil extends \RuntimeException
@@ -89,10 +90,6 @@ const RESSURSTYPE = [
     'MaskinportenSchema' => 'Maskinporten-skjema', 'Consent' => 'Samtykke',
     'CorrespondenceService' => 'Korrespondanse', 'Systemresource' => 'Systemressurs', 'BrokerService' => 'Formidlingstjeneste',
     'Default' => 'Standard',
-];
-const STATUS = [
-    'Completed' => 'Ferdig', 'Active' => 'Aktiv', 'UnderDevelopment' => 'Under utvikling', 'Deprecated' => 'Utfaset',
-    'Withdrawn' => 'Trukket tilbake', 'Discontinued' => 'Avviklet',
 ];
 const PARTSTYPE = [
     'PrivatePerson' => 'Privatperson', 'LegalEntityEnterprise' => 'Virksomhet', 'Company' => 'Selskap (underenhet)',
@@ -938,7 +935,8 @@ function lag_detaljer(array $felt, ?array $regler, string $eier, ?string $eier_i
         } elseif ($k === 'resourceType') {
             $legg($k, $etikett, 'kode', $kode(RESSURSTYPE, $v), $oppslag(RESSURSTYPE, $v));
         } elseif ($k === 'status') {
-            $legg($k, $etikett, 'kode', $kode(STATUS, $v), $oppslag(STATUS, $v));
+            $navn = is_string($v) && $v !== '' ? \tjenestestatus($v)['navn'] : $v;
+            $legg($k, $etikett, 'kode', ['kode' => $v, 'tekst' => $navn], $navn);
         } elseif ($k === 'accessListMode') {
             $legg($k, $etikett, 'kode', $kode(TILGANGSLISTE, $v), $oppslag(TILGANGSLISTE, $v));
         } elseif ($k === 'availableForType') {

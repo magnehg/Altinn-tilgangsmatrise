@@ -111,6 +111,10 @@ mark{background:none;color:var(--pink);font-weight:700}
 .merke-slagord{display:block;font-size:14px;color:var(--muted)}
 .bunn{max-width:1320px;margin:0 auto;padding:16px clamp(16px,4vw,40px) 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 .bunn p{margin:0;max-width:90ch}
+.bunn a{color:inherit}
+.bunn a svg{margin-left:4px;vertical-align:-1px}
+.skjult{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(pointer:coarse){.bunn a{display:inline-flex;align-items:center;min-height:44px}}
 @media(prefers-reduced-motion:no-preference){.item{transition:background .1s}}
 </style>
 </head>
@@ -157,7 +161,7 @@ mark{background:none;color:var(--pink);font-weight:700}
 <div class="split"><div class="list" id="clist" role="listbox" aria-label="Mine tilgangspakker"></div><div class="detail" id="cdet"></div></div>
 </section>
 </main>
-<footer class="bunn"><p>Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p></footer>
+<footer class="bunn"><p>Navigatøren er et privat initiativ fra <a href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 H20 V10 M20 4 L11 13 M18 14 V20 H4 V6 H10"></path></svg><span class="skjult"> (åpnes i nytt vindu)</span></a>.</p><p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p></footer>
 <div class="modal" id="modal" hidden><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0 0 8px;font-weight:300"></h2><div id="mb"></div><div class="bar" id="mf"></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 

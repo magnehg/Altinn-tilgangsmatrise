@@ -2663,13 +2663,13 @@ const postTittel = (p) => (p.linjer.length > 1 ? `${pl(p.linjer.length, 'tjenest
 const endrEier = (x) => (x.eierId ? `<a href="${lenke('eier', x.eierId)}">${esc(x.eier)}</a>` : esc(x.eier));
 /** Teksten i en linje, med lenker på objektene den nevner (ref), og de som ikke fikk plass i teksten, i en liste under. */
 function endrTekst(x) {
-  // En ny tjeneste har ingen objekter i teksten; der sier ref hva som gir den nå.
-  const navn = (x.ref || []).map((r) => r[2]);
-  const tekst = x.kat !== 'ny' || !navn.length ? x.tekst || '' : `${x.tekst ? x.tekst + '. ' : ''}Gis av ${navn.length > 6 ? navn.slice(0, 5).join(', ') + ` og ${navn.length - 5} til` : navn.join(', ')}`;
+  const tekst = x.tekst || '';
+  // For en ny tjeneste sier ref hva som gir den. Det står på tjenestens egen side, ikke her.
+  const ref = x.kat === 'ny' ? [] : x.ref || [];
   const objekt = ([type, id, n]) => (id === null ? esc(n) : `<a href="${lenke(type, id)}">${esc(n)}</a>`);
   let html = '', pos = 0;
   const rest = [];
-  for (const r of x.ref || []) {
+  for (const r of ref) {
     const i = tekst.indexOf(r[2], pos);
     if (i < 0) { rest.push(r); continue; }
     html += esc(tekst.slice(pos, i)) + objekt(r);

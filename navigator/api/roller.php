@@ -562,7 +562,13 @@ function r_send_epost(string $til, string $emne, string $tekst): void
         case 'mail':
             $hoder = "From: " . mb_encode_mimeheader($fraNavn, 'UTF-8', 'Q') . " <$fra>\r\nMIME-Version: 1.0\r\n"
                 . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nAuto-Submitted: auto-generated";
-            if (!mail($til, mb_encode_mimeheader($emne, 'UTF-8', 'Q'), str_replace("\n", "\r\n", $tekst), $hoder, '-f' . $fra)) {
+            $send = fn(string ...$valg): bool => mail($til, mb_encode_mimeheader($emne, 'UTF-8', 'Q'), str_replace("\n", "\r\n", $tekst), $hoder, ...$valg);
+            try {
+                $ok = $send('-f' . $fra);
+            } catch (TypeError) {
+                $ok = $send(); // PHP hos one.com kaster TypeError for det femte argumentet uansett verdi; ingenting er sendt da
+            }
+            if (!$ok) {
                 throw new RuntimeException('mail() feilet');
             }
             return;

@@ -2327,14 +2327,11 @@ async function visEnkelttilganger(rute, nr) {
     try { history.replaceState(history.state, '', location.pathname + location.search + enkHash(f)); } catch (e) { /* ignorer */ }
   }
   const eiere = d.eiere.filter((e) => e.id);
-  const forTekst = tilstand.for !== 'alle'
-    ? ` «Data for» følger feltet availableForType i tjenesteregisteret. Tjenester der feltet ikke er oppgitt, vises for både privatperson og virksomhet.` : '';
   $('#innhold').innerHTML = `<div class="inn">
 ${etikettLinje(['enkelt', 'Enkelttilganger'], filterLedd())}
 <h1 class="h1" tabindex="-1">Enkelttilganger</h1>
 <p class="ingress">En enkelttilgang er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Tjenester som tjenesteeieren har merket som delegerbare, kan velges og delegeres hver for seg. De kan i tillegg inngå i tilgangspakker.</p>
 ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvis, 'Kan ikke delegeres enkeltvis'], [eiere.filter((e) => e.tjenester.some((t) => t.enkeltvis)).length, 'Tjenesteeiere med enkelttilganger']])}
-<p class="varsel">${ikon.info}<span>Oversikten viser hva tjenesteeierne har registrert. Det er Altinn som bestemmer hva den enkelte faktisk får se og kan delegere, for eksempel ut fra rollene du har i Enhetsregisteret og tilgangspakkene og enkelttilgangene du har fått.${esc(forTekst)}</span></p>
 <form class="enk-filter" role="search" aria-label="Filtrer enkelttilganger" data-enk-filter>
 <div class="enk-felt"><label for="enk-q">Søk i tjenestene</label><input id="enk-q" class="felt" type="search" autocomplete="off" spellcheck="false" placeholder="Tittel eller id" value="${esc(f.q)}"></div>
 <div class="enk-felt"><label for="enk-eier">Tjenesteeier</label><select id="enk-eier" class="felt"><option value="">Alle tjenesteeiere</option>${eiere.map((e) => `<option value="${esc(e.id)}"${e.id === f.eier ? ' selected' : ''}>${esc(e.navn)}</option>`).join('')}</select></div>

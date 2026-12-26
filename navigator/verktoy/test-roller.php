@@ -1325,6 +1325,10 @@ foreach ([
 }
 $ut = $drift(array_replace($god, ['lagring' => "$NAV/lagring/navigatoren-prove", 'lagringIWebroten' => true]), $sjekkDrift);
 sjekk('drift: lagring under lagring/ i webroten er lov med lagringIWebroten (webhotell)', $ut === 'OK', $ut);
+// PHP hos one.com kaster TypeError når mail() får det femte argumentet (-f).
+$ut = $drift(array_replace_recursive($god, ['epost' => ['metode' => 'mail']]), 'function mail(...$a) { if (count($a) > 4) { throw new TypeError("null given"); } echo "sendt til $a[0]"; return true; } '
+    . 'r_send_epost("a@eksempel.no", "Emne", "Tekst");', '', '-d disable_functions=mail');
+sjekk('e-post med mail() sendes også der PHP ikke tar imot -f (one.com)', $ut === 'sendt til a@eksempel.no', $ut);
 $ut = $drift(array_replace($god, ['lagring' => $TMP]), $sjekkDrift);
 sjekk('drift: konfigfila (med hemmeligheten og SMTP-passordet) i lagringsmappa gir 503', str_starts_with($ut, '503 ') && str_contains($ut, 'kan ikke ligge i lagringsmappa'), $ut);
 $lokal = array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost']]]);

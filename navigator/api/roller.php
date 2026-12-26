@@ -123,6 +123,7 @@ function rk(): array
     $k = array_replace_recursive([
         // Standardverdiene under er bare for utvikling (php -S). I drift krever r_driftssjekk() en konfigfil.
         'lagring' => __DIR__ . '/../lagring',
+        'lagringIWebroten' => false,
         'basisUrl' => '',
         'utvikling' => false,
         'hemmelighet' => '',
@@ -184,7 +185,10 @@ function r_driftssjekk(): void
         $lagring = dirname($lagring);
     }
     $lagring = (realpath($lagring) ?: $lagring) . $hale;
-    if ($webrot !== false && ($lagring === $webrot || str_starts_with(rtrim($lagring, '/') . '/', $webrot . '/'))) {
+    // Webhotell der PHP bare kan skrive i webroten: bare under lagring/, som er sperret i navigator/.htaccess i tillegg til
+    // sperren r_klargjor() legger i mappa selv.
+    $tillatt = $k['lagringIWebroten'] === true && $webrot !== false && str_starts_with($lagring, $webrot . '/lagring/');
+    if (!$tillatt && $webrot !== false && ($lagring === $webrot || str_starts_with(rtrim($lagring, '/') . '/', $webrot . '/'))) {
         $ikke('lagringsmappa må ligge utenfor webroten');
     }
     // Konfigfila har serverhemmeligheten og SMTP-passordet. Ligger den i lagringsmappa, følger de med dataene.

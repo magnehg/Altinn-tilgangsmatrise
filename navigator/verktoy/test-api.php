@@ -7,7 +7,7 @@
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
  * Utfasede roller og tjenester (data/fjernede.json) er tatt ut av dataene: ingen svar har dem eller spor av dem, og søk på titlene
  * deres gir ingen treff. Gamle parametre fra eldre lenker (versjon=, a2=, sektor=) ignoreres.
- * Dekker også navn («Navigatøren»), logoen «Grønn rute», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
+ * Dekker også navn («Navigatøren»), logoen «Ring gjennom», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -160,15 +160,15 @@ file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
 sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
     Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
 
-/** Logoen «Grønn rute»: alle seks delene (bunn, startstrek, startpunkt, rute, mål, målpunkt) og ingen klasser fra kompass- eller fjell-logoen. */
+/** Logoen «Ring gjennom»: alle fem delene (bunn, ring, nål, blad, hale) og ingen klasser fra kompass- eller fjell-logoen. */
 function har_logo(string $html): bool
 {
-    foreach (['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'] as $del) {
+    foreach (['bunn', 'ring', 'nal', 'blad', 'hale'] as $del) {
         if (!str_contains($html, 'class="merke-' . $del . '"')) {
             return false;
         }
     }
-    return !preg_match('/merke-(fjell|sjo|skive|nord|sor|strek|ramme|nav)\b(?!n)/', $html);
+    return !preg_match('/merke-(rute|fjell|sjo|skive|nord|sor|strek|ramme|nav)\b(?!n)/', $html);
 }
 
 function sammenlign_norsk_test(string $a, string $b): int
@@ -999,14 +999,14 @@ $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
 sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. Navigatøren #u', $html));
-sjekk('index.html: logoen «Grønn rute» (aria-hidden, alle seks deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
+sjekk('index.html: logoen «Ring gjennom» (aria-hidden, alle fem deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
     && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>'));
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
 $f = hent('GET', '/assets/favicon.svg');
-sjekk('favicon.svg: 200, SVG med logoen «Grønn rute» (grønn rute, kobberfarget mål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
-    && str_contains($f['kropp'], 'M18 17L46 47') && str_contains($f['kropp'], '#5fb0a3') && str_contains($f['kropp'], '#c9822f'));
+sjekk('favicon.svg: 200, SVG med logoen «Ring gjennom» (grønn ring, kobberfarget nål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
+    && str_contains($f['kropp'], 'M40.74 12.36A21.5') && str_contains($f['kropp'], '#5fb0a3') && str_contains($f['kropp'], '#c9822f'));
 $NAVDIR = dirname(__DIR__);
 $synlig = '';
 foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-tekster.js', 'api/roller.php'] as $fil) {
@@ -1022,7 +1022,7 @@ $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
 sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && har_logo($gammel)
-    && str_contains($gammel, "M18 17L46 47' stroke='%235fb0a3'")
+    && str_contains($gammel, "M40.74 12.36A21.5")
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && (bool) preg_match($BUNN_HTML, $gammel));
 
 echo "sikkerhetshoder (CSP m.fl. i .htaccess, nginx.conf.eksempel og router.php)\n";

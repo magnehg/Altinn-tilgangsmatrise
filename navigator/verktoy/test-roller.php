@@ -1282,6 +1282,7 @@ foreach ([
     'e-post i logg-modus' => [array_replace_recursive($god, ['epost' => ['metode' => 'logg']]), 'mail eller smtp'],
     'basisUrl med http://' => [array_replace($god, ['basisUrl' => 'http://navigator.eksempel.no/']), 'https://'],
     'lagring i webroten' => [array_replace($god, ['lagring' => "$NAV/lagring"]), 'utenfor webroten'],
+    'lagring i webroten utenfor lagring/, selv med lagringIWebroten' => [array_replace($god, ['lagring' => "$NAV/data/ny", 'lagringIWebroten' => true]), 'utenfor webroten'],
     'lagring i webroten via ..' => [array_replace($god, ['lagring' => "$NAV/api/../lagring/ny"]), 'utenfor webroten'],
     'SMTP uten TLS mot ekstern vert' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen']]]), 'uten TLS'],
     'SMTP uten TLS med passord mot localhost' => [array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost', 'bruker' => 'u']]]), 'uten TLS'],
@@ -1289,6 +1290,8 @@ foreach ([
     $ut = $drift($k, $sjekkDrift);
     sjekk("drift: $navn gir 503", str_starts_with($ut, '503 ') && str_contains($ut, $forventet), $ut);
 }
+$ut = $drift(array_replace($god, ['lagring' => "$NAV/lagring/navigatoren-prove", 'lagringIWebroten' => true]), $sjekkDrift);
+sjekk('drift: lagring under lagring/ i webroten er lov med lagringIWebroten (webhotell)', $ut === 'OK', $ut);
 $ut = $drift(array_replace($god, ['lagring' => $TMP]), $sjekkDrift);
 sjekk('drift: konfigfila (med hemmeligheten og SMTP-passordet) i lagringsmappa gir 503', str_starts_with($ut, '503 ') && str_contains($ut, 'kan ikke ligge i lagringsmappa'), $ut);
 $lokal = array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost']]]);

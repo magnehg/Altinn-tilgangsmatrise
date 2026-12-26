@@ -80,7 +80,7 @@ const allTekst = (side) => side.evaluate(() => {
   });
   return deler.join('\n') + '\n' + location.href;
 });
-/** Navn, logo («Grønn rute»: bunn, startstrek og startpunkt, rute, mål og målpunkt), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo («Ring gjennom»: bunn, ring, nål, blad og hale), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden og Om-siden
@@ -90,7 +90,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
   if (!/^Navigatøren/.test((document.querySelector('.topp .merke') || { getAttribute: () => '' }).getAttribute('aria-label') || '')) avvik.push('aria-label på merket');
-  if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
+  if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][type="image/svg+xml"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
   // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
@@ -1145,15 +1145,15 @@ const grafen = (side) => side.evaluate(() => {
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
     && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText), SLAGORD_APP));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
-  sjekk('favicon.svg finnes og er logoen «Grønn rute» i SVG (grønn rute, kobberfarget mål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M18 17L46 47/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
+  sjekk('favicon.svg finnes og er logoen «Ring gjennom» i SVG (grønn ring, kobberfarget nål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M40.74 12.36A21.5/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
   const gammel = await kontekst.newPage();
   gammel.on('pageerror', (e) => konsoll.push('pageerror (gammel oversikt): ' + e.message));
   await gammel.goto('file://' + path.resolve(__dirname, '../../index.html') + '#pakker');
   await gammel.waitForSelector('.merke-navn');
   const go = await gammel.evaluate((bunn) => ({ navn: document.querySelector('.merke-navn').textContent, slagord: (document.querySelector('.merke-slagord') || {}).textContent,
-    logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav'),
-    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
+    logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['bunn', 'ring', 'nal', 'blad', 'hale'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav'),
+    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M40.74 12.36A21.5'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
   sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)

@@ -135,12 +135,12 @@ const etikettIkon = (side, boks, navn = '') => side.evaluate(([b, n]) => {
   return !!ik && getComputedStyle(ik).stroke !== 'none' && ik.getBoundingClientRect().width === 15 && (!n || o.textContent === n) && (!h1 || o.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top + 1);
 }, [boks, navn]);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
-/** Navn, logo («Grønn rute»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo («Ring gjennom»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
-  if (['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
+  if (['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
   // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)

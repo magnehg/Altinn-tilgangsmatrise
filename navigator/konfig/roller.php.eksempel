@@ -15,6 +15,9 @@
 return [
     // Skrivbar mappe for JSON-filene. Påkrevd utenfor webroten, eiet av webserverbrukeren, rettighet 0700.
     'lagring' => '/var/lib/datanavigator',
+    // Bare på webhotell der PHP ikke kan skrive utenfor webroten: en mappe med tilfeldig navn under lagring/ (sperret i .htaccess).
+    // 'lagring' => dirname(__DIR__) . '/lagring/<16 tilfeldige tegn>',
+    // 'lagringIWebroten' => true,
 
     // Adressen til Navigatøren slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
     // peker hit; den utledes aldri fra Host-hodet i produksjon).

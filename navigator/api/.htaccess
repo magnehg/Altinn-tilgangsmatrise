@@ -7,6 +7,11 @@ CGIPassAuth On
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Som i navigator/.htaccess: http til https bak en mellomtjener som tar https.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{ENV:HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} =http
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
     RewriteCond %{REQUEST_FILENAME} !-f
     # B: ruten kodes på nytt i spørrestrengen. Uten B avviser Apache 2.4.56+ ruter med mellomrom eller linjeskift
     # med 403 (AH10411) i stedet for at API-et svarer 400, og & eller # i ruten ville blitt tolket som nye parametre.

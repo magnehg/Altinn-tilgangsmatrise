@@ -71,7 +71,7 @@ Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen 
 | `…/navigator/data/` | Datafilene fra git, og versjonsmappene, `.aktiv` og `.cache/` som PHP lager | `deploy:www-data`, **2775** (PHP må kunne skrive her; setgid gjør at nye filer får gruppen `www-data`) |
 | `…/navigator/konfig/roller.php` | Konfig med hemmeligheter (ikke i git) | `root:www-data`, **0640** |
 | `/var/lib/datanavigator/` | Lagringsmappa: Ditt arbeidsområde, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
-| `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter). |
+| `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter uten `lagringIWebroten`, se «Webhotell»). |
 
 `www-data` er webserverbrukeren på Debian og Ubuntu. Med PHP-FPM er det brukeren i poolen (`user =`). På et webhotell er det kontoens egen bruker. Kjør alle verktøyene på kommandolinjen som den samme brukeren, for eksempel `sudo -u www-data php …`, så filene får riktig eier.
 
@@ -219,6 +219,8 @@ På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter
 Blir ikke runden ferdig, fortsetter den ved første ping neste time, og de gamle dataene gjelder så lenge. En runde som er eldre enn 36 timer (`maksRundealder`), startes på nytt. Feiler kall i 5 ping (`maksFeiledePing`), eller blir ping drept av webhotellet, gis runden opp; da står årsaken i loggen, og ny runde starter etter `ventEtterFeil` (30 minutter, i praksis neste time). Ser du i loggen at ping blir avbrutt («Forrige ping … ble avbrutt før det ble ferdig»), er `tidPerKall + kallTidsavbrudd` høyere enn webhotellets grense, eller `memory_limit` for lav i byggepinget.
 
 Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Går runden over flere timer, er resten av dataene hentet senere; loggen sier fra ved bygget.
+
+**Lagringsmappa på webhotellet.** Kan ikke PHP skrive utenfor webroten (one.com), sett `'lagring' => dirname(__DIR__) . '/lagring/<16 tilfeldige tegn>'` og `'lagringIWebroten' => true` i `konfig/roller.php`. Mappa sperres av `navigator/.htaccess` og av sin egen `.htaccess`. Sjekk etter opplasting at `https://<vert>/lagring/` og `https://<vert>/data/meta.json` gir 403. Får du noe annet, mangler `.htaccess`-filene (Mac skjuler dem i Finder; vis dem med Cmd + Shift + punktum).
 
 #### Besøksdrevet oppdatering (anbefalt på webhotell)
 

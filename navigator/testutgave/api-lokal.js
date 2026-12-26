@@ -352,8 +352,8 @@ export function lagApi({ hent }) {
       antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
     };
   }
-  /** Hvordan en pakke gis (pakke_via i index.php): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal' (vergemålsrolle
-   *  fra Sivilrettsforvaltningen) og/eller 'nuf' (pakke bare for NUF, id som slutter på -nuf), i den rekkefølgen; tom liste =
+  /** Hvordan en pakke gis (pakke_via i index.php): 'er' (rolle i Enhetsregisteret, også alle NUF-pakkene, id som slutter på
+   *  -nuf), 'privatperson' og/eller 'vergemal' (vergemålsrolle fra Sivilrettsforvaltningen), i den rekkefølgen; tom liste =
    *  må delegeres (eller gis på annen måte når kanDelegeres er false). */
   function pakkeVia(D, p) {
     const via = new Set();
@@ -365,8 +365,8 @@ export function lagApi({ hent }) {
       else if (rid === 'privatperson') via.add('privatperson');
       else if (kilde === 'Sivilrettsforvaltningen' || String(r.urn || '').startsWith('urn:altinn:external-role:cra:')) via.add('vergemal');
     }
-    if (String(p.id).endsWith('-nuf')) via.add('nuf');
-    return ['er', 'privatperson', 'vergemal', 'nuf'].filter((k) => via.has(k));
+    if (String(p.id).endsWith('-nuf')) via.add('er');
+    return ['er', 'privatperson', 'vergemal'].filter((k) => via.has(k));
   }
   async function ruteTjeneste(D, P, id0) {
     let id = sjekkId(id0);

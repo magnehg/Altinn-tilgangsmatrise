@@ -106,6 +106,17 @@ async function gaa(side, hash) {
   await side.waitForFunction((h) => location.hash === h || location.hash.startsWith(h), hash);
   await klar(side);
 }
+/** Ikonene i Ditt arbeidsområde: samtlige «E» har forklaringsboble og tilgjengelig navn, handlingsikonene har én setning for hele
+ *  rekken som navn og boble, og ingen ikoner er fokuserbare inne i lenker og knapper. */
+const ikonsjekk = async (side, hvor) => {
+  const m = await side.evaluate(() => {
+    const e = [...document.querySelectorAll('.e-svg')].filter((x) => x.checkVisibility());
+    const hl = [...document.querySelectorAll('.k-hl')].filter((x) => x.checkVisibility());
+    return { e: e.length, hl: hl.length, eFeil: e.filter((x) => { const b = x.closest('[data-boble]'); return !b || b.dataset.boble !== 'Enkelttilgang: kan delegeres som enkelttilgang.' || !/enkelttilgang/i.test(b.getAttribute('aria-label') || b.textContent); }).map((x) => x.parentElement.outerHTML.slice(0, 160)),
+      hlFeil: hl.filter((x) => x.getAttribute('aria-label') !== x.dataset.boble || !/^Du kan .+\.$/.test(x.dataset.boble)).map((x) => x.outerHTML.slice(0, 160)), inni: document.querySelectorAll('a[href] [tabindex], button [tabindex]').length };
+  });
+  sjekk(`ikonene i ${hvor}: alle «E» (${m.e}) og handlingsrekker (${m.hl}) har forklaringsboble og navn`, m.e > 0 && m.hl > 0 && !m.eFeil.length && !m.hlFeil.length && !m.inni, JSON.stringify([m.eFeil[0], m.hlFeil[0], m.inni]));
+};
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 /** Åpner «Legg til»-menyen i rolleredigeringen og velger en type (pakke, skr, enkelt). */
 async function leggTil(side, type) {
@@ -405,6 +416,9 @@ let server;
   sjekk('rediger pakke: «Brukes i roller (1)»', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   sjekk('rediger pakke: pakken Skoleleder er åpen med valgte rader', (await side.$$eval('.r-tjrad.valgt', (l) => l.length)) >= 3);
   await bilde(side, 'RS10-pakke-rediger');
+  const eAlene = await side.evaluate(() => [...document.querySelectorAll('.r-tjrad .enk-ikon')].filter((e) => { const r = document.createRange(), t = e.closest('.enk-fest').previousSibling; r.selectNodeContents(t); const linje = [...r.getClientRects()].at(-1), b = e.getBoundingClientRect(); return b.top > linje.bottom - 2; }).length);
+  sjekk('pakkeredigeringen: «E» står aldri alene på en ny linje', eAlene === 0, String(eAlene));
+  await ikonsjekk(side, 'pakkeredigeringen');
   await side.click('#r-avbryt-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
   await klar(side);
@@ -492,6 +506,7 @@ let server;
     sjekk('tematisk: overskriften for enkelttilganger gjentar seg ikke («Enkelttilganger (1)», ikke «Enkelttilgang Enkelttilganger»)', enkOverskrift.length >= 1 && enkOverskrift.every((k) => /^Enkelttilganger \(\d+\)$/.test(k.trim())), enkOverskrift.join(' | '));
     sjekk('valget huskes i nettleseren (navigator-roller-visning)', await side.evaluate(() => localStorage.getItem('navigator-roller-visning')) === 'tematisk');
     await bilde(side, 'RS09-alle-tematisk');
+    await ikonsjekk(side, '«Alle tjenester rollen gir»');
     await side.reload();
     await klar(side);
     await side.click('#r-vis-alle');
@@ -682,6 +697,12 @@ let server;
   const kartHref = await side.getAttribute('#r-vis-kart', 'href');
   sjekk('«Vis i datakart» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);
   await bilde(side, 'RS12-samlet-tilgang');
+  await ikonsjekk(side, 'samlet tilgang');
+  const samIk = await side.evaluate(() => { const r = document.querySelector('#r-samlet-tabell tr.r-overlapp'); return { note: r.querySelector('.r-overlapp-note').textContent, ikoner: r.querySelectorAll('td .k-hl-en svg').length, gamle: document.querySelectorAll('.r-hlvis').length, stiplet: /stiplet kant/.test(document.querySelector('#innhold, main').textContent) }; });
+  sjekk('samlet tilgang: handlingene er ikoner, og hva bare én kilde gir, står som tekst i kolonnen Overlapp', / bare fra /.test(samIk.note) && samIk.ikoner > 1 && !samIk.gamle && !samIk.stiplet, JSON.stringify(samIk));
+  await side.hover('#r-samlet-tabell tbody .k-hl');
+  await side.waitForSelector('#boble:not([hidden])');
+  sjekk('samlet tilgang: forklaringsboblen gjelder hele rekken av handlinger, og Esc lukker den', /^Du kan .+\.$/.test(await tekst(side, '#boble')) && (await side.keyboard.press('Escape'), await side.isHidden('#boble')), await tekst(side, '#boble'));
   const csv = await lastNed(side, '#r-eksport-csv');
   sjekk('CSV: filnavn og kolonner', /\.csv$/.test(csv.navn) && /kan_delegeres_enkeltvis/.test(csv.innhold.split('\n')[0]), csv.navn + ' ' + csv.innhold.split('\n')[0]);
   sjekk('CSV: enkelttilgangen med kilden «Enkelttilgang»', csv.innhold.split('\n').some((l) => l.includes('nav_syfo_dialog') && l.includes('Enkelttilgang')));

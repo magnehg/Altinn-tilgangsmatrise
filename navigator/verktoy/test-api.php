@@ -226,7 +226,7 @@ sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tj
 sjekk('gis av 7 pakker', count($t['gisAv']['pakker'] ?? []) === 7, (string) count($t['gisAv']['pakker'] ?? []));
 sjekk('pakkene har handlinger og område', har_nokler($t['gisAv']['pakker'][0] ?? null, ['id', 'navn', 'omrade', 'handlinger']));
 sjekk('eier Skatteetaten', ($t['eier']['id'] ?? '') === 'skatteetaten');
-// via: hvordan pakken gis (typeikonet i detaljkortet): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal', 'nuf', eller tom (må delegeres)
+// via: hvordan pakken gis (typeikonet i detaljkortet): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal', eller tom (må delegeres)
 $via = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler'])], $t['gisAv']['pakker']), 'via', 'id');
 sjekk('pakkene har via: A-ordningen og Ansvarlig revisor via ER-rolle, Arbeidsliv via Privatperson', ($via['a-ordning'] ?? '') === 'er' && ($via['ansvarlig-revisor'] ?? '') === 'er'
     && ($via['innbygger-arbeidsliv'] ?? '') === 'privatperson' && array_reduce($t['gisAv']['pakker'], fn($ok, $p) => $ok && is_array($p['via'] ?? null), true), json_encode($via));
@@ -238,16 +238,16 @@ $te = hent('GET', '/api/tjeneste/app_fhi_fhi-innsyn-daar-skjema')['json'];
 $p = array_values(array_filter($te['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'eksplisitt'))[0] ?? null;
 sjekk('via: Eksplisitt tjenestedelegering har tom via og kanDelegeres false', $p !== null && $p['via'] === [] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 // Vergemål: pakker gitt av vergemålsroller fra Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) får 'vergemal'.
-// NUF: pakkene for norskregistrerte utenlandske foretak (id …-nuf) får 'nuf'; Tjenester NUF gis også av NUF-rollene i Enhetsregisteret.
+// NUF: pakkene for norskregistrerte utenlandske foretak (id …-nuf) får 'er', også de som ikke har noen roller i Altinns metadata.
 $tvg = hent('GET', '/api/tjeneste/app_nb_utbetaling-forsikringsoppgjor')['json'];
 $vv = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler']) . '|' . json_encode($p['kanDelegeres'] ?? null)], $tvg['gisAv']['pakker'] ?? []), 'via', 'id');
 sjekk('via: vergemålspakkene (Bank - Representasjon dagligbank, Forsikringsselskap) har via vergemal og kan ikke delegeres', ($vv['vergemal-bank-representasjon-dagligbank'] ?? '') === 'vergemal|false'
     && ($vv['vergemal-forsikringsselskap-forvalte-forsikringsavtaler'] ?? '') === 'vergemal|false', json_encode($vv));
-sjekk('via: Tjenester NUF har via er og nuf (gis av Kontaktperson NUF og Norsk representant i Enhetsregisteret)', ($vv['tjenester-nuf'] ?? '') === 'er,nuf|true', json_encode($vv));
+sjekk('via: Tjenester NUF har via er (gis av Kontaktperson NUF og Norsk representant i Enhetsregisteret)', ($vv['tjenester-nuf'] ?? '') === 'er|true', json_encode($vv));
 $p = array_values(array_filter(hent('GET', '/api/tjeneste/svv-maskinportenschemaid-81')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'maskinporten-scopes-nuf'))[0] ?? null;
-sjekk('via: Delegerbare Maskinporten scopes - NUF (ingen roller i Altinns metadata, kan ikke delegeres) har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
+sjekk('via: Delegerbare Maskinporten scopes - NUF (ingen roller i Altinns metadata, kan ikke delegeres) har via er', $p !== null && $p['via'] === ['er'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 $p = array_values(array_filter(hent('GET', '/api/tjeneste/altinn_access_management_consent')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'ffor-tilgangsstyrer-nuf'))[0] ?? null;
-sjekk('via: Forretningsfører-tilgangsstyrer NUF har via nuf', $p !== null && $p['via'] === ['nuf'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
+sjekk('via: Forretningsfører-tilgangsstyrer NUF har via er', $p !== null && $p['via'] === ['er'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 sjekk('gis av roller', count($t['gisAv']['roller'] ?? []) >= 1 && har_nokler($t['gisAv']['roller'][0], ['id', 'navn', 'kilde', 'handlinger', 'gruppe', 'visningskilde', 'teknisk', 'skjult', 'tilsvarendePakke', 'troligFeil']));
 // Alle rollekodene i reglene er med i gisAv.roller, merket: tekniske koder og pakke-id-er brukt som rollekode kan holdes utenfor «Gis av».
 $tk = array_column(hent('GET', '/api/tjeneste/app_krt_krt-1015a-1')['json']['gisAv']['roller'] ?? [], null, 'id');

@@ -404,13 +404,12 @@ function pakke_tilganger(array $D, array $p): array
 
 /**
  * Hvordan en pakke gis, til typeikonet i detaljkortet for tjenesten: 'er' når en rolle i Enhetsregisteret gir pakken,
- * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, 'vergemal' når en vergemålsrolle fra
- * Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) gjør det, og 'nuf' for pakkene som bare gjelder norskregistrerte
- * utenlandske foretak (id som slutter på -nuf). To av NUF-pakkene (Delegerbare Maskinporten scopes - NUF og
- * Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata og kan ikke delegeres; uten 'nuf' ville de stått
- * uten ikon. Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
+ * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, og 'vergemal' når en vergemålsrolle fra
+ * Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) gjør det. Pakkene for norskregistrerte utenlandske foretak (id som
+ * slutter på -nuf) får alltid 'er': de følger av roller i Enhetsregisteret, men to av dem (Delegerbare Maskinporten scopes -
+ * NUF og Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata. Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
  * Vergemålspakkene har feltet vergemalsomrade (vergemålsområdet er slått sammen med pakken og står ikke i roller).
- * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke, og står heller ikke i roller på pakkene. Rekkefølgen er fast: er, privatperson, vergemal, nuf.
+ * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke, og står heller ikke i roller på pakkene. Rekkefølgen er fast: er, privatperson, vergemal.
  */
 function pakke_via(array $D, array $p): array
 {
@@ -430,9 +429,9 @@ function pakke_via(array $D, array $p): array
         }
     }
     if (str_ends_with((string) $p['id'], '-nuf')) {
-        $via['nuf'] = true;
+        $via['er'] = true;
     }
-    return array_values(array_filter(['er', 'privatperson', 'vergemal', 'nuf'], fn($k) => !empty($via[$k])));
+    return array_values(array_filter(['er', 'privatperson', 'vergemal'], fn($k) => !empty($via[$k])));
 }
 
 /*

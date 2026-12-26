@@ -74,9 +74,9 @@ svg { flex: none; }
   padding: 10px 12px 4px;
 }
 .sok-treff {
-  display: flex; flex-direction: column; gap: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer;
-  min-height: 44px; justify-content: center;
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; cursor: pointer; min-height: 44px;
 }
+.sok-treff .rad-tekst { flex: 1 1 0; }
 .sok-treff[aria-selected="true"] { background: var(--accentSoft); box-shadow: inset 0 0 0 2px var(--accent); }
 .sok-treff:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
 .sok-navn { font-weight: 600; font-size: 15px; overflow-wrap: break-word; hyphens: auto; }
@@ -161,10 +161,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   white-space: nowrap;
 }
 .tomt { color: var(--muted); font-size: 15px; margin: 0; }
-/* Enkelttilganger: tjenester som kan delegeres enkeltvis. Grønn med pluss (accentInk på accentSoft), som ikonet (.enk-ikon)
-   og pluss-ikonet for enkelttilgang i detaljkortet for tjenesten. */
-.merkelapp.enkeltvis { gap: 4px; padding-left: 4px; border-color: var(--ab1); color: var(--accentInk); background: var(--accentSoft); }
-.merkelapp.enkeltvis svg { display: block; flex: none; }
 .merkelapp.ikke-enkeltvis { color: var(--muted); }
 .rad-tittel .merkelapp { margin-left: 6px; vertical-align: 2px; }
 .h1 .merkelapp { margin-left: 10px; vertical-align: middle; font-family: 'Source Sans 3', system-ui, sans-serif; }
@@ -172,8 +168,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .enkeltvis-linje.ja { align-items: center; border-color: var(--ab2); background: var(--surface); color: var(--accentInk); }
 .enkeltvis-linje strong { color: inherit; }
 .enkeltvis-tegn { flex: none; font-weight: 700; width: 1em; text-align: center; }
-.enkeltvis-linje .enk-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 5px; color: var(--accentInk); background: var(--accentSoft); }
-.enkeltvis-linje .enk-merke svg { display: block; }
+.enk-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 5px; color: var(--accentInk); }
+.enk-merke svg { display: block; width: 20px; height: 20px; }
 .enkeltvis-linje a { color: inherit; }
 .fakta-lenke, .nokkeltall dd a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--ab3); }
 .fakta-lenke:hover, .nokkeltall dd a:hover { color: var(--accentInk); text-decoration-color: currentColor; }
@@ -202,12 +198,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kort-hode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 20px; border-bottom: 1px solid var(--l2); }
 .kort-hode h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .kort-hode .sum { font-size: 14px; color: var(--muted); }
-.forklaring { margin-left: auto; display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
-.forklaring span { display: inline-flex; align-items: center; gap: 6px; }
-.forklaring i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-.forklaring .f-les { background: var(--ok); }
-.forklaring .f-skriv { background: var(--accent); }
-.forklaring .f-ovr { border: 1px solid var(--i2); }
 .radliste { list-style: none; margin: 0; padding: 6px; }
 .rad {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; padding: 12px 14px;
@@ -219,14 +209,20 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .rad-tittel { font-weight: 600; font-size: 16px; overflow-wrap: break-word; hyphens: auto; }
 .rad-under { font-size: 13px; color: var(--muted); overflow-wrap: break-word; hyphens: auto; }
 .rad-under .mono { font-size: 12px; }
-.handlinger { display: flex; flex-wrap: wrap; gap: 6px; }
-.hl {
-  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px;
-  font-size: 13px; font-weight: 600; background: var(--surface); color: var(--text2); border: 1px solid var(--l6); white-space: nowrap;
-}
-.hl.les { background: var(--okSoft); color: var(--okInk); border-color: var(--okB); }
-.hl.skriv { background: var(--accentSoft); color: var(--accentInk); border-color: var(--ab1); }
-.hl.ingen { font-weight: 400; color: var(--muted); border-style: dashed; }
+/* Ikonet foran raden viser hva raden er (eske, dokument eller «E»): stort og midtstilt mot linjene, lite på rader med én linje. */
+.rad:has(> .rad-ik) { flex-wrap: nowrap; }
+.rad-ik { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; color: var(--accentInk); }
+.rad-ik svg { display: block; width: 34px; height: 34px; stroke-width: 1; }
+.rad-ik-e svg { width: 30px; height: 30px; stroke-width: initial; }
+.rad-ik.liten { width: 22px; height: 22px; }
+.rad-ik.liten svg { width: 22px; height: 22px; stroke-width: 1.3; }
+.rad-hoved { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.rad-hoved > .rad-tekst { flex-basis: 170px; }
+.handlinger { flex-wrap: wrap; justify-content: flex-end; }
+.handlinger.k-hl { gap: 2px 7px; min-height: 28px; }
+.handlinger.k-hl svg { width: 19px; height: 19px; }
+/* «Uten regel» og «Uten handlinger» (tekst: det finnes ikke noe ikon å vise) */
+.hl.ingen, .k-hl-ingen { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px dashed var(--l6); border-radius: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .mer { padding: 12px 20px 16px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--l2); margin: 0; }
 
 /* forside */
@@ -330,7 +326,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .filter-gruppe { flex-wrap: wrap; }
   .h1 { font-size: 32px; }
   .panel { padding: 20px; }
-  .forklaring { margin-left: 0; }
 }
 
 /* ---------- verktøy i toppfeltet: om-lenke og innstillinger ---------- */
@@ -441,7 +436,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kontakt-linje { display: flex; gap: 10px; font-size: 14px; margin-top: 2px; }
 .kontakt-etikett { flex: 0 0 6.5em; color: var(--muted); }
 .kontakt-linje > span:last-child { min-width: 0; }
-.handlinger.smaa .hl { height: 22px; padding: 0 7px; font-size: 12px; }
 .ogsa-lenke .navn { display: flex; flex-direction: column; gap: 5px; }
 .ogsa-navn { overflow-wrap: break-word; hyphens: auto; }
 .andre { margin-top: 20px; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; padding: 18px 20px 14px; }
@@ -662,14 +656,15 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tf-pakke::after { transform: translate(0.64em, -0.64em); opacity: 0.4; }
 .tf-pakke .tf-navn { font-size: 1.05em; }
 .tf-ruter { display: flex; gap: 0.35em; }
-.tf-ruter i, .tf-rute-k { display: block; width: 0.95em; height: 0.95em; border-radius: 0.2em; background: var(--accent); }
+.tf-ruter i { display: block; width: 0.95em; height: 0.95em; border-radius: 0.2em; background: var(--accent); }
 .tf-eller { grid-column: 3; grid-row: 3; padding: 0.3em 0 0.9em; font-style: italic; color: var(--muted); text-align: center; }
 .tf-enkel {
   box-sizing: border-box; display: inline-flex; align-items: center; gap: 0.55em; height: 2.6em; margin: 0.5em auto 0.45em; padding: 0 0.95em 0 0.75em;
   border: 0.14em solid var(--kobber); border-radius: 0.55em; background: var(--surface);
 }
 .tf-enkel .tf-navn { font-size: 1.05em; }
-.tf-rute-k { background: var(--kobber); }
+.tf-rute-k { display: block; flex: none; border-radius: 0.2em; color: var(--kobberInk); }
+.tf-rute-k svg { display: block; width: 1.5em; height: 1.5em; }
 .tf-hva-e .tf-liten a { color: var(--kobberInk); }
 /* hva gir det */
 .tf-res { grid-column: 5; text-align: center; padding-bottom: 0.6em; }
@@ -740,21 +735,36 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 @media (forced-colors: active) {
   .tf-pakke, .tf-enkel, .tf-tj, .tf-chips li { border-color: CanvasText; }
-  .tf-ruter i, .tf-rute-k, .tf-strek::after, .tf-bue::after { background: CanvasText; }
+  .tf-ruter i, .tf-strek::after, .tf-bue::after { background: CanvasText; }
   .tf-pil { color: CanvasText; }
 }
 .tilgangsfigur figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .tilgangsfigur .tf-merknad { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 
-/* ikonet for enkelttilgang etter tjenesteeieren (erstatter merkelappen «Enkeltvis» i lister): grønt pluss
-   (accentInk på accentSoft), samme ikon som for enkelttilgang i detaljkortet for tjenesten */
-.enk-ikon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; vertical-align: -4px; margin-left: 6px;
-  color: var(--accentInk); background: var(--accentSoft); }
-.enk-ikon svg { display: block; width: 12px; height: 12px; }
-.h1 .enk-ikon { width: 30px; height: 30px; border-radius: 6px; vertical-align: 0.02em; margin-left: 10px; }
-.h1 .enk-ikon svg { width: 20px; height: 20px; }
-/* Med tvungne farger forsvinner den grønne flaten: en tynn ramme holder merket like synlig som ikonene i detaljkortet (.k-merke). */
-@media (forced-colors: active) { .enk-ikon, .enkeltvis-linje .enk-merke { border: 1px solid CanvasText; } }
+/* «E»: enkelttilgang. Rett på bakgrunnen i ikonfargen, med grå ramme, etter navnet på tjenesten. */
+.e-ramme { stroke: var(--l3); }
+/* «E» følger det siste ordet i navnet til ny linje og står aldri alene */
+.enk-fest { white-space: nowrap; }
+.enk-ikon { display: inline-flex; vertical-align: -3px; margin-left: 5px; border-radius: 4px; color: var(--accentInk); }
+.enk-ikon svg { display: block; width: 18px; height: 18px; }
+.h1 .enk-ikon { vertical-align: 0.02em; margin-left: 10px; border-radius: 6px; }
+.h1 .enk-ikon svg { width: 30px; height: 30px; }
+@media (forced-colors: active) {
+  .e-ramme { stroke: CanvasText; }
+  .enk-ikon, .enk-merke, .tf-rute-k, .rad-ik, .k-hl { color: CanvasText; }
+}
+
+/* ---------- forklaringsboblen (initBoble i app.js) ---------- */
+.boble {
+  position: fixed; z-index: 1100; width: max-content; max-width: min(560px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--l6); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+  font-size: 13.5px; line-height: 1.4; color: var(--ink);
+}
+.boble[hidden] { display: none; }
+[data-boble], [data-boble-fra] { cursor: help; }
+:is(a, button, label) [data-boble] { cursor: inherit; }
+@media (forced-colors: active) { .boble { border: 2px solid CanvasText; } }
+@media print { .boble { display: none; } }
 
 /* ikoner i «Data for» (Virksomhet, Privatperson, Alle) */
 #gjelder-for button { display: inline-flex; align-items: center; gap: 6px; }
@@ -1100,46 +1110,45 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
 @media print { .omradevelger, .mm-panel, .mm-slor, .mm-dialog { display: none !important; } }
 
 /* ---------- detaljkortet for tjenesten: «Sentrale | Alle» ---------- */
-/* Bryteren øverst til høyre i etikettraden, status i en pille, ikoner for hvordan tilgangen gis (samme grønne farge for alle)
-   med «?», kortet beskrivelse, tjenesteeier med «Gjelder for», én setning om hva pakken gir og en tett liste i «Gis også av».
-   Tekstene ved ikonene er skjult (men lest av skjermlesere) til «Vis forklaringer som tekst» er på (html.ikon-tekst). */
+/* Bryteren øverst til høyre i etikettraden, status i en pille, ikoner for hvordan tilgangen gis på faste plasser (rett på
+   bakgrunnen; det som ikke gjelder, i grått med skråstrek), kortet beskrivelse, tjenesteeier med «Gjelder for», én setning om hva pakken gir og en tett liste i «Gis også av».
+   Tekstene ved ikonene er skjult (men lest av skjermlesere) til «Ekstra tilgjengelig visning» er på
+   (html.ekstra-tilgj), som også gir «?»-knappen. */
 .k-etikett { align-items: center; flex-wrap: wrap; }
 .k-etikett-t { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .k-bryter { margin-left: auto; text-transform: none; letter-spacing: normal; padding: 2px; }
 .k-bryter button { height: 30px; padding: 0 12px; font-size: 13px; }
 .k-topp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.k-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--l5); border-radius: 999px; background: var(--l1); color: var(--text2); font-size: 12.5px; line-height: 1.5; }
-.k-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.k-status.avvik { border-color: var(--okB); background: var(--okSoft); color: var(--okInk); }
-.k-status.avvik::before { background: var(--ok); }
-.k-gis { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px; margin-left: auto; }
-html.ikon-tekst .k-gis { margin-left: 0; justify-content: flex-start; }
+.k-status { display: inline-flex; align-items: center; padding: 0; border: 0; border-radius: 999px; background: none; text-align: left; cursor: help; }
+.k-status-pille { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--l5); border-radius: 999px; background: var(--l1); color: var(--text2); font-size: 12.5px; line-height: 1.5; }
+.k-status-pille::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.k-status.avvik .k-status-pille { border-color: var(--okB); background: var(--okSoft); color: var(--okInk); }
+.k-status.avvik .k-status-pille::before { background: var(--ok); }
+.k-gis { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.k-gis-rekke { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; border-radius: 5px; }
+html.ekstra-tilgj .k-gis { margin-left: 0; }
+html.ekstra-tilgj .k-gis-rekke { justify-content: flex-start; gap: 4px 12px; }
 .k-ik { display: inline-flex; flex: none; }
 .k-ik svg { display: block; }
 .k-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.k-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 5px; color: var(--accentInk); background: var(--accentSoft); }
-.k-merke.k-ingen { background: none; }
-html.ikon-tekst .k-merke:not(.k-ingen) { width: auto; gap: 5px; padding: 0 8px 0 5px; }
-html.ikon-tekst .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-html.ikon-tekst .k-merke .k-tekst { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
-.k-hjelp { position: relative; display: inline-flex; }
-.k-sp { width: 24px; height: 24px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: var(--surface); color: var(--text2); font-size: 13px; font-weight: 700; line-height: 1; cursor: help; }
+.k-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 24px; height: 24px; border-radius: 5px; color: var(--accentInk); }
+.k-merke svg { width: 18px; height: 18px; }
+/* gjelder ikke for tjenesten: grått (minst 3:1 mot flaten) med skråstrek; streken har en kant i flatefargen */
+.k-ikke { color: var(--i2); }
+.k-ikke .k-tekst, .k-tr-ikke { color: var(--muted); }
+.k-strek-halo { stroke: var(--surface); }
+html.ekstra-tilgj .k-merke:not(.k-ingen) { gap: 5px; }
+html.ekstra-tilgj .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+html.ekstra-tilgj .k-merke .k-tekst { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.k-sp { display: none; flex: none; align-self: flex-start; width: 24px; height: 24px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: var(--surface); color: var(--text2); font-size: 13px; font-weight: 700; line-height: 1; cursor: help; }
+html.ekstra-tilgj .k-sp { display: inline-block; }
 .k-sp:hover { border-color: var(--accent); color: var(--accentInk); }
-.k-tips { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: min(310px, calc(100vw - 48px)); flex-direction: column; gap: 8px;
-  padding: 10px 12px; background: var(--surface); border: 1px solid var(--l6); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
-  font-size: 13px; line-height: 1.4; color: var(--ink); text-transform: none; letter-spacing: normal; font-weight: 400; text-align: left; }
-.k-tips::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 14px; } /* bro, så pekeren kan flyttes over forklaringen */
-.k-hjelp:is(:hover, :focus-within, .k-vis):not(.k-lukket) .k-tips { display: flex; }
-/* Med tekst ved ikonene brytes ikonene over flere linjer, og «?» kan havne langt til venstre: da festes forklaringen til
-   høyre kant av hele topplinjen (ikke til «?»), så den ikke går ut over kortets venstre kant. «?» er alltid sist, på nederste linje. */
-html.ikon-tekst .k-topp { position: relative; }
-html.ikon-tekst .k-hjelp { position: static; }
-.k-tr { display: flex; align-items: flex-start; gap: 8px; }
-.k-tr .k-merke { width: 20px; height: 20px; }
-.k-tr .k-merke svg { width: 14px; height: 14px; }
-.k-tr-hl { border-top: 1px solid var(--l4); padding-top: 8px; }
-.k-tr-hl .k-hl { margin-top: 2px; }
-html.ikon-tekst .k-tr-tips { display: none; } /* rådet om å slå på teksten trengs ikke når den er på */
+/* forklaringen av hele ikonrekken i boblen: én linje per ikon, og så handlingene */
+.k-tr { display: flex; align-items: center; gap: 8px; }
+.k-tr > .k-ik:not(.k-ikke) { color: var(--accentInk); }
+.k-tr > .k-ik svg { width: 18px; height: 18px; }
+.k-tr-hl { border-top: 1px solid var(--l4); padding-top: 8px; margin-top: 2px; }
+.boble .k-tekst { display: none; }
 .k-kortet { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .k-mer { min-height: 24px; padding: 0; border: 0; background: none; color: var(--accentInk); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .k-mer:hover { color: var(--accent); text-decoration-thickness: 2px; }
@@ -1152,13 +1161,13 @@ html.ikon-tekst .k-tr-tips { display: none; } /* rådet om å slå på teksten t
 .k-lbl { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .k-gf { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .k-gf-en { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; border: 1px solid var(--l6); border-radius: 6px; color: var(--ink); background: var(--surface); }
-html.ikon-tekst .k-gf-en { padding: 0 8px 0 6px; font-size: 12.5px; }
-.k-hl { display: inline-flex; align-items: center; flex: none; gap: 4px; color: var(--accentInk); }
+html.ekstra-tilgj .k-gf-en { padding: 0 8px 0 6px; font-size: 12.5px; }
+.k-hl { display: inline-flex; align-items: center; flex: 0 1 auto; flex-wrap: wrap; gap: 4px; border-radius: 4px; color: var(--accentInk); }
 .k-hl-en { display: inline-flex; align-items: center; gap: 3px; }
-.k-hl svg { width: 16px; height: 16px; }
-.k-bokstav { display: inline-flex; align-items: center; justify-content: center; min-width: 14px; font-size: 12px; font-weight: 700; line-height: 1; }
-html.ikon-tekst .k-hl { gap: 8px; }
-html.ikon-tekst .k-hl .k-tekst { font-size: 12.5px; font-weight: 600; }
+.k-hl svg { width: 18px; height: 18px; }
+html.ekstra-tilgj .k-hl { gap: 8px; }
+html.ekstra-tilgj .k-hl .k-tekst { font-size: 12.5px; font-weight: 600; }
+.k-gir .k-hl { flex: none; max-width: 50%; }
 .k-gir { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--l4); font-size: 15px; color: var(--ink); }
 .k-avvik { margin-top: 14px; font-size: 14px; }
 .k-kort .til-kart { margin: 14px 0 2px; }
@@ -1169,23 +1178,21 @@ html.ikon-tekst .k-hl .k-tekst { font-size: 12.5px; font-weight: 600; }
 .k-ogsa .k-li { display: flex; align-items: center; gap: 2px; padding-left: 6px; }
 .k-ogsa .k-li[hidden] { display: none; }
 .k-ogsa .k-rad { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 4px 6px; gap: 8px; flex-wrap: nowrap; }
-.k-li > .k-merke { width: 20px; height: 20px; }
-.k-li > .k-merke svg { width: 14px; height: 14px; }
+.k-li > .k-merke svg { width: 17px; height: 17px; }
 .k-rad .k-navn { flex: 0 1 auto; min-width: 0; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.k-rad .k-hl { gap: 2px; }
-.k-rad .k-hl svg { width: 14px; height: 14px; stroke: currentColor; } /* accentInk som i setningen, ikke --accent fra .ogsa-lenke svg */
+.k-rad .k-hl { gap: 3px; flex: none; }
+.k-rad .k-hl svg { width: 16px; height: 16px; stroke: currentColor; } /* accentInk som i setningen, ikke --accent fra .ogsa-lenke svg */
 .k-ogsa .k-rad .hvor { flex: 1 1 0; min-width: 0; max-width: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; line-height: 1.3; }
 .k-rad > .ikon-boks { flex: none; display: inline-flex; }
-html.ikon-tekst .k-ogsa .k-li { flex-wrap: wrap; padding-top: 6px; }
-html.ikon-tekst .k-ogsa .k-rad { flex: 1 1 240px; flex-wrap: wrap; row-gap: 2px; padding: 2px 6px 6px 0; }
-html.ikon-tekst .k-li > .k-merke { height: 22px; }
-html.ikon-tekst .k-rad .k-hl { gap: 6px; }
-html.ikon-tekst .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align: left; }
+html.ekstra-tilgj .k-ogsa .k-li { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
+html.ekstra-tilgj .k-ogsa .k-rad { flex: 1 1 240px; flex-wrap: wrap; row-gap: 2px; padding: 2px 6px 6px 0; }
+html.ekstra-tilgj .k-rad .k-hl { gap: 6px; }
+html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align: left; }
 /* «Alle»: «Gis også av» med hele navn og fullmaktsområde og tekst ved ikonene, som i det tidligere kortet (uavhengig av innstillingen). */
-.k-alle .k-ogsa .k-merke:not(.k-ingen) { width: auto; height: 22px; gap: 5px; padding: 0 8px 0 5px; }
+.k-alle .k-ogsa .k-merke:not(.k-ingen) { gap: 5px; }
 .k-alle .k-ogsa .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .k-alle .k-ogsa .k-merke .k-tekst, .k-alle .k-ogsa .k-hl .k-tekst { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
-.k-alle .k-ogsa .k-li { flex-wrap: wrap; padding-top: 6px; }
+.k-alle .k-ogsa .k-li { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
 .k-alle .k-ogsa .k-rad { flex: 1 1 240px; flex-wrap: wrap; row-gap: 2px; padding: 2px 6px 6px 0; }
 .k-alle .k-ogsa .k-rad .k-hl { gap: 6px; }
 .k-alle .k-ogsa .k-rad .k-navn { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; }
@@ -1206,26 +1213,30 @@ html.ikon-tekst .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align: l
   .k-mer { min-height: 44px; min-width: 44px; }
   .k-eier-t a { display: inline-flex; align-items: center; min-height: 44px; }
   .k-inn .ad-knapper .lenkeknapp, .k-inn .tre-knapp, .k-inn .ad-prov { min-height: 44px; } /* «Alle data» i «Alle» */
-  .k-sp { width: 44px; height: 44px; }
+  .k-sp { width: 44px; height: 44px; align-self: center; }
+  .k-status { min-height: 44px; min-width: 44px; }
+  .k-gis-rekke { min-height: 44px; }
+  .k-gir .k-hl { min-height: 44px; min-width: 44px; }
   .k-ogsa .k-rad { min-height: 44px; }
 }
 @media (forced-colors: active) {
   .k-bryter button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
-  .k-status::before { forced-color-adjust: none; background: CanvasText; }
-  .k-merke { border: 1px solid CanvasText; }
-  .k-merke.k-ingen { border: 0; }
-  .k-tips { border: 2px solid CanvasText; }
+  .k-status-pille::before { forced-color-adjust: none; background: CanvasText; }
+  .k-merke, .k-tr > .k-ik:not(.k-ikke) { color: CanvasText; }
+  .k-merke.k-ikke, .k-ikke, .k-ikke .k-tekst, .k-tr-ikke { color: GrayText; }
+  .k-ikke .e-ramme { stroke: GrayText; }
+  .k-strek-halo { stroke: Canvas; }
   .k-mer { color: LinkText; }
 }
 @media print {
-  .k-bryter, .k-hjelp, .k-mer, .k-flere { display: none !important; }
+  .k-bryter, .k-sp, .k-mer, .k-flere { display: none !important; }
   .k-kortet { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
   .k-ogsa .k-li[hidden] { display: flex !important; }
-  /* «?» skrives ikke ut, så ikonene får tekst ved siden av på papir. */
-  .k-inn .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
-  .k-inn .k-merke:not(.k-ingen) { width: auto; gap: 5px; padding: 0 8px 0 5px; }
-  .k-inn .k-merke .k-tekst, .k-inn .k-hl .k-tekst { font-size: 12.5px; font-weight: 600; }
-  .k-inn .k-hl { gap: 8px; }
+  /* Boblen finnes ikke på papir, så ikonene får tekst ved siden av. */
+  .k-inn .k-tekst, .handlinger .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .k-inn .k-merke:not(.k-ingen) { gap: 5px; }
+  .k-inn .k-merke .k-tekst, .k-inn .k-hl .k-tekst, .handlinger .k-tekst { font-size: 12.5px; font-weight: 600; }
+  .k-inn .k-hl, .handlinger.k-hl { gap: 8px; }
   .k-ogsa .k-li { flex-wrap: wrap; }
   .k-ogsa .k-rad { flex: 1 1 240px; flex-wrap: wrap; }
   .k-ogsa .k-rad .k-navn, .k-ogsa .k-rad .hvor { white-space: normal; overflow: visible; text-overflow: clip; }

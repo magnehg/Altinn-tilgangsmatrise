@@ -32,10 +32,10 @@
  * berøring (zoom, et trykk like ved et punkt i kartet, skuffen).
  * Detaljkortet for tjenesten: bryteren «Sentrale | Alle» (standard, huskes, gammel «Vis alle data» migreres), status, ikonene for
  * hvordan tilgangen gis (samme farge) med «?» (hover, fokus, Esc), setningen om hva pakken gir, tett «Gis også av» med «Vis alle»,
- * ingen org.nr. i «Sentrale», avviksvarsel, «Vis forklaringer som tekst», kontrast i alle temaene, axe, forced-colors og 390 px;
+ * ingen org.nr. i «Sentrale», avviksvarsel, «Ekstra tilgjengelig visning», kontrast i alle temaene, axe, forced-colors og 390 px;
  * ikke hånd-ikonet for pakker som ikke kan delegeres, pakker uten regel teller ikke, «Les hele beskrivelsen» etter smalere vindu,
  * Enter på «?», ingen lyttere som blir liggende, hele navn i «Alle», feilet henting av hele posten, utskrift og 320–1100 px med tekst;
- * ikonene for vergemål og NUF, status «Aktiv» uten avviksvarsel, og enkelttilgang som grønt pluss overalt (kontrast i alle temaene).
+ * ikonet for vergemål, status «Aktiv» uten avviksvarsel, alle statuskodene, og ikonene i listene: eske, dokument, «E» og handlingene (navn, forklaringsboble og kontrast i alle temaene).
  * Avslutter med kode 0 når alt er grønt. */
 'use strict';
 const { chromium } = require('playwright');
@@ -811,9 +811,9 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const el = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, status: document.querySelector('#enk-status').textContent,
     grupper: document.querySelectorAll('#enk-liste .enk-gruppe').length, rader: document.querySelectorAll('#enk-liste .rad').length,
-    ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, altinn: /bestemmer hva den enkelte faktisk får se/.test(document.querySelector('#innhold').textContent),
+    ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, foran: document.querySelectorAll('#enk-liste .rad > .rad-ik-e:first-child').length, etter: document.querySelectorAll('#enk-liste .enk-ikon').length, altinn: /bestemmer hva den enkelte faktisk får se/.test(document.querySelector('#innhold').textContent),
     smule: document.querySelector('#smuler').textContent }));
-  sjekk('#/enkelttilganger: 1 699 tjenester gruppert per tjenesteeier, bare enkeltvis', el.h1 === 'Enkelttilganger' && el.rader === 1699 && el.ikke === 0 && el.grupper > 50
+  sjekk('#/enkelttilganger: 1 699 tjenester gruppert per tjenesteeier, bare enkeltvis, med «E» foran navnet', el.h1 === 'Enkelttilganger' && el.rader === 1699 && el.ikke === 0 && el.foran === 1699 && el.etter === 0 && el.grupper > 50
     && el.status === '1\u00a0699 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
   sjekk('#/enkelttilganger: forklarer at Altinn bestemmer hva den enkelte får', el.altinn && /Enkelttilganger/.test(el.smule));
   await bilde(side, '15-enkelttilganger-liste');
@@ -824,7 +824,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.fill('#enk-q', '');
   await side.selectOption('#enk-vis', '0');
   await side.waitForFunction(() => location.hash === '#/enkelttilganger?vis=0');
-  const n0 = await side.evaluate(() => [document.querySelectorAll('#enk-liste .rad').length, document.querySelectorAll('#enk-liste .merkelapp.enkeltvis').length]);
+  const n0 = await side.evaluate(() => [document.querySelectorAll('#enk-liste .rad').length, document.querySelectorAll('#enk-liste .e-svg').length]);
   sjekk('#/enkelttilganger: filteret «Kan ikke delegeres enkeltvis» gir 287', n0[0] === 287 && n0[1] === 0, n0.join('/'));
   await side.selectOption('#enk-vis', '1');
   await side.selectOption('#enk-eier', 'skatteetaten');
@@ -917,15 +917,15 @@ const grafen = (side) => side.evaluate(() => {
     await side.evaluate(() => { location.hash = '#/tjenester'; });
     await side.waitForSelector('[data-liste="tjenester"] #liste-innhold .rad', { state: 'attached' });
     await bilde(side, '15d-liste-tjenester');
-    const tm = await side.evaluate(() => [document.querySelectorAll('#liste-innhold .merkelapp.enkeltvis').length, document.querySelectorAll('#liste-innhold .merkelapp.ikke-enkeltvis').length]);
-    sjekk('#/tjenester: enkelttilgangene er merket (1 699 enkeltvis, 287 ikke)', tm[0] === 1699 && tm[1] === 287, tm.join('/'));
+    const tm = await side.evaluate(() => [document.querySelectorAll('#liste-innhold .rad-tittel > .enk-fest:last-child > .enk-ikon').length, document.querySelectorAll('#liste-innhold .merkelapp.ikke-enkeltvis').length, document.querySelectorAll('#liste-innhold .rad > .rad-ik:not(.rad-ik-e):first-child').length]);
+    sjekk('#/tjenester: enkelttilgangene er merket med «E» etter navnet (1 699 enkeltvis, 287 ikke), og alle radene har dokumentet foran', tm[0] === 1699 && tm[1] === 287 && tm[2] === 1986, tm.join('/'));
     await side.selectOption('#liste-eier', 'skatteetaten');
     await side.waitForFunction(() => location.hash === '#/tjenester?eier=skatteetaten');
     const te = await side.evaluate(() => ({ g: [...document.querySelectorAll('#liste-innhold .enk-gruppe h2')].map((h) => h.textContent), apen: [...document.querySelectorAll('#liste-innhold details')].every((d) => d.open) }));
     sjekk('#/tjenester: filter på tjenesteeier', te.g.join() === 'Skatteetaten' && te.apen, JSON.stringify(te));
     await side.selectOption('#liste-vis', '0');
     await side.waitForFunction(() => location.hash === '#/tjenester?eier=skatteetaten&vis=0');
-    sjekk('#/tjenester: «Kan ikke delegeres enkeltvis» viser bare de som ikke kan', await side.evaluate(() => !document.querySelector('#liste-innhold .merkelapp.enkeltvis')));
+    sjekk('#/tjenester: «Kan ikke delegeres enkeltvis» viser bare de som ikke kan', await side.evaluate(() => !document.querySelector('#liste-innhold .e-svg')));
     await side.selectOption('#liste-vis', 'alle');
     await side.selectOption('#liste-eier', '');
     await side.fill('#liste-q', 'a-melding');
@@ -974,7 +974,7 @@ const grafen = (side) => side.evaluate(() => {
   }
   await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
   await side.waitForSelector('#hoyre .k-gis .k-enkelt');
-  sjekk('tjenesten: ikonet for enkelttilgang i detaljkortet («Som enkelttilgang»), merke i overskriften og nøkkeltall', await side.evaluate(() => document.querySelector('#hoyre .k-gis .k-enkelt').getAttribute('aria-label') === 'Som enkelttilgang'
+  sjekk('tjenesten: ikonet for enkelttilgang i detaljkortet («Kan delegeres som enkelttilgang.»), merke i overskriften og nøkkeltall', await side.evaluate(() => document.querySelector('#hoyre .k-gis .k-enkelt').getAttribute('aria-label') === 'Kan delegeres som enkelttilgang.'
     && !!document.querySelector('#innhold .h1 .enk-ikon') && [...document.querySelectorAll('#innhold .fakta dt')].some((d) => d.textContent === 'Kan delegeres enkeltvis')));
   await bilde(side, '16-tjeneste-enkeltvis');
   await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
@@ -3136,9 +3136,11 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny mobil: «Lukk» lukker dialogen og gir fokus til knappen', await ms.evaluate(() => document.querySelector('#mm-dialog').hidden && document.activeElement === document.querySelector('#mm-knapp')));
     await mk.close();
   }
-  // ---------- detaljkortet for tjenesten: «Sentrale | Alle», ikoner med «?», tett «Gis også av», «Vis forklaringer som tekst» ----------
+  // ---------- detaljkortet for tjenesten: «Sentrale | Alle», ikoner med forklaringsboble, tett «Gis også av», «Ekstra tilgjengelig visning» ----------
   // Bryteren huskes og gjelder alle tjenester; «Sentrale» er standard og viser ikke org.nr., id eller «Hva tilgangen gir».
-  // Ikonene for hvordan tilgangen gis har samme grønne farge (aksent), «?» vises ved hover og fokus og lukkes med Esc (WCAG 1.4.13).
+  // Ikonene for hvordan tilgangen gis står på faste plasser, rett på bakgrunnen; det som ikke gjelder, er grått med skråstrek.
+  // Boblen (#boble, felles for hele siden) vises ved hover og fokus og lukkes med Esc (WCAG 1.4.13). «?» finnes bare i
+  // «Ekstra tilgjengelig visning».
   console.log('Detaljkortet for tjenesten');
   {
     const KORT = '#/pakke/a-ordning/ske-arbeidsgiverkontroll';
@@ -3151,29 +3153,29 @@ const grafen = (side) => side.evaluate(() => {
     await rolig(ks);
     const kortet = () => ks.evaluate(() => {
       const inn = document.querySelector('#hoyre .k-inn');
-      const typ = (el) => ((el && el.className.match(/k-(er|nuf|privatperson|vergemal|delegeres|enkelt|ingen)\b/)) || [])[1] || null;
+      const typ = (el) => ((el && el.className.match(/k-(er|privatperson|vergemal|delegeres|enkelt|ingen)\b/)) || [])[1] || null;
       const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
-      const bak = (v) => { const e = document.createElement('i'); e.style.backgroundColor = v; document.body.append(e); const x = getComputedStyle(e).backgroundColor; e.remove(); return x; };
-      const merker = [...inn.querySelectorAll('.k-gis > .k-merke')];
+      const alle = [...inn.querySelectorAll('.k-gis-rekke > .k-merke')], merker = alle.filter((m) => !m.classList.contains('k-ikke'));
       const hl = inn.querySelector('.k-gir .k-hl');
       return {
         bryter: [...inn.querySelectorAll('.k-etikett .k-bryter button')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')).join(','),
         gruppe: inn.querySelector('.k-bryter').getAttribute('role') + '|' + inn.querySelector('.k-bryter').getAttribute('aria-label'),
         hoyreIEtikett: (() => { const e = inn.querySelector('.k-etikett').getBoundingClientRect(), b = inn.querySelector('.k-bryter').getBoundingClientRect(); return Math.abs(e.right - b.right) <= 2 && b.top < inn.querySelector('.panel').getBoundingClientRect().top; })(),
         status: (inn.querySelector('.k-topp .k-status') || {}).textContent || '', statusOver: inn.querySelector('.k-topp').getBoundingClientRect().bottom <= inn.querySelector('.panel-tittel').getBoundingClientRect().top,
-        ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.title]),
-        farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + bak('var(--accentSoft)'),
+        plasser: alle.map(typ), ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.dataset.boble]),
+        ikke: alle.filter((m) => m.classList.contains('k-ikke')).map((m) => [typ(m), m.getAttribute('aria-label'), m.dataset.boble, !!m.querySelector('svg .k-strek')]), hand: /M4 13\.5l2 1h5l3\.5/.test(inn.innerHTML), globus: /<ellipse/.test(inn.innerHTML),
+        farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + 'rgba(0, 0, 0, 0)',
         tittel: (inn.querySelector('h2.panel-tittel') || {}).textContent, klamp: inn.querySelector('.panel-beskrivelse') ? getComputedStyle(inn.querySelector('.panel-beskrivelse')).webkitLineClamp : null,
         eier: inn.querySelector('.k-eier a') ? [inn.querySelector('.k-eier a').textContent, inn.querySelector('.k-eier a').getAttribute('href')] : null,
         gf: inn.querySelector('.k-eier .k-gf') ? [inn.querySelector('.k-gf').getAttribute('aria-label'), [...inn.querySelectorAll('.k-gf .k-gf-en')].map((e) => e.dataset.gf).join(','),
           inn.querySelector('.k-gf').getBoundingClientRect().top < inn.querySelector('.k-eier a').getBoundingClientRect().bottom] : null,
         panel: inn.querySelector('.panel').innerText,
-        gir: inn.querySelector('.k-gir') ? inn.querySelector('.k-gir').textContent : null, girHl: hl ? [...hl.querySelectorAll('.k-hl-en')].map((e) => e.dataset.hl) : [],
+        gir: inn.querySelector('.k-gir') ? inn.querySelector('.k-gir > span:last-child').textContent : null, girBoble: hl ? hl.dataset.boble : null, girHl: hl ? [...hl.querySelectorAll('.k-hl-en')].map((e) => e.dataset.hl) : [],
         girBoks: hl ? [hl, ...hl.querySelectorAll('*')].every((e) => { const c = getComputedStyle(e); return c.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(c.borderTopWidth) === 0; }) : false,
         kart: !!inn.querySelector('.panel .til-kart a.kart-lenke'), egenskaper: !!inn.querySelector('dl.egenskaper'), alleData: !!inn.querySelector('.alle-data'),
         enkLinje: !!inn.querySelector('.enkeltvis-linje'), avvik: inn.querySelector('.k-avvik') ? inn.querySelector('.k-avvik').textContent : null,
         rader: [...inn.querySelectorAll('.k-ogsa li.k-li')].map((li) => ({ skjult: li.hidden || !li.getClientRects().length, type: typ(li.querySelector(':scope > .k-merke')), navn: li.querySelector('.k-navn').textContent,
-          hl: li.querySelector('.k-hl').getAttribute('aria-label'), hlTittel: li.querySelector('.k-hl').title, hvor: li.querySelector('.hvor').textContent, h: Math.round(li.getBoundingClientRect().height),
+          hl: li.querySelector('.k-hl').getAttribute('aria-label'), hlTittel: li.querySelector('.k-hl').dataset.boble, hvor: li.querySelector('.hvor').textContent, h: Math.round(li.getBoundingClientRect().height),
           lenke: li.querySelector('a').getAttribute('href'), hlBoks: [...li.querySelectorAll('.k-hl, .k-hl *')].every((e) => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') })),
         overskrifter: [...inn.querySelectorAll('.k-ogsa h4')].map((x) => x.textContent),
         visAlle: inn.querySelector('.k-flere button') ? [inn.querySelector('.k-flere button').textContent, inn.querySelector('.k-flere button').getAttribute('aria-expanded')] : null,
@@ -3183,15 +3185,17 @@ const grafen = (side) => side.evaluate(() => {
     });
     const s = await kortet();
     sjekk('detaljkort: bryteren «Sentrale | Alle» øverst til høyre i etikettraden (gruppe med aria-pressed), «Sentrale» som standard', s.bryter === 'Sentrale:true,Alle:false' && /^group\|/.test(s.gruppe) && s.hoyreIEtikett, JSON.stringify([s.bryter, s.gruppe, s.hoyreIEtikett]));
-    sjekk('detaljkort: status i en pille over tittelen («Status: Ferdig»), ingen avviksvarsel', s.status === 'Status: Ferdig' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
-    sjekk('detaljkort: ikonene for Arbeidsgiverkontroll er ID-kort, person og pluss (ikke hånd)', s.ikoner.join(',') === 'er,privatperson,enkelt', s.ikoner.join(','));
-    sjekk('detaljkort: hvert ikon er et bilde med tilgjengelig navn og title', s.navn.every(([r, a, t]) => r === 'img' && a && a === t), JSON.stringify(s.navn));
-    sjekk('detaljkort: alle ikonene har samme grønne farge (accentInk på accentSoft), ingen kobber', s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
+    sjekk('detaljkort: status i en pille over tittelen («Fullført», med «Status:» for skjermlesere), ingen avviksvarsel', s.status === 'Status: Fullført' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
+    sjekk('detaljkort: ikonene for Arbeidsgiverkontroll er ID-kort, person og «E», på faste plasser med «Må delegeres» i mellom (eske, ikke hånd)', s.ikoner.join(',') === 'er,privatperson,enkelt'
+      && s.plasser.join(',') === 'er,privatperson,delegeres,enkelt' && !s.hand && !s.globus, JSON.stringify([s.plasser, s.ikoner, s.hand, s.globus]));
+    sjekk('detaljkort: det som ikke gjelder, har skråstrek, navn med «(gjelder ikke)» og boblen «Gjelder ikke: …»', JSON.stringify(s.ikke) === JSON.stringify([['delegeres', 'Må delegeres (gjelder ikke)', 'Gjelder ikke: tilgangspakke som må delegeres.', true]]), JSON.stringify(s.ikke));
+    sjekk('detaljkort: hvert ikon er et bilde med samme tekst som tilgjengelig navn og i boblen', s.navn.every(([r, a, t]) => r === 'img' && a && a === t), JSON.stringify(s.navn));
+    sjekk('detaljkort: alle ikonene har samme farge (accentInk) rett på bakgrunnen, ingen flate og ingen kobber', s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
     sjekk('detaljkort: tittel og beskrivelsen kortet til tre linjer', s.tittel === 'Arbeidsgiverkontroll' && s.klamp === '3', JSON.stringify([s.tittel, s.klamp]));
     sjekk('detaljkort: tjenesteeieren som lenke, med «Gjelder for» som ikoner til høyre på samme linje', s.eier && s.eier[0] === 'Skatteetaten' && s.eier[1] === '#/eier/skatteetaten'
       && s.gf && s.gf[0] === 'Gjelder for virksomhet og privatperson' && s.gf[1] === 'virksomhet,person' && s.gf[2], JSON.stringify([s.eier, s.gf]));
     sjekk('detaljkort: ingen org.nr., kode, id eller «Hva tilgangen gir» i «Sentrale»', !/974761076|Org\.nr|Kode skd|ske-arbeidsgiverkontroll|Hva tilgangen gir|Med rettighetene/.test(s.panel), s.panel.slice(0, 300));
-    sjekk('detaljkort: én setning om hva pakken gir, med øye og blyant rett på bakgrunnen (ingen boks eller kant)', s.gir === 'A-ordningen gir deg rett til å lese og skrive.' && s.girHl.join(',') === 'read,write' && s.girBoks, JSON.stringify([s.gir, s.girHl, s.girBoks]));
+    sjekk('detaljkort: én setning om hva pakken gir, med øye og blyant rett på bakgrunnen (ingen boks eller kant)', s.gir === 'A-ordningen gir deg rett til å lese og skrive.' && s.girBoble === 'Du kan lese og skrive.' && s.girHl.join(',') === 'read,write' && s.girBoks, JSON.stringify([s.gir, s.girBoble, s.girHl, s.girBoks]));
     sjekk('detaljkort: «Vis i datakart», og ingen egenskapstabell, «Alle data» eller boksen «Kan delegeres enkeltvis» i «Sentrale»', s.kart && !s.egenskaper && !s.alleData && !s.enkLinje, JSON.stringify([s.kart, s.egenskaper, s.alleData, s.enkLinje]));
     const pk = s.rader.filter((r) => r.lenke.startsWith('#/pakke/')), rl = s.rader.filter((r) => r.lenke.startsWith('#/rolle/'));
     sjekk('detaljkort: «Gis også av» som tett liste: de tre første pakkene, så «Vis alle 6», roller under egen overskrift', pk.length === 6 && pk.slice(0, 3).every((r) => !r.skjult) && pk.slice(3).every((r) => r.skjult)
@@ -3205,31 +3209,63 @@ const grafen = (side) => side.evaluate(() => {
     const etterVisAlle = await ks.evaluate(() => ({ synlige: [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')].filter((li) => !li.hidden).length, knapp: document.querySelector('.k-flere button').getAttribute('aria-expanded'),
       fokus: document.activeElement.closest('li') === [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')][3] }));
     sjekk('detaljkort: «Vis alle 6» viser alle linjene (aria-expanded) og flytter fokus til den første nye', etterVisAlle.synlige === 7 && etterVisAlle.knapp === 'true' && etterVisAlle.fokus, JSON.stringify(etterVisAlle));
-    // «?»: forklaringen av bare ikonene som gjelder, ved hover og fokus, og Esc lukker (WCAG 1.4.13)
-    const tips = () => ks.evaluate(() => { const t = document.querySelector('#hoyre .k-tips'); return { vist: getComputedStyle(t).display !== 'none', tekst: t.textContent, rolle: t.getAttribute('role'),
-      kobling: document.querySelector('#hoyre .k-sp').getAttribute('aria-describedby') === t.id, navn: document.querySelector('#hoyre .k-sp').getAttribute('aria-label'), fokus: document.activeElement === document.querySelector('#hoyre .k-sp') }; });
-    const t0 = await tips();
-    sjekk('detaljkort: «?» er en knapp med navn, koblet til forklaringen med aria-describedby (role=tooltip), skjult til den brukes', !t0.vist && t0.rolle === 'tooltip' && t0.kobling && t0.navn === 'Hva betyr ikonene?', JSON.stringify(t0));
-    sjekk('detaljkort: forklaringen gjelder bare ikonene som vises (ER-rolle med Hovedadministrator, Privatperson, enkelttilgang og handlingsikonene; ikke «må delegeres»)',
-      /Følger av at du er oppført i Enhetsregisteret, for eksempel som daglig leder eller regnskapsfører\. Den som er daglig leder eller styreleder, får også tilgangspakken Hovedadministrator\./.test(t0.tekst) && /Følger av at du er registrert i Folkeregisteret/.test(t0.tekst) && !/Altinn-rolle|roller i Altinn/.test(t0.tekst) && /enkelttilgang/.test(t0.tekst)
-      && /Handlingsikonene viser hva tilgangen gir, her å lese og skrive/.test(t0.tekst) && !/må delegeres/.test(t0.tekst) && !/Agent|Rettighetshaver/.test(t0.tekst), t0.tekst);
-    await ks.hover('#hoyre .k-sp');
-    const t1 = await tips();
-    const tb = await ks.evaluate(() => { const b = document.querySelector('#hoyre .k-tips').getBoundingClientRect(); return { x: b.left + 20, y: b.top + 20 }; });
-    await ks.mouse.move(tb.x, tb.y, { steps: 4 });
-    const t2 = await tips();
+    // boblen: hvert ikon ved hover, hele rekken ved tastaturfokus (én linje per ikon), Esc lukker (WCAG 1.4.13); ingen «?» i vanlig visning
+    const boble = () => ks.evaluate(() => { const b = document.querySelector('#boble'); if (!b || b.hidden) return null;
+      const linjer = [...b.querySelectorAll('.boble-linje, .k-tr')];
+      return { linjer: linjer.map((l) => (l.querySelector(':scope > span:last-child') || l).textContent.trim()), hoyder: linjer.map((l) => Math.round(l.getBoundingClientRect().height)), r: b.getBoundingClientRect().toJSON(),
+        fokus: document.activeElement.className, aktiv: document.activeElement.getAttribute('aria-describedby') }; });
+    const hoverBoble = async (sel) => { await ks.mouse.move(5, 5); await ks.waitForFunction(() => { const b = document.querySelector('#boble'); return !b || b.hidden; }); await ks.hover(sel); await ks.waitForTimeout(260); return boble(); };
+    const b0 = await ks.evaluate(() => ({ sp: getComputedStyle(document.querySelector('#hoyre .k-sp')).display, antall: document.querySelectorAll('.boble').length, tips: document.querySelectorAll('[role="tooltip"]').length,
+      rekke: (() => { const r = document.querySelector('#hoyre .k-gis-rekke'); return [r.getAttribute('role'), r.getAttribute('tabindex'), r.getAttribute('aria-label'), document.getElementById(r.getAttribute('aria-describedby')).textContent.trim()]; })() }));
+    sjekk('detaljkort: ingen «?»-knapp i vanlig visning; ikonrekken er en fokuserbar gruppe med navn og forklaringen som beskrivelse', b0.sp === 'none' && b0.rekke[0] === 'group' && b0.rekke[1] === '0' && b0.rekke[2] === 'Slik gis tilgangen' && /Følger av roller i Enhetsregisteret\./.test(b0.rekke[3]), JSON.stringify(b0));
+    const hv = {};
+    for (const k of ['er', 'privatperson', 'delegeres', 'enkelt']) hv[k] = (await hoverBoble(`#hoyre .k-gis-rekke .k-${k}`) || {}).linjer;
+    sjekk('detaljkort: hover på hvert ikon gir én kort linje', JSON.stringify(hv) === JSON.stringify({ er: ['Følger av roller i Enhetsregisteret.'], privatperson: ['Følger av at du er privatperson.'], delegeres: ['Gjelder ikke: tilgangspakke som må delegeres.'], enkelt: ['Kan delegeres som enkelttilgang.'] }), JSON.stringify(hv));
+    const t1 = await hoverBoble('#hoyre .k-status');
+    sjekk('statuspillen: boblen har forklaringen, koden i Altinn og kilden, hver på én linje', t1 && JSON.stringify(t1.linjer) === JSON.stringify(['Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'Kode i Altinn: Completed', 'Kilde: Navn fra Altinn Studio; forklaring fra CPSV-AP-NO.'])
+      && t1.hoyder.every((x) => x <= 24), JSON.stringify(t1));
+    await ks.mouse.move(t1.r.left + 20, t1.r.top + 12, { steps: 6 });
+    await ks.waitForTimeout(400);
+    const t2 = await boble();
     await ks.keyboard.press('Escape');
-    const t3 = await tips();
-    sjekk('detaljkort: «?» vises ved hover, blir stående når pekeren flyttes over forklaringen, og Esc lukker den', t1.vist && t2.vist && !t3.vist, JSON.stringify([t1.vist, t2.vist, t3.vist]));
+    const t3 = await boble();
+    sjekk('forklaringsboblen: blir stående når pekeren flyttes over den, og Esc lukker den', t2 && !t3, JSON.stringify([t2, t3]));
     await ks.mouse.move(5, 5);
-    await ks.focus('#hoyre .k-sp');
-    const t4 = await tips();
+    await ks.focus('#hoyre .k-bryter button[data-kort="alle"]');
+    await ks.keyboard.press('Tab');
+    const p1 = await boble();
     await ks.keyboard.press('Escape');
-    const t5 = await tips();
+    const p2 = await boble(), p2f = await ks.evaluate(() => document.activeElement.className);
+    await ks.keyboard.press('Enter');
+    const p3 = await boble();
+    await ks.keyboard.press('Enter');
+    const p4 = await boble();
+    sjekk('statuspillen: en knapp som viser boblen ved tastaturfokus; Esc lukker uten å flytte fokus, og hvert Enter slår den av og på', p1 && /k-status/.test(p1.fokus) && p1.aktiv && !p2 && /k-status/.test(p2f) && p3 && !p4, JSON.stringify([p1, p2, p2f, !!p3, !!p4]));
+    await ks.keyboard.press('Tab');
+    const t4 = await boble();
+    sjekk('detaljkort: tastaturfokus på ikonrekken viser hele forklaringen: én linje per ikon og «Lese og skrive.», uten «Gis også av» eller råd om innstillinger',
+      t4 && t4.linjer.join('|') === 'Følger av roller i Enhetsregisteret.|Følger av at du er privatperson.|Gjelder ikke: tilgangspakke som må delegeres.|Kan delegeres som enkelttilgang.|Lese og skrive.' && t4.hoyder.every((x) => x <= 34) && /k-gis-rekke/.test(t4.fokus), JSON.stringify(t4));
+    await ks.keyboard.press('Escape');
+    const t5 = await boble();
     await ks.keyboard.press('Tab');
     await ks.keyboard.press('Shift+Tab');
-    const t6 = await tips();
-    sjekk('detaljkort: «?» vises ved tastaturfokus, Esc lukker uten å flytte fokus, og den vises igjen ved nytt fokus', t4.vist && t4.fokus && !t5.vist && t5.fokus && t6.vist, JSON.stringify([t4.vist, t5.vist, t5.fokus, t6.vist]));
+    const t6 = await boble();
+    sjekk('detaljkort: Esc lukker forklaringen uten å flytte fokus, og den vises igjen ved nytt fokus', !t5 && t6 && /k-gis-rekke/.test(t6.fokus), JSON.stringify([!!t5, !!t6]));
+    await ks.keyboard.press('Escape');
+    // handlingsikonene: én boble for hele rekken, også mens pekeren går mellom ikonene
+    await ks.mouse.move(5, 5);
+    const rk = await ks.evaluate(() => { const r = document.querySelector('#hoyre .k-gir .k-hl'), en = [...r.querySelectorAll('.k-hl-en')].map((e) => e.getBoundingClientRect()); const b = r.getBoundingClientRect();
+      return { y: b.top + b.height / 2, fra: en[0].left + 1, til: en.at(-1).right - 1, mellom: (en[0].right + en[1].left) / 2, dekker: b.left <= en[0].left && b.right >= en.at(-1).right }; });
+    const sett = [];
+    for (const x of [rk.fra, rk.mellom, rk.til]) { await ks.mouse.move(x, rk.y); await ks.waitForTimeout(350); sett.push(((await boble()) || {}).linjer); }
+    sjekk('handlingsikonene i detaljkortet: boblen gjelder hele rekken og står mens pekeren går fra første til siste ikon', rk.dekker && sett.every((x) => x && x.join() === 'Du kan lese og skrive.'), JSON.stringify([rk, sett]));
+    const og = await hoverBoble('#hoyre .k-ogsa li.k-li .k-hl');
+    const ogType = await hoverBoble('#hoyre .k-ogsa li.k-li .k-merke');
+    await ks.mouse.move(5, 5); await ks.waitForTimeout(350);
+    await ks.focus('#hoyre .k-gir .k-hl'); await ks.keyboard.press('Tab'); await ks.keyboard.press('Tab');
+    const ogF = await boble();
+    sjekk('«Gis også av»: boblen sier hva pakken gir og hvordan den gis, ved hover og ved tastaturfokus på raden (ingen fokuserbare ikoner i lenkene)', og && og.linjer.join() === 'Ansvarlig revisor gir rett til å lese og skrive.' && ogType && ogType.linjer.join() === 'Følger av roller i Enhetsregisteret.'
+      && ogF && ogF.linjer.join('|') === 'Følger av roller i Enhetsregisteret.|Ansvarlig revisor gir rett til å lese og skrive.' && await ks.evaluate(() => !document.querySelector('a [tabindex], button [tabindex]')), JSON.stringify([og, ogType, ogF]));
     await ks.keyboard.press('Escape');
     // bryteren: «Alle» viser alt (dagens innhold), huskes og gjelder alle tjenester, også etter omlasting
     await ks.focus('#hoyre .k-bryter button[data-kort="alle"]');
@@ -3241,7 +3277,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: Enter på «Alle» viser alle felt (id, org.nr., «Hva tilgangen gir», enkeltvis, kontaktpunkter, datoer) og «Alle data», og fokus blir på knappen',
       a1.bryter === 'Sentrale:false,Alle:true' && a1.egenskaper && a1.alleData && a1.enkLinje && /Org\.nr\. 974761076/.test(a1.panel) && /ske-arbeidsgiverkontroll/.test(a1.panel) && /Hva tilgangen gir/.test(a1.panel)
       && /Kontaktpunkter/.test(a1.panel) && /Opprettet/.test(a1.panel) && a1.rest === null && a1fokus && a1.lagret === 'alle', JSON.stringify([a1.bryter, a1.egenskaper, a1.alleData, a1.enkLinje, a1.lagret, a1fokus]));
-    sjekk('detaljkort: «Alle» har de sentrale opplysningene øverst (status, ikoner, tittel, setningen) og hele «Gis også av»', a1.status === 'Status: Ferdig' && a1.ikoner.join(',') === 'er,privatperson,enkelt'
+    sjekk('detaljkort: «Alle» har de sentrale opplysningene øverst (status, ikoner, tittel, setningen) og hele «Gis også av»', a1.status === 'Status: Fullført' && a1.ikoner.join(',') === 'er,privatperson,enkelt'
       && a1.gir === 'A-ordningen gir deg rett til å lese og skrive.' && a1.rader.length === 7 && a1.rader.every((r) => !r.skjult) && !a1.visAlle, JSON.stringify([a1.status, a1.rader.length, a1.visAlle]));
     await ks.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-innrapportering-amelding'; });
     await ventKort('#/pakke/a-ordning/ske-innrapportering-amelding');
@@ -3261,38 +3297,46 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: «Vis alle» nederst bytter til «Alle»', await ks.evaluate(() => localStorage.getItem('navigator-kort') === 'alle' && document.activeElement.matches('#hoyre .k-bryter button[data-kort="alle"]')));
     await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
     await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
-    // Innstillinger: «Vis forklaringer som tekst» (av som standard, huskes, på Om-siden); «Vis alle data» er borte
+    // Innstillinger: «Ekstra tilgjengelig visning» (av som standard, huskes, på Om-siden); «Vis alle data» er borte
     await ks.evaluate((h) => { location.hash = h; }, KORT);
     await ventKort(KORT);
     await ks.click('#innst-knapp');
     await ks.waitForSelector('#innst-panel:not([hidden])');
     const inn0 = await ks.evaluate(() => ({ gammel: !!document.querySelector('#alle-data-bryter') || /Vis alle data/.test(document.querySelector('#innst-panel').textContent),
-      ny: document.querySelector('#ikon-tekst-bryter') ? [document.querySelector('#ikon-tekst-bryter').checked, document.querySelector('#ikon-tekst-bryter').getAttribute('role'), document.querySelector('#ikon-tekst-bryter').closest('label').textContent] : null }));
-    sjekk('Innstillinger: «Vis forklaringer som tekst» (bryter, av som standard) erstatter «Vis alle data»', !inn0.gammel && inn0.ny && inn0.ny[0] === false && inn0.ny[1] === 'switch' && /Vis forklaringer som tekst/.test(inn0.ny[2]), JSON.stringify(inn0));
-    await ks.click('label:has(#ikon-tekst-bryter) .bryter-spor');
+      ny: document.querySelector('#tilgjengelig-bryter') ? [document.querySelector('#tilgjengelig-bryter').checked, document.querySelector('#tilgjengelig-bryter').getAttribute('role'), document.querySelector('#tilgjengelig-bryter').closest('label').textContent] : null }));
+    sjekk('Innstillinger: «Ekstra tilgjengelig visning» er en egen bryter, av som standard', !inn0.gammel && inn0.ny && inn0.ny[0] === false && inn0.ny[1] === 'switch' && /Ekstra tilgjengelig visning/.test(inn0.ny[2]), JSON.stringify(inn0));
+    await ks.click('label:has(#tilgjengelig-bryter) .bryter-spor');
     await ks.keyboard.press('Escape');
     const tekstPaa = () => ks.evaluate(() => {
       const synlig = (e) => !!e && e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none';
-      const ovre = [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst')], rad = document.querySelector('#hoyre .k-ogsa li.k-li .k-merke .k-tekst'), hl = document.querySelector('#hoyre .k-ogsa .k-hl .k-tekst');
-      return { klasse: document.documentElement.classList.contains('ikon-tekst'), ovre: ovre.map((e) => synlig(e) && e.textContent), rad: synlig(rad) && rad.textContent, hl: synlig(hl) && hl.textContent,
-        navn: [...document.querySelectorAll('#hoyre .k-gis > .k-merke')].map((m) => m.getAttribute('aria-label')), lagret: localStorage.getItem('navigator-ikon-tekst'),
+      const ovre = [...document.querySelectorAll('#hoyre .k-gis-rekke > .k-merke .k-tekst')], rad = document.querySelector('#hoyre .k-ogsa li.k-li .k-merke .k-tekst'), hl = document.querySelector('#hoyre .k-ogsa .k-hl .k-tekst');
+      return { klasse: document.documentElement.classList.contains('ekstra-tilgj'), sp: getComputedStyle(document.querySelector('#hoyre .k-sp')).display !== 'none', ovre: ovre.map((e) => synlig(e) && e.textContent), rad: synlig(rad) && rad.textContent, hl: synlig(hl) && hl.textContent,
+        navn: [...document.querySelectorAll('#hoyre .k-gis-rekke > .k-merke')].map((m) => m.getAttribute('aria-label')), lagret: localStorage.getItem('navigator-tilgjengelig'),
         rull: document.querySelector('#hoyre .k-inn').scrollWidth <= document.querySelector('#hoyre .k-inn').clientWidth + 1 };
     });
     const v1 = await tekstPaa();
-    sjekk('«Vis forklaringer som tekst»: tekst ved ikonene øverst og i «Gis også av» (navnene for skjermlesere er de samme), og valget lagres',
-      v1.klasse && v1.ovre.join('|') === 'Via rolle i Enhetsregisteret|Som privatperson|Som enkelttilgang' && v1.rad === 'Rolle i Enhetsregisteret' && v1.hl === 'Les'
-      && v1.navn.join('|') === 'Via rolle i Enhetsregisteret|Som privatperson|Som enkelttilgang' && v1.lagret === '1' && v1.rull, JSON.stringify(v1));
+    sjekk('«Ekstra tilgjengelig visning»: «?» og tekst ved ikonene øverst og i «Gis også av», med samme navn for skjermlesere, og valget lagres',
+      v1.klasse && v1.sp && v1.ovre.join('|') === 'Enhetsregisteret|Privatperson|Må delegeres (gjelder ikke)|Enkelttilgang' && v1.rad === 'Enhetsregisteret' && v1.hl === 'Les'
+      && v1.navn.join('|') === 'Følger av roller i Enhetsregisteret.|Følger av at du er privatperson.|Må delegeres (gjelder ikke)|Kan delegeres som enkelttilgang.' && v1.lagret === '1' && v1.rull, JSON.stringify(v1));
+    const spH = await hoverBoble('#hoyre .k-sp');
+    await ks.keyboard.press('Escape'); await ks.mouse.move(5, 5);
+    await ks.focus('#hoyre .k-gis-rekke'); await ks.keyboard.press('Tab');
+    const e0 = await boble();
+    await ks.keyboard.press('Escape'); const e1 = await boble();
+    await ks.keyboard.press('Enter'); const e2 = await boble();
+    await ks.keyboard.press('Enter'); const e3 = await boble();
+    sjekk('«Ekstra tilgjengelig visning»: «?» viser hele forklaringen ved hover og fokus, Esc skjuler, og Enter slår den av og på', spH && spH.linjer.length === 5 && e0 && /k-sp/.test(e0.fokus) && !e1 && e2 && !e3, JSON.stringify([spH, !!e0, !!e1, !!e2, !!e3]));
     await ks.reload();
     await ventKort(KORT);
     const v2 = await tekstPaa();
-    sjekk('«Vis forklaringer som tekst»: huskes etter omlasting', v2.klasse && v2.rad === 'Rolle i Enhetsregisteret', JSON.stringify(v2));
+    sjekk('«Ekstra tilgjengelig visning»: huskes etter omlasting', v2.klasse && v2.rad === 'Enhetsregisteret', JSON.stringify(v2));
     await ks.evaluate(() => { location.hash = '#/om'; });
     await ks.waitForSelector('#om-personvern, #innhold .om');
     const omN = await ks.evaluate(() => document.querySelector('#innhold').textContent);
-    sjekk('Om-siden: nøklene navigator-kort og navigator-ikon-tekst er på listen, navigator-alle-data er ikke', omN.includes('navigator-kort') && omN.includes('navigator-ikon-tekst') && !omN.includes('navigator-alle-data'));
-    await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
-    // avvik: status som ikke er Ferdig, ikke synlig i Altinn og tilgangsliste på vises som varsel i «Sentrale»
-    for (const [hash, monster, navn] of [['#/pakke/jordbruk/aks-prod', /«Trukket tilbake», ikke «Ferdig» eller «Aktiv».*ikke synlig i Altinn/, 'trukket tilbake og ikke synlig'],
+    sjekk('Om-siden: nøklene navigator-kort og navigator-tilgjengelig er på listen, navigator-alle-data og navigator-ikon-tekst er ikke', omN.includes('navigator-kort') && omN.includes('navigator-tilgjengelig') && !omN.includes('navigator-ikon-tekst') && !omN.includes('navigator-alle-data'));
+    await ks.evaluate(() => { localStorage.removeItem('navigator-tilgjengelig'); });
+    // avvik: status som ikke er Fullført, ikke synlig i Altinn og tilgangsliste på vises som varsel i «Sentrale»
+    for (const [hash, monster, navn] of [['#/pakke/jordbruk/aks-prod', /«Trukket tilbake», ikke «Fullført» eller «Aktiv».*ikke synlig i Altinn/, 'trukket tilbake og ikke synlig'],
       ['#/pakke/maskinporten-scopes-nuf/altinn-support-dashboard-tt02', /«Under utvikling».*Tilgangsliste er på/, 'under utvikling og tilgangsliste']]) {
       await ks.goto(BASIS + '/' + hash);
       await ventKort(hash);
@@ -3306,40 +3350,34 @@ const grafen = (side) => side.evaluate(() => {
     await ventKort('#/tjeneste/ske-arbeidsgiverkontroll');
     const tj = await kortet();
     sjekk('detaljkort på tjenestesiden: bryter, status, ikoner og tjenesteeier, uten beskrivelsen på nytt', tj.bryter === 'Sentrale:true,Alle:false' && tj.ikoner.join(',') === 'er,privatperson,enkelt' && tj.eier && !tj.panel.includes('kontrollerer innkomne'), JSON.stringify([tj.bryter, tj.ikoner]));
-    const tjTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
-    sjekk('detaljkort: forklaringen ber ikke om å holde pekeren over noe, og nevner ikke «Gis også av» der listen ikke finnes', !/Hold over/.test(tjTips) && !/Gis også av/.test(tjTips) && /her å lese og skrive\.$/.test(tjTips), tjTips);
-    // pakker som verken følger av en rolle eller kan delegeres (Eksplisitt tjenestedelegering), gir ikke hånd-ikonet; Privatperson har kilde Folkeregisteret
+    // pakker som verken følger av en rolle eller kan delegeres (Eksplisitt tjenestedelegering), gir ikke esken; Privatperson har kilde Folkeregisteret
     await ks.evaluate(() => { location.hash = '#/pakke/eksplisitt/app_fhi_fhi-innsyn-daar-skjema'; });
     await ventKort('#/pakke/eksplisitt/app_fhi_fhi-innsyn-daar-skjema');
     const ek = await kortet();
-    const ekTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
-    sjekk('detaljkort: Eksplisitt tjenestedelegering (kan ikke delegeres, gis bare av Hovedadministrator) gir ikke «må delegeres»', ek.ikoner.join(',') === 'er,privatperson' && !/må delegeres/.test(ekTips), JSON.stringify([ek.ikoner, ekTips.slice(0, 120)]));
+    const ekTips = await ks.evaluate(() => document.querySelector('#hoyre [id^="k-tips-"]').textContent);
+    sjekk('detaljkort: Eksplisitt tjenestedelegering (kan ikke delegeres, gis bare av Hovedadministrator) gir ikke «må delegeres»', ek.ikoner.join(',') === 'er,privatperson' && /Gjelder ikke: tilgangspakke som må delegeres\./.test(ekTips), JSON.stringify([ek.ikoner, ekTips.slice(0, 120)]));
     const pp = ek.rader.find((r) => r.navn === 'Privatperson');
-    sjekk('detaljkort: rollen Privatperson står med kilde Folkeregisteret i «Gis også av», som i forklaringen', pp && pp.type === 'privatperson' && pp.hvor === 'Folkeregisteret' && /Folkeregisteret/.test(ekTips), JSON.stringify(pp));
-    // Vergemål (skjold med person) og NUF (globus): egne ikoner i samme grønne farge, med navn, title, 24 px, i «?» bare når de gjelder,
-    // med tekst når «Vis forklaringer som tekst» er på, og i «Gis også av».
+    sjekk('detaljkort: rollen Privatperson står med kilde Folkeregisteret i «Gis også av»', pp && pp.type === 'privatperson' && pp.hvor === 'Folkeregisteret', JSON.stringify(pp));
+    // Vergemål (skjold med person) vises bare når det gjelder. Pakkene og rollene for NUF har ID-kortet, som andre roller i Enhetsregisteret.
     const VG = '#/pakke/vergemal-bank-representasjon-dagligbank/app_nb_utbetaling-forsikringsoppgjor';
     await ks.evaluate((h) => { location.hash = h; }, VG);
     await ventKort(VG);
     const vg = await kortet();
     const vgM = await ks.evaluate(() => {
-      const m = (k) => document.querySelector(`#hoyre .k-gis > .k-merke.k-${k}`);
+      const m = (k) => document.querySelector(`#hoyre .k-gis-rekke > .k-merke.k-${k}:not(.k-ikke)`);
       const svg = (k) => (m(k) ? m(k).querySelector('svg').innerHTML : null);
-      // trykkflaten er minst 24 × 24 px (bredere når teksten fra «Vis forklaringer som tekst» står ved ikonet)
-      return { str: ['vergemal', 'nuf'].map((k) => (m(k) && m(k).getBoundingClientRect().width >= 24 && Math.round(m(k).getBoundingClientRect().height) === 24 ? '24x24' : m(k) ? m(k).getBoundingClientRect().width + 'x' + m(k).getBoundingClientRect().height : null)),
-        ulike: new Set(['vergemal', 'nuf', 'privatperson', 'er'].map(svg)).size === 4, tips: document.querySelector('#hoyre .k-tips').textContent };
+      // trykkflaten er minst 24 × 24 px (bredere når teksten fra «Ekstra tilgjengelig visning» står ved ikonet)
+      return { str: ['vergemal', 'er'].map((k) => (m(k) && m(k).getBoundingClientRect().width >= 24 && Math.round(m(k).getBoundingClientRect().height) === 24 ? '24x24' : m(k) ? m(k).getBoundingClientRect().width + 'x' + m(k).getBoundingClientRect().height : null)),
+        ulike: new Set(['vergemal', 'privatperson', 'er'].map(svg)).size === 3, tips: document.querySelector('#hoyre [id^="k-tips-"]').textContent };
     });
-    sjekk('detaljkort: tjeneste i en vergemålspakke har vergemål-ikonet (og NUF fra Tjenester NUF), med navn og title, 24 px, i samme grønne farge',
-      vg.ikoner.includes('vergemal') && vg.ikoner.includes('nuf') && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via vergemål' && t === n)
-      && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Via rolle for norskregistrert utenlandsk foretak (NUF)' && t === n) && vgM.str.every((x) => x === '24x24')
-      && vg.farger.length === 1 && vg.farger[0] === vg.aksent && vgM.ulike, JSON.stringify([vg.ikoner, vg.navn, vgM.str, vg.farger, vgM.ulike]));
-    sjekk('detaljkort: «?» forklarer vergemål og NUF når de gjelder', /Følger av at Statsforvalteren har oppnevnt deg som verge for dette området\./.test(vgM.tips)
-      && /norskregistrert utenlandsk foretak \(NUF\) i Enhetsregisteret/.test(vgM.tips), vgM.tips.slice(0, 400));
-    sjekk('detaljkort: «?» nevner ikke vergemål eller NUF der de ikke gjelder', !/verge|NUF/.test(t0.tekst), t0.tekst.slice(0, 200));
+    sjekk('detaljkort: tjeneste i en vergemålspakke har vergemål på plassen etter privatperson (og ID-kortet for Tjenester NUF), med navn og boble, 24 px, i samme farge',
+      vg.plasser.join(',') === 'er,privatperson,vergemal,delegeres,enkelt' && vg.ikoner.includes('vergemal') && vg.ikoner.includes('er') && !vg.globus && vg.navn.some(([r, n, t]) => r === 'img' && n === 'Følger av vergemål.' && t === n)
+      && vgM.str.every((x) => x === '24x24') && vg.farger.length === 1 && vg.farger[0] === vg.aksent && vgM.ulike, JSON.stringify([vg.plasser, vg.ikoner, vg.navn, vgM.str, vg.farger, vgM.ulike]));
+    sjekk('detaljkort: forklaringen har «Følger av vergemål.» når det gjelder, og nevner ikke vergemål der det ikke gjelder', /Følger av vergemål\./.test(vgM.tips) && !/NUF/.test(vgM.tips) && !/verge/.test(b0.rekke[3]), JSON.stringify([vgM.tips, b0.rekke[3]]));
     const vgF = vg.rader.find((r) => r.navn === 'Forsikringsselskap - Forvalte forsikringsavtaler'), vgN = vg.rader.find((r) => r.navn === 'Tjenester NUF');
-    sjekk('detaljkort: «Gis også av» har vergemål-ikonet for vergemålspakker og NUF-ikonet for Tjenester NUF', vgF && vgF.type === 'vergemal' && vgN && vgN.type === 'nuf', JSON.stringify([vgF, vgN]));
+    sjekk('detaljkort: «Gis også av» har vergemål-ikonet for vergemålspakker og ID-kortet for Tjenester NUF', vgF && vgF.type === 'vergemal' && vgN && vgN.type === 'er', JSON.stringify([vgF, vgN]));
     if (BILDER) await (await ks.$('#hoyre')).screenshot({ path: path.join(BILDER, '71-detaljkort-vergemal.png') });
-    await ks.evaluate(() => { localStorage.setItem('navigator-ikon-tekst', '1'); });
+    await ks.evaluate(() => { localStorage.setItem('navigator-tilgjengelig', '1'); });
     await ks.reload();
     await ventKort(VG);
     if (await ks.$('#hoyre .k-flere button')) await ks.click('#hoyre .k-flere button'); // alle linjene i «Gis også av»
@@ -3347,32 +3385,29 @@ const grafen = (side) => side.evaluate(() => {
       const synlig = (e) => !!e && e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none';
       const rad = (navn) => [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')].find((li) => li.querySelector('.k-navn').textContent === navn);
       const tekst = (e) => (e && synlig(e) ? e.textContent : null);
-      return { ovre: [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst')].map(tekst), vg: tekst(rad('Forsikringsselskap - Forvalte forsikringsavtaler')?.querySelector('.k-merke .k-tekst')),
+      return { ovre: [...document.querySelectorAll('#hoyre .k-gis-rekke > .k-merke .k-tekst')].map(tekst), vg: tekst(rad('Forsikringsselskap - Forvalte forsikringsavtaler')?.querySelector('.k-merke .k-tekst')),
         nuf: tekst(rad('Tjenester NUF')?.querySelector('.k-merke .k-tekst')) };
     });
-    await ks.evaluate(() => { localStorage.removeItem('navigator-ikon-tekst'); });
+    await ks.evaluate(() => { localStorage.removeItem('navigator-tilgjengelig'); });
     await ks.reload();
     await ventKort(VG);
-    sjekk('«Vis forklaringer som tekst»: «Via vergemål» og NUF med tekst øverst, «Vergemål» og «NUF» i «Gis også av»', vgT.ovre.includes('Via vergemål') && vgT.ovre.includes('Via rolle for norskregistrert utenlandsk foretak (NUF)')
-      && vgT.vg === 'Vergemål' && vgT.nuf === 'NUF', JSON.stringify(vgT));
-    // NUF-pakkene uten roller i Altinns metadata som heller ikke kan delegeres: NUF-ikonet, ikke hånden
+    sjekk('«Ekstra tilgjengelig visning»: «Vergemål» og «Enhetsregisteret» som tekst øverst og i «Gis også av»', vgT.ovre.includes('Vergemål') && vgT.ovre.includes('Enhetsregisteret') && vgT.vg === 'Vergemål' && vgT.nuf === 'Enhetsregisteret', JSON.stringify(vgT));
+    // NUF-pakkene uten roller i Altinns metadata som heller ikke kan delegeres: ID-kortet, ikke esken
     const NU = '#/pakke/maskinporten-scopes-nuf/svv-maskinportenschemaid-81';
     await ks.evaluate((h) => { location.hash = h; }, NU);
     await ventKort(NU);
     const nu = await kortet();
-    const nuTips = await ks.evaluate(() => document.querySelector('#hoyre .k-tips').textContent);
-    sjekk('detaljkort: Delegerbare Maskinporten scopes - NUF gir NUF-ikonet (ikke «må delegeres»), med forklaring i «?»', nu.ikoner.includes('nuf') && !nu.ikoner.includes('delegeres')
-      && !nu.ikoner.includes('vergemal') && /\(NUF\)/.test(nuTips) && !/verge/.test(nuTips), JSON.stringify([nu.ikoner, nuTips.slice(0, 200)]));
-    // Status «Aktiv» er normal, som «Ferdig»: vanlig grønn pille og ingen avviksvarsel
+    sjekk('detaljkort: Delegerbare Maskinporten scopes - NUF gir ID-kortet (ikke «må delegeres»)', nu.ikoner.includes('er') && !nu.ikoner.includes('delegeres') && !nu.plasser.includes('vergemal') && !nu.globus, JSON.stringify([nu.plasser, nu.ikoner]));
+    // Status «Aktiv» er normal, som «Fullført»: vanlig grønn pille og ingen avviksvarsel
     const AK = '#/pakke/maskinporten-scopes/dfo-maskinportenschemaid-155';
     await ks.evaluate((h) => { location.hash = h; }, AK);
     await ventKort(AK);
     const ak = await kortet();
-    const akPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status'); return { klasse: p.className, farge: getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor }; });
+    const akPille = await ks.evaluate(() => { const k = document.querySelector('#hoyre .k-status'), p = k.querySelector('.k-status-pille'); return { klasse: k.className, farge: getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor }; });
     await ks.evaluate((h) => { location.hash = h; }, KORT);
     await ventKort(KORT);
-    const ferdigPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status'); return getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor; });
-    sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Ferdig») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
+    const ferdigPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status-pille'); return getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor; });
+    sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Fullført») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
       && akPille.farge === ferdigPille, JSON.stringify([ak.status, ak.avvik, akPille, ferdigPille]));
     // pakke som bare lister tjenesten uten regel, teller ikke i ikonene øverst
     await ks.evaluate(() => { location.hash = '#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff'; });
@@ -3394,30 +3429,20 @@ const grafen = (side) => side.evaluate(() => {
     await ks.waitForTimeout(300);
     const l2 = await les();
     sjekk('detaljkort: «Les hele beskrivelsen» vises alltid når beskrivelsen er kuttet, også etter at vinduet er gjort smalere', l0.skjult === !l0.kuttet && l1.kuttet && !l1.skjult && l2.skjult === !l2.kuttet, JSON.stringify([l0, l1, l2]));
-    // «?» med tastatur: Enter slår forklaringen av og på, også etter Esc
-    await ks.focus('#hoyre .k-sp');
-    const synligTips = () => ks.evaluate(() => getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none');
-    const e0 = await synligTips();
-    await ks.keyboard.press('Escape'); const e1 = await synligTips();
-    await ks.keyboard.press('Enter'); const e2 = await synligTips();
-    await ks.keyboard.press('Enter'); const e3 = await synligTips();
-    await ks.keyboard.press('Enter'); const e4 = await synligTips();
-    sjekk('detaljkort: «?» med tastatur: fokus viser, Esc skjuler, og hvert Enter slår forklaringen av og på', e0 && !e1 && e2 && !e3 && e4, JSON.stringify([e0, e1, e2, e3, e4]));
-    await ks.keyboard.press('Escape');
-    // ingen lyttere blir liggende når kortet byttes mens pekeren står over «?»
+    // ingen lyttere blir liggende når kortet byttes mens pekeren står over ikonene
     const cdp = await kk.newCDPSession(ks);
     const keydown = async () => { const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' }); const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId }); return listeners.filter((l) => l.type === 'keydown').length; };
     const k0 = await keydown();
     for (const tid of ['ske-innrapportering-amelding', 'ske-arbeidsgiverkontroll', 'ske-innrapportering-amelding', 'ske-arbeidsgiverkontroll']) {
-      await ks.hover('#hoyre .k-sp');
+      await ks.hover('#hoyre .k-gis-rekke .k-er');
       await ks.evaluate((h) => { location.hash = h; }, '#/pakke/a-ordning/' + tid);
       await ventKort('#/pakke/a-ordning/' + tid);
     }
     const k1 = await keydown();
-    await ks.hover('#hoyre .k-sp');
+    await ks.hover('#hoyre .k-gis-rekke .k-er');
     await ks.keyboard.press('Escape');
-    const kEsc = await synligTips();
-    sjekk('detaljkort: ingen keydown-lyttere blir liggende når kortet byttes med pekeren over «?», og Esc lukker fortsatt', k1 === k0 && !kEsc, JSON.stringify([k0, k1, kEsc]));
+    const kEsc = !!(await boble());
+    sjekk('detaljkort: ingen keydown-lyttere blir liggende når kortet byttes med pekeren over ikonene, og Esc lukker fortsatt', k1 === k0 && !kEsc, JSON.stringify([k0, k1, kEsc]));
     await ks.mouse.move(5, 5);
     // «Alle»: hele navn og fullmaktsområde og tekst ved handlingsikonene i «Gis også av», som i det tidligere kortet
     await ks.click('#hoyre .k-bryter button[data-kort="alle"]');
@@ -3448,13 +3473,13 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort «Alle»: feilet henting gir feilmelding (role=alert) med «Prøv igjen», og «Prøv igjen» henter hele posten', f1.feil && f1.prov && !f1.henter && !f1.opptatt, JSON.stringify(f1));
     await ks.click('#hoyre .k-bryter button[data-kort="sentrale"]');
     await ks.waitForSelector('#hoyre .k-inn.k-sentrale');
-    // utskrift: «?» skrives ikke ut, så ikonene får tekst ved siden av
+    // utskrift: boblen finnes ikke på papir, så ikonene får tekst ved siden av
     await ks.evaluate((h) => { location.hash = h; }, KORT);
     await ventKort(KORT);
     await ks.emulateMedia({ media: 'print' });
-    const ut = await ks.evaluate(() => [...document.querySelectorAll('#hoyre .k-gis > .k-merke .k-tekst, #hoyre .k-ogsa .k-hl .k-tekst')].slice(0, 4).map((e) => e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none'));
+    const ut = await ks.evaluate(() => [...document.querySelectorAll('#hoyre .k-gis-rekke > .k-merke .k-tekst, #hoyre .k-ogsa .k-hl .k-tekst')].slice(0, 4).map((e) => e.getBoundingClientRect().width > 2 && getComputedStyle(e).clipPath === 'none'));
     await ks.emulateMedia({ media: 'screen' });
-    sjekk('detaljkort (utskrift): ikonene får tekst ved siden av, siden «?» ikke skrives ut', ut.length === 4 && ut.every(Boolean), JSON.stringify(ut));
+    sjekk('detaljkort (utskrift): ikonene får tekst ved siden av, siden boblen ikke finnes på papir', ut.length === 4 && ut.every(Boolean), JSON.stringify(ut));
     await kk.close();
     // gammel innstilling «Vis alle data» på: start med «Alle», og den gamle nøkkelen ryddes bort
     const gk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -3470,7 +3495,7 @@ const grafen = (side) => side.evaluate(() => {
     const tk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
     for (const tema of temaer) {
       const ts = await tk.newPage();
-      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); localStorage.setItem('navigator-ikon-tekst', '1'); } catch { /* */ } }, tema);
+      await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); localStorage.setItem('navigator-tilgjengelig', '1'); } catch { /* */ } }, tema);
       await ts.goto(BASIS + '/' + KORT);
       await ts.waitForSelector('#hoyre .k-inn .k-bryter');
       const k = await ts.evaluate(() => {
@@ -3482,16 +3507,16 @@ const grafen = (side) => side.evaluate(() => {
         const bak = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)') return b; } return getComputedStyle(document.body).backgroundColor; };
         const par = (e) => kf(getComputedStyle(e).color, bak(e));
         const q = (s) => document.querySelector('#hoyre ' + s);
-        return { merke: par(q('.k-gis > .k-merke')), radMerke: par(q('.k-li > .k-merke')), hl: par(q('.k-gir .k-hl')), radHl: par(q('.k-ogsa .k-hl')), status: par(q('.k-status')), sp: par(q('.k-sp')),
+        return { merke: par(q('.k-gis-rekke > .k-merke')), radMerke: par(q('.k-li > .k-merke')), hl: par(q('.k-gir .k-hl')), radHl: par(q('.k-ogsa .k-hl')), status: par(q('.k-status-pille')), ikke: par(q('.k-gis-rekke > .k-ikke')), ikkeTekst: par(q('.k-ikke .k-tekst')), sp: par(q('.k-sp')),
           gf: par(q('.k-gf-en')), hvor: par(q('.k-ogsa .hvor')), mer: par(q('.k-flere button')), rest: par(q('.k-rest span')), bryter: par(q('.k-bryter button[aria-pressed="true"]')), bryterAv: par(q('.k-bryter button[aria-pressed="false"]')),
           spKant: kf(getComputedStyle(q('.k-sp')).borderTopColor, bak(q('.k-sp').parentElement)) };
       });
-      const lav = Object.entries(k).filter(([n, v]) => v < (n === 'spKant' ? 3 : 4.5));
-      sjekk(`detaljkort [${tema}]: ikoner og tekst i kortet har minst 4,5:1 kontrast (også med tekst ved ikonene), kanten rundt «?» minst 3:1`, lav.length === 0, JSON.stringify(lav));
+      const lav = Object.entries(k).filter(([n, v]) => v < (n === 'spKant' || n === 'ikke' ? 3 : 4.5));
+      sjekk(`detaljkort [${tema}]: ikoner og tekst i kortet har minst 4,5:1 kontrast (også med tekst ved ikonene), de grå ikonene og kanten rundt «?» minst 3:1`, lav.length === 0, JSON.stringify(lav));
       await ts.close();
     }
     await tk.close();
-    // tilgjengelighet (axe og egne sjekker) i lyst og mørkt tema: «Sentrale» med «?» åpen, «Alle» og tekst ved ikonene
+    // tilgjengelighet (axe og egne sjekker) i lyst og mørkt tema: «Sentrale» med boblen åpen, «Alle» og «Ekstra tilgjengelig visning»
     for (const tema of ['petrol', 'kontrollrom']) {
       const ak = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
       await ak.addInitScript((t) => { try { if (!sessionStorage.getItem('a')) { localStorage.setItem('navigator-tema', t); sessionStorage.setItem('a', '1'); } } catch { /* */ } }, tema);
@@ -3501,60 +3526,73 @@ const grafen = (side) => side.evaluate(() => {
       await rolig(as);
       let brudd = await tilgjengelighet(as);
       sjekk(`tilgjengelighet [${tema}]: detaljkortet «Sentrale»`, brudd.length === 0, beskrivBrudd(brudd));
-      await as.focus('#hoyre .k-sp');
+      await as.focus('#hoyre .k-status'); await as.keyboard.press('Tab');
       brudd = await tilgjengelighet(as);
-      sjekk(`tilgjengelighet [${tema}]: detaljkortet med «?» åpen`, brudd.length === 0, beskrivBrudd(brudd));
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet med forklaringsboblen åpen`, brudd.length === 0 && await as.isVisible('#boble'), beskrivBrudd(brudd));
       if (BILDER) await (await as.$('#hoyre')).screenshot({ path: path.join(BILDER, `71-detaljkort-tips-${tema}.png`) });
-      await as.evaluate(() => { localStorage.setItem('navigator-ikon-tekst', '1'); document.documentElement.classList.add('ikon-tekst'); });
+      await as.evaluate(() => { localStorage.setItem('navigator-tilgjengelig', '1'); document.documentElement.classList.add('ekstra-tilgj'); });
       brudd = await tilgjengelighet(as);
-      sjekk(`tilgjengelighet [${tema}]: detaljkortet med tekst ved ikonene`, brudd.length === 0, beskrivBrudd(brudd));
+      sjekk(`tilgjengelighet [${tema}]: detaljkortet i «Ekstra tilgjengelig visning»`, brudd.length === 0, beskrivBrudd(brudd));
       await as.click('#hoyre .k-bryter button[data-kort="alle"]');
       await as.waitForSelector('#hoyre .k-inn.k-alle .alle-data .tre');
       brudd = await tilgjengelighet(as);
       sjekk(`tilgjengelighet [${tema}]: detaljkortet «Alle»`, brudd.length === 0, beskrivBrudd(brudd));
       await ak.close();
     }
-    // forced-colors: ikonene får kant, valgt knapp i bryteren er markert
+    // forced-colors: ikonene i systemfarger, det som ikke gjelder i GrayText med strek, valgt knapp i bryteren er markert
     const fk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 }, forcedColors: 'active' });
     const fs2 = await fk.newPage();
     await fs2.goto(BASIS + '/' + KORT);
     await fs2.waitForSelector('#hoyre .k-inn .k-bryter');
-    const fc = await fs2.evaluate(() => ({ kant: parseFloat(getComputedStyle(document.querySelector('#hoyre .k-gis > .k-merke')).borderTopWidth), omriss: getComputedStyle(document.querySelector('#hoyre .k-bryter [aria-pressed="true"]')).outlineStyle,
-      prikk: getComputedStyle(document.querySelector('#hoyre .k-status'), '::before').backgroundColor }));
-    sjekk('detaljkort (forced-colors): ikonene har kant, valgt knapp i bryteren har omriss, statusprikken vises', fc.kant >= 1 && fc.omriss === 'solid' && fc.prikk !== 'rgba(0, 0, 0, 0)', JSON.stringify(fc));
+    await fs2.hover('#hoyre .k-status'); await fs2.waitForSelector('#boble:not([hidden])');
+    const fc = await fs2.evaluate(() => { const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
+      const f = (sel, e = 'color') => getComputedStyle(document.querySelector('#hoyre ' + sel))[e]; const tekst = farge('CanvasText'), graa = farge('GrayText');
+      return { gjelder: f('.k-merke.k-er') === tekst, ikke: f('.k-merke.k-ikke') === graa, strek: f('.k-ikke .k-strek', 'stroke') === graa, ramme: f('.k-enkelt .e-ramme', 'stroke') === tekst, hl: f('.k-gir .k-hl') === tekst,
+        omriss: f('.k-bryter [aria-pressed="true"]', 'outlineStyle'), boble: getComputedStyle(document.querySelector('#boble')).borderTopWidth,
+        prikk: getComputedStyle(document.querySelector('#hoyre .k-status-pille'), '::before').backgroundColor }; });
+    sjekk('detaljkort (forced-colors): ikonene og rammen rundt «E» i CanvasText, det som ikke gjelder i GrayText med strek, boblen har kant, valgt knapp har omriss, statusprikken vises',
+      fc.gjelder && fc.ikke && fc.strek && fc.ramme && fc.hl && fc.boble === '2px' && fc.omriss === 'solid' && fc.prikk !== 'rgba(0, 0, 0, 0)', JSON.stringify(fc));
     await fk.close();
     // mobil 390 px: ingen vannrett rulling, bryteren og forklaringen innenfor skjermen
     const mk = await nettleser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const ms = await mk.newPage();
     await ms.goto(BASIS + '/' + KORT);
     await ms.waitForSelector('#hoyre .k-inn .k-bryter');
-    await ms.evaluate(() => document.querySelector('#hoyre .k-sp').scrollIntoView({ block: 'center' }));
-    await ms.tap('#hoyre .k-sp');
-    const mb = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const b = r('#hoyre .k-bryter'), t = r('#hoyre .k-tips');
-      return { rull: document.documentElement.scrollWidth - document.documentElement.clientWidth, bryter: b.left >= 0 && b.right <= 390, tips: getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none' && t.left >= 0 && t.right <= 390,
-        trykk: [...document.querySelectorAll('#hoyre .k-bryter button, #hoyre .k-sp, #hoyre .k-flere button, #hoyre .k-rest button')].every((e) => e.getBoundingClientRect().height >= 44) }; });
-    sjekk('detaljkort 390 px: ingen vannrett rulling, bryteren og «?»-forklaringen (åpnet med trykk) innenfor skjermen, 44 px trykkflater', mb.rull <= 0 && mb.bryter && mb.tips && mb.trykk, JSON.stringify(mb));
+    await ms.evaluate(() => document.querySelector('#hoyre .k-gis-rekke').scrollIntoView({ block: 'center' }));
+    await ms.tap('#hoyre .k-gis-rekke');
+    const mb = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const b = r('#hoyre .k-bryter'), t = r('#boble');
+      return { rull: document.documentElement.scrollWidth - document.documentElement.clientWidth, bryter: b.left >= 0 && b.right <= 390, tips: !document.querySelector('#boble').hidden && t.left >= 0 && t.right <= 390, linjer: document.querySelectorAll('#boble .k-tr').length,
+        trykk: [...document.querySelectorAll('#hoyre .k-bryter button, #hoyre .k-status, #hoyre .k-gis-rekke, #hoyre .k-flere button, #hoyre .k-rest button')].every((e) => e.getBoundingClientRect().height >= 44) }; });
+    sjekk('detaljkort 390 px: ingen vannrett rulling, bryteren og forklaringen av ikonrekken (åpnet med trykk) innenfor skjermen, 44 px trykkflater', mb.rull <= 0 && mb.bryter && mb.tips && mb.linjer === 5 && mb.trykk, JSON.stringify(mb));
     if (BILDER) await ms.screenshot({ path: path.join(BILDER, '72-detaljkort-390.png'), fullPage: false });
-    await ms.tap('#innhold .h1');
-    sjekk('detaljkort 390 px: trykk utenfor lukker forklaringen', await ms.evaluate(() => getComputedStyle(document.querySelector('#hoyre .k-tips')).display === 'none'));
+    await ms.tap('#hoyre .panel-tittel');
+    sjekk('detaljkort 390 px: trykk utenfor lukker forklaringen', await ms.evaluate(() => document.querySelector('#boble').hidden));
+    // ikonene i en rad som er en lenke: første trykk viser boblen, det neste åpner lenken
+    await ms.evaluate(() => document.querySelector('#hoyre .k-ogsa .k-hl').scrollIntoView({ block: 'center' }));
+    await ms.tap('#hoyre .k-ogsa .k-hl');
+    const tr1 = await ms.evaluate(() => [location.hash, !document.querySelector('#boble').hidden && document.querySelector('#boble').textContent]);
+    await ms.tap('#hoyre .k-ogsa .k-hl');
+    await ms.waitForTimeout(300);
+    const tr2 = await ms.evaluate(() => [location.hash, document.querySelector('#boble').hidden]);
+    sjekk('390 px: trykk på handlingsikonene i en lenkerad viser boblen, og neste trykk åpner lenken', tr1[0] === KORT && tr1[1] === 'Ansvarlig revisor gir rett til å lese og skrive.' && /^#\/pakke\/ansvarlig-revisor\//.test(tr2[0]) && tr2[1], JSON.stringify([tr1, tr2]));
     await mk.close();
-    // smal skjerm med «Vis forklaringer som tekst»: «?»-forklaringen innenfor skjermen, og eierens navn brytes ikke midt i ordet
+    // smal skjerm med «Ekstra tilgjengelig visning»: «?»-forklaringen innenfor skjermen, og eierens navn brytes ikke midt i ordet
     for (const [bredde, beroring] of [[360, true], [320, true], [1100, false]]) {
       const nk = await nettleser.newContext({ viewport: { width: bredde, height: 844 }, hasTouch: beroring, isMobile: beroring });
-      await nk.addInitScript(() => { try { localStorage.setItem('navigator-ikon-tekst', '1'); } catch { /* */ } });
+      await nk.addInitScript(() => { try { localStorage.setItem('navigator-tilgjengelig', '1'); } catch { /* */ } });
       const ns = await nk.newPage();
       await ns.goto(BASIS + '/' + KORT);
       await ns.waitForSelector('#hoyre .k-inn .k-bryter');
       await ns.evaluate(() => document.querySelector('#hoyre .k-sp').scrollIntoView({ block: 'center' }));
       if (beroring) await ns.tap('#hoyre .k-sp'); else await ns.hover('#hoyre .k-sp');
-      await ns.waitForTimeout(150);
+      await ns.waitForSelector('#boble:not([hidden])');
       const nb = await ns.evaluate((w) => {
-        const t = document.querySelector('#hoyre .k-tips').getBoundingClientRect(), a = document.querySelector('#hoyre .k-eier a');
+        const t = document.querySelector('#boble').getBoundingClientRect(), a = document.querySelector('#hoyre .k-eier a');
         const r = document.createRange(); r.selectNodeContents(a);
         const linjer = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
-        return { vist: getComputedStyle(document.querySelector('#hoyre .k-tips')).display !== 'none', venstre: Math.round(t.left), hoyre: Math.round(t.right), w, eier: a.textContent, linjer };
+        return { vist: !document.querySelector('#boble').hidden, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth, venstre: Math.round(t.left), hoyre: Math.round(t.right), w, eier: a.textContent, linjer };
       }, bredde);
-      sjekk(`detaljkort ${bredde} px med tekst ved ikonene: «?»-forklaringen innenfor skjermen, og eieren på én linje`, nb.vist && nb.venstre >= 0 && nb.hoyre <= bredde && nb.linjer === 1, JSON.stringify(nb));
+      sjekk(`detaljkort ${bredde} px med tekst ved ikonene: «?»-forklaringen innenfor skjermen, og eieren på én linje`, nb.vist && nb.rull <= 0 && nb.venstre >= 0 && nb.hoyre <= bredde && nb.linjer === 1, JSON.stringify(nb));
       await nk.close();
     }
   }
@@ -3807,7 +3845,9 @@ const grafen = (side) => side.evaluate(() => {
       for (const [sel, hva] of [['.tf-pakke', 'kant rundt pakken'], ['.tf-enkel', 'kant rundt enkelttilgangen'], ['.tf-tj', 'kant rundt tjenestene'], ['.tf-chips li', 'kant rundt handlingene']]) {
         const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).borderTopColor), rgb(bak(e.parentElement))), 3);
       }
-      for (const [sel, hva] of [['.tf-ruter i', 'rutene i pakken'], ['.tf-rute-k', 'ruten i enkelttilgangen']]) { const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))), 3); }
+      for (const [sel, hva] of [['.tf-ruter i', 'rutene i pakken']]) { const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))), 3); }
+      const e0 = f.querySelector('.tf-rute-k'), kobber = document.createElement('i'); kobber.style.color = 'var(--kobberInk)'; f.append(kobber);
+      legg('«E» i enkelttilgangen, i kobber', getComputedStyle(e0).color === getComputedStyle(kobber).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); kobber.remove();
       legg('person', kf(rgb(getComputedStyle(f.querySelector('.tf-person circle')).fill), flate), 3);
       legg('nøkkel', kf(rgb(getComputedStyle(f.querySelector('.tf-nokkel circle')).stroke), flate), 3);
       for (const e of f.querySelectorAll('*')) {
@@ -3827,10 +3867,9 @@ const grafen = (side) => side.evaluate(() => {
       if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
       await ts.close();
     }
-    // Enkelttilgang er grønn overalt (ikke kobber): pluss-ikonet i accentInk på accentSoft ved overskriften på tjenestesiden,
-    // i listene og i merkelappen «Enkeltvis», og boksen «Kan delegeres enkeltvis» i «Alle» har grønn tekst og samme ikon.
-    // Tekst minst 4,5:1 mot bakgrunnen, ikonet minst 3:1 (WCAG 1.4.11), i alle temaene.
-    const enkMaal = (pg) => pg.evaluate(() => {
+    // Ikonene i listene, i alle temaene: «E» (enkelttilgang), eske og dokument foran radene og handlingsikonene er i ikonfargen
+    // (accentInk) rett på bakgrunnen, minst 3:1 (WCAG 1.4.11), også i den valgte raden. Rammen rundt «E» er --l3.
+    const ikonMaal = (pg) => pg.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
       const lin = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
@@ -3838,36 +3877,115 @@ const grafen = (side) => side.evaluate(() => {
       const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
       const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
       const bak = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return '#fff'; };
-      const ink = farge('var(--accentInk)'), soft = (() => { const e = document.createElement('i'); e.style.backgroundColor = 'var(--accentSoft)'; document.body.append(e); const x = getComputedStyle(e).backgroundColor; e.remove(); return x; })();
-      const ikon = (e) => (e ? { farge: getComputedStyle(e).color, bak: getComputedStyle(e).backgroundColor, svg: (e.querySelector('svg path') || {}).getAttribute ? e.querySelector('svg path').getAttribute('d') : null,
-        k: kf(rgb(getComputedStyle(e).color), rgb(getComputedStyle(e).backgroundColor)), kRundt: kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))) } : null);
-      const boksEl = document.querySelector('#hoyre .enkeltvis-linje.ja');
-      const boks = boksEl ? { tekst: getComputedStyle(boksEl).color, k: kf(rgb(getComputedStyle(boksEl).color), rgb(bak(boksEl))), ikon: ikon(boksEl.querySelector('.enk-merke')) } : null;
-      const mlEl = document.querySelector('#enk-liste .merkelapp.enkeltvis');
-      const ml = mlEl ? { tekst: getComputedStyle(mlEl).color, bak: getComputedStyle(mlEl).backgroundColor, k: kf(rgb(getComputedStyle(mlEl).color), rgb(getComputedStyle(mlEl).backgroundColor)), pluss: !!mlEl.querySelector('svg path[d="M8 3v10M3 8h10"]') } : null;
-      return { ink, soft, h1: ikon(document.querySelector('#innhold .h1 .enk-ikon')), liste: ikon(document.querySelector('#innhold .rad .enk-ikon')), boks, ml };
+      const ink = farge('var(--accentInk)'), l3 = farge('var(--l3)');
+      const alle = [...document.querySelectorAll('#innhold .enk-ikon, #innhold .rad-ik, #innhold .rad .k-hl, #hoyre .enk-merke, #hoyre .k-hl, #hoyre .k-merke:not(.k-ikke):not(.k-ingen)')].filter((e) => e.checkVisibility());
+      const feil = alle.map((e) => ({ hva: e.className, farge: getComputedStyle(e).color === ink, flate: getComputedStyle(e).backgroundColor, k: kf(rgb(getComputedStyle(e).color), rgb(bak(e))) }))
+        .filter((x) => !x.farge || x.flate !== 'rgba(0, 0, 0, 0)' || x.k < 3);
+      const rammer = [...document.querySelectorAll('.e-ramme')].filter((e) => e.checkVisibility());
+      return { n: alle.length, typer: [...new Set(alle.map((e) => e.className.split(' ')[0]))].sort(), feil: feil.slice(0, 4), rammer: rammer.length, ramme: rammer.every((e) => getComputedStyle(e).stroke === l3 && getComputedStyle(e.ownerSVGElement).backgroundColor === 'rgba(0, 0, 0, 0)') };
     });
-    const gront = (x, m) => x && x.farge === m.ink && x.bak === m.soft && x.svg === 'M8 3v10M3 8h10' && x.k >= 3;
     for (const tema of TEMAER) {
       const ts = await fk.newPage();
       // boksen «Kan delegeres enkeltvis» står i «Alle» i detaljkortet
       await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); localStorage.setItem('navigator-kort', 'alle'); } catch { /* */ } }, tema);
-      await ts.goto(BASIS + '/#/tjeneste/ske-innrapportering-amelding');
-      await ts.waitForSelector('#hoyre .enkeltvis-linje.ja');
-      const ek = await enkMaal(ts);
-      sjekk(`tjenestesiden [${tema}]: ikonet for enkelttilgang ved overskriften og i boksen «Kan delegeres enkeltvis» er grønt pluss (accentInk på accentSoft, minst 3:1), teksten grønn og minst 4,5:1`,
-        gront(ek.h1, ek) && ek.boks && ek.boks.tekst === ek.ink && ek.boks.k >= 4.5 && gront(ek.boks.ikon, ek), JSON.stringify(ek));
-      if (BILDER && tema === 'fjord') await ts.screenshot({ path: path.join(BILDER, '63-tjeneste-enkeltvis-fjord.png') });
-      await ts.goto(BASIS + '/#/enkelttilganger?eier=skatteetaten'); // én tjenesteeier: gruppen er åpen
-      await ts.waitForSelector('#enk-liste .merkelapp.enkeltvis');
-      const el = await enkMaal(ts);
-      sjekk(`Enkelttilganger [${tema}]: merkelappen «Enkeltvis» er grønn med pluss (accentInk på accentSoft), teksten minst 4,5:1`, el.ml && el.ml.tekst === el.ink && el.ml.bak === el.soft && el.ml.pluss && el.ml.k >= 4.5, JSON.stringify(el.ml));
-      await ts.goto(BASIS + '/#/pakke/a-ordning');
-      await ts.waitForSelector('#innhold .rad .enk-ikon');
-      const pl = await enkMaal(ts);
-      sjekk(`pakkelisten [${tema}]: ikonet for enkelttilgang i listen er grønt pluss (accentInk på accentSoft, minst 3:1)`, gront(pl.liste, pl), JSON.stringify(pl.liste));
+      const ut = [];
+      for (const [hash, vent] of [['#/tjeneste/ske-innrapportering-amelding', '#hoyre .enkeltvis-linje.ja'], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', '#hoyre .enkeltvis-linje.ja'], ['#/enkelttilganger?eier=skatteetaten', '#enk-liste .rad-ik-e'], ['#/omrade/personale', '#innhold .rad-ik']]) {
+        await ts.goto(BASIS + '/' + hash);
+        await ts.waitForSelector(vent);
+        ut.push([hash, await ikonMaal(ts)]);
+      }
+      sjekk(`ikonene [${tema}]: «E», eske, dokument og handlingsikonene i ikonfargen rett på bakgrunnen, minst 3:1, og rammen rundt «E» i --l3`,
+        ut.every(([, m]) => m.n > 5 && !m.feil.length && m.ramme) && ut[1][1].typer.join() === 'enk-ikon,enk-merke,k-hl,k-merke,rad-ik' && ut[1][1].rammer > 5, JSON.stringify(ut));
+      if (BILDER && tema === 'fjord') await ts.screenshot({ path: path.join(BILDER, '63-omrade-fjord.png') });
       await ts.close();
     }
+    // Ikonet foran raden viser hva raden er: eske = tilgangspakke, dokument = tjeneste, «E» = enkelttilgang. Rader med flere
+    // linjer har et stort ikon (32–36 px) midtstilt mot linjene, rader med én linje et lite. «E» står etter navnet på tjenester.
+    const ls = await fk.newPage();
+    const ESKE = 'M8 1.6l5.9 3.1v6.6L8 14.4', DOK = 'M3.8 1.6h5.6l3 3v9.8';
+    const rader = (sel) => ls.evaluate((x) => [...document.querySelectorAll(x)].filter((r) => r.checkVisibility()).slice(0, 40).map((r) => { const ik = r.querySelector(':scope > .rad-ik'), t = r.querySelector('.rad-tekst'), i = ik && ik.getBoundingClientRect(), tb = t.getBoundingClientRect();
+      return { d: ik ? (ik.querySelector('.e-svg') ? 'E' : ik.querySelector('path').getAttribute('d')) : null, w: i ? i.width : 0, h: i ? i.height : 0, forst: r.firstElementChild === ik, foran: !!i && i.right <= tb.left, midt: i ? Math.abs((i.top + i.bottom) / 2 - (tb.top + tb.bottom) / 2) : 99, linjer: t.children.length,
+        e: [...r.querySelectorAll('.enk-ikon')].map((e) => { const f = e.closest('.enk-fest'); return f.parentElement.className + (f.parentElement.lastElementChild === f ? ':sist' : ''); }) }; }), sel);
+    const stort = (r) => r.forst && r.foran && r.w >= 32 && r.w <= 36 && r.h >= 32 && r.h <= 36 && r.midt <= 2 && r.linjer >= 2;
+    for (const [hash, sel, ikonD, navn] of [['#/omrade/personale', '#innhold .rad', ESKE, 'pakkene i et fullmaktsområde'], ['#/pakke/a-ordning', '#innhold .rad', DOK, 'tjenestene i en pakke'],
+      ['#/tjeneste/ske-innrapportering-amelding', '#innhold .kort:first-of-type .rad', ESKE, 'pakkene som gir en tjeneste'], ['#/rolle/daglig-leder', '#innhold [aria-labelledby="rp-t"] .rad', ESKE, 'pakkene som følger av en rolle'],
+      ['#/eier/skatteetaten', '#innhold .rad', DOK, 'tjenestene til en tjenesteeier'], ['#/sok/skatt', '#innhold [aria-labelledby="s-pakke"] .rad', ESKE, 'pakkene i søket'], ['#/sok/skatt', '#innhold [aria-labelledby="s-tjeneste"] .rad', DOK, 'tjenestene i søket']]) {
+      await ls.goto(BASIS + '/' + hash); await ls.waitForSelector(sel);
+      const r = await rader(sel);
+      sjekk(`listeikon: ${navn} har ${ikonD === ESKE ? 'eske' : 'dokument'} foran, stort og midtstilt mot linjene${ikonD === DOK ? ', og «E» etter navnet' : ''}`, r.length > 1 && r.every((x) => x.d.startsWith(ikonD) && stort(x) && x.e.every((e) => e === 'rad-tittel:sist')) && (ikonD === ESKE || r.some((x) => x.e.length)), JSON.stringify(r.find((x) => !x.d || !x.d.startsWith(ikonD) || !stort(x)) || r[0]));
+    }
+    await ls.goto(BASIS + '/#/pakker?q=revisor'); await ls.waitForSelector('#liste-innhold .rad');
+    const enl = await rader('#liste-innhold .rad');
+    sjekk('listeikon: rader med én linje (Tilgangspakker) har en liten eske', enl.length > 1 && enl.every((x) => x.d.startsWith(ESKE) && x.w <= 24 && x.midt <= 2 && x.linjer === 1), JSON.stringify(enl[0]));
+    // Handlingene: ett ikon per handling, aldri en forbokstav, og én setning for hele rekken (boble og navn)
+    await ls.goto(BASIS + '/#/pakke/a-ordning'); await ls.waitForSelector('#innhold .rad .handlinger');
+    const hr = await ls.evaluate(async () => {
+      const m = await (await fetch('api/meta')).json();
+      const r = [...document.querySelectorAll('#innhold .rad .handlinger')];
+      return { n: r.length, navn: r.every((e) => e.getAttribute('role') === 'img' && e.getAttribute('aria-label') === e.dataset.boble && /^Du kan [^.]+\.$/.test(e.dataset.boble)), tekst: r[1].dataset.boble, hl: [...r[1].querySelectorAll('.k-hl-en')].map((e) => e.dataset.hl).join(),
+        bokstav: r.some((e) => [...e.querySelectorAll('.k-hl-en')].some((x) => !x.querySelector('svg') || x.innerText.trim().length === 1)), gamle: document.querySelectorAll('.hl.les, .hl.skriv, .k-bokstav').length, meta: Object.keys(m.handlinger).length };
+    });
+    sjekk('tjenestelisten: handlingene er ikoner (ingen brikker eller enkeltbokstaver), med «Du kan lese, skrive og abonnere.» som navn og boble', hr.n === 8 && hr.navn && !hr.bokstav && !hr.gamle && hr.tekst === 'Du kan lese, skrive og abonnere.' && hr.hl === 'read,write,subscribe', JSON.stringify(hr));
+    // Opprette har eget ikon (dokument med pluss), og «og»-listen har alle handlingene
+    await ls.goto(BASIS + '/#/pakke/byggesoknad'); await ls.waitForSelector('#innhold .rad [data-hl="instantiate"]');
+    const op = await ls.evaluate(() => { const e = document.querySelector('#innhold .rad [data-hl="instantiate"]'); const r = e.closest('.k-hl'); return { d: e.querySelector('svg').innerHTML, dok: r.closest('.rad').querySelector('.rad-ik svg').innerHTML, t: r.dataset.boble, n: r.querySelectorAll('.k-hl-en').length, ulike: new Set([...r.querySelectorAll('svg')].map((x) => x.innerHTML)).size }; });
+    sjekk('handlingsikonene: opprette er et dokument med pluss (ulikt dokumentet for tjeneste), og hver handling har sitt eget ikon', op.d.includes('M11.4 9v5.4') && op.d !== op.dok && /opprette/.test(op.t) && op.n === op.ulike, JSON.stringify([op.t, op.n, op.ulike]));
+    // Rad som lenke: tastaturfokus viser én boble med det ikonene sier, uten fokuserbare elementer inne i lenken
+    await ls.goto(BASIS + '/#/pakke/a-ordning'); await ls.waitForSelector('#innhold .rad');
+    await ls.evaluate(() => { const l = [...document.querySelectorAll('#innhold a[href]')], i = l.indexOf(document.querySelector('#innhold a.rad')); l[i - 1].focus(); });
+    await ls.keyboard.press('Tab');
+    const rf = await ls.evaluate(() => ({ rad: document.activeElement.matches('a.rad'), b: [...document.querySelectorAll('#boble:not([hidden]) .boble-linje')].map((x) => x.textContent), inni: document.querySelectorAll('a[href] [tabindex], button [tabindex]').length, navn: document.activeElement.querySelector('.enk-ikon').getAttribute('aria-label') }));
+    await ls.keyboard.press('Escape');
+    sjekk('listerad: tastaturfokus viser boblen med «E» og handlingene, Esc lukker, og ikonene i lenken er ikke fokuserbare', rf.rad && rf.b.join('|') === 'Enkelttilgang: kan delegeres som enkelttilgang.|Du kan lese og skrive.' && rf.inni === 0 && await ls.evaluate(() => document.querySelector('#boble').hidden && document.activeElement.matches('a.rad')), JSON.stringify(rf));
+    // SAMTLIGE «E»: hver har forklaringsboble og navn (selv, eller som synlig tekst ved siden av), på alle sidene de finnes.
+    // Forsidens snarvei (.snarvei-e) er pynt i en lenke og har ikke boble.
+    const enkeltvis = async (pg, hvor, minst = 1) => {
+      const e = await pg.evaluate(() => [...document.querySelectorAll('.e-svg')].filter((x) => x.checkVisibility()).map((x) => { const b = x.closest('[data-boble]'); const navn = b && (b.getAttribute('aria-label') || b.textContent.trim());
+        return { ok: !!b && /enkelttilgang/i.test(b.dataset.boble) && !!navn && /enkelttilgang/i.test(navn) && !b.title && x.matches('svg') && !x.querySelector('text'), html: (x.parentElement.outerHTML || '').slice(0, 160) }; }));
+      sjekk(`«E» på ${hvor}: alle (${e.length}) har forklaringsboble og tilgjengelig navn`, e.length >= minst && e.every((x) => x.ok), JSON.stringify(e.find((x) => !x.ok) || e.length));
+    };
+    await ls.evaluate(() => localStorage.setItem('navigator-kort', 'alle'));
+    for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .enk-merke', 10], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .enk-merke', 3],
+      ['#/enkelttilganger?eier=skatteetaten', 'Enkelttilganger', '#enk-liste .rad', 100], ['#/tjenester?eier=skatteetaten', 'Tjenester', '#liste-innhold .rad', 100], ['#/eier/skatteetaten', 'tjenesteeieren', '#innhold .rad', 100], ['#/sok/skatt', 'søket', '#innhold .rad', 10], ['#/rolle/kontaktperson', 'rollesiden', '#innhold .rad', 1]]) {
+      await ls.goto(BASIS + '/' + hash); await ls.reload(); await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);
+    }
+    await ls.goto(BASIS + '/#/'); await ls.waitForSelector('.tf-rute-k');
+    await ls.hover('.tf-rute-k'); await ls.waitForSelector('#boble:not([hidden])');
+    const fb = await ls.evaluate(() => { const e = document.querySelector('.tf-rute-k'); return [document.querySelector('#boble').textContent, e.getAttribute('aria-label'), e.tabIndex, !!e.closest('a, button')]; });
+    sjekk('figuren: «E» kan nås med Tab og viser «Enkelttilgang: kan delegeres som enkelttilgang.»', fb[0] === 'Enkelttilgang: kan delegeres som enkelttilgang.' && fb[1] === fb[0] && fb[2] === 0 && !fb[3], JSON.stringify(fb));
+    // Statuspillen for hver kode fra tjenesteregisteret, en ukjent kode, og et svar der API-et selv sender forklaringen og kilden
+    await ls.evaluate(() => localStorage.setItem('navigator-kort', 'sentrale'));
+    for (const [kode, navn, avvik, forklaring, fraApi] of [['Completed', 'Fullført', false, 'ferdig utviklet'], ['Active', 'Aktiv', false, 'aktiv'], ['UnderDevelopment', 'Under utvikling', true, 'under utvikling'], ['Deprecated', 'Avviklet', true, 'fraråder'],
+      ['Withdrawn', 'Trukket tilbake', true, 'trukket'], ['Discontinued', 'Nedlagt', true, 'nedlagt'], ['Xyz', 'Ukjent status (Xyz)', true, 'Ukjent status.'],
+      ['Deprecated', 'Avviklet', true, 'Forklaring fra API-et.', { tekst: 'Avviklet', forklaring: 'Forklaring fra API-et.', kilde: 'Kilden fra API-et.' }]]) {
+      const mock = async (rt) => { const sv = await rt.fetch(), j = await sv.json(); if (!Array.isArray(j.detaljer)) return rt.fulfill({ response: sv });
+        j.detaljer = j.detaljer.map((x) => (x.felt === 'status' ? { ...x, verdi: { kode, tekst: 'gammelt navn', ...fraApi } } : x)); return rt.fulfill({ response: sv, json: j }); };
+      await ls.route('**/api/tjeneste/**', mock);
+      await ls.goto(BASIS + '/#/pakke/a-ordning/ske-arbeidsgiverkontroll'); await ls.reload(); await ls.waitForSelector('#hoyre .k-status');
+      await ls.focus('#hoyre .k-bryter button[data-kort="alle"]'); await ls.keyboard.press('Tab');
+      const m = await ls.evaluate(() => ({ pille: document.querySelector('#hoyre .k-status-pille').textContent, avvik: document.querySelector('#hoyre .k-status').classList.contains('avvik'), varsel: (document.querySelector('#hoyre .k-avvik') || { textContent: '' }).textContent,
+        b: [...document.querySelectorAll('#boble:not([hidden]) .boble-linje')].map((x) => x.textContent.trim()), lenke: !!document.querySelector('#boble a') }));
+      sjekk(`statuspillen: ${kode}${fraApi ? ' med forklaring fra API-et' : ''} heter «${navn}», med forklaring, kode og kilde i boblen${avvik ? ', og varsel med samme navn' : ', uten varsel'}`, m.pille === navn && m.avvik === avvik && m.varsel.includes(`«${navn}»`) === avvik
+        && m.b.length === 3 && m.b[0].includes(forklaring) && m.b[1] === 'Kode i Altinn: ' + kode && m.b[2].startsWith('Kilde: ') && (!fraApi || m.b[2] === 'Kilde: Kilden fra API-et.') && !m.lenke, JSON.stringify(m));
+      await ls.unroute('**/api/tjeneste/**', mock);
+    }
+    // Den som hadde slått på «Vis forklaringer som tekst», får «Ekstra tilgjengelig visning» på (gammel nøkkel byttes ut)
+    await ls.evaluate(() => { localStorage.removeItem('navigator-tilgjengelig'); localStorage.setItem('navigator-ikon-tekst', '1'); });
+    await ls.reload(); await ls.waitForSelector('#hoyre .k-status');
+    const mig = await ls.evaluate(() => [document.documentElement.classList.contains('ekstra-tilgj'), localStorage.getItem('navigator-tilgjengelig'), localStorage.getItem('navigator-ikon-tekst')]);
+    sjekk('«Ekstra tilgjengelig visning»: arver valget fra «Vis forklaringer som tekst», og den gamle nøkkelen fjernes', mig[0] && mig[1] === '1' && mig[2] === null, JSON.stringify(mig));
+    await ls.evaluate(() => localStorage.removeItem('navigator-tilgjengelig'));
+    // 320 px: listene med ikoner ruller ikke vannrett, og boblen er innenfor skjermen
+    await ls.setViewportSize({ width: 320, height: 700 });
+    for (const hash of ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', '#/enkelttilganger?eier=skatteetaten', '#/pakke/byggesoknad']) {
+      await ls.goto(BASIS + '/' + hash); await ls.waitForSelector('#innhold .rad');
+      await ls.hover('#innhold .rad [data-boble]'); await ls.waitForSelector('#boble:not([hidden])');
+      const alene = await ls.evaluate(() => [...document.querySelectorAll('#innhold .enk-fest')].filter((f) => { const r = document.createRange(); r.selectNodeContents(f.previousSibling); return f.querySelector('.enk-ikon').getBoundingClientRect().top > [...r.getClientRects()].at(-1).bottom - 2; }).length);
+      sjekk(`320 px: ${hash.split('?')[0]} har aldri «E» alene på en ny linje`, alene === 0, String(alene));
+      const m = await ls.evaluate(() => { const b = document.querySelector('#boble').getBoundingClientRect(); return [document.documentElement.scrollWidth - document.documentElement.clientWidth, Math.round(b.left), Math.round(b.right)]; });
+      sjekk(`320 px: ${hash.split('?')[0]} uten vannrett rulling, med boblen innenfor skjermen`, m[0] <= 0 && m[1] >= 0 && m[2] <= 320, m.join('/'));
+    }
+    await ls.close();
     await fk.close();
     const mk = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
     let ms = null;

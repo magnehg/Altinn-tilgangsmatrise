@@ -20,11 +20,11 @@ const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
-  kort: 'navigator-kort', ikonTekst: 'navigator-ikon-tekst', bredde: 'navigator-full-bredde', // kort: «Sentrale | Alle» i detaljkortet for tjenesten
+  kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', bredde: 'navigator-full-bredde', // kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
   kartBredde: 'navigator-kart-bredde', figurBredde: 'navigator-figur-bredde', // «Standard bredde | Hele bredden» ved Datakart og figuren på forsiden
 };
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
-const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data'];
+const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
 const GJELDER = { alle: 'Alle', person: 'Privatperson', virksomhet: 'Virksomhet' };
 const gruppeNavn = (gt) => (gt === 'Person' ? 'Privatperson' : 'Virksomhet');
@@ -112,6 +112,8 @@ function ryddGamleParametre() {
 }
 // «Vis alle data» i Innstillinger er erstattet av bryteren «Sentrale | Alle» i detaljkortet: den som hadde det på, starter med «Alle».
 if (les(NOKLER.kort, null) === null && les('navigator-alle-data', '0') === '1') lagre(NOKLER.kort, 'alle');
+// Den som hadde slått på «Vis forklaringer som tekst», får «Ekstra tilgjengelig visning» på.
+if (les(NOKLER.tilgjengelig, null) === null && les('navigator-ikon-tekst', '0') === '1') lagre(NOKLER.tilgjengelig, '1');
 ryddGamleParametre();
 /** Sektorfilteret (offentlig/privat) er fjernet: alle virksomheter ser alle tilgangspakker, slik Altinn gjør.
  * Gammel lagret verdi og sektor= etter en hvilken som helst rute (#/datakart?…, #/pakke/…?…) ignoreres og ryddes bort stille,
@@ -130,7 +132,8 @@ ryddSektor();
 const tilstand = {
   for: ['alle', 'person', 'virksomhet'].includes(les(NOKLER.for, 'alle')) ? les(NOKLER.for, 'alle') : 'alle',
   kort: les(NOKLER.kort, 'sentrale') === 'alle' ? 'alle' : 'sentrale', // detaljkortet for tjenesten: «Sentrale» (standard) eller «Alle»
-  ikonTekst: les(NOKLER.ikonTekst, '0') === '1', // «Vis forklaringer som tekst» ved ikonene i detaljkortet
+  // «Ekstra tilgjengelig visning»: tekst ved ikonene, og «?» i detaljkortet.
+  tilgjengelig: les(NOKLER.tilgjengelig, '0') === '1',
   meta: null,
   omrader: [],
   omradeNavn: {},       // område-id → navn
@@ -140,7 +143,7 @@ const tilstand = {
   forsteVisning: true,
   teller: 0,            // hindrer at gamle svar tegnes over nye
 };
-document.documentElement.classList.toggle('ikon-tekst', tilstand.ikonTekst);
+document.documentElement.classList.toggle('ekstra-tilgj', tilstand.tilgjengelig);
 
 /* ---------- API med minnebuffer ---------- */
 const buffer = new Map();
@@ -181,23 +184,107 @@ function meld(tekst) {
   meldTimer = setTimeout(() => { m.textContent = ''; }, 5000);
 }
 
+/* ---------- forklaringsboblen (felles for alle ikoner) ----------
+ * Én boble for hele siden. Elementer med data-boble="tekst" (én linje per linjeskift) eller data-boble-fra="id" (innholdet
+ * i et skjult element) får den ved hover, tastaturfokus og klikk eller trykk. En rad som er en lenke, har ikke fokuserbare
+ * elementer inni seg: når raden (a.rad, .k-li eller [data-boble-rad]) får tastaturfokus, viser boblen alt fra ikonene i
+ * raden. data-boble-rekke="id" er en gruppe der hvert ikon har sin boble ved hover, og fokus og trykk viser innholdet i id.
+ * WCAG 1.4.13: Esc lukker, pekeren kan flyttes over boblen, og den står til hover eller fokus er borte. Boblen er for øyet;
+ * skjermlesere får det samme som navn (aria-label) eller beskrivelse (aria-describedby) på elementet. */
+const BOBLE = '[data-boble], [data-boble-fra]';
+const BOBLE_RAD = 'a.rad, .k-li, [data-boble-rad]';
+const boble = { el: null, mal: null, kilde: '', tid: 0, lukket: null, peker: 'mouse' };
+const bobleLinjer = (tekst) => tekst.split('\n').map((l) => h('span', { class: 'boble-linje' }, l));
+function bobleInnhold(mal, rad) {
+  if (rad) return [...new Set([...rad.querySelectorAll('[data-boble]')].map((e) => e.dataset.boble))].flatMap(bobleLinjer);
+  if (mal.dataset.boble) return bobleLinjer(mal.dataset.boble);
+  const fra = document.getElementById(mal.dataset.bobleFra || mal.dataset.bobleRekke);
+  return fra ? [...fra.cloneNode(true).childNodes] : [];
+}
+function plasserBoble() {
+  const { el, mal } = boble;
+  if (!mal) return;
+  const r = mal.getBoundingClientRect(), b = document.documentElement.clientWidth, hoyde = window.innerHeight, kant = 8;
+  if (!mal.isConnected || !r.width || r.bottom < 0 || r.top > hoyde) { lukkBoble(); return; }
+  el.style.left = '0px'; // full bredde tilgjengelig når boblen måles
+  const w = el.offsetWidth, hh = el.offsetHeight;
+  const under = r.bottom + 6 + hh <= hoyde - kant || r.top - 6 - hh < kant;
+  el.style.left = Math.round(Math.max(kant, Math.min(r.left + r.width / 2 - w / 2, b - kant - w))) + 'px';
+  el.style.top = Math.round(under ? r.bottom + 6 : r.top - 6 - hh) + 'px';
+}
+function visBoble(mal, kilde, rad = null) {
+  clearTimeout(boble.tid);
+  const innhold = bobleInnhold(mal, rad);
+  if (!innhold.length) return;
+  if (!boble.el) document.body.append(boble.el = h('div', { id: 'boble', class: 'boble', 'aria-hidden': 'true', hidden: true }));
+  Object.assign(boble, { mal, kilde, lukket: null });
+  boble.el.replaceChildren(...innhold);
+  boble.el.hidden = false;
+  plasserBoble();
+}
+function lukkBoble() {
+  clearTimeout(boble.tid);
+  if (boble.el) boble.el.hidden = true;
+  Object.assign(boble, { mal: null, kilde: '' });
+}
+function initBoble() {
+  const om = (ms, gjor) => { clearTimeout(boble.tid); boble.tid = setTimeout(gjor, ms); };
+  const iBoblen = (e) => boble.el && boble.el.contains(e.target);
+  const finn = (e, sel = BOBLE) => (e.target instanceof Element ? e.target.closest(sel) : null);
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (iBoblen(e)) { clearTimeout(boble.tid); return; }
+    const mal = finn(e);
+    if (boble.lukket && mal !== boble.lukket) boble.lukket = null; // lukket med Esc: vises igjen når pekeren har vært et annet sted
+    if (mal && mal === boble.mal) clearTimeout(boble.tid);
+    else if (boble.kilde === 'klikk') return; // festet: lukkes med Esc eller klikk utenfor
+    else if (mal && mal !== boble.lukket) om(boble.mal ? 80 : 150, () => { if (mal.isConnected) visBoble(mal, 'hover'); });
+    else if (boble.kilde === 'hover') om(250, lukkBoble);
+    else if (!boble.mal) clearTimeout(boble.tid);
+  });
+  document.documentElement.addEventListener('pointerleave', () => { if (boble.kilde !== 'klikk' && boble.kilde !== 'fokus') om(250, lukkBoble); });
+  document.addEventListener('focusin', (e) => {
+    if (!(e.target instanceof Element) || !e.target.matches(':focus-visible')) return;
+    const mal = e.target.matches(BOBLE + ', [data-boble-rekke]') ? e.target : null;
+    if (mal) { visBoble(mal, 'fokus'); return; }
+    // Bare den første lenken eller knappen i raden viser boblen, så den ikke kommer igjen for hver knapp.
+    const rad = e.target.closest(BOBLE_RAD);
+    const ikoner = rad && (rad === e.target || rad.querySelector('a[href], button, input') === e.target) ? rad.querySelectorAll('[data-boble]') : [];
+    if (ikoner.length) visBoble(ikoner[ikoner.length - 1], 'fokus', rad);
+  });
+  document.addEventListener('focusout', () => { if (boble.kilde === 'fokus') lukkBoble(); });
+  document.addEventListener('pointerdown', (e) => { boble.peker = e.pointerType || 'mouse'; }, true);
+  // Klikk og trykk fester boblen; nytt klikk på det samme, eller et klikk utenfor, lukker den. I en lenke navigerer museklikk
+  // som vanlig, mens det første trykket med finger på ikonene viser boblen (det neste åpner lenken).
+  document.addEventListener('click', (e) => {
+    if (iBoblen(e)) return;
+    const tastatur = e.detail === 0, finger = !tastatur && boble.peker === 'touch';
+    const mal = (finger && finn(e, '[data-boble-rekke]')) || finn(e);
+    const iLenke = mal && mal.parentElement.closest('a[href], button, label, [role="option"], [role="menuitem"]');
+    const apen = mal && mal === boble.mal && (boble.kilde === 'klikk' || tastatur);
+    if (!mal || (iLenke && (!finger || apen))) { lukkBoble(); return; }
+    if (iLenke) { e.preventDefault(); e.stopPropagation(); }
+    if (apen) { lukkBoble(); boble.lukket = mal; } else visBoble(mal, 'klikk');
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !boble.mal) { if (e.key === 'Escape') clearTimeout(boble.tid); return; }
+    if (boble.kilde !== 'hover') { e.preventDefault(); e.stopPropagation(); } // ellers lukker Esc også det brukeren holder på med
+    const mal = boble.mal;
+    lukkBoble();
+    boble.lukket = mal;
+  }, true);
+  window.addEventListener('hashchange', lukkBoble);
+  window.addEventListener('resize', plasserBoble);
+  document.addEventListener('scroll', () => { if (boble.mal) requestAnimationFrame(plasserBoble); }, { capture: true, passive: true });
+}
+
 /* ---------- handlinger ---------- */
 function hlNavn(hl) {
   return (tilstand.meta && tilstand.meta.handlinger && tilstand.meta.handlinger[hl]) || hl;
 }
-const HL_ORDEN = { read: 0, write: 1 };
-const sorterHl = (liste) => [...liste].sort((a, b) => (HL_ORDEN[a] ?? 9) - (HL_ORDEN[b] ?? 9));
-function hlBrikker(liste) {
-  if (!liste || !liste.length) {
-    return '<span class="hl ingen" title="Pakken lister tjenesten, men det finnes ingen regel med handlinger for den">Uten regel</span>';
-  }
-  return sorterHl(liste).map((x) => `<span class="hl${x === 'read' ? ' les' : x === 'write' ? ' skriv' : ''}">${esc(hlNavn(x))}</span>`).join('');
-}
-function hlBrikkerEl(liste, liten = false) {
-  const boks = h('span', { class: 'handlinger' + (liten ? ' smaa' : '') });
-  boks.innerHTML = hlBrikker(liste);
-  return boks;
-}
+/** Handlingene i en listerad: ett ikon per handling og én boble for hele rekken (se hlRekke). uten: grunnen når det ikke
+ *  finnes noen regel; da står «Uten regel» som tekst. */
+const hlBrikker = (liste, setning = null) => hlRekke(liste, { setning, klasse: 'handlinger' });
 /* Tegnforklaringen (Les, Skriv, Øvrige) i korthodene er fjernet etter ønske. */
 const forklaring = '';
 const tipsFiltre = () => 'Endre «Data for» under Innstillinger for å se flere.';
@@ -314,8 +401,8 @@ function byggInnstillinger() {
 <div class="radio-rad">${radioer('bakgrunn', [['petrol', 'Tonet'], ['petrol-graa', 'Grå']])}</div></fieldset>
 </fieldset>
 <div class="innst-gruppe bryter-gruppe">
-<label class="bryter"><input type="checkbox" role="switch" id="ikon-tekst-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
-<span class="radio-tekst"><span class="radio-tittel">Vis forklaringer som tekst</span><span class="radio-hjelp">Viser tekst ved siden av ikonene i detaljkortet for tjenesten, for eksempel «Rolle i Enhetsregisteret» og «Les».</span></span></label>
+<label class="bryter"><input type="checkbox" role="switch" id="tilgjengelig-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
+<span class="radio-tekst"><span class="radio-tittel">Ekstra tilgjengelig visning</span><span class="radio-hjelp">Viser tekst ved ikonene, og en «?»-knapp med forklaringer i detaljkortet for tjenesten.</span></span></label>
 </div>
 <div class="innst-gruppe bryter-gruppe">
 <label class="bryter"><input type="checkbox" role="switch" id="bredde-bryter"><span class="bryter-spor" aria-hidden="true"><span></span></span>
@@ -332,8 +419,8 @@ function tegnInnstillinger() {
   sett('bakgrunn', tema);
   const bg = $('#ig-bakgrunn');
   if (bg) bg.hidden = !tema.startsWith('petrol');
-  const b = $('#ikon-tekst-bryter');
-  if (b) b.checked = tilstand.ikonTekst;
+  const b = $('#tilgjengelig-bryter');
+  if (b) b.checked = tilstand.tilgjengelig;
   const fb = $('#bredde-bryter');
   if (fb) fb.checked = document.documentElement.classList.contains('full-bredde');
 }
@@ -363,8 +450,8 @@ function nullstill() {
   for (const k of Object.values(NOKLER)) slett(k);
   tilstand.for = 'alle';
   tilstand.kort = 'sentrale';
-  tilstand.ikonTekst = false;
-  document.documentElement.classList.remove('ikon-tekst');
+  tilstand.tilgjengelig = false;
+  document.documentElement.classList.remove('ekstra-tilgj');
   document.documentElement.classList.remove('full-bredde');
   settTema(startTema(), false);
   lukkInnstillinger(true);
@@ -379,10 +466,10 @@ function initInnstillinger() {
     const el = e.target;
     if (el.name === 'for') endreFilter(el.name, el.value);
     else if (el.name === 'tema' || el.name === 'bakgrunn') { settTema(el.value); meld(`Fargetema: ${temaNavn(el.value)}.`); }
-    else if (el.id === 'ikon-tekst-bryter') {
-      tilstand.ikonTekst = el.checked;
-      lagre(NOKLER.ikonTekst, el.checked ? '1' : '0');
-      document.documentElement.classList.toggle('ikon-tekst', el.checked);
+    else if (el.id === 'tilgjengelig-bryter') {
+      tilstand.tilgjengelig = el.checked;
+      lagre(NOKLER.tilgjengelig, el.checked ? '1' : '0');
+      document.documentElement.classList.toggle('ekstra-tilgj', el.checked);
       meld(el.checked ? 'Forklaringene vises som tekst ved ikonene.' : 'Ikonene vises uten tekst.');
     } else if (el.id === 'bredde-bryter') {
       document.documentElement.classList.toggle('full-bredde', el.checked);
@@ -982,11 +1069,25 @@ function fakta(liste) {
     return `<div><dt>${esc(l)}</dt><dd${tekst ? ' class="tekst"' : ''}>${href ? `<a class="fakta-lenke" href="${href}">${verdi}</a>` : verdi}</dd></div>`;
   }).join('')}</dl>`;
 }
-/** Merke på tjenester som kan delegeres enkeltvis (enkelttilganger): grønt pluss (accentInk på accentSoft), samme ikon som
- *  for enkelttilgang i detaljkortet for tjenesten. Står etter tjenesteeieren i lister og ved overskriften på tjenestesiden. */
-const ENK_SVG = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>';
-const enkMerke = (x) => (x ? ' <span class="enk-ikon" role="img" aria-label="Kan delegeres enkeltvis" title="Kan delegeres enkeltvis">' + ENK_SVG + '</span>' : '');
-const enkMerkeEl = (x) => { if (!x) return null; const e = h('span', { class: 'enk-ikon', role: 'img', 'aria-label': 'Kan delegeres enkeltvis', title: 'Kan delegeres enkeltvis' }); e.innerHTML = ENK_SVG; return e; };
+/** «E»: merket på tjenester som kan delegeres enkeltvis (enkelttilganger). Står etter navnet i oversikter over tjenester og
+ *  foran navnet i lister over tilganger. Ikonfarge (accentInk; kobber i figuren på forsiden) med grå ramme. Merket har
+ *  forklaringsboble. I en lenke er det ikke fokuserbart: fokus på raden gir boblen. fokus: utenfor lenker og knapper. */
+const ENK_TEKST = 'Enkelttilgang: kan delegeres som enkelttilgang.';
+const enkMerke = (x, { fokus = false } = {}) => (x ? `<span class="enk-fest">\u00a0<span class="enk-ikon" role="img" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}"${fokus ? ' tabindex="0"' : ''}>${GIS_IKON.enkelt}</span></span>` : '');
+/** Ikonet foran en listerad viser hva raden er: eske = tilgangspakke, dokument = tjeneste, «E» = enkelttilgang. Stort når
+ *  raden har flere linjer. type kan også være hvordan en rolle gis (GIS_IKON). */
+function radIkon(type, liten = false) {
+  const kl = `rad-ik${liten ? ' liten' : ''}`;
+  if (type === 'enkelt') return `<span class="${kl} rad-ik-e" role="img" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${GIS_IKON.enkelt}</span>`;
+  if (GIS_FORKLARING[type]) return `<span class="${kl}" role="img" aria-label="${GIS_FORKLARING[type]}" data-boble="${GIS_FORKLARING[type]}">${GIS_IKON[type]}</span>`;
+  return `<span class="${kl}" aria-hidden="true">${TYPE_IKON[type] || ''}</span>`;
+}
+/** Innholdet i en listerad: ikonet i egen kolonne, teksten og det til høyre i den andre. */
+const radInn = (type, innhold, liten = false) => `${radIkon(type, liten)}<span class="rad-hoved">${innhold}</span>`;
+/** Som radInn, men uten ikon for typer som ikke har eget ikon (roller og tjenesteeiere). */
+const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] ? radInn(type, innhold, liten) : innhold);
+/** Navnet på en tjeneste (med «E» etter når den kan gis enkeltvis) og tjenesteeieren under. */
+const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
 function begrens(liste) {
   if (tilstand.visAlle || liste.length <= RADGRENSE) return { rader: liste, rest: 0 };
   return { rader: liste.slice(0, RADGRENSE), rest: liste.length - RADGRENSE };
@@ -1076,7 +1177,7 @@ ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-str
 <p class="tf-liten">For eksempel <a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a></p>
 <p class="tf-liten"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div>
 <p class="tf-eller">– eller –</p>
-<div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" aria-hidden="true"></span><p class="tf-navn">Enkelttilgang</p></div>
+<div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${GIS_IKON.enkelt}</span><p class="tf-navn">Enkelttilgang</p></div>
 <p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
 ${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="tf-strek"></i>')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
@@ -1209,8 +1310,7 @@ ${hadm}${perBo}
 <p class="tomt" style="margin-top:10px;font-size:13px">${esc(egenskaper)} · <span class="mono">${esc(pk.urn)}</span>${vo ? ` · vergemålsområde <span class="mono">${esc(vo.urn)}</span>` : ''}</p></div>
 <section class="kort" aria-labelledby="tilg-t"><div class="kort-hode"><h2 id="tilg-t">Tilganger</h2><span class="sum">${sum}</span>${forklaring}</div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('pakke', pk.id, t.tjeneste.id)}"${t.tjeneste.id === tjId ? ' aria-current="true"' : ''}>
-<span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}${enkMerke(t.tjeneste.enkeltvis)}</span></span>
-<span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
+${radInn('tjeneste', `${tjTekst(t.tjeneste)}${hlBrikker(t.handlinger)}`)}</a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section>
 ${giVidere}</div>`;
@@ -1235,7 +1335,11 @@ ${giVidere}</div>`;
     if (nr === tilstand.teller) $('#hoyre').innerHTML = feilBoks(f);
   }
 }
-const hentTjeneste = (id) => api('tjeneste/' + encodeURIComponent(id), tilstand.kort === 'alle' ? { ekstra: { alle: '1' } } : undefined);
+async function hentTjeneste(id) {
+  const d = await api('tjeneste/' + encodeURIComponent(id), tilstand.kort === 'alle' ? { ekstra: { alle: '1' } } : undefined);
+  // Statusen får navn, forklaring og kilde her, så kortet, «Alle» og rapporten sier det samme.
+  return !d.detaljer ? d : { ...d, detaljer: d.detaljer.map((x) => { const v = x.felt === 'status' ? medStatus(x.verdi) : null; return v ? { ...x, verdi: v, tekst: v.tekst } : x; }) };
+}
 
 /* ---------- høyre: tjenestepanelet ---------- */
 async function kopier(tekst, knapp, ferdig = 'Kopiert') {
@@ -1343,7 +1447,7 @@ function reserveDetaljer(d) {
 function enkeltvisEl(t) {
   if (t.enkeltvis === undefined) return null;
   return h('p', { class: 'enkeltvis-linje' + (t.enkeltvis ? ' ja' : '') },
-    t.enkeltvis ? h('span', { class: 'enk-merke', 'aria-hidden': 'true', html: GIS_IKON.enkelt }) : h('span', { class: 'enkeltvis-tegn', 'aria-hidden': 'true' }, '–'),
+    t.enkeltvis ? h('span', { class: 'enk-merke', role: 'img', tabindex: '0', 'aria-label': ENK_TEKST, 'data-boble': ENK_TEKST, html: GIS_IKON.enkelt }) : h('span', { class: 'enkeltvis-tegn', 'aria-hidden': 'true' }, '–'),
     h('span', {}, t.enkeltvis
       ? [h('strong', {}, 'Kan delegeres enkeltvis'), ' (', h('a', { href: '#/enkelttilganger' }, 'enkelttilgang'), ')',
         t.synlig === false ? ' Tjenesten er merket som ikke synlig i tjenesteregisteret.' : '']
@@ -1354,42 +1458,45 @@ function enkeltvisEl(t) {
 // hvem som også gir tilgangen. «Alle» viser i tillegg alle feltene fra tjenesteregisteret, reglene og hele posten.
 // Valget huskes (NOKLER.kort) og gjelder alle tjenester.
 const GIS_SVG = (innhold, strek = 1.5) => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${strek}" stroke-linecap="round" stroke-linejoin="round">${innhold}</svg>`;
-// Hvordan tilgangen gis: ID-kort = rolle i Enhetsregisteret, globus = rolle for norskregistrert utenlandsk foretak (NUF),
-// person = rollen Privatperson (Folkeregisteret), skjold med person = vergemål (Sivilrettsforvaltningen),
-// hånd som gir en boks = tilgangspakke som må delegeres, pluss = enkelttilgang. Alle i samme grønne farge.
-const GIS_TYPER = ['er', 'nuf', 'privatperson', 'vergemal', 'delegeres', 'enkelt'];
+// Eske = tilgangspakke og dokument = tjeneste, overalt i Navigatøren (roller.js har de samme formene i TYPEIKON).
+const TYPE_IKON = {
+  pakke: GIS_SVG('<path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/>'),
+  tjeneste: GIS_SVG('<path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/>'),
+};
+// Hvordan tilgangen gis: ID-kort = rolle i Enhetsregisteret (også rollene for NUF), person = rollen Privatperson
+// (Folkeregisteret), skjold med person = vergemål (Sivilrettsforvaltningen), eske = tilgangspakke som må delegeres,
+// «E» i ramme = enkelttilgang. Alle i samme farge, rett på bakgrunnen.
+const GIS_TYPER = ['er', 'privatperson', 'vergemal', 'delegeres', 'enkelt'];
 const GIS_IKON = {
   er: GIS_SVG('<rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/>'),
-  nuf: GIS_SVG('<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.7" ry="6.5"/><path d="M1.5 8h13M2.6 4.6h10.8M2.6 11.4h10.8"/>', 1.3),
   privatperson: GIS_SVG('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),
   vergemal: GIS_SVG('<path d="M8 1.3l5.7 2.1v4.3c0 3.4-2.4 6-5.7 7-3.3-1-5.7-3.6-5.7-7V3.4z"/><circle cx="8" cy="6.4" r="1.6"/><path d="M5.3 11.2c.5-1.4 1.5-2.1 2.7-2.1s2.2.7 2.7 2.1"/>', 1.4),
-  delegeres: GIS_SVG('<path d="M1.5 10.5h2.5l3 1.5h3.5a1 1 0 0 0 0-2H8.5"/><path d="M4 13.5l2 1h5l3.5-3.5a1 1 0 0 0-1.4-1.4L11 11.5"/><rect x="7" y="2" width="5" height="5" rx="1"/>'),
-  enkelt: GIS_SVG('<path d="M8 3v10M3 8h10"/>', 2),
+  delegeres: TYPE_IKON.pakke,
+  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
 };
-const GIS_NAVN = {
-  er: 'Via rolle i Enhetsregisteret', nuf: 'Via rolle for norskregistrert utenlandsk foretak (NUF)', privatperson: 'Som privatperson',
-  vergemal: 'Via vergemål', delegeres: 'Via tilgangspakke som må delegeres', enkelt: 'Som enkelttilgang',
-};
-const GIS_KORT = { er: 'Rolle i Enhetsregisteret', nuf: 'NUF', privatperson: 'Privatperson', vergemal: 'Vergemål', delegeres: 'Må delegeres', enkelt: 'Enkelttilgang' };
+const GIS_KORT = { er: 'Enhetsregisteret', privatperson: 'Privatperson', vergemal: 'Vergemål', delegeres: 'Må delegeres', enkelt: 'Enkelttilgang' };
 const GIS_FORKLARING = {
-  er: 'Følger av at du er oppført i Enhetsregisteret, for eksempel som daglig leder eller regnskapsfører. Den som er daglig leder eller styreleder, får også tilgangspakken Hovedadministrator.',
-  nuf: 'Følger av at du er registrert som kontaktperson, norsk representant eller forretningsfører for et norskregistrert utenlandsk foretak (NUF) i Enhetsregisteret.',
-  privatperson: 'Følger av at du er registrert i Folkeregisteret (som privatperson).',
-  vergemal: 'Følger av at Statsforvalteren har oppnevnt deg som verge for dette området.',
-  delegeres: 'Gis med en tilgangspakke som ikke følger automatisk av en oppføring i Enhetsregisteret, Folkeregisteret eller Vergemålsregisteret. Noen som har lov til å gi tilganger, må dele den ut til deg.',
+  er: 'Følger av roller i Enhetsregisteret.',
+  privatperson: 'Følger av at du er privatperson.',
+  vergemal: 'Følger av vergemål.',
+  delegeres: 'Tilgangspakke som må delegeres.',
   enkelt: 'Kan delegeres som enkelttilgang.',
 };
-/** Typen for en pakke ut fra via fra API-et ('er', 'privatperson', 'vergemal', 'nuf' eller tom = må delegeres); null når
- *  API-et ikke sier det. NUF-pakkene (id som slutter på -nuf) får NUF-ikonet selv om rollene som gir dem, også er roller i
- *  Enhetsregisteret: det er mer presist. En pakke uten noen av disse som heller ikke kan delegeres (tekniske pakker som
- *  Eksplisitt tjenestedelegering), får ikke noe ikon. */
-const pakkeType = (p) => (!Array.isArray(p.via) ? null : ['nuf', 'er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
+// Ikonene som ikke gjelder for tjenesten, står på sin faste plass i grått med en skråstrek over.
+const GIS_IKKE = {
+  er: 'Gjelder ikke: roller i Enhetsregisteret.', privatperson: 'Gjelder ikke: privatperson.', vergemal: 'Gjelder ikke: vergemål.',
+  delegeres: 'Gjelder ikke: tilgangspakke som må delegeres.', enkelt: 'Gjelder ikke: enkelttilgang.',
+};
+const medStrek = (svg) => svg.replace('</svg>', '<path class="k-strek-halo" d="M2.2 2.2l11.6 11.6" stroke-width="3.8" stroke-linecap="round"/><path class="k-strek" d="M2.2 2.2l11.6 11.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
+/** Typen for en pakke ut fra via fra API-et ('er', 'privatperson', 'vergemal' eller tom = må delegeres); null når API-et
+ *  ikke sier det. Eldre svar har 'nuf' for pakkene for NUF; de følger av roller i Enhetsregisteret. En pakke uten noen av
+ *  disse som heller ikke kan delegeres (tekniske pakker som Eksplisitt tjenestedelegering), får ikke noe ikon. */
+const pakkeType = (p) => (!Array.isArray(p.via) ? null : p.via.includes('nuf') ? 'er' : ['er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
   || (p.kanDelegeres === false ? null : 'delegeres'));
-/** Typen for en rolle med direkte tilgang, etter gruppen fra API-et: NUF-rollene, andre roller i Enhetsregisteret, Privatperson
+/** Typen for en rolle med direkte tilgang, etter gruppen fra API-et: roller i Enhetsregisteret, Privatperson
  *  (Folkeregisteret) eller vergemålsområder. Andre grupper (dødsbo, brukertype, tekniske koblinger og koder) har ingen type.
  *  Uten gruppe (eldre svar) brukes kilden. */
-const NUF_ROLLER = new Set(['kontaktperson-nuf', 'norsk-representant']);
-const rolleType = (r) => (r.skjult ? null : NUF_ROLLER.has(r.id) ? 'nuf'
+const rolleType = (r) => (r.skjult ? null
   : (r.gruppe ? r.gruppe === 'er' : r.kilde === 'Enhetsregisteret') ? 'er'
     : (r.gruppe ? r.gruppe === 'folkeregisteret' : r.id === 'privatperson') ? 'privatperson'
       : (r.gruppe ? r.gruppe === 'vergemal' : r.kilde === 'Sivilrettsforvaltningen') ? 'vergemal' : null);
@@ -1446,7 +1553,8 @@ function pakkeRolleTekst(roller) {
   return 'Den som er oppført med en av disse rollene, for eksempel i Enhetsregisteret eller Folkeregisteret, får tilgangspakken automatisk i Altinn.';
 }
 
-// Handlingene: øye = lese, blyant = skrive, signatur = signere, egne ikoner for slette og abonnere, ellers forbokstaven.
+// Handlingene: øye = lese, blyant = skrive, signatur = signere, dokument med pluss = opprette, søppelbøtte = slette,
+// bjelle = abonnere, og egne ikoner for de andre faste handlingene. Handlinger tjenesteeierne har laget selv, får HL_ANNEN.
 const HL_IKON = {
   read: GIS_SVG('<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
   write: GIS_SVG('<path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/>'),
@@ -1455,7 +1563,22 @@ const HL_IKON = {
   subscribe: GIS_SVG('<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14a1.5 1.5 0 0 0 3 0"/>'),
   archiveread: GIS_SVG('<rect x="1.5" y="2.5" width="13" height="3" rx="0.8"/><path d="M2.5 5.5v8h11v-8M6.5 8.5h3"/>'),
   archivedelete: GIS_SVG('<rect x="1.5" y="2.5" width="13" height="3" rx="0.8"/><path d="M2.5 5.5v8h11v-8M6.5 8l3 3M9.5 8l-3 3"/>'),
+  instantiate: GIS_SVG('<path d="M13 6.8V4.8L9.8 1.6H3.6v12.8h3.6"/><path d="M9.6 1.6V5H13M11.4 9v5.4M8.7 11.7h5.4"/>'),
+  access: GIS_SVG('<circle cx="4.8" cy="8" r="3"/><path d="M7.8 8h6.7M14.5 8v2.6M11.5 8v2"/>'),
+  confirm: GIS_SVG('<circle cx="8" cy="8" r="6.3"/><path d="M5.1 8.2l2.1 2.1 3.8-4.2"/>'),
+  reject: GIS_SVG('<circle cx="8" cy="8" r="6.3"/><path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6"/>'),
+  scopeaccess: GIS_SVG('<path d="M6 2.5c-2 0-2.1 1-2.1 2.6S3.6 8 2 8c1.6 0 1.9 1.4 1.9 2.9s.1 2.6 2.1 2.6M10 2.5c2 0 2.1 1 2.1 2.6S12.4 8 14 8c-1.6 0-1.9 1.4-1.9 2.9s-.1 2.6-2.1 2.6"/>'),
+  pay: GIS_SVG('<rect x="1.5" y="3.5" width="13" height="9" rx="1.2"/><path d="M1.5 6.6h13M4 10h3"/>'),
+  complete: GIS_SVG('<path d="M3.5 14.5V1.8M3.5 2.7h9l-2.2 3 2.2 3h-9"/>'),
+  submit: GIS_SVG('<path d="M14.5 1.5l-13 5 5.2 2.8 2.8 5.2zM14.5 1.5L6.7 9.3"/>'),
+  consent: GIS_SVG('<path d="M2 2.5h12v8.5H7.5L4.5 14v-3H2z"/><path d="M5.4 6.7l1.9 1.9 3.3-3.6"/>'),
+  publish: GIS_SVG('<path d="M8 10.5V2M4.8 5.1L8 1.9l3.2 3.2M2.5 10v3.9h11V10"/>'),
+  download: GIS_SVG('<path d="M8 1.9v8.5M4.8 7.3L8 10.5l3.2-3.2M2.5 10v3.9h11V10"/>'),
+  update: GIS_SVG('<path d="M13.3 9.3A5.5 5.5 0 1 1 12 4"/><path d="M12.5 1.3V4.4H9.4"/>'),
+  usersign: GIS_SVG('<circle cx="4.2" cy="3.8" r="2"/><path d="M1.2 9.3C1.5 7.5 2.6 6.8 4.2 6.8s2.5.6 2.9 1.7M5.5 12.3c1.6-.8 2-4.2 3.6-4.2s0 3.6 1.6 3.6 1.5-2 2.2-2 .7 1.2 1.6 1.4M5.5 14.5h9"/>'),
 };
+HL_IKON.ScopeAccess = HL_IKON.scopeaccess;
+const HL_ANNEN = GIS_SVG('<rect x="2" y="2" width="12" height="12" rx="2"/><path d="M6.4 5.2v5.6L10.8 8z"/>');
 // Rekkefølgen i kortet: de vanligste først (lese, skrive, signere), så resten i fast rekkefølge, ukjente til slutt.
 const K_HL_ORDEN = ['read', 'write', 'sign', 'instantiate', 'delete', 'subscribe', 'access', 'archiveread', 'archivedelete', 'confirm', 'reject', 'scopeaccess', 'ScopeAccess', 'pay', 'complete', 'submit'];
 const kSorterHl = (liste) => [...(liste || [])].sort((a, b) => ((K_HL_ORDEN.indexOf(a) + 1) || 99) - ((K_HL_ORDEN.indexOf(b) + 1) || 99));
@@ -1474,25 +1597,23 @@ function hlSetning(liste) {
 const girTekst = (navn, liste, deg = false) => (liste && liste.length
   ? `${navn} gir ${deg ? 'deg ' : ''}rett til å ${hlSetning(liste)}.`
   : `${navn} lister tjenesten, men det finnes ingen regel med handlinger for den.`);
-/** Ett handlingsikon (SVG eller forbokstaven), med navnet som tekst når «Vis forklaringer som tekst» er på. */
-function hlIkon(x, medTekst) {
-  const navn = hlNavn(x);
-  return h('span', { class: 'k-hl-en', 'data-hl': x },
-    HL_IKON[x] ? h('span', { class: 'k-ik', html: HL_IKON[x] }) : h('span', { class: 'k-bokstav', 'aria-hidden': 'true' }, navn.charAt(0).toUpperCase()),
-    medTekst ? h('span', { class: 'k-tekst' }, navn) : null);
-}
-/** Handlingsikonene som én gruppe. Med tekst (f.eks. «Revisor gir rett til å lese og skrive.») blir gruppen et bilde med navn og title. */
-function hlIkoner(liste, tekst = null, medTekst = false) {
+/** Handlingene som én ikonrekke med én forklaringsboble («Du kan lese og skrive.»); boblen gjelder hele rekken, også
+ *  mellomrommene. setning: annen tekst enn «Du kan …». fokus: rekken står utenfor lenker og kan få tastaturfokus selv.
+ *  Navnene står ved ikonene med «Ekstra tilgjengelig visning» og på papir (.k-tekst). */
+function hlRekke(liste, { setning = null, klasse = '', fokus = false } = {}) {
   const l = kSorterHl(liste);
-  const attr = tekst ? { role: 'img', 'aria-label': tekst, title: tekst } : { 'aria-hidden': 'true' };
-  if (!l.length) return h('span', { class: 'k-hl k-hl-ingen', ...attr }, h('span', { class: 'k-bokstav' }, '–'), medTekst ? h('span', { class: 'k-tekst' }, 'Uten regel') : null);
-  return h('span', { class: 'k-hl', translate: 'no', ...attr }, l.map((x) => hlIkon(x, medTekst)));
+  const tekst = setning || (l.length ? `Du kan ${hlSetning(l)}.` : 'Det finnes ingen regel med handlinger for tjenesten.');
+  const attr = `role="img" aria-label="${esc(tekst)}" data-boble="${esc(tekst)}"${fokus ? ' tabindex="0"' : ''}`;
+  if (!l.length) return `<span class="${klasse} k-hl-ingen" ${attr}>Uten regel</span>`;
+  return `<span class="k-hl ${klasse}" ${attr}>${hlIkoner(l)}</span>`;
 }
-/** Merket for hvordan tilgangen gis. kort: den korte teksten (i listen), ellers den lange (øverst). */
-function gisMerke(k, { kort = false, tittel = null } = {}) {
-  const navn = tittel || GIS_NAVN[k];
-  return h('span', { class: `k-merke k-${k}`, role: 'img', 'aria-label': navn, title: navn },
-    h('span', { class: 'k-ik', html: GIS_IKON[k] }), h('span', { class: 'k-tekst' }, kort ? GIS_KORT[k] : GIS_NAVN[k]));
+const hlIkoner = (liste) => kSorterHl(liste).map((x) => `<span class="k-hl-en" data-hl="${esc(x)}" translate="no"><span class="k-ik">${HL_IKON[x] || HL_ANNEN}</span><span class="k-tekst">${esc(hlNavn(x))}</span></span>`).join('');
+const hlRekkeEl = (...a) => { const e = h('span'); e.innerHTML = hlRekke(...a); return e.firstChild; };
+/** Merket for hvordan tilgangen gis: ikon med boble og navn. ikke: gjelder ikke for tjenesten (grått med skråstrek). */
+function gisMerke(k, ikke = false) {
+  const tekst = (ikke ? GIS_IKKE : GIS_FORKLARING)[k];
+  return h('span', { class: `k-merke k-${k}${ikke ? ' k-ikke' : ''}`, role: 'img', 'aria-label': ikke ? `${GIS_KORT[k]} (gjelder ikke)` : tekst, 'data-boble': tekst },
+    h('span', { class: 'k-ik', html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', { class: 'k-tekst' }, GIS_KORT[k] + (ikke ? ' (gjelder ikke)' : '')));
 }
 // «Gjelder for» med de samme ikonene som filteret i toppfeltet.
 const GF_SVG = {
@@ -1510,7 +1631,7 @@ function gjelderForEl(koder) {
   if (!bruk.length) return null;
   const alle = bruk.flatMap((g) => grupper[g]);
   const liste = alle.length > 1 ? alle.slice(0, -1).join(', ') + ' og ' + alle[alle.length - 1] : alle[0];
-  return h('span', { class: 'k-gf', role: 'img', 'aria-label': 'Gjelder for ' + liste.toLowerCase(), title: 'Gjelder for: ' + alle.join(', ') },
+  return h('span', { class: 'k-gf', role: 'img', tabindex: '0', 'aria-label': 'Gjelder for ' + liste.toLowerCase(), 'data-boble': 'Gjelder for: ' + alle.join(', ') + '.' },
     bruk.map((g) => h('span', { class: 'k-gf-en', 'data-gf': g }, h('span', { class: 'k-ik', html: GF_SVG[g] }), h('span', { class: 'k-tekst' }, grupper[g].join(', ')))));
 }
 // Kategoriene som nevnes i linjen «N opplysninger til: …» nederst i «Sentrale», i denne rekkefølgen.
@@ -1523,13 +1644,36 @@ const REST_KATEGORI = [
 const SENTRALE_FELT = new Set(['title', 'description', 'status', 'hasCompetentAuthority', 'availableForType', 'delegable']);
 let kortTeller = 0;
 
-/** Statusene som regnes som normale (grønn pille, ingen varsel): Ferdig og Aktiv. */
+/** Statusene som regnes som normale (grønn pille, ingen varsel): Fullført og Aktiv. */
 const NORMAL_STATUS = new Set(['Completed', 'Active']);
-/** Avvik som vises som varsel: status som ikke er Ferdig eller Aktiv, ikke synlig i Altinn, tilgangsliste på. */
+/** Navn, forklaring og kilde for statuskodene. Brukes når API-et ikke sender forklaringen selv (verdi.forklaring og
+ *  verdi.kilde). Lenkene til kildene står på Om-siden (Kilder). */
+const STATUSER = {
+  Completed: ['Fullført', 'Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'Navn fra Altinn Studio; forklaring fra CPSV-AP-NO.'],
+  UnderDevelopment: ['Under utvikling', 'Tjenesteeier har oppgitt at tjenesten er under utvikling.', 'Altinn Studio.'],
+  Deprecated: ['Avviklet', 'Tjenesteeier fraråder bruk av tjenesten.', 'Altinn Studio; forklaring fra EU-vokabularet (Felles datakatalog: «Frarådet»).'],
+  Withdrawn: ['Trukket tilbake', 'Tjenesteeier har trukket tjenesten tilbake.', 'Altinn Studio.'],
+  Active: ['Aktiv', 'Tjenesteeier har oppgitt at tjenesten er aktiv.', 'Ikke en av Altinns faste verdier.'],
+  Discontinued: ['Nedlagt', 'Tjenesteeier har oppgitt at tjenesten er nedlagt.', 'Ikke en av Altinns faste verdier.'],
+};
+function medStatus(verdi) {
+  if (!verdi || !verdi.kode || (verdi.forklaring && verdi.kilde)) return verdi;
+  const [tekst, forklaring, kilde] = Object.hasOwn(STATUSER, verdi.kode) ? STATUSER[verdi.kode]
+    : [`Ukjent status (${verdi.kode})`, 'Ukjent status.', 'Ikke en av Altinns faste verdier.'];
+  return { ...verdi, tekst, forklaring, kilde };
+}
+/** Statuspillen: knapp med boble (forklaringen, koden i Altinn og kilden). */
+function statusPille(verdi, nr) {
+  const id = 'k-status-' + nr;
+  return [h('button', { type: 'button', class: 'k-status' + (NORMAL_STATUS.has(verdi.kode) ? '' : ' avvik'), 'aria-describedby': id, 'data-boble-fra': id },
+    h('span', { class: 'skjult' }, 'Status: '), h('span', { class: 'k-status-pille' }, verdi.tekst)),
+  h('span', { id, hidden: true }, [verdi.forklaring, `Kode i Altinn: ${verdi.kode}`, `Kilde: ${verdi.kilde}`].map((l) => h('span', { class: 'boble-linje' }, l + ' ')))];
+}
+/** Avvik som vises som varsel: status som ikke er Fullført eller Aktiv, ikke synlig i Altinn, tilgangsliste på. */
 function kortAvvik(t, finn) {
   const ut = [];
   const st = finn('status');
-  if (st && st.verdi && st.verdi.kode && !NORMAL_STATUS.has(st.verdi.kode)) ut.push(`Status i tjenesteregisteret er «${st.verdi.tekst || st.verdi.kode}», ikke «Ferdig» eller «Aktiv».`);
+  if (st && st.verdi && st.verdi.kode && !NORMAL_STATUS.has(st.verdi.kode)) ut.push(`Status i tjenesteregisteret er «${st.verdi.tekst || st.verdi.kode}», ikke «Fullført» eller «Aktiv».`);
   const synlig = finn('visible');
   if ((synlig && synlig.verdi === false) || (!synlig && t.synlig === false)) ut.push('Tjenesten er ikke synlig i Altinn.');
   const al = finn('accessListMode');
@@ -1537,73 +1681,15 @@ function kortAvvik(t, finn) {
   return ut;
 }
 
-/** «?» med forklaringen av ikonene som gjelder. Vises ved hover og fokus, lukkes med Esc (WCAG 1.4.13). */
-// Esc lukker forklaringen som pekeren står over. Én lytter for hele siden, så ingen lyttere blir liggende når kortet byttes.
-let kTipsEsc = false;
-function kTipsEscLytter() {
-  if (kTipsEsc) return;
-  kTipsEsc = true;
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    document.querySelectorAll('.k-hjelp:not(.k-lukket)').forEach((boks) => {
-      if (boks.matches(':hover') || boks.classList.contains('k-vis')) { boks.classList.add('k-lukket'); boks.classList.remove('k-vis'); }
-    });
-  });
+/** Forklaringen av hele ikonrekken i detaljkortet: én linje per ikon, og handlingene tjenesten kan gi. Vises av boblen når
+ *  rekken får tastaturfokus eller trykkes på, og av «?» i «Ekstra tilgjengelig visning». */
+function ikonForklaring(id, typer, aktive, hlListe) {
+  return h('span', { id, hidden: true },
+    typer.map((k) => { const ikke = !aktive.has(k); return h('span', { class: 'k-tr' + (ikke ? ' k-tr-ikke' : '') },
+      h('span', { class: `k-ik k-${k}${ikke ? ' k-ikke' : ''}`, html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', {}, (ikke ? GIS_IKKE : GIS_FORKLARING)[k] + ' ')); }),
+    hlListe.length ? h('span', { class: 'k-tr k-tr-hl' }, h('span', { class: 'k-hl', 'aria-hidden': 'true', html: hlIkoner(hlListe) }), h('span', {}, storForbokstav(hlSetning(hlListe)) + '.')) : null);
 }
-function ikonHjelp(typer, hlListe, harListe) {
-  kTipsEscLytter();
-  const id = 'k-tips-' + (++kortTeller);
-  const tips = h('span', { class: 'k-tips', id, role: 'tooltip' },
-    typer.map((k) => h('span', { class: 'k-tr' }, h('span', { class: `k-merke k-${k}`, 'aria-hidden': 'true' }, h('span', { class: 'k-ik', html: GIS_IKON[k] })), h('span', {}, GIS_FORKLARING[k]))),
-    hlListe.length ? h('span', { class: 'k-tr k-tr-hl' }, hlIkoner(hlListe),
-      h('span', {}, `Handlingsikonene viser hva tilgangen gir, her å ${hlSetning(hlListe)}.`,
-        harListe ? ' I «Gis også av» viser de det samme for hver pakke og rolle.' : null,
-        harListe ? h('span', { class: 'k-tr-tips' }, ' Slå på «Vis forklaringer som tekst» i Innstillinger for å få navnene som tekst.') : null)) : null);
-  const knapp = h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr ikonene?', 'aria-describedby': id }, '?');
-  const boks = h('span', { class: 'k-hjelp' }, knapp, tips);
-  // Forklaringen holdes innenfor skjermen (smal skjerm, eller «?» først på en ny linje når ikonene har tekst).
-  const plasser = () => requestAnimationFrame(() => {
-    tips.style.transform = '';
-    const r = tips.getBoundingClientRect();
-    if (!r.width) return;
-    const kant = 8, maks = document.documentElement.clientWidth - kant;
-    const dx = r.left < kant ? kant - r.left : r.right > maks ? maks - r.right : 0;
-    if (dx) tips.style.transform = `translateX(${Math.round(dx)}px)`;
-  });
-  const utenfor = (e) => { if (!boks.contains(e.target)) { boks.classList.remove('k-vis'); document.removeEventListener('pointerdown', utenfor); } };
-  knapp.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || boks.classList.contains('k-lukket')) return;
-    boks.classList.add('k-lukket');
-    boks.classList.remove('k-vis');
-    e.stopPropagation();
-  });
-  boks.addEventListener('mouseenter', plasser);
-  knapp.addEventListener('focus', plasser);
-  boks.addEventListener('mouseleave', () => { if (!boks.contains(document.activeElement)) boks.classList.remove('k-lukket'); });
-  knapp.addEventListener('blur', () => { if (!boks.matches(':hover')) boks.classList.remove('k-lukket'); });
-  knapp.addEventListener('click', (e) => {
-    const lukket = boks.classList.contains('k-lukket');
-    if (e.detail === 0) {
-      // Tastatur (Enter, mellomrom): slår forklaringen av og på; den vises allerede når knappen har fokus.
-      const vises = boks.classList.contains('k-vis') || !lukket;
-      boks.classList.remove('k-vis');
-      boks.classList.toggle('k-lukket', vises);
-      if (!vises) plasser();
-      return;
-    }
-    // Trykk og klikk: forklaringen blir stående til man trykker utenfor, på knappen igjen eller Esc.
-    if (lukket || !boks.classList.contains('k-vis')) {
-      boks.classList.remove('k-lukket');
-      boks.classList.add('k-vis');
-      document.addEventListener('pointerdown', utenfor);
-      plasser();
-    } else {
-      boks.classList.remove('k-vis');
-      boks.classList.add('k-lukket');
-    }
-  });
-  return boks;
-}
+const storForbokstav = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Tett liste i «Gis også av»: én linje per pakke eller rolle, de tre første, så «Vis alle N». */
 function tettListe(rader, id, apen) {
@@ -1621,13 +1707,13 @@ function tettListe(rader, id, apen) {
   });
   return [ul, h('p', { class: 'k-flere' }, knapp)];
 }
-function ogsaRad(href, type, typeTittel, navn, hl, hvor, hvorTittel = null) {
+function ogsaRad(href, type, navn, hl, hvor, hvorTittel = null) {
   // Typeikonet står foran lenken (ikke i den), så lenkens navn begynner med den synlige teksten.
   return h('li', { class: 'k-li' },
-    type ? gisMerke(type, { kort: true, tittel: typeTittel }) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
+    type ? gisMerke(type) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
     h('a', { class: 'ogsa-lenke k-rad', href },
     h('span', { class: 'k-navn', title: navn }, navn),
-    hlIkoner(hl, girTekst(navn, hl), true),
+    hlRekkeEl(hl, { setning: girTekst(navn, hl) }),
     h('span', { class: 'hvor', title: hvorTittel || hvor }, hvor), ikonEl('hoyre')));
 }
 
@@ -1647,17 +1733,20 @@ function tjenestePanel(d, ktx) {
   // enkelttilgang. En pakke som bare lister tjenesten uten regel, gir ingen tilgang og teller ikke.
   const medRegel = (x) => x.handlinger && x.handlinger.length;
   const sRoller = synligeRoller(d.gisAv.roller);
-  const typer = new Set([...d.gisAv.pakker.filter(medRegel).map(pakkeType), ...sRoller.filter(medRegel).map(rolleType)].filter(Boolean));
-  if (t.enkeltvis) typer.add('enkelt');
-  const aktive = GIS_TYPER.filter((k) => typer.has(k));
+  const aktive = new Set([...d.gisAv.pakker.filter(medRegel).map(pakkeType), ...sRoller.filter(medRegel).map(rolleType)].filter(Boolean));
+  if (t.enkeltvis) aktive.add('enkelt');
+  // Faste plasser: det som ikke gjelder, står også, i grått med skråstrek. Vergemål vises bare når det gjelder.
+  const typer = GIS_TYPER.filter((k) => k !== 'vergemal' || aktive.has(k));
   const alleHl = [...new Set([...d.gisAv.pakker, ...sRoller].flatMap((x) => x.handlinger || []))];
-  const harListe = !!ktx.pakke && (d.gisAv.pakker.some((p) => p.id !== ktx.pakke.id) || sRoller.length > 0);
   const st = finn('status');
-  const stTekst = st && st.verdi ? (st.verdi.tekst || st.verdi.kode) : null;
   const avvik = kortAvvik(t, finn);
+  const tipsId = 'k-tips-' + nr;
   const topplinje = h('div', { class: 'k-topp' },
-    stTekst ? h('span', { class: 'k-status' + (!NORMAL_STATUS.has(st.verdi.kode) ? ' avvik' : '') }, `Status: ${stTekst}`) : null,
-    aktive.length ? h('span', { class: 'k-gis' }, h('span', { class: 'skjult' }, 'Tilgangen gis: '), aktive.map((k) => gisMerke(k)), ikonHjelp(aktive, alleHl, harListe)) : null);
+    st && st.verdi && st.verdi.kode ? statusPille(st.verdi, nr) : null,
+    h('span', { class: 'k-gis' },
+      h('span', { class: 'k-gis-rekke', role: 'group', tabindex: '0', 'aria-label': 'Slik gis tilgangen', 'aria-describedby': tipsId, 'data-boble-rekke': tipsId }, typer.map((k) => gisMerke(k, !aktive.has(k)))),
+      h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr ikonene?', 'aria-describedby': tipsId, 'data-boble-fra': tipsId }, '?'),
+      ikonForklaring(tipsId, typer, aktive, alleHl)));
 
   const pos = ktx.pakke && ktx.pos >= 0 ? h('span', { class: 'tall' }, `Tjeneste ${fmt(ktx.pos + 1)} av ${fmt(ktx.antall)}`) : null;
   const kilde = d.detaljkilde === 'pakke-API'
@@ -1703,7 +1792,7 @@ function tjenestePanel(d, ktx) {
 
   // Én setning om hva pakken gir, med handlingsikonene foran.
   const gir = ktx.pakke && !ktx.utenfor
-    ? h('p', { class: 'k-gir' }, hlIkoner(ktx.handlinger), h('span', {}, girTekst(ktx.pakke.navn, ktx.handlinger, true))) : null;
+    ? h('p', { class: 'k-gir' }, ktx.handlinger && ktx.handlinger.length ? hlRekkeEl(ktx.handlinger, { fokus: true }) : null, h('span', {}, girTekst(ktx.pakke.navn, ktx.handlinger, true))) : null;
 
   const kartEl = ktx.utenTittel ? null : h('p', { class: 'til-kart' }, ktx.omrade && !ktx.utenfor
     ? h('a', { class: 'kart-lenke', href: '#/datakart?omrade=' + encodeURIComponent(ktx.omrade) + '&merk=' + encodeURIComponent('tjeneste:' + t.id).replace(/%3A/gi, ':') }, ikonEl('kart'), h('span', {}, 'Vis i datakart'))
@@ -1729,10 +1818,10 @@ function tjenestePanel(d, ktx) {
     const pakker = d.gisAv.pakker.filter((p) => p.id !== ktx.pakke.id);
     const roller = sRoller;
     const ogsaAntall = pl(pakker.length, 'tilgangspakke', 'tilgangspakker') + (roller.length ? ' · ' + pl(roller.length, 'rolle', 'roller') : '');
-    const pRader = pakker.map((p) => { const k = pakkeType(p); return ogsaRad(lenke('pakke', p.id, t.id), k, k ? GIS_NAVN[k] : null, p.navn, p.handlinger, tilstand.omradeNavn[p.omrade] || ''); });
+    const pRader = pakker.map((p) => { const k = pakkeType(p); return ogsaRad(lenke('pakke', p.id, t.id), k, p.navn, p.handlinger, tilstand.omradeNavn[p.omrade] || ''); });
     // Registeret rollen er fra (visningskilde): Privatperson står med kilde «Altinn 3» i rollelisten, men følger av Folkeregisteret.
     const rRader = roller.map((r) => { const k = rolleType(r); const kilde = r.visningskilde || (k === 'privatperson' ? 'Folkeregisteret' : r.kilde || '');
-      return ogsaRad(lenke('rolle', r.id), k, k ? GIS_NAVN[k] : null, r.navn, r.handlinger, kilde, rolleEtikett(r)); });
+      return ogsaRad(lenke('rolle', r.id), k, r.navn, r.handlinger, kilde, rolleEtikett(r)); });
     ogsa = h('section', { class: 'ogsa k-ogsa', 'aria-labelledby': 'ogsa-t' },
       h('div', { class: 'ogsa-hode' }, h('h3', { id: 'ogsa-t' }, 'Gis også av'), h('span', { class: 'tall' }, ogsaAntall)),
       pakker.length
@@ -1989,7 +2078,7 @@ async function visOmrade(rute) {
 <p class="til-kart">${kartLenke('omrade', o.id)}${rapportKnapp('omrade', o.id)}</p>
 ${fakta([[o.pakker.length, o.pakker.length === 1 ? 'Tilgangspakke' : 'Tilgangspakker'], [nTj, 'Tjenester i pakkene (med gjentak)']])}
 <section class="kort" aria-labelledby="op-t"><div class="kort-hode"><h2 id="op-t">Tilgangspakker</h2><span class="sum">${pl(o.pakker.length, 'pakke', 'pakker')}</span></div>
-${o.pakker.length ? `<ul class="radliste">${o.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span></span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen pakker med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
+${o.pakker.length ? `<ul class="radliste">${o.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span></span>`)}</a></li>`).join('')}</ul>` : `<p class="mer">Ingen pakker med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Fullmaktsområder', href: '#/omrader' }, { tekst: o.navn }]);
@@ -2003,15 +2092,15 @@ async function visTjeneste(rute, nr) {
   const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((x) => x.handlinger));
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span>Tjeneste${d.eier ? ' · ' + esc(d.eier.navn) : ''}</span></p>
-<h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</h1>
+<h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
 <p class="til-kart">${kartLenke('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger'], [t.enkeltvis ? 'Ja' : 'Nei', 'Kan delegeres enkeltvis', true, t.enkeltvis ? '#/enkelttilganger' : null]])}
 <section class="kort" aria-labelledby="gp-t"><div class="kort-hode"><h2 id="gp-t">Gis av tilgangspakker</h2><span class="sum">${pl(d.gisAv.pakker.length, 'pakke', 'pakker')}</span>${forklaring}</div>
-${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id, t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span><span class="handlinger">${hlBrikker(p.handlinger)}</span></a></li>`).join('')}</ul>` : `<p class="mer">Ingen tilgangspakker gir denne tjenesten med innstillingene du har valgt.</p>`}
+${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id, t.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span>${hlBrikker(p.handlinger, girTekst(p.navn, p.handlinger))}`)}</a></li>`).join('')}</ul>` : `<p class="mer">Ingen tilgangspakker gir denne tjenesten med innstillingene du har valgt.</p>`}
 </section>
 ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort-hode"><h2 id="gr-t">Roller med direkte tilgang</h2><span class="sum">${pl(roller.length, 'rolle', 'roller')}</span></div>
-<ul class="radliste">${roller.map((r) => `<li><a class="rad" href="${lenke('rolle', r.id)}" title="${esc(rolleEtikett(r))}"><span class="rad-tekst"><span class="rad-tittel">${esc(r.navn)}</span><span class="rad-under">${esc(r.visningskilde || r.kilde)}</span></span><span class="handlinger">${hlBrikker(r.handlinger)}</span></a></li>`).join('')}</ul></section>` : ''}
+<ul class="radliste">${roller.map((r) => `<li><a class="rad" href="${lenke('rolle', r.id)}">${radInn(rolleType(r), `<span class="rad-tekst" title="${esc(rolleEtikett(r))}"><span class="rad-tittel">${esc(r.navn)}</span><span class="rad-under">${esc(r.visningskilde || r.kilde)}</span></span>${hlBrikker(r.handlinger, girTekst(r.navn, r.handlinger))}`)}</a></li>`).join('')}</ul></section>` : ''}
 </div>`;
   $('#hoyre').replaceChildren(tjenestePanel(d, { utenTittel: true }));
   tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel }]);
@@ -2059,11 +2148,11 @@ ${hva ? `<p class="varsel">${ikon.info}<span>${hva}</span></p>` : ''}
 ${r.skjult ? '' : `<p class="til-kart">${d.pakker.length || d.antall.direkteTilganger || tilstand.for !== 'alle' ? kartLenke('rolle', r.id) : ''}${rapportKnapp('rolle', r.id)}</p>`}
 ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direkte tilganger'], [kilde, 'Kilde', true]])}
 <section class="kort" aria-labelledby="rp-t"><div class="kort-hode"><h2 id="rp-t">Tilgangspakker som følger automatisk</h2><span class="sum">${pl(d.pakker.length, 'pakke', 'pakker')}</span></div>
-${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span></a></li>`).join('')}</ul>`
+${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span>`)}</a></li>`).join('')}</ul>`
     : `<p class="mer">${perBo.length ? 'Tilgangspakkene gis for hvert konkursbo, se over.' : r.skjult ? 'Ingen. Dette er ikke noe man tildeles eller har.' : `Ingen tilgangspakker følger av ${rolleOrd(r)} med innstillingene du har valgt.`}</p>`}
 </section>
 <section class="kort" aria-labelledby="rd-t"><div class="kort-hode"><h2 id="rd-t">Direkte tilganger</h2><span class="sum">${pl(d.antall.direkteTilganger, 'tjeneste', 'tjenester')}</span>${forklaring}</div>
-${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.tjeneste.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tjeneste.tittel)}</span><span class="rad-under">${esc(t.tjeneste.eier || 'Ukjent eier')}${enkMerke(t.tjeneste.enkeltvis)}</span></span><span class="handlinger">${hlBrikker(t.handlinger)}</span></a></li>`).join('')}</ul>${visFlere(rest, d.direkteTilganger.length)}${d.antall.direkteTilganger > d.antall.vist ? `<p class="mer">Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.</p>` : ''}`
+${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.tjeneste.id)}">${radInn('tjeneste', `${tjTekst(t.tjeneste)}${hlBrikker(t.handlinger)}`)}</a></li>`).join('')}</ul>${visFlere(rest, d.direkteTilganger.length)}${d.antall.direkteTilganger > d.antall.vist ? `<p class="mer">Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.</p>` : ''}`
     : `<p class="mer">Ingen tjenester følger direkte av ${rolleOrd(r)} med innstillingene du har valgt.</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>${r.skjult ? SKJULT_OM[r.gruppe] || 'Om koden' : r.gruppe === 'brukertype' ? 'Om brukertypen' : 'Om rollen'}</span></p><div class="panel">
@@ -2085,7 +2174,7 @@ ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.o
 ${fakta([[d.antall.tjenester, 'Tjenester'],
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}</span></div>
-${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}</span><span class="rad-under mono">${esc(t.id)}${enkMerke(t.enkeltvis)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
+${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn('tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span>`)}</a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = '';
@@ -2107,7 +2196,7 @@ async function visSok(rute, nr) {
 <h1 class="h1" tabindex="-1">«${esc(q)}»</h1>
 <p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord. ' + esc(tipsFiltre())}</p>
 ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${type}"><div class="kort-hode"><h2 id="s-${type}">${TYPENAVN[type]}</h2><span class="sum">${fmt(liste.length)}</span></div>
-<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}"><span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}</span><span class="rad-under">${esc(x.undertekst)}${enkMerke(x.enkeltvis)}</span></span></a></li>`).join('')}</ul></section>`).join('')}
+<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(type, `<span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
 </div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Søk' }, { tekst: q }]);
@@ -2132,7 +2221,8 @@ function enkHash(f) {
 const GF_KORT = (g) => (g && g.length ? g.map((k) => GJELDER_FOR[k] || k).join(', ') : 'Ikke oppgitt');
 /** Folding for søk i listene: små bokstaver, æ/ø/å som a/o/a. */
 const fold = (x) => String(x).toLowerCase().replace(/æ/g, 'a').replace(/ø/g, 'o').replace(/å/g, 'a');
-function enkListe(d, f) {
+/** tilganger: listen er over enkelttilganger («E» foran navnet), ellers over tjenester (dokument foran, «E» etter navnet). */
+function enkListe(d, f, tilganger = false) {
   const nq = fold(f.q.trim());
   const sok = nq.length >= 2 ? nq : '';
   const passer = (t) => (f.vis === 'alle' || (f.vis === '1') === t.enkeltvis)
@@ -2141,9 +2231,9 @@ function enkListe(d, f) {
     .map((e) => ({ e, tj: e.tjenester.filter(passer) })).filter((g) => g.tj.length);
   const n = grupper.reduce((s, g) => s + g.tj.length, 0);
   const apen = !!sok || !!f.eier || grupper.length <= 3;
-  const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}"><span class="rad-tekst"><span class="rad-tittel">${sok ? uthev(t.tittel, f.q.trim()) : esc(t.tittel)}</span>
+  const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn(tilganger && t.enkeltvis ? 'enkelt' : 'tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${sok ? uthev(t.tittel, f.q.trim()) : esc(t.tittel)}${enkMerke(t.enkeltvis && !tilganger)}</span>
 <span class="rad-under mono">${esc(t.id)}</span><span class="rad-under">Gjelder for: ${esc(GF_KORT(t.gjelderFor))}${t.synlig === false ? ' · merket som ikke synlig i tjenesteregisteret' : ''}</span></span>
-<span class="enk-status">${t.enkeltvis ? '<span class="merkelapp enkeltvis">' + ENK_SVG + 'Enkeltvis</span>' : '<span class="merkelapp ikke-enkeltvis">Ikke enkeltvis</span>'}<span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></span></a></li>`;
+<span class="enk-status">${t.enkeltvis ? '' : '<span class="merkelapp ikke-enkeltvis">Ikke enkeltvis</span>'}<span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></span>`)}</a></li>`;
   const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.e.navn)}</h2><span class="sum">${pl(g.tj.length, 'tjeneste', 'tjenester')}</span></summary>
 <ul class="radliste">${g.tj.map(rad).join('')}</ul>${g.e.id ? `<p class="mer"><a href="${lenke('eier', g.e.id)}">Alle tjenester fra ${esc(g.e.navn)}</a></p>` : ''}</details>`).join('');
   const status = n ? `${pl(n, 'tjeneste', 'tjenester')} hos ${pl(grupper.length, 'tjenesteeier', 'tjenesteeiere')}` : 'Ingen tjenester passer med filteret.';
@@ -2176,7 +2266,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
 <div id="enk-liste"></div>
 </div>`;
   const tegn = (kungjor) => {
-    const r = enkListe(d, f);
+    const r = enkListe(d, f, true);
     $('#enk-liste').innerHTML = r.html;
     $('#enk-status').textContent = r.status;
     if (kungjor) meld(r.status);
@@ -2232,7 +2322,7 @@ const velgGruppertHtml = (id, etikett, forst, grupper, verdi) => listeFelt(id, e
   .filter(([, v]) => v.length).map(([g, v]) => `<optgroup label="${esc(g)}">${valgHtml(v, verdi)}</optgroup>`).join('')}</select>`);
 const kortGruppe = (tittel, sum, rader, id, fot = '') => `<section class="kort liste-gruppe" aria-labelledby="${id}"><div class="kort-hode"><h2 id="${id}">${tittel}</h2><span class="sum">${esc(sum)}</span></div>
 <ul class="radliste">${rader}</ul>${fot}</section>`;
-const radHtml = (href, tittel, under, hoyre = '') => `<li><a class="rad" href="${href}"><span class="rad-tekst"><span class="rad-tittel">${tittel}</span>${under.map((u) => `<span class="rad-under">${u}</span>`).join('')}</span>${hoyre}</a></li>`;
+const radHtml = (href, tittel, under, hoyre = '', type = null) => `<li><a class="rad" href="${href}">${medRadIkon(type, `<span class="rad-tekst"><span class="rad-tittel">${tittel}</span>${under.map((u) => `<span class="rad-under">${u}</span>`).join('')}</span>${hoyre}`, !under.length)}</a></li>`;
 const ingenTreff = (hva) => `<p class="mer">Ingen ${hva} passer med filteret. Prøv et annet søk.${tipsGjelderFor()}</p>`;
 
 /** Områdene som telles i toppfeltet: de som har minst én pakke med valgt «Data for». */
@@ -2254,7 +2344,7 @@ function listePakker(f) {
     .map((o) => ({ o, p: o.pakker.filter((p) => !sok || fold(p.navn).includes(sok)) })).filter((g) => g.p.length);
   const n = grupper.reduce((s, g) => s + g.p.length, 0);
   const html = grupper.map((g) => kortGruppe(`<a href="${lenke('omrade', g.o.id)}">${esc(g.o.navn)}</a>`, pl(g.p.length, 'pakke', 'pakker'), g.p.map((p) => radHtml(lenke('pakke', p.id),
-    sok ? uthev(p.navn, f.q.trim()) : esc(p.navn), [], `<span class="liste-tall">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span>`)).join(''), 'lp-' + g.o.id)).join('');
+    sok ? uthev(p.navn, f.q.trim()) : esc(p.navn), [], `<span class="liste-tall">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span>`, 'pakke')).join(''), 'lp-' + g.o.id)).join('');
   return { html: html || ingenTreff('tilgangspakker'), n, status: n ? `${pl(n, 'tilgangspakke', 'tilgangspakker')} i ${pl(grupper.length, 'fullmaktsområde', 'fullmaktsområder')}` : 'Ingen tilgangspakker passer med filteret.' };
 }
 const ROLLELISTE_GRUPPER = [['er', 'Roller i Enhetsregisteret'], ['folkeregisteret', 'Privatperson'], ['konkursbo', 'Konkursbo']];
@@ -2500,7 +2590,7 @@ async function visRoller(rute, nr) {
   $('#hoyre').innerHTML = '';
   tegnSmuler([]);
   await mod.vis(rute.deler, {
-    h, api, tilstand, meld, hlNavn, kartHref, endreFilter, vis: () => vis({ filterEndring: true }),
+    h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, vis: () => vis({ filterEndring: true }),
     gyldig: () => nr === tilstand.teller, tittel: () => {},
   });
 }
@@ -2584,7 +2674,7 @@ async function visOm(rute) {
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse, maskert'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester rollen gir» vises alfabetisk eller tematisk'],
-    [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.ikonTekst, 'Vis forklaringer som tekst ved ikonene i detaljkortet'],
+    [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'], [NOKLER.figurBredde, 'Figuren på forsiden: standard bredde (0) eller hele bredden (1)'],
   ];
@@ -2843,7 +2933,7 @@ async function kjorSok() {
   const html = grupperTreff(treff).map(([type, liste]) => {
     const utvalg = liste.slice(0, 6);
     return `<div role="group" aria-labelledby="sg-${type}"><div class="sok-gruppe-tittel" id="sg-${type}" role="presentation">${TYPENAVN[type]}</div>${utvalg.map((t) =>
-      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}"><span class="sok-navn">${uthev(t.navn, q)}</span><span class="sok-under">${esc(t.undertekst)}</span></div>`).join('')}</div>`;
+      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(type, `<span class="rad-tekst"><span class="sok-navn">${uthev(t.navn, q)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
   }).join('');
   sokListe.innerHTML = (html || '<div class="sok-tom">Ingen treff med innstillingene du har valgt.</div>')
     + `<div role="group" aria-label="Alle treff"><div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(lenke('sok', q))}"><span class="sok-navn">Vis alle treff for «${esc(q)}»</span></div></div>`;
@@ -2917,6 +3007,7 @@ initFiltre();
 initOmrader();
 initSok();
 initHandlinger();
+initBoble();
 // «Hopp til innholdet»: adressen brukes til ruting, så lenken flytter fokus selv i stedet for å endre adressen til #innhold
 // (som ellers ville gitt «Fant ikke»).
 $('.hopp').addEventListener('click', (e) => {

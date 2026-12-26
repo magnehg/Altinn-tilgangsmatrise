@@ -31,7 +31,7 @@
   }
 
   function metaAdresse() {
-    // Samme adresse som app.js bruker for forsiden (api('meta') med filteret «Gjelder for»), så svaret er bufret.
+    // Samme adresse som app.js bruker for forsiden (api('meta') med filteret «Data for»), så svaret er bufret.
     var f = null;
     try { f = localStorage.getItem('navigator-for'); } catch (e) { /* */ }
     return 'api/meta' + (f === 'person' || f === 'virksomhet' ? '?for=' + f : '');

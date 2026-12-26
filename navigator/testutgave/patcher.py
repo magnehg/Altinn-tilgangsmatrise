@@ -20,7 +20,7 @@ INDEX = [
      '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span> <span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
-     '<div class="tu-banner tu-ui" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
+     '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
      '<strong>Tjenesten er under utvikling.</strong> Funksjoner vil endres fortløpende. '
      'Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren.</div>\n'
      '<header class="topp">\n'),

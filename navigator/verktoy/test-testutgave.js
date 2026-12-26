@@ -751,8 +751,9 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Utforsk fullmaktsområdene', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'];
+  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
+  sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
   const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside .ingress'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
   sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', /^Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn\./.test(forsideIngress[0])

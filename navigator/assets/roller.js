@@ -127,7 +127,7 @@ function nyttSok(u, felt) {
 }
 /** Tjenestetitlene i en skreddersydd pakke som pakkesøket kan treffe på. */
 const skrTjTitler = (p, opp) => p.tilganger.map((t) => (opp.tjenester[t.tjeneste] || {}).tittel || t.tjeneste);
-/** Offentlige data (pakker, tjenester, roller), uten «Gjelder for». */
+/** Offentlige data (pakker, tjenester, roller), uten «Data for». */
 const data = (sti, ekstra = {}) => C.api(sti, { filtre: false, ekstra });
 async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = false } = {}) {
   const hoder = { Accept: 'application/json' };

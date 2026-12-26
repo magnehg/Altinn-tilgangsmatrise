@@ -96,7 +96,7 @@ function samleISiden(DATAOMRADE) {
     const p = n.parentElement;
     const t = n.nodeValue.replace(/\s+/g, ' ').trim();
     if (!p || !t || !/\p{L}/u.test(t) || HOPP.has(p.tagName)) continue;
-    if (p.closest('.tu-ui, .tu-banner, #tu-banner, .tu-merke, #tu-melding, [translate="no"], svg, .skjult, #r-loggtabell tbody, .tre-v, .r-konto-navn')) continue;
+    if (p.closest('.tu-ui, .tu-merke, #tu-melding, [translate="no"], svg, .skjult, #r-loggtabell tbody, .tre-v, .r-konto-navn')) continue;
     if (!p.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     const r = document.createRange(); r.selectNodeContents(n);
     const b = r.getBoundingClientRect();

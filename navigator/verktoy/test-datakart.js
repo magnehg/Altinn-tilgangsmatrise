@@ -6,12 +6,12 @@
  * Start utviklingsserveren først (se README). Standard basis-URL er http://127.0.0.1:8765.
  * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at utfasede roller og tjenester er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
- * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
+ * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Data for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
  * nøkkeltallene i toppfeltet (alle fem lenker til listen sin: #/omrader, #/pakker, #/tjenester, #/rolleliste og #/enkelttilganger, med samme tall
- *   for alle tre «Gjelder for», søk, filter, fokus på overskriften, ingen konsollfeil og mobil),
+ *   for alle tre «Data for», søk, filter, fokus på overskriften, ingen konsollfeil og mobil),
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
- * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (med høyremenyen,
- * uten venstremeny, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde), figuren
+ * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Data for», forsiden etter skissen F01 (med høyremenyen,
+ * uten venstremeny, søkefeltet i innholdet, snarveier, figuren, eksempler og «Data for» med én boks i full bredde), figuren
  * «Slik fungerer tilgangsstyringen i Altinn» etter skissen F-3 «Tre spørsmål» (tre kolonner, faktaene og lenkene, pilene som
  * tekst for skjermlesere, den direkte enkelttilgangen i kobber, kontrast i alle temaene, stablet på 390 px, større med «Hele bredden»),
  * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
@@ -26,7 +26,7 @@
  * for tallene i cellene, det oransje hjørnet, søylene, kantene, pilene, teksten i boksene og fokusmarkeringen; tastatur og synlig fokus, fokus etter rutebytte, reflow på 320 og
  * 640 px og prefers-reduced-motion.
  * Fullmaktsområdene i megamenyen (ingen venstrekolonne): knappen i filterraden, panelet med kolonner og forhåndsvisning, tastatur,
- * «Gjelder for», bredder, dialogen på mobil, kontrast i alle temaene, forced-colors og prefers-reduced-motion.
+ * «Data for», bredder, dialogen på mobil, kontrast i alle temaene, forced-colors og prefers-reduced-motion.
  * Mobil og nettbrett (iPhone 13 og iPad Mini i lyst og mørkt tema, og 360 px): ingen vannrett rulling, ingenting utenfor
  * skjermkanten, ingen tekst oppå annen tekst og 44 px trykkflate på alle ruter og åpne paneler (se mobil.js), og Datakart med
  * berøring (zoom, et trykk like ved et punkt i kartet, skuffen).
@@ -471,7 +471,7 @@ const grafen = (side) => side.evaluate(() => {
   const delUten = await side.evaluate(() => window.__datakart.K.shareUrl());
   sjekk('delbar lenke uten versjon= og a2=', !/versjon=|a2=/.test(delUten) && /#\/datakart\?/.test(delUten), delUten);
 
-  // ---------- «Gjelder for» (Altinns eget skille; ingen sektor) ----------
+  // ---------- «Data for» (Altinns eget skille; ingen sektor) ----------
   await side.evaluate(() => { location.hash = '#/datakart?nettverk=1'; });
   await side.waitForFunction(() => window.__datakart && !window.__datakart.K.state.sel);
   await rolig(side);
@@ -483,8 +483,8 @@ const grafen = (side) => side.evaluate(() => {
   }, f, { timeout: 15000 }).then((h) => h.jsonValue());
   await side.click('#gjelder-for button[data-for="person"]');
   await side.waitForFunction(() => [...document.querySelectorAll('.kart-lp-gruppe')].every((h) => /Innbygger|Vergemål/.test(h.textContent)));
-  sjekk('Gjelder for = Privatperson: bare områder for privatpersoner i pakkelisten', true);
-  sjekk('«Gjelder for» heter Privatperson (verdien er fortsatt person)', await side.evaluate(() => {
+  sjekk('Data for = Privatperson: bare områder for privatpersoner i pakkelisten', true);
+  sjekk('«Data for» heter Privatperson (verdien er fortsatt person)', await side.evaluate(() => {
     const b = document.querySelector('#gjelder-for button[data-for="person"]');
     return b.textContent.trim() === 'Privatperson' && ![...document.querySelectorAll('#gjelder-for button, #innst-panel .radio-tittel')].some((x) => x.textContent.trim() === 'Person');
   }));
@@ -493,7 +493,7 @@ const grafen = (side) => side.evaluate(() => {
   const nVirk = await antallPakker('virksomhet');
   await side.click('#gjelder-for button[data-for="alle"]');
   const nAlle = await antallPakker('alle');
-  sjekk('Gjelder for: person + virksomhet = alle (ingen pakker for virksomheter skjules)', nPers > 0 && nVirk > nPers && nPers + nVirk === nAlle, nPers + ' + ' + nVirk + ' = ' + nAlle);
+  sjekk('Data for: person + virksomhet = alle (ingen pakker for virksomheter skjules)', nPers > 0 && nVirk > nPers && nPers + nVirk === nAlle, nPers + ' + ' + nVirk + ' = ' + nAlle);
   sjekk('kartdata uten sektorfelt (ps)', await side.evaluate(() => !('ps' in window.__datakart.K.D)));
   // valget som et filter skjuler, forklares med navn og kommer tilbake når filteret tillates igjen
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:innbygger-kultur&vis=stper&nettverk=1'; });
@@ -696,7 +696,7 @@ const grafen = (side) => side.evaluate(() => {
       hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0]).join(','), brudt: [...document.querySelectorAll('#nokkeltall dt')].filter((x) => x.getBoundingClientRect().height > 22).map((x) => x.textContent),
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
-      snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
+      snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.querySelector('.snarvei-navn').textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
       rekkefolge: [...document.querySelector('#innhold .forside').children].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
       figur: !!document.querySelector('.forside-figur .tilgangsfigur .tf-rute') && document.querySelector('.forside-figur .kort-hode h2').textContent,
       eksempler: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#hoyre .side-merknad a[href="#/om"]'),
@@ -704,11 +704,11 @@ const grafen = (side) => side.evaluate(() => {
   });
   sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, og høyremenyen med nøkkeltallene til høyre', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.toppTall]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
-  sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; nøkkeltall, boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Oversikt · gjelder for alle' && fs.ingress === FORSIDE_INGRESS
+  sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; nøkkeltall, boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Oversikt · data for alle' && fs.ingress === FORSIDE_INGRESS
     && /^etikett,h1,slagord,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'nokkeltall-nav,todelt,etikett,ogsa,side-merknad' && !fs.brudt.length, fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.brudt + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
-  sjekk('forsiden: snarveiene Utforsk fullmaktsområdene (åpner menyen over områdene), Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
-    && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
+  sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
+    && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
   sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», sju eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 7 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
   {
     // Toppfeltet og filterraden er like på forsiden og på de andre sidene, på bred og smal skjerm.
@@ -768,7 +768,7 @@ const grafen = (side) => side.evaluate(() => {
     fg.skjermleser.join('|') === 'Tilgangspakken gir:|Enkelttilgangen gir:' && fg.chipsFast === 'no' && !fg.merknad, JSON.stringify([fg.skjermleser, fg.chipsFast, fg.merknad]));
   {
     // Uten venstremeny, med høyremenyen ved siden av: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
-    // Med «Gjelder for: Privatperson»: en merknad om at eksemplene gjelder virksomheter.
+    // Med «Data for: Privatperson»: en merknad om at eksemplene gjelder virksomheter.
     const fk2 = await nettleser.newContext({ viewport: { width: 1100, height: 900 } });
     const f2 = await fk2.newPage();
     let ut2 = 0;
@@ -781,7 +781,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
     await f2.click('#gjelder-for button[data-for="person"]');
     await f2.waitForSelector('#forside-figur .tf-merknad');
-    sjekk('figuren: med «Gjelder for: Privatperson» står en merknad om at eksemplene gjelder virksomheter', /Eksemplene i figuren gjelder virksomheter/.test(await f2.textContent('#forside-figur .tf-merknad')));
+    sjekk('figuren: med «Data for: Privatperson» står en merknad om at eksemplene gjelder virksomheter', /Eksemplene i figuren gjelder virksomheter/.test(await f2.textContent('#forside-figur .tf-merknad')));
     await f2.click('#gjelder-for button[data-for="alle"]');
     await fk2.close();
   }
@@ -803,7 +803,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('#gjelder-for button[data-for="virksomhet"]');
   await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 1 && document.querySelector('.topp-indre > .sok'));
   const enBoks = await side.evaluate(() => { const b = document.querySelector('#hoyre .boks'), t = document.querySelector('#hoyre .todelt'); return { navn: b.querySelector('h2').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) < 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
-  sjekk('forsiden: «Gjelder for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomheter' && enBoks.full && enBoks.etikett === 'Oversikt · gjelder for virksomhet', JSON.stringify(enBoks));
+  sjekk('forsiden: «Data for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomheter' && enBoks.full && enBoks.etikett === 'Oversikt · data for virksomhet', JSON.stringify(enBoks));
   await side.click('#gjelder-for button[data-for="alle"]');
   await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 2);
   await side.click('#nokkeltall a[href="#/enkelttilganger"]');
@@ -839,7 +839,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('#/enkelttilganger: ingen lenke «Marker enkelttilganger i datakart»', !(await side.evaluate(() => /Marker enkelttilganger i datakart/.test(document.body.innerText))));
   const tE = await allTekst(side);
   sjekk('#/enkelttilganger: ingen spor av utfasede tjenester i standardtilstanden', !/Altinn ?[2]|altinn[2]|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
-  // ---------- nøkkeltallene: hvert tall lenker til listen sin, og listen viser samme tall med samme «Gjelder for» ----------
+  // ---------- nøkkeltallene: hvert tall lenker til listen sin, og listen viser samme tall med samme «Data for» ----------
   {
     const LISTER = { Områder: ['omrader', 'Fullmaktsområder'], Pakker: ['pakker', 'Tilgangspakker'], Tjenester: ['tjenester', 'Tjenester'],
       'Tjenester i pakkene': ['tjenester', 'Tjenester i pakkene'], Roller: ['rolleliste', 'Roller'] };
@@ -868,7 +868,7 @@ const grafen = (side) => side.evaluate(() => {
           tittel: document.title }));
         sjekk(`nøkkeltallet ${t.l} (${gf}) lenker til #/${rute}, og listen viser ${t.v}`, t.href === '#/' + rute && l.h1 === h1 && forsteTall(l.status) === t.v && l.rader === t.v,
           JSON.stringify({ tall: t.v, ...l }));
-        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('gjelder for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomhet' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – Navigatøren', JSON.stringify(l));
+        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomhet' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – Navigatøren', JSON.stringify(l));
       }
     }
     await side.click('#gjelder-for button[data-for="alle"]');
@@ -889,7 +889,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.fill('#liste-q', 'zzzz');
     await side.waitForFunction(() => location.hash === '#/omrader?q=zzzz');
     const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
-    sjekk('#/omrader: null treff med «Gjelder for: Alle» gir ikke tipset om «Gjelder for»', /Ingen områder passer/.test(ot) && !/Gjelder for/.test(ot), ot);
+    sjekk('#/omrader: null treff med «Data for: Alle» gir ikke tipset om «Data for»', /Ingen områder passer/.test(ot) && !/Data for/.test(ot), ot);
     // Pakker: filter på område og søk
     await side.evaluate(() => { location.hash = '#/pakker'; });
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
@@ -900,12 +900,12 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForFunction(() => location.hash === '#/pakker?omrade=administrere-tilganger');
     const pf = await side.evaluate(() => ({ g: document.querySelectorAll('#liste-innhold .liste-gruppe').length, r: document.querySelectorAll('#liste-innhold .rad').length, status: document.querySelector('#liste-status').textContent }));
     sjekk('#/pakker: filter på fullmaktsområde (Administrere tilganger: 5 pakker)', pf.g === 1 && pf.r === 5 && /^5 tilgangspakker i 1 fullmaktsområde$/.test(pf.status), JSON.stringify(pf));
-    // Et område som ikke finnes med «Gjelder for: Privatperson», nullstilles, også i adressen
+    // Et område som ikke finnes med «Data for: Privatperson», nullstilles, også i adressen
     await side.click('#gjelder-for button[data-for="person"]');
     await side.waitForFunction(() => location.hash === '#/pakker' && document.querySelector('#liste-omrade')?.value === '');
     await side.click('#gjelder-for button[data-for="alle"]');
     await side.waitForFunction(() => document.querySelectorAll('#liste-innhold .rad').length > 100);
-    sjekk('#/pakker: et område som forsvinner med «Gjelder for», fjernes også fra adressen og kommer ikke tilbake', await side.evaluate(() => location.hash === '#/pakker' && document.querySelector('#liste-omrade').value === ''));
+    sjekk('#/pakker: et område som forsvinner med «Data for», fjernes også fra adressen og kommer ikke tilbake', await side.evaluate(() => location.hash === '#/pakker' && document.querySelector('#liste-omrade').value === ''));
     await side.fill('#liste-q', 'revisor');
     await side.waitForFunction(() => location.hash === '#/pakker?q=revisor');
     const ps = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.getAttribute('href')));
@@ -1841,7 +1841,7 @@ const grafen = (side) => side.evaluate(() => {
       await velgUi(ov, 'e');
       await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&u=e' && !document.querySelector('.ov-ogsa'));
       sjekk('flere pakker: annen underinndeling fjerner markeringen (som for én pakke)', true);
-      // gamle lenker fra Egne roller (valgt= med x=), én pakke, en Altinn-rolle, ukjente pakker, «Gjelder for»
+      // gamle lenker fra Egne roller (valgt= med x=), én pakke, en Altinn-rolle, ukjente pakker, «Data for»
       for (const [inn, ut, navn, n] of [
         ['valgt=pakke:a-ordning&x=pakke:skatt-naering,pakke:toll&fra=rolle', /^#\/datakart\?omrade=skatt-avgift-regnskap-og-toll&merk=pakke:a-ordning&merk=pakke:skatt-naering&merk=pakke:toll&fra=rolle$/, 'gammel lenke med x=', 2],
         ['merk=pakke:a-ordning&fra=rolle', /^#\/datakart\?omrade=personale&merk=pakke:a-ordning$/, 'én pakke (vanlig markering)', 1],
@@ -1873,11 +1873,11 @@ const grafen = (side) => side.evaluate(() => {
       f = await flere();
       const iAlle = f.lenker.length;
       sjekk('flere pakker: to Altinn-roller (virksomhet og privatperson) gir pakker i områder for begge', iAlle >= 20 && f.hash.endsWith('&merk=rolle:daglig-leder&merk=rolle:privatperson&fra=rolle'), String(iAlle));
-      // «Gjelder for» = Virksomhet: pakkene for privatpersoner regnes ikke med, men rollene står fortsatt i adressen
+      // «Data for» = Virksomhet: pakkene for privatpersoner regnes ikke med, men rollene står fortsatt i adressen
       await ov.click('#gjelder-for button[data-for="virksomhet"]');
       await ov.waitForFunction((n) => window.__oversikt.K.filtre.for === 'virksomhet' && document.querySelectorAll('.ov-ogsa a').length < n, iAlle); await rolig(ov);
       const fV = await flere();
-      sjekk('flere pakker: «Gjelder for» = Virksomhet fjerner områdene for privatpersoner fra linjen, rollene står i adressen', fV.lenker.length === 16 && fV.hash.endsWith('&merk=rolle:daglig-leder&merk=rolle:privatperson&fra=rolle'), fV.lenker.length + ' ' + fV.hash);
+      sjekk('flere pakker: «Data for» = Virksomhet fjerner områdene for privatpersoner fra linjen, rollene står i adressen', fV.lenker.length === 16 && fV.hash.endsWith('&merk=rolle:daglig-leder&merk=rolle:privatperson&fra=rolle'), fV.lenker.length + ' ' + fV.hash);
       await ov.click('#gjelder-for button[data-for="alle"]');
       await ov.waitForFunction((n) => window.__oversikt.K.filtre.for === 'alle' && document.querySelectorAll('.ov-ogsa a').length === n, iAlle);
     }
@@ -1969,11 +1969,11 @@ const grafen = (side) => side.evaluate(() => {
     await ov.click('[data-ov-visning="klynge"]');
     await ov.waitForFunction(() => location.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll' && document.querySelector('.ov-graf .kart-g-boks'));
     sjekk('oversikt: tilbake til klyngeoversikten gir området som sist ble vist', true);
-    // «Gjelder for»: Privatperson
+    // «Data for»: Privatperson
     await ov.click('#gjelder-for button[data-for="person"]');
     await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'person' && document.querySelector('.ov-graf .kart-g-boks'));
     const pp = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, om = o.sokTreff('').filter((x) => x.type === 'omrade'); return { alle: om.every((x) => K.valid('t:' + K.IX.th.get(x.id))), n: om.length, hash: location.hash }; });
-    sjekk('oversikt: «Gjelder for» Privatperson gir bare områdene som gjelder, og et gyldig område i adressen', pp.alle && pp.n > 0 && /^#\/datakart\?omrade=[a-z-]+$/.test(pp.hash), JSON.stringify(pp));
+    sjekk('oversikt: «Data for» Privatperson gir bare områdene som gjelder, og et gyldig område i adressen', pp.alle && pp.n > 0 && /^#\/datakart\?omrade=[a-z-]+$/.test(pp.hash), JSON.stringify(pp));
     await ov.click('#gjelder-for button[data-for="virksomhet"]');
     await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'virksomhet');
     await ov.click('[data-ov-visning="eiere"]');
@@ -2280,17 +2280,17 @@ const grafen = (side) => side.evaluate(() => {
       await ov.waitForFunction(() => /visning=eiere/.test(location.hash) && document.querySelector('.ov-chip'));
       const bEm = await ov.evaluate(() => ({ h: location.hash, chip: document.querySelector('.ov-chip').textContent }));
       sjekk('Hvem eier hva: byttet fra klyngeoversikten med en pakke markert markerer området pakken ligger i', bEm.h === '#/datakart?visning=eiere&merk=omrade:personale' && /Område\s*Personale/.test(bEm.chip), JSON.stringify(bEm));
-      // «Gjelder for» = Privatperson mens ArchiMate viser A-ordningen: forklaringen sier at innstillingen er årsaken, ikke lenken
+      // «Data for» = Privatperson mens ArchiMate viser A-ordningen: forklaringen sier at innstillingen er årsaken, ikke lenken
       await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
       await ov.evaluate(() => { const b = document.querySelector('#gjelder-for button[data-for="person"]'); if (b) b.click(); });
       const harFor = await ov.evaluate(() => !!document.querySelector('#gjelder-for button[data-for="person"]'));
       if (harFor) {
         await ov.waitForFunction(() => !/utsnitt=pakke:a-ordning/.test(location.hash) && document.querySelector('.ov-am .ov-notis'), null, { timeout: 15000 });
         const gf = await ov.evaluate(() => document.querySelector('.ov-am .ov-notis').textContent);
-        sjekk('ArchiMate: når «Gjelder for» skjuler utsnittet, sier forklaringen det (ikke «lenken»), og hva som vises i stedet', /^«A-ordningen» har ingen tilgangspakker eller tjenester som passer med «Gjelder for»/.test(gf) && /Diagrammet viser .+ i stedet\.$/.test(gf) && !/lenken/.test(gf), gf);
+        sjekk('ArchiMate: når «Data for» skjuler utsnittet, sier forklaringen det (ikke «lenken»), og hva som vises i stedet', /^«A-ordningen» har ingen tilgangspakker eller tjenester som passer med «Data for»/.test(gf) && /Diagrammet viser .+ i stedet\.$/.test(gf) && !/lenken/.test(gf), gf);
         await ov.evaluate(() => { const b = document.querySelector('#gjelder-for button[data-for="alle"]'); if (b) b.click(); });
         await ov.waitForFunction(() => window.__oversikt.K.filtre.for === 'alle');
-      } else console.log('  («Gjelder for» finnes ikke på denne siden: hopper over)');
+      } else console.log('  («Data for» finnes ikke på denne siden: hopper over)');
       await tilAm('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
       const sf = await lastNed('ov-last-svg');
       const svgT = sf.data.toString('utf8');
@@ -2694,7 +2694,7 @@ const grafen = (side) => side.evaluate(() => {
   // ---------- fullmaktsområdene: megamenyen (skissen F6) i stedet for venstremenyen ----------
   // Ingen venstrekolonne på noen bredde; knappen «Fullmaktsområder N» først i filterraden (disclosure: aria-expanded og
   // aria-controls, ikke role="menu"), panelet over innholdet med slør, kolonner per gruppe, forhåndsvisning med forsinkelse og
-  // trekantsone, tastatur, «Gjelder for», 1 440/1 280/1 024 px, dialog i fullskjerm på mobil, kontrast i alle temaene,
+  // trekantsone, tastatur, «Data for», 1 440/1 280/1 024 px, dialog i fullskjerm på mobil, kontrast i alle temaene,
   // forced-colors og prefers-reduced-motion.
   console.log('Fullmaktsområdene: megamenyen');
   {
@@ -2872,7 +2872,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.click('#mm-forh .mm-pakke');
     await ms.waitForFunction(() => location.hash.startsWith('#/pakke/') && document.querySelector('#mm-panel').hidden && !document.querySelector('#innhold[aria-busy]'), null, { timeout: 5000 }).catch(() => {});
     sjekk('megameny: på områdesiden er området markert og forhåndsvist, og en pakke i forhåndsvisningen åpner pakken', herOmr.join('|') === 'integrasjoner|Integrasjoner' && await ms.evaluate(() => document.querySelector('#mm-panel').hidden), JSON.stringify(herOmr));
-    // «Gjelder for»: Virksomhet skjuler Privatperson-kolonnen, Privatperson skjuler virksomhetskolonnene
+    // «Data for»: Virksomhet skjuler Privatperson-kolonnen, Privatperson skjuler virksomhetskolonnene
     const gjelder = async (v) => {
       await ms.click(`#gjelder-for button[data-for="${v}"]`);
       await ms.waitForFunction(() => !document.querySelector('#innhold[aria-busy]'));
@@ -2888,7 +2888,7 @@ const grafen = (side) => side.evaluate(() => {
     const gv = await gjelder('virksomhet');
     const gp = await gjelder('person');
     const ga = await gjelder('alle');
-    sjekk('megameny: «Gjelder for» Virksomhet gir 21 områder uten Privatperson-kolonnen; Privatperson gir 25 med Innbygger og Vergemål; Alle gir 46', gv.antall === '21' && gv.k === 'Allment|Bransje|Særskilt' && /^21 områder · 147 pakker/.test(gv.fot)
+    sjekk('megameny: «Data for» Virksomhet gir 21 områder uten Privatperson-kolonnen; Privatperson gir 25 med Innbygger og Vergemål; Alle gir 46', gv.antall === '21' && gv.k === 'Allment|Bransje|Særskilt' && /^21 områder · 147 pakker/.test(gv.fot)
       && gp.antall === '25' && gp.k === 'Innbygger|Vergemål' && /^25 områder/.test(gp.fot) && ga.antall === '46' && ga.k === 'Allment|Bransje|Særskilt|Privatperson', JSON.stringify([gv, gp, ga]));
     // Synlig i Utforsk, skjult i Datakart, Om og Egne roller (der var venstremenyen også skjult)
     const synlig = {};
@@ -2901,7 +2901,7 @@ const grafen = (side) => side.evaluate(() => {
     }
     sjekk('megameny: i Datakart og Om (knappen skjult) står brødsmulene ved sidens marg, uten skillestrek', ['#/om smuler', '#/datakart smuler'].every((x) => synlig[x] && synlig[x][0] === 0 && synlig[x][1] === 0), JSON.stringify([synlig['#/om smuler'], synlig['#/datakart smuler']]));
     sjekk('megameny: knappen vises på forsiden, i søk, enkelttilganger og rolle, men ikke i Datakart, Om og Egne roller', synlig['#/'] && synlig['#/sok/lønn'] && synlig['#/enkelttilganger'] && synlig['#/rolle/daglig-leder'] && !synlig['#/datakart'] && !synlig['#/om'] && !synlig['#/roller'], JSON.stringify(synlig));
-    // Forsiden: «Utforsk fullmaktsområdene» åpner menyen og flytter fokus inn i panelet; Esc gir fokus tilbake til snarveien
+    // Forsiden: «Fullmaktsområder» åpner menyen og flytter fokus inn i panelet; Esc gir fokus tilbake til snarveien
     await ms.evaluate(() => { location.hash = '#/'; });
     await ms.waitForSelector('#innhold .forside [data-apne-omrader]');
     await ms.click('#mm-knapp');
@@ -2919,7 +2919,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('#mm-panel:not([hidden])');
     const fsx = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
     await ms.keyboard.press('Escape');
-    sjekk('megameny: «Utforsk fullmaktsområdene» på forsiden åpner menyen (fokus i panelet), og Esc gir fokus tilbake til snarveien', fsx.fokus && fsx.utvidet === 'true' && fsx.b && await ms.evaluate(() => document.activeElement.matches('[data-apne-omrader]') && document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded') === 'false'), JSON.stringify(fsx));
+    sjekk('megameny: «Fullmaktsområder» på forsiden åpner menyen (fokus i panelet), og Esc gir fokus tilbake til snarveien', fsx.fokus && fsx.utvidet === 'true' && fsx.b && await ms.evaluate(() => document.activeElement.matches('[data-apne-omrader]') && document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded') === 'false'), JSON.stringify(fsx));
     // Bredder: 1 440 (60/40, panelet like bredt som innholdet) og 1 024 (Særskilt under Allment)
     await ms.setViewportSize({ width: 1440, height: 900 });
     await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });

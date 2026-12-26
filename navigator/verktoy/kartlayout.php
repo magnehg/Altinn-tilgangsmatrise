@@ -1516,7 +1516,7 @@ function lag_data(array $L): array
         'r' => array_map(static fn($r_) => $r_['id'], $RV), 'th' => $TH2];
     $DATA['regd'] = array_map(static fn($r) => $r['d'], $REG);          // omriss av temafeltene (SVG-sti, samme rekkefølge som reg/th)
     $DATA['regt'] = array_map(static fn($k) => $L['tint'][$k], array_keys($REG)); // tone 0–4 per temafelt (farge fra fargetemaet)
-    $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Gjelder for»
+    $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Data for»
     $DATA['tema'] = ['antall' => count($TH), 'pakke' => $kilde[0] ?? 0, 'tekst' => $kilde[1] ?? 0, 'uten' => $kilde[2] ?? 0];
     // Vergemålspakkene: [pakkeindeks, vergemålsområdet (rolle-id)]. Vergemålsområdet er slått sammen med pakken (samme navn),
     // og ArchiMate tegner det som Business Role pakken følger av (se marker_roller() i bygg-data-lib.php).

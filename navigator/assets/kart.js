@@ -92,7 +92,7 @@ export class Kart {
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
-  // «Gjelder for» fra Navigatørens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  // «Data for» fra Navigatørens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
   settFiltre(f, stille) {
     const D = this.D;
     this.filtre = Object.assign({ for: 'alle' }, this.filtre || {}, f || {});
@@ -119,7 +119,7 @@ export class Kart {
   husk(id, hash){
     this.ventende = id ? { id: id, hash: hash } : null;
     const sel = this.fraId(id), typ = String(id || '').split(':')[0];
-    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Gjelder for»).';
+    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Data for»).';
     else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + (sel ? ' finnes ikke i kartet med innstillingene dine.' : ' finnes ikke i dataene. Lenken kan være gammel, eller det valgte kan være tatt ut.');
   }
   glem(){ this.ventende = null; this.ugyldig = ''; }
@@ -998,7 +998,7 @@ export class Kart {
       klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
       klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
       dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
-      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Gjelder for»)
+      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Data for»)
       oyer: !sel && drawMap ? D.reg.map((g, k) => this.valid('t:' + k)) : null,
       empty: !sel, emptyStyle: 'position: absolute; top: 38%; left: ' + (S.lp ? 344 : 0) + 'px; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 4',
       zoomHint: svcBtns.length || !nDrawn ? '' : 'Zoom inn for å klikke enkelttjenester i kartet.', hasZoomHint: !svcBtns.length && nDrawn > 0,
@@ -1729,12 +1729,12 @@ export class Oversikt {
     this.rmemo = null;
     const ut0 = this.S.ut, navn0 = (this.utInfo(ut0) || {}).navn;
     this.S = this.gyldig(Object.assign({}, this.S, { notis: null }));
-    // ArchiMate: utsnittet passer ikke med «Gjelder for» lenger. Forklaringen sier det (ikke «lenken»), også når adressen leses
+    // ArchiMate: utsnittet passer ikke med «Data for» lenger. Forklaringen sier det (ikke «lenken»), også når adressen leses
     // på nytt etterpå (settHash i app.js)
     this.filtNotis = null;
     if (ut0 && this.S.ut !== ut0) {
       const ny = this.utInfo(this.S.ut);
-      this.filtNotis = { ut: ut0, notis: { navn: '', tekst: `«${navn0 || ut0}» har ingen tilgangspakker eller tjenester som passer med «Gjelder for» i innstillingene. Diagrammet viser ${ny ? (ny.typeNavn || AM_TYPE[ny.type] || '').toLowerCase() + ' ' + ny.navn : 'standardutsnittet'} i stedet.` } };
+      this.filtNotis = { ut: ut0, notis: { navn: '', tekst: `«${navn0 || ut0}» har ingen tilgangspakker eller tjenester som passer med «Data for» i innstillingene. Diagrammet viser ${ny ? (ny.typeNavn || AM_TYPE[ny.type] || '').toLowerCase() + ' ' + ny.navn : 'standardutsnittet'} i stedet.` } };
       if (this.S.vis === 'archimate') this.S.notis = this.filtNotis.notis;
     }
     this.tegn();
@@ -1891,7 +1891,7 @@ export class Oversikt {
     return { navn, tekst: 'Finnes ikke i dataene for Datakart, eller gir verken tilgangspakker eller tjenester der, og er derfor ikke markert. Lenken kan være gammel.' };
   }
   /** Pakkene (indekser) som en markering med flere pakker står for (mm: 'p:<i>' og 'r:<i>'; en rolle står for pakkene
-   *  den gir), i rekkefølgen i adressen. Bare pakker med tjenester som «Gjelder for» viser. */
+   *  den gir), i rekkefølgen i adressen. Bare pakker med tjenester som «Data for» viser. */
   flerePakker(mm) {
     const K = this.K, D = K.D, ut = [], sett = new Set();
     const legg = (pi) => { if (!sett.has(pi) && K.valid('p:' + pi) && K.valid('t:' + D.p[pi][6])) { sett.add(pi); ut.push(pi); } };
@@ -1910,7 +1910,7 @@ export class Oversikt {
     const best = [...n.keys()].sort((a, b) => n.get(b) - n.get(a) || (dir.get(b) || 0) - (dir.get(a) || 0) || forst.get(a) - forst.get(b))[0];
     return best == null ? -1 : best;
   }
-  /** Retter tilstanden etter dataene og «Gjelder for»: ukjent eller skjult område gir standardområdet, ugyldig markering fjernes. */
+  /** Retter tilstanden etter dataene og «Data for»: ukjent eller skjult område gir standardområdet, ugyldig markering fjernes. */
   gyldig(S0) {
     const K = this.K, D = K.D, S = Object.assign({ mm: [], fra: '' }, S0);
     // flere pakker: bare med underinndeling etter pakke, og bare når noen av dem vises; én pakke uten rolle er en vanlig markering
@@ -1986,7 +1986,7 @@ export class Oversikt {
     if (ui === 'p') return K.aPf[ti].filter((pi) => D.p[pi][4].length).length + (K.aTx[ti].length ? 1 : 0);
     return new Set(liste.map((si) => (ui === 'e' ? D.s.e[si] : D.s.ty[si]))).size;
   }
-  /** Rutenettet i «Hvem eier hva», regnet ut som i skissen (d3_rutenett.py) fra kartdataene, med «Gjelder for».
+  /** Rutenettet i «Hvem eier hva», regnet ut som i skissen (d3_rutenett.py) fra kartdataene, med «Data for».
    *  En tjeneste regnes med når en pakke gir den: med en regel eller fordi pakken lister den («Uten regel»); begge er
    *  koblinger mellom pakken og tjenesten i kartdataene (verktoy/kartlayout.php, pakkekoblinger()). */
   rutenett() {
@@ -2612,7 +2612,7 @@ const AM_METODER = {
       const ps = new Set(); K.eS[eier].forEach((si) => K.sPf[si].forEach(([pi]) => ps.add(pi)));
       pis = [...ps];
       // tjenestene som ikke ligger i noen tilgangspakke, er også med (som på eiersiden i Utforsk); tjenester der alle pakkene
-      // er skjult med «Gjelder for», er utelatt
+      // er skjult med «Data for», er utelatt
       utenPakke = K.eS[eier].filter((si) => !K.sP0[si].length);
       if (!pis.length && !utenPakke.length) return M;
     } else if (type === 'rolle') {

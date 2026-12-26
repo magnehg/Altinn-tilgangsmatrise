@@ -273,16 +273,7 @@ function oppd_svar_og_fortsett(int $status, array $innhold): void
     @ini_set('zlib.output_compression', '0');
     header('Connection: close');
     oppd_svar($status, $innhold);
-    if (function_exists('fastcgi_finish_request')) {
-        fastcgi_finish_request(); // PHP-FPM
-    } elseif (function_exists('litespeed_finish_request')) {
-        litespeed_finish_request();
-    } else {
-        while (ob_get_level() > 0) {
-            ob_end_flush();
-        }
-        flush(); // mod_php og php -S: Content-Length og Connection: close gjør at klienten ikke venter på resten
-    }
+    r_avslutt_svar();
 }
 
 /** Tømmer API-ets hurtigbuffer (filer i data/.cache og APCu). */

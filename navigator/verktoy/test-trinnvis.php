@@ -760,10 +760,10 @@ $st = vent_ferdig();
 sjekk('… drept trinn fra pingen: telles i feiledePing som før', $r['status'] === 202
     && ($st['runde']['feiledePing'] ?? 0) === ($st0['feiledePing'] ?? 0) + 2 && ($st['runde']['avbrutteBesok'] ?? 0) === ($st0['avbrutteBesok'] ?? 0) + 1,
     json_encode($st['runde'] ?? $st));
-// Adressen grensen gjelder (oppfrisk_adresse), kalt direkte.
-$ut = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('define("DATANAVIGATOR_API", 1); require ' . var_export("$NAV/api/oppfrisk.php", true) . ';
+// Adressen grensen gjelder (r_ip), kalt direkte.
+$ut = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('define("DATANAVIGATOR_API", 1); class ApiFeil extends Exception {} require ' . var_export("$NAV/api/roller.php", true) . ';
     foreach (["::ffff:1.2.3.4", "::ffff:5.6.7.8", "1.2.3.4", "2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:2::1"] as $i) {
-        $_SERVER["REMOTE_ADDR"] = $i; echo bin2hex(oppfrisk_adresse()), " "; }'));
+        $_SERVER["REMOTE_ADDR"] = $i; echo bin2hex(r_ip()), " "; }'));
 sjekk('grense per adresse: IPv4 vist som IPv6 (::ffff:a.b.c.d) regnes som IPv4, ikke som felles /64; IPv6 per /64', trim((string) $ut)
     === '01020304 05060708 01020304 20010db800000001 20010db800000001 20010db800000002', (string) $ut);
 

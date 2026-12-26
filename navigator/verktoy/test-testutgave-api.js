@@ -182,6 +182,13 @@ function forskjell(a, b, sti = '') {
     const p = fraPhp[i];
     if (f.tekst !== p.navn || f.verdi.tekst !== p.navn || f.verdi.forklaring !== p.forklaring || f.verdi.kilde !== p.kilde) feil.push(`status ${koder[i]}: ${JSON.stringify(f)} ≠ ${JSON.stringify(p)}`);
   });
+  // grensene for Ditt arbeidsområde: de som finnes i begge utgavene, skal være like
+  const grenser = (f) => Object.fromEntries([...fs.readFileSync(path.join(NAV, f), 'utf8').matchAll(/^const (R_MAKS_\w+) = ([^;]+);/gm)].map((m) => [m[1], m[2]]));
+  const [gPhp, gJs] = [grenser('api/roller.php'), grenser('testutgave/roller-lokal.js')];
+  const felles = Object.keys(gPhp).filter((k) => k in gJs);
+  console.log(`Grenser (R_MAKS_…) i både roller.php og roller-lokal.js: ${felles.length}.`);
+  if (felles.length < 8) feil.push(`bare ${felles.length} felles grenser funnet`);
+  for (const k of felles) if (gPhp[k] !== gJs[k]) feil.push(`${k}: PHP ${gPhp[k]} ≠ JS ${gJs[k]}`);
   for (const f of feil.slice(0, 40)) console.log('  ULIK ' + f);
   if (phpFeil.match(/Fatal|Warning|Deprecated/)) console.log('PHP-meldinger:\n' + phpFeil.split('\n').filter((l) => /Fatal|Warning|Deprecated/.test(l)).slice(0, 10).join('\n'));
   stopp();

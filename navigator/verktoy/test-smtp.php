@@ -496,11 +496,13 @@ sett_inaktiv($AID);
 modus('avvis-mottaker');
 // Ryddingen (med varselet) kjører etter en vellykket skrivende forespørsel, her et nytt arbeidsområde.
 $r = hent('POST', '/api/arbeidsomrade', ['navn' => 'Et annet arbeidsområde'], $NOKKEL);
+hent('GET', '/api/konto'); // svaret kommer før ryddingen: tjeneren (én arbeider) tar neste kall først når den er ferdig
 sjekk('varsel før sletting: e-posten avvises → arbeidsområdet er ikke merket som varslet (prøves igjen)', varslet($AID) === null, json_encode(varslet($AID)));
 sjekk('varsel før sletting: feilen står i feilloggen', str_contains(serverlogg(), 'varsel før sletting kunne ikke sendes'));
 modus('normal');
 @unlink("$LAGRING/.rydd");
 $r = hent('POST', '/api/arbeidsomrade', ['navn' => 'Et tredje arbeidsområde'], $NOKKEL);
+hent('GET', '/api/konto'); // svaret kommer før ryddingen: tjeneren (én arbeider) tar neste kall først når den er ferdig
 $post = ny_post($KARI);
 sjekk('varsel før sletting: sendt til eieren (ikke til den som bare er invitert)', count($post) === 1 && ny_post($OLA) === [], (string) count($post));
 $p = $post[0] ?? $p;

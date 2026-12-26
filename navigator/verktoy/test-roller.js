@@ -178,7 +178,7 @@ let server;
     return k;
   };
   const lytt = (side, navn) => {
-    side.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource: the server responded with a status of (401|404|410)/.test(m.text())) konsoll.push(`${navn}: ${m.text()}`); });
+    side.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource: the server responded with a status of (401|404|409|410)/.test(m.text())) konsoll.push(`${navn}: ${m.text()}`); });
     side.on('pageerror', (e) => konsoll.push(`${navn}: ${e.message}`));
   };
   const k1 = await nyKontekst();
@@ -932,6 +932,22 @@ let server;
   await red.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.');
   await red.click('#r-lagre-rolle');
   await red.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+  // Rollen endres et annet sted mens redaktøren har den åpen: lagringen avvises, og går igjen når rollen er lest på nytt.
+  const tilsyn = 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.';
+  await side.evaluate(async ([a, r]) => fetch(`api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', body: '{"behov":"Endret av eieren."}',
+    headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' } }), [aid, rid]);
+  await red.fill('#r-rolle-behov', tilsyn);
+  await red.click('#r-lagre-rolle');
+  await red.waitForFunction(() => /endret et annet sted/.test(document.querySelector('#r-rolle-feil').textContent));
+  await gaa(red, `#/roller/${aid}`);
+  await gaa(red, `#/roller/${aid}/rolle/${rid}`);
+  sjekk('rolle endret et annet sted: lagringen avvises, og den andre endringen beholdes', await red.inputValue('#r-rolle-behov') === 'Endret av eieren.');
+  for (const behov of ['Første lagring.', tilsyn]) {
+    await red.fill('#r-rolle-behov', behov);
+    const [s] = await Promise.all([red.waitForResponse((r) => r.request().method() === 'PUT'), red.click('#r-lagre-rolle')]);
+    await red.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
+    sjekk('… og rollen kan lagres igjen (to ganger på samme side)', s.status() === 200, String(s.status()));
+  }
   sjekk('redaktøren kan endre rollen', /k\*\*\*@/.test(await tekst(red, '#r-rolle-status')));
 
   // ---------- RS15 endringslogg ----------

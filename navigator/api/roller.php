@@ -17,6 +17,7 @@
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
  *   epost.logg                    bare i utvikling (epost.metode = logg)
  * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp med rettighet 0600, fsync, rename).
+ * Låsen slippes mens e-post sendes, så en treg SMTP-tjener ikke stopper andre. Det som skal lagres etterpå, leses på nytt.
  * En fil som ikke er gyldig JSON, har feil id eller et filformat denne utgaven ikke kan lese (for eksempel fra en
  * utviklingsutgave), avvises med en tydelig feil (500 «skadet», årsaken står i feilloggen). Ingenting overskrives.
  *
@@ -38,7 +39,8 @@
  *   DELETE /api/arbeidsomrade/{aid}/redaktorer/{mid}        fjern / trekk tilbake (eier, eller seg selv)
  *   POST   /api/arbeidsomrade/{aid}/eier           {medlem} overfør eierskap (eier)
  *   POST   /api/arbeidsomrade/{aid}/roller         {navn, behov, ansvarlig, pakker, altinnRoller, skreddersydde, enkelttilganger}
- *   PUT    /api/arbeidsomrade/{aid}/roller/{rid}   (felt som sendes, erstattes)
+ *   PUT    /api/arbeidsomrade/{aid}/roller/{rid}   (felt som sendes, erstattes; med «endret» fra det klienten leste gis 409
+ *                                                  når rollen er endret siden. Det samme gjelder pakker)
  *   DELETE /api/arbeidsomrade/{aid}/roller/{rid}
  *   GET    /api/arbeidsomrade/{aid}/roller/{rid}/samlet?format=json|integrasjon|csv|archimate
  *   POST   /api/arbeidsomrade/{aid}/pakker         {navn, beskrivelse, tilganger:[{tjeneste, handlinger, kilde}], forRolle?}
@@ -128,7 +130,7 @@ function rk(): array
             'metode' => 'logg', // logg | mail | smtp
             'fra' => 'ikke-svar@localhost',
             'fraNavn' => 'Navigatøren',
-            'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 15],
+            'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 5],
         ],
         'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
             'invitasjonerPerKontoPerTime' => 30],
@@ -275,30 +277,49 @@ function r_hemmelighet(): string
     $ny = bin2hex(random_bytes(32));
     $tmp = $fil . '.' . getmypid() . '.tmp';
     $maske = umask(0077);
-    file_put_contents($tmp, $ny);
+    $skrevet = @file_put_contents($tmp, $ny) === strlen($ny);
     umask($maske);
     @chmod($tmp, 0600);
     // link() feiler hvis en annen prosess kom først; da brukes dens hemmelighet.
-    if (!@link($tmp, $fil)) {
-        @unlink($tmp);
-        return $h = trim((string) file_get_contents($fil));
+    if ($skrevet) {
+        @link($tmp, $fil);
     }
     @unlink($tmp);
-    return $h = $ny;
+    $v = trim((string) @file_get_contents($fil));
+    if (strlen($v) < 32) {
+        r_feillogg('.hemmelighet i lagringsmappa kunne ikke skrives, eller er kortere enn 32 tegn');
+        throw new RFeil('Kunne ikke lagre.', 503, 'lagring');
+    }
+    return $h = $v;
 }
 
-/** Eksklusiv lås for hele lagringen. Holdes til forespørselen er ferdig. */
-function r_laas(): void
+/** Eksklusiv lås for hele lagringen. Holdes til forespørselen er ferdig eller r_laas_opp() kalles. */
+function r_laas(bool $opp = false): void
 {
     static $fh = null;
+    if ($opp) {
+        if ($fh !== null) {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+            $fh = null;
+        }
+        return;
+    }
     if ($fh !== null) {
         return;
     }
     r_klargjor();
-    $fh = fopen(rsti('.laas'), 'c');
-    if ($fh === false || !flock($fh, LOCK_EX)) {
+    $f = fopen(rsti('.laas'), 'c');
+    if ($f === false || !flock($f, LOCK_EX)) {
         throw new RFeil('Lagringen er opptatt. Prøv igjen.', 503, 'opptatt');
     }
+    $fh = $f;
+}
+
+/** Slipper låsen før e-post sendes. Data som er lest før dette, kan være endret av andre og skal ikke lagres. */
+function r_laas_opp(): void
+{
+    r_laas(true);
 }
 
 /** Nøkler og grenser: en fil som mangler eller ikke kan leses, regnes som borte (den lages på nytt ved behov). */
@@ -550,7 +571,7 @@ function r_smtp(array $s, string $fra, string $fraNavn, string $til, string $emn
     r_smtp_sjekk($s);
     $krypt = (string) ($s['kryptering'] ?? 'tls');
     $vert = (string) $s['vert'];
-    $tid = max(1, (int) ($s['tidsavbrudd'] ?? 15));
+    $tid = max(1, (int) ($s['tidsavbrudd'] ?? 5));
     $adr = ($krypt === 'ssl' ? 'ssl://' : 'tcp://') . $vert . ':' . (int) $s['port'];
     $ssl = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $vert, 'SNI_enabled' => true];
     if ((string) ($s['cafil'] ?? '') !== '') {
@@ -723,9 +744,31 @@ function r_grense(string $nokkel, int $perTime, int $mellomrom = 0): void
     r_skriv($fil, ['t' => $t]);
 }
 
+/**
+ * En e-post som ikke kom fram, skal ikke bruke av kvoten til adressen.
+ * shortcut: hele telleren slettes, også for e-poster som kom fram den siste timen. Grensen per IP gjelder fortsatt.
+ */
+function r_glem_forsok(string $kid): void
+{
+    r_slett(rsti('grenser', r_hash('epost|' . $kid) . '.json'));
+}
+
+/**
+ * Adressen en grense gjelder: IPv4 hele, IPv6 de første 64 bitene (én kunde får ofte et helt /64). En IPv4-adresse som
+ * serveren viser som IPv6 (::ffff:a.b.c.d, dual-stack-socket eller proxy), regnes som IPv4, ellers ville alle
+ * IPv4-besøkende havnet i samme /64.
+ */
 function r_ip(): string
 {
-    return (string) ($_SERVER['REMOTE_ADDR'] ?? 'ukjent');
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'ukjent');
+    $b = @inet_pton($ip);
+    if ($b === false) {
+        return $ip;
+    }
+    if (strlen($b) === 16 && str_starts_with($b, str_repeat("\0", 10) . "\xff\xff")) {
+        return substr($b, 12);
+    }
+    return strlen($b) === 16 ? substr($b, 0, 8) : $b;
 }
 
 /* ---------- forespørsel ---------- */
@@ -1888,6 +1931,7 @@ function r_rydd(bool $tving = false): array
 /** Ryddingen av ett arbeidsområde: utløpte invitasjoner, varsel før sletting og sletting etter fristen. */
 function r_rydd_ws(string $aid, int $na, array &$tall): void
 {
+    r_laas(); // forrige arbeidsområde kan ha feilet mens låsen var sluppet
     $ws = r_ws($aid);
     if ($ws === null) {
         return;
@@ -1911,6 +1955,7 @@ function r_rydd_ws(string $aid, int $na, array &$tall): void
     }
     if ((int) $ws['sistApnet'] < $na - R_INAKTIV) {
         if ($ws['varslet'] === null) {
+            r_laas_opp();
             $mottakere = 0;
             $sendt = 0;
             foreach ($ws['medlemmer'] as $m) {
@@ -1919,9 +1964,15 @@ function r_rydd_ws(string $aid, int $na, array &$tall): void
                     $sendt += r_send_trygt(fn() => r_epost_inaktiv($k['epost'], $ws['navn'])) ? 1 : 0;
                 }
             }
+            r_laas();
             if ($mottakere > 0 && $sendt === 0) {
                 // Ingen fikk varselet: prøv igjen ved neste rydding, så ingenting slettes uten varsel.
                 r_feillogg('varsel før sletting kunne ikke sendes for et arbeidsområde; prøver igjen ved neste rydding');
+                return;
+            }
+            // Merkes først etter sendingen, så ingenting slettes uten varsel. Kan være åpnet eller slettet imens.
+            $ws = r_ws($aid);
+            if ($ws === null || (int) $ws['sistApnet'] >= $na - R_INAKTIV) {
                 return;
             }
             $ws['varslet'] = $na;
@@ -1963,6 +2014,21 @@ function r_svar(int $status, array $innhold, bool $hode): void
     }
 }
 
+/** Fullfører svaret, så klienten ikke venter på arbeidet etterpå. */
+function r_avslutt_svar(): void
+{
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request(); // PHP-FPM
+    } elseif (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } else {
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        flush(); // mod_php og php -S: Content-Length og Connection: close gjør at klienten ikke venter på resten
+    }
+}
+
 function r_er_rute(string $navn): bool
 {
     return in_array($navn, ['konto', 'arbeidsomrade', 'delt'], true);
@@ -1996,14 +2062,21 @@ function roller_kjor(array $deler, string $metode): void
         if ($status === 0) {
             return; // fil sendt
         }
-        if ($metode !== 'GET' && $metode !== 'HEAD') {
-            try {
-                r_rydd();
-            } catch (Throwable $e) {
-                r_feillogg('rydding feilet: ' . $e->getMessage());
-            }
+        if ($metode === 'GET' || $metode === 'HEAD') {
+            r_svar($status, $svar, $hode);
+            return;
         }
+        // Svaret sendes før ryddingen, som kan sende e-post.
+        ignore_user_abort(true);
+        @ini_set('zlib.output_compression', '0');
+        header('Connection: close');
         r_svar($status, $svar, $hode);
+        r_avslutt_svar();
+        try {
+            r_rydd();
+        } catch (Throwable $e) {
+            r_feillogg('rydding feilet: ' . $e->getMessage());
+        }
     } catch (RFeil $e) {
         if ($e->getCode() === 429 && isset($e->ekstra['ventSekunder'])) {
             header('Retry-After: ' . (int) $e->ekstra['ventSekunder']);
@@ -2183,10 +2256,13 @@ function r_lenke_send(): array
         $data['epost'] = $epost; // slettes sammen med lenken etter 24 timer
     }
     r_lagre_lenke(r_hash($token), $data);
+    r_laas_opp();
     if (!r_send_trygt(fn() => r_epost_innlogging($epost, $lenke, $ny))) {
         // Feilen gjelder utsendingen (SMTP-tjeneren), ikke adressen: svaret er det samme for alle adresser, så det sier
         // ikke noe om hvem som har en konto. Lenken som ikke kom fram, slettes.
+        r_laas();
         r_slett(rsti('lenker', r_hash($token) . '.json'));
+        r_glem_forsok($kid);
         throw new RFeil(R_EPOST_FEILET, 503, 'epost');
     }
     return [202, ['melding' => 'Hvis adressen er gyldig, har vi sendt en lenke. Den virker i 30 minutter og kan brukes én gang.',
@@ -2472,7 +2548,16 @@ function r_inviter(array &$ws, int $i, string $epost, array $meg): bool
         'medlem' => $m['id'], 'opprettet' => time(), 'utloper' => $m['invitasjonUtloper'], 'brukt' => null]);
     unset($m);
     r_lagre_ws($ws);
-    return r_send_trygt(fn() => r_epost_invitasjon($epost, $lenke, $ws['navn'], $meg['maskert']));
+    r_laas_opp();
+    $sendt = r_send_trygt(fn() => r_epost_invitasjon($epost, $lenke, $ws['navn'], $meg['maskert']));
+    r_laas();
+    if (!$sendt) {
+        r_glem_forsok($ws['medlemmer'][$i]['konto']);
+    }
+    if (r_ws($ws['id']) === null) {
+        throw new RFeil('Arbeidsområdet er slettet.', 404, 'ikke-funnet'); // slettet mens e-posten ble sendt: ingen ny logg
+    }
+    return $sendt;
 }
 
 function r_eier_overfor(string $aid): array
@@ -2520,6 +2605,20 @@ function r_unikt_navn(array $liste, string $navn, ?string $unntak, string $hva):
             throw new RFeil("Det finnes allerede $hva med navnet «{$navn}».", 409, 'navn');
         }
     }
+}
+
+/** 409 når rollen eller pakken er endret siden klienten leste den. Eldre klienter sender ikke «endret». */
+function r_sjekk_uendret(array $b, array $gammel, string $hva): void
+{
+    if (isset($b['endret']) && $b['endret'] !== r_iso($gammel['endret'])) {
+        throw new RFeil("$hva er endret et annet sted etter at du åpnet den. Endringen din er ikke lagret. Last siden på nytt og gjør den igjen.", 409, 'endret-annet-sted');
+    }
+}
+
+/** Nytt «endret»: alltid senere enn forrige, også ved to lagringer i samme sekund (se r_sjekk_uendret). */
+function r_ny_endret(array $gammel): int
+{
+    return max(time(), (int) $gammel['endret'] + 1);
 }
 
 /** Bygger/oppdaterer en rolle fra kroppen. Felt som ikke sendes, beholdes (PUT er delvis oppdatering). */
@@ -2679,9 +2778,11 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         r_logg($ws, $meg['maskert'], 'rolle.slettet', $gammel['navn'], $beholdt ? 'De skreddersydde pakkene ' . r_sitat($beholdt) . ' er beholdt.' : 'Rollen er fjernet.');
         return [200, r_visning($D, $ws, $meg)];
     }
-    $r = r_rolle_fra($D, $ws, r_kropp(), $gammel);
+    $b = r_kropp();
+    r_sjekk_uendret($b, $gammel, 'Rollen');
+    $r = r_rolle_fra($D, $ws, $b, $gammel);
     r_unikt_navn($ws['roller'], $r['navn'], $gammel['id'], 'en rolle');
-    $r['endret'] = time();
+    $r['endret'] = r_ny_endret($gammel);
     $r['endretAv'] = $meg['maskert'];
     $ws['roller'][$i] = $r;
     r_lagre_ws($ws);
@@ -2732,7 +2833,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         $ws['pakker'][] = $s;
         if ($ri !== null) {
             $ws['roller'][$ri]['skreddersydde'][] = $s['id'];
-            $ws['roller'][$ri]['endret'] = time();
+            $ws['roller'][$ri]['endret'] = r_ny_endret($ws['roller'][$ri]);
             $ws['roller'][$ri]['endretAv'] = $meg['maskert'];
         }
         r_lagre_ws($ws);
@@ -2763,6 +2864,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         return [200, r_visning($D, $ws, $meg)];
     }
     $b = r_kropp();
+    r_sjekk_uendret($b, $gammel, 'Pakken');
     $s = $gammel;
     if (array_key_exists('navn', $b)) {
         $s['navn'] = r_tekst($b['navn'], 'navn', R_NAVN_MAKS, true);
@@ -2777,7 +2879,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
             throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', ['felt' => 'tilganger']);
         }
     }
-    $s['endret'] = time();
+    $s['endret'] = r_ny_endret($gammel);
     $s['endretAv'] = $meg['maskert'];
     $ws['pakker'][$i] = $s;
     r_lagre_ws($ws);

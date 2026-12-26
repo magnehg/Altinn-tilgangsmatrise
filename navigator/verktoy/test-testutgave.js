@@ -1415,6 +1415,21 @@ print(json.dumps([a, b]))
   await klar(ex);
   await gaa(ex, '#/roller/eksempel');
   sjekk('eksempel: legge til en rolle virker', (await ex.$$eval('[data-rolle]', (l) => l.length)) === 2 && /Inspektører/.test(await tekst(ex, '#r-rolleliste')));
+  // Lagret før Altinn tok bort en handling: valget gir aldri mer enn dagens data (girNa, som r_gir_na i roller.php).
+  const videre = await ex.evaluate(async (enkFor) => {
+    const m = await import('./assets/roller-lokal.js');
+    await m.testLeggUtfasedeValgIEksempel('rrektorer', [], [{ tjeneste: 'nav_syfo_dialog', handlinger: ['read', 'delete'] }]);
+    const pid = await m.testLeggEldrePakkeIEksempel({ navn: 'For vid pakke', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['read', 'access'], kilde: 'enkelttilgang' }] }, 'rrektorer');
+    const sti = 'api/arbeidsomrade/eksempel/';
+    const sam = await (await fetch(sti + 'roller/rrektorer/samlet')).json();
+    const csv = await (await fetch(sti + 'roller/rrektorer/samlet?format=csv')).text();
+    const send = async (metode, s, b) => (await fetch(sti + s, { method: metode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status;
+    const ryddet = [await send('PUT', 'roller/rrektorer', { enkelttilganger: enkFor }), await send('DELETE', 'pakker/' + pid, {})];
+    const hl = (t) => (sam.tilganger.find((x) => x.tjeneste.id === t) || {}).handlinger || [];
+    return { syfo: hl('nav_syfo_dialog'), udir: hl('udir-tilsyn-les'), rader: csv.split('\r\n').filter((l) => /"(nav_syfo_dialog|udir-tilsyn-les)"/.test(l)), ryddet };
+  }, rektor.enkelttilganger);
+  sjekk('eksempel: lagret handling som Altinn ikke lenger gir, er ikke med i samlet tilgang eller CSV', videre.syfo.includes('read') && !videre.syfo.includes('delete') && videre.udir.join() === 'access'
+    && videre.rader.length >= 2 && !videre.rader.some((l) => /"nav_syfo_dialog".*delete|"udir-tilsyn-les".*read/.test(l)) && videre.ryddet.join() === '200,200', JSON.stringify(videre));
   const eksPakke = await ex.evaluate(async () => { const r = await fetch('api/arbeidsomrade/eksempel/pakker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Felles eksempelpakke', tilganger: [{ tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }) }); return r.status; });
   sjekk('eksempel: skreddersydd pakke kan lages (i minnet)', eksPakke === 201, String(eksPakke));
   // Eldre pakke med tilgang fra en Altinn-rolle (lagret før rollene ble utfaset som kilde): vises merket, kan lagres og fjernes.

@@ -824,7 +824,7 @@ $k = array_replace_recursive([
         'metode' => 'smtp',
         'fra' => '',
         'fraNavn' => 'Navigatøren',
-        'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 15],
+        'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 5],
     ],
     'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
         'invitasjonerPerKontoPerTime' => 30],
@@ -1404,7 +1404,7 @@ $s = $e['smtp'] ?? [];
 $krypt = (string) ($s['kryptering'] ?? 'tls');
 $vert = (string) ($s['vert'] ?? '');
 $port = (int) ($s['port'] ?? 587);
-$tid = max(1, (int) ($s['tidsavbrudd'] ?? 15));
+$tid = max(1, (int) ($s['tidsavbrudd'] ?? 5));
 $ssl = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $vert, 'SNI_enabled' => true];
 if ((string) ($s['cafil'] ?? '') !== '') {
     if (!is_readable((string) $s['cafil'])) {

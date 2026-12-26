@@ -36,7 +36,7 @@ return [
             'kryptering' => 'tls', // tls (STARTTLS) | ssl (implisitt TLS, port 465) | ingen (bare mot localhost uten bruker/passord)
             'bruker' => '',        // innlogging med AUTH PLAIN eller LOGIN (det tjeneren tilbyr), alltid etter TLS
             'passord' => '',
-            'tidsavbrudd' => 15,   // sekunder for tilkobling og for hvert svar fra tjeneren
+            'tidsavbrudd' => 5,    // sekunder for tilkobling og for hvert svar fra tjeneren
             // Sertifikatet til SMTP-tjeneren sjekkes alltid. Har den et sertifikat fra en intern CA, pek på CA-fila her:
             // 'cafil' => '/etc/ssl/certs/intern-ca.pem',
         ],

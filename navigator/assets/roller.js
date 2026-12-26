@@ -587,6 +587,7 @@ function nyttRolleUtkast(ws, rid) {
   const r = rid ? ws.roller.find((x) => x.id === rid) : null;
   return {
     rute: location.hash, aid: ws.arbeidsomrade.id, rid: r ? r.id : null, endret: false,
+    lest: r ? r.endret : null, // sendes ved lagring: serveren svarer 409 hvis rollen er endret siden
     navn: r ? r.navn : '', ansvarlig: r ? r.ansvarlig : '', behov: r ? r.behov : '',
     pakker: r ? [...r.pakker] : [], altinnRoller: r ? [...r.altinnRoller] : [], skreddersydde: r ? [...r.skreddersydde] : [],
     enkelttilganger: r ? r.enkelttilganger.map((e) => ({ tjeneste: e.tjeneste, handlinger: [...e.handlinger] })) : [],
@@ -632,7 +633,7 @@ function visRolle(ws, rid) {
     const btn = midt().querySelector('#r-lagre-rolle');
     btn.disabled = true;
     try {
-      const svar = u.rid ? await rapi('PUT', `arbeidsomrade/${aid}/roller/${u.rid}`, kropp) : await rapi('POST', `arbeidsomrade/${aid}/roller`, kropp);
+      const svar = u.rid ? await rapi('PUT', `arbeidsomrade/${aid}/roller/${u.rid}`, { ...kropp, endret: u.lest }) : await rapi('POST', `arbeidsomrade/${aid}/roller`, kropp);
       S.ws = { ...ws, ...svar };
       S.rolle = null;
       C.meld(T.rolleLagret);
@@ -1443,7 +1444,7 @@ async function visPakke(ws, pid, rid) {
     for (const x of lagret ? lagret.tilganger : []) t.set(x.tjeneste + '|' + x.kilde, { tjeneste: x.tjeneste, kilde: x.kilde, handlinger: new Set(x.handlinger) });
     const kildePakker = [...new Set((lagret ? lagret.tilganger : []).filter((x) => x.kilde.startsWith('pakke:')).map((x) => x.kilde.slice(6)))];
     S.pakke = {
-      rute: location.hash, endret: false, navn: lagret ? lagret.navn : '', beskrivelse: lagret ? lagret.beskrivelse : '', tilganger: t,
+      rute: location.hash, endret: false, lest: lagret ? lagret.endret : null, navn: lagret ? lagret.navn : '', beskrivelse: lagret ? lagret.beskrivelse : '', tilganger: t,
       fane: 'pakker', q: '', omrade: kildePakker.length && pakkeInfo[kildePakker[0]] ? pakkeInfo[kildePakker[0]].omrade : '', apne: kildePakker.slice(0, 6),
       tjSok: '', tjTreff: null, tjApne: [], enkSok: '', enkTreff: null, enkApne: [],
       tjInfo: { ...ws.oppslag.tjenester }, rolleInfo: { ...ws.oppslag.roller },
@@ -1471,7 +1472,7 @@ async function visPakke(ws, pid, rid) {
     btn.disabled = true;
     try {
       const kropp = { navn: u.navn.trim(), beskrivelse: u.beskrivelse.trim(), tilganger };
-      if (lagret) await rapi('PUT', `arbeidsomrade/${aid}/pakker/${lagret.id}`, kropp);
+      if (lagret) await rapi('PUT', `arbeidsomrade/${aid}/pakker/${lagret.id}`, { ...kropp, endret: u.lest });
       else await rapi('POST', `arbeidsomrade/${aid}/pakker`, rolle ? { ...kropp, forRolle: rolle.id } : kropp);
       S.pakke = null;
       // Ny pakke uten rolle: tilbake til oversikten, der den står i listen over skreddersydde pakker.

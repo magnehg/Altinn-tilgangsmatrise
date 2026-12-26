@@ -85,24 +85,6 @@ function oppfrisk_samme_opphav(): bool
 }
 
 /**
- * Adressen grensen gjelder: IPv4 hele, IPv6 de første 64 bitene (én kunde får ofte et helt /64). En IPv4-adresse som
- * serveren viser som IPv6 (::ffff:a.b.c.d, dual-stack-socket eller proxy), regnes som IPv4, ellers ville alle
- * IPv4-besøkende havnet i samme /64.
- */
-function oppfrisk_adresse(): string
-{
-    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-    $b = @inet_pton($ip);
-    if ($b === false) {
-        return $ip;
-    }
-    if (strlen($b) === 16 && str_starts_with($b, str_repeat("\0", 10) . "\xff\xff")) {
-        return substr($b, 12);
-    }
-    return strlen($b) === 16 ? substr($b, 0, 8) : $b;
-}
-
-/**
  * Grensen per adresse. Gir true når adressen ikke har drevet et trinn de siste besokendeIpAvstand sekundene; med
  * $merk noteres det samtidig at den gjør det nå. Utgåtte oppføringer slettes hver gang. Kan ikke fila åpnes, slipper
  * kallet gjennom (besokendeAvstand og låsen begrenser fortsatt arbeidet).
@@ -124,7 +106,7 @@ function oppfrisk_adresse_fri(array $k, bool $merk): bool
     $na = time();
     $for = is_array($d) ? $d : [];
     $adr = array_filter($for, static fn($t) => is_int($t) && $na - $t < $grense && $t <= $na);
-    $nokkel = substr(hash_hmac('sha256', 'oppfrisk|' . gmdate('Ymd', $na) . '|' . oppfrisk_adresse(), r_hemmelighet()), 0, 24);
+    $nokkel = substr(hash_hmac('sha256', 'oppfrisk|' . gmdate('Ymd', $na) . '|' . r_ip(), r_hemmelighet()), 0, 24);
     $fri = !isset($adr[$nokkel]);
     if ($fri && $merk) {
         $adr[$nokkel] = $na;
@@ -192,6 +174,7 @@ function oppfrisk_kjor(string $metode): void
     }
     try {
         r_klargjor(); // lagringsmappa med logg/
+        r_hemmelighet(); // brukes i grensen per adresse
     } catch (Throwable $e) {
         oppd_svar_tomt();
         return;

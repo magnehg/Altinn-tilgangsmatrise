@@ -847,6 +847,27 @@ sjekk('lesevisningen viser enkelttilgangene i rollen (uten utfasede tjenester og
     && !str_contains($x['kropp'], 'acn-migratedcorrespondence') && !str_contains($x['kropp'], 'a0236'), vis($x));
 $xb = hent('GET', '/api/delt?versjon=begge', null, ['X-Delingslenke: ' . $DEL]);
 sjekk('lesevisningen: versjon=begge ignoreres', $xb['status'] === 200 && ($xb['json']['roller'] ?? null) === ($x['json']['roller'] ?? []), vis($xb));
+// Lagret før Altinn tok bort en handling: valget gir aldri mer enn dagens data (r_gir_na).
+endre_lagret($AID, function (array $ws) use ($R_ENK, $P_ENK): array {
+    foreach ($ws['roller'] as &$r) {
+        if ($r['id'] === $R_ENK) {
+            $r['enkelttilganger'] = [['tjeneste' => 'nav_syfo_dialog', 'handlinger' => ['read', 'delete']]];
+        }
+    }
+    foreach ($ws['pakker'] as &$p) {
+        if ($p['id'] === $P_ENK) {
+            $p['tilganger'] = [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['read', 'access'], 'kilde' => 'enkelttilgang']];
+        }
+    }
+    return $ws;
+});
+$x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet", null, n($NE));
+$h = array_column(array_map(fn($t) => [$t['tjeneste']['id'], $t['handlinger']], $x['json']['tilganger'] ?? []), 1, 0);
+sjekk('lagret handling som Altinn ikke lenger gir: ikke med i samlet tilgang (enkelttilgang og skreddersydd pakke)',
+    in_array('read', $h['nav_syfo_dialog'] ?? [], true) && !in_array('delete', $h['nav_syfo_dialog'] ?? [], true) && ($h['udir-tilsyn-les'] ?? null) === ['access'], json_encode($h));
+$csv = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_ENK/samlet?format=csv", null, n($NE))['kropp'];
+$rader = preg_grep('/"(nav_syfo_dialog|udir-tilsyn-les)"/', explode("\r\n", $csv));
+sjekk('… og ikke i CSV-eksporten', count($rader) >= 2 && !preg_grep('/"nav_syfo_dialog".*delete|"udir-tilsyn-les".*read/', $rader), implode(' ', $rader));
 sjekk('slett pakken og rollen med enkelttilganger', hent('DELETE', "/api/arbeidsomrade/$AID/pakker/$P_ENK", [], n($NE))['status'] === 200
     && hent('DELETE', "/api/arbeidsomrade/$AID/roller/$R_ENK", [], n($NE))['status'] === 200);
 
@@ -1086,6 +1107,93 @@ foreach (['skadet' => fn(string $t) => substr($t, 0, -5), 'i et ukjent format' =
     sleep(1); // epostMellomrom i testkonfigen
 }
 
+echo "to redaktører samtidig: 409 når rollen eller pakken er endret siden den ble lest\n";
+$AID3 = hent('POST', '/api/arbeidsomrade', ['navn' => 'Samtidighet'], n($NE))['json']['arbeidsomrade']['id'] ?? '';
+foreach (['roller' => ['Rollen', 'behov', ['navn' => 'Felles']], 'pakker' => ['Pakken', 'beskrivelse', ['navn' => 'Felles',
+    'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'enkelttilgang']]]]] as $del => [$hva, $felt, $ny]) {
+    $x = hent('POST', "/api/arbeidsomrade/$AID3/$del", $ny, n($NE));
+    $lest = $x['json'][$del][0]['endret'] ?? '';
+    $sti = "/api/arbeidsomrade/$AID3/$del/" . ($x['json'][$del][0]['id'] ?? '');
+    $a = hent('PUT', $sti, [$felt => 'Anne', 'endret' => $lest], n($NE));
+    $b = hent('PUT', $sti, [$felt => 'Bjørn', 'endret' => $lest], n($NE));
+    sjekk("$hva: den andre lagringen med samme «endret» gir 409, og den første beholdes", $lest !== '' && $a['status'] === 200 && $b['status'] === 409
+        && ($b['json']['kode'] ?? '') === 'endret-annet-sted' && str_starts_with($b['json']['feil'] ?? '', "$hva er endret et annet sted")
+        && lagret($AID3)[$del][0][$felt] === 'Anne', vis($a) . ' ' . vis($b));
+    $b = hent('PUT', $sti, [$felt => 'Bjørn', 'endret' => $a['json'][$del][0]['endret'] ?? ''], n($NE));
+    $c = hent('PUT', $sti, [$felt => 'Eldre klient'], n($NE));
+    sjekk("$hva: lagres med ny «endret», og fra en eldre klient uten feltet", $b['status'] === 200 && $c['status'] === 200, vis($b) . ' ' . vis($c));
+}
+
+echo "samtidige forespørsler: fillåsen, og e-post til en SMTP-tjener som ikke svarer\n";
+// Egen server med flere arbeidere og samme lagring. SMTP-tjeneren tar imot forbindelsen, men svarer aldri.
+$TREG = stream_socket_server('tcp://127.0.0.1:0');
+file_put_contents("$TMP/konfig-samtidig.php", '<?php return ' . var_export(array_replace_recursive($KONFIG, ['basisUrl' => 'https://navigator.eksempel.no/',
+    'epost' => ['metode' => 'smtp', 'fra' => 'ikke-svar@eksempel.no', 'smtp' => ['vert' => '127.0.0.1', 'port' => (int) substr(strrchr(stream_socket_get_name($TREG, false), ':'), 1), 'kryptering' => 'ingen', 'tidsavbrudd' => 3]],
+    'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 1, 'ipPerTime' => 200]]), true) . ';');
+$PORT2 = $PORT + 1;
+$server2 = proc_open(['php', '-S', "127.0.0.1:$PORT2", '-t', $NAV, "$NAV/router.php"], [0 => ['file', '/dev/null', 'r'],
+    1 => ['file', "$TMP/server.log", 'a'], 2 => ['file', "$TMP/server.log", 'a']], $rør2, null,
+    ['DATANAVIGATOR_KONFIG' => "$TMP/konfig-samtidig.php", 'PHP_CLI_SERVER_WORKERS' => '6'] + getenv());
+$stopp2 = function () use (&$server2): void {
+    if (is_resource($server2)) {
+        exec('pkill -P ' . proc_get_status($server2)['pid']); // arbeiderne stopper ikke sammen med hovedprosessen
+        proc_terminate($server2);
+        proc_close($server2);
+    }
+};
+register_shutdown_function($stopp2);
+for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $PORT2) === false; $i++) {
+    usleep(100000);
+}
+/** Sender kallene [metode, sti, kropp] samtidig, og $senere et halvt sekund etter dem. Gir [status, json, sekunder] per kall. */
+$samtidig = function (array $kall, array $senere = []) use ($PORT2, $NE): array {
+    $mh = curl_multi_init();
+    $ch = [];
+    $legg = function (array $k) use ($mh, &$ch, $PORT2, $NE): void {
+        $c = curl_init("http://127.0.0.1:$PORT2$k[1]");
+        curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $k[0], CURLOPT_POSTFIELDS => json_encode($k[2]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json', "X-Nokkel: $NE"], CURLOPT_PROXY => '']);
+        curl_multi_add_handle($mh, $c);
+        $ch[] = $c;
+    };
+    array_map($legg, $kall);
+    $start = microtime(true);
+    do {
+        if ($senere !== [] && microtime(true) - $start > 0.5) {
+            array_map($legg, $senere);
+            $senere = [];
+        }
+        curl_multi_exec($mh, $kjorer);
+        curl_multi_select($mh, 0.05);
+    } while ($kjorer > 0 || $senere !== []);
+    return array_map(fn($c) => [curl_getinfo($c, CURLINFO_RESPONSE_CODE), json_decode((string) curl_multi_getcontent($c), true), curl_getinfo($c, CURLINFO_TOTAL_TIME)], $ch);
+};
+$sv = $samtidig(array_map(fn($i) => ['POST', "/api/arbeidsomrade/$AID3/roller", ['navn' => "Samtidig $i"]], range(1, 10)));
+$navn = array_filter(array_column(lagret($AID3)['roller'] ?? [], 'navn'), fn($s) => str_starts_with($s, 'Samtidig '));
+$lg = array_filter(hent('GET', "/api/arbeidsomrade/$AID3/logg", null, n($NE))['json']['logg'] ?? [], fn($l) => $l['type'] === 'rolle.opprettet' && str_starts_with($l['objekt'], 'Samtidig '));
+sjekk('ti roller opprettet samtidig: alle svarer 201, og alle ti rollene og logglinjene er lagret',
+    array_column($sv, 0) === array_fill(0, 10, 201) && count($navn) === 10 && count($lg) === 10, json_encode(array_column($sv, 0)) . ' ' . count($navn) . ' roller, ' . count($lg) . ' linjer');
+$lenke = ['POST', '/api/konto/lenke', ['epost' => 'treg@eksempel.no']];
+$lagre = ['PUT', "/api/arbeidsomrade/$AID3", ['navn' => 'Samtidighet']];
+$sv = $samtidig([$lenke, ['POST', "/api/arbeidsomrade/$AID3/redaktorer", ['epost' => 'treg2@eksempel.no']]], [$lagre]);
+sjekk('mens innloggingslenke og invitasjon venter på SMTP-tjeneren, kan andre lagre med en gang', $sv[0][0] === 503 && $sv[0][2] > 2 && $sv[1][0] === 201
+    && ($sv[1][1]['epostFeilet'] ?? false) === true && $sv[1][2] > 2 && $sv[2][0] === 200 && $sv[2][2] < 1.5, json_encode($sv));
+$sv = $samtidig([$lenke, ['POST', "/api/arbeidsomrade/$AID3/redaktorer/" . ($sv[1][1]['medlem']['id'] ?? '') . '/send', []]]);
+sjekk('e-post som ikke kom fram, bruker ikke av kvoten: nytt forsøk gir 503 og 200, ikke 429', array_column($sv, 0) === [503, 200], json_encode($sv));
+endre_lagret($AID3, fn(array $ws) => ['sistApnet' => time() - 731 * 86400] + $ws);
+touch("$LAGRING/.rydd", time() - 7200);
+$loggFor = strlen((string) @file_get_contents("$TMP/server.log"));
+$sv = $samtidig([['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst']]], [['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst']]]);
+sjekk('ryddingen med e-postvarsel holder verken svaret eller låsen', array_column($sv, 0) === [200, 200] && max(array_column($sv, 2)) < 1.5, json_encode(array_column($sv, 2)));
+for ($i = 0; $i < 60 && !str_contains($nyLogg = substr((string) file_get_contents("$TMP/server.log"), $loggFor), 'varsel før sletting'); $i++) {
+    usleep(100000);
+}
+sjekk('… og arbeidsområdet er ikke merket som varslet når e-posten ikke kom fram', str_contains($nyLogg, 'varsel før sletting kunne ikke sendes') && array_key_exists('varslet', lagret($AID3)) && lagret($AID3)['varslet'] === null, $nyLogg);
+$stopp2();
+fclose($TREG);
+$x = hent('DELETE', "/api/arbeidsomrade/$AID3", ['bekreft' => 'Samtidighet'], n($NE));
+sjekk('slett arbeidsområdet for samtidighet', $x['status'] === 200, vis($x));
+
 echo "lagringen: ryddingen går forbi en lenkefil som ikke kan leses\n";
 $fremmed = "$LAGRING/lenker/" . hash('sha256', 'fremmed lenke') . '.json';
 file_put_contents($fremmed, json_encode($fremmedFormat));
@@ -1185,6 +1293,14 @@ $ut = $drift(array_replace($god, ['lagring' => $TMP]), $sjekkDrift);
 sjekk('drift: konfigfila (med hemmeligheten og SMTP-passordet) i lagringsmappa gir 503', str_starts_with($ut, '503 ') && str_contains($ut, 'kan ikke ligge i lagringsmappa'), $ut);
 $lokal = array_replace_recursive($god, ['epost' => ['smtp' => ['kryptering' => 'ingen', 'vert' => 'localhost']]]);
 sjekk('drift: SMTP uten TLS mot localhost uten passord godtas', $drift($lokal, $sjekkDrift) === 'OK', $drift($lokal, $sjekkDrift));
+$ut = $drift($god, 'foreach (["2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:2::1", "::ffff:1.2.3.4", "1.2.3.4"] as $i) { $_SERVER["REMOTE_ADDR"] = $i; echo bin2hex(r_ip()), " "; }');
+sjekk('grensen per IP: IPv6 per /64, IPv4 hele adressen', $ut === '20010db800000001 20010db800000001 20010db800000002 01020304 01020304 ', $ut);
+$sjekkHem = 'try { echo strlen(r_hemmelighet()); } catch (RFeil $e) { echo $e->getCode(); }';
+mkdir("$TMP/hem", 0700);
+$ut = $drift(array_replace($god, ['lagring' => "$TMP/hem"]), $sjekkHem);
+file_put_contents("$TMP/hem/.hemmelighet", 'forkort');
+$ut2 = $drift(array_replace($god, ['lagring' => "$TMP/hem"]), $sjekkHem);
+sjekk('.hemmelighet: lages med 64 tegn; en avkortet fil gir 503 og en linje i feilloggen', $ut === '64' && str_ends_with($ut2, '503') && str_contains($ut2, 'kortere enn 32 tegn'), "$ut / $ut2");
 $ut = $drift($god, 'r_feillogg("SMTP: uventet svar: 550 5.1.1 <ola.nordmann@eksempel.kommune.no>: Recipient address rejected (kari@x.no)");');
 sjekk('feilloggen får ikke e-postadresser', str_contains($ut, '<[e-post]>') && !str_contains($ut, 'ola.nordmann') && !str_contains($ut, 'kari@'), $ut);
 // Stakksporet i feilloggen: roller_kjor() slår av funksjonsargumenter (zend.exception_ignore_args), så et SMTP-passord eller

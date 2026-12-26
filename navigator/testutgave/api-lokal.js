@@ -15,8 +15,7 @@ export const DETALJDELER = 64;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/;
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
-  ['petrol', 'Petrol'], ['petrol-graa', 'Petrol grå'], ['skog', 'Skog'], ['fjord', 'Fjord'], ['kontrollrom', 'Kontrollrom'],
-  ['avis', 'Avis'], ['raster', 'Raster'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['bento', 'Bento'], ['kartotek', 'Kartotek'],
+  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
 ].map(([id, navn]) => ({ id, navn }));
 const ROLLE_TILGANG_GRENSE = 500;
 /** Statusene i tjenesteregisteret: samme tabell som verktoy/statuser.php. */

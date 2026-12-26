@@ -220,9 +220,8 @@ sjekk('kjente mangler: pakke-id-er brukt som rollekode', ($m['kjenteMangler']['p
 sjekk('meta har bare de vanlige tellerne', array_keys($m['antall']) === ['omrader', 'pakker', 'roller', 'tilganger', 'tjenester', 'eiere', 'enkelttilganger'], implode(',', array_keys($m['antall'])));
 sjekk('1 700 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger'] ?? 0) === 1700 && ($m['utvalg']['enkelttilganger'] ?? 0) === 1700,
     json_encode([$m['antall']['enkelttilganger'] ?? null, $m['utvalg']['enkelttilganger'] ?? null]));
-sjekk('11 temaer med petrol først', count($m['temaer'] ?? []) === 11 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
-    && ($m['temaer'][1]['id'] ?? '') === 'petrol-graa' && in_array('skog', array_column($m['temaer'], 'id'), true)
-    && in_array('fjord', array_column($m['temaer'], 'id'), true));
+sjekk('6 temaer med petrol først', count($m['temaer'] ?? []) === 6 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
+    && in_array('Høy kontrast', array_column($m['temaer'], 'navn'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
 sjekk('kjente mangler: 26 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 26 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);

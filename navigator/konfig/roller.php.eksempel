@@ -29,7 +29,7 @@ return [
     // innholdet hit og slett fila (verdien må være den samme, ellers slutter innlogging og delingslenker å virke).
     'hemmelighet' => '',
 
-    // Hvem som kan skrive innlegg på «Tips og nytt»: e-postadresse → navnet innleggene får. Skribenten logger inn i Ditt
+    // Hvem som kan skrive innlegg på «Nyheter, tips og triks»: e-postadresse → navnet innleggene får. Skribenten logger inn i Ditt
     // arbeidsområde med den samme adressen. Flere skribenter: én linje til hver.
     'skribenter' => [
         // 'navn@eksempel.no' => 'Fornavn Etternavn',
@@ -63,6 +63,10 @@ return [
         'invitasjonerPerTime' => 20, // invitasjoner per arbeidsområde per time
         'invitasjonerPerKontoPerTime' => 30, // invitasjoner per innlogget redaktør per time (alle arbeidsområder)
     ],
+
+    // Bare webhotell: ny kode fra GitHub (POST /api/utgave) når testene på main er grønne. Den samme verdien, minst 32 tegn,
+    // legges i GitHub som hemmeligheten TILGANGER_NOKKEL. Tom = av. Egen server bruker konfig/utrulling.php i stedet.
+    'utgivelse' => ['nokkel' => ''],
 
     // Oppdateringssiden /api/oppdater, som en ekstern tjeneste kaller med jevne mellomrom (serveren har ikke cron).
     // Se README, «Oppdatere dataene». Uten nøkkel (eller med under 32 tegn) er siden stengt og svarer 403.

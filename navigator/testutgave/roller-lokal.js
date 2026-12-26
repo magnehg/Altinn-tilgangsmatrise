@@ -1044,9 +1044,9 @@ export async function gjenopprett(tekst) {
   });
 }
 
-/* ---------- innlegg (Tips og nytt), som r_innlegg_rute i roller.php ----------
+/* ---------- innlegg (Nyheter, tips og triks), som r_innlegg_rute i roller.php ----------
  * Hvert innlegg er dokumentet innlegg/<id>. De faste innleggene ligger i data/innlegg-start.json; et dokument med samme id
- * erstatter dem, og {slettet: true} skjuler dem. Bare eieren av siden kan skrive (reglene i claude.ai-lagringen). */
+ * erstatter dem, og {slettet: true} skjuler dem. Utkast ligger i utkast/<id>. Bare eieren av siden kan skrive (reglene i claude.ai-lagringen). */
 let startinnlegg = null;
 async function innleggRute(D, api, rest, m, kropp) {
   if (rest.length > 1) throw new RFeil('Ukjent rute.', 404, 'rute');
@@ -1055,9 +1055,16 @@ async function innleggRute(D, api, rest, m, kropp) {
   startinnlegg ||= (await globalThis.__navigatorFetch('data/innlegg-start.json').then((s) => s.json())).innlegg;
   const alle = new Map(startinnlegg.map((x) => [x.id, x]));
   // Uten lagring vises de faste innleggene, som når innloggingen ikke er satt opp i roller.php.
-  if (t.db) { try { for (const d of (await t.db.collection('innlegg').get()).docs) alle.set(d.id, d.data()); } catch (e) { if (m !== 'GET') throw e; } }
-  const liste = [...alle.values()].filter((x) => !x.slettet);
   const kanSkrive = t.eier === true;
+  const lagtUt = new Set();
+  // Utkastene ligger for seg selv, der bare eieren kan lese (reglene i claude.ai-lagringen).
+  if (t.db) {
+    try {
+      for (const d of (await t.db.collection('innlegg').get()).docs) { alle.set(d.id, d.data()); lagtUt.add(d.id); }
+      if (kanSkrive) for (const d of (await t.db.collection('utkast').get()).docs) if (!d.data().slettet) alle.set(d.id, d.data());
+    } catch (e) { if (m !== 'GET') throw e; }
+  }
+  const liste = [...alle.values()].filter((x) => !x.slettet);
   const visning = (x) => {
     huskBrukertekster({ navn: x.tittel, roller: [], pakker: [] });
     const objekter = {};
@@ -1075,15 +1082,17 @@ async function innleggRute(D, api, rest, m, kropp) {
   if (rest.length && !gammel && !(om && m === 'PUT')) throw new RFeil('Innlegget finnes ikke.', 404, 'innlegg');
   const b = kroppen(kropp);
   if (rest.length && (b.endret ?? null) !== iso(gammel ? gammel.endret : null)) throw new RFeil('Innlegget er endret et annet sted etter at du åpnet det. Endringen din er ikke lagret. Kopier teksten din, last siden på nytt og gjør den igjen.', 409, 'endret-annet-sted');
-  if (m === 'DELETE') { await skrivDok('innlegg/' + gammel.id, { slettet: true }); return [200, { slettet: true }]; }
+  if (m === 'DELETE') { for (const s of ['innlegg/', 'utkast/']) await skrivDok(s + gammel.id, { slettet: true }); return [200, { slettet: true }]; }
   if (!gammel && liste.length >= 500) throw new RFeil('Du kan ha høyst 500 innlegg.', 409, 'for-mange');
   const utkast = !om && b.utkast === true;
   const x = {
     id: rest[0] ?? tilfeldigHex(5), tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast, true),
-    forfatter: gammel ? gammel.forfatter : (await navnFor([t.id]))[t.id], tid: gammel && gammel.publisert ? gammel.tid : na(),
+    forfatter: gammel ? gammel.forfatter : MERKE_BRUKER(t.id), tid: gammel && gammel.publisert ? gammel.tid : na(),
     endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert),
   };
-  await skrivDok('innlegg/' + x.id, x);
+  await skrivDok((utkast ? 'utkast/' : 'innlegg/') + x.id, x);
+  // Den andre utgaven skjules: et utkast av noe som er lagt ut, eller utkastet til det som nå legges ut.
+  if (!utkast || lagtUt.has(x.id) || startinnlegg.some((s) => s.id === x.id)) await skrivDok((utkast ? 'innlegg/' : 'utkast/') + x.id, { slettet: true });
   return [gammel ? 200 : 201, visning(x)];
 }
 

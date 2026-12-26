@@ -14,7 +14,7 @@
  *   nokler/<sha256>.json          innlogging i en nettleser (nøkkelen selv lagres ikke)
  *   lenker/<sha256>.json          engangslenker (innlogging 30 min, invitasjon 7 dager; slettes etter 24 t / ved utløp)
  *   grenser/<sha256>.json         rate-begrensning
- *   innlegg.json                  innleggene på Tips og nytt; finnes den ikke, vises api/innlegg-start.json
+ *   innlegg.json                  innleggene på Nyheter, tips og triks; finnes den ikke, vises api/innlegg-start.json
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
  *   epost.logg                    bare i utvikling (epost.metode = logg)
  * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp med rettighet 0600, fsync, rename).
@@ -49,7 +49,7 @@
  *                                                  lenger: nye avvises med 400, men de som alt står i en lagret pakke beholdes.
  *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
  *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
- *   GET    /api/innlegg                            Tips og nytt: {kanSkrive, innlegg}. Krever ikke innlogging; en skribent får også utkastene
+ *   GET    /api/innlegg                            Nyheter, tips og triks: {kanSkrive, innlegg}. Krever ikke innlogging; en skribent får også utkastene
  *   POST   /api/innlegg                            {tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
  *   PUT    /api/innlegg/{id}                       som over, med «endret» fra det klienten leste (409 når innlegget er endret siden)
  *   DELETE /api/innlegg/{id}
@@ -2241,7 +2241,7 @@ function r_rute(array $d, string $m, bool $hode): array
     throw new RFeil('Ukjent rute.', 404, 'rute');
 }
 
-/* ---------- innlegg (Tips og nytt) ---------- */
+/* ---------- innlegg (Nyheter, tips og triks) ---------- */
 
 /** Navnet skribenten vises med, eller null når kontoen ikke står i 'skribenter' i konfig (e-post → navn, eller bare e-post). */
 function r_skribent(?array $konto): ?string
@@ -2288,6 +2288,10 @@ function r_innlegg_rute(array $rest, string $m): array
             } elseif ($navn !== null || !$x['utkast']) {
                 $innlegg[] = r_innlegg_visning($x);
             }
+        }
+        if (!isset($_SERVER['HTTP_X_NOKKEL'])) {
+            header('Cache-Control: private, max-age=60');
+            header('Vary: X-Nokkel');
         }
         return [200, ['kanSkrive' => $navn !== null, 'innlegg' => $innlegg, 'tekster' => (object) $tekster]];
     }

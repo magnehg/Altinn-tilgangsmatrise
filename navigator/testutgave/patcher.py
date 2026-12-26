@@ -21,7 +21,7 @@ INDEX = [
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
      '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
-     '<strong>Tjenesten er under utvikling.</strong> Funksjoner vil endres fortløpende. '
+     '<strong>Tjenesten er under utvikling.</strong> Funksjoner endres fortløpende. '
      'Alle brukerdata slettes når løsningen flyttes til produksjonsserveren.</div>\n'
      '<header class="topp">\n'),
     # «Rediger tekster» og «Endrede tekster» først i verktøyene i toppfeltet.

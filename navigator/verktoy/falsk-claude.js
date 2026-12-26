@@ -1,7 +1,7 @@
 /* Falsk claude.ai-kjøretid for testene av testutgaven (test-testutgave.js og kartlegg-tekster.js).
  *
  * lagDb() gir en falsk lagring i Node (deles av alle nettleserkontekster) med de samme reglene som deklareres for
- * nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter over 256 KiB avvises.
+ * nettstedet: arbeidsomrader kan skrives av alle, tekster og innlegg bare av eieren, og utkast kan bare leses og skrives av eieren; dokumenter over 256 KiB avvises.
  * falskClaude(cfg) kjøres i siden (addInitScript) før sidens egne skript og setter window.claude. */
 'use strict';
 const MAKS = 256 * 1024;
@@ -16,7 +16,8 @@ function dbKall(json, lager, dbLogg) {
   const svar = (v) => JSON.stringify({ svar: v === undefined ? null : v });
   const avvis = (m, kode = 'invalid_argument') => JSON.stringify({ feil: m, kode });
   const deler = String(sti).split('/');
-  if (!['arbeidsomrader', 'tekster'].includes(deler[0])) return avvis('Ingen regel for stien.');
+  if (!['arbeidsomrader', 'tekster', 'innlegg', 'utkast'].includes(deler[0])) return avvis('Ingen regel for stien.');
+  if (deler[0] === 'utkast' && eier !== true) return avvis('Avvist av reglene (utkast: read owner, write owner).', 'permission_denied');
   if (op === 'get') return svar(lager.has(sti) ? lager.get(sti) : null);
   if (op === 'list') {
     const ut = [];
@@ -26,7 +27,7 @@ function dbKall(json, lager, dbLogg) {
   // Som i claude.ai: uten skrivetilgang på nettstedet («Viewer») avvises all skriving.
   if ((op === 'set' || op === 'delete') && (kanSkrive === false || dbAvviser)) return avvis('Skriving avvist: ingen skrivetilgang.', 'permission_denied');
   if (deler.length % 2 !== 0) return avvis('Et dokument må ha et partall antall ledd.');
-  if (deler[0] === 'tekster' && eier !== true) return avvis('Skriving avvist av reglene (tekster: write owner).');
+  if (['tekster', 'innlegg'].includes(deler[0]) && eier !== true) return avvis('Skriving avvist av reglene (write owner).');
   if (op === 'set') {
     if (JSON.stringify(data).length > MAKS) return avvis('Dokumentet er for stort.');
     lager.set(sti, data);

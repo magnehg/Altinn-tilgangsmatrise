@@ -135,6 +135,8 @@ Fyll inn:
 | `hemmelighet` | 64 tilfeldige tegn: `openssl rand -hex 32`. Gir konto-id-ene (HMAC av e-postadressen) og delingslenkene. Byttes den, finnes ikke kontoene lenger, og alle delingslenker slutter å virke. |
 | `epost` | `metode => 'smtp'`, `fra` (avsenderadressen på domenet med SPF/DKIM/DMARC), `fraNavn => 'tilganger.no'`, og `smtp`: `vert`, `port` (587 med `kryptering => 'tls'`, eller 465 med `'ssl'`), `bruker`, `passord`, `tidsavbrudd` (5). Har SMTP-tjeneren et sertifikat fra en intern CA, sett `cafil` til CA-fila. Sertifikatet sjekkes alltid. Uten STARTTLS hos tjeneren sendes ingenting. |
 | `oppdatering.nokkel` | Nøkkelen den eksterne pingen bruker, minst 32 tegn: `openssl rand -hex 32`. Uten nøkkel er oppdateringssiden stengt (403). |
+| `skribenter` | Hvem som kan skrive på «Nyheter, tips og triks» og Om-siden: `'navn@eksempel.no' => 'Fornavn Etternavn'`. Uten denne vises ikke «Nytt innlegg» for noen. |
+| `utgivelse.nokkel` | Bare webhotell: gir ny kode fra GitHub (se «Webhotell: ny kode fra GitHub»). Tom = av. |
 | `grenser` | Rate-begrensningen. Standardverdiene passer vanligvis. |
 
 Konfigfila har hemmeligheter. Den skal aldri i git (den står i `navigator/.gitignore`), aldri i lagringsmappa (API-et nekter da å kjøre) og aldri i samme sikkerhetskopi som lagringsmappa. Endringer gjelder med en gang, eller etter høyst 2 sekunder med opcache (`opcache.revalidate_freq`). Med `opcache.validate_timestamps=0` må PHP startes på nytt.
@@ -259,6 +261,18 @@ Sikkerhetshodene står tre steder: `navigator/.htaccess` (fasit), `nginx.conf.ek
 Med automatisk oppdatering (avsnitt 12) kjører utrulleren en røyktest selv etter hvert bytte og ruller tilbake hvis den feiler. `test-drift.js` er da en grundigere sjekk av hele oppsettet, for eksempel etter endringer i vhost-fila eller nginx-oppsettet. Med `OPPDATER_NOKKEL` satt sjekker den også at `/api/utrulling` sier `"iOrden": true`.
 
 ## 9. Oppdatere koden
+
+**Fra 0.10.x:** sett `epost.fraNavn` til `tilganger.no` og legg til `skribenter` i `konfig/roller.php`. Filen overskrives aldri av en ny versjon.
+
+### Webhotell: ny kode fra GitHub
+
+Utrulleren i avsnitt 12 krever egen server. På et webhotell sender GitHub koden i stedet, hver gang testene på `main` er grønne:
+
+1. Lag en nøkkel (`openssl rand -hex 32`) og sett den i `konfig/roller.php`: `'utgivelse' => ['nokkel' => '…'],`.
+2. Legg den samme verdien i GitHub: **Settings → Secrets and variables → Actions → New repository secret**, med navnet `TILGANGER_NOKKEL`.
+3. Kjør **Actions → Tester → Run workflow** på `main`, eller flett inn en endring.
+
+Jobben «Ny utgave til webhotellet» sender filene signert til `POST /api/utgave`. Nettstedet avviser feil signatur og eldre utgaver, skriver aldri i `data/`, `lagring/` eller `konfig/roller.php`, og legger de gamle filene tilbake hvis det svarer feil etterpå. PHP må kunne skrive i mappa til nettstedet. Filer som er fjernet fra repoet, blir liggende. Den som har nøkkelen, kan bytte all koden: hold den hemmelig, og bytt den begge steder hvis den kommer på avveie. Adressen står i `.github/workflows/test.yml`.
 
 Med automatisk oppdatering fra GitHub (avsnitt 12) gjøres dette av utrulleren, og ingen skal kjøre `git pull` på serveren. Det som står her, gjelder en vanlig git-utsjekk. Punktene om vhost-fila, nginx-oppsettet og `roller.php.eksempel` under gjelder i begge tilfeller. Med automatisk oppdatering ser du endringene i disse filene med `sudo -u deploy git -C /var/www/navigator/repo.git diff --stat <forrige sha> <ny sha> -- navigator/apache-vhost.conf.eksempel navigator/nginx.conf.eksempel navigator/konfig/roller.php.eksempel` (sha-ene står i `utrull.php status`), og `roller.php` er `/var/www/navigator/delt/konfig/roller.php`.
 

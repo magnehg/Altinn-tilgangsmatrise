@@ -30,6 +30,7 @@
  *   POST /api/oppfrisk                besøksdrevet oppdatering (sendBeacon fra assets/oppfrisk.js): ett trinn i den
  *     trinnvise runden når 'besokende' er på; ingen parametre, svarer 204 eller 202 {"status":"trinn"} (api/oppfrisk.php)
  *   POST /api/github                  webhooken fra GitHub (signert): legger et ønske om utrulling i køen (api/github.php)
+ *   POST /api/utgave                  ny kode fra GitHub til et webhotell (signert, api/utgave.php)
  *   GET /api/utrulling?nokkel=…       status for den automatiske utrullingen fra GitHub (api/utrulling.php)
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
@@ -74,19 +75,14 @@ const DETALJFIL = 'tjenester-detaljer';
 const KARTFIL = 'kart';
 // Økes når strukturen i de bufrede indeksene endres, så gamle cachefiler ikke brukes.
 const INDEKSVERSJON = 7;
-// Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
+// Petrol er standard. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
     ['id' => 'petrol', 'navn' => 'Petrol'],
-    ['id' => 'petrol-graa', 'navn' => 'Petrol grå'],
-    ['id' => 'skog', 'navn' => 'Skog'],
-    ['id' => 'fjord', 'navn' => 'Fjord'],
     ['id' => 'kontrollrom', 'navn' => 'Kontrollrom'],
-    ['id' => 'avis', 'navn' => 'Avis'],
-    ['id' => 'raster', 'navn' => 'Raster'],
+    ['id' => 'raster', 'navn' => 'Høy kontrast'],
     ['id' => 'terminal', 'navn' => 'Terminal'],
     ['id' => 'lune', 'navn' => 'Lune'],
-    ['id' => 'bento', 'navn' => 'Bento'],
     ['id' => 'kartotek', 'navn' => 'Kartotek'],
 ];
 const ROLLE_TILGANG_GRENSE = 500;
@@ -1322,6 +1318,11 @@ function kjor(): void
     if ($forste === 'github' && rute() === 'github') {
         require_once __DIR__ . '/github.php'; // webhooken fra GitHub: legger et ønske om utrulling i køen (se INSTALL.md)
         github_kjor($metode);
+        return;
+    }
+    if ($forste === 'utgave' && rute() === 'utgave') {
+        require_once __DIR__ . '/utgave.php'; // ny kode fra GitHub til et webhotell (signert)
+        utgave_kjor($metode);
         return;
     }
     if ($forste === 'utrulling' && rute() === 'utrulling') {

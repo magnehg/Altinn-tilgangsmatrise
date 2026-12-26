@@ -381,6 +381,8 @@ def bygg(ut: str) -> None:
         ('roller.rjs', 'assets/roller.js', roller_js), ('roller.rt', 'assets/roller-tekster.js', les(NAV, 'assets', 'roller-tekster.js')),
         ('roller.rl', 'testutgave/roller-lokal.js', les(KILDE, 'roller-lokal.js')),
     ])
+    # Datoen (datoTekst i app.js) er data: én endret dato ville gitt samme tekst for alle datoer i måneden.
+    mallist = [m for m in mallist if '${MANEDER[' not in m['kilde']]
     maler_ut, alternativer, kilder = pakk_maler(mallist)
     skriv(os.path.join(ut, 'assets', 'navigator-tekster.js'),
           '/* tilganger.no – samlet tekstfil for resten av tilganger.no (alt utenom roller-tekster.js).\n'

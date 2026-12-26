@@ -16,6 +16,8 @@ const TYPER = { pakke: 'Tilgangspakke', tjeneste: 'Tjeneste', rolle: 'Rolle', ei
 /** Det formaterte feltet som teksten som lagres. Omvendt av innleggHtml() i app.js. */
 export function tilTekst(felt) {
   const rundt = (t, m) => t.split('\n').map((l) => l.replace(/^(\s*)(.*?)(\s*)$/, (alt, a, b, c) => (b ? a + m + b + m + c : l))).join('\n');
+  // Format på en del av en lenke gjelder hele lenken når den lagres.
+  const lenkeform = (n, t) => { const k = n.querySelector('i, em') ? `_${t}_` : t; return n.querySelector('b, strong') ? `**${k}**` : k; };
   const linjer = (el) => [...el.childNodes].map((n) => {
     if (n.nodeType === 3) return n.data.replace(/\s+/g, ' ').replace(/[\\*_`[\]]/g, '\\$&'); // tegn som ellers er formatering
     if (n.nodeType !== 1) return '';
@@ -23,8 +25,8 @@ export function tilTekst(felt) {
     if (n.dataset.fast) return `[[fast:${n.dataset.fast}]]`;
     const t = n.textContent.replace(/\s+/g, ' ').trim();
     if (n.tagName === 'CODE') return t && '`' + t.replace(/[`\\]/g, '') + '`';
-    if (n.dataset.obj) return t && `[[${n.dataset.obj}${t === n.dataset.navn ? '' : '|' + t.replace(/[[\]|\\]/g, '')}]]`;
-    if (n.tagName === 'A') return t && `[${t.replace(/ \(åpnes i nytt vindu\)$/, '').replace(/[[\]\\]/g, '')}](${n.getAttribute('href').replace(/\)/g, '%29')})`;
+    if (n.dataset.obj) return t && lenkeform(n, `[[${n.dataset.obj}${t === n.dataset.navn ? '' : '|' + t.replace(/[[\]|\\`]/g, '')}]]`);
+    if (n.tagName === 'A') return t && lenkeform(n, `[${t.replace(/ \(åpnes i nytt vindu\)$/, '').replace(/[[\]\\`]/g, '')}](${n.getAttribute('href').replace(/[)\\`]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())})`);
     const inni = linjer(n);
     return /^(B|STRONG)$/.test(n.tagName) ? rundt(inni, '**') : /^(I|EM)$/.test(n.tagName) ? rundt(inni, '_') : inni;
   }).join('');
@@ -57,6 +59,8 @@ export function visSkriv(sted, x, ctx) {
   const tittel = h('input', { id: 'skriv-tittel', class: 'felt skriv-tittel', type: 'text', maxlength: '120', value: start.tittel, autocomplete: 'off' });
   const felt = h('div', { id: 'skriv-tekst', class: 'felt skriv-tekst', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'skriv-tekst-t', translate: 'no',
     html: (om && !hentet ? x.html : innleggHtml(start.tekst, { ...(x && x.objekter), ...(hentet && hentet.objekter) })) || '<p><br></p>' });
+  // «(åpnes i nytt vindu)» i lenkene er til skjermlesere og skal ikke lagres som lenketekst.
+  felt.querySelectorAll('a .skjult').forEach((e) => e.remove());
   if (om) {
     if (hentet) ctx.settInnFast(felt, x.fast);
     felt.querySelectorAll('[data-fast]').forEach((e) => { e.contentEditable = 'false'; });
@@ -101,7 +105,7 @@ export function visSkriv(sted, x, ctx) {
   function lenkeDialog() {
     const r = markering();
     // Står markøren i en lenke, byttes hele lenken.
-    const lenken = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).closest('.skriv-tekst a');
+    const lenken = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).closest('.skriv-tekst :is(a, [data-obj])');
     if (lenken) r.selectNode(lenken);
     const valgt = r ? r.toString().replace(/\s+/g, ' ').trim() : '';
     const sok = h('input', { id: 'skriv-sok', class: 'felt skriv-tittel', type: 'search', autocomplete: 'off', value: valgt });

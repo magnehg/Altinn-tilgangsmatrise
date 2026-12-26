@@ -385,7 +385,7 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 /* Terminal: aksentfargen er lys, så trinnene går fra mørkt til lyst: 45 % med lys tekst (4,7:1), 70 % og lys mint med
    mørk tekst. Med aksentfargen i 30–69 og aksentblekket i 70+ var de to øverste trinnene nesten like (1,2:1). */
 [data-tema="terminal"] .ov { --ov-k2: 45%; --ov-k3: color-mix(in srgb, var(--accent) 70%, var(--surface)); --ov-k4: color-mix(in srgb, var(--ink) 50%, #ffffff); }
-/* Raster har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
+/* Høy kontrast har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
 [data-tema="raster"] .ov { --ov-kant: var(--l5); --ov-k3: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
 .ov-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ov-felt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

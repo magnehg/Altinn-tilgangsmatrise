@@ -11,7 +11,7 @@
  * menyknapp: tastatur med piltaster, Home/End, bokstavhopp, Escape og Tab, klikk utenfor, nøyaktig tre valg og ingen Altinn-rolle),
  * «Alle enkelttilganger rollen gir» (alfabetisk og tematisk, dubletter slått sammen, valget huskes), varsel om stor overlapp med
  * en offisiell pakke (role=status, «Bruk pakken i stedet» med bekreftelse og Angre, «Ikke nå»), merket «Overflødig», kontrast og
- * tilgjengelighet på rolleredigeringen i alle 11 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
+ * tilgjengelighet på rolleredigeringen i alle 6 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
  * ikke rolle-tilgangene, viser merknaden og kan lagres), enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
@@ -229,7 +229,7 @@ let server;
   const aid = (await side.evaluate(() => location.hash)).split('/')[2];
   sjekk('lenken logger inn og åpner arbeidsområdet (lenken er fjernet fra adressen)', !!aid && !(await side.evaluate(() => location.href)).includes(t1));
 
-  // ---------- innlegg (Tips og nytt) og tekstene på Om-siden: skribenten er logget inn ----------
+  // ---------- innlegg (Nyheter, tips og triks) og tekstene på Om-siden: skribenten er logget inn ----------
   {
     const kp = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
     await kp.addInitScript((n) => localStorage.setItem('navigator-roller-nokkel', n), await side.evaluate(() => localStorage.getItem('navigator-roller-nokkel')));
@@ -267,6 +267,34 @@ let server;
     await p.goto(BASIS + '/#/pakke/hovedadministrator'); await p.waitForSelector('#nytt li');
     sjekk('innlegg: siden til pakken viser innlegget som lenker til den', /Se på hovedadministrator/.test(await p.textContent('#nytt')));
     await bilde(p, 'INN3-pakke', false);
+    // Lenker i et innlegg som redigeres. Innlegget settes inn gjennom API-et, og det som lagres, leses derfra.
+    const innleggApi = (metode, id, kropp) => p.evaluate(async ([m, i, k]) => (await fetch('api/innlegg' + (i ? '/' + i : ''), { method: m, headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: k && JSON.stringify(k) })).json(), [metode, id, kropp]);
+    const rediger = async (tekst, gjor) => {
+      const x = await innleggApi('POST', '', { tittel: 'Lenkeprøve', tekst, utkast: true });
+      await p.goto(BASIS + '/#/tips/rediger/' + x.id); await p.waitForFunction(() => document.querySelector('#skriv-tittel')?.value === 'Lenkeprøve');
+      await gjor(x);
+      await p.click('.skriv-lagre button:has-text("utkast")');
+      await p.waitForFunction((h) => location.hash === h, '#/tips/' + x.id); await vent();
+      const ut = (await innleggApi('GET')).innlegg.find((y) => y.id === x.id);
+      await innleggApi('DELETE', x.id, { endret: ut.endret });
+      return ut.tekst;
+    };
+    const velg = (sel, fra = 0, til = null) => p.evaluate(([s, a, b]) => { const n = document.querySelector('#skriv-tekst ' + s).firstChild; document.querySelector('#skriv-tekst').focus(); getSelection().setBaseAndExtent(n, a, n, b ?? n.length); }, [sel, fra, til]);
+    const lenkTil = async (sok, treff) => { await p.click('.skriv-linje button:has-text("Lenke")'); await p.fill('#skriv-sok', sok); await p.click(`.skriv-treff:has-text("${treff}")`); };
+    const l1 = await rediger('Se [Kasse to](https://a.no/) her.', async () => { await velg('a'); await lenkTil('endringer', 'Endringer'); });
+    sjekk('innlegg: en ekstern lenke som byttes, tar ikke med «(åpnes i nytt vindu)»', l1 === 'Se [[side:endringer|Kasse to]] her.', l1);
+    const l2 = await rediger('Se [[side:endringer]] og [Kasse](https://a.no/) nå.', async () => { for (const [s, k] of [['a[data-obj]', 'Fet'], ['a.ekstern', 'Kursiv']]) { await velg(s); await p.click(`.skriv-linje button:has-text("${k}")`); } });
+    sjekk('innlegg: fet og kursiv på en lenke blir lagret', l2 === 'Se **[[side:endringer]]** og _[Kasse](https://a.no/)_ nå.', l2);
+    const l3 = await rediger('Kjør `npm` nå.', async () => { await p.click('#skriv-tekst'); await p.keyboard.press('Control+a'); await lenkTil('https://x.no/a\\_b', 'https://x.no'); });
+    sjekk('innlegg: kode og omvendt skråstrek i en lenke ødelegger ikke teksten', l3 === '[Kjør npm nå.](https://x.no/a%5C_b)', l3);
+    const l4 = await rediger('Se [[pakke:borte|Gammel pakke]] her.', async () => { await velg('[data-obj]', 0, 6); await lenkTil('endringer', 'Endringer'); });
+    sjekk('innlegg: en ny lenke på en del av en død lenke bytter hele', /^Se \[\[side:endringer(\|Gammel( pakke)?)?\]\]\s?her\.$/.test(l4), l4);
+    const l5 = await rediger('Første.', async (x) => {
+      await innleggApi('PUT', x.id, { tittel: 'Lenkeprøve', tekst: 'Andre.', utkast: true, endret: x.endret });
+      await p.click('.skriv-lagre a:has-text("Avbryt")'); await vent();
+      await p.goto(BASIS + '/#/tips/rediger/' + x.id); await p.waitForFunction(() => /Andre/.test((document.querySelector('#skriv-tekst') || {}).textContent));
+    });
+    sjekk('innlegg: «Rediger» henter den siste teksten, også når den er endret et annet sted', l5 === 'Andre.', l5);
     // Om-siden: lagre hver del uten endringer. Teksten, tallene og tabellene skal være de samme etterpå.
     await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-hva .tips-valg button');
     const les = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#innhold .om section')].map((s) => [s.id, {
@@ -680,7 +708,7 @@ let server;
     await bilde(side, 'RS09-rolle-overlapp');
     // kontrast og tilgjengelighet i alle fargetemaene
     const temaer = await side.$$eval('#innst-panel input[name="tema"]', (l) => l.map((x) => x.value));
-    sjekk('alle 11 fargetemaer finnes', temaer.length === 11, temaer.join(','));
+    sjekk('alle 6 fargetemaer finnes', temaer.length === 6, temaer.join(','));
     const temaBrudd = [];
     for (const t of temaer) {
       await side.evaluate((v) => document.querySelector(`#innst-panel input[name="tema"][value="${v}"]`).click(), t);
@@ -693,7 +721,7 @@ let server;
       }
     }
     await side.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="petrol"]').click());
-    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 11 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
+    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 6 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
     // Pakkevelgeren er åpen med treff på Renovasjon mens «Bruk pakken i stedet» brukes: treffet må følge listen.
     await leggTil(side, 'pakke');
     await side.fill('#r-pakkesok', 'renovasjon');
@@ -1211,7 +1239,7 @@ let server;
   await k2.close();
 
   // ---------- tema ----------
-  for (const tema of ['skog', 'kontrollrom', 'petrol']) {
+  for (const tema of ['lune', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
     await side.keyboard.press('Escape');

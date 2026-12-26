@@ -14,7 +14,7 @@
  *  - rå verdier i JSON-treet i teknisk visning (.tre-v: true, false, tall og strenger fra Altinn) og navnet på den innloggede (.r-konto-navn);
  *  - translate="no" (navn fra Altinn som ikke skal oversettes);
  *  - kode (code, pre, kbd, .mono): filnavn, API-ruter, kommandoer og nøkler i lagringen, som er tekniske navn og ikke tekst;
- *  - UNNTAK: en kort, begrunnet liste (produktnavn).
+ *  - datoer, og UNNTAK: en kort, begrunnet liste (produktnavn).
  * En tekst som både står i dataene og i koden (f.eks. «Tilgang», «Tjenesteeier», «Ja»), regnes som en tekst i grensesnittet,
  * unntatt i visningene av detaljene fra ressursregisteret (DATAOMRADE), der den er data.
  * Kartleggingen lister også det motsatte: tekster fra Altinn (står i dataene, ikke i koden) som KAN redigeres (data: true).
@@ -52,6 +52,8 @@ function navnFraAltinn(ut) {
 const UNNTAK = [
   ['ArchiMate', 'produktnavnet (The Open Group) på knappen for ArchiMate-visningen i Datakart skrives alltid slik; ett ord med to store bokstaver'],
 ];
+/** Datoer er data (se bygg-testutgave.py). */
+const DATO = /^\d{1,2}\. [a-z]{3,9}( \d{4})?$/;
 /** Visningene av detaljene fra ressursregisteret og teknisk visning: her er en tekst som står i dataene, data (også når
  *  den er lik en tekst i koden, f.eks. et nøkkelord «Tilgang» eller kontaktpunktet «Tjenesteeier»). */
 const DATAOMRADE = '.fakta dd, .detaljer dd, .felt-rad dd, .tre, .kontakt, .nokkelord';
@@ -153,7 +155,7 @@ async function kartlegg(side, gaa, ut) {
         if (data.has(x.tekst) && !x.ui && !x.bruker && !x.kode && (altinnNavn.has(x.tekst) || x.tekst.length >= 25 || /[_:/\d]/.test(x.tekst))) funn.push({ rute: navn, data: true, ...x });
         continue;
       }
-      if (x.bruker || erData(x) || x.kode || UNNTAK.some(([t]) => t === x.tekst)) continue;
+      if (x.bruker || erData(x) || DATO.test(x.tekst) || x.kode || UNNTAK.some(([t]) => t === x.tekst)) continue;
       funn.push({ rute: navn, ...x });
     }
   }

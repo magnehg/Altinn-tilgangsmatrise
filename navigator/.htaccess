@@ -24,6 +24,13 @@ Options -Indexes
     SetEnvIf Request_URI "/api/(oppdater|oppfrisk)" no-gzip=1
 </IfModule>
 
+# Svarene fra API-et er JSON; endringsloggen er stor uten komprimering.
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE application/json
+    </IfModule>
+</IfModule>
+
 <FilesMatch "\.(py|md|ser|tmp|eksempel|logg)$">
     Require all denied
 </FilesMatch>
@@ -41,7 +48,7 @@ Options -Indexes
     Header onsuccess unset X-Content-Type-Options
     Header onsuccess unset Referrer-Policy
     Header onsuccess unset Strict-Transport-Security
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-iqrzoOkk2QEmYvLmjKnN8xkDRRDX+F0EIsXQnheLisU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "same-origin"

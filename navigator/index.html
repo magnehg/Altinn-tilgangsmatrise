@@ -14,7 +14,7 @@
   (function () {
     var t = null;
     try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
-    var gyldige = ['petrol', 'petrol-graa', 'skog', 'fjord', 'kontrollrom', 'avis', 'raster', 'terminal', 'lune', 'bento', 'kartotek'];
+    var gyldige = ['petrol', 'kontrollrom', 'raster', 'terminal', 'lune', 'kartotek'];
     if (gyldige.indexOf(t) < 0) {
       t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
     }
@@ -60,6 +60,8 @@
       </div>
       <div id="sok-status" class="skjult" role="status" aria-live="polite"></div>
     </div>
+
+    <div class="topp-velg" id="topp-velg"></div>
 
     <div class="roller-konto" id="roller-konto" hidden></div>
 

@@ -13,9 +13,8 @@
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
-  ['petrol', 'Petrol'], ['petrol-graa', 'Petrol grå'], ['skog', 'Skog'], ['fjord', 'Fjord'],
-  ['kontrollrom', 'Kontrollrom'], ['avis', 'Avis'], ['raster', 'Raster'], ['terminal', 'Terminal'],
-  ['lune', 'Lune'], ['bento', 'Bento'], ['kartotek', 'Kartotek'],
+  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'],
+  ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
 ];
 const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
@@ -25,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.11.0';
+const APPVERSJON = '0.12.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -424,6 +423,7 @@ const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data
 const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 function byggInnstillinger() {
+  $('#topp-velg').innerHTML = velgFor();
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
 <p class="innst-ingress">Endringer gjelder straks og lagres i denne nettleseren.</p>
@@ -436,8 +436,6 @@ ${bryterValg('tilgjengelig-bryter', 'Ekstra tilgjengelig visning', 'Viser tekst 
 </div>
 <fieldset class="innst-gruppe" id="ig-tema"><legend>Fargetema</legend>
 <div class="tema-rutenett">${TEMAER.map(([id, navn]) => `<label class="tema-valg"><input type="radio" name="tema" value="${id}">${prove(id)}<span class="tema-valg-navn">${esc(navn)}${id === STANDARDTEMA ? ' <span class="std">standard</span>' : ''}</span></label>`).join('')}</div>
-<fieldset class="innst-under" id="ig-bakgrunn"><legend>Bakgrunn</legend>
-<div class="radio-rad">${radioer('bakgrunn', [['petrol', 'Tonet'], ['petrol-graa', 'Grå']])}</div></fieldset>
 </fieldset>
 <div class="innst-gruppe bryter-gruppe">
 ${bryterValg('bredde-bryter', 'Full sidebredde', 'Bruker hele bredden i vinduet i stedet for å begrense siden til 1440 piksler.')}
@@ -448,11 +446,8 @@ ${bryterValg('bredde-bryter', 'Full sidebredde', 'Bruker hele bredden i vinduet 
 function tegnInnstillinger() {
   const sett = (navn, verdi) => innstPanel.querySelectorAll(`input[name="${navn}"]`).forEach((r) => { r.checked = r.value === verdi; });
   sett('for', tilstand.for);
-  const tema = gjeldendeTema();
-  sett('tema', tema);
-  sett('bakgrunn', tema);
-  const bg = $('#ig-bakgrunn');
-  if (bg) bg.hidden = !tema.startsWith('petrol');
+  document.querySelectorAll('[data-velg-for]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.velgFor === tilstand.for)));
+  sett('tema', gjeldendeTema());
   const b = $('#tilgjengelig-bryter');
   if (b) b.checked = tilstand.tilgjengelig;
   const db = $('#detaljert-bryter');
@@ -515,7 +510,7 @@ function initInnstillinger() {
   innstPanel.addEventListener('change', (e) => {
     const el = e.target;
     if (el.name === 'for') endreFilter(el.name, el.value);
-    else if (el.name === 'tema' || el.name === 'bakgrunn') { settTema(el.value); meld(`Fargetema: ${temaNavn(el.value)}.`); }
+    else if (el.name === 'tema') { settTema(el.value); meld(`Fargetema: ${temaNavn(el.value)}.`); }
     else if (el.id === 'detaljert-bryter') settDetaljert(el.checked);
     else if (el.id === 'tilgjengelig-bryter') {
       tilstand.tilgjengelig = el.checked;
@@ -1243,7 +1238,7 @@ const forsideTekst = () => (tilstand.for === 'person'
 <li>Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakartet.</li>
 <li>Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</li>
 </ul>`);
-const eksempel = (type, id, navn, hvor) => `<li><a class="ogsa-lenke" href="${lenke(type, id)}"><span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
+const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}"><span class="rad-ik liten" aria-hidden="true">${ETIKETT_IKON()[id === 'privatperson' ? id : type]}</span><span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
 const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('pakke', 'innbygger-helsetjenester', 'Helsetjenester', 'Tilgangspakke'),
   eksempel('pakke', 'innbygger-skatteforhold-privatpersoner', 'Skatteforhold for privatpersoner', 'Tilgangspakke'),
@@ -1257,8 +1252,8 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('tjeneste', 'nav_tiltak_arbeidstrening', 'Avtale om arbeidstrening', 'Tjeneste'),
   eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
 ]).join('\n');
-/** Velgeren i høyremenyen: de samme tre valgene som «Data for» i Innstillinger. */
-const velgFor = () => `<div class="segment velg-for" role="group" aria-labelledby="velg-t">${DATA_FOR.map(([v]) => `<button type="button" data-velg-for="${v}" aria-pressed="${tilstand.for === v}">${GJELDER[v]}</button>`).join('')}</div>`;
+/** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
+const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${GF_SVG[v]}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.
   const logg = await hentEndringer().catch(() => []);
@@ -1277,7 +1272,7 @@ async function visStart(nr) {
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
 ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
-<h1 class="h1" tabindex="-1">Skap oversikt over tilgangsstyringen!</h1>
+<h1 class="h1" tabindex="-1">Skap orden i tilgangene!</h1>
 ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${ikon.omrader}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
@@ -1289,10 +1284,7 @@ ${forsideTekst()}
 ${tilgangsfigur(u)}</div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
-  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-labelledby="velg-t"><h2 id="velg-t">Velg hva du vil se</h2>
-<p class="velg-tekst">Velg om du vil se tilganger for virksomheter, privatpersoner eller begge. Dette kan endres på forsiden og i løsningens innstillinger.</p>
-${velgFor()}
-<div class="todelt">
+  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatperson"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
@@ -1301,8 +1293,8 @@ ${forsideNytt(logg)}
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
 ${forsideEksempler()}
-<li><a class="ogsa-lenke" href="${lenke('eier', 'skatteetaten')}"><span class="navn">Skatteetaten</span><span class="hvor">Tjenesteeier</span>${ikon.hoyre}</a></li>
-<li><a class="ogsa-lenke" href="#/enkelttilganger"><span class="navn">Tjenester som kan delegeres enkeltvis</span><span class="hvor">Enkelttilganger</span>${ikon.hoyre}</a></li>
+${eksempel('eier', 'skatteetaten', 'Skatteetaten', 'Tjenesteeier')}
+${eksempel('enkelt', '', 'Tjenester som kan delegeres enkeltvis', 'Enkelttilganger', '#/enkelttilganger')}
 </ul></section>
 <p class="side-merknad"><a href="#/om">Om tjenesten</a>: kilder, behandling og kjente mangler.</p>
 </div>`;
@@ -2587,7 +2579,7 @@ const ENDR_NAVN = Object.fromEntries(ENDRINGER);
 const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
 const osloDag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
 const hentEndringer = (valg) => api('endringer', valg);
-/* Innleggene på Tips og nytt (api/innlegg). Skribenten sender nøkkelen fra Ditt arbeidsområde og får også utkastene. */
+/* Innleggene på Nyheter, tips og triks (api/innlegg). Skribenten sender nøkkelen fra Ditt arbeidsområde og får også utkastene. */
 const innloggingsnokkel = () => les('navigator-roller-nokkel', '');
 async function innleggApi(metode = 'GET', id = '', kropp = undefined) {
   const n = innloggingsnokkel();
@@ -2624,6 +2616,7 @@ const SIDER = {
 function innleggHtml(tekst, objekter = {}) {
   const lenker = [];
   const gjem = (html) => `\u0001${lenker.push(html) - 1}\u0001`;
+  const tilbake = (alt, n) => lenker[n].replace(/\u0001(\d+)\u0001/g, tilbake); // kode kan stå inni en lenke
   const linje = (t) => esc(t.replace(/\\([\\*_`[\]#-])/g, (alt, tegn) => gjem(esc(tegn)))
     .replace(/\[\[([a-z]+):([^\]|]+)(?:\|([^\]]*))?\]\]/g, (alt, type, id, egen) => {
       if (type === 'fast') return gjem(`<span data-fast="${esc(id)}"></span>`);
@@ -2634,7 +2627,7 @@ function innleggHtml(tekst, objekter = {}) {
     .replace(/`([^`]+)`/g, (alt, k) => gjem(`<code class="mono kodeord">${esc(k)}</code>`))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (alt, navn, url) => gjem(`<a class="ekstern" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(navn)}<span class="skjult"> (åpnes i nytt vindu)</span></a>`)))
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/_(.+?)_/g, '<em>$1</em>')
-    .replace(/\u0001(\d+)\u0001/g, (alt, n) => lenker[n]);
+    .replace(/\u0001(\d+)\u0001/g, tilbake);
   return String(tekst || '').split(/\n{2,}/).map((blokk) => {
     let html = '', liste = [], avsnitt = [];
     const tom = () => {
@@ -2691,10 +2684,10 @@ function forsideNytt(logg) {
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const poster = samleEndringer(logg.filter((x) => ENDR_STANDARD.includes(x.kat))).slice(0, 4);
-  const tips = (liste) => boks('forside-tips-t', 'Tips og nytt', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(lenke('tips', t.id), t.tittel, '', t.tid)), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(lenke('tips', t.id), t.tittel, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return `<div id="forside-tips">${tips([])}</div>`
+  return '<div id="forside-tips"></div>'
     + boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
       const x = p.linjer[0];
       return rad(p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), postTittel(p), p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat], p.dag);
@@ -2721,7 +2714,7 @@ async function fyllNytt(nr, type, id, pakker = []) {
   const selv = (t, i) => t === type && i === id;
   const gjelder = (t, i) => selv(t, i) || (t === 'pakke' && pakker.includes(i));
   const rader = innlegg.filter((t) => !t.utkast && Object.keys(t.objekter).some((k) => gjelder(k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1))))
-    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Tips og nytt')}`]);
+    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`]);
   for (const x of logg) {
     const hva = { ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat] || '';
     if (selv(x.type, x.id)) {
@@ -2770,14 +2763,15 @@ async function visEndringer(rute, nr) {
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om endringene</span></p><div class="panel">
 <p>tilganger.no sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget. Listen følger «Data for» i Innstillinger.</p>
 <p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
-<p><a href="#/tips">Tips og nytt</a></p></div></div>`;
+<p><a href="#/tips">Nyheter, tips og triks</a></p></div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
 }
 async function visTips(rute, nr) {
+  if (rute.skriv) innleggBuffer.lofte = null; // det som redigeres, må være det siste
   const d = await hentInnlegg();
   if (nr !== tilstand.teller) return;
   $('#hoyre').innerHTML = '';
-  const smuler = [{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tips og nytt', ...(rute.skriv ? { href: '#/tips' } : {}) }];
+  const smuler = [{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Nyheter, tips og triks', ...(rute.skriv ? { href: '#/tips' } : {}) }];
   if (rute.skriv) {
     const x = d.innlegg.find((t) => t.id === rute.skriv) || null;
     if (!d.kanSkrive || (!x && rute.skriv !== 'ny')) throw Object.assign(new Error(d.kanSkrive ? 'Innlegget finnes ikke.' : 'Du må være logget inn som skribent for å skrive innlegg.'), { status: 404 });
@@ -2788,7 +2782,7 @@ async function visTips(rute, nr) {
     return;
   }
   $('#innhold').innerHTML = `<div class="inn">
-<h1 class="h1" tabindex="-1">Tips og nytt</h1>
+<h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
 ${d.innlegg.map((t) => `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}<time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
@@ -2990,7 +2984,7 @@ async function visOm(rute, nr) {
   const nokler = [
     [NOKLER.tema, 'Valgt fargetema'],
     [NOKLER.for, 'Data for: virksomheter (verdien virksomhet), privatperson (verdien person) eller alle (standard)'],
-    ['navigator-innlegg', 'Tips og nytt: et innlegg du skriver på, til det er lagret (bare for skribenter)'],
+    ['navigator-innlegg', 'Nyheter, tips og triks: et innlegg du skriver på, til det er lagret (bare for skribenter)'],
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse, maskert'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester rollen gir» vises alfabetisk eller tematisk'],
@@ -3010,7 +3004,7 @@ async function visOm(rute, nr) {
     ['/api/tjenester', 'Tjenestene gruppert per tjenesteeier; med «Data for» bare tjenestene i pakkene som vises'],
     ['/api/rolleliste', 'Rollene, med antall tilgangspakker'],
     ['/api/kart', 'Plasseringer og koblinger for Datakart (tema, koordinater og temafelt, i kompakt koding)'],
-    ['/api/innlegg', 'Innleggene på Tips og nytt (også POST, PUT og DELETE for skribenter)'],
+    ['/api/innlegg', 'Innleggene på Nyheter, tips og triks (også POST, PUT og DELETE for skribenter)'],
     ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Ditt arbeidsområde: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],
   ];
   const tittelFor = (url) => (KILDETITLER.find(([re]) => re.test(url)) || [null, 'Kilde'])[1];
@@ -3104,8 +3098,10 @@ function fyllOm(d) {
     if (!d.kanSkrive) continue;
     del.append(h('p', { class: 'tips-valg' }, h('button', { type: 'button', class: 'knapp sekundar liten', onclick: async () => {
       const nr = tilstand.teller;
-      const m = await import('./innlegg.js');
+      innleggBuffer.lofte = null;
+      const [m, siste] = await Promise.all([import('./innlegg.js'), hentInnlegg().catch(() => null)]);
       if (nr !== tilstand.teller) return;
+      if (siste && ((siste.tekster || {})[del.id] || {}).endret !== (x || {}).endret) { await vis(); meld('Teksten er endret et annet sted. Nå vises den siste.'); return; }
       m.visSkriv($('#innhold'), { objekter: {}, ...x, id: del.id, tittel: tittel.textContent, html: innhold.innerHTML, fast },
         { h, api, meld, lenke, innleggApi, innleggHtml, settInnFast, sider: SIDER, omrader: tilstand.omrader, ferdig: () => vis() });
       $('#innhold .h1').focus({ preventScroll: true });
@@ -3152,7 +3148,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Tips og nytt</a> <a href="#/endringer">Endringer</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a>`;
   } catch (f) {
     if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
@@ -3233,8 +3229,7 @@ function initHandlinger() {
     const rk = e.target.closest('button[data-rapport]');
     if (rk) apneRapportFor(rk);
     const vf = e.target.closest('[data-velg-for]');
-    // Forsiden tegnes på nytt med valget; fokus blir stående på samme knapp.
-    if (vf) endreFilter('for', vf.dataset.velgFor).then(() => { const k = $(`[data-velg-for="${tilstand.for}"]`); if (k && document.activeElement === document.body) k.focus({ preventScroll: true }); });
+    if (vf) endreFilter('for', vf.dataset.velgFor);
   });
 }
 

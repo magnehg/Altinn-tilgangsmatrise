@@ -1214,7 +1214,7 @@ touch($fremmed, time() - 9 * 86400);
 $x = $rydd();
 sjekk('… og den ukjente lenkefila slettes når den er eldre enn en lenke kan leve (8 dager)', $x['status'] === 200 && !is_file($fremmed), vis($x));
 
-echo "innlegg (Tips og nytt og tekstene på Om-siden)\n";
+echo "innlegg (Nyheter, tips og triks og tekstene på Om-siden)\n";
 $SKR = logg_inn('skribent@eksempel.kommune.no')['nokkel'];
 $x = hent('GET', '/api/innlegg');
 sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'spk-min-virksomhet'], vis($x));

@@ -184,8 +184,10 @@ let nettleser;
   await gaa(side, '#/');
   sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#hoyre .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
   sjekk('navn, logo, tittel, bunntekst og merket «Beta»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  const maler = await side.evaluate(async () => (await import('./assets/navigator-tekster.js')).MALER.map((m) => m.k));
+  sjekk('Rediger tekster: datoer kan ikke redigeres (én endring ville truffet hele måneden)', maler.length > 100 && !maler.includes('app.mal.553229237c'));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
-  sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle brukerdata slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
+  sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner endres fortløpende\. Alle brukerdata slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
   await side.fill('#sok-felt', 'sykefravær');
   await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });
@@ -755,7 +757,7 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten', 'Velg hva du vil se', 'Velg om du vil se tilganger for virksomheter, privatpersoner eller begge. Dette kan endres på forsiden og i løsningens innstillinger.', 'Velkommen', 'Bygg egne tilgangsprofiler for virksomheten.'];
+  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten', 'Nyheter, tips og triks', 'Velkommen', 'Bygg egne tilgangsprofiler for virksomheten.'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
@@ -1231,7 +1233,7 @@ print(json.dumps([a, b]))
   sjekk('Rediger tekster: av igjen', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'false' && !(await finnes(side, '[data-tu-tekst]')));
 
   // ---------- tema ----------
-  for (const tema of ['skog', 'kontrollrom', 'petrol']) {
+  for (const tema of ['lune', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
     await side.keyboard.press('Escape');
@@ -1307,7 +1309,8 @@ print(json.dumps([a, b]))
   console.log('Eksempelarbeidsområdet');
   const EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
   const dbFor = dbLogg.length;
-  const lagerFor = JSON.stringify([...lager]);
+  const utenInnlegg = () => JSON.stringify([...lager].filter(([k]) => !/^(innlegg|utkast)\//.test(k))); // innleggene testes for seg underveis
+  const lagerFor = utenInnlegg();
   const kX = await nyKontekst({ id: null, eier: false });
   const ex = lytt(await kX.newPage(), 'eksempel-uten-innlogging');
   await ex.goto(BASIS + '/#/roller');
@@ -1498,6 +1501,30 @@ print(json.dumps([a, b]))
   await klar(side);
   sjekk('eksempel: åpnes fra Mine arbeidsområder', /Rektorer/.test(await tekst(side, '[data-rolle]')) && await finnes(side, '#tu-eksempel-varsel'));
 
+  // Innleggene: skrevet av eieren gjennom den samme API-porten som siden bruker
+  {
+    const kall = (s, m, id, kropp) => s.evaluate(async ([a, b, c]) => { const r = await fetch('api/innlegg' + (b ? '/' + b : ''), { method: a, headers: { 'Content-Type': 'application/json' }, body: c && JSON.stringify(c) }); return { status: r.status, d: await r.json() }; }, [m, id, kropp]);
+    const kI = await nyKontekst({ id: EIER, eier: true });
+    const kL = await nyKontekst({ id: LESER, eier: false });
+    const [ei, le] = [lytt(await kI.newPage(), 'innlegg-eier'), lytt(await kL.newPage(), 'innlegg-leser')];
+    for (const s of [ei, le]) { await s.goto(BASIS + '/#/tips'); await klar(s); }
+    const loggFor = dbLogg.length;
+    const har = async (s, id) => (await kall(s, 'GET')).d.innlegg.some((x) => x.id === id);
+    const ny = await kall(ei, 'POST', '', { tittel: 'Prøve', tekst: 'Hei', utkast: true });
+    const id = ny.d.id;
+    sjekk('innlegg: et utkast ligger i en egen samling, og leseren får det ikke', ny.status === 201 && lager.has('utkast/' + id) && !lager.has('innlegg/' + id) && await har(ei, id) && !(await har(le, id)), JSON.stringify(ny));
+    const ut = await kall(ei, 'PUT', id, { tittel: 'Prøve', tekst: 'Hei', endret: ny.d.endret });
+    sjekk('innlegg: lagt ut, og leseren ser det med navnet på forfatteren', ut.status === 200 && (await kall(le, 'GET')).d.innlegg.find((x) => x.id === id)?.forfatter === (await kall(ei, 'GET')).d.innlegg.find((x) => x.id === id).forfatter && /⟦b:/.test(lager.get('innlegg/' + id).forfatter), JSON.stringify(ut));
+    sjekk('innlegg: en endring av en gammel utgave avvises (409), og en leser kan ikke skrive (403)', (await kall(ei, 'PUT', id, { tittel: 'X', tekst: 'Y', endret: ny.d.endret })).status === 409 && (await kall(le, 'POST', '', { tittel: 'X', tekst: 'Y' })).status === 403);
+    await kall(ei, 'PUT', id, { tittel: 'Prøve', tekst: 'Nytt', utkast: true, endret: ut.d.endret });
+    sjekk('innlegg: gjøres det til utkast igjen, forsvinner det for leseren', await har(ei, id) && !(await har(le, id)));
+    const start = (await kall(ei, 'GET')).d.innlegg.find((x) => x.id === 'endringer');
+    await kall(ei, 'DELETE', 'endringer', { endret: start.endret });
+    sjekk('innlegg: et fast innlegg som slettes, blir borte', !(await har(ei, 'endringer')) && !(await har(le, 'endringer')));
+    dbLogg.splice(loggFor); // sjekken av eksemplet under teller skrivingene
+    await kI.close(); await kL.close();
+  }
+
   // Som leser uten skrivetilgang på nettstedet («Viewer»)
   const kV = await nyKontekst({ id: LESER, eier: false, kanSkrive: false });
   const vw = lytt(await kV.newPage(), 'eksempel-leser');
@@ -1561,7 +1588,7 @@ print(json.dumps([a, b]))
 
   const nyeKall = dbLogg.slice(dbFor);
   const skrivinger = nyeKall.filter(([op]) => op === 'set' || op === 'delete');
-  sjekk('eksempel: ingen skriving til lagringen', skrivinger.length === 0 && JSON.stringify([...lager]) === lagerFor, JSON.stringify(skrivinger.slice(0, 5)));
+  sjekk('eksempel: ingen skriving til lagringen', skrivinger.length === 0 && utenInnlegg() === lagerFor, JSON.stringify(skrivinger.slice(0, 5)));
   sjekk('eksempel: aldri lest fra eller lagt i «arbeidsomrader» i lagringen', !nyeKall.some(([, sti]) => /eksempel/i.test(sti)) && ![...lager.keys()].some((k) => /eksempel/i.test(k))
     && !/Rektorer|Inspektører|Eksempel: Skole/.test(JSON.stringify([...lager])), JSON.stringify(nyeKall.filter(([, sti]) => /eksempel/i.test(sti)).slice(0, 5)));
 

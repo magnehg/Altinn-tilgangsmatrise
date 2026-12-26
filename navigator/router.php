@@ -33,7 +33,7 @@ if ($sti === '/api/index.php') {
 // den innebygde serveren dropper hoder satt i ruteren når den leverer en fil selv.
 if ($sti === '/' || $sti === '/index.html') {
     foreach ([
-        'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'sha256-iqrzoOkk2QEmYvLmjKnN8xkDRRDX+F0EIsXQnheLisU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         'X-Content-Type-Options' => 'nosniff',
         'X-Frame-Options' => 'DENY',
         'Referrer-Policy' => 'same-origin',

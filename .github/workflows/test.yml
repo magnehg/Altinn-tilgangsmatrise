@@ -63,6 +63,9 @@ jobs:
           git config --global user.email "ci@example.invalid"
           php navigator/verktoy/test-utrulling.php 8801
 
+      - name: Ny utgave til webhotellet (test-utgave.php)
+        run: php navigator/verktoy/test-utgave.php 8831
+
       # Selve kjøringen prøves med test-installer.sh i en container eller på en testmaskin (root, apt, sletter oppsettet).
       - name: Installasjonsskriptet (shellcheck og --hjelp)
         run: |
@@ -155,3 +158,31 @@ jobs:
 
       - name: Testutgaven i nettleseren (test-testutgave.js)
         run: node navigator/verktoy/test-testutgave.js
+
+  # Webhotellet (tilganger.no) kan ikke hente koden selv: når alt over er grønt på main, sendes den dit, signert. Nettstedet
+  # kontrollerer signaturen, bytter filene og legger de gamle tilbake hvis det svarer feil (navigator/api/utgave.php).
+  webhotell:
+    name: Ny utgave til webhotellet
+    needs: [php, nettleser, testutgave]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ADRESSE: https://tilganger.no
+      TILGANGER_NOKKEL: ${{ secrets.TILGANGER_NOKKEL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pakk, signer og send
+        run: |
+          if [ -z "$TILGANGER_NOKKEL" ]; then
+            echo "::notice::Hemmeligheten TILGANGER_NOKKEL er ikke satt, så ingenting er sendt til webhotellet."
+            exit 0
+          fi
+          php navigator/verktoy/pakk-utgave.php "$GITHUB_RUN_NUMBER" > /tmp/utgave.gz
+          signatur="$(php -r 'echo hash_hmac_file("sha256", "/tmp/utgave.gz", getenv("TILGANGER_NOKKEL"));')"
+          curl -sS --fail-with-body --max-time 180 -H "X-Signatur: sha256=$signatur" -H 'Content-Type: application/octet-stream' \
+            --data-binary @/tmp/utgave.gz "$ADRESSE/api/utgave"
+          # Sett utenfra: API-et svarer, og nettstedet leverer den nye koden.
+          curl -sS --fail -o /dev/null "$ADRESSE/api/meta"
+          curl -sS --fail "$ADRESSE/assets/app.js" | cmp - navigator/assets/app.js

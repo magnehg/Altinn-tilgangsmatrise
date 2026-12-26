@@ -99,7 +99,9 @@ const lenkeKnapp = (tekst, href, { klasse = 'sekundar', ikon: i = null, id = nul
 const obs = () => h('span', { class: 'r-obs' }, T.obs);
 const avsnitt = (tekst, klasse = '') => h('p', { class: klasse }, tekst);
 const punkter = (liste, klasse = 'r-punkter') => h('ul', { class: klasse }, liste.map((p) => h('li', {}, p)));
-const overlinje = (tekst, klasse = '') => h('div', { class: 'r-overlinje ' + klasse }, tekst);
+/** Etikettlinjen over en tittel, ev. med typeikonet foran (pynt; teksten sier det samme). */
+const overlinje = (tekst, klasse = '', type = null) => h('div', { class: 'r-overlinje ' + klasse },
+  type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: TYPEIKON[type] }), h('span', {}, tekst)) : tekst);
 function chip(type, tekst, ekstra = {}) {
   return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null }, tekst,
     ekstra.finnesIkke ? h('span', { class: 'r-chip-note' }, ` (${T.finnesIkke})`) : null);
@@ -658,7 +660,7 @@ function visRolle(ws, rid) {
   };
   const hode = h('section', { class: 'r-kort r-redhode' },
     h('div', { class: 'r-redhode-topp' },
-      h('div', {}, h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, lagret ? lagret.navn : T.nyRolleTittel), obs()), statusEl),
+      h('div', {}, overlinje(T.tfEgen, '', 'rolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, lagret ? lagret.navn : T.nyRolleTittel), obs()), statusEl),
       h('div', { class: 'r-knapperad r-hoyrestilt' },
         lagret ? knapp(T.slettRolle, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-rolle', onclick: slett }) : null,
         lagret ? lenkeKnapp(T.samletTilgang, rlenke(aid, 'rolle', lagret.id, 'samlet'), { ikon: 'liste', onclick: (e) => forlat(e, rlenke(aid, 'rolle', lagret.id, 'samlet')) }) : null,
@@ -1495,7 +1497,7 @@ async function visPakke(ws, pid, rid) {
 
   const kopiMerknad = h('p', { class: 'r-hjelp r-utfases-merknad', id: 'r-kopi-merknad', role: 'status', hidden: true });
   const hode = h('section', { class: 'r-kort r-redhode' },
-    rolle && !lagret ? overlinje(T.forRollen(rolle.navn)) : null,
+    rolle && !lagret ? overlinje(T.forRollen(rolle.navn), '', 'rolle') : null,
     h('div', { class: 'r-redhode-topp' },
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, tittel), h('span', { class: 'r-obs' }, T.skreddersyddMerke)),
       h('div', { class: 'r-knapperad r-hoyrestilt' },
@@ -1883,7 +1885,7 @@ async function visSamlet(ws, rid, deling) {
   const sm = [{ tekst: T.smuleRoller, href: rlenke(...basis) }, { tekst: r.navn, href: deling ? rlenke('delt', deling, 'rolle', rid) : rlenke(aid, 'rolle', rid) }, { tekst: T.samletTilgang }];
   sett(wsLinje(ws, 'roller', !!deling), smuler(sm),
     h('div', { class: 'r-samlet-hode' },
-      h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', tabindex: '-1' }, T.samletTittel(r.navn)), obs()),
+      h('div', {}, overlinje(T.tfEgen, '', 'rolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', tabindex: '-1' }, T.samletTittel(r.navn)), obs())),
       h('div', { class: 'r-knapperad r-hoyrestilt' }, rapportKnappR('rolle', ws, { rid, deling }), eksportKnapper(ws, rid, deling),
         h('a', { class: 'knapp r-knapp primar liten', href: kartForRolle(r, ws), id: 'r-vis-kart', title: T.datakartTittel }, ik('kart'), h('span', {}, T.visIDatakart)))),
     h('p', { class: 'r-mini r-formater' }, ...T.formatForklaring.flatMap(([b, t]) => [h('strong', {}, b), ' ' + t + '  '])),
@@ -1932,6 +1934,7 @@ async function visDelt(token, rid, samlet) {
     alle = alleSeksjon({ hent: () => hentSamlet(ws, r.id, token), ws, rolle: r, kort: false });
     lesListe = listeEl;
     detalj = h('article', { class: 'r-kort r-lesdetalj', 'aria-labelledby': 'r-les-h1' },
+      overlinje(T.tfEgen, '', 'rolle'),
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', id: 'r-les-h1', tabindex: '-1' }, r.navn), obs()),
       r.behov ? avsnitt(r.behov, 'r-tekst') : null, r.ansvarlig ? avsnitt(T.ansvarlig(r.ansvarlig), 'r-liten r-dempet') : null,
       h('section', { class: 'r-lesseksjon r-tilganger r-tilganger-les', id: 'r-tilganger', 'aria-labelledby': 'r-tilganger-t' },

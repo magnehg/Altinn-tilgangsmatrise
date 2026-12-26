@@ -127,7 +127,7 @@ export class Kart {
   husk(id, hash){
     this.ventende = id ? { id: id, hash: hash } : null;
     const sel = this.fraId(id), typ = String(id || '').split(':')[0];
-    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Data for»).';
+    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult av «Data for» i Innstillinger.';
     else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + (sel ? ' finnes ikke i kartet med innstillingene dine.' : ' finnes ikke i dataene. Lenken kan være gammel, eller det valgte kan være tatt ut.');
   }
   glem(){ this.ventende = null; this.ugyldig = ''; }
@@ -1772,7 +1772,7 @@ export class Oversikt {
     this.filtNotis = null;
     if (ut0 && this.S.ut !== ut0) {
       const ny = this.utInfo(this.S.ut);
-      this.filtNotis = { ut: ut0, notis: { navn: '', tekst: `«${navn0 || ut0}» har ingen tilgangspakker eller tjenester som passer med «Data for» i innstillingene. Diagrammet viser ${ny ? (ny.typeNavn || AM_TYPE[ny.type] || '').toLowerCase() + ' ' + ny.navn : 'standardutsnittet'} i stedet.` } };
+      this.filtNotis = { ut: ut0, notis: { navn: '', tekst: `«${navn0 || ut0}» har ingen tilgangspakker eller tjenester som passer med «Data for» i Innstillinger. Diagrammet viser ${ny ? (ny.typeNavn || AM_TYPE[ny.type] || '').toLowerCase() + ' ' + ny.navn : 'standardutsnittet'} i stedet.` } };
       if (this.S.vis === 'archimate') this.S.notis = this.filtNotis.notis;
     }
     this.tegn();

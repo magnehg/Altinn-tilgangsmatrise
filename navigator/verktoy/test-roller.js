@@ -129,6 +129,11 @@ async function leggTil(side, type) {
 const grupper = (side) => side.$$eval('#r-tilgliste .r-tgruppe', (l) => l.map((g) => g.dataset.gruppe).join(','));
 /** Rader i listen uten typeetikett som tekst. */
 const utenEtikett = (side) => side.$$eval('#r-tilgliste .r-trad', (l) => l.filter((r) => !/\S/.test((r.querySelector('.r-typeetikett') || {}).textContent || '')).length);
+/** Etikettlinjen (.r-overlinje) i boksen har ikonet foran teksten (synlig strek, aria-hidden) og står over tittelen. */
+const etikettIkon = (side, boks, navn = '') => side.evaluate(([b, n]) => {
+  const o = document.querySelector(b + ' .r-overlinje'), ik = o && o.querySelector('.et-ik[aria-hidden="true"] svg'), h1 = document.querySelector(b + ' h1');
+  return !!ik && getComputedStyle(ik).stroke !== 'none' && ik.getBoundingClientRect().width === 15 && (!n || o.textContent === n) && (!h1 || o.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top + 1);
+}, [boks, navn]);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
 /** Navn, logo («Grønn rute»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
@@ -352,6 +357,7 @@ let server;
   await side.waitForFunction(() => location.hash.endsWith('/ny-pakke'));
   await klar(side);
   sjekk('ny pakke: «for rollen Skoleleder»', /Skoleleder/.test(await tekst(side, '.r-redhode .r-overlinje')));
+  sjekk('ny pakke: rolleikonet foran «For rollen …»', await etikettIkon(side, '.r-redhode'));
   sjekk('ny pakke: fanene Fra offisielle pakker / Fra tjenester / Enkelttilganger', (await side.$$eval('[role=tab]', (t) => t.map((x) => x.textContent))).join('|') === 'Fra offisielle pakker|Fra tjenester|Enkelttilganger');
   await side.fill('#r-pakke-navn', 'Skoleleder standard');
   await side.fill('#r-pakke-beskrivelse', 'Daglig drift av grunnskole.');
@@ -442,7 +448,10 @@ let server;
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
   await klar(side);
   sjekk('eldre pakke kan lagres uendret, og Altinn-rolle-kilden beholdes', harRolleKilde());
+  await gaa(side, `#/roller/${aid}/rolle/${rid}`);
+  sjekk('rolleredigering: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(side, '.r-redhode', 'Egen rolle'));
   await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
+  sjekk('samlet tilgang: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(side, '.r-samlet-hode', 'Egen rolle'));
   sjekk('samlet tilgang virker med eldre Altinn-rolle-kilde', await finnes(side, `#r-samlet-tabell tr[data-tjeneste="${RTJ}"]`));
   // «Start med en kopi av» en eldre pakke: tilganger fra Altinn-roller kopieres ikke, merknaden sier det, og kopien kan lagres.
   await gaa(side, `#/roller/${aid}/pakke/ny`);
@@ -866,6 +875,7 @@ let server;
   sjekk('lesevisning: toppfeltet sier «Lesetilgang»', /Lesetilgang/.test(await tekst(les, '#roller-konto')));
   sjekk('lesevisning: ingen endringsknapper', !(await finnes(les, '#r-ny-rolle, #r-lagre-rolle, #r-del, #r-slett-rolle, a[href$="/innstillinger"], a[href$="/logg"], .r-fane[href$="/logg"]')));
   sjekk('lesevisning: rollen med seksjonen Enkelttilganger', /Skoleleder/.test(await tekst(les, '#r-les-h1')) && /Enkelttilganger \(1\)/.test(await tekst(les, '.r-lesdetalj')) && /Meldinger om sykefraværsoppfølging/.test(await tekst(les, '.r-lesdetalj')));
+  sjekk('lesevisning: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(les, '.r-lesdetalj', 'Egen rolle'));
   sjekk('lesevisning: samme samlede liste i samme rekkefølge, uten meny og fjern-knapper', await grupper(les) === 'pakke,skr,enkelt' && await utenEtikett(les) === 0
     && !(await finnes(les, '#r-legg-til, .r-fjern, #r-tilgliste .r-hl')), await grupper(les));
   await les.click('#r-vis-alle');

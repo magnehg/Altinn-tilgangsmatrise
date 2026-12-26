@@ -50,7 +50,7 @@ svg { flex: none; }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 
-.sok { flex: 1 1 180px; min-width: 0; max-width: 520px; }
+.sok { flex: 1 1 180px; min-width: 0; } /* fyller plassen mellom navnet og Innstillinger */
 .sok-boks { position: relative; }
 .sok-ikon { position: absolute; left: 16px; top: 15px; stroke: var(--muted); pointer-events: none; }
 .felt {
@@ -109,9 +109,6 @@ svg { flex: none; }
 .smuler .smule-hjem svg { stroke: currentColor; }
 .smuler a:hover { color: var(--accent); text-decoration: underline; }
 .smuler [aria-current] { font-weight: 600; color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
-.filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
-.filter-gruppe { display: flex; align-items: center; gap: 12px; }
-.filter-etikett { font-size: 14px; color: var(--muted); }
 .segment { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--l5); border-radius: 8px; }
 .segment button {
   border: 0; cursor: pointer; height: 38px; padding: 0 16px; border-radius: 6px; font-size: 14px;
@@ -321,20 +318,16 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .ogsa-lenke { flex-wrap: wrap; gap: 0 10px; padding: 6px; }
   .ogsa-lenke .navn { flex: 1 1 60%; padding: 4px 0 0; }
   .ogsa-lenke .hvor { order: 3; flex-basis: 100%; max-width: none; text-align: left; padding-bottom: 4px; }
-  .merke { flex: 1 1 0; min-width: 0; order: 0; }
-  .verktoy { order: 1; }
-  .sok { order: 2; flex-basis: 100%; max-width: none; }
+  .merke { flex: 1 1 100%; min-width: 0; }
+  .topp-indre { column-gap: 10px; }
   .innst-knapp { padding: 0 10px; }
-  .innst-knapp > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .filter-gruppe { flex-wrap: wrap; }
+  .innst-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .h1 { font-size: 32px; }
   .panel { padding: 20px; }
 }
 
-/* ---------- verktøy i toppfeltet: om-lenke og innstillinger ---------- */
+/* ---------- verktøy i toppfeltet: innstillinger ---------- */
 .verktoy { display: flex; align-items: center; gap: 6px 16px; flex: none; }
-.om-lenke { font-size: 15px; color: var(--text2); min-height: 44px; display: inline-flex; align-items: center; }
-.om-lenke:hover { color: var(--accent); }
 .innst { position: relative; }
 .innst-knapp {
   display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 12px;
@@ -481,7 +474,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tre-bool, .tre-tall { font-family: 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--accentInk); }
 
 /* ---------- #/om ---------- */
-.om-modus .omradevelger, .om-modus .hoyre, .om-modus .filtre { display: none; }
+.om-modus .omradevelger, .om-modus .hoyre, .om-modus .utvalg { display: none; }
 .om-modus .midt { flex-basis: 100%; }
 .om { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 56px; max-width: 1180px; margin: 0 auto; }
 .om-toc { flex: 0 1 220px; min-width: 0; position: sticky; top: 16px; }
@@ -544,7 +537,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 @media (max-width: 520px) {
   .tema-rutenett { grid-template-columns: 1fr; }
   .felt-rad > dt { flex-basis: 100%; }
-  .om-lenke { display: none; }
 }
 [data-felt="resourceReferences"] .tabell td:first-child { white-space: nowrap; }
 
@@ -576,23 +568,17 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kart-modus .omradevelger, .kart-modus .hoyre { display: none; }
 .kart-modus .midt { flex-basis: 100%; }
 .kart-modus .kolonner { margin-top: 18px; }
-@media (max-width: 900px) {
-  .topp-indre .filtre { order: 2; }
-}
-@media (max-width: 520px) {
-  .topp-indre .filtre { order: 3; }
-}
 /* søketreffene i kartet har to kolonner (navn og under-tekst): panelet får bredde nok selv når søkefeltet er smalt */
 .kart-nettverk #sok-panel { right: auto; width: min(560px, calc(100vw - 32px)); }
 
 /* Smal skjerm: innstillingspanelet festes til hele toppfeltet, ikke til tannhjulet, så det aldri havner utenfor
    skjermkanten (verktøyknappene kan ligge til venstre, for eksempel når «Rediger tekster» vises). */
-/* Mellombredde (nettbrett, 701–900 px): tannhjulet står til venstre på andre linje (også på forsiden), så et panel
-   festet til høyre kant av knappen ville gått ut over venstre skjermkant. */
+/* Mellombredde (nettbrett, 701–900 px): panelet står ved høyre marg i toppfeltet, også når tannhjulet står på en egen
+   linje (testutgaven). */
 @media (min-width: 701px) and (max-width: 900px) {
   .topp-indre { position: relative; }
   .innst { position: static; }
-  .innst-panel { left: 20px; right: auto; top: auto; margin-top: 8px; width: min(420px, calc(100% - 40px)); }
+  .innst-panel { left: auto; right: 20px; top: auto; margin-top: 8px; width: min(420px, calc(100% - 40px)); }
 }
 @media (max-width: 700px) {
   .topp-indre { position: relative; }
@@ -769,21 +755,101 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 @media (forced-colors: active) { .boble { border: 2px solid CanvasText; } }
 @media print { .boble { display: none; } }
 
-/* ikoner i «Data for» (Virksomhet, Privatperson, Alle) */
-#gjelder-for button { display: inline-flex; align-items: center; gap: 6px; }
-#gjelder-for .gf-ik { flex: none; }
+/* Toppfeltet: navnet, søkefeltet og Innstillinger på én linje (Ditt arbeidsområde har ikke søkefeltet, så der står
+   Innstillinger ved høyre marg). */
+.topp-indre > .verktoy { margin-left: auto; }
+.topp-indre > .roller-konto:not([hidden]) + .verktoy { margin-left: 0; }
 
-/* Toppfeltet på bred skjerm: navnet, søkefeltet, «Data for» og verktøyene på én linje. */
-@media (min-width: 901px) {
-  .topp-indre .merke { order: 1; }
-  .topp-indre .sok { order: 2; flex: 1 1 260px; max-width: none; }
-  .topp-indre .filtre { order: 3; margin-left: auto; }
-  .topp-indre > .roller-konto, .topp-indre > .verktoy { order: 5; }
-  .topp-indre > .verktoy { margin-left: auto; }
+/* ---------- «Data for» og visningen i filterraden ---------- */
+/* Prikken på tannhjulet: «Data for» er ikke Alle (brikken i filterraden sier hva). */
+.innst-knapp { position: relative; justify-content: center; min-width: 44px; }
+.innst-prikk { position: absolute; top: -4px; right: -4px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.innst-prikk[hidden] { display: none; }
+/* Kompakt visning: bare tannhjulet. Navnet leses fortsatt av skjermlesere og står i boblen. */
+html.kompakt .innst-knapp { padding: 0 10px; gap: 0; }
+html.kompakt .innst-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Brikken «Data for: Virksomheter ×» */
+.utvalg { display: inline-flex; align-items: center; gap: 8px; flex: none; max-width: 100%; min-height: 40px; padding: 2px 4px 2px 12px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; }
+.utvalg[hidden] { display: none; }
+.utvalg-ik { display: inline-flex; }
+.utvalg-fjern { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.utvalg-fjern:hover { background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (pointer: coarse), (max-width: 520px) { .utvalg { min-height: 46px; padding-right: 0; } .utvalg-fjern { width: 44px; height: 44px; } }
+/* «Detaljert visning» rett til venstre for visningsvalgene. På smal skjerm står bryteren bare i Innstillinger. */
+.filter-hoyre { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; margin-left: auto; min-width: 0; }
+.detalj-valg { align-items: center; gap: 10px; min-height: 40px; font-size: 14px; color: var(--text2); white-space: nowrap; }
+.detalj-valg .bryter-spor { margin-top: 0; }
+@media (max-width: 1200px) { .detalj-tekst-2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .detalj-valg { position: relative; } .filter-hoyre { gap: 12px 10px; } }
+@media (max-width: 700px) { .detalj-valg { display: none; } .filter-hoyre { flex: 1 1 auto; } }
+/* Ditt arbeidsområde bruker ikke «Data for» */
+.roller-modus .utvalg, .roller-modus .innst-prikk { display: none; }
+@media (forced-colors: active) { .innst-prikk { background: Highlight; forced-color-adjust: none; } .utvalg { border-color: CanvasText; } }
+
+/* «Data for» i Innstillinger: ett kort per valg, med ikon, navn og forklaring */
+.data-rad { display: grid; gap: 6px; clear: both; }
+.data-valg { align-items: center; min-height: 52px; padding: 8px 12px; border: 1px solid var(--l5); }
+.data-valg:has(input:checked) { background: var(--accentSoft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.data-valg:has(input:checked) .radio-hjelp { color: var(--text2); }
+.data-valg input { margin: 0; }
+.data-valg:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.data-ik { display: inline-flex; color: var(--accentInk); }
+.data-ik svg { width: 20px; height: 20px; }
+.data-valg .std { font-weight: 400; font-size: 12px; color: var(--muted); }
+.data-valg:has(input:checked) .std { color: var(--text2); }
+.data-merknad { margin: 8px 0 0; }
+
+/* ---------- etikettlinjen: ikonet foran hvert ledd ---------- */
+.et-ledd { display: inline-flex; align-items: center; gap: 6px; vertical-align: bottom; }
+.et-ik { display: inline-flex; flex: none; color: var(--accentInk); }
+.et-ledd + .et-ledd { margin-left: 3px; }
+.et-ik svg { width: 15px; height: 15px; stroke: currentColor; }
+
+/* ---------- tallmerkene: antall i menyen og i overskriftene, hvite med kant ---------- */
+.tallmerke, .mm-antall, .mm-gtittel .tall, .mm-omr .tall, .mm-pakke .tall, .mm-d-gtittel .tall, .mm-d-knapp .tall, .mm-d-pakke .tall {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 24px; min-height: 20px; padding: 0 8px; box-sizing: border-box;
+  border: 1px solid var(--l3); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font-size: 12.5px; font-weight: 600; line-height: 1.4; letter-spacing: 0.01em; text-transform: none; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.kort-hode .sum, .ogsa-hode .tall { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
+.ogsa-hode { align-items: center; }
+.blokk-tittel .tallmerke { margin-left: 4px; }
+.mm-f-under { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; margin-right: 4px; vertical-align: middle; }
+
+/* ---------- kompakt visning ---------- */
+/* «Flere opplysninger (N)»: knappen finnes bare i kompakt visning; ellers (og på papir) står feltene fremme. */
+.flere-knapp { display: none; align-items: center; gap: 6px; margin-top: 12px; min-height: 32px; text-decoration: none; font-weight: 600; }
+.flere-knapp:hover { text-decoration: underline; }
+.flere-knapp svg { stroke: currentColor; transition: transform .15s; }
+.flere-knapp[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media screen {
+  html.kompakt .flere-knapp { display: inline-flex; }
+  html.kompakt .flere-knapp[aria-expanded="false"] + .flere-innhold { display: none; }
 }
 
+/* Nøkkeltallene: etikett og tall, eller bare ikon og tall i én ramme på smal plass og i kompakt visning (B3). */
+.nk-ik { display: none; color: var(--accentInk); }
+.nk-ik svg { display: block; width: 17px; height: 17px; }
+html.kompakt .nokkeltall { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 0; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); }
+html.kompakt .nokkeltall > div { flex: 0 0 auto; padding: 0; border-left: 0; box-shadow: 1px 0 0 var(--l3); }
+html.kompakt .nokkeltall > div:last-child { box-shadow: none; }
+html.kompakt .nokkeltall dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.kompakt .nokkeltall dd { font-family: inherit; font-size: 15px; font-weight: 600; }
+html.kompakt .nokkeltall dd a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; color: var(--ink); text-decoration: none; }
+html.kompakt .nokkeltall dd a:hover { text-decoration: underline; }
+html.kompakt .nk-ik { display: inline-flex; }
+@media (max-width: 1100px) {
+  .nokkeltall { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 0; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); }
+  .nokkeltall > div { flex: 0 0 auto; padding: 0; border-left: 0; box-shadow: 1px 0 0 var(--l3); }
+  .nokkeltall > div:last-child { box-shadow: none; }
+  .nokkeltall dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nokkeltall dd { font-family: inherit; font-size: 15px; font-weight: 600; }
+  .nokkeltall dd a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; color: var(--ink); text-decoration: none; }
+  .nokkeltall dd a:hover { text-decoration: underline; }
+  .nk-ik { display: inline-flex; }
+}
 /* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
 @media (max-width: 520px) {
+  .filter-hoyre { flex-basis: 100%; }
   .visning { display: flex; width: 100%; box-sizing: border-box; }
   .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
 }
@@ -791,7 +857,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* smal skjerm: kontolinjen i Egne roller («Ikke innlogget» / «Logg inn», arbeidsområdet) får en egen rad under
    visningsvalgene, så den aldri ligger oppå navnet og undertittelen. */
 @media (max-width: 520px) { .topp-indre > .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; } }
-/* «Data for» får plass på 320 px (WCAG 1.4.10): knappene brytes til ny linje i stedet for å gå ut av skjermen. */
+/* Segmentene får plass på 320 px (WCAG 1.4.10): knappene brytes til ny linje i stedet for å gå ut av skjermen. */
 @media (max-width: 400px) { .segment { flex-wrap: wrap; max-width: 100%; } .segment button { padding: 0 10px; } }
 
 /* Innstillinger → Full sidebredde: ingen grense på 1440 piksler */
@@ -857,7 +923,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
    Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
 @media (pointer: coarse) {
-  .knapp, .segment button, .visning-valg, .kart-lenke, .om-lenke, .innst-knapp, .mm-knapp,
+  .knapp, .segment button, .visning-valg, .kart-lenke, .innst-knapp, .detalj-valg, .flere-knapp, .mm-knapp,
   .bredde-valg button { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
@@ -890,7 +956,6 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .forside-hoyre .side-merknad { margin-top: 14px; }
 
 /* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
-.filterlinje .visning { margin-left: auto; }
 /* Nøkkeltallene står øverst i forsidens høyremeny. Tallene lenker til listene sine, så de står i et nav-landemerke. */
 /* Hele ruten (tallet og etiketten) er trykkflaten til lenken, minst 44 × 44 px med grov peker. */
 .nokkeltall > div { position: relative; }
@@ -918,14 +983,11 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .mm-knapp:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
 .mm-knapp svg { stroke: currentColor; }
 .mm-knapp-ikon { color: var(--accent); }
-.mm-antall {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px;
-  border-radius: 12px; background: var(--l2); color: var(--text2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
-}
+.mm-antall { min-width: 28px; min-height: 24px; font-size: 13px; }
 .mm-knapp-pil { color: var(--text2); transition: transform .15s ease; }
 .mm-knapp[aria-expanded="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .mm-knapp[aria-expanded="true"] .mm-knapp-ikon, .mm-knapp[aria-expanded="true"] .mm-knapp-pil { color: var(--surface); }
-.mm-knapp[aria-expanded="true"] .mm-antall { background: color-mix(in srgb, var(--surface) 22%, transparent); color: var(--surface); }
+.mm-knapp[aria-expanded="true"] .mm-antall { background: color-mix(in srgb, var(--surface) 22%, transparent); border-color: transparent; color: var(--surface); }
 .mm-knapp[aria-expanded="true"] .mm-knapp-pil { transform: rotate(180deg); }
 .mm-knapp:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -959,7 +1021,6 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   display: flex; justify-content: space-between; gap: 8px; margin: 0 6px 10px; font-size: 12px; font-weight: 400;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
 }
-.mm-gtittel .tall { letter-spacing: 0.02em; font-size: 13px; }
 .mm-under { margin: 12px 6px 4px; font-size: 13px; font-weight: 700; color: var(--text2); }
 .mm-gtittel + .mm-under { margin-top: 0; }
 .mm-liste, .mm-pakker, .mm-d-liste, .mm-d-pakker { list-style: none; margin: 0; padding: 0; }
@@ -969,7 +1030,6 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   text-align: left; text-decoration: none; cursor: pointer;
 }
 .mm-omr .navn, .mm-pakke .navn, .mm-d-knapp .navn, .mm-d-pakke .navn { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.mm-omr .tall, .mm-pakke .tall, .mm-d-knapp .tall, .mm-d-pakke .tall { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mm-omr:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .mm-omr.mm-vist { background: var(--accentSoft); color: var(--ink); }
 .mm-omr.mm-her { font-weight: 700; color: var(--ink); }
@@ -990,7 +1050,6 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 }
 .mm-pakke:hover { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ab2); }
 .mm-pakke .prikk, .mm-d-pakke .prikk { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--i2); }
-.mm-pakke .tall { color: var(--text2); }
 .mm-pakke.tom .navn { color: var(--text2); }
 .mm-pakke.mm-her, .mm-d-pakke.mm-her { font-weight: 700; background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
 .mm-pakke.mm-her .prikk, .mm-d-pakke.mm-her .prikk { background: var(--accent); border-color: var(--accent); }
@@ -1054,7 +1113,6 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
   text-transform: uppercase; color: var(--muted); outline: none;
 }
 .mm-d-gtittel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mm-d-gtittel .tall { letter-spacing: 0.02em; font-size: 13px; }
 .mm-d-under .mm-under { margin: 10px 4px 4px; }
 .mm-d-omr { border-bottom: 1px solid var(--l2); }
 .mm-d-knapp {
@@ -1131,6 +1189,15 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
 .k-gis { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .k-gis-rekke { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; border-radius: 5px; }
 html.ekstra-tilgj .k-gis { margin-left: 0; }
+/* «Detaljert visning»: forklaringene som liste («Slik gis tilgangen») i stedet for ikonrekken */
+html:not(.kompakt, .ekstra-tilgj) .k-gis { display: none; }
+html:is(.kompakt, .ekstra-tilgj) .k-slik { display: none; }
+.k-slik { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--l4); }
+.k-slik h3 { margin: 0 0 4px; font-weight: 400; }
+.k-slik ul { list-style: none; margin: 0; padding: 0; }
+.k-slik li { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 15px; }
+.k-slik .k-ik:not(.k-ikke) { color: var(--accentInk); }
+.k-slik .k-ik svg { width: 18px; height: 18px; }
 html.ekstra-tilgj .k-gis-rekke { justify-content: flex-start; gap: 4px 12px; }
 .k-ik { display: inline-flex; flex: none; }
 .k-ik svg { display: block; }

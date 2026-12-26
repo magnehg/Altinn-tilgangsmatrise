@@ -23,6 +23,8 @@ const NOKLER = {
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
+/** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
+const APPVERSJON = '0.9.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2852,7 +2854,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <a href="#/om">Om tjenesten</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a>`;
   } catch (f) {
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');

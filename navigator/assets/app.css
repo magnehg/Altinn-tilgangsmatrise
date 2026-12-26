@@ -942,7 +942,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .endr-kat { font-size: 14px; color: var(--muted); padding-top: 2px; }
 .endr-dag a { font-weight: 600; }
 .endr-under { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
-.endr-dag .endr-nye { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.endr-dag .endr-nye { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 36px; padding-left: 18px; list-style: disc; }
+.endr-nye > li::marker { color: var(--accent); }
 .endr-dag summary { min-height: 44px; display: list-item; padding: 10px 0; box-sizing: border-box; color: var(--accent); font-weight: 600; cursor: pointer; }
 .endr-dag details li { padding: 5px 0; }
 .endr-under a { font-weight: 400; }

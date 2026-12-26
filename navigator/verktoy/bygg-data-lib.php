@@ -23,6 +23,7 @@
  *     MigratedApp, migrert korrespondanse eller merket som migrert i tittelen), roller med den gamle plattformen som
  *     kilde, og ukjente rollekoder som bare finnes på grunn av slike tjenester. Referanser til de gamle
  *     tjenestekodene fjernes fra tjenesteregisterpostene, og regler for de utfasede rollene fra reglene.
+ *   - data/endringer.json: endringsloggen, mot de forrige dataene i samme mappe (se endringslogg()).
  *   - data/fjernede.json: {"roller": [...], "tjenester": [...]}, id-ene som er tatt ut.
  *   - «Rollene» er merket med hva de er for brukeren (marker_roller(): gruppe, visningskilde, teknisk, skjult, telles,
  *     tilsvarendePakke, troligFeil). Den interne Hovedadministrator-rollen og vergemålsområdene står ikke i «roller» på
@@ -2201,6 +2202,129 @@ function minnegrense(): int
     };
 }
 
+/** Navnene i en liste som tekst: «A, B, C og 4 til». */
+function navneliste(array $navn): string
+{
+    $rest = count($navn) - 5;
+    return implode(', ', array_slice($navn, 0, $rest > 1 ? 5 : null)) . ($rest > 1 ? " og $rest til" : '');
+}
+
+/**
+ * Endringsloggen (data/endringer.json): sammenligner de nye dataene med de forrige og legger linjene øverst i loggen.
+ *   status  statuskoden per tjeneste, så neste sammenligning slipper å lese detaljfila (12 MB)
+ *   logg    [{tid, kat, type, id, navn, eier, tekst}], nyeste først; id er null når siden ikke finnes lenger
+ * $gammel er de forrige datafilene (navn → innhold). Mangler de, beholdes loggen uten nye linjer, så første bygg ikke
+ * melder alt som nytt.
+ */
+function endringslogg(array $ny, array $gammel): array
+{
+    $status = [];
+    foreach ($ny['tjenester-detaljer'] as $id => $d) {
+        $s = $d['felt']['status'] ?? null;
+        if (is_string($s) && $s !== '') {
+            $status[$id] = $s;
+        }
+    }
+    $forrige = is_array($gammel['endringer'] ?? null) ? $gammel['endringer'] : [];
+    $logg = $forrige['logg'] ?? [];
+    $filer = ['tjenester', 'pakker', 'roller', 'eiere', 'omrader', 'tilganger'];
+    foreach ($filer as $f) {
+        if (!is_array($gammel[$f] ?? null)) {
+            return ['status' => dikt($status), 'logg' => $logg];
+        }
+    }
+    $nye = [];
+    $legg = static function (string $kat, string $type, int|string|null $id, string $navn, ?string $eier, string $tekst) use (&$nye, $ny): void {
+        $nye[] = ['tid' => $ny['meta']['hentet'], 'kat' => $kat, 'type' => $type, 'id' => $id === null ? null : (string) $id,
+            'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst];
+    };
+    $per_id = static fn(array $l): array => array_column($l, null, 'id');
+    // Tekniske roller vises ikke i Navigatøren og logges ikke.
+    $roller = static fn(array $l): array => $per_id(array_filter($l, static fn($r) => empty($r['skjult'])));
+    [$tj, $gtj] = [(array) $ny['tjenester'], $gammel['tjenester']];
+    [$pak, $gpak] = [$per_id($ny['pakker']), $per_id($gammel['pakker'])];
+    [$rol, $grol] = [$roller($ny['roller']), $roller($gammel['roller'])];
+    [$til, $gtil] = [(array) $ny['tilganger'], $gammel['tilganger']];
+
+    foreach ($tj as $id => $t) {
+        $g = $gtj[$id] ?? null;
+        if ($g === null) {
+            $legg('ny', 'tjeneste', $id, $t['tittel'], $t['eier'], ($status[$id] ?? '') === 'UnderDevelopment' ? 'Under utvikling' : '');
+            continue;
+        }
+        $s = $status[$id] ?? null;
+        if ($s !== null && isset($forrige['status']) && $s !== ($forrige['status'][$id] ?? null)) {
+            $legg('status', 'tjeneste', $id, $t['tittel'], $t['eier'], 'Ny status: ' . tjenestestatus($s)['navn']);
+        }
+        $e = [];
+        if ($t['enkeltvis'] !== $g['enkeltvis']) {
+            $e[] = $t['enkeltvis'] ? 'Kan nå gis som enkelttilgang' : 'Kan ikke lenger gis som enkelttilgang';
+        }
+        if ($t['synlig'] !== $g['synlig']) {
+            $e[] = $t['synlig'] ? 'Er nå synlig i Altinn' : 'Er ikke lenger synlig i Altinn';
+        }
+        if ($e) {
+            $legg('enkelt', 'tjeneste', $id, $t['tittel'], $t['eier'], implode('. ', $e));
+        }
+        // Tjenester lagt til i og tatt ut av pakker logges på pakken; her står rollene og endrede handlinger.
+        [$na, $da] = [(array) ($til[$id] ?? []), $gtil[$id] ?? []];
+        $deler = ['Gis nå av' => [], 'Gis ikke lenger av' => [], 'Endrede handlinger for' => []];
+        foreach ($na + $da as $n => $_) {
+            [$type, $kilde] = explode(':', (string) $n, 2);
+            $x = $type === 'rolle' ? ($rol[$kilde] ?? $grol[$kilde] ?? null) : ($pak[$kilde] ?? null);
+            $hva = !isset($da[$n]) ? 'Gis nå av' : (!isset($na[$n]) ? 'Gis ikke lenger av' : 'Endrede handlinger for');
+            if ($x === null || ($hva === 'Endrede handlinger for' ? !array_diff($na[$n], $da[$n]) && !array_diff($da[$n], $na[$n]) : $type !== 'rolle')) {
+                continue;
+            }
+            $deler[$hva][] = $x['navn'];
+        }
+        $deler = array_filter($deler);
+        if ($deler) {
+            $legg('tilgang', 'tjeneste', $id, $t['tittel'], $t['eier'],
+                implode('. ', array_map(static fn($k, $v) => $k . ' ' . navneliste($v), array_keys($deler), $deler)));
+        }
+    }
+    foreach (array_diff_key($gtj, $tj) as $t) {
+        $legg('borte', 'tjeneste', null, $t['tittel'], $t['eier'], '');
+    }
+    foreach (['pakke' => [$pak, $gpak, 'pakker', 'Ny tilgangspakke', 'Tilgangspakken er fjernet'],
+        'rolle' => [$rol, $grol, 'roller', 'Ny rolle', 'Rollen er fjernet'],
+        'eier' => [$per_id($ny['eiere']), $per_id($gammel['eiere']), 'eiere', 'Ny tjenesteeier', 'Har ingen tjenester lenger']] as $type => [$na, $da, $kat, $nytt, $vekk]) {
+        foreach ($na as $id => $x) {
+            $g = $da[$id] ?? null;
+            if ($g === null) {
+                $legg($kat, $type, $id, $x['navn'], null, $nytt);
+                continue;
+            }
+            // Innholdet: tjenestene i pakken og pakkene rollen gir. Nye og fjernede tjenester og pakker har egne linjer.
+            [$felt, $n, $f] = $type === 'pakke' ? ['tjenester', $tj, $gtj] : ['pakker', $pak, $gpak];
+            $navn = static fn(array $ider): string => navneliste(array_map(static fn($i) => $n[$i]['tittel'] ?? $n[$i]['navn'], $ider));
+            $begge = static fn($i): bool => isset($n[$i], $f[$i]);
+            $inn = $type === 'eier' ? [] : array_values(array_filter(array_diff($x[$felt], $g[$felt]), $begge));
+            $ut = $type === 'eier' ? [] : array_values(array_filter(array_diff($g[$felt], $x[$felt]), $begge));
+            if ($inn || $ut) {
+                $legg($kat, $type, $id, $x['navn'], null, implode('. ', array_filter([$inn ? 'Lagt til: ' . $navn($inn) : '', $ut ? 'Tatt ut: ' . $navn($ut) : ''])));
+            }
+        }
+        foreach (array_diff_key($da, $na) as $x) {
+            $legg($kat, $type, null, $x['navn'], null, $vekk);
+        }
+    }
+    foreach (['tjeneste' => [$tj, $gtj, 'tittel'], 'pakke' => [$pak, $gpak, 'navn'], 'rolle' => [$rol, $grol, 'navn'],
+        'omrade' => [$per_id($ny['omrader']), $per_id($gammel['omrader']), 'navn']] as $type => [$na, $da, $felt]) {
+        foreach (array_intersect_key($na, $da) as $id => $x) {
+            $g = $da[$id];
+            $e = array_filter([$x[$felt] !== $g[$felt] ? 'Nytt navn, het før «' . $g[$felt] . '»' : '',
+                ($x['beskrivelse'] ?? null) !== ($g['beskrivelse'] ?? null) ? 'Ny beskrivelse' : '']);
+            if ($e) {
+                $legg('tekst', $type, $id, $x[$felt], $x['eier'] ?? null, implode('. ', $e));
+            }
+        }
+    }
+    // shortcut: loggen har de 1000 siste linjene, bytt til én fil per år når noen trenger eldre historikk
+    return ['status' => dikt($status), 'logg' => array_slice(array_merge($nye, $logg), 0, 1000)];
+}
+
 /**
  * Stopper hvis nøkkeltall har falt mye siden forrige datasett (f.eks. fordi en kilde svarte med for lite).
  * $maksFall 0.3 = mer enn 30 % nedgang i antall tjenester, tilganger, pakker, roller, områder, eiere eller
@@ -2314,6 +2438,11 @@ function bygg_kjor(array $valg): array
         if (isset($valg['maks_fall'])) {
             sjekk_mot_forrige($data['meta']['antall'], $ut, (float) $valg['maks_fall']);
         }
+        $gammel = [];
+        foreach (['tjenester', 'pakker', 'roller', 'eiere', 'omrader', 'tilganger', 'endringer'] as $f) {
+            $gammel[$f] = json_decode((string) @file_get_contents(aktiv_datamappe($ut) . "/$f.json"), true);
+        }
+        $data['endringer'] = endringslogg($data, $gammel);
         $mappe = publiser($data, $ut, !empty($valg['versjonert']));
         $t2 = microtime(true);
         if (isset($valg['regellager'])) {

@@ -58,10 +58,30 @@ function sjekk(string $navn, bool $vilkar, string $detalj = ''): void
     }
 }
 
-echo "Tidsplanen for datahentingen og policyfilen (uten server)\n";
 define('DATANAVIGATOR_API', true);
 require_once __DIR__ . '/../api/oppdater.php';
 require_once __DIR__ . '/bygg-data-lib.php';
+echo "Endringsloggen (uten server)\n";
+$grunn = static fn(array $tj, array $til, array $pakketj, array $d): array => ['meta' => ['hentet' => '2026-12-27T08:00:00+00:00'], 'tjenester' => $tj, 'tilganger' => $til,
+    'pakker' => [['id' => 'p1', 'navn' => 'Lønn', 'beskrivelse' => '', 'tjenester' => $pakketj, 'roller' => []]], 'eiere' => [['id' => 'e', 'navn' => 'Etaten']], 'omrader' => [],
+    'roller' => [['id' => 'dagl', 'navn' => 'Daglig leder', 'beskrivelse' => '', 'pakker' => ['p1']], ['id' => 'x', 'navn' => 'Teknisk', 'skjult' => true, 'pakker' => []]], 'tjenester-detaljer' => $d];
+$tj1 = static fn(string $t, bool $enkelt = false): array => ['tittel' => $t, 'beskrivelse' => '', 'eier' => 'Etaten', 'enkeltvis' => $enkelt, 'synlig' => true];
+$st = static fn(string $s): array => ['felt' => ['status' => $s]];
+$for = $grunn(['a' => $tj1('A'), 'b' => $tj1('B'), 'c' => $tj1('C')], ['a' => ['rolle:dagl' => ['read'], 'rolle:x' => ['read']]], ['a'], ['a' => $st('UnderDevelopment'), 'b' => $st('Completed')]);
+$forste = Navigatoren\Bygg\endringslogg($for, []);
+sjekk('første bygg melder ingenting som nytt, men lagrer statusene', $forste['logg'] === [] && $forste['status'] === ['a' => 'UnderDevelopment', 'b' => 'Completed'], json_encode($forste));
+$for['endringer'] = $forste;
+sjekk('samme data to ganger gir ingen linjer', Navigatoren\Bygg\endringslogg($for, $for)['logg'] === []);
+$etter = $grunn(['a' => $tj1('A', true), 'b' => $tj1('Bedre B'), 'd' => $tj1('D')], ['a' => ['rolle:dagl' => ['read', 'write']], 'b' => ['rolle:dagl' => ['read'], 'pakke:p1' => ['read']]], ['a', 'b', 'd'], ['a' => $st('Completed'), 'b' => $st('Completed'), 'd' => $st('UnderDevelopment')]);
+$el = Navigatoren\Bygg\endringslogg($etter, $for)['logg'];
+$linjer = array_map(static fn($x) => $x['kat'] . '|' . ($x['id'] ?? '-') . '|' . $x['navn'] . '|' . $x['tekst'], $el);
+sjekk('hver kategori får sin linje; tekniske roller logges ikke, og en ny tjeneste gir ikke linje på pakken', $linjer === ['status|a|A|Ny status: Fullført', 'enkelt|a|A|Kan nå gis som enkelttilgang',
+    'tilgang|a|A|Endrede handlinger for Daglig leder', 'tilgang|b|Bedre B|Gis nå av Daglig leder', 'ny|d|D|Under utvikling', 'borte|-|C|', 'pakker|p1|Lønn|Lagt til: Bedre B',
+    'tekst|b|Bedre B|Nytt navn, het før «B»'], implode("\n", $linjer));
+$etter['endringer'] = ['status' => [], 'logg' => array_fill(0, 1000, $el[0])];
+sjekk('loggen har høyst 1000 linjer', count(Navigatoren\Bygg\endringslogg($for, $etter)['logg']) === 1000);
+
+echo "Tidsplanen for datahentingen og policyfilen (uten server)\n";
 $oslo = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Europe/Oslo')))->getTimestamp();
 $plan = ['minsteAvstand' => null, 'ventEtterFeil' => 1800];
 foreach ([['01:10', '02:00'], ['02:01', '04:00'], ['04:12', '06:00'], ['06:00', '07:00'], ['23:59', '24:00'], ['03:30', '04:00']] as [$fra, $til]) {
@@ -870,6 +890,10 @@ sjekk('/api/kart/x gir 404', hent('GET', '/api/kart/x')['status'] === 404);
 sjekk('POST /api/kart gir 405', hent('POST', '/api/kart')['status'] === 405);
 sjekk('data/kart.json er stengt', hent('GET', '/data/kart.json')['status'] === 403);
 
+$x = hent('GET', '/api/endringer');
+$kat = array_unique(array_column($x['json'] ?? [], 'kat'));
+sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst']) === []
+    && array_column($x['json'], 'tid') === (static function (array $t) { rsort($t); return $t; })(array_column($x['json'], 'tid')), json_encode($kat));
 echo "malsystemer (Datakart: ArchiMate)\n";
 // Målsystemene fra tjenesteregisteret (resourceReferences med typen ApplicationId eller MaskinportenScope) per tjeneste.
 $x = hent('GET', '/api/malsystemer');

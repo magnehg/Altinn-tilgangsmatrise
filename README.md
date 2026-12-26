@@ -252,6 +252,10 @@ Uten `AXE_CORE` kjøres bare de egne sjekkene: kontrast for all synlig tekst (og
 
 **Mobil og nettbrett:** `test-datakart.js`, `test-roller.js` og `test-testutgave.js` kjører også en mobilsjekk (`navigator/verktoy/mobil.js`) med Playwright-enhetene iPhone 13 (390 px) og iPad Mini (768 px) i lyst og mørkt tema, og en smal telefon på 360 px: alle ruter i Utforsk og Datakart med Innstillinger, søkeforslag, megamenyen for fullmaktsområdene (dialogen) og utskriftsvisningen åpne, Ditt arbeidsområde innlogget (arbeidsområde, rolle, samlet tilgang, skreddersydd pakke, logg, innstillinger, rapport og bekreftelse) og testutgaven med banneret og eksempelarbeidsområdet. Sjekken krever at siden ikke ruller vannrett, at ingenting går ut over skjermkanten (brede tabeller ligger i egen rullboks), at ingen tekst ligger oppå annen tekst, og at knapper, faner, brikker og skjemafelt har minst 44 × 44 px trykkflate på berøringsskjerm (`pointer: coarse`). Unntatt er lenker i løpende tekst og i tabellceller, punktene i Datakart (de har en usynlig trykkflate på 44 × 44 px rundt tegningen) og boksene i klyngegrafen. `test-datakart.js` prøver i tillegg Datakart med berøring: zoom, et trykk like ved et tjenestepunkt og skuffen.
 
+## Endringer og tips
+
+Hver gang dataene bygges, sammenlignes de med de forrige, og forskjellene legges øverst i `data/endringer.json` (`endringslogg()` i `verktoy/bygg-data-lib.php`, de 1000 siste linjene). Siden `#/endringer` og boksen «Siste endringer» på forsiden viser loggen. Meldingene på `#/tips` og i boksen «Tips og nytt» står i `TIPS` i `navigator/assets/app.js`, nyeste først; en ny melding legges inn der.
+
 ## Versjonsnummer
 
 Navigatøren har versjonsnummer på formen `hoved.under.rettelse`. Det står i `APPVERSJON` i `navigator/assets/app.js` og vises i bunnteksten. Øk siste tall ved rettelser, det midterste ved ny funksjon og det første ved større omlegginger. 1.0.0 er første utgave i produksjon. Datoen for dataene vises for seg og følger ikke versjonsnummeret.

@@ -36,6 +36,7 @@
  *   GET /api/malsystemer  målsystemet for hver tjeneste der tjenesteregisteret oppgir det (resourceReferences med
  *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
  *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
+ *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json). for= filtrerer ikke.
  * Felles parametre:
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype, og søket (se /api/sok).
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
@@ -1177,6 +1178,14 @@ function rute_malsystemer(array $D): array
     return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester']]; // {} også når ingen har målsystem
 }
 
+/** Endringsloggen (nyeste først), lik for alle valg av «Data for». Tom på data bygget før loggen fantes. */
+function rute_endringer(): array
+{
+    filtre();
+    $d = json_decode((string) @file_get_contents(datamappe() . '/endringer.json'), true);
+    return is_array($d['logg'] ?? null) ? $d['logg'] : [];
+}
+
 /* ---------- utsending ---------- */
 
 function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null): void
@@ -1283,7 +1292,7 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer', 'endringer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|'
@@ -1299,7 +1308,7 @@ function kjor(): void
             rute_kart($etag, $hode); // leser bare kartfila, ikke de andre datafilene
             return;
         }
-        $D = data();
+        $D = $navn === 'endringer' ? [] : data();
         $svar = match ($navn) {
             'meta' => rute_meta($D),
             'omrader' => rute_omrader($D),
@@ -1312,6 +1321,7 @@ function kjor(): void
             'tjenester' => rute_tjenester($D),
             'rolleliste' => rute_rolleliste($D),
             'malsystemer' => rute_malsystemer($D),
+            'endringer' => rute_endringer(),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };
         // «*» betyr «hvilken som helst versjon»; svar 304 først når vi vet at ressursen finnes.

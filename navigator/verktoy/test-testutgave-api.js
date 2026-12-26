@@ -135,6 +135,7 @@ function forskjell(a, b, sti = '') {
   for (const v of ['', 'for=person', 'for=virksomhet', 'for=alle', 'for=organisasjon&versjon=begge', 'enkeltvis=1']) { legg('tjenester', v); legg('rolleliste', v); }
   for (const v of ['', 'versjon=begge', 'versjon=2', 'a2=1', 'for=person']) legg('kart', v);
   for (const v of ['', 'for=virksomhet', 'sektor=privat']) legg('malsystemer', v);
+  legg('endringer', ''); legg('endringer', 'for=barn'); legg('endringer/x', '');
   // Feil og ugyldige verdier
   for (const [s, q] of [
     ['meta', 'versjon=4'], ['meta', 'versjon[]=2'], ['meta', 'a2=kanskje'], ['meta', 'for=barn'], ['meta', 'enkeltvis=kanskje'], ['omrader', 'versjon=x&for=y'],

@@ -7,6 +7,7 @@
  * Nettverkskartet er skjult inntil videre og vises bare med #/datakart?nettverk=1.
  * #/enkelttilganger lister tjenestene som kan delegeres enkeltvis, gruppert per tjenesteeier, med søk og filter.
  * #/omrader, #/pakker, #/tjenester og #/rolleliste er listene over områder, pakker, tjenester og roller, med søk og filter.
+ * #/endringer er endringsloggen med kategorifilter, og #/tips er meldingene i TIPS.
  * #/roller… er Ditt arbeidsområde (egne roller og skreddersydde tilgangspakker); koden ligger i roller.js, roller.css og roller-tekster.js
  * og lastes først når en rolle-rute åpnes. */
 
@@ -24,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.9.0';
+const APPVERSJON = '0.10.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -85,6 +86,7 @@ const ikonEl = (navn) => { const s = document.createElement('span'); s.className
 const ikon = {
   omrader: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>',
   apne: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>',
+  filter: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5 H20 L14 12.5 V18 L10 20.5 V12.5 Z"></path></svg>',
   hjem: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 L12 4 L21 11.5 M5.5 9.8 V20 H10 V14.5 H14 V20 H18.5 V9.8"></path></svg>',
   pil: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
   ned: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
@@ -320,11 +322,14 @@ function lesRute() {
   if (em) return { type: 'enkelttilganger', q: em[1] || '' };
   const lm = /^(omrader|pakker|tjenester|rolleliste)(?:\?(.*))?$/s.exec(hs);
   if (lm) return { type: 'liste', side: lm[1], q: lm[2] || '' };
+  const nm = /^endringer(?:\?(.*))?$/s.exec(hs);
+  if (nm) return { type: 'endringer', q: nm[1] || '' };
   const deler = hs.split('/').map((d) => { try { return decodeURIComponent(d); } catch { return d; } });
   const [type, a, b] = deler;
   if (type === 'pakke' && a) return { type, id: a, tj: b || null };
   if (['tjeneste', 'rolle', 'eier', 'omrade'].includes(type) && a) return { type, id: a };
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
+  if (type === 'tips') return { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
@@ -1152,8 +1157,8 @@ function initVindusbredde() {
  *  pakke eller én enkelttilgang. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.
  *  Fargen skiller veien: aksent for pakken, kobber (--kobber) for den direkte enkelttilgangen.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere, lenkene virker og tekstene kan
- *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (skjult på bred
- *  skjerm, synlig når kolonnene stables på smal skjerm). Størrelsen følger bredden (container query), så «Hele bredden»
+ *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (bare for
+ *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
  *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
  *  rutenettet med CSS. */
 function tilgangsfigur(u) {
@@ -1190,9 +1195,9 @@ ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-str
 <p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
 ${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="tf-strek"></i>')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res tf-res-p"><span class="skjult">Tilgangspakken gir:</span><span class="tf-tjenester" aria-hidden="true">${tj.repeat(4)}</span><p class="tf-tekst">Én tjeneste per enkelttilgang</p></div>
-<div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én tjeneste</p></div>
-<div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Bestemt av tjenesteeieren</p></div>
+<div class="tf-res tf-res-p"><span class="skjult">Tilgangspakken gir:</span><span class="tf-tjenester" aria-hidden="true">${tj.repeat(4)}</span><p class="tf-tekst">Tjenestene som inngår i tilgangspakken</p></div>
+<div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én enkelt tjeneste</p></div>
+<div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Tjenesteeieren bestemmer hva det gis tilgang til</p></div>
 </div></div>
 <figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
@@ -1246,7 +1251,10 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
 ]).join('\n');
 /** Velgeren i høyremenyen: de samme tre valgene som «Data for» i Innstillinger. */
 const velgFor = () => `<div class="segment velg-for" role="group" aria-labelledby="velg-t">${DATA_FOR.map(([v]) => `<button type="button" data-velg-for="${v}" aria-pressed="${tilstand.for === v}">${GJELDER[v]}</button>`).join('')}</div>`;
-async function visStart() {
+async function visStart(nr) {
+  // Loggen er et tillegg: feiler den, vises forsiden likevel.
+  const logg = await hentEndringer().catch(() => []);
+  if (nr !== tilstand.teller) return;
   const meta = tilstand.meta;
   const u = meta.utvalg;
   const alle = tilstand.omrader;
@@ -1280,6 +1288,7 @@ ${velgFor()}
 ${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
+${forsideNytt(logg)}
 <p class="etikett"><span>Kom i gang</span></p>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
@@ -2540,6 +2549,111 @@ ${omTekst}</div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: s.smule }]);
 }
 
+/* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og meldingene (TIPS) ---------- */
+// Nedtrekksmenyen med filterboksene lukkes ved trykk utenfor.
+document.addEventListener('pointerdown', (e) => { const d = $('[data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
+/** Kategoriene i loggen: [nøkkel, navn, vises fra start]. Nøklene settes av endringslogg() i verktoy/bygg-data-lib.php. */
+const ENDRINGER = [
+  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true],
+  ['enkelt', 'Enkelttilgang og synlighet', true], ['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true],
+  ['roller', 'Roller', true], ['eiere', 'Tjenesteeiere', true], ['tekst', 'Navn og beskrivelser', false],
+];
+const ENDR_NAVN = Object.fromEntries(ENDRINGER);
+const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
+const osloDag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
+const hentEndringer = () => api('endringer', { filtre: false });
+/* Meldingene på #/tips og i boksen på forsiden, nyeste først. id: står i adressen (#/tips/<id>) og endres ikke. tid: norsk tid.
+ * shortcut: meldingene ligger i koden, bytt til lagring på serveren når flere skal skrive selv. */
+const TIPS = [
+  { id: 'endringer', tid: '2026-12-26T15:30', forfatter: 'Navigatøren', tittel: 'Følg med på hva som endres i Altinn',
+    html: '<p>Siden <a href="#/endringer">Endringer</a> viser nye og fjernede tjenester, ny status og andre endringer, sortert på dato.</p>' },
+  { id: 'enkelttilganger', tid: '2026-12-26T14:10', forfatter: 'Navigatøren', tittel: 'Slik finner du tjenester som kan gis én og én',
+    html: '<p>Noen tjenester kan gis direkte, uten en hel tilgangspakke. Åpne <a href="#/enkelttilganger">Enkelttilganger</a> for å se alle, sortert etter tjenesteeier.</p>' },
+];
+/** Like endringer fra samme eier samme dag samles i én post: [{dag, kat, eier, tekst, linjer}], i loggens rekkefølge. */
+function samleEndringer(logg) {
+  const poster = new Map();
+  for (const x of logg) {
+    const dag = osloDag.format(new Date(x.tid));
+    const nokkel = JSON.stringify([dag, x.kat, x.eier, x.tekst, x.type === 'tjeneste' ? '' : x.navn]);
+    if (!poster.has(nokkel)) poster.set(nokkel, { dag, kat: x.kat, eier: x.eier, tekst: x.tekst, linjer: [] });
+    poster.get(nokkel).linjer.push(x);
+  }
+  return [...poster.values()];
+}
+const endrNavn = (x) => (x.id === null ? esc(x.navn) : `<a href="${lenke(x.type, x.id)}">${esc(x.navn)}</a>`);
+const postTittel = (p) => (p.linjer.length > 1 ? `${pl(p.linjer.length, 'tjeneste', 'tjenester')} fra ${p.eier}` : p.linjer[0].navn);
+const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under">${esc(t)}</span>`; };
+/** Forsiden: tips og siste endringer i hver sin boks. */
+function forsideNytt(logg) {
+  const rad = (href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}"><span class="navn"><span>${esc(tittel)}</span>${endrUnder(under)}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
+  const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
+${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
+<p><a href="${href}">${alle}</a></p></section>`;
+  const poster = samleEndringer(logg.filter((x) => ENDR_STANDARD.includes(x.kat))).slice(0, 4);
+  return boks('forside-tips-t', 'Tips og nytt', TIPS.slice(0, 3).map((t) => rad(lenke('tips', t.id), t.tittel, '', t.tid)), '#/tips', 'Alle tips')
+    + boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
+      const x = p.linjer[0];
+      return rad(p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), postTittel(p), p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat], p.dag);
+    }), '#/endringer', 'Alle endringer');
+}
+function endringslisteHtml(logg, valgt) {
+  const dager = new Map();
+  for (const p of samleEndringer(logg.filter((x) => valgt.has(x.kat)))) dager.set(p.dag, [...(dager.get(p.dag) || []), p]);
+  const post = (p) => `<li><span class="endr-kat">${esc(ENDR_NAVN[p.kat])}</span><div>${p.linjer.length > 1
+    ? `<strong>${esc(postTittel(p))}</strong>${endrUnder(p.tekst)}<details><summary>Vis tjenestene</summary><ul>${p.linjer.map((x) => `<li>${endrNavn(x)}</li>`).join('')}</ul></details>`
+    : `${endrNavn(p.linjer[0])}${endrUnder(p.eier, p.tekst)}`}</div></li>`;
+  // Nye tjenester står hver for seg, i to kolonner.
+  const nye = (l) => (l.length ? `<li><span class="endr-kat">${esc(ENDR_NAVN.ny)}</span><ul class="endr-nye">${l.map((x) => `<li>${endrNavn(x)}${endrUnder(x.eier, x.tekst)}</li>`).join('')}</ul></li>` : '');
+  return [...dager].map(([dag, poster]) => `<section class="kort endr-dag" aria-labelledby="d-${dag}"><div class="kort-hode"><h2 id="d-${dag}">${norskDato(dag)}</h2></div>
+<ul>${nye(poster.filter((p) => p.kat === 'ny').flatMap((p) => p.linjer))}${poster.filter((p) => p.kat !== 'ny').map(post).join('')}</ul></section>`).join('')
+    || '<p class="mer">Ingen endringer i kategoriene du har valgt.</p>';
+}
+async function visEndringer(rute, nr) {
+  const logg = await hentEndringer();
+  if (nr !== tilstand.teller) return;
+  const vis = new URLSearchParams(rute.q).get('vis');
+  const valgt = new Set(vis === null ? ENDR_STANDARD : vis.split(',').filter((k) => k in ENDR_NAVN));
+  $('#innhold').innerHTML = `<div class="inn">
+<h1 class="h1" tabindex="-1">Endringer</h1>
+<p class="ingress">Endringer i Altinn, sortert på dato.</p>
+<div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
+<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><span id="endr-status" role="status" aria-live="polite"></span></div>
+<div id="endr-liste"></div>
+</div>`;
+  const bokser = [...document.querySelectorAll('[data-endr-filter] input')];
+  const tegn = () => {
+    $('#endr-liste').innerHTML = endringslisteHtml(logg, valgt);
+    $('#endr-status').textContent = `Viser ${fmt(logg.filter((x) => valgt.has(x.kat)).length)} av ${fmt(logg.length)} endringer`;
+  };
+  const oppdater = () => {
+    valgt.clear();
+    for (const b of bokser) if (b.checked) valgt.add(b.value);
+    const standard = [...valgt].join() === ENDR_STANDARD.join();
+    history.replaceState(history.state, '', `${location.pathname}${location.search}#/endringer${standard ? '' : '?vis=' + [...valgt].join()}`);
+    tegn();
+  };
+  tegn();
+  const boks = $('[data-endr-filter]');
+  boks.addEventListener('change', oppdater);
+  boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open) { boks.open = false; $('summary', boks).focus(); } });
+  for (const [knapp, paa] of [['alle', true], ['ingen', false]]) $(`[data-endr-${knapp}]`).addEventListener('click', () => { for (const b of bokser) b.checked = paa; oppdater(); });
+  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om endringene</span></p><div class="panel">
+<p>Navigatøren sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget.</p>
+<p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
+<p><a href="#/tips">Tips og nytt</a></p></div></div>`;
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
+}
+function visTips() {
+  $('#innhold').innerHTML = `<div class="inn">
+<h1 class="h1" tabindex="-1">Tips og nytt</h1>
+${TIPS.map((t) => `<article class="kort tips"><h2 id="h-${t.id}" tabindex="-1"><a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a></h2>
+<p class="tips-meta"><time datetime="${t.tid}">${norskDato(t.tid)} kl. ${t.tid.slice(11).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>${t.html}</article>`).join('')}
+</div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tips og nytt' }]);
+}
+
 /* ---------- #/datakart: oversikten og nettverkskartet (kart.js lastes første gang) ---------- */
 function lastKart() {
   if (!kart.mod) {
@@ -2876,9 +2990,11 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);
     else if (rute.type === 'liste') await visListe(rute, nr);
+    else if (rute.type === 'endringer') await visEndringer(rute, nr);
+    else if (rute.type === 'tips') visTips();
     else if (rute.type === 'roller') await visRoller(rute, nr);
     else if (rute.type === 'ukjent') throw Object.assign(new Error('Siden finnes ikke.'), { status: 404 });
-    else await visStart();
+    else await visStart(nr);
   } catch (f) {
     if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
@@ -2892,7 +3008,7 @@ async function vis({ filterEndring = false } = {}) {
   tilstand.bla = null;
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).
   const smal = matchMedia('(max-width: 900px)').matches;
-  if (rute.type === 'om' && rute.del) {
+  if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
     if (hd) { hd.scrollIntoView({ block: 'start' }); if (!tilstand.forsteVisning) hd.focus({ preventScroll: true }); }
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {

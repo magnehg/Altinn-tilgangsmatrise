@@ -646,7 +646,7 @@ export function lagApi({ hent }) {
       const navn = deler[0];
       const arg = deler.length > 1 ? dekodSti(deler.slice(1).join('/')) : null;
       if (['pakke', 'tjeneste', 'rolle', 'eier'].includes(navn) && (arg === null || arg === '')) throw new ApiFeil('Id mangler.', 400);
-      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
+      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer', 'endringer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
       if (navn === 'kart') {
         P.filtre(); // for= valideres som på de andre rutene
         const tekst = await hent('kart', true);
@@ -659,6 +659,10 @@ export function lagApi({ hent }) {
         const tekst = await hent('malsystemer', true);
         if (!tekst) throw new ApiFeil('Datafilen tjenester-detaljer.json mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
+      }
+      if (navn === 'endringer') {
+        P.filtre();
+        return { status: 200, json: JSON.stringify((await hent('endringer')).logg) };
       }
       const D = await data();
       let ut;

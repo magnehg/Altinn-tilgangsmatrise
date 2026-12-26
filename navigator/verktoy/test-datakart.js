@@ -711,7 +711,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: «Velg hva du vil se» med tekst, velgeren Virksomheter | Privatperson | Alle og de to boksene i bredden', fs.velgT === 'Velg hva du vil se' && fs.velgTekst && fs.velger === 'Virksomheter:false,Privatperson:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgT, fs.velgTekst, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,ogsa,ogsa,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));
@@ -763,7 +763,7 @@ const grafen = (side) => side.evaluate(() => {
     && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && h === 'meny:mm-panel:false') && fg.lenker.some(([t, h]) => /^1.700 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
     && fg.figcaption === 'Se tjenestene som kan gis som enkelttilgang', JSON.stringify(fg.lenker));
   sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
-    fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Én tjeneste per enkelttilgang/.test(fg.tekst) && /Bestemt av tjenesteeieren/.test(fg.tekst) && /Enhetsregisteret ?Rolle knyttet til en virksomhet/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
+    fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Tjenestene som inngår i tilgangspakken/.test(fg.tekst) && /Tjenesteeieren bestemmer hva det gis tilgang til/.test(fg.tekst) && /Enhetsregisteret ?Rolle knyttet til en virksomhet/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
   sjekk('figuren: pilene er pynt (aria-hidden), og det de sier, står som tekst for skjermlesere (skjult på bred skjerm)', fg.pilerSkjult && fg.pilerSynlige === 7 && !fg.flytSynlig
     && fg.flyt.map((x) => x.join(':')).join('|') === 'tf-a:Tilgangspakker følger automatisk|tf-a:Gir en hel tilgangspakke|tf-k:Gir én enkelttilgang direkte', JSON.stringify([fg.pilerSynlige, fg.flyt]));
   sjekk('figuren: den direkte enkelttilgangen tegnes i kobber (--kobber, ikke --ok), pakken i aksent', /^#[0-9a-f]{6}$/.test(fg.kobberVar) && /^#[0-9a-f]{6}$/.test(fg.kobberInkVar) && fg.kobber !== fg.ok
@@ -784,6 +784,10 @@ const grafen = (side) => side.evaluate(() => {
     const b = {};
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
+    await f2.setViewportSize({ width: 390, height: 844 }); await f2.waitForTimeout(150);
+    const mob = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility()).length; return [getComputedStyle(f.querySelector('.tf-rute')).display, syn('.tf-pil'), syn('.tf-tekst, .tf-liten, figcaption'), syn('.tf-navn')]; });
+    sjekk('figuren på mobil: samme tegning med alle pilene og navnene, uten forklarende tekst, og ingenting går utenfor', mob.join() === 'grid,7,0,4' && await utenfor() === 0, mob.join());
+    await f2.setViewportSize({ width: 1100, height: 900 });
     await dataFor(f2, 'person');
     await f2.waitForSelector('#forside-figur a[href="#/rolle/privatperson"]');
     const fpg = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
@@ -1121,7 +1125,7 @@ const grafen = (side) => side.evaluate(() => {
   }));
   // ---------- navn, logo, slagord og bunntekst på alle ruter ----------
   for (const [navn, h] of [['oversikt', '#/'], ['Om', '#/om'], ['Om (del)', '#/om/personvern'], ['Datakart', '#/datakart'], ['Datakart: Hvem eier hva', '#/datakart?visning=eiere'], ['Nettverkskart med valg', '#/datakart?valgt=pakke:regnskapsforer-lonn&nettverk=1'],
-    ['enkelttilganger', '#/enkelttilganger'], ['områdeliste', '#/omrader'], ['pakkeliste', '#/pakker'], ['tjenesteliste', '#/tjenester'], ['rolleliste', '#/rolleliste'], ['pakke', '#/pakke/regnskapsforer-lonn'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'], ['rolle', '#/rolle/daglig-leder'],
+    ['endringer', '#/endringer'], ['tips', '#/tips'], ['enkelttilganger', '#/enkelttilganger'], ['områdeliste', '#/omrader'], ['pakkeliste', '#/pakker'], ['tjenesteliste', '#/tjenester'], ['rolleliste', '#/rolleliste'], ['pakke', '#/pakke/regnskapsforer-lonn'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'], ['rolle', '#/rolle/daglig-leder'],
     ['eier', '#/eier/skatteetaten'], ['område', '#/omrade/administrere-tilganger'], ['søk', '#/sok/lønn'], ['Fant ikke (pakke)', '#/pakke/finnes-ikke'], ['Fant ikke (tjeneste)', '#/tjeneste/finnes-ikke'],
     ['Egne roller', '#/roller']]) {
     const forKonsoll = konsoll.length;
@@ -1288,6 +1292,13 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(br);
   const b5 = await breddeInfo(br);
   sjekk('bredde: uavhengig av «Full sidebredde» (standard følger siden, hele bredden går 16 px fra kanten)', b4.fullSide && b4.trykket[0] === 'true' && b4.venstre > 16 && b5.venstre === 16 && b5.hoyre === b5.vb - 16 && b5.side === '1' && b5.lagret === '1', JSON.stringify([b4.venstre, b5.venstre, b5.hoyre, b5.vb]));
+  // filterboksene på Endringer ligger i en nedtrekksmeny
+  await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
+  const ef = [await br.isVisible('.endr-panel')];
+  await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
+  ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());
+  await br.keyboard.press('Escape'); ef.push(await br.isVisible('.endr-panel'), await br.evaluate(() => document.activeElement.tagName));
+  sjekk('Endringer: filteret er lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
   // figuren på forsiden har ingen egen bryter; et gammelt lagret valg ryddes bort. «Nullstill» gjelder kartet.
   await br.evaluate(() => { localStorage.setItem('navigator-figur-bredde', '1'); });
   await br.goto(BASIS + '/#/'); await br.reload();

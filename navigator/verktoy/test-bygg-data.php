@@ -378,7 +378,7 @@ $avvik = sammenlign($AKTIV, "$NAV/data", $FILER);
 sjekk('dataene etter oppdateringen er byte-like med fasit (unntatt meta.generert)', !$avvik, implode(', ', $avvik));
 sjekk('meta.generert er nytt', !str_contains((string) file_get_contents("$AKTIV/meta.json"), '2000-01-01'));
 sjekk('ingen halvferdige mapper eller .tmp-filer i data/', !glob("$KOPI/data/.ny-*") && !glob("$KOPI/data/*.tmp") && !glob("$KOPI/data/.aktiv.*"));
-sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", $FILER)));
+sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", [...$FILER, 'endringer'])));
 sjekk('hurtigbufferen (data/.cache) er tømt', !is_file("$KOPI/data/.cache/data-gammel.ser"));
 $logg = (string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg");
 sjekk('loggen har start og slutt', str_contains($logg, 'Start: full henting (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);

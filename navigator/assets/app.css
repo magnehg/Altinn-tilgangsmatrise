@@ -595,8 +595,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
    og fem rader (spørsmålene, pakken, «eller», enkelttilgangen, handlingene). Alle mål er i em, og skriftstørrelsen følger
    bredden på .tf (container query), så figuren skaleres som en tegning; i høyden holdes den innenfor vinduet («Hele
    bredden»). Pilene er rammer på tomme elementer i pilkolonnene: hver rute tegner sin del, og delene møtes i kanten
-   mellom radene (ingen radavstand). Smal figur (under 560 px, der rutenettet ikke lenger får plass med 14 px skrift): kolonnene stables, pilene skjules, og teksten i .tf-flyt
-   vises i stedet. Aksent = tilgangspakken, kobber (--kobber, --kobberInk) = direkte enkelttilgang. */
+   mellom radene (ingen radavstand). Smal figur (mobil): samme tegning uten forklaringene. Aksent = tilgangspakken, kobber (--kobber, --kobberInk) = direkte enkelttilgang. */
 .tilgangsfigur { margin: 0; padding: 16px 20px 18px; }
 .tf { container: tf / inline-size; max-width: 820px; margin: 0 auto; }
 .tf-rute {
@@ -695,36 +694,22 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tf-p-opp .tf-bue::after { top: calc(-0.34em - var(--s) / 2); }
 /* teksten pilene står for: for skjermlesere på bred figur, synlig når kolonnene stables */
 .tf-flyt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Smal figur: kolonnene stables loddrett. Spørsmålene står over hver sin del, med en pil ned mellom delene. */
+/* Smal figur (mobil): samme tegning med smalere kolonner og bare navnene; forklaringene og eksemplene er skjult. */
 /* middels smal figur (forsiden med begge sidemenyene): litt mindre skrift, så de tre kolonnene får plass */
 @container tf (min-width: 500px) and (max-width: 640px) { .tf-rute { font-size: 13px; } }
 @container tf (max-width: 499px) {
-  .tf-rute { display: block; font-size: 15px; }
-  .tf-pil { display: none; }
-  .tf-sp { margin: 0 0 0.8em !important; text-align: left; }
-  .tf-sp2, .tf-sp3 { position: relative; margin-top: 2.4em !important; }
-  .tf-sp2::before, .tf-sp3::before {
-    content: ''; position: absolute; left: 1.05em; top: -2.05em; width: 0.9em; height: 1.5em; background: var(--muted);
-    clip-path: polygon(40% 0, 60% 0, 60% 55%, 100% 55%, 50% 100%, 0 55%, 40% 55%);
-  }
-  .tf-giver { display: grid; grid-template-columns: 3em 1fr; column-gap: 0.75em; text-align: left; padding-bottom: 1em; }
-  .tf-giver > * { grid-column: 2; }
-  .tf-person { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
-  .tf-flyt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; margin-top: 0.35em !important; }
-  .tf-flyt li { position: relative; padding-left: 2em; font-size: 0.9em; font-weight: 600; color: var(--accentInk); }
-  .tf-flyt li.tf-k { color: var(--kobberInk); }
-  .tf-flyt li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 1.4em; height: 0.16em; background: currentColor; }
-  .tf-flyt li::after { content: ''; position: absolute; left: 1.15em; top: 0.4em; width: 0.55em; height: 0.6em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-  .tf-hva { text-align: left; }
-  .tf-pakke { margin: 0.9em 0 0.45em; }
-  .tf-enkel { margin: 0.2em 0 0.45em; }
-  .tf-eller { padding: 0.5em 0; text-align: left; }
-  .tf-res { display: flex; align-items: center; gap: 0.9em; padding: 0.15em 0 0.15em 0.75em; margin-bottom: 0.7em; border-left: 0.25em solid var(--accent); text-align: left; }
-  .tf-res-e { border-left-color: var(--kobber); }
-  .tf-tjenester, .tf-res-e .tf-tjenester { margin: 0; }
-  .tf-handl { text-align: left; padding-top: 0.3em; }
-  .tf-chips { justify-content: flex-start; }
+  .tf-rute { --s: 2px; grid-template-columns: 8.4em minmax(1.8em, 1fr) 8em minmax(1.8em, 1fr) 4.6em; font-size: clamp(10.5px, calc(100cqi / 27), 16px); }
+  .tf-rute .tf-tekst, .tf-rute .tf-liten, .tf-pil-tekst { display: none; }
+  .tf-giver { padding-bottom: 1.6em; }
+  .tf-pakke { width: 100%; }
+  .tf-enkel { flex-direction: column; justify-content: center; gap: 0.3em; width: 100%; height: 4.2em; padding: 0; }
+  .tf-p-enk .tf-strek, .tf-p-et .tf-strek { top: 2.6em; }
+  .tf-tjenester { grid-template-columns: repeat(2, 2em); gap: 0.4em; }
+  .tf-res-e .tf-tjenester { grid-template-columns: 2em; margin-top: 1.7em; }
+  .tf-handl { grid-column: 3 / -1; }
+  .tf-chips { justify-content: flex-end; }
 }
+@media (max-width: 560px) { .tilgangsfigur { padding: 16px 12px; } .tilgangsfigur figcaption { display: none; } }
 @media (forced-colors: active) {
   .tf-pakke, .tf-enkel, .tf-tj, .tf-chips li { border-color: CanvasText; }
   .tf-ruter i, .tf-strek::after, .tf-bue::after { background: CanvasText; }
@@ -926,6 +911,38 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 @media (max-width: 380px) { .forside-hoyre .todelt { gap: 8px; } .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 17px; } }
 .forside-hoyre .ogsa { margin-top: 0; }
 .forside-hoyre .side-merknad { margin-top: 14px; }
+.forside-hoyre .forside-nytt { margin-bottom: 16px; }
+.forside-nytt h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.forside-nytt .hvor { white-space: nowrap; }
+.forside-nytt + .etikett { margin-top: 32px; }
+/* #/endringer og #/tips */
+.endr-linje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 0; font-size: 14px; color: var(--muted); position: relative; }
+.endr-filter summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
+.endr-filter summary::-webkit-details-marker { display: none; }
+.endr-filter summary svg { stroke: var(--accent); }
+.endr-filter[open] summary svg:last-child { transform: rotate(180deg); }
+.endr-panel { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; width: min(360px, 100%); box-sizing: border-box; padding: 8px 16px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.35); }
+.endr-filter fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.endr-filter label { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-size: 15px; cursor: pointer; }
+.endr-filter input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.endr-filter .tall { margin-left: auto; font-size: 14px; color: var(--muted); }
+.endr-valg { display: flex; gap: 18px; margin: 4px 0 0; border-top: 1px solid var(--l2); }
+.endr-valg button { min-height: 44px; }
+.endr-dag { margin-top: 20px; }
+.endr-dag ul { list-style: none; margin: 0; padding: 0; }
+.endr-dag > ul > li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 18px; padding: 14px 20px; overflow-wrap: break-word; }
+.endr-dag > ul > li + li { border-top: 1px solid var(--l2); }
+.endr-kat { font-size: 14px; color: var(--muted); padding-top: 2px; }
+.endr-dag a { font-weight: 600; }
+.endr-under { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.endr-dag .endr-nye { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.endr-dag summary { min-height: 44px; display: list-item; padding: 10px 0; box-sizing: border-box; color: var(--accent); font-weight: 600; cursor: pointer; }
+.endr-dag details li { padding: 5px 0; }
+.tips { margin-top: 20px; padding: 20px; }
+.tips h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 23px; line-height: 1.2; }
+.tips p { margin: 10px 0 0; }
+.tips .tips-meta { margin-top: 6px; font-size: 14px; color: var(--muted); }
+@media (max-width: 640px) { .endr-dag > ul > li { grid-template-columns: minmax(0, 1fr); } .endr-dag .endr-nye { grid-template-columns: minmax(0, 1fr); } }
 
 /* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
 

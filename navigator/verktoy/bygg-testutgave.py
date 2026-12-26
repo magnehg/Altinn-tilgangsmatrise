@@ -33,7 +33,7 @@ DETALJDELER = 64
 MERKE = '.navigator-testutgave'
 
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
-DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede']
+DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede', 'endringer']
 # Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
 APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'favicon.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).

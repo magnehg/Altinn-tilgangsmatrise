@@ -24,6 +24,9 @@ import shutil
 import sys
 
 NAV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # ingen __pycache__ i verktoy/
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tekstmaler  # noqa: E402
 KILDE = os.path.join(NAV, 'testutgave')
 DATA = os.path.join(NAV, 'data')
 DETALJDELER = 64
@@ -98,14 +101,21 @@ def tekstkatalog(appjs: str, indeks: str, kartjs: str) -> dict:
     app.js, kart.js og index.html. Nøkkelen er fil + kort hash av teksten, så den er stabil så lenge teksten er lik."""
     funnet = {}
 
-    def legg(fil, t):
+    def legg(fil, t, ord_ok=False):
         t = re.sub(r'\s+', ' ', t).strip()
-        # Ett ord med stor forbokstav (overskrifter og etiketter som «Tjenester», «Behandling») er også brukertekst.
-        ett_ord = re.fullmatch(r'[A-ZÆØÅ][a-zæøå]{3,}', t) is not None
-        if not ett_ord and (len(t) < 6 or ' ' not in t or not re.search(r'[a-zæøå]', t) or re.search(r'[{}<>=;$]|=>|\\u|\.\w+\(', t)):
+        if ord_ok and re.fullmatch(r'[a-zæøå]{3,}', t):
+            # ett ord med liten forbokstav som er hele teksten i et element i h(…)-kall, f.eks. lenken «enkelttilgang»
+            nokkel = fil + '.' + hashlib.sha1(t.encode('utf-8')).hexdigest()[:10]
+            funnet.setdefault(nokkel, {'fil': 'assets/' + fil + '.js' if fil != 'index' else 'index.html', 'tekst': t})
             return
-        if re.match(r'^[a-z-]+(?: [a-z-]+)*$', t) and len(t) < 30:
-            return  # klassenavn o.l.
+        # Ett ord med stor forbokstav (overskrifter og etiketter som «Tjenester», «Behandling») er også brukertekst.
+        ett_ord = re.fullmatch(r'[A-ZÆØÅ][a-zæøå]{2,}:?|[A-ZÆØÅ][a-zæøå]+\.(?:[a-zæøå]+\.)*', t) is not None
+        # Semikolon er vanlig i tekst («… lesetilgang; redaktører kan også endre»), men ikke i CSS («a: b;») eller kode.
+        prosa_semikolon = ';' in t and len(re.findall(r'[A-Za-zÆØÅæøå]{2,}', t)) >= 5 and not re.search(r'[\w-]:\s*[\w#.-]+;', t)
+        if not ett_ord and (len(t) < 6 or ' ' not in t or not re.search(r'[a-zæøå]', t) or re.search(r'[{}<>=$]|=>|\\u|\.\w+\(', t) or (';' in t and not prosa_semikolon)):
+            return
+        if re.match(r'^[a-z-]+(?: [a-z-]+)*$', t) and len(t) < 30 and ('-' in t or max(len(w) for w in t.split()) < 7):
+            return  # klassenavn o.l. (men «kan tildeles», med et langt ord og uten bindestrek, er tekst)
         nokkel = fil + '.' + hashlib.sha1(t.encode('utf-8')).hexdigest()[:10]
         funnet.setdefault(nokkel, {'fil': 'assets/' + fil + '.js' if fil != 'index' else 'index.html', 'tekst': t})
 
@@ -121,10 +131,53 @@ def tekstkatalog(appjs: str, indeks: str, kartjs: str) -> dict:
         for m in re.finditer(r'`((?:[^`\\]|\\.)*)`', kilde, re.S):
             for bit in re.split(r'<[^>]*>|\$\{(?:[^{}]|\{[^{}]*\})*\}', m.group(1)):
                 legg(fil, bit)
+        for m in re.finditer(r"\bh\('(?:a|span|strong|em|b|button|p|li|label|h[1-6]|dt|dd|td|th|summary|legend|caption|option)'\s*,\s*\{[^{}]*\}\s*,\s*'([^'\\\n]+)'\s*\)", kilde):
+            legg(fil, m.group(1), ord_ok=True)
     kropp = indeks.split('<body>', 1)[-1]
     for bit in re.split(r'<[^>]*>', kropp):
         legg('index', bit)
     return dict(sorted(funnet.items()))
+
+
+def tekstkatalog_fil(prefiks: str, fil: str, kilde: str) -> dict:
+    """Som tekstkatalog(), for én fil med eget nøkkelprefiks (Egne roller: prefikset begynner med «roller.»)."""
+    funnet = {}
+    for k, x in tekstkatalog(kilde, '', '').items():
+        if k.startswith('app.'):
+            funnet[prefiks + k[3:]] = {'fil': fil, 'tekst': x['tekst']}
+    return funnet
+
+
+def pakk_maler(mallist):
+    """Malene i en kompakt form for tekster-lokal.js: alternativene samlet i én liste (ALT), kildeteksten for seg."""
+    alternativer = []
+    alt_nr = {}
+    kilder = {}
+
+    def alt_ref(a):
+        nokkel_a = json.dumps(a, ensure_ascii=False, sort_keys=True)
+        if nokkel_a not in alt_nr:
+            x = {'id': a['id'], 't': a['t']}
+            if a.get('ph'):
+                x['a'] = {n: [alt_ref(b) for b in liste] for n, liste in a['ph'].items()}
+            alt_nr[nokkel_a] = len(alternativer)
+            alternativer.append(x)
+        return alt_nr[nokkel_a]
+
+    ut = []
+    for m in sorted(mallist, key=lambda x: x['k']):
+        x = {'k': m['k'], 'r': m['r'], 'm': m['m']}
+        if m.get('rk'):
+            x['rk'] = m['rk']
+        if m['a']:
+            x['a'] = {n: [alt_ref(a) for a in liste] for n, liste in m['a'].items()}
+        if m['h']:
+            x['h'] = m['h']
+        if m.get('pr'):
+            x['pr'] = m['pr']
+        ut.append(x)
+        kilder[m['k']] = {'fil': m['f'], 'kilde': m['kilde']}
+    return ut, alternativer, kilder
 
 
 # Personlige e-postadresser (fornavn.etternavn@…) i kontaktpunktene fra ressursregisteret tas ikke med i testutgaven.
@@ -160,8 +213,9 @@ def masker_epost(v):
 
 def altinntekster(katalogtekster: set) -> list:
     """Tekster i katalogene som også står som tekst fra Altinn i dataene: navn, titler og beskrivelser av områder,
-    pakker, roller, tjenesteeiere og tjenester, og alle tekstfeltene fra ressursregisteret (detaljene). Slike tekster kan
-    ikke redigeres, for «Rediger tekster» bytter tekst etter ordlyd og ville ellers endret data fra Altinn.
+    pakker, roller, tjenesteeiere og tjenester, navnene på handlingene og alle tekstfeltene fra ressursregisteret
+    (detaljene). Slike tekster kjennes bare igjen som tekst i grensesnittet der en mal viser at de står fast i koden (eller i
+    Egne roller når de ikke er navn), for «Rediger tekster» bytter tekst etter ordlyd og ville ellers endret data fra Altinn.
     Etiketter og koder som bygg-data.php lager (f.eks. «Gjelder for», «Privatperson»), regnes ikke som Altinn-tekst."""
     funnet = set()
 
@@ -189,7 +243,77 @@ def altinntekster(katalogtekster: set) -> list:
             sjekk(x.get(k))
     for x in les('tjenester-detaljer').values():
         sjekk(x.get('felt'))
+    # Navnene på handlingene (Les, Skriv, Tilgang …) i meta.json er navn fra Altinn (som i figuren på forsiden).
+    sjekk(list((les('meta').get('handlinger') or {}).values()))
     return sorted(funnet)
+
+
+def altinnnavn() -> set:
+    """Navnene på områder, pakker, roller, tjenesteeiere og tjenester (normalisert). En tekst i grensesnittet som er lik et
+    slikt navn, kjennes bare igjen når en mal viser at den står fast i koden (se tekster-lokal.js)."""
+    ut = set()
+
+    def les(f):
+        with open(os.path.join(DATA, f + '.json'), encoding='utf-8') as fil:
+            return json.load(fil)
+    for f in ('omrader', 'pakker', 'roller', 'eiere'):
+        for x in les(f):
+            for k in ('navn', 'gruppe'):
+                if isinstance(x.get(k), str):
+                    ut.add(re.sub(r'\s+', ' ', x[k]).strip())
+    for x in les('tjenester').values():
+        for k in ('tittel', 'eier'):
+            if isinstance(x.get(k), str):
+                ut.add(re.sub(r'\s+', ' ', x[k]).strip())
+    for v in (les('meta').get('handlinger') or {}).values():
+        if isinstance(v, str):
+            ut.add(re.sub(r'\s+', ' ', v).strip())
+    return ut
+
+
+def fnv_utf16(t: str) -> int:
+    """FNV-1a (32 bit) over UTF-16-kodeenhetene; samme som fnv() i tekster-lokal.js."""
+    h = 0x811c9dc5
+    b = t.encode('utf-16-le')
+    for i in range(0, len(b), 2):
+        h ^= b[i] | (b[i + 1] << 8)
+        h = (h * 0x01000193) & 0xffffffff
+    return h
+
+
+def datahasher() -> str:
+    """Hash (FNV-1a, base 36, skilt med komma) av alle tekstene fra Altinn i datafilene som kan stå i siden (navn, titler,
+    beskrivelser, id-er og detaljene om tjenestene). tekster-lokal.js bruker dem til å se at en tekstnode er data fra
+    Altinn: en slik tekstnode deles aldri i fast tekst og plassholder (en mal kan ikke gjøre deler av den redigerbar)."""
+    sett = set()
+
+    def gaa(v):
+        if isinstance(v, str):
+            n = re.sub(r'\s+', ' ', v).strip()
+            if len(n) >= 3 and re.search(r'[^\W\d_]', n):
+                sett.add(fnv_utf16(n))
+        elif isinstance(v, list):
+            for x in v:
+                gaa(x)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                gaa(k)
+                gaa(x)
+    for f in DATAFILER:
+        with open(os.path.join(DATA, f + '.json'), encoding='utf-8') as fil:
+            gaa(json.load(fil))
+    with open(os.path.join(DATA, 'tjenester-detaljer.json'), encoding='utf-8') as fil:
+        for x in json.load(fil).values():
+            gaa({k: v for k, v in x.items() if k != 'felt'})
+
+    def b36(n):
+        t = ''
+        while True:
+            n, r = divmod(n, 36)
+            t = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + t
+            if not n:
+                return t
+    return ','.join(b36(h) for h in sorted(sett))
 
 
 def rollertekster(kilde: str) -> set:
@@ -240,13 +364,40 @@ def bygg(ut: str) -> None:
     # Katalogen lages fra app.js slik den er i testutgaven (med byttene), så de byttede Om-tekstene også kan redigeres.
     katalog = tekstkatalog(patch(les(NAV, 'assets', 'app.js'), patcher.APP, 'app.js'), indeks, les(NAV, 'assets', 'kart.js'))
     utelatt = altinntekster({x['tekst'] for x in katalog.values()} | rollertekster(les(NAV, 'assets', 'roller-tekster.js')))
-    katalog = {k: x for k, x in katalog.items() if x['tekst'] not in set(utelatt)}
+    # Tekster som også står i dataene, tas med, men merkes (tekster-lokal.js bruker dem bare der de ikke kan være data).
+    # Faste tekster i Egne roller som ikke står i roller-tekster.js (roller.js og testutgavens egne roller-filer).
+    roller_js = patch(les(NAV, 'assets', 'roller.js'), patcher.ROLLER, 'roller.js') + '\n' + les(KILDE, 'roller-tillegg.js')
+    for prefiks, fil, kilde in (('roller.rjs', 'assets/roller.js', roller_js), ('roller.rl', 'testutgave/roller-lokal.js', les(KILDE, 'roller-lokal.js'))):
+        for k, x in tekstkatalog_fil(prefiks, fil, kilde).items():
+            katalog.setdefault(k, x)
+    katalog = dict(sorted(katalog.items()))
+    # Maler for tekster med markup eller plassholdere (se tekstmaler.py): avsnitt med lenker, tekster med tall og navn.
+    app_t = patch(les(NAV, 'assets', 'app.js'), patcher.APP, 'app.js')
+    indeks_t = patch(indeks, patcher.INDEX, 'index.html')
+    kropp = re.sub(r'<script.*?</script>', '', indeks_t.split('<body>', 1)[-1].split('</body>')[0], flags=re.S)
+    mallist = tekstmaler.maler([
+        ('app', 'assets/app.js', app_t), ('kart', 'assets/kart.js', les(NAV, 'assets', 'kart.js')),
+        ('index', 'index.html', '`' + kropp.replace('\\', '\\\\').replace('`', '\\`').replace('${', '\\${') + '`'),
+        ('roller.rjs', 'assets/roller.js', roller_js), ('roller.rt', 'assets/roller-tekster.js', les(NAV, 'assets', 'roller-tekster.js')),
+        ('roller.rl', 'testutgave/roller-lokal.js', les(KILDE, 'roller-lokal.js')),
+    ])
+    maler_ut, alternativer, kilder = pakk_maler(mallist)
     skriv(os.path.join(ut, 'assets', 'navigator-tekster.js'),
           '/* Navigatøren – samlet tekstfil for resten av Navigatøren (alt utenom roller-tekster.js).\n'
           ' * Laget av verktoy/bygg-testutgave.py fra app.js, kart.js og index.html. Brukes av «Rediger tekster» i testutgaven.\n'
-          ' * UTELATT: tekster som også står i dataene fra Altinn; de kan ikke redigeres (heller ikke i roller-tekster.js). */\n'
+          ' * UTELATT: tekster som også står i dataene fra Altinn (NAVN: de av dem som er navn på områder, pakker, roller, eiere\n'
+          ' * eller tjenester); se tekster-lokal.js for når de kan redigeres. DATA: hash av alle tekstene fra Altinn i dataene.\n'
+          ' * MALER: tekster med markup og plassholdere (se verktoy/tekstmaler.py); ALT: alternativene i plassholderne. */\n'
           'export const TEKSTER = ' + json.dumps(katalog, ensure_ascii=False, indent=1) + ';\n'
-          'export const UTELATT = ' + json.dumps(utelatt, ensure_ascii=False, indent=1) + ';\n')
+          'export const UTELATT = ' + json.dumps(utelatt, ensure_ascii=False, indent=1) + ';\n'
+          'export const NAVN = ' + json.dumps(sorted(set(utelatt) & altinnnavn()), ensure_ascii=False, indent=1) + ';\n'
+          'export const DATA = ' + json.dumps(datahasher()) + ';\n'
+          'export const MALER = ' + json_tekst(maler_ut) + ';\n'
+          'export const ALT = ' + json_tekst(alternativer) + ';\n')
+    # Kildeteksten til malene (vises i «Endrede tekster» og i eksporten), lastes bare når den trengs.
+    skriv(os.path.join(ut, 'assets', 'navigator-tekstkilder.js'),
+          '/* Navigatøren – kildeteksten til malene i navigator-tekster.js (nøkkel → kildetekst). Laget av verktoy/bygg-testutgave.py. */\n'
+          'export const KILDER = ' + json.dumps(kilder, ensure_ascii=False, indent=0) + ';\n')
 
     # data
     os.makedirs(os.path.join(ut, 'data'), exist_ok=True)

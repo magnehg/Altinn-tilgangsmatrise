@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – tilkobling til lagring (capability db) og identitet (capability user) i claude.ai.
+/* tilganger.no, testutgaven – tilkobling til lagring (capability db) og identitet (capability user) i claude.ai.
  * `claude.use(navn)` gir null når siden ikke kan bruke kapabiliteten (ikke innlogget, ikke tildelt osv.).
  * Svaret kan ta tid (opptil et minutt når ingen svarer), så kobleTil() gir et løfte som deles av alle, og
  * kobleTil(ms) gir { venter: true } hvis det ikke har kommet svar innen ms millisekunder. */

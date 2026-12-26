@@ -1,10 +1,10 @@
-/* Fargetema for Navigatøren: 11 tema × 26 fargeroller.
+/* Fargetema for tilganger.no: 6 tema × 26 fargeroller.
  * Generert fra themes.json (designutkastene). Alle farger i grensesnittet hentes fra disse variablene.
- * Petrol er standard (:root). Petrol grå har samme aksent og tekst, men nøytral grå bakgrunn.
+ * Petrol er standard (:root). «Høy kontrast» het Raster før og har fortsatt id-en raster, så lagrede valg virker.
  * --kobber og --kobberInk er lagt til for hånd: fargen for direkte (manuelt tildelt) enkelttilgang, i figuren på
  * forsiden, for enkelttilganger i Datakart og for «Kan delegeres enkeltvis» på tjenestesidene. Kobber i alle temaer (også
  * der --ok er grønn, grå eller rød), minst 3:1 mot flaten (--kobber, streker og flater) og minst 4,5:1 (--kobberInk,
- * tekst) mot både --surface og --bg. Der --ok selv er brun, oransje eller rød (Petrol, Petrol grå, Skog, Kontrollrom,
+ * tekst) mot både --surface og --bg. Der --ok selv er brun, oransje eller rød (Petrol, Kontrollrom,
  * Terminal og Kartotek), er kobber valgt så den skiller seg tydelig fra --ok (ΔE76 minst 29), fordi --ok også brukes
  * for leverandører i Datakart og skreddersydde pakker i Egne roller. */
 
@@ -40,99 +40,6 @@
   --kobberInk: #962e0c;
 }
 
-/* Petrol grå */
-[data-tema="petrol-graa"] {
-  color-scheme: light;
-  --bg: #eeeeee;
-  --surface: #ffffff;
-  --input: #f7f7f7;
-  --l1: #e7e7e7;
-  --l2: #e2e2e2;
-  --l3: #d8d8d8;
-  --l4: #d2d2d2;
-  --l5: #c9c9c9;
-  --l6: #b8b8b8;
-  --i1: #9c9c9c;
-  --i2: #7e7e7e;
-  --muted: #4a605d;
-  --text2: #2d4341;
-  --ink: #0d2b27;
-  --accent: #007162;
-  --accentInk: #00594d;
-  --accentSoft: #dff2ed;
-  --ab1: #afd7ce;
-  --ab2: #8bc4b8;
-  --ab3: #62aea0;
-  --okSoft: #f6ecdc;
-  --okB: #e0c79b;
-  --ok: #8a5410;
-  --okInk: #6e430c;
-  --kobber: #b4380f;
-  --kobberInk: #962e0c;
-}
-
-/* Skog */
-[data-tema="skog"] {
-  color-scheme: light;
-  --bg: #eef3ee;
-  --surface: #ffffff;
-  --input: #f7faf6;
-  --l1: #e4ede3;
-  --l2: #dde8dc;
-  --l3: #cfdecd;
-  --l4: #c8d9c6;
-  --l5: #bccfb9;
-  --l6: #a9bfa6;
-  --i1: #8ea78b;
-  --i2: #6f8a6c;
-  --muted: #435a42;
-  --text2: #283d29;
-  --ink: #0f2417;
-  --accent: #2e6b45;
-  --accentInk: #245637;
-  --accentSoft: #e0efe3;
-  --ab1: #b9d8c1;
-  --ab2: #9dc8a8;
-  --ab3: #82b78f;
-  --okSoft: #f5ecd6;
-  --okB: #dfcb98;
-  --ok: #7a5a12;
-  --okInk: #634a0f;
-  --kobber: #b4380f;
-  --kobberInk: #962e0c;
-}
-
-/* Fjord */
-[data-tema="fjord"] {
-  color-scheme: light;
-  --bg: #f3f7fa;
-  --surface: #ffffff;
-  --input: #f8fbfd;
-  --l1: #eaf2f9;
-  --l2: #e4ecf3;
-  --l3: #d7e2ec;
-  --l4: #d2e1ef;
-  --l5: #c9d8e8;
-  --l6: #b9c7d6;
-  --i1: #9fb2c6;
-  --i2: #7d8fa3;
-  --muted: #4a5d73;
-  --text2: #2c3f57;
-  --ink: #0b2545;
-  --accent: #1d5fb8;
-  --accentInk: #174d96;
-  --accentSoft: #e4eefb;
-  --ab1: #b6cdee;
-  --ab2: #9fbbe0;
-  --ab3: #8fb0dc;
-  --okSoft: #e3f0e8;
-  --okB: #b7d6c3;
-  --ok: #2f6b4f;
-  --okInk: #24563f;
-  --kobber: #a5581c;
-  --kobberInk: #8a4512;
-}
-
 /* Kontrollrom */
 [data-tema="kontrollrom"] {
   color-scheme: dark;
@@ -164,38 +71,7 @@
   --kobberInk: #f79a78;
 }
 
-/* Avis */
-[data-tema="avis"] {
-  color-scheme: light;
-  --bg: #f4efe4;
-  --surface: #fbf8f1;
-  --input: #fffdf8;
-  --l1: #ece4d4;
-  --l2: #e6dcc9;
-  --l3: #ddd1bb;
-  --l4: #d8cbb3;
-  --l5: #cfc0a5;
-  --l6: #bfae91;
-  --i1: #a3927a;
-  --i2: #8a7a63;
-  --muted: #5a5046;
-  --text2: #3a332c;
-  --ink: #1a1714;
-  --accent: #a4161a;
-  --accentInk: #8a1216;
-  --accentSoft: #f6e3df;
-  --ab1: #e8c1ba;
-  --ab2: #dca59c;
-  --ab3: #cf8b80;
-  --okSoft: #ebe6dc;
-  --okB: #cfc6b6;
-  --ok: #4a443c;
-  --okInk: #2e2a25;
-  --kobber: #9c5a20;
-  --kobberInk: #7f4615;
-}
-
-/* Raster */
+/* Høy kontrast */
 [data-tema="raster"] {
   color-scheme: light;
   --bg: #ffffff;
@@ -285,37 +161,6 @@
   --okB: #bcd6b9;
   --ok: #3f6b3c;
   --okInk: #335a31;
-  --kobber: #a5581c;
-  --kobberInk: #8a4512;
-}
-
-/* Bento */
-[data-tema="bento"] {
-  color-scheme: light;
-  --bg: #eef0f4;
-  --surface: #ffffff;
-  --input: #f6f7f9;
-  --l1: #eceef2;
-  --l2: #e6e9ee;
-  --l3: #dde1e8;
-  --l4: #d8dce4;
-  --l5: #cfd4dd;
-  --l6: #bfc5d0;
-  --i1: #9aa1ad;
-  --i2: #7c8492;
-  --muted: #555d6b;
-  --text2: #2f3540;
-  --ink: #111318;
-  --accent: #5b3df5;
-  --accentInk: #4a2ed6;
-  --accentSoft: #ece8fe;
-  --ab1: #d3cafd;
-  --ab2: #bcaefb;
-  --ab3: #a593f9;
-  --okSoft: #e4f3ec;
-  --okB: #b5dcc8;
-  --ok: #1b6e47;
-  --okInk: #186340;
   --kobber: #a5581c;
   --kobberInk: #8a4512;
 }

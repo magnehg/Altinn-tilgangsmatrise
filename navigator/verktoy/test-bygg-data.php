@@ -232,7 +232,7 @@ foreach ($kd['p'] as $pi => $p) {
     $utenRegel += count(array_keys(kart_dec($p[5]), $ur, true));
 }
 sjekk('kart.json: alle 174 pakker har de samme tjenestene som i pakker.json', count($kd['p']) === 174 && !$ulike, implode(', ', array_slice($ulike, 0, 5)));
-sjekk('kart.json: 9 koblinger «Uten regel» (listet i pakken, ingen regel), og ikke lenger noe eget felt pl', $ur !== false && $utenRegel === 9 && !array_key_exists('pl', $kd),
+sjekk('kart.json: ingen koblinger «Uten regel» (listet i pakken, ingen regel), og ikke lenger noe eget felt pl', $ur === false && !array_key_exists('pl', $kd),
     "$utenRegel");
 $si = array_search('app_krt_krt-1178a-1', $kd['id']['s'], true);
 $tema = $kd['th'][kart_dec($kd['s']['t'])[$si]][0] ?? '';
@@ -272,6 +272,15 @@ fclose($las);
 exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M -d disable_functions=ini_set ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
     '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut6"])) . ' 2>&1', $u6, $k6);
 sjekk('for lav memory_limit som ikke kan økes: kode 1 med klar melding', $k6 === 1 && str_contains(implode("\n", $u6), 'memory_limit er 128M'), "kode $k6: " . implode("\n", $u6));
+
+// Webhotell (bl.a. one.com) med serialize_precision = 100: bygget setter -1 selv og gir de samme filene.
+exec(escapeshellarg(PHP_BINARY) . ' -d serialize_precision=100 ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
+    '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut7"])) . ' 2>&1', $u7, $k7);
+$avvik7 = $k7 === 0 ? sammenlign("$TMP/ut7", "$NAV/data", $FILER) : ['kode ' . $k7];
+sjekk('serialize_precision = 100 (som one.com): bygget setter -1 selv, og filene er byte-like', !$avvik7, implode(', ', $avvik7) . ' ' . implode("\n", $u7));
+exec(escapeshellarg(PHP_BINARY) . ' -d serialize_precision=100 -d disable_functions=ini_set ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
+    '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut8"])) . ' 2>&1', $u8, $k8);
+sjekk('serialize_precision = 100 som ikke kan endres: kode 1 med klar melding', $k8 === 1 && str_contains(implode("\n", $u8), 'serialize_precision'), "kode $k8: " . implode("\n", $u8));
 
 /* ---------- 3. oppdateringssiden ---------- */
 echo "\nOppdateringssiden (/api/oppdater)\n";
@@ -369,10 +378,10 @@ $avvik = sammenlign($AKTIV, "$NAV/data", $FILER);
 sjekk('dataene etter oppdateringen er byte-like med fasit (unntatt meta.generert)', !$avvik, implode(', ', $avvik));
 sjekk('meta.generert er nytt', !str_contains((string) file_get_contents("$AKTIV/meta.json"), '2000-01-01'));
 sjekk('ingen halvferdige mapper eller .tmp-filer i data/', !glob("$KOPI/data/.ny-*") && !glob("$KOPI/data/*.tmp") && !glob("$KOPI/data/.aktiv.*"));
-sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", $FILER)));
+sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", [...$FILER, 'endringer'])));
 sjekk('hurtigbufferen (data/.cache) er tømt', !is_file("$KOPI/data/.cache/data-gammel.ser"));
 $logg = (string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg");
-sjekk('loggen har start og slutt', str_contains($logg, 'Start (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);
+sjekk('loggen har start og slutt', str_contains($logg, 'Start: full henting (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);
 $m = kall('/api/meta');
 sjekk('API-et svarer med de nye dataene', $m['status'] === 200 && !str_contains($m['kropp'], '2000-01-01'), $m['status'] . ' ' . substr($m['kropp'], 0, 200));
 $k = kall('/api/kart');
@@ -448,6 +457,13 @@ file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => false, 'l
     'sisteSlutt' => time() - 3 * 86400, 'sisteVellykkede' => time() - 3 * 86400])));
 $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 sjekk('siste vellykkede henting er 3 døgn gammel: lyktes = true, men iOrden = false', ($st['json']['lyktes'] ?? null) === true && ($st['json']['iOrden'] ?? null) === false, $st['kropp']);
+$konfig(['minsteAvstand' => null] + $standard);
+foreach ([['3 døgn gammel, med vellykkede endringssjekker siden', 3 * 86400, false], ['ett døgn gammel', 86400, true], ['ukjent (status fra en eldre utgave)', null, true]] as [$navn, $alder, $orden]) {
+    file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => false, 'lyktes' => true, 'sisteVellykkede' => time(), 'sisteFulle' => $alder === null ? null : time() - $alder])));
+    $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+    sjekk("tidsplanen, siste fulle henting $navn: iOrden = " . json_encode($orden), ($st['json']['iOrden'] ?? null) === $orden, $st['kropp']);
+}
+$konfig($standard);
 file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => true, 'lyktes' => true, 'sisteStart' => time() - 7200, 'sisteVellykkede' => time() - 7200])));
 $laas = fopen("$TMP/lagring/oppdatering.laas", 'c');
 flock($laas, LOCK_EX);
@@ -499,7 +515,7 @@ sjekk('ingen nøkkel i konfig: 403', $r['status'] === 403 && $r['json'] === $ing
 
 // Sperrer
 foreach (['/api/oppdater.php', '/verktoy/bygg-data.php', '/verktoy/bygg-data-lib.php', '/verktoy/py-kompat.php',
-             '/verktoy/test-bygg-data.php', '/verktoy/datamappe.php', '/data/.cache/', '/data/.aktiv', '/data/' . basename($AKTIV) . '/meta.json',
+             '/verktoy/test-bygg-data.php', '/verktoy/datamappe.php', '/verktoy/statuser.php', '/data/.cache/', '/data/.aktiv', '/data/' . basename($AKTIV) . '/meta.json',
              '/konfig/roller.php.eksempel', '/lagring/logg/oppdatering.logg'] as $sti) {
     $r = kall($sti . (str_contains($sti, 'oppdater') ? '?nokkel=' . $NOKKEL : ''));
     // /api/oppdater.php: 403 fra Apache (api/.htaccess); router.php sender den til index.php, som svarer 404.

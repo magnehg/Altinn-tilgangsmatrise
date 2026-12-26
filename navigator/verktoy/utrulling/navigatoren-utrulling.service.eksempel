@@ -1,11 +1,11 @@
-# Navigatøren: én kjøring av utrulleren (automatisk oppdatering fra GitHub). Startes av navigatoren-utrulling.timer
+# tilganger.no: én kjøring av utrulleren (automatisk oppdatering fra GitHub). Startes av navigatoren-utrulling.timer
 # (hvert minutt) og navigatoren-utrulling.path (med en gang webhooken har lagt et ønske i køen).
 # Kopier de tre filene til /etc/systemd/system/ (uten .eksempel), og kjør
 #   systemctl daemon-reload && systemctl enable --now navigatoren-utrulling.timer navigatoren-utrulling.path
 # Bruk cron (navigatoren-utrulling.cron.eksempel) eller systemd, ikke begge. Se INSTALL.md, avsnitt 12.
 # Loggen: journalctl -u navigatoren-utrulling, og /var/lib/navigator-utrulling/logg/utrulling.logg.
 [Unit]
-Description=Navigatøren: rull ut ny kode fra GitHub
+Description=tilganger.no: rull ut ny kode fra GitHub
 After=network-online.target
 Wants=network-online.target
 
@@ -14,7 +14,8 @@ Type=oneshot
 User=deploy
 Group=deploy
 ExecStart=/usr/bin/php /var/www/navigator/current/navigator/verktoy/utrull.php kjor --stille
-TimeoutStartSec=15min
+# Plass til ventingen på en datahenting (ventPaDatahenting, 15 minutter) i tillegg til git, sjekkene og røyktesten.
+TimeoutStartSec=45min
 # Herding. Utrulleren skriver bare i rot-mappa og tilstandsmappa. NoNewPrivileges=yes kan ikke brukes når etterBytte
 # kjører sudo (systemctl reload php8.3-fpm); uten sudo i etterBytte kan den slås på.
 ProtectSystem=full

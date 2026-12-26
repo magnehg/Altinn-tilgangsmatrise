@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – hjelpefunksjoner som gjør at PHP-utgaven av datahentingen (bygg-data.php og kartlayout.php)
+ * tilganger.no – hjelpefunksjoner som gjør at PHP-utgaven av datahentingen (bygg-data.php og kartlayout.php)
  * gir nøyaktig de samme filene som den tidligere Python-utgaven, byte for byte.
  *
  * Det som må etterlignes:
@@ -396,12 +396,6 @@ function py_html_unescape(string $s): string
         }
         return '&' . $r;
     }, $s);
-}
-
-/** Pythons innebygde str-sammenligning (kodepunkter = UTF-8-bytes). */
-function sml(mixed $a, mixed $b): int
-{
-    return strcmp((string) $a, (string) $b) <=> 0;
 }
 
 /** sorted() for strenger. */

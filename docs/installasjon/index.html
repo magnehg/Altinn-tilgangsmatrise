@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="nb" class="utenjs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installere tilganger.no</title>
+<meta name="claude:search" content="Veiledning steg for steg for å installere tilganger.no på en egen Ubuntu- eller Debian-server med installasjonsskriptet. Du skriver inn domenet øverst, kopierer ferdig utfylte kommandoer, krysser av stegene og ser fremdriften. Rolig petrol-grønn stil med terminalutdrag, sjekklister og en sammenleggbar feilsøkingsliste, som en installasjonsguide eller runbook.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef6f2,#0b1513);--flate:light-dark(#ffffff,#12201d);--ink:light-dark(#0d2b27,#e3efeb);--dempet:light-dark(#4a605d,#a9bdb7);
+--linje:light-dark(#cfe0da,#24403a);--aksent:light-dark(#007162,#4fc7b3);--aksentInk:light-dark(#00594d,#7fdccb);--aksentMyk:light-dark(#dff2ed,#10302a);
+--kobber:light-dark(#8a5410,#e5ad6a);--kobberMyk:light-dark(#f6ecdc,#2a1e10);--topp:light-dark(#00473e,#06302a);--toppInk:#f2fbf8;
+--kode:light-dark(#0d2b27,#07100e);--kodeInk:#e3f1ec;--kodeDemp:#9fc2b8;--feil:light-dark(#a3261d,#ff9d8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#eef6f2;--flate:#ffffff;--ink:#0d2b27;--dempet:#4a605d;--linje:#cfe0da;--aksent:#007162;--aksentInk:#00594d;--aksentMyk:#dff2ed;--kobber:#8a5410;--kobberMyk:#f6ecdc;--topp:#00473e;--kode:#0d2b27;--feil:#a3261d}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1513;--flate:#12201d;--ink:#e3efeb;--dempet:#a9bdb7;--linje:#24403a;--aksent:#4fc7b3;--aksentInk:#7fdccb;--aksentMyk:#10302a;--kobber:#e5ad6a;--kobberMyk:#2a1e10;--topp:#06302a;--kode:#07100e;--feil:#ff9d8f}}:root[data-theme=dark]{--bg:#0b1513;--flate:#12201d;--ink:#e3efeb;--dempet:#a9bdb7;--linje:#24403a;--aksent:#4fc7b3;--aksentInk:#7fdccb;--aksentMyk:#10302a;--kobber:#e5ad6a;--kobberMyk:#2a1e10;--topp:#06302a;--kode:#07100e;--feil:#ff9d8f}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--aksentInk);text-underline-offset:2px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--aksent);outline-offset:2px}
+h1,h2,h3{line-height:1.12;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(25px,3.2vw,34px);margin-top:0}
+h3{font-size:21px}
+p,ul,ol{margin:0 0 .8em}
+li{margin-bottom:.3em}
+code,pre,kbd{font-family:"Source Code Pro",ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+code{overflow-wrap:anywhere;background:var(--aksentMyk);padding:0 .25em;border-radius:4px}
+.utenjs .kopier,.utenjs #nullstill{display:none}
+.jsmerk{padding:10px 14px;border-radius:10px;background:var(--kobberMyk);border-left:4px solid var(--kobber);color:var(--ink)}
+html:not(.utenjs) .jsmerk{display:none}
+.skjult{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hopp{position:absolute;left:12px;top:-80px;z-index:9;padding:10px 16px;background:var(--flate);color:var(--ink);border:2px solid var(--aksent);border-radius:8px}
+.hopp:focus{top:12px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.indre{max-width:1180px;margin:0 auto}
+.les{max-width:760px}
+
+/* toppen */
+header{background:var(--topp);color:var(--toppInk)}
+header a{color:var(--toppInk)}
+header .ingress code{background:rgb(255 255 255/.14);color:#fff}
+.topp{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.ingress{font-size:19px;max-width:40em;color:#d3ece5}
+.merke{display:flex;gap:10px;align-items:center;font-weight:600;margin-bottom:18px;color:#bfe3d9}
+.merke svg{flex:none}
+.oppsett{background:var(--flate);color:var(--ink);border-radius:14px;padding:20px;box-shadow:0 10px 30px rgb(0 0 0/.18)}
+.oppsett h2{font-size:21px}
+label.felt{display:block;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;font:inherit;font-size:17px;padding:10px 12px;min-height:44px;border:2px solid var(--dempet);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=text][aria-invalid=true]{border-color:var(--feil)}
+.hjelp{font-size:15px;color:var(--dempet);margin:6px 0 0}
+.feilmld{color:var(--feil);font-size:15px;margin:6px 0 0;font-weight:600}
+fieldset{border:0;padding:0;margin:16px 0 0}
+legend{font-weight:600;margin-bottom:6px;padding:0}
+.valg{display:flex;flex-wrap:wrap;gap:8px}
+.valg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:2px solid var(--linje);border-radius:8px;cursor:pointer}
+.valg label:has(input:checked){border-color:var(--aksent);background:var(--aksentMyk)}
+input[type=radio],input[type=checkbox]{width:22px;height:22px;accent-color:var(--aksent);flex:none;margin:0}
+.advar{margin:16px 0 0;padding:10px 12px;border-radius:8px;background:var(--kobberMyk);border-left:4px solid var(--kobber);font-size:15px}
+
+/* fremdriften (rute) */
+.fremdrift{grid-column:1/-1}
+.rute{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.rute li{margin:0}
+.rute a{display:block;text-decoration:none;padding:8px 2px 0;border-top:6px solid rgb(255 255 255/.22);font-size:14px;line-height:1.25;color:#d3ece5;position:relative}
+.rute a .fyll{position:absolute;top:-6px;left:0;height:6px;background:#7fe0c9;width:0}
+.rute a b{display:block;color:#fff;font-size:15px}
+.rute a:hover b{text-decoration:underline}
+.totalt{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:16px;font-size:16px}
+.totalt strong{font-size:28px;color:#fff}
+button{font:inherit;cursor:pointer}
+.knapp{min-height:44px;padding:8px 14px;border-radius:8px;border:2px solid currentColor;background:transparent;color:inherit;font-weight:600}
+header .knapp{color:#fff}
+.knapp:hover{background:rgb(127 127 127/.15)}
+
+/* innholdsfortegnelse */
+nav.toc{background:var(--flate);border-bottom:1px solid var(--linje)}
+nav.toc ol{list-style:none;margin:0 auto;padding:6px max(5vw,16px);display:flex;flex-wrap:wrap;gap:2px 4px;max-width:calc(1180px + 10vw)}
+nav.toc li{margin:0}
+nav.toc a{display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;border-radius:6px;text-decoration:none;font-weight:600;font-size:16px}
+nav.toc a:hover{background:var(--aksentMyk)}
+
+main section.del{border-bottom:1px solid var(--linje)}
+main section.del:nth-of-type(even){background:var(--flate)}
+.to{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px 28px}
+.kort{padding:16px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--linje)}
+section.del:nth-of-type(odd) .kort{background:var(--flate)}
+.kort h3{font-size:19px;margin-bottom:.3em}
+.kort p:last-child{margin:0}
+.kort strong{overflow-wrap:anywhere}
+
+/* sjekklister */
+ul.sjekk{list-style:none;padding:0;margin:0 0 1em;display:grid;gap:8px}
+ul.sjekk li{margin:0}
+ul.sjekk label{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--linje);background:var(--flate);cursor:pointer}
+section.del:nth-of-type(even) ul.sjekk label{background:var(--bg)}
+ul.sjekk input{margin-top:3px}
+ul.sjekk span{display:block}
+ul.sjekk small{display:block;color:var(--dempet);font-size:15px}
+label:has(input:checked) > span:first-of-type{text-decoration:line-through;text-decoration-color:var(--aksent);text-decoration-thickness:2px}
+
+/* steg */
+.steg{border:1px solid var(--linje);border-radius:14px;padding:18px clamp(14px,2.5vw,26px);margin:0 0 18px;background:var(--flate)}
+section.del:nth-of-type(even) .steg{background:var(--bg)}
+.steg.gjort{border-color:var(--aksent);box-shadow:inset 6px 0 0 var(--aksent)}
+.steghode{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:baseline}
+.steghode h3{margin:0}
+.nr{color:var(--aksentInk)}
+.gjortvalg{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;border-radius:8px;border:2px solid var(--linje);font-weight:600;cursor:pointer;background:var(--flate)}
+.gjortvalg:has(input:checked){border-color:var(--aksent);background:var(--aksentMyk)}
+.pause{display:inline-block;background:var(--kobberMyk);color:var(--kobber);font-weight:700;font-size:14px;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.steg > p:first-of-type{margin-top:.6em}
+table{border-collapse:collapse;width:100%;margin:.4em 0 1em;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--linje)}
+th{font-size:15px;color:var(--dempet);font-weight:600}
+td:first-child{width:46%}
+.tab{overflow-x:auto}
+
+/* kode og utskrift */
+.kodeblokk{margin:.6em 0 1em;border-radius:10px;background:var(--kode);color:var(--kodeInk);overflow:hidden}
+.kodehode{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 4px 4px 14px;font-size:14px;color:var(--kodeDemp);border-bottom:1px solid rgb(255 255 255/.1)}
+.kodehode .knapp{color:#e3f1ec;min-height:40px;border-width:1px;padding:4px 12px;font-size:15px}
+pre:focus-visible{outline-offset:-3px}
+pre{margin:0;padding:12px 14px;overflow-x:auto;line-height:1.5;white-space:pre}
+pre code{background:none;padding:0;overflow-wrap:normal;font-size:14.5px;color:inherit}
+pre .k{color:var(--kodeDemp)}
+pre [data-v]{color:#ffd88a}
+.ut{border-left:4px solid var(--aksent);background:var(--aksentMyk);border-radius:0 10px 10px 0;margin:.6em 0 1em;overflow:hidden}
+.ut p{margin:0;padding:6px 12px 0;font-size:14px;font-weight:600;color:var(--aksentInk)}
+.ut pre{padding:6px 12px 10px;color:var(--ink)}
+.ut pre code{font-size:14px}
+.ut pre [data-v]{color:var(--aksentInk)}
+.merk{padding:10px 14px;border-radius:10px;background:var(--kobberMyk);border-left:4px solid var(--kobber);margin:.6em 0 1em}
+.merk p:last-child{margin:0}
+.gren-main,.gren-annen{display:none}
+:root[data-gren=main] .gren-main,:root[data-gren=annen] .gren-annen{display:block}
+
+/* feilsøking */
+details{border:1px solid var(--linje);border-radius:10px;margin:0 0 8px;background:var(--flate)}
+section.del:nth-of-type(even) details{background:var(--bg)}
+summary{cursor:pointer;padding:12px 14px;min-height:44px;font-weight:600}
+details > div{padding:0 14px 8px}
+footer{padding-block:28px;color:var(--dempet);font-size:15px}
+#melding{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+#melding.vis{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:900px){.topp{grid-template-columns:minmax(0,1fr)}.rute{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:600px){body{font-size:16px}.rute{grid-template-columns:repeat(2,minmax(0,1fr))}td:first-child{width:auto}
+ table.stack thead{display:none}table.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--linje)}table.stack td{border:0;padding:2px 0}}
+@media print{
+ :root{color-scheme:light}
+ body{font-size:11pt;background:#fff;color:#000}
+ header{background:#fff;color:#000}header a,.ingress,.merke,.rute a,.rute a b,.totalt strong{color:#000}
+ .oppsett{box-shadow:none;border:1px solid #999}
+ nav.toc,.kopier,#nullstill,#melding,.hopp,.rute{display:none!important}
+ .band{padding:12pt 0}
+ main section.del{background:#fff!important;break-inside:auto}
+ .steg,details{break-inside:avoid;background:#fff!important}
+ .kodeblokk{background:#f3f3f3;color:#000;border:1px solid #999}.kodehode{color:#333}pre [data-v]{color:#000;font-weight:700}
+ pre{white-space:pre-wrap;overflow-wrap:anywhere}
+ a[href^="http"]::after{content:" (" attr(href) ")";font-size:9pt}
+}
+</style>
+</head>
+<body>
+<a class="hopp" href="#innhold">Hopp til innholdet</a>
+<header class="band">
+ <div class="indre topp">
+  <div>
+   <p class="merke"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 5l4 9-4 9-4-9z" fill="currentColor"/></svg>tilganger.no · flytting til egen server</p>
+   <h1>Installere tilganger.no på egen server</h1>
+   <p class="ingress">Ett skript gjør jobben: <code>installer-server.sh</code> setter opp tilganger.no med HTTPS og automatisk oppdatering fra GitHub. Du svarer på noen spørsmål, gjør to ting i GitHub når skriptet ber om det, og krysser av her underveis.</p>
+  </div>
+  <form class="oppsett" id="oppsett" aria-labelledby="oppsett-tittel">
+   <h2 id="oppsett-tittel">Fyll inn, så blir kommandoene dine</h2>
+   <p class="jsmerk" id="utenjs">Skriptet på siden kjører ikke her (nettstedet eller nettleseren sperrer det). Kommandoene viser eksempeldomenet navigator.eksempel.no og grenen main; bytt dem ut selv. Kopiering og lagring av avkrysninger virker ikke. Åpne veiledningen i claude.ai for å bruke dem.</p>
+   <label class="felt" for="domene">Domene for tilganger.no</label>
+   <input type="text" id="domene" name="domene" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="navigator.eksempel.no" aria-describedby="domene-hjelp domene-feil">
+   <p class="hjelp" id="domene-hjelp">Bare vertsnavnet, for eksempel navigator.eksempel.no. Kommandoene på siden oppdateres mens du skriver.</p>
+   <p class="feilmld" id="domene-feil" hidden>Skriv et vertsnavn som navigator.eksempel.no (bokstaver, tall, bindestrek og punktum).</p>
+   <fieldset>
+    <legend>Grenen serveren skal følge (se «Velg gren»)</legend>
+    <div class="valg">
+     <label><input type="radio" name="gren" id="gren-main" value="main" checked> main</label>
+     <label><input type="radio" name="gren" id="gren-annen" value="claude/altinn-oversikt"> claude/altinn-oversikt</label>
+    </div>
+   </fieldset>
+   <p class="advar"><strong>Skriv aldri passord, nøkler eller andre hemmeligheter på denne siden.</strong> Siden trenger dem ikke. Hemmeligheter skrives bare i terminalen på serveren, og havner i passordhvelvet. Det du skriver her, blir i denne nettleseren og sendes ingen steder.</p>
+  </form>
+  <div class="fremdrift">
+   <ol class="rute" id="rute" aria-label="Fremdrift per del">
+    <li><a href="#far"><span class="fyll"></span><b>Hva du får</b><span class="ant">les først</span></a></li>
+    <li><a href="#krav"><span class="fyll"></span><b>Før du starter</b><span class="ant">0 av 9</span></a></li>
+    <li><a href="#gren"><span class="fyll"></span><b>Velg gren</b><span class="ant">0 av 1</span></a></li>
+    <li><a href="#installasjon"><span class="fyll"></span><b>Installasjonen</b><span class="ant">0 av 15</span></a></li>
+    <li><a href="#etter"><span class="fyll"></span><b>Etterpå</b><span class="ant">0 av 6</span></a></li>
+    <li><a href="#flytting"><span class="fyll"></span><b>Flytting</b><span class="ant">0 av 6</span></a></li>
+    <li><a href="#feilsoking"><span class="fyll"></span><b>Feilsøking</b><span class="ant">ved behov</span></a></li>
+   </ol>
+   <div class="totalt"><span><strong id="tall">0 av 37</strong> avkrysset</span><button type="button" class="knapp" id="nullstill">Nullstill avkrysningene</button></div>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Innhold">
+ <ol>
+  <li><a href="#far">Hva du får</a></li>
+  <li><a href="#krav">Før du starter</a></li>
+  <li><a href="#gren">Velg gren</a></li>
+  <li><a href="#installasjon">Installasjonen</a></li>
+  <li><a href="#etter">Etter installasjonen</a></li>
+  <li><a href="#flytting">Flytte fra webhotellet</a></li>
+  <li><a href="#feilsoking">Feilsøking</a></li>
+ </ol>
+</nav>
+
+<main id="innhold">
+
+<section class="del band" id="far" aria-labelledby="far-t">
+ <div class="indre">
+  <h2 id="far-t">Dette får du når skriptet er ferdig</h2>
+  <div class="to">
+   <div class="kort"><h3>Eget domene med HTTPS</h3><p>tilganger.no på <strong>https://<span data-v="d">navigator.eksempel.no</span>/</strong>, med sertifikat fra Let's Encrypt som fornyes selv (eller et sertifikat du har). Vanlig http sender videre til https.</p></div>
+   <div class="kort"><h3>Automatisk oppdatering fra GitHub</h3><p>Når noe flettes inn i grenen serveren følger, kommer det ut innen et minutt. Hver ny utgave sjekkes før byttet, og rulles tilbake hvis noe feiler.</p></div>
+   <div class="kort"><h3>Ferske data fra Altinn</h3><p>Første henting gjøres under installasjonen. Etterpå sjekker en ping hver time om noe er endret (kl. 06–02), og alt hentes på nytt kl. 04. Pingen setter du opp etterpå.</p></div>
+   <div class="kort"><h3>Ditt arbeidsområde</h3><p>Innlogging med lenke på e-post (SMTP). Arbeidsområdene lagres i <code>/var/lib/datanavigator</code>, utenfor webroten. Skriptet kaller det noen steder fortsatt «Egne roller».</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="del band" id="krav" aria-labelledby="krav-t">
+ <div class="indre les">
+  <h2 id="krav-t">Før du starter: ha dette klart</h2>
+  <p>Mangler operativsystem, Apache med mod_php eller terminal, stopper skriptet før det endrer noe. DNS sjekkes først i steg 2, når steg 1 allerede har installert pakker og slått på Apache-moduler; da er bare oppsettet for domenet ikke gjort. Det sparer tid å sjekke alt først.</p>
+  <ul class="sjekk" data-del="krav">
+   <li><label><input type="checkbox" id="k-server"><span>En server med Ubuntu eller Debian<small>Prøvd på Ubuntu 24.04. Andre systemer stoppes av skriptet.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-lamp"><span>Apache med mod_php og PHP 8.1 eller nyere er installert og kjører<small>Skriptet bruker ikke PHP-FPM eller nginx; da følger du INSTALL.md for hånd. Mangler Apache, se steg B under.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-root"><span>Du kan logge inn med SSH og bruke sudo (root)</span></label></li>
+   <li><label><input type="checkbox" id="k-dns"><span>Domenet har en A- eller AAAA-post i DNS som peker på serveren<small>Let's Encrypt må nå serveren på domenet. Skriptet sjekker DNS før det setter opp noe.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-porter"><span>Port 80 og 443 er åpne inn<small>For Let's Encrypt og for webhooken fra GitHub. Skriptet stopper hvis en annen tjener enn Apache allerede lytter på 443.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-ut"><span>Serveren når github.com på port 22 (SSH), og platform.altinn.no og altinncdn.no på 443<small>Er trafikken ut også sperret ellers, trengs i tillegg HTTPS til raw.githubusercontent.com (nedlastingen i steg C), Let's Encrypt (certbot) og pakkearkivene til apt.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-smtp"><span>En SMTP-konto med TLS og innlogging, og en avsenderadresse med SPF, DKIM og DMARC<small>Port 587 (STARTTLS) eller 465. Kan fylles inn senere, men uten SMTP kan ingen logge inn i Ditt arbeidsområde.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-github"><span>Admin-tilgang til repoet på GitHub<small>Du legger inn en deploy key og en webhook under Settings i repoet.</small></span></label></li>
+   <li><label><input type="checkbox" id="k-hvelv"><span>Et passordhvelv å legge hemmelighetene i</span></label></li>
+  </ul>
+ </div>
+</section>
+
+<section class="del band" id="gren" aria-labelledby="gren-t">
+ <div class="indre les">
+  <h2 id="gren-t">Velg gren: main nå, eller arbeidsgrenen</h2>
+  <p>Skriptet følger grenen <code>main</code> som standard. Det nyeste arbeidet, også selve installasjonsskriptet, ligger foreløpig på <code>claude/altinn-oversikt</code> og er ikke flettet inn i <code>main</code> ennå. Begge veier virker:</p>
+  <div class="to">
+   <div class="kort"><h3>Vent på pull request til main</h3><p>Flett arbeidet inn i <code>main</code> først, og installer så med standardvalget. Serveren får bare det som er gjennomgått og flettet inn, slik INSTALL.md anbefaler. Ulempen er at du må vente til det er gjort; før det finnes ikke skriptet på <code>main</code>, og nedlastingen i steg C gir feil (404).</p></div>
+   <div class="kort"><h3>Installer fra claude/altinn-oversikt</h3><p>Velg grenen øverst på siden, så får kommandoene <code>--gren claude/altinn-oversikt</code>, og skriptet lastes ned fra den grenen. Du kan flytte i morgen. Men alt som skyves til grenen, kommer ut på serveren innen et minutt, også det som ikke er ferdig.</p></div>
+  </div>
+  <div class="merk"><p><strong>Bytte til main senere:</strong> kjør skriptet på nytt med <code>--gren main</code> (grenen står i <code>/var/www/navigator/delt/konfig/utrulling.php</code>). Utrulleren godtar bare en commit som bygger videre på den som kjører. Flettes pull requesten med «Squash and merge» eller «Rebase and merge», er den nye commit-en på <code>main</code> ikke en etterkommer, og den avvises («Commit-en er ikke en etterkommer av den som kjører»). Da ruller du ut én gang med <code>sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php kjor --tillat-tilbakespoling</code>. En vanlig flettecommit gir ikke det problemet.</p><p><strong>Før arbeidsgrenen slettes:</strong> følger serveren <code>claude/altinn-oversikt</code>, må du bytte til <code>--gren main</code> før grenen slettes (GitHub kan slette den automatisk når pull requesten flettes). Ellers får serveren ingen oppdateringer mer, og overvåkingen av utrullingen varsler.</p></div>
+  <ul class="sjekk" data-del="gren">
+   <li><label><input type="checkbox" id="g-valgt"><span>Jeg har valgt gren, og valget står øverst på siden</span></label></li>
+  </ul>
+ </div>
+</section>
+
+<section class="del band" id="installasjon" aria-labelledby="inst-t">
+ <div class="indre les">
+  <h2 id="inst-t">Installasjonen steg for steg</h2>
+  <p>Først tre forberedelser og selve kjøringen (A–D). Deretter går skriptet gjennom stegene 1–11 i denne rekkefølgen, og skriver <strong>✔</strong> for det som gikk bra og <strong>✘</strong> for det som må rettes. Står det <strong>[J/n]</strong> eller en verdi i hakeparentes, gir Enter den verdien.</p>
+
+  <article class="steg" id="s-a">
+   <div class="steghode"><h3><span class="nr">A.</span> Logg inn på serveren i en terminal</h3><label class="gjortvalg"><input type="checkbox" id="s-a-c"> Gjort<span class="skjult">: A, logg inn</span></label></div>
+   <p>Bruk <code>ssh -t</code>, så skriptet har en terminal å spørre i. Uten terminal stopper det før det endrer noe.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>Fra din egen maskin</span><button type="button" class="knapp kopier" aria-label="Kopier: Fra din egen maskin (Logg inn på serveren i en terminal)">Kopier</button></div><pre tabindex="0"><code>ssh -t <span class="k">brukeren-din</span>@<span data-v="d">navigator.eksempel.no</span></code></pre></div>
+   <p>Peker ikke DNS hit ennå, bruker du serverens IP-adresse i stedet for domenet.</p>
+  </article>
+
+  <article class="steg" id="s-b">
+   <div class="steghode"><h3><span class="nr">B.</span> Har serveren ikke Apache og PHP? Installer dem</h3><label class="gjortvalg"><input type="checkbox" id="s-b-c"> Gjort<span class="skjult">: B, Apache og PHP</span></label></div>
+   <p>Skriptet installerer resten selv (git, certbot, PHP-utvidelser og så videre), men krever at Apache med mod_php kjører. På Ubuntu 24.04 er PHP-versjonen 8.3; har serveren en annen versjon, bytter du tallet.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (Har serveren ikke Apache og PHP? Installer dem)">Kopier</button></div><pre tabindex="0"><code>sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-c">
+   <div class="steghode"><h3><span class="nr">C.</span> Last ned skriptet og les det</h3><label class="gjortvalg"><input type="checkbox" id="s-c-c"> Gjort<span class="skjult">: C, last ned</span></label></div>
+   <p>Last ned til en mappe bare du kan skrive i (ikke <code>/tmp</code>), les gjennom, og kjør akkurat den fila. Skriptet kjøres som root, så det er verdt å se hva det gjør.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (Last ned skriptet og les det)">Kopier</button></div><pre tabindex="0"><code>mkdir -p -m 0700 ~/navigatoren-installasjon &amp;&amp; cd ~/navigatoren-installasjon
+curl -fsSLO https://raw.githubusercontent.com/magnehg/Altinn-tilgangsmatrise/<span data-v="g">main</span>/navigator/verktoy/installer-server.sh
+less installer-server.sh</code></pre></div>
+   <p>Vil du være sikker på nøyaktig hvilken utgave du får, bytter du grennavnet i adressen med hele sha-en til commit-en du har sett gjennom på GitHub.</p>
+   <p class="gren-main">Med <code>main</code>: skriptet finnes ikke der før arbeidet er flettet inn. Får du <code>curl: (22) … 404</code>, er det derfor.</p>
+  </article>
+
+  <article class="steg" id="s-d">
+   <div class="steghode"><h3><span class="nr">D.</span> Start skriptet</h3><label class="gjortvalg"><input type="checkbox" id="s-d-c"> Gjort<span class="skjult">: D, start skriptet</span></label></div>
+   <p>Domenet (og grenen, hvis du har valgt arbeidsgrenen) er fylt inn som valg, så skriptet spør ikke om dem. Resten spør det om.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (Start skriptet)">Kopier</button></div><pre tabindex="0"><code>sudo bash installer-server.sh --domene <span data-v="d">navigator.eksempel.no</span><span data-v="gf"></span></code></pre></div>
+   <p><code>sudo bash installer-server.sh --hjelp</code> viser alle valgene. Stopper skriptet på en feil, retter du den og kjører samme kommando på nytt: det som er gjort, blir stående, hemmelighetene beholdes, og svarene fra forrige gang blir standardverdiene.</p>
+  </article>
+
+  <article class="steg" id="s-1">
+   <div class="steghode"><h3><span class="nr">1.</span> Skriptet sjekker serveren</h3><label class="gjortvalg"><input type="checkbox" id="s-1-c"> Gjort<span class="skjult">: steg 1</span></label></div>
+   <p>Ingen spørsmål. Det sjekker operativsystemet, at Apache bruker mod_php med PHP 8.1 eller nyere, installerer pakker som mangler med apt, slår på Apache-modulene <code>rewrite</code>, <code>headers</code>, <code>ssl</code> og <code>alias</code>, og setter <code>ServerTokens Prod</code>. Andre nettsteder på serveren beholdes.</p>
+   <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>━━━ 1. Sjekker serveren ━━━
+  ✔ Operativsystem: Ubuntu 24.04 LTS
+  ✔ Apache med mod_php (PHP 8.3)
+  ✔ PHP-utvidelsene finnes for Apache og kommandolinjen: curl json mbstring openssl posix iconv ctype
+  ✔ Apache-modulene er på: rewrite headers ssl alias
+  ✔ Apache kjører</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-2">
+   <div class="steghode"><h3><span class="nr">2.</span> Spørsmål</h3><label class="gjortvalg"><input type="checkbox" id="s-2-c"> Gjort<span class="skjult">: steg 2</span></label></div>
+   <p>Spørsmålene kommer i denne rekkefølgen. Noen hoppes over når svaret allerede er gitt eller funnet.</p>
+   <div class="tab"><table class="stack">
+    <thead><tr><th scope="col">Skriptet spør</th><th scope="col">Du svarer</th></tr></thead>
+    <tbody>
+     <tr><td>Domenenavn for tilganger.no</td><td>Spørres ikke: gitt med <code>--domene <span data-v="d">navigator.eksempel.no</span></code>.</td></tr>
+     <tr><td>Har du allerede et sertifikat for <span data-v="d">navigator.eksempel.no</span> (ellers hentes et fra Let's Encrypt med certbot)? [j/N]</td><td>Enter (nei) for Let's Encrypt. Svarer du j, spør det om sertifikatfil (fullchain, PEM) og privatnøkkel med full sti.</td></tr>
+     <tr><td>E-post til Let's Encrypt (varsler om sertifikatet)</td><td>En adresse som leses, for varsler om fornyelse. Så sjekker skriptet DNS.</td></tr>
+     <tr><td>Sette opp SMTP nå (e-post med innloggingslenker; kan fylles inn senere)? [J/n]</td><td>Enter hvis du har SMTP-kontoen klar. Da kommer: SMTP-vert, SMTP-port [587], Kryptering [tls] (ssl for 465), SMTP-bruker og SMTP-passord.</td></tr>
+     <tr><td>SMTP-passord (vises ikke; …)</td><td>Skriv eller lim inn i terminalen. Det vises ikke, og havner ikke i loggen. Aldri på denne siden.</td></tr>
+     <tr><td>Avsenderadresse på e-postene [ikke-svar@<span data-v="d">navigator.eksempel.no</span>]</td><td>En adresse SMTP-tjenesten får sende fra, på domenet med SPF, DKIM og DMARC.</td></tr>
+     <tr><td>Grenen serveren følger [main]</td><td><span class="gren-main">Enter (main).</span><span class="gren-annen">Spørres ikke: gitt med <code>--gren claude/altinn-oversikt</code>.</span></td></tr>
+     <tr><td>GitHub-repoet (eier/navn) [magnehg/Altinn-tilgangsmatrise]</td><td>Enter.</td></tr>
+     <tr><td>E-post fra cron når utrulleren har noe å si (Enter: ingen)</td><td>En driftsadresse, eller Enter for ingen.</td></tr>
+     <tr><td>Fortsette? [J/n]</td><td>Les sammendraget over spørsmålet, og trykk Enter.</td></tr>
+    </tbody>
+   </table></div>
+   <div class="ut"><p>Sammendraget før du svarer «Fortsette?» (utdrag)</p><pre tabindex="0"><code>  ✔ DNS: <span data-v="d">navigator.eksempel.no</span> → 203.0.113.10 (denne serveren)
+  Domene:      https://<span data-v="d">navigator.eksempel.no</span>/
+  Sertifikat:  Let's Encrypt (certbot), e-post …
+  Kode:        git@github.com:magnehg/Altinn-tilgangsmatrise.git, grenen <span data-v="g">main</span></code></pre></div>
+  </article>
+
+  <article class="steg" id="s-3">
+   <div class="steghode"><h3><span class="nr">3.</span> Driftsbrukeren og deploy key <span class="pause">Pause: GitHub</span></h3><label class="gjortvalg"><input type="checkbox" id="s-3-c"> Gjort<span class="skjult">: steg 3</span></label></div>
+   <p>Skriptet lager driftsbrukeren <code>deploy</code> og en SSH-nøkkel som bare kan lese repoet, og sjekker fingeravtrykket til github.com. Så stopper det og viser en boks med den offentlige nøkkelen:</p>
+   <ol>
+    <li>Åpne <a href="https://github.com/magnehg/Altinn-tilgangsmatrise/settings/keys">github.com/magnehg/Altinn-tilgangsmatrise/settings/keys</a> (repoet → Settings → Deploy keys → Add deploy key).</li>
+    <li>Title: <code>navigator-server</code> og servernavnet, som skriptet viser.</li>
+    <li>Key: lim inn hele linja som begynner med <code>ssh-ed25519</code>.</li>
+    <li>La <strong>Allow write access</strong> være av, og trykk <strong>Add key</strong>.</li>
+    <li>Tilbake i terminalen: trykk Enter.</li>
+   </ol>
+   <div class="ut"><p>Slik ser det ut når det gikk bra</p><pre tabindex="0"><code>  Trykk Enter når nøkkelen er lagt inn i GitHub …
+  ✔ Kontakt med git@github.com:magnehg/Altinn-tilgangsmatrise.git (grenen <span data-v="g">main</span>) som deploy</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-4">
+   <div class="steghode"><h3><span class="nr">4.</span> Koden, konfigen og første utgave</h3><label class="gjortvalg"><input type="checkbox" id="s-4-c"> Gjort<span class="skjult">: steg 4</span></label></div>
+   <p>Ingen spørsmål. Skriptet henter koden, lager konfigen <code>/var/www/navigator/delt/konfig/roller.php</code> med nye hemmeligheter, og kjører <code>utrull.php installer</code>, som lager den første utgaven og symlenken <code>/var/www/navigator/current</code>.</p>
+   <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>  ✔ Hentet <span data-v="g">main</span> (1a2b3c4d5e6f)
+  ✔ Laget /var/www/navigator/delt/konfig/roller.php med ny hemmelighet og ny oppdateringsnøkkel (root:www-data 0640)
+  ✔ Første utgave: /var/www/navigator/current -&gt; …</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-5">
+   <div class="steghode"><h3><span class="nr">5.</span> Apache-vhost og HTTPS</h3><label class="gjortvalg"><input type="checkbox" id="s-5-c"> Gjort<span class="skjult">: steg 5</span></label></div>
+   <p>Vhosten blir en egen fil, <code>/etc/apache2/sites-available/datanavigator.conf</code>. Med Let's Encrypt lager skriptet først en midlertidig vhost på port 80, henter sertifikatet med certbot og legger så inn den ferdige. Feiler noe, legges den gamle konfigen tilbake.</p>
+   <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>  Henter sertifikat fra Let's Encrypt for <span data-v="d">navigator.eksempel.no</span> (DNS må peke hit, og port 80 må være åpen) …
+  ✔ Sertifikat fra Let's Encrypt i /etc/letsencrypt/live/<span data-v="d">navigator.eksempel.no</span> (fornyes av certbot)</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-6">
+   <div class="steghode"><h3><span class="nr">6.</span> Sudoers-regelen og cron for utrulleren</h3><label class="gjortvalg"><input type="checkbox" id="s-6-c"> Gjort<span class="skjult">: steg 6</span></label></div>
+   <p>Skriptet lar <code>deploy</code> laste Apache på nytt (<code>/etc/sudoers.d/navigatoren-utrulling</code>) og legger inn <code>/etc/cron.d/navigatoren-utrulling</code>, som kjører utrulleren hvert minutt. Så kjører det utrulleren én gang.</p>
+   <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>  ✔ Cron-fila /etc/cron.d/navigatoren-utrulling: utrulleren hvert minutt som deploy
+  ✔ utrull.php kjor gikk bra</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-7">
+   <div class="steghode"><h3><span class="nr">7.</span> Første datahenting</h3><label class="gjortvalg"><input type="checkbox" id="s-7-c"> Gjort<span class="skjult">: steg 7</span></label></div>
+   <p>Skriptet henter data fra Altinn og viser fremdriften. Det tar vanligvis 1–2 minutter. Lykkes det ikke, bruker tilganger.no datafilene fra git til en henting lykkes, og årsaken står i <code>/var/lib/datanavigator/logg/oppdatering.logg</code>.</p>
+   <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>  Hentingen er startet. Den tar vanligvis 1–2 minutter …
+  ✔ Dataene er hentet (…), og data/.aktiv peker på den nye versjonen</code></pre></div>
+  </article>
+
+  <article class="steg" id="s-8">
+   <div class="steghode"><h3><span class="nr">8.</span> Webhook i GitHub <span class="pause">Pause: GitHub</span></h3><label class="gjortvalg"><input type="checkbox" id="s-8-c"> Gjort<span class="skjult">: steg 8</span></label></div>
+   <p>Skriptet stopper og viser innstillingene. Secret vises bare i terminalen; kopier den derfra rett inn i GitHub.</p>
+   <div class="tab"><table class="stack">
+    <thead><tr><th scope="col">Felt i GitHub</th><th scope="col">Verdi</th></tr></thead>
+    <tbody>
+     <tr><td>Adresse</td><td><a href="https://github.com/magnehg/Altinn-tilgangsmatrise/settings/hooks/new">Settings → Webhooks → Add webhook</a></td></tr>
+     <tr><td>Payload URL</td><td><code>https://<span data-v="d">navigator.eksempel.no</span>/api/github</code></td></tr>
+     <tr><td>Content type</td><td><code>application/json</code></td></tr>
+     <tr><td>Secret</td><td>Fra terminalen (64 tegn). Ikke skriv den her.</td></tr>
+     <tr><td>SSL verification</td><td>Enable SSL verification</td></tr>
+     <tr><td>Which events</td><td>Just the push event</td></tr>
+     <tr><td>Active</td><td>På, og trykk <strong>Add webhook</strong>. Så Enter i terminalen.</td></tr>
+    </tbody>
+   </table></div>
+   <div class="ut"><p>Slik ser det ut når det gikk bra</p><pre tabindex="0"><code>  Venter på pingen fra GitHub (inntil 60 sekunder) …
+  ✔ Pingen fra GitHub kom fram og ble godtatt (200)</code></pre></div>
+   <p>Kommer ikke pingen fram, sier skriptet hvorfor (feil Secret, feil repo, feil Content type eller ingen levering). Rett det i GitHub, trykk <strong>Redeliver</strong> under Recent Deliveries, og svar ja på «Sjekke igjen». Hopper du over, ser utrulleren likevel etter ny kode hvert tiende minutt.</p>
+  </article>
+
+  <article class="steg" id="s-9">
+   <div class="steghode"><h3><span class="nr">9.</span> Crontab for den eksterne serveren</h3><label class="gjortvalg"><input type="checkbox" id="s-9-c"> Gjort<span class="skjult">: steg 9</span></label></div>
+   <p>Skriptet skriver ut crontab-linjene for pingen og overvåkingen, men legger dem ikke inn noe sted. Det gjør du etterpå (se <a href="#e-ping">Ping og overvåking</a>).</p>
+  </article>
+
+  <article class="steg" id="s-10">
+   <div class="steghode"><h3><span class="nr">10.</span> Sluttsjekk</h3><label class="gjortvalg"><input type="checkbox" id="s-10-c"> Gjort<span class="skjult">: steg 10</span></label></div>
+   <p>Skriptet sjekker blant annet <code>utrull.php sjekk</code>, at andre nettsteder fortsatt er på, forsiden over HTTPS, sikkerhetshodene, at sperrede mapper gir 403 eller 404, datahentingen, utrullingen, SMTP (logger inn og prøver avsenderen uten å sende e-post), DNS og webhooken. Hver linje med ✘ har en pil (→) med hva som må rettes.</p>
+  </article>
+
+  <article class="steg" id="s-11">
+   <div class="steghode"><h3><span class="nr">11.</span> Sammendrag med hemmelighetene</h3><label class="gjortvalg"><input type="checkbox" id="s-11-c"> Gjort<span class="skjult">: steg 11</span></label></div>
+   <p>Hemmelighetene og innstillingene lagres i <code>/root/navigatoren-oppsett.txt</code> (bare root kan lese den). Neste del sier hva du gjør med den.</p>
+   <div class="ut"><p>Slik ser det ut når alt gikk bra</p><pre tabindex="0"><code>  ✔ Hemmelighetene og innstillingene står i /root/navigatoren-oppsett.txt (0600, bare root).
+━━━ Ferdig: 44 ✔, 0 ✘. tilganger.no kjører på https://<span data-v="d">navigator.eksempel.no</span>/ ━━━</code></pre></div>
+   <p>Antallet ✔ varierer. Står det «Ferdig med … ✘. Dette må rettes», er hver feil listet. Rett dem og kjør skriptet på nytt.</p>
+  </article>
+ </div>
+</section>
+
+<section class="del band" id="etter" aria-labelledby="etter-t">
+ <div class="indre les">
+  <h2 id="etter-t">Etter installasjonen: seks ting som gjenstår</h2>
+
+  <article class="steg" id="e-hemmelig">
+   <div class="steghode"><h3>Hemmelighetene til passordhvelvet</h3><label class="gjortvalg"><input type="checkbox" id="e-hemmelig-c"> Gjort<span class="skjult">: hemmelighetene</span></label></div>
+   <p>Fila har hemmeligheten til kontoene (må aldri byttes), oppdateringsnøkkelen, hemmeligheten til webhooken, statusnøkkelen og SMTP-passordet. Vis den først, og legg alt i passordhvelvet:</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren: vis fila</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren: vis fila (Hemmelighetene til passordhvelvet)">Kopier</button></div><pre tabindex="0"><code>sudo cat /root/navigatoren-oppsett.txt</code></pre></div>
+   <p><strong>Først når alt ligger i passordhvelvet</strong>, sletter du fila:</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren: slett fila</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren: slett fila (Hemmelighetene til passordhvelvet)">Kopier</button></div><pre tabindex="0"><code>sudo shred -u /root/navigatoren-oppsett.txt</code></pre></div>
+   <p>Ble <code>roller.php</code> endret ved en ny kjøring (for eksempel ny SMTP, ny avsender eller nytt domene), ligger kopier av den gamle konfigen med hemmeligheter i <code>/var/backups/navigatoren</code> (de tre siste). Slett dem når du ikke trenger dem: <code>sudo shred -u /var/backups/navigatoren/roller.php.*</code></p>
+  </article>
+
+  <article class="steg" id="e-webhook">
+   <div class="steghode"><h3>Webhooken: sjekk at den leverer</h3><label class="gjortvalg"><input type="checkbox" id="e-webhook-c"> Gjort<span class="skjult">: webhooken</span></label></div>
+   <p>Webhooken lages i steg 8. Hoppet du over, eller ble den ikke bekreftet, står innstillingene i <code>/root/navigatoren-oppsett.txt</code> (les dem før du sletter fila). I GitHub, under Recent Deliveries, skal pingen ha svar 200 <code>{"status":"ok"}</code>.</p>
+  </article>
+
+  <article class="steg" id="e-ping">
+   <div class="steghode"><h3>Ping og overvåking</h3><label class="gjortvalg"><input type="checkbox" id="e-ping-c"> Gjort<span class="skjult">: ping og overvåking</span></label></div>
+   <p>Dette gjør ikke skriptet. Utrulleren har sin egen cron, men pingen som ber om ny datahenting, og overvåkingen, settes opp på en <strong>annen server</strong> (INSTALL.md, avsnitt 7). Da varsler overvåkingen også når tilganger.no-serveren er nede. Lag en egen bruker og legg oppdateringsnøkkelen i en fil bare den kan lese; lim inn nøkkelen fra passordhvelvet når kommandoen spør (den vises ikke).</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På den andre serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På den andre serveren (Ping og overvåking)">Kopier</button></div><pre tabindex="0"><code>sudo adduser --disabled-password --gecos '' navigator-ping
+sudo -u navigator-ping bash -c 'umask 077; read -rs -p "Oppdateringsnøkkel: " n; echo; printf "X-Oppdater-Nokkel: %s\n" "$n" &gt; ~/.navigator-nokkel'
+sudo crontab -u navigator-ping -e</code></pre></div>
+   <p>Lim inn disse linjene (de samme som skriptet skrev ut i steg 9). Cron sender utskriften på e-post når noe ikke er i orden. Det forutsetter at den andre serveren kan sende e-post, og at <code>MAILTO</code> i crontaben (eller brukerens lokale e-post) når fram til deg.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>Crontab for navigator-ping</span><button type="button" class="knapp kopier" aria-label="Kopier: Crontab for navigator-ping (Ping og overvåking)">Kopier</button></div><pre tabindex="0"><code><span class="k"># tilganger.no: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.</span>
+17 * * * * curl -fsS --max-time 30 --retry 2 --retry-delay 60 -H @"$HOME/.navigator-nokkel" https://<span data-v="d">navigator.eksempel.no</span>/api/oppdater &gt;/dev/null
+<span class="k"># Overvåking hver morgen: varsle (cron sender utskriften på e-post) hvis siste henting feilet, henger eller er eldre enn et døgn.</span>
+40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://<span data-v="d">navigator.eksempel.no</span>/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "tilganger.no: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
+<span class="k"># Overvåking av utrullingen fra GitHub hver time.</span>
+45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://<span data-v="d">navigator.eksempel.no</span>/api/utrulling | grep -q '"iOrden": true' || echo "tilganger.no: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"</code></pre></div>
+   <p>Har du ingen annen server, sier README at pingen også kan kjøres på selve serveren, men da varsler ingen når serveren er nede. En overvåkingstjeneste som kan sende egne hoder, går også an.</p>
+  </article>
+
+  <article class="steg" id="e-sjekk">
+   <div class="steghode"><h3>Sjekk at alt er riktig</h3><label class="gjortvalg"><input type="checkbox" id="e-sjekk-c"> Gjort<span class="skjult">: sjekk</span></label></div>
+   <p>På serveren skal <code>sjekk</code> gi <strong>0 feil</strong>, og <code>/api/konto</code> skal svare <code>401</code> med <code>"kode":"ikke-innlogget"</code>:</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (Sjekk at alt er riktig)">Kopier</button></div><pre tabindex="0"><code>sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php sjekk
+curl -s https://<span data-v="d">navigator.eksempel.no</span>/api/konto</code></pre></div>
+   <p>Den grundigste sjekken kjøres fra en maskin med repoet, Node.js og Playwright (ikke serveren). Den sjekker sikkerhetshodene, sperrene og sidene i en nettleser:</p>
+   <div class="kodeblokk"><div class="kodehode"><span>Fra en utviklermaskin</span><button type="button" class="knapp kopier" aria-label="Kopier: Fra en utviklermaskin (Sjekk at alt er riktig)">Kopier</button></div><pre tabindex="0"><code>read -rs -p "Oppdateringsnøkkel: " OPPDATER_NOKKEL; echo; export OPPDATER_NOKKEL
+node navigator/verktoy/test-drift.js https://<span data-v="d">navigator.eksempel.no</span></code></pre></div>
+   <p>Den første linja spør etter oppdateringsnøkkelen fra passordhvelvet (den vises ikke). Hopper du over den, sjekkes ikke utrullingen med nøkkel.</p>
+   <p>Logg så inn i Ditt arbeidsområde med din egen e-post, og se at lenken kommer fram.</p>
+  </article>
+
+  <article class="steg" id="e-kopi">
+   <div class="steghode"><h3>Sikkerhetskopi</h3><label class="gjortvalg"><input type="checkbox" id="e-kopi-c"> Gjort<span class="skjult">: sikkerhetskopi</span></label></div>
+   <p>Bare to ting trengs for å gjenopprette: lagringsmappa med arbeidsområdene, og konfigen. Koden hentes fra GitHub, og dataene hentes på nytt fra Altinn.</p>
+   <ul>
+    <li><strong>Lagringsmappa</strong> <code>/var/lib/datanavigator</code>: daglig kopi, i en mappe bare root kan lese. Lag mappa én gang, og kjør kopien daglig (for eksempel fra roots crontab):</li>
+   </ul>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (Sikkerhetskopi)">Kopier</button></div><pre tabindex="0"><code>sudo install -d -m 0700 /backup
+sudo sh -c 'umask 077; tar -C /var/lib -czpf /backup/datanavigator-$(date +%F).tar.gz datanavigator'</code></pre></div>
+   <ul>
+    <li><strong>Konfigen</strong> i <code>/var/www/navigator/delt/konfig/</code> (<code>roller.php</code> og <code>utrulling.php</code>): i passordhvelvet, aldri i samme kopi som lagringsmappa. Uten den samme <code>hemmelighet</code> finnes ikke kontoene.</li>
+    <li>Kopiene slettes etter avtalt tid. Gjenoppretting står i INSTALL.md, avsnitt 10.</li>
+   </ul>
+  </article>
+
+  <article class="steg" id="e-smtp">
+   <div class="steghode"><h3>SMTP senere, hvis du hoppet over</h3><label class="gjortvalg"><input type="checkbox" id="e-smtp-c"> Gjort<span class="skjult">: SMTP</span></label></div>
+   <p>Kjør skriptet på nytt fra samme mappe med SMTP-valgene. Passordet spørres om i terminalen (det kan ikke gis som valg). Resten beholdes.</p>
+   <div class="kodeblokk"><div class="kodehode"><span>På serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På serveren (SMTP senere, hvis du hoppet over)">Kopier</button></div><pre tabindex="0"><code>cd ~/navigatoren-installasjon
+sudo bash installer-server.sh --smtp-vert <span class="k">smtp.eksempel.no</span> --smtp-port 587 --smtp-kryptering tls --smtp-bruker <span class="k">brukernavn</span></code></pre></div>
+   <p>Bytt ut <code>smtp.eksempel.no</code> og <code>brukernavn</code>. Sluttsjekken logger inn og prøver avsenderen, uten å sende e-post.</p>
+  </article>
+ </div>
+</section>
+
+<section class="del band" id="flytting" aria-labelledby="flytt-t">
+ <div class="indre les">
+  <h2 id="flytt-t">Flytte fra webhotellet: dette følger med, og dette gjør det ikke</h2>
+  <p>Den nye serveren settes opp fra koden på GitHub, ikke ved å kopiere filer fra webhotellet.</p>
+  <ul class="sjekk" data-del="flytting">
+   <li><label><input type="checkbox" id="f-data"><span>Dataene hentes på nytt fra Altinn<small>Første henting skjer i steg 7. Ingenting må kopieres.</small></span></label></li>
+   <li><label><input type="checkbox" id="f-ws"><span>Arbeidsområder i testutgaven følger ikke med<small>De slettes med testutgaven. Skal noe tas vare på, må det lages på nytt i Ditt arbeidsområde på den nye serveren.</small></span></label></li>
+   <li><label><input type="checkbox" id="f-kontoer"><span>Ekte kontoer i Ditt arbeidsområde på webhotellet er flyttet, eller det finnes ingen<small>Skriptet lager en ny <code>hemmelighet</code>, og uten den gamle finnes ikke kontoene og delingslenkene. Skal de være med: kopier lagringsmappa fra webhotellet til <code>/var/lib/datanavigator</code> (eier www-data, 0700), og legg den gamle <code>hemmelighet</code> inn i <code>/var/www/navigator/delt/konfig/roller.php</code> med sudoedit (skriptet beholder den ved nye kjøringer). Fremgangsmåten står i INSTALL.md, avsnitt 10.</small></span></label></li>
+   <li><label><input type="checkbox" id="f-tekster"><span>Tekster endret med «Rediger tekster» i testutgaven er lagt inn i koden<small>De lagres ikke på serveren. Legg dem inn i repoet (på grenen serveren følger) før eller etter flyttingen; da kommer de ut med den automatiske oppdateringen.</small></span></label></li>
+   <li><label><input type="checkbox" id="f-dns"><span>DNS er flyttet til den nye serveren før skriptet kjøres<small>Let's Encrypt trenger at domenet peker på den nye serveren. Senk gjerne TTL på DNS-posten et døgn før, så byttet slår raskt gjennom. Fra byttet og til skriptet er ferdig med steg 5, svarer den nye serveren med Apaches standardside, så tilganger.no er nede en stund. Vil du unngå det, kan du prøve installasjonen på et nytt underdomene først og så kjøre skriptet på nytt med det endelige domenet og <code>--bytt-domene</code> (og rette Payload URL i webhooken i GitHub).</small></span></label></li>
+   <li><label><input type="checkbox" id="f-av"><span>Webhotellet slås av først når den nye serveren er i orden<small>Vent til sluttsjekken har 0 ✘, ping og overvåking er satt opp, og du har logget inn i Ditt arbeidsområde. La webhotellet stå noen dager som reserve mens gamle DNS-svar går ut, og stopp pingen dit.</small></span></label></li>
+  </ul>
+  <p>Webhotellet bruker trinnvis henting (og eventuelt besøksdrevet oppdatering). På egen server trengs ikke det: skriptet setter opp samlet henting med ping hver time.</p>
+ </div>
+</section>
+
+<section class="del band" id="feilsoking" aria-labelledby="feil-t">
+ <div class="indre les">
+  <h2 id="feil-t">Feilsøking: de vanligste feilene</h2>
+  <p>Skriptets logg, uten hemmeligheter, er <code>/var/log/navigatoren-installasjon.log</code>. Apache-feilloggen er <code>/var/log/apache2/datanavigator-error.log</code>. Etter en feil kan skriptet alltid kjøres på nytt.</p>
+
+  <details><summary>«Fant ingen terminal å spørre i»</summary><div><p>Skriptet ble startet uten terminal, for eksempel med <code>ssh vert sudo bash …</code> uten <code>-t</code>. Ingenting er endret. Logg inn med <code>ssh -t</code> og kjør på nytt.</p></div></details>
+  <details><summary>«Apache bruker ikke mod_php» eller «Apache (apache2) er ikke installert»</summary><div><p>Skriptet er bare for Apache med mod_php. Installer det (steg B), eller følg INSTALL.md avsnitt 3 og 4 for PHP-FPM eller nginx.</p></div></details>
+  <details><summary>«En annen tjener enn Apache lytter allerede på port 443»</summary><div><p>For eksempel nginx. Skriptet stopper før det endrer Apache, fordi mod_ssl ellers kunne stoppet alle nettstedene. Flytt den andre tjeneren, eller sett opp for hånd.</p></div></details>
+  <details><summary>«… finnes ikke i DNS» eller certbot får ikke sertifikat</summary><div><p>Domenet mangler A/AAAA-post, peker på feil server, eller port 80 er stengt inn. Feiler certbot, legges vhosten tilbake slik den var. Rett DNS eller brannmuren og kjør på nytt, eller bruk et eget sertifikat med <code>--sertifikat</code> og <code>--sertifikatnokkel</code>.</p></div></details>
+  <details><summary>Skrev feil domene</summary><div><p>Kjør på nytt med riktig domene og <code>--bytt-domene</code>: <code>sudo bash installer-server.sh --domene <span data-v="d">navigator.eksempel.no</span> --bytt-domene</code>. Adressen i <code>utrulling.php</code>, <code>basisUrl</code> i <code>roller.php</code> og vhosten skrives om.</p></div></details>
+  <details><summary>«Brukeren deploy finnes fra før og ser ut til å brukes til noe annet»</summary><div><p>En eksisterende <code>deploy</code> må være en ren driftsbruker: skallet <code>nologin</code>, ingen andre grupper, ingen andre sudo-regler og egen hjemmemappe. Skriptet endrer den ikke. Rydd kontoen, eller bruk en server der navnet er ledig.</p></div></details>
+  <details><summary>«Fikk ikke vertsnøkkelen fra github.com (port 22)» eller fingeravtrykket stemmer ikke</summary><div><p>Brannmuren slipper ikke SSH ut til github.com. Stemmer ikke fingeravtrykket med det GitHub har publisert, stopper skriptet uten å lagre nøkkelen, fordi noe kan stå mellom serveren og GitHub.</p></div></details>
+  <details><summary>git ls-remote feilet: «Permission denied (publickey)» eller «Repository not found»</summary><div><p>Deploy key er ikke lagt inn, eller lagt inn i et annet repo. Legg den inn under Settings → Deploy keys i akkurat repoet skriptet viser, og svar ja på «Prøve igjen».</p></div></details>
+  <details><summary>«Grenen … finnes ikke» eller curl gir 404 i steg C</summary><div><p>Grennavnet er feil, eller skriptet finnes ikke på grenen ennå (se <a href="#gren">Velg gren</a>).</p></div></details>
+  <details><summary>Webhooken: 401 «Ugyldig signatur», 415, eller ingen levering</summary><div><p>401: Secret i GitHub er ikke lik den skriptet viste. 415: Content type må være <code>application/json</code>. Ingen levering: feil Payload URL, eller brannmuren slipper ikke GitHub inn på 443. Rett, og trykk Redeliver.</p></div></details>
+  <details><summary>Ditt arbeidsområde gir 503 «… ikke ferdig satt opp (…)»</summary><div><p>Årsaken står i parentesen: konfig mangler, e-post i logg-modus, <code>basisUrl</code> ikke <code>https://</code>, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS.</p></div></details>
+  <details><summary>E-post: 503 med kode epost, eller SMTP ✘ i sluttsjekken</summary><div><p>Feilloggen har linja <code>tilganger.no-roller: e-post feilet: SMTP: …</code>. «får ikke kontakt»: vert, port eller brannmur. «STARTTLS feilet»: sertifikatet passer ikke til verten, eller <code>cafil</code> mangler for en intern CA. «tjeneren tilbyr ikke STARTTLS»: bruk 587 med tls eller 465 med ssl. «535»: feil bruker eller passord. «550»: avsenderen eller mottakeren avvises. Kommer e-posten ikke fram uten feil: sjekk søppelpost og SPF, DKIM og DMARC.</p></div></details>
+  <details><summary><code>/api/…</code> gir 404 fra Apache (HTML, ikke JSON)</summary><div><p><code>mod_rewrite</code> er ikke på, eller <code>AllowOverride</code> er ikke <code>All</code>.</p></div></details>
+  <details><summary>Siden er blank: «Refused to execute inline script»</summary><div><p>CSP-hashen stemmer ikke med skriptet i <code>index.html</code>. <code>php navigator/verktoy/test-api.php https://<span data-v="d">navigator.eksempel.no</span></code> skriver ut den riktige.</p></div></details>
+  <details><summary>Datahentingen feiler: «Fant ikke ikon …», nettfeil eller «serialize_precision må være -1»</summary><div><p>Serveren når ikke platform.altinn.no eller altinncdn.no (brannmur eller mellomtjener). De gamle dataene gjelder til en henting lykkes. For <code>serialize_precision</code>: sett <code>-1</code> i <code>php.ini</code> og start PHP på nytt. Loggen er <code>/var/lib/datanavigator/logg/oppdatering.logg</code>.</p></div></details>
+  <details><summary>Oppdateringssiden svarer alltid 403</summary><div><p>Nøkkelen mangler eller er kortere enn 32 tegn i konfig, eller pingen sender feil nøkkel. Sjekk <code>~/.navigator-nokkel</code> for brukeren som pinger.</p></div></details>
+  <details><summary>Utrullingen: «tilbakerullet», «avvist» eller ingenting skjer</summary><div><p>«tilbakerullet: … kjørende commit»: PHP kjører den gamle koden fordi omlastingen ikke virker; sjekk sudoers-regelen og kjør <code>sudo -u deploy php /var/www/navigator/current/navigator/verktoy/utrull.php kjor --tving</code>. «avvist: … ikke en etterkommer»: se <a href="#gren">Velg gren</a>. Ingenting skjer: sjekk at cron kjører, og se <code>/var/lib/navigator-utrulling/logg/utrulling.logg</code>. <code>utrull.php sjekk</code> går gjennom alt uten å endre noe.</p></div></details>
+  <p>Alle symptomene, med flere detaljer, står i INSTALL.md avsnitt 11 og 12.</p>
+ </div>
+</section>
+</main>
+
+<footer class="band">
+ <div class="indre les">
+  <p>Teknisk referanse: <code>navigator/INSTALL.md</code> i repoet (avsnitt 1–12), og <code>sudo bash installer-server.sh --hjelp</code>. Eksempelverdiene (navigator.eksempel.no, 203.0.113.10, 1a2b3c4d5e6f) er bare eksempler. Avkrysningene lagres bare i denne nettleseren.</p>
+ </div>
+</footer>
+<div id="melding" role="status" aria-live="polite"></div>
+
+<script>
+{
+  const NOKKEL = 'navigatoren-installasjon-v1';
+  const STD = 'navigator.eksempel.no';
+  const root = document.documentElement;
+  root.classList.remove('utenjs');
+  const $ = (s, e = document) => e.querySelector(s);
+  const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+  const lagret = (() => { try { return JSON.parse(localStorage.getItem(NOKKEL) || '{}') || {}; } catch { return {}; } })();
+  const lagre = () => { try { localStorage.setItem(NOKKEL, JSON.stringify(lagret)); } catch { /* ikke tilgjengelig */ } };
+  lagret.c = lagret.c || {};
+
+  const felt = $('#domene'), feil = $('#domene-feil');
+  const normaliser = (d) => { d = String(d).trim().toLowerCase(); d = d.replace(/^https?:\/\//, ''); return d.split('/')[0]; };
+  const gyldig = (d) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(d);
+
+  function oppdater() {
+    const d = normaliser(felt.value);
+    const ok = gyldig(d);
+    felt.setAttribute('aria-invalid', ok || felt.value === '' ? 'false' : 'true');
+    feil.hidden = ok || felt.value === '';
+    const dom = ok ? d : STD;
+    const gren = $('input[name=gren]:checked').value;
+    root.dataset.gren = gren === 'main' ? 'main' : 'annen';
+    for (const e of $$('[data-v=d]')) e.textContent = dom;
+    for (const e of $$('[data-v=g]')) e.textContent = gren;
+    for (const e of $$('[data-v=gf]')) e.textContent = gren === 'main' ? '' : ' --gren ' + gren;
+    lagret.domene = felt.value; lagret.gren = gren; lagre();
+  }
+
+  function fremdrift() {
+    const alle = $$('main input[type=checkbox]');
+    let n = 0;
+    for (const c of alle) {
+      if (c.checked) n++;
+      const steg = c.closest('.steg');
+      if (steg) steg.classList.toggle('gjort', c.checked);
+    }
+    $('#tall').textContent = n + ' av ' + alle.length;
+    for (const a of $$('#rute a')) {
+      const del = $(a.getAttribute('href'));
+      const bokser = $$('input[type=checkbox]', del);
+      if (!bokser.length) continue;
+      const k = bokser.filter((b) => b.checked).length;
+      a.querySelector('.ant').textContent = k + ' av ' + bokser.length;
+      a.querySelector('.fyll').style.width = (100 * k / bokser.length) + '%';
+    }
+  }
+
+  const vis = (tekst) => { const m = $('#melding'); m.textContent = ''; setTimeout(() => { m.textContent = tekst; m.classList.add('vis'); }, 30); clearTimeout(vis.t); vis.t = setTimeout(() => m.classList.remove('vis'), 3500); };
+  async function kopier(knapp) {
+    const pre = knapp.closest('.kodeblokk').querySelector('pre');
+    const tekst = pre.textContent;
+    const forste = tekst.split('\n')[0].slice(0, 60);
+    try {
+      await navigator.clipboard.writeText(tekst);
+      vis('Kopiert: ' + forste + (tekst.length > forste.length ? ' …' : ''));
+    } catch {
+      const r = document.createRange(); r.selectNodeContents(pre);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+      vis(ok ? 'Kopiert: ' + forste : 'Kunne ikke kopiere automatisk. Teksten er merket; kopier den med Ctrl+C eller Cmd+C.');
+    }
+  }
+
+  // Start: lagrede verdier tilbake
+  if (typeof lagret.domene === 'string') felt.value = lagret.domene;
+  if (lagret.gren) { const r = $$('input[name=gren]').find((x) => x.value === lagret.gren); if (r) r.checked = true; }
+  for (const c of $$('main input[type=checkbox]')) c.checked = !!lagret.c[c.id];
+
+  felt.addEventListener('input', oppdater);
+  for (const r of $$('input[name=gren]')) r.addEventListener('change', oppdater);
+  $('#oppsett').addEventListener('submit', (e) => e.preventDefault());
+  document.addEventListener('change', (e) => {
+    const c = e.target;
+    if (c.matches && c.matches('main input[type=checkbox]')) { lagret.c[c.id] = c.checked; lagre(); fremdrift(); }
+  });
+  for (const k of $$('.kopier')) k.addEventListener('click', () => kopier(k));
+  $('#nullstill').addEventListener('click', () => {
+    for (const c of $$('main input[type=checkbox]')) c.checked = false;
+    lagret.c = {}; lagre(); fremdrift(); vis('Avkrysningene er nullstilt.');
+  });
+  addEventListener('beforeprint', () => { for (const d of $$('details')) { d.dataset.var = d.open ? '1' : ''; d.open = true; } });
+  addEventListener('afterprint', () => { for (const d of $$('details')) d.open = d.dataset.var === '1'; });
+
+  oppdater();
+  fremdrift();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

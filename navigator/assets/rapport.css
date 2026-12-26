@@ -1,4 +1,4 @@
-/* Navigatøren – utskriftsvisning og knappen «Skriv ut og last ned» (rapport.js).
+/* tilganger.no – utskriftsvisning og knappen «Skriv ut og last ned» (rapport.js).
  * Rapporten (.rapport-dok) har faste farger, ikke tema, så utskriften blir lik uansett tema. Stilen for selve rapporten
  * står også i RAPPORT_CSS i rapport.js (den følger med i HTML-filen som lastes ned); hold dem i takt. */
 
@@ -60,6 +60,7 @@ html.rapport-aapen, html.rapport-aapen body { overflow: hidden; }
 .rapport-dok .rp-tom, .rapport-dok .rp-merknad { color: #4a605d; font-size: 9.5pt; }
 .rapport-dok footer { margin-top: 24px; padding-top: 6px; border-top: 1px solid #bfd0cb; color: #4a605d; font-size: 8.5pt; }
 .rapport-dok footer p { margin: 2px 0; }
+.rapport-dok a { color: inherit; text-decoration: underline; } /* arket er hvitt i alle temaer */
 
 @media (max-width: 640px) {
   .rapport-ark { padding: 16px 14px; margin: 12px 6px 32px; overflow-x: auto; }

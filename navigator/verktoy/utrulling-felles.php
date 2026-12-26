@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – felles for den automatiske utrullingen fra GitHub: konfigen (konfig/utrulling.php), køen med ønsker
+ * tilganger.no – felles for den automatiske utrullingen fra GitHub: konfigen (konfig/utrulling.php), køen med ønsker
  * om utrulling og statusen. Brukes av webhooken (api/github.php), statussiden (api/utrulling.php), oppdateringssiden
  * (api/oppdater.php med ?kode=1) og utrulleren på kommandolinjen (verktoy/utrull.php). Se INSTALL.md, «Automatisk
  * oppdatering fra GitHub».
@@ -18,7 +18,7 @@ const UTR_UTGAVE_RE = '/^\d{8}T\d{6}Z-[0-9a-f]{7,40}\z/';
 
 /**
  * Konfigen for utrullingen, med standardverdier. Fila er konfig/utrulling.php (en symlenke til den delte konfigen når
- * Navigatøren kjører fra releases/), eller fila i miljøvariabelen DATANAVIGATOR_UTRULLING, eller $sti.
+ * tilganger.no kjører fra releases/), eller fila i miljøvariabelen DATANAVIGATOR_UTRULLING, eller $sti.
  * Hemmeligheten til webhooken kan i stedet stå i miljøvariabelen DATANAVIGATOR_GITHUB_HEMMELIGHET (for webserveren), og
  * tokenet mot GitHub i DATANAVIGATOR_GITHUB_TOKEN eller i fila github.tokenFil (bare for utrulleren). Miljøvariablene
  * går foran fila.

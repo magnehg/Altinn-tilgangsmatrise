@@ -1,11 +1,11 @@
 /* Datakart (#/datakart): stil for kart.js. Lastes først når kartet åpnes.
- * Alle farger er Navigatørens variabler fra temaer.css, så kartet følger fargetemaet.
+ * Alle farger er nettstedets variabler fra temaer.css, så kartet følger fargetemaet.
  * Plassering og størrelse på noder, navn og merkelapper regnes ut i kart.js og står som style-attributter. */
 
 .kart-side { max-width: 100%; }
-.kart-hode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 28px; margin-bottom: 14px; }
+.kart-hode { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 14px; }
 .kart-h1 { flex: none; font-size: 40px; }
-.kart-ingress { flex: 1 1 520px; margin: 0; max-width: 980px; font-size: 16px; color: var(--text2); }
+@media print { .kart-om { display: none !important; } }
 .kart { position: relative; font-size: 16px; line-height: 1.45; color: var(--ink); }
 .kart .mono { font-family: 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; }
 .kart-fyll { flex: 1 1 20px; }
@@ -315,7 +315,7 @@
 .kart-ft-hl { padding: 0 4px; border: 1px solid var(--ab2); border-radius: 8px; background: var(--accentSoft); font-size: 11px; line-height: 16px; color: var(--accentInk); }
 .kart-ft-tema { max-width: 900px; margin: 14px 0 0; font-size: 14px; color: var(--text2); }
 
-/* søketreff i Navigatørens søkepanel */
+/* søketreff i nettstedets søkepanel */
 .kart-treff { padding: 2px 0 6px; }
 .kart-treff-gruppe { margin: 8px 8px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .kart-treff-liste { list-style: none; margin: 0; padding: 0; }
@@ -351,12 +351,6 @@ html.kart-maks-aktiv, html.kart-maks-aktiv body { overflow: hidden; }
 /* en transform eller animasjon på en forelder gjør position: fixed relativ til forelderen; slå den av mens kartet er maksimert */
 html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !important; animation: none !important; filter: none !important; }
 
-/* merknad over Datakart: tidlig versjon */
-.kart-tidlig { display: inline-block; margin: 4px 0 10px; padding: 6px 12px; border: 1px solid var(--okB); border-left-width: 4px; border-radius: 8px; background: var(--okSoft); color: var(--ink); font-size: 14px; }
-.kart-tidlig strong { color: var(--okInk); }
-.kart-hode::after { content: ''; order: 8; flex-basis: 100%; height: 0; }
-.kart-hode .kart-tidlig { order: 9; margin: 2px 0 0; }
-
 /* ---------- berøringsskjerm: større trykkflate i Datakart ---------- */
 /* Knappene i verktøylinjen, bryterne og skuffen får minst 44 px. Punktene i selve kartet (tjenester, perler, noder,
    «+ flere» og nettsidelenker) beholder tegningen, men får en usynlig trykkflate rundt seg på minst 44 × 44 px. */
@@ -391,14 +385,11 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 /* Terminal: aksentfargen er lys, så trinnene går fra mørkt til lyst: 45 % med lys tekst (4,7:1), 70 % og lys mint med
    mørk tekst. Med aksentfargen i 30–69 og aksentblekket i 70+ var de to øverste trinnene nesten like (1,2:1). */
 [data-tema="terminal"] .ov { --ov-k2: 45%; --ov-k3: color-mix(in srgb, var(--accent) 70%, var(--surface)); --ov-k4: color-mix(in srgb, var(--ink) 50%, #ffffff); }
-/* Raster har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
+/* Høy kontrast har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
 [data-tema="raster"] .ov { --ov-kant: var(--l5); --ov-k3: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
 .ov-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ov-verktoy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
 .ov-felt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ov-felt label, .ov-etikett { font-size: 13px; font-weight: 700; color: var(--text2); }
-.ov-felt-omrade { flex: 0 1 440px; }
-.ov-felt-omrade select { width: 100%; max-width: 100%; cursor: pointer; }
 .ov-panel { min-width: 0; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .ov-panel-hode h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
 .ov-sum { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
@@ -439,6 +430,29 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
    på gruppen i alle temaene (ikke bare farge, WCAG 1.4.1) */
 .ov-graf .kart-g-gruppe[aria-pressed="true"] { border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 @media (forced-colors: active) { .ov-graf .kart-g-gruppe[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; } }
+/* «E»: tjenesten kan delegeres som enkelttilgang. Kobber bokstav i grå ramme, på hjørnet av boksen og i tegnforklaringen */
+.ov-enk { display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: var(--surface); }
+.ov-enk svg { display: block; width: 18px; height: 18px; }
+.kart-g-tjeneste .ov-enk { position: absolute; top: -8px; right: -6px; }
+.ov-enk-ft { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin: 10px 0 0; font-size: 13px; color: var(--text2); }
+.ov-enk-ft[hidden] { display: none; }
+@media (forced-colors: active) { .ov-enk { color: CanvasText; } }
+/* utfoldet gruppe: boksen følger med øverst i vinduet mens kolonnen rulles (klistre() i kart.js) */
+.ov-graf .ov-foldet { z-index: 3; }
+.ov-graf .klistret { box-shadow: 0 4px 12px rgb(0 0 0 / .22); }
+.ov-graf .ov-g-topp, .ov-graf .ov-g-bunn, .ov-graf .ov-g-liste { border: 1.2px solid var(--ov-kant); background: var(--surface); }
+.ov-graf .ov-g-topp:hover, .ov-graf .ov-g-bunn:hover, .ov-graf .ov-g-liste:hover { border-color: var(--ink); background: var(--accentSoft); }
+/* listen over alle tjenestene i en gruppe står til høyre for treet når det er plass, ellers under det */
+.ov-gl-valg { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0 0; }
+.ov-gl-valg .ov-felt { flex: 1 1 150px; }
+.ov-gl-felt { box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--l6); border-radius: 8px; background: var(--input, var(--surface)); font: inherit; font-size: 15px; color: var(--ink); }
+.ov-gl-felt:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+@media (min-width: 1200px) {
+  .ov-kropp.med-liste { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+  .med-liste .ov-gliste { position: sticky; top: 8px; box-sizing: border-box; max-height: calc(100vh - 16px); overflow-y: auto; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--l3); border-radius: 8px; }
+  .med-liste .ov-tj-liste { columns: auto; }
+}
+@media (pointer: coarse) { .ov-gl-felt { min-height: 44px; } }
 
 /* «Hvem eier hva»: rutenett område × eier (skissen D-3). Vannrett rulling bare når rutenettet er bredere enn plassen. */
 .ov-rull { position: relative; margin-top: 12px; overflow-x: auto; }
@@ -450,7 +464,11 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-rull-ramme.mer-hoyre::after, .ov-rull-ramme.mer-venstre::before { opacity: 1; }
 .ov-rull-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ov-rull-hint[hidden] { display: none; }   /* relative: de skjulte tekstene i cellene (.skjult) holdes inne i rulleboksen */
-.ov-rutenett { border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }
+.ov-rutenett { --ov-sb: 118px; width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }
+/* rutenettet er aldri bredere enn boksen: eierkolonnene er like brede og deler den ledige bredden (max-width: 0 gjør at navnene ikke
+   utvider dem), radnavn og summer tar bare plassen de trenger. Er boksen smal (.ov-smal, settes i kart.js), brytes radnavnene og
+   søylene blir kortere */
+.ov-rad, .ov-hjorne, .ov-kol-sum, .ov-stolpe { width: 1%; }
 .ov-rutenett th, .ov-rutenett td { padding: 0; font-weight: 400; }
 .ov-rad, .ov-hjorne { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 .ov-rad { padding: 0 10px 0 0 !important; text-align: right; font-size: 14px; white-space: nowrap; }
@@ -458,14 +476,20 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-rad a:hover { color: var(--accentInk); text-decoration: underline; }
 .ov-rest .ov-rad span { font-style: italic; color: var(--muted); }
 .ov-rest > * { border-top: 1px solid var(--l5); padding-top: 3px !important; }
-.ov-kol { height: 132px; vertical-align: bottom; }
-.ov-kol a, .ov-kol-boks { display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-width: 38px; height: 100%; padding-bottom: 6px; color: var(--ink); text-decoration: none; }
+.ov-kol { max-width: 0; vertical-align: bottom; }
+.ov-kol a, .ov-kol-boks { display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-height: 24px; padding: 0 1px 6px; color: var(--ink); text-align: center; text-decoration: none; }
 .ov-kol a:hover { color: var(--accentInk); text-decoration: underline; }
-.ov-kol-navn { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+/* navnet vannrett midt over kolonnen, delt ved de myke bindestrekene; ord som ikke får plass, får … */
+.ov-kol-navn { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.25; hyphens: manual; overflow-wrap: normal; word-break: normal; }
+.ov-myk::before { content: '\00AD'; }
+.ov-liten .ov-kol-navn { font-size: 11px; }
+.ov-smal { --ov-sb: 60px; }
+.ov-smal .ov-rad { min-width: 150px; max-width: 190px; white-space: normal; font-size: 13px; line-height: 1.2; }
+.ov-smal .ov-kol-sum { white-space: normal; }
 .ov-andre .ov-kol-boks { color: var(--muted); }
 .ov-kol-sum { padding: 0 0 6px 12px !important; vertical-align: bottom; text-align: left; white-space: nowrap; font-size: 13px; font-weight: 700 !important; color: var(--text2); }
 .ov-celle {
-  position: relative; display: block; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 4px;
+  position: relative; display: block; width: 100%; min-width: 24px; height: 22px; padding: 0; border: 0; border-radius: 4px;
   font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 /* fargetrinn: mørkere (i mørkt tema lysere) grønn jo flere tjenester; tallet har minst 4,5:1 i kontrast */
@@ -508,15 +532,133 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-liste-sum { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
 .ov-tj-liste { margin: 0; padding: 0; list-style: none; columns: 2 420px; column-gap: 28px; }
 .ov-tj-liste li { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--l2); break-inside: avoid; }
+/* dokumentikonet foran navnet, som i radene; lange navn brytes under seg selv */
+.ov-tj-liste li:has(> .ov-tj-navn > .rad-ik) { position: relative; padding-left: 30px; }
+.ov-tj-navn > .rad-ik { position: absolute; left: 0; top: 8px; }
 .ov-tj { font-weight: 600; }
 .ov-tj-eier, .ov-tj-pakker { font-size: 13px; color: var(--text2); }
 .ov-tj-gis { color: var(--muted); }
 .ov-merke-flere { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--okB); border-radius: 8px; background: var(--okSoft); color: var(--okInk); font-size: 12px; }
 @media (max-width: 640px) {
-  .ov-rad { min-width: 112px; max-width: 150px; white-space: normal; font-size: 13px; }
-  .ov-felt-omrade { flex-basis: 100%; }
+  .ov-rutenett .ov-rad { min-width: 112px; max-width: 150px; white-space: normal; font-size: 13px; }
+  .ov-celle { min-width: 46px; }
 }
 @media (pointer: coarse) {
-  .ov-celle { width: 44px; height: 44px; }
-  .ov-kol a, .ov-kol-boks { min-width: 44px; }
+  .ov-celle { min-width: 44px; height: 44px; }
+  .ov-kol a, .ov-kol-boks { min-height: 44px; }
 }
+
+/* ---------- «Vis for», menyene i panelhodet og ArchiMate (Oversikt i kart.js) ---------- */
+.ov-topp { align-items: flex-end; gap: 10px 22px; }
+.ov-visfor { display: flex; flex-direction: column; gap: 4px; flex: 1 1 420px; min-width: 0; max-width: 680px; }
+.ov-visfor-felt { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 44px; padding: 3px 4px 3px 6px; border: 1px solid var(--l6); border-radius: 8px; background: var(--input, var(--surface)); }
+.ov-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 2px 4px 2px 10px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accentSoft); font-size: 14px; color: var(--ink); }
+.ov-chip-tom { border-style: dashed; border-color: var(--l6); background: transparent; color: var(--muted); padding-right: 10px; }
+.ov-chip-type { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text2); }
+.ov-chip-navn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ov-chip-x { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.ov-chip-x:hover { background: var(--surface); }
+.ov-cb { flex: 1 1 180px; min-width: 150px; }
+.ov-cb input { width: 100%; min-height: 36px; border: 0; background: transparent; box-shadow: none; padding: 0 6px; font: inherit; font-size: 15px; color: var(--ink); }
+/* listen står under hele feltet (også under brikken), så den aldri går ut over høyre kant (WCAG 1.4.10) */
+.ov-vf-liste { position: absolute; z-index: 30; left: -1px; right: -1px; top: calc(100% + 6px); box-sizing: border-box; min-width: 0; max-height: min(420px, 60vh); overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--l6); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.ov-vf-liste[hidden] { display: none; }
+.ov-vf-valg { display: grid; grid-template-columns: 92px 1fr; grid-template-rows: auto auto; column-gap: 10px; min-height: 44px; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: var(--ink); }
+.ov-vf-valg:hover, .ov-vf-valg[aria-selected="true"] { background: var(--accentSoft); box-shadow: inset 0 0 0 2px var(--accent); }
+.ov-vf-type { grid-row: 1 / 3; align-self: center; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text2); }
+.ov-vf-navn { font-weight: 600; font-size: 15px; }
+.ov-vf-under { font-size: 13px; color: var(--muted); }
+.ov-vf-ingen { padding: 10px; color: var(--muted); }
+.ov-hode-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ov-hode-rad h2 { flex: 1 1 260px; min-width: 0; }
+.ov-handlinger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.ov-meny { position: relative; }
+.ov-meny-knapp { min-height: 40px; }
+.ov-meny-knapp svg { transition: transform .15s; }
+.ov-meny-knapp[aria-expanded="true"] { border-color: var(--accent); background: var(--accentSoft); }
+.ov-meny-knapp[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ov-ikonknapp { width: 40px; justify-content: center; padding: 0; }
+.ov-popover { position: absolute; z-index: 25; top: calc(100% + 6px); left: 0; min-width: 240px; padding: 8px; background: var(--surface); border: 1px solid var(--l6); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); color: var(--ink); }
+.ov-popover[hidden] { display: none; }
+.ov-pop-hoyre { left: auto; right: 0; }
+.ov-pop-gruppe { margin: 0; padding: 0; border: 0; }
+.ov-pop-gruppe legend { padding: 2px 6px 6px; font-size: 13px; font-weight: 700; color: var(--text2); }
+.ov-pop-valg { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 2px 8px; border-radius: 6px; font-size: 15px; cursor: pointer; }
+.ov-pop-valg:hover { background: var(--accentSoft); }
+.ov-pop-valg input { width: 18px; height: 18px; margin: 0; accent-color: var(--accentInk); }
+.ov-pop-liste { margin: 0; padding: 0; list-style: none; }
+.ov-pop-knapp { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.ov-pop-knapp:hover { background: var(--accentSoft); }
+.ov-pop-t { font-size: 15px; font-weight: 600; }
+.ov-pop-u { font-size: 13px; color: var(--muted); }
+.ov-faner { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--l5); border-radius: 8px; background: var(--surface); }
+.ov-fane { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
+.ov-fane:hover { box-shadow: inset 0 0 0 1px var(--ab2, var(--accent)); }
+.ov-fane[aria-selected="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+/* «Hvem eier hva»: raden eller kolonnen «Vis for» markerer */
+.ov-rutenett .ov-merket { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 14%, transparent); }
+.ov-rutenett th.ov-merket { font-weight: 700; box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 22%, transparent); }
+.ov-rutenett th.ov-kol.ov-merket { border-bottom: 3px solid var(--accent); }
+.ov-rutenett th.ov-rad.ov-merket { border-left: 4px solid var(--accent); }
+
+/* ArchiMate: diagrammet har egne, faste lagfarger (ArchiMate-standarden), og ruller sideveis når det ikke får plass */
+.ov-am-panel { margin-top: 12px; }
+.am-rull { overflow-x: auto; border: 1px solid var(--l3); border-radius: 8px; background: #ffffff; }
+.am-rull:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.am-svg { display: block; width: 100%; min-width: 980px; height: auto; font-family: inherit; }
+.am-svg text { font-family: inherit; }
+.am-lenke { cursor: pointer; }
+.am-lenke:hover .am-boks, .am-lenke:hover .am-ramme { stroke-width: 2; }
+.am-lenke:hover .am-tekst, .am-lenke:hover .am-rammetittel { text-decoration: underline; }
+.kart .am-lenke:focus-visible { outline: none; }
+.am-lenke:focus-visible .am-boks, .am-lenke:focus-visible .am-ramme { stroke: #0b57d0; stroke-width: 3.5; stroke-dasharray: none; }
+.am-lenke:focus-visible .am-tekst, .am-lenke:focus-visible .am-rammetittel { text-decoration: underline; }
+.am-detaljer { margin-top: 10px; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); }
+.am-detaljer > summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.am-detaljer > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.am-detaljer:not([open]) > :not(summary) { display: none; }
+.am-detaljer[open] > summary { border-bottom: 1px solid var(--l3); }
+.am-tekst, .am-kobling-linjer { padding: 4px 14px 12px; font-size: 14px; color: var(--ink); }
+.am-tekst ul { margin: 4px 0 8px; padding-left: 20px; }
+.am-tekst li { margin: 2px 0; }
+.am-tekst-h { margin: 10px 0 2px; font-size: 15px; }
+.am-kobling-rull { overflow-x: auto; padding: 8px 14px 0; }
+.am-kobling-tabell { border-collapse: collapse; font-size: 14px; color: var(--ink); }
+.am-kobling-tabell th, .am-kobling-tabell td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--l3); text-align: left; vertical-align: top; }
+.am-kobling-tabell thead th { font-size: 13px; color: var(--text2); }
+@media (max-width: 640px) {
+  .ov-visfor { flex-basis: 100%; }
+  .ov-handlinger { margin-left: 0; }
+  .ov-pop-hoyre { left: auto; right: -48px; }
+}
+@media (pointer: coarse) {
+  .ov-chip-x { width: 44px; height: 44px; margin: -6px -4px -6px 0; }
+  .ov-meny-knapp, .ov-fane, .ov-pop-valg { min-height: 44px; }
+  .ov-ikonknapp { width: 44px; min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .kart-g-pil { stroke: CanvasText; stroke-opacity: 1; }
+  .kart-g-pil.dim { stroke: GrayText; stroke-opacity: 1; }
+  .kart-g-hode { fill: CanvasText; }
+  .ov-chip-type { color: CanvasText; }
+  .am-rull { background: Canvas; }
+  .am-svg .am-lag { fill: Canvas; }
+  .am-svg .am-lagkant { stroke: CanvasText; }
+  .am-svg .am-boks, .am-svg .am-ramme { fill: Canvas; stroke: CanvasText; }
+  .am-svg text { fill: CanvasText; }
+  .am-svg .am-halo { stroke: Canvas; }
+  .am-svg .am-linje, .am-svg .am-ikon, .am-svg .am-m-strek { stroke: CanvasText; }
+  .am-svg .am-m-fyll { fill: CanvasText; }
+  .am-svg .am-m-hul { fill: Canvas; stroke: CanvasText; }
+  .am-svg a .am-tekst, .am-svg a .am-rammetittel { fill: LinkText; }
+  .am-lenke:focus-visible .am-boks, .am-lenke:focus-visible .am-ramme { stroke: Highlight; }
+  .ov-chip, .ov-fane[aria-selected="true"], .ov-vf-valg[aria-selected="true"] { forced-color-adjust: none; border: 2px solid Highlight; background: Canvas; color: CanvasText; }
+  .ov-rutenett .ov-merket { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* ArchiMate: forklaringen under diagrammet vises bare når diagrammet (minst 980 px) ikke får plass */
+.am-rull-hint { display: none; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 1060px) { .am-rull-hint { display: block; } }
+@media print { .am-rull-hint { display: none; } }
+/* på papir står gruppens boks på sin egen plass i treet, ikke der den var klistret på skjermen */
+@media print { .ov-graf .kart-g-gruppe.klistret { transform: none !important; box-shadow: none; } }

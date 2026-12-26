@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – utrulleren: henter ny kode fra GitHub og bytter utgave. Kommandolinje, kjøres av driftsbrukeren
+ * tilganger.no – utrulleren: henter ny kode fra GitHub og bytter utgave. Kommandolinje, kjøres av driftsbrukeren
  * (for eksempel «deploy»), aldri av webserveren. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
  *
  *   php utrull.php kjor [--tving] [--tillat-tilbakespoling] [--stille]
@@ -59,9 +59,10 @@ const UT_BRUK = 'Bruk: php utrull.php kjor [--tving] [--tillat-tilbakespoling] [
 const UT_KREVDE_FILER = [
     'navigator/index.html', 'navigator/.htaccess', 'navigator/router.php', 'navigator/nginx.conf.eksempel',
     'navigator/api/.htaccess', 'navigator/api/index.php', 'navigator/api/oppdater.php', 'navigator/api/roller.php',
-    'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/assets/app.js', 'navigator/assets/app.css',
+    'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/api/oppfrisk.php', 'navigator/assets/app.js',
+    'navigator/assets/app.css', 'navigator/assets/oppfrisk.js',
     'navigator/data/.htaccess', 'navigator/data/meta.json', 'navigator/konfig/.htaccess', 'navigator/verktoy/.htaccess',
-    'navigator/verktoy/datamappe.php', 'navigator/verktoy/bygg-data-lib.php', 'navigator/verktoy/utrull.php',
+    'navigator/verktoy/datamappe.php', 'navigator/verktoy/statuser.php', 'navigator/verktoy/bygg-data-lib.php', 'navigator/verktoy/utrull.php',
     'navigator/verktoy/utrulling-felles.php',
 ];
 
@@ -997,6 +998,14 @@ function ut_kjor(array $k, array $flagg): int
         $s = utr_les_status($k);
         if (($s['kjorer'] ?? false) === true) {
             ut_logg('Forrige kjøring stoppet uten å bli ferdig (start ' . utr_tid((int) ($s['sisteForsok']['start'] ?? 0)) . ').');
+            // Stoppet den mellom byttet og røyktesten, kjører serveren en utgave som ikke er godkjent: tilbake til den siste
+            // godkjente, så forsøket under ruller ut den nye igjen med alle sjekkene.
+            $godkjent = $s['gjeldende']['utgave'] ?? null;
+            if ($godkjent !== null && $godkjent !== ut_gjeldende_navn($k) && in_array($godkjent, ut_utgaver($k), true)) {
+                ut_logg("  Utgaven som kjører, er ikke ferdig sjekket. Bytter tilbake til $godkjent.");
+                ut_bytt($k, $godkjent);
+                ut_etter_bytte($k);
+            }
             $s['kjorer'] = false;
             $s['sisteForsok'] = array_replace($s['sisteForsok'] ?? [], ['slutt' => time(), 'resultat' => 'feilet',
                 'melding' => 'Forrige kjøring stoppet uten å bli ferdig; se loggen.']);
@@ -1038,7 +1047,7 @@ function ut_kjor(array $k, array $flagg): int
         $s['sisteForsok']['slutt'] = time();
         // Med --stille: skriv bare når noe nytt har skjedd (cron sender da e-post).
         $resultat = (string) ($s['sisteForsok']['resultat'] ?? '');
-        $linje = 'Navigatøren-utrulling: ' . $resultat . ($s['sisteForsok']['sha'] ?? null ? ' ' . substr((string) $s['sisteForsok']['sha'], 0, 12) : '')
+        $linje = 'tilganger.no-utrulling: ' . $resultat . ($s['sisteForsok']['sha'] ?? null ? ' ' . substr((string) $s['sisteForsok']['sha'], 0, 12) : '')
             . ' – ' . ($s['sisteForsok']['melding'] ?? '');
         if (ut_stille() && ($resultat === 'utrullet' || (in_array($resultat, ['avvist', 'tilbakerullet', 'feilet'], true)
             && ($s['sisteVarsel'] ?? null) !== $linje && empty($s['sisteForsok']['gjentatt'])))) {
@@ -1441,6 +1450,13 @@ function ut_installer(array $valg): int
     }
     echo "Installerer automatisk oppdatering i $rot (tilstand $tilstand, driftsbruker $bruker, webgruppe $webgruppe).\n";
     // Mappene. ko/ har sticky-bit: webserveren skriver ønsker der, men kan ikke bytte ut filer som tilhører andre.
+    // Som root: mappene kan eies av driftsbrukeren fra et tidligere forsøk. En symlenke der ville fått chmod og chown til å
+    // gjelde målet (lchown følger ikke lenker, men chmod gjør det), så da stopper installeren i stedet.
+    foreach ([$rot, "$rot/releases", "$rot/delt", "$rot/delt/data", "$rot/delt/konfig", $tilstand, "$tilstand/ko", "$tilstand/logg"] as $m) {
+        if (is_link($m)) {
+            throw new UtFeil("installer: $m er en symlenke. Fjern den og kjør installeren på nytt.");
+        }
+    }
     foreach ([[$rot, 0755], ["$rot/releases", 0755], ["$rot/delt", 0755]] as [$m, $modus]) {
         if (!is_dir($m) && !@mkdir($m, $modus, true)) {
             throw new UtFeil("installer: kan ikke lage $m.");
@@ -1517,7 +1533,7 @@ function ut_installer(array $valg): int
             . "        // driftsbrukeren med 0600. Ikke tokenet selv her: denne fila kan leses av webserveren.\n"
             . "        'tokenFil' => '',\n"
             . "    ],\n"
-            . "    // Adressen til Navigatøren. Røyktesten etter byttet går hit.\n"
+            . "    // Adressen til tilganger.no. Røyktesten etter byttet går hit.\n"
             . '    \'adresse\' => ' . $v((string) ($valg['adresse'] ?? '')) . ",\n"
             . "    // Nøkkelen røyktesten bruker mot /api/utrulling.\n"
             . '    \'statusNokkel\' => ' . $v(bin2hex(random_bytes(32))) . ",\n"
@@ -1546,7 +1562,7 @@ function ut_installer(array $valg): int
         }
         $kode = proc_close($p);
         if ($kode !== 0) {
-            fwrite(STDERR, "Navigatøren-utrulling: installer stoppet i del 2 (som $bruker). Mappene og konfigen er laget; rett feilen og kjør installeren på nytt.\n");
+            fwrite(STDERR, "tilganger.no-utrulling: installer stoppet i del 2 (som $bruker). Mappene og konfigen er laget; rett feilen og kjør installeren på nytt.\n");
         }
         return $kode;
     }
@@ -1605,6 +1621,11 @@ function ut_installer_utgave(array $valg): int
         echo '  Første utgave er tuppen av ' . $k['gren'] . ': ' . substr($sha, 0, 12) . ".\n";
     }
     $navn = ut_lag_utgave($k, $sha);
+    if ($fra === null) {
+        // Uten --fra er delt/data tom: legg datafilene fra git i utgaven der før sjekkene (navigator/data i utgaven er en
+        // symlenke hit, og sjekkene krever data/.htaccess og meta.json). Filer som finnes fra før, beholdes.
+        ut_synk_data($k, ut_releases($k) . "/$navn", null);
+    }
     $feil = ut_sjekk_utgave($k, ut_releases($k) . "/$navn", $sha);
     if ($feil !== []) {
         ut_fjern(ut_releases($k) . "/$navn");
@@ -1699,7 +1720,7 @@ function ut_main(array $argv): int
         fwrite(STDERR, $e->getMessage() . "\n" . UT_BRUK . "\n");
         return 2;
     } catch (UtFeil $e) {
-        fwrite(STDERR, 'Navigatøren-utrulling: ' . $e->getMessage() . "\n");
+        fwrite(STDERR, 'tilganger.no-utrulling: ' . $e->getMessage() . "\n");
         if ((ut_k()['tilstand'] ?? '') !== '' && is_dir(ut_k()['tilstand'])) {
             ut_stille(true);
             ut_logg('FEIL. ' . $e->getMessage());

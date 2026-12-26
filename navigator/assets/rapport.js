@@ -1,6 +1,6 @@
-/* Navigatøren – rapporter for utskrift og nedlasting.
+/* tilganger.no – rapporter for utskrift og nedlasting.
  *
- * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, Altinn-rolle, egne
+ * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, rolle, egne
  * roller, skreddersydde pakker, hele arbeidsområdet og Datakart: nettverkskartet, klyngeoversikten og «Hvem eier hva»), og skrivere for alle formatene, generert i nettleseren
  * uten server og uten eksterne biblioteker:
  *   PDF (egen liten PDF-skriver, standardfonten Helvetica med WinAnsi så æøå virker), Word (.docx), ODT, ODS (zip uten
@@ -19,7 +19,12 @@ const TESTUTGAVE_NEDLASTER = null;
 /** Merknad under nedlastingsknappene (testutgaven setter en, se testutgave/patcher.py). */
 const NEDLASTING_MERKNAD = null;
 
-export const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+/** Bunnteksten: navnet er en lenke i PDF, Word, ODT, HTML og Markdown. CSV, ODS og SVG har ren tekst. */
+const BUNN = { foran: 'tilganger.no er et privat initiativ fra ', navn: 'Magne Haagen Grøtting', url: 'https://magnehg.no',
+  etter: '. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.' };
+export const BUNNTEKST = BUNN.foran + BUNN.navn + BUNN.etter;
+/** Gjør navnet i en ferdig escapet bunntekst om til en lenke (som åpnes i nytt vindu). */
+export const bunntekstLenke = (html) => html.replace(BUNN.navn, `<a href="${BUNN.url}" target="_blank" rel="noopener" aria-label="${BUNN.navn} (åpnes i nytt vindu)">${BUNN.navn}</a>`);
 export const FORMATER = [
   { id: 'pdf', navn: 'PDF', ext: 'pdf', mime: 'application/pdf', tittel: 'Ferdig PDF-fil' },
   { id: 'docx', navn: 'Word', ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', tittel: 'Word-dokument (.docx)' },
@@ -99,6 +104,38 @@ export function kildeSeksjon(type, urler, hentet) {
  *   utvalg: «Alle» o.l., kilder: [url] } */
 const hlListe = (x, liste) => (liste && liste.length ? [...liste].sort((a, b) => (({ read: 0, write: 1 })[a] ?? 9) - (({ read: 0, write: 1 })[b] ?? 9)).map((h) => x.hl(h)).join(', ') : 'Uten regel');
 const grunn = (type, x, rest) => ({ type, laget: new Date().toISOString(), hentet: x.hentet, ...rest });
+/* «Roller» etter gruppen fra API-et (som rolleEtikett i app.js). Tekniske koblinger, interne koder og koder ingen kan ha
+ * (skjult) er ikke noe man tildeles eller har: de står ikke blant rollene, men i en egen seksjon om rollekoder i reglene. */
+const ROLLEGRUPPE = {
+  er: 'Rolle i Enhetsregisteret', folkeregisteret: 'Rolle fra Folkeregisteret', konkursbo: 'Rolle for konkursbo (tildeles av bostyrer)',
+  vergemal: 'Vergemålsområde', brukertype: 'Brukertype i Altinn', dodsbo: 'Rolle i Digitalt dødsbo (domstolene)',
+  'er-relasjon': 'Registrering i Enhetsregisteret (gir ingen tilganger)', teknisk: 'Teknisk kobling i Altinn (tildeles ikke)',
+  'intern-kode': 'Intern kode i tjenestens regler', ukjent: 'Ukjent rollekode i tjenestens regler', pakkekode: 'Tilgangspakke oppgitt som rollekode',
+};
+const rolleType = (r) => ROLLEGRUPPE[r.gruppe] || 'Rolle';
+const rolleKilde = (r) => r.visningskilde || r.kilde || '';
+/** «Den som er oppført som daglig leder i Enhetsregisteret» o.l. (som denSom i app.js), eller '' for det som ikke er noe man har. */
+const denSom = (r) => ({
+  er: `Den som er oppført som ${r.navn ? r.navn.charAt(0).toLocaleLowerCase('nb') + r.navn.slice(1) : 'rollen'} i Enhetsregisteret`,
+  folkeregisteret: 'Den som er registrert i Folkeregisteret (privatperson)', konkursbo: 'Den som har fått rollen Konkursbo administrator av bostyreren',
+  vergemal: `Den som er oppnevnt som verge for vergemålsområdet «${r.navn}»`, dodsbo: `Den som har ${r.navn} i Digitalt dødsbo`,
+  brukertype: 'Den som er selvregistrert bruker i Altinn',
+})[r.gruppe] || '';
+/** «Kan deles ut av den som har tilgangspakken Hovedadministrator» (som hovedadminTekst i app.js). */
+const hovedadminFelt = (pk, d) => (!(pk.delegerbarAvHovedadministrator ?? d.delegerbarAvHovedadministrator) ? 'Nei'
+  : pk.kanTildeles === false ? 'Bare tjenestene, som enkelttilganger (selve tilgangspakken kan ikke tildeles)'
+    : pk.kanDelegeres === false ? 'Ja (Altinn merker den som ikke delegerbar, så den kan ikke gis videre av andre)' : 'Ja');
+/** Tomteksten i «Følger automatisk av roller» (som pakkeTomTekst i app.js). */
+function pakkeTom(pk, d) {
+  if (d.vergemalsomrade) return `Tilgangspakken gis til den som er oppnevnt som verge for vergemålsområdet «${d.vergemalsomrade.navn}». Den kan ikke deles ut.`;
+  const hadm = pk.delegerbarAvHovedadministrator ?? d.delegerbarAvHovedadministrator;
+  const ingen = 'Tilgangspakken følger ikke automatisk av noen oppføring i Enhetsregisteret eller Folkeregisteret';
+  const mangler = ' Dataene kan være ufullstendige her (se Kjente mangler på Om-siden på tilganger.no).';
+  if (pk.kanTildeles === false) return ingen + ', og den kan ikke tildeles.' + (hadm ? ' Den som har tilgangspakken Hovedadministrator, kan gi tjenestene i den som enkelttilganger.' : mangler);
+  if (hadm) return ingen + '. Den må deles ut, for eksempel av den som har tilgangspakken Hovedadministrator.';
+  return ingen + ', og den står ikke blant tilgangspakkene den som har Hovedadministrator, kan gi videre.' + mangler;
+}
+const kodeMerknad = (r) => (!r.troligFeil ? '' : r.tilsvarendePakke ? `Trolig feil i tjenestens regel: id-en til tilgangspakken «${r.tilsvarendePakke}» er brukt som rollekode` : 'Trolig feil i tjenestens regel: koden finnes ikke i Altinn');
 
 export function modellPakke(d, x) {
   const pk = d.pakke;
@@ -106,17 +143,23 @@ export function modellPakke(d, x) {
     id: pk.id, typeNavn: 'Tilgangspakke', tittel: pk.navn, ingress: pk.beskrivelse || 'Ingen beskrivelse i kilden.',
     felt: [
       ['Fullmaktsområde', d.omrade.navn], ['Gjelder for', d.omrade.gruppetype === 'Person' ? 'Privatperson' : 'Virksomhet'],
-      ['Tjenester', fmt(d.antall.tjenester)], ['Tilganger', fmt(d.antall.tilganger)], ['Roller som gir pakken', fmt(d.antall.roller)],
-      ['Kan delegeres', jaNei(pk.kanDelegeres)], ['Kan tildeles', jaNei(pk.kanTildeles)], ['URN', pk.urn], ['Utvalg', x.utvalg],
+      ['Tjenester', fmt(d.antall.tjenester)], ['Tilganger', fmt(d.antall.tilganger)], ...(d.vergemalsomrade ? [] : [['Følger automatisk av roller', fmt(d.antall.roller)]]),
+      ...(d.vergemalsomrade ? [['Vergemålsområde', `${d.vergemalsomrade.navn} (${d.vergemalsomrade.visningskilde || 'Vergemålsregisteret'})`]] : []),
+      ['Kan delegeres', jaNei(pk.kanDelegeres)], ['Kan tildeles', jaNei(pk.kanTildeles)],
+      ['Kan deles ut av den som har tilgangspakken Hovedadministrator', hovedadminFelt(pk, d)],
+      ...((d.perKonkursbo || []).map((r) => [`Følger også av ${r.navn}`, 'For hvert konkursbo, til den som har fått rollen av bostyreren'])),
+      ['URN', pk.urn], ['Utvalg', x.utvalg],
     ],
     seksjoner: [
       { tittel: 'Tjenester og handlinger', tekst: 'Tjenestene pakken gir tilgang til, og handlingene (les, skriv, signer …) tilgangen gir i hver tjeneste.',
         kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang'],
         rader: d.tilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : '']),
         tom: 'Ingen tjenester med innstillingene som er valgt.' },
-      { tittel: 'Gis av roller', tekst: 'Rollene som gir tilgangspakken automatisk.', kolonner: ['Rolle', 'Kilde'],
-        rader: d.roller.map((r) => [r.navn, r.kilde || '']),
-        tom: 'Ingen roller gir denne pakken automatisk. Den må deles ut av en administrator.' },
+      { tittel: 'Følger automatisk av roller', tekst: 'Den som er oppført med en av disse rollene, for eksempel i Enhetsregisteret, får tilgangspakken automatisk i Altinn.', kolonner: ['Rolle', 'Register'],
+        rader: d.roller.map((r) => [r.navn, rolleKilde(r)]),
+        tom: pakkeTom(pk, d) },
+      ...(d.kanGiVidere && d.kanGiVidere.length ? [{ tittel: 'Kan gi videre', tekst: 'Den som har denne tilgangspakken, kan gi videre disse tilgangspakkene.',
+        kolonner: ['Tilgangspakke', 'Fullmaktsområde', 'Merknad'], rader: d.kanGiVidere.map((p) => [p.navn, x.omradeNavn(p.omrade), p.kanTildeles === false ? 'Bare tjenestene, som enkelttilganger' : '']) }] : []),
       kildeSeksjon('pakke', x.kilder, x.hentet),
     ],
   });
@@ -161,14 +204,20 @@ export function modellTjeneste(d, x) {
   const t = d.tjeneste;
   const detaljer = (d.detaljer || []).filter((f) => !['title', 'description', 'regler'].includes(f.felt));
   const regler = (d.detaljer || []).find((f) => f.felt === 'regler');
-  const handlinger = new Set([...d.gisAv.pakker, ...d.gisAv.roller].flatMap((p) => p.handlinger || []));
+  const roller = d.gisAv.roller.filter((r) => !r.skjult);
+  const koder = d.gisAv.roller.filter((r) => r.skjult);
+  const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((p) => p.handlinger || []));
   const s = [
     { tittel: 'Gis av tilgangspakker', kolonner: ['Tilgangspakke', 'Fullmaktsområde', 'Handlinger'],
       rader: d.gisAv.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade), hlListe(x, p.handlinger)]),
       tom: 'Ingen tilgangspakker gir denne tjenesten med innstillingene som er valgt.' },
-    { tittel: 'Roller med direkte tilgang', kolonner: ['Rolle', 'Kilde', 'Handlinger'],
-      rader: d.gisAv.roller.map((r) => [r.navn, r.kilde || '', hlListe(x, r.handlinger)]), tom: 'Ingen roller gir tjenesten direkte.' },
+    { tittel: 'Roller med direkte tilgang', kolonner: ['Rolle', 'Register', 'Handlinger'],
+      rader: roller.map((r) => [r.navn, rolleKilde(r), hlListe(x, r.handlinger)]), tom: 'Tilgangen følger ikke direkte av noen rolle.' },
   ];
+  if (koder.length) {
+    s.push({ tittel: 'Andre rollekoder i reglene', tekst: 'Koder i tjenestens regler som ikke er noe man tildeles eller har: tekniske koblinger i Altinn, interne koder og koder som ikke finnes i Altinn.',
+      kolonner: ['Kode', 'Hva det er', 'Merknad', 'Handlinger'], rader: koder.map((r) => [r.id, rolleType(r), kodeMerknad(r), hlListe(x, r.handlinger)]) });
+  }
   if (t.enkeltvis) {
     s.push({ tittel: 'Enkelttilgang', tekst: 'Tjenesten kan delegeres enkeltvis, uten en tilgangspakke. Handlingene en enkelttilgang kan gi:',
       kolonner: ['Handling', 'Nøkkel'], rader: (d.enkeltHandlinger || []).map((h) => [x.hl(h), h]), tom: 'Ingen handlinger er oppgitt i reglene.' });
@@ -176,12 +225,12 @@ export function modellTjeneste(d, x) {
   s.push({ tittel: 'Detaljer fra tjenesteregisteret', tekst: d.detaljkilde === 'pakke-API' ? 'Tjenesten finnes ikke i tjenesteregisterets ressursliste. Feltene kommer fra pakke-API-et.' : '',
     kolonner: ['Felt', 'Verdi'], rader: detaljer.map((f) => [f.etikett, feltTekst(f)]), tom: 'Ingen detaljer i kildene for denne tjenesten.' });
   if (regler && regler.verdi && regler.verdi.rader && regler.verdi.rader.length) {
-    s.push({ tittel: regler.etikett || 'Andre subjekter i reglene', tekst: 'Subjekter i policy-reglene som ikke er tilgangspakker eller kjente roller.', kolonner: regler.verdi.kolonner, rader: regler.verdi.rader.map((r) => r.map(tekst)) });
+    s.push({ tittel: regler.etikett || 'Andre subjekter i reglene', tekst: 'Subjekter i policy-reglene som verken er tilgangspakker eller rollekoder, for eksempel organisasjon, partstype eller tilgangsliste.', kolonner: regler.verdi.kolonner, rader: regler.verdi.rader.map((r) => r.map(tekst)) });
   }
   s.push(kildeSeksjon('tjeneste', x.kilder, x.hentet));
   const felt = [['Tjeneste-id', t.id], ['Tjenesteeier', d.eier ? d.eier.navn : (t.eier || 'Ukjent')],
     ['Kan delegeres enkeltvis (enkelttilgang)', t.enkeltvis ? 'Ja' : 'Nei'], ['Tilgangspakker', fmt(d.gisAv.pakker.length)],
-    ['Roller med direkte tilgang', fmt(d.gisAv.roller.length)], ['Ulike handlinger', fmt(handlinger.size)]];
+    ['Roller med direkte tilgang', fmt(roller.length)], ['Ulike handlinger', fmt(handlinger.size)]];
   if (t.lenke) felt.push(['Nettside', t.lenke]);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('tjeneste', x, { id: t.id, typeNavn: t.enkeltvis ? 'Tjeneste (enkelttilgang)' : 'Tjeneste', tittel: t.tittel, ingress: t.beskrivelse || 'Ingen beskrivelse i kilden.', felt, seksjoner: s });
@@ -205,26 +254,31 @@ export function modellEier(d, x) {
 
 export function modellRolle(d, x) {
   const r = d.rolle;
-  const felt = [['Kilde', r.kilde || 'Ukjent'], ['URN', r.urn || r.id], ['Tilgangspakker', fmt(d.antall.pakker)], ['Direkte tilganger', fmt(d.antall.direkteTilganger)]];
+  // Rapporten tilbys ikke for skjulte koder (tekniske koblinger, ER-registreringer, koder i reglene); åpnes den likevel,
+  // beskrives de ikke som noe man har.
+  const hvem = r.skjult ? '' : denSom(r) || 'Den som har rollen';
+  const ord = r.gruppe === 'brukertype' ? 'brukertypen' : r.skjult ? 'koden' : 'rollen';
+  const felt = [['Hva det er', rolleType(r)], ['Kilde', rolleKilde(r) || 'Ukjent'], ['URN', r.urn || r.id], ['Tilgangspakker', fmt(d.antall.pakker)], ['Direkte tilganger', fmt(d.antall.direkteTilganger)]];
+  if (r.troligFeil) felt.push(['Merknad', kodeMerknad(r)]);
   felt.push(['Utvalg', x.utvalg]);
   return grunn('rolle', x, {
-    id: r.id, typeNavn: 'Altinn-rolle', tittel: r.navn, ingress: r.beskrivelse || 'Ingen beskrivelse i kilden.', felt,
+    id: r.id, typeNavn: rolleType(r), tittel: r.navn, ingress: r.beskrivelse || 'Ingen beskrivelse i kilden.', felt,
     seksjoner: [
-      { tittel: 'Gir tilgangspakker', kolonner: ['Tilgangspakke', 'Fullmaktsområde'], rader: d.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade)]),
-        tom: 'Rollen gir ingen tilgangspakker med innstillingene som er valgt.' },
-      { tittel: 'Direkte tilganger', tekst: 'Tjenester rollen gir tilgang til direkte i reglene, uten en tilgangspakke.',
+      { tittel: 'Tilgangspakker som følger automatisk', tekst: hvem ? `${hvem}, får disse tilgangspakkene automatisk i Altinn.` : 'Dette er ikke noe man tildeles eller har.', kolonner: ['Tilgangspakke', 'Fullmaktsområde'], rader: d.pakker.map((p) => [p.navn, x.omradeNavn(p.omrade)]),
+        tom: r.skjult ? 'Ingen. Dette er ikke noe man tildeles eller har.' : `Ingen tilgangspakker følger av ${ord} med innstillingene som er valgt.` },
+      { tittel: r.skjult ? 'Tjenester med koden i reglene' : 'Direkte tilganger', tekst: hvem ? `${hvem}, får direkte tilgang til disse tjenestene i reglene, uten en tilgangspakke.` : 'Tjenester der koden står i reglene.',
         merknad: d.antall.direkteTilganger > d.antall.vist ? `Viser de første ${fmt(d.antall.vist)} av ${fmt(d.antall.direkteTilganger)}.` : '',
         kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Enkelttilgang'],
         rader: d.direkteTilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.tjeneste.enkeltvis ? 'Ja' : '']),
-        tom: 'Rollen gir ingen tjenester direkte med innstillingene som er valgt.' },
+        tom: `Ingen tjenester følger direkte av ${ord} med innstillingene som er valgt.` },
       kildeSeksjon('rolle', x.kilder, x.hentet),
     ],
   });
 }
 
-/* Egne roller og skreddersydde pakker (data fra api/roller.php eller roller-lokal.js i testutgaven). */
+/* Ditt arbeidsområde: egne roller og skreddersydde pakker (data fra api/roller.php eller roller-lokal.js i testutgaven). */
 const kildeNavnSam = (k) => (k.type === 'enkelttilgang' ? 'Enkelttilgang' : k.navn);
-const KILDETYPE = { pakke: 'Tilgangspakke', rolle: 'Altinn-rolle', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' };
+const KILDETYPE = { pakke: 'Tilgangspakke', rolle: 'Rolle (eldre valg)', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' };
 function rolleTjenester(x, sam) {
   return { tittel: 'Tjenester og handlinger', tekst: 'Samlet tilgang: alle tjenester og handlinger rollen gir, med kilden for hver.',
     kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Kilder', 'Gis av flere'],
@@ -250,7 +304,7 @@ function skrRader(p, ws, x) {
   return p.tilganger.filter((t) => ok(opp.tjenester[t.tjeneste]) && (!t.kilde.startsWith('rolle:') || ok(opp.roller[t.kilde.slice(6)]))).map((t) => {
     const tj = opp.tjenester[t.tjeneste] || { tittel: t.tjeneste };
     const [kt, kid] = [t.kilde.split(':')[0], t.kilde.slice(t.kilde.indexOf(':') + 1)];
-    const kilde = kt === 'enkelttilgang' ? 'Enkelttilgang' : `${((kt === 'pakke' ? opp.pakker : opp.roller)[kid] || { navn: kid }).navn} (${kt === 'pakke' ? 'tilgangspakke' : 'Altinn-rolle'})`;
+    const kilde = kt === 'enkelttilgang' ? 'Enkelttilgang' : `${((kt === 'pakke' ? opp.pakker : opp.roller)[kid] || { navn: kid }).navn} (${kt === 'pakke' ? 'tilgangspakke' : 'rolle, eldre valg'})`;
     return [tj.tittel, t.tjeneste, tj.eier || 'Ukjent eier', hlListe(x, t.handlinger), kilde];
   });
 }
@@ -287,7 +341,7 @@ export function modellArbeidsomrade(ws, samlet, x) {
   s.push(kildeSeksjon('arbeidsomrade', x.kilder, x.hentet));
   return grunn('arbeidsomrade', x, {
     id: ws.arbeidsomrade.id, typeNavn: 'Arbeidsområde', tittel: ws.arbeidsomrade.navn,
-    ingress: 'Egne roller og skreddersydde tilgangspakker i arbeidsområdet. Rollene er ikke tekniske roller i Altinn, men lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
+    ingress: 'Egne roller og skreddersydde tilgangspakker i arbeidsområdet. Rollene finnes ikke i Altinn, men er lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
     felt: [['Roller', fmt(roller.length)], ['Skreddersydde pakker', fmt(pakker.length)], ...(ws.arbeidsomrade.endret ? [['Sist endret', norskDato(ws.arbeidsomrade.endret)]] : [])],
     seksjoner: s,
   });
@@ -329,7 +383,7 @@ export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Ari
 .rapport-dok table.rp-bred th,.rapport-dok table.rp-bred td{padding:2px 3px;font-size:7.5pt}.rapport-dok table.rp-bred th{overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:7 3 3}
 .rapport-dok .rp-tom,.rapport-dok .rp-merknad{color:#4a605d;font-size:9.5pt}
 .rapport-dok footer{margin-top:24px;padding-top:6px;border-top:1px solid #bfd0cb;color:#4a605d;font-size:8.5pt}
-.rapport-dok footer p{margin:2px 0}
+.rapport-dok footer p{margin:2px 0}.rapport-dok a{color:inherit;text-decoration:underline}
 @page{size:A4;margin:16mm 14mm 18mm}`;
 
 /** Selve rapporten som HTML (innholdet i <article class="rapport-dok">). Alt er escapet. */
@@ -350,11 +404,11 @@ export function htmlArtikkel(m) {
     } else if (s.kolonner) d.push(`<p class="rp-tom">${escHtml(s.tom || 'Ingen.')}</p>`);
     d.push('</section>');
   });
-  d.push(`<footer><p class="rp-bunntekst">${escHtml(BUNNTEKST)}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · Navigatøren</p></footer>`);
+  d.push(`<footer><p class="rp-bunntekst">${bunntekstLenke(escHtml(BUNNTEKST))}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · tilganger.no</p></footer>`);
   return d.join('\n');
 }
 export function tilHtml(m) {
-  return `<!doctype html>\n<html lang="nb">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escHtml(overlinje(m))} – Navigatøren</title>\n`
+  return `<!doctype html>\n<html lang="nb">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escHtml(overlinje(m))} – tilganger.no</title>\n`
     + `<style>body{margin:24px auto;max-width:60em;padding:0 16px;background:#fff}${RAPPORT_CSS}@media print{body{margin:0;max-width:none;padding:0}}</style>\n</head>\n<body>\n<article class="rapport-dok">\n${htmlArtikkel(m)}\n</article>\n</body>\n</html>\n`;
 }
 
@@ -376,7 +430,7 @@ export function tilMarkdown(m) {
       u.push('');
     } else if (s.kolonner) u.push(`*${mdTekst(s.tom || 'Ingen.')}*`, '');
   }
-  u.push('---', '', mdTekst(BUNNTEKST), '', `${mdTekst(m.hentet)} · ${mdTekst(lagetTekst(m))}`, '');
+  u.push('---', '', `${mdTekst(BUNN.foran)}[${mdTekst(BUNN.navn)}](${BUNN.url})${mdTekst(BUNN.etter)}`, '', `${mdTekst(m.hentet)} · ${mdTekst(lagetTekst(m))}`, '');
   return u.join('\n');
 }
 
@@ -626,9 +680,11 @@ export function tilPdf(m) {
   // topptekst og bunntekst på alle sider
   const antall = sider.length;
   const topp = overlinje(m);
+  const lenkeX = venstre + tekstBredde(BUNN.foran, false, 7.5);
+  const lenkeB = tekstBredde(BUNN.navn, false, 7.5);
   sider.forEach((o, i) => {
     const t = [];
-    t.push(`BT /F2 8 Tf ${FARGE.aksent} rg ${tall(venstre)} ${tall(PDF.h - 30)} Td ${pdfStreng('Navigatøren')} Tj ET`);
+    t.push(`BT /F2 8 Tf ${FARGE.aksent} rg ${tall(venstre)} ${tall(PDF.h - 30)} Td ${pdfStreng('tilganger.no')} Tj ET`);
     let tt = topp;
     while (tekstBredde(tt, false, 8) > bredde - 80 && tt.length > 4) tt = tt.slice(0, -2);
     if (tt !== topp) tt = tt.replace(/\s*\S?$/, '') + ' …';
@@ -636,6 +692,7 @@ export function tilPdf(m) {
     t.push(`${FARGE.linje} RG 0.6 w ${tall(venstre)} ${tall(PDF.h - 36)} m ${tall(venstre + bredde)} ${tall(PDF.h - 36)} l S`);
     t.push(`${FARGE.linje} RG 0.6 w ${tall(venstre)} 46 m ${tall(venstre + bredde)} 46 l S`);
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre)} 35 Td ${pdfStreng(BUNNTEKST)} Tj ET`);
+    t.push(`${FARGE.dempet} RG 0.5 w ${tall(lenkeX)} 33.6 m ${tall(lenkeX + lenkeB)} 33.6 l S`); // understreking av navnet, som er en lenke
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre)} 25 Td ${pdfStreng(`${m.hentet} · ${lagetTekst(m)}`)} Tj ET`);
     const st = `Side ${i + 1} av ${antall}`;
     t.push(`BT /F1 7.5 Tf ${FARGE.dempet} rg ${tall(venstre + bredde - tekstBredde(st, false, 7.5))} 25 Td ${pdfStreng(st)} Tj ET`);
@@ -649,12 +706,14 @@ export function tilPdf(m) {
   legg('PAGES');
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('Navigatøren')} /Creator ${utf16Hex('Navigatøren')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
+  legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('tilganger.no')} /Creator ${utf16Hex('tilganger.no')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
+  // lenken på navnet i bunnteksten (samme plass på alle sider)
+  const lenke = legg(`<< /Type /Annot /Subtype /Link /Rect [${tall(lenkeX)} 32.5 ${tall(lenkeX + lenkeB)} 42] /Border [0 0 0] /Contents ${utf16Hex(BUNN.navn)} /A << /Type /Action /S /URI /URI (${BUNN.url}) >> >>`);
   const kids = [];
   for (const o of sider) {
     const strom = o.join('\n');
     const c = legg(`<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`);
-    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R >>`));
+    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R /Annots [${lenke} 0 R] >>`));
   }
   obj[1] = `<< /Type /Pages /Kids [${kids.map((k) => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let ut = '%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n';
@@ -711,10 +770,10 @@ export function tilDocx(m) {
   }
   const sekt = '<w:sectPr><w:headerReference w:type="default" r:id="rIdTopp"/><w:footerReference w:type="default" r:id="rIdBunn"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1134" w:bottom="1300" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
   const dok = `${XML}<w:document ${W_NS}><w:body>${k.join('')}${sekt}</w:body></w:document>`;
-  const topp = `${XML}<w:hdr ${W_NS}>${wP('Navigatøren · ' + overlinje(m), 'Liten')}</w:hdr>`;
+  const topp = `${XML}<w:hdr ${W_NS}>${wP('tilganger.no · ' + overlinje(m), 'Liten')}</w:hdr>`;
   const sidetall = '<w:r><w:rPr><w:color w:val="4A605D"/><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve"> · Side </w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';
-  const bunn = `${XML}<w:ftr ${W_NS}>${wP(BUNNTEKST, 'Liten')}<w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(`${m.hentet} · ${lagetTekst(m)}`, { farge: '4A605D', str: 16 })}${sidetall}</w:p></w:ftr>`;
-  const kjerne = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escXml(overlinje(m))}</dc:title><dc:creator>Navigatøren</dc:creator><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${escXml(new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>`;
+  const bunn = `${XML}<w:ftr ${W_NS}><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(BUNN.foran)}<w:hyperlink r:id="rIdLenke"><w:r><w:rPr><w:color w:val="1F5F5B"/><w:u w:val="single"/></w:rPr><w:t>${escXml(BUNN.navn)}</w:t></w:r></w:hyperlink>${wRun(BUNN.etter)}</w:p><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(`${m.hentet} · ${lagetTekst(m)}`, { farge: '4A605D', str: 16 })}${sidetall}</w:p></w:ftr>`;
+  const kjerne = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escXml(overlinje(m))}</dc:title><dc:creator>tilganger.no</dc:creator><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${escXml(new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>`;
   return zip([
     ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ['_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
@@ -723,14 +782,15 @@ export function tilDocx(m) {
     ['word/styles.xml', DOCX_STILER],
     ['word/header1.xml', topp],
     ['word/footer1.xml', bunn],
+    ['word/_rels/footer1.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLenke" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${BUNN.url}" TargetMode="External"/></Relationships>`],
     ['docProps/core.xml', kjerne],
   ], new Date(m.laget || Date.now()));
 }
 
 /* ---------- OpenDocument (.odt og .ods) ---------- */
-const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"';
+const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
 const odfManifest = (mime) => `<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${mime}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
-const odfMeta = (m) => `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${ODF_NS} office:version="1.3"><office:meta><dc:title>${escXml(overlinje(m))}</dc:title><meta:generator>Navigatøren</meta:generator><dc:language>nb-NO</dc:language><meta:creation-date>${new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, '')}</meta:creation-date></office:meta></office:document-meta>`;
+const odfMeta = (m) => `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${ODF_NS} office:version="1.3"><office:meta><dc:title>${escXml(overlinje(m))}</dc:title><meta:generator>tilganger.no</meta:generator><dc:language>nb-NO</dc:language><meta:creation-date>${new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, '')}</meta:creation-date></office:meta></office:document-meta>`;
 const odfTekst = (s) => tekst(s).split(/\r?\n/).map(escXml).join('<text:line-break/>');
 const odP = (s, stil = 'Standard') => `<text:p text:style-name="${stil}">${odfTekst(s)}</text:p>`;
 const ODT_MIME = 'application/vnd.oasis.opendocument.text';
@@ -778,8 +838,8 @@ export function tilOdt(m) {
     + pstil('TabellFet', 'fo:font-size="8.5pt" fo:font-weight="bold"', 'fo:margin-bottom="0cm"')
     + '</office:styles><office:automatic-styles><style:page-layout style:name="Side"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.4cm" fo:margin-bottom="1.4cm" fo:margin-left="2cm" fo:margin-right="2cm"/>'
     + '<style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.3cm"/></style:header-style><style:footer-style><style:header-footer-properties fo:min-height="0cm" fo:margin-top="0.3cm"/></style:footer-style></style:page-layout></office:automatic-styles>'
-    + `<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Side"><style:header>${odP('Navigatøren · ' + overlinje(m), 'Liten')}</style:header>`
-    + `<style:footer>${odP(BUNNTEKST, 'Liten')}<text:p text:style-name="Liten">${odfTekst(`${m.hentet} · ${lagetTekst(m)} · Side `)}<text:page-number text:select-page="current">1</text:page-number></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>`;
+    + `<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Side"><style:header>${odP('tilganger.no · ' + overlinje(m), 'Liten')}</style:header>`
+    + `<style:footer><text:p text:style-name="Liten">${odfTekst(BUNN.foran)}<text:a xlink:type="simple" xlink:href="${BUNN.url}">${odfTekst(BUNN.navn)}</text:a>${odfTekst(BUNN.etter)}</text:p><text:p text:style-name="Liten">${odfTekst(`${m.hentet} · ${lagetTekst(m)} · Side `)}<text:page-number text:select-page="current">1</text:page-number></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>`;
   return zip([['mimetype', ODT_MIME], ['META-INF/manifest.xml', odfManifest(ODT_MIME)], ['content.xml', innhold], ['styles.xml', stiler], ['meta.xml', odfMeta(m)]], new Date(m.laget || Date.now()));
 }
 
@@ -965,7 +1025,7 @@ export function svgFraElement(rot, { utelat = '', tittel = '', pseudo = '' } = {
   };
   gaa(rot);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`
-    + `<title>${escXml(tittel || 'Navigatøren')}</title><desc>${escXml(BUNNTEKST)}</desc><defs><clipPath id="ramme"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ramme)">${ut.join('')}</g></svg>\n`;
+    + `<title>${escXml(tittel || 'tilganger.no')}</title><desc>${escXml(BUNNTEKST)}</desc><defs><clipPath id="ramme"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ramme)">${ut.join('')}</g></svg>\n`;
 }
 /** PNG (bytes) av et SVG-bilde, tegnet på et lerret med dobbel oppløsning. */
 export async function pngFraSvg(svg, skala = 2) {
@@ -1056,10 +1116,7 @@ export function apneRapport(m, opt = {}) {
       if (aktiv) aktiv.sist = { filnavn, resultat: r };
     } catch (f) { sett('Kunne ikke lage filen. ' + (f && f.message ? f.message : '')); }
   };
-  const filKnapper = FORMATER.map((f) => knapp('rapport-fil-' + f.id, f.navn, f.tittel, () => {
-    const fil = lagFil(m, f.id);
-    return lastNed(fil.filnavn, () => fil.data, fil.mime, f.navn);
-  }));
+  const filKnapper = FORMATER.map((f) => knapp('rapport-fil-' + f.id, f.navn, f.tittel, () => lastNed(filnavnFor(m, f.ext), () => lagFil(m, f.id).data, f.mime, f.navn)));
   const bildeKnapper = opt.bilde ? BILDEFORMATER.map((f) => knapp('rapport-bilde-' + f.id, f.navn, f.tittel, () => lastNed(filnavnFor(m, f.ext), async () => {
     const angre = opt.bildeOppsett ? opt.bildeOppsett() : null;
     let svg;

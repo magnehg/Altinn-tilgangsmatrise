@@ -277,6 +277,19 @@ git($GAMMEL, 'add', 'navigator/assets/lokal-endring.txt');
     '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
 sjekk('installer: avviser en utsjekk med lokale endringer (uten --tving)', $k === 1 && str_contains($u, 'lokale endringer') && !is_link("$TMP/rot2/current"), $u);
 git($GAMMEL, 'reset', '-q', '--hard');
+// Uten --fra (ny server, slik installer-server.sh gjør): delt/data er tom, og datafilene fra git legges der før sjekkene.
+[$k, $u] = kjor([PHP_BINARY, "$GAMMEL/navigator/verktoy/utrull.php", 'installer', '--rot', "$TMP/rot3", '--tilstand', "$TMP/tilstand3",
+    '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
+sjekk('installer uten --fra: kode 0, current finnes, og delt/data har datafilene fra git (uten .aktiv)', $k === 0 && is_link("$TMP/rot3/current")
+    && is_file("$TMP/rot3/delt/data/meta.json") && is_file("$TMP/rot3/delt/data/.htaccess") && !file_exists("$TMP/rot3/delt/data/.aktiv"), $u);
+// Som root: en symlenke der installeren skal lage en mappe (lagt der av driftsbrukeren etter et avbrutt forsøk), stopper den.
+@mkdir("$TMP/rot4/delt", 0755, true);
+symlink("$TMP/mal-for-symlenke", "$TMP/rot4/delt/konfig");
+@mkdir("$TMP/mal-for-symlenke", 0700);
+[$k, $u] = kjor([PHP_BINARY, "$GAMMEL/navigator/verktoy/utrull.php", 'installer', '--rot', "$TMP/rot4", '--tilstand', "$TMP/tilstand4",
+    '--kilde', $GH, '--repo', 'test/navigator', '--bruker', $bruker, '--webgruppe', $gruppe]);
+sjekk('installer: stopper ved en symlenke i stedet for delt/konfig, og målet er urørt', $k === 1 && str_contains($u, 'er en symlenke')
+    && (fileperms("$TMP/mal-for-symlenke") & 0777) === 0700 && !is_dir("$TMP/tilstand4"), $u);
 
 $kfg = require $KONFIG;
 $HEMMELIGHET = $kfg['github']['hemmelighet'];
@@ -441,6 +454,23 @@ sjekk('kjor igjen uten ønske: ingenting å gjøre (kode 0, samme utgave)', $k =
 $j = json_decode($u, true);
 sjekk('utrull.php status: JSON, iOrden og utgavene (kode 0)', $k === 0 && ($j['iOrden'] ?? null) === true && count($j['utgaver'] ?? []) === 2, $u);
 
+echo "utrulleren drept mellom byttet og røyktesten\n";
+// Som etter SIGKILL rett etter byttet: current peker på en ny utgave, men statusen sier «kjører», og gjeldende er den gamle.
+$sha0b = $sha1;
+$sha1 = commit('Drept etter byttet', ['navigator/assets/merke-1b.txt' => "utgave 1b\n"]);
+webhook('push', push($sha1), $HEMMELIGHET);
+$forDrept = status();
+utrull('kjor');
+$utg1 = basename((string) readlink("$ROT/current"));
+file_put_contents("$TILSTAND/status.json", json_encode(['kjorer' => true] + $forDrept));
+[$k, $u] = utrull('kjor', '--tving');
+$s = status();
+$utgIgjen = basename((string) readlink("$ROT/current"));
+sjekk('neste kjøring bytter tilbake til den godkjente utgaven og ruller ut den nye igjen med røyktest', $k === 0 && str_contains($u, 'ikke ferdig sjekket')
+    && ($s['sisteForsok']['resultat'] ?? '') === 'utrullet' && $utgIgjen !== $utg1 && ($s['gjeldende']['utgave'] ?? '') === $utgIgjen
+    && ($s['forrige']['sha'] ?? '') === $sha0b && kjorende() === $sha1, $u);
+$utg1 = $utgIgjen;
+
 echo "commit med syntaksfeil\n";
 $shaSyntaks = commit('Syntaksfeil', ['navigator/verktoy/datamappe.php' => file_get_contents("$ARB/navigator/verktoy/datamappe.php") . "\nfunction (\n"]);
 webhook('push', push($shaSyntaks), $HEMMELIGHET);
@@ -449,7 +479,7 @@ $antall = count(scandir("$ROT/releases"));
 $s = status();
 sjekk('avvist (kode 1) med php -l i grunnen', $k === 1 && ($s['sisteForsok']['resultat'] ?? '') === 'avvist' && ($s['avvist']['sha'] ?? '') === $shaSyntaks
     && str_contains($s['avvist']['grunn'] ?? '', 'php -l navigator/verktoy/datamappe.php'), json_encode($s['avvist'] ?? null, JSON_UNESCAPED_UNICODE));
-sjekk('--stille: én linje om avvisningen', substr_count(trim($u), "\n") === 0 && str_contains($u, 'Navigatøren-utrulling: avvist'), $u);
+sjekk('--stille: én linje om avvisningen', substr_count(trim($u), "\n") === 0 && str_contains($u, 'tilganger.no-utrulling: avvist'), $u);
 sjekk('current er uendret, og den avviste utgaven er slettet', basename((string) readlink("$ROT/current")) === $utg1 && count(scandir("$ROT/releases")) === $antall && kjorende() === $sha1);
 webhook('push', push($shaSyntaks), $HEMMELIGHET);
 [$k, $u] = utrull('kjor', '--stille');

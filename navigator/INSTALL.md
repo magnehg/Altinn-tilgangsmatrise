@@ -1,15 +1,44 @@
-# Installere og drifte Navigatøren
+# Installere og drifte tilganger.no
 
 Denne veiledningen gjelder en vanlig Linux-server (LAMP) med Apache eller nginx. Den er prøvd på Ubuntu 24.04 med Apache 2.4.58 (mod_php, og med PHP-FPM 8.3) og med nginx 1.24 og PHP-FPM 8.3, alle med HTTPS.
 
-Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Egne roller» (med driftssjekklista) og «Oppdatere dataene».
+## Raskest: installasjonsskriptet
 
-Kort om hvordan Navigatøren kjører:
+På en server med Ubuntu eller Debian der Apache med mod_php (PHP 8.1 eller nyere) allerede kjører, gjør `navigator/verktoy/installer-server.sh` det avsnitt 1–12 beskriver: pakkene og Apache-modulene, driftsbrukeren `deploy` med deploy key, den første utgaven i `/var/www/navigator` med automatisk oppdatering fra GitHub, konfigen med nye hemmeligheter, vhosten med HTTPS (Let's Encrypt med certbot, eller et sertifikat du har), sudoers-regelen og cron for utrulleren, første datahenting og en sluttsjekk med ✔/✘. Det spør om domene, e-post til Let's Encrypt, SMTP (kan fylles inn senere), avsender, gren og repo, og stopper to ganger for det du gjør i GitHub: deploy key og webhook.
+
+Last ned skriptet til en mappe bare du kan skrive i (ikke `/tmp`, der en annen bruker kunne bytte ut fila mellom gjennomlesingen og kjøringen), les det, og kjør akkurat den fila. Vil du være sikker på hvilken utgave du får, bytter du `main` i adressen med commit-en du har sett gjennom på GitHub (hele sha-en):
+
+```bash
+mkdir -p -m 0700 ~/navigatoren-installasjon && cd ~/navigatoren-installasjon
+curl -fsSLO https://raw.githubusercontent.com/magnehg/Altinn-tilgangsmatrise/main/navigator/verktoy/installer-server.sh
+less installer-server.sh                      # les gjennom før du kjører det som root
+sudo bash installer-server.sh                 # --hjelp viser alle valgene
+sudo cat /root/navigatoren-oppsett.txt        # hemmelighetene: legg dem i passordhvelvet …
+sudo shred -u /root/navigatoren-oppsett.txt   # … og slett fila
+```
+
+Kjør det i en terminal (over SSH: `ssh -t`). Uten terminal stopper skriptet før det endrer noe, med mindre du bruker `--ikke-interaktiv` og gir svarene som valg.
+
+Før du starter: DNS for domenet peker på serveren, port 80 og 443 er åpne inn (Let's Encrypt og webhooken fra GitHub), og serveren når `github.com` på port 22 (SSH) og `platform.altinn.no` og `altinncdn.no` på 443. Med Let's Encrypt sjekker skriptet at domenet finnes i DNS før det setter opp noe.
+
+Skriptet kan kjøres på nytt etter en feil, eller for å legge inn SMTP senere (`--smtp-vert …`): det som er gjort, blir stående, og hemmelighetene beholdes. Svarene fra forrige gang er standardverdiene, også sertifikatet: et eget sertifikat som står i vhosten, brukes videre. Ble domenet feil, byttes det med `--domene <riktig> --bytt-domene` (eller ved å svare ja når skriptet spør); da skrives `adresse` i `utrulling.php`, `basisUrl` i `roller.php` og vhosten om, etter at sertifikatet for det nye domenet finnes. Feiler certbot, legges vhosten tilbake slik den var.
+
+Andre nettsteder: vhosten er en egen fil (`datanavigator.conf`), og PHP-innstillingene tilganger.no trenger (`memory_limit` og `serialize_precision`), står bare i den, som `php_admin_value`. Feiler `apachectl configtest` med den nye vhosten, legges den gamle tilbake. Dette gjelder hele Apache: modulene `rewrite`, `headers`, `ssl` og `alias` slås på hvis de er av (de endrer ikke andre nettsteder før de selv bruker dem, men `ssl` gir Apache `Listen 443`; lytter en annen tjener allerede på 443, stopper skriptet før det endrer noe), og `ServerTokens Prod` (avsnitt 3, med en kopi av den gamle `security.conf` i `/var/backups/navigatoren`). `mod_deflate` slås ikke på, fordi den ville komprimert svarene til alle nettstedene.
+
+Driftsbrukeren `deploy` lages hvis den ikke finnes. Finnes den fra før, må den være en ren driftsbruker (skallet `nologin`, ingen andre grupper, ingen andre sudo-regler, egen hjemmemappe); ellers stopper skriptet uten å endre den, fordi den kjører kode fra GitHub hvert minutt. Alt i hjemmemappa til `deploy` gjøres som `deploy`, og root kjører aldri `roller.php` (den ligger i en mappe `deploy` eier); den leses av `www-data`.
+
+Alle svarene kan gis som valg eller miljøvariabler, også for en kjøring uten spørsmål (`--ikke-interaktiv`). Loggen, uten hemmeligheter, er `/var/log/navigatoren-installasjon.log`. Sluttsjekken logger inn på SMTP-tjeneren og prøver avsenderadressen (uten å sende e-post). Når SMTP eller avsenderen endres, legges en kopi av den gamle `roller.php` i `/var/backups/navigatoren` (bare root, de tre siste); kopiene har hemmelighetene, så slett dem når du ikke trenger dem. Den eksterne pingen (avsnitt 7) settes opp på den andre serveren; skriptet skriver ut crontab-linjene. Med PHP-FPM eller nginx følger du avsnittene under.
+
+`sudo bash navigator/verktoy/test-installer.sh --ja-slett-testoppsettet` prøver skriptet fra rent oppsett, også ny kjøring, feil og forsøk på å misbruke driftsbrukeren, og kjører `test-api.php` og `test-drift.js` mot resultatet. Testen sletter oppsettet til tilganger.no og trenger root og apt, så den kjøres bare i en container eller på en testmaskin, ikke i GitHub Actions (der sjekkes skriptet med `shellcheck`). `sudo bash navigator/verktoy/test-installer.sh --rydd` fjerner testoppsettet.
+
+Kommandoene står i den rekkefølgen de kjøres. Der ikke noe annet står, kjøres de fra rota av git-utsjekken, `/var/www/altinn-tilgangsmatrise` (der `navigator/` ligger). Med automatisk oppdatering fra GitHub (avsnitt 12) er rota i stedet `/var/www/navigator/current`, og webroten er `/var/www/navigator/current/navigator`. Avsnitt 2 til 11 beskriver en vanlig git-utsjekk; avsnitt 12 sier hva som er annerledes. `node navigator/verktoy/test-drift.js` sjekker at oppsettet er riktig (se «Sjekk etter hver utrulling»). Bakgrunnen for valgene står i README, særlig i «Drift av Ditt arbeidsområde» (med driftssjekklista) og «Oppdatere dataene».
+
+Kort om hvordan tilganger.no kjører:
 
 - **Siden** (`index.html`, `assets/`) er statiske filer. Webserveren leverer dem som de er.
 - **API-et** er én PHP-fil, `api/index.php`. Alt under `/api/` går dit. Ingen andre PHP-filer skal kunne kjøres over HTTP.
 - **Dataene** er flate JSON-filer i `navigator/data/`. Det trengs ingen database. Etter første henting ligger de i en versjonsmappe `data/.v-…`, og pekerfila `data/.aktiv` sier hvilken versjon som gjelder.
-- **Egne roller** lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
+- **Ditt arbeidsområde** (tidligere «Egne roller») lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
 - **Oppdateringen** av dataene startes av et kall fra en annen server («ekstern ping»), fordi serveren ikke trenger egen cron.
 - **Koden** kan oppdateres automatisk fra grenen `main` på GitHub: en webhook sier fra, og en utruller som kjører som driftsbrukeren, lager en ny utgave, sjekker den, bytter og ruller tilbake ved feil (avsnitt 12).
 
@@ -19,7 +48,7 @@ Kort om hvordan Navigatøren kjører:
 |---|---|
 | Webserver | Apache 2.4.13 eller nyere med `mod_rewrite`, `mod_headers` og `mod_ssl` (og helst `mod_deflate`), med mod_php eller PHP-FPM. Eller nginx (prøvd med 1.24) med PHP-FPM. |
 | PHP | 8.1 eller nyere (prøvd med 8.3). Støttet versjon med sikkerhetsoppdateringer. |
-| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
+| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `xml` (policyfilene), `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag, men ikke for tjenestedetaljene), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring php8.3-xml` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
 | `memory_limit` | Minst **256M** for datahentingen (bruker opptil rundt 160 MB). Skriptet hever selv til 512M hvis `ini_set` er tillatt. Er grensen låst (`php_admin_value`), sett den til 512M. |
 | `serialize_precision` | Må være **-1**, som er standard i PHP. Gamle `php.ini` kan ha 17. Da stopper datahentingen med en melding, fordi flyttallene i datafilene ellers blir feil. Sjekk med `php -i \| grep serialize_precision`, og for webserveren på status-siden til oppdateringen (feilen står i loggen). |
 | Tidsavbrudd | Med PHP-FPM: `request_terminate_timeout` i poolen `0` eller minst `600`. Med mod_fcgid: `FcgidIOTimeout` og `FcgidBusyTimeout` minst 600. `max_execution_time` overstyres av skriptet. |
@@ -27,7 +56,7 @@ Kort om hvordan Navigatøren kjører:
 | git | Bare med automatisk oppdatering: `git` (prøvd med 2.43), `tar` og `openssh-client` på serveren. |
 | Nett ut | HTTPS til `platform.altinn.no` og `altinncdn.no` (ikonene), og til SMTP-tjeneren (vanligvis port 587 eller 465). |
 | E-post | En SMTP-tjeneste med TLS (STARTTLS på 587 eller implisitt TLS på 465) og innlogging, og SPF, DKIM og DMARC på avsenderdomenet. |
-| HTTPS | Et gyldig sertifikat, for eksempel fra Let's Encrypt (certbot). Navigatøren skal bare tilbys over HTTPS. |
+| HTTPS | Et gyldig sertifikat, for eksempel fra Let's Encrypt (certbot). tilganger.no skal bare tilbys over HTTPS. |
 
 Node.js og Playwright trengs bare for testene, og helst på en annen maskin enn serveren. Python trengs ikke.
 
@@ -41,8 +70,8 @@ Eksemplene bruker disse stiene. Tilpass dem, men hold lagringsmappa og konfigen 
 | `…/navigator/` | Webroten (`DocumentRoot` / `root`) | Som over |
 | `…/navigator/data/` | Datafilene fra git, og versjonsmappene, `.aktiv` og `.cache/` som PHP lager | `deploy:www-data`, **2775** (PHP må kunne skrive her; setgid gjør at nye filer får gruppen `www-data`) |
 | `…/navigator/konfig/roller.php` | Konfig med hemmeligheter (ikke i git) | `root:www-data`, **0640** |
-| `/var/lib/datanavigator/` | Lagringsmappa: Egne roller, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
-| `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter). |
+| `/var/lib/datanavigator/` | Lagringsmappa: Ditt arbeidsområde, låsfil, status og logg for oppdateringen | `www-data:www-data`, **0700** (filene får 0600 automatisk) |
+| `…/navigator/verktoy/`, `…/navigator/lagring/` | Verktøy og tester, og lagringen for utviklingsserveren | Sperret for HTTP. `lagring/` i webroten skal ikke brukes i drift (API-et nekter uten `lagringIWebroten`, se «Webhotell»). |
 
 `www-data` er webserverbrukeren på Debian og Ubuntu. Med PHP-FPM er det brukeren i poolen (`user =`). På et webhotell er det kontoens egen bruker. Kjør alle verktøyene på kommandolinjen som den samme brukeren, for eksempel `sudo -u www-data php …`, så filene får riktig eier.
 
@@ -57,7 +86,7 @@ sudo install -d -o www-data -g www-data -m 0700 /var/lib/datanavigator
 
 ## 3. Apache
 
-1. Installer: `sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring` (eller `php8.3-fpm` i stedet for mod_php, se kommentaren i eksempelfila).
+1. Installer: `sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring php8.3-xml` (eller `php8.3-fpm` i stedet for mod_php, se kommentaren i eksempelfila).
 2. Slå på modulene: `sudo a2enmod rewrite headers ssl` (mod_deflate er vanligvis på).
 3. Kopier `navigator/apache-vhost.conf.eksempel` til `/etc/apache2/sites-available/datanavigator.conf`, og bytt ut vertsnavnet, stiene og sertifikatet. Eksempelfila peker på `/var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12). For en vanlig git-utsjekk bytter du `/var/www/navigator/current` med `/var/www/altinn-tilgangsmatrise` og fjerner blokken `<Directory /var/www/navigator>`, som kommentaren øverst i fila sier.
 4. Skjul versjonen: sett `ServerTokens Prod` i `/etc/apache2/conf-available/security.conf`.
@@ -73,7 +102,7 @@ Dette står i eksempelfila og i `.htaccess`-filene, og må være med:
 
 ## 4. nginx og PHP-FPM
 
-1. Installer: `sudo apt install nginx php8.3-fpm php8.3-curl php8.3-mbstring`.
+1. Installer: `sudo apt install nginx php8.3-fpm php8.3-curl php8.3-mbstring php8.3-xml`.
 2. Kopier `navigator/nginx.conf.eksempel` til `/etc/nginx/sites-available/datanavigator`, og bytt ut vertsnavnet, stiene, sertifikatet og PHP-versjonen i `fastcgi_pass`. Har serveren ikke IPv6, fjerner du linjene `listen [::]…`. Eksempelet har `root /var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12); for en vanlig git-utsjekk er det `root /var/www/altinn-tilgangsmatrise/navigator`.
 3. `sudo rm /etc/nginx/sites-enabled/default; sudo ln -s ../sites-available/datanavigator /etc/nginx/sites-enabled/`, så `sudo nginx -t && sudo systemctl reload nginx`.
 4. Poolen (`/etc/php/8.3/fpm/pool.d/www.conf`), og deretter `sudo systemctl restart php8.3-fpm`:
@@ -83,7 +112,7 @@ Dette står i eksempelfila og i `.htaccess`-filene, og må være med:
    php_admin_value[memory_limit] = 512M
    ```
 
-`.htaccess` virker ikke med nginx. Derfor står alt i serverblokken: sperrene, sikkerhetshodene, `try_files`, og at bare `api/index.php` kjøres (`location ~ \.php$ { return 403; }`). `PATH_INFO` er stien slik klienten sendte den (`$request_uri` uten spørrestreng, via `map`), så API-et selv avviser ugyldige id-er. `fastcgi_hide_header` gjør at hodene som PHP og nginx begge setter, bare står én gang. Endrer du `navigator/.htaccess`, må nginx-oppsettet endres på samme måte. `test-drift.js` sjekker at sikkerhetshodene er like.
+`.htaccess` virker ikke med nginx. Derfor står alt i serverblokken: sperrene, sikkerhetshodene, `Cache-Control: no-cache` for filene (`expires -1`), `try_files`, og at bare `api/index.php` kjøres (`location ~ \.php$ { return 403; }`). `PATH_INFO` er stien slik klienten sendte den (`$request_uri` uten spørrestreng, via `map`), så API-et selv avviser ugyldige id-er. `fastcgi_hide_header` gjør at hodene som PHP og nginx begge setter, bare står én gang. Endrer du `navigator/.htaccess`, må nginx-oppsettet endres på samme måte. `test-drift.js` sjekker at sikkerhetshodene er like.
 
 ## 5. Konfig
 
@@ -104,17 +133,19 @@ Fyll inn:
 | `lagring` | `/var/lib/datanavigator` (utenfor webroten, eid av `www-data`, 0700) |
 | `basisUrl` | `https://navigator.eksempel.no/`. Lenkene i e-postene peker hit. Må begynne med `https://`. |
 | `hemmelighet` | 64 tilfeldige tegn: `openssl rand -hex 32`. Gir konto-id-ene (HMAC av e-postadressen) og delingslenkene. Byttes den, finnes ikke kontoene lenger, og alle delingslenker slutter å virke. |
-| `epost` | `metode => 'smtp'`, `fra` (avsenderadressen på domenet med SPF/DKIM/DMARC), `fraNavn => 'Navigatøren'`, og `smtp`: `vert`, `port` (587 med `kryptering => 'tls'`, eller 465 med `'ssl'`), `bruker`, `passord`, `tidsavbrudd` (15). Har SMTP-tjeneren et sertifikat fra en intern CA, sett `cafil` til CA-fila. Sertifikatet sjekkes alltid. Uten STARTTLS hos tjeneren sendes ingenting. |
+| `epost` | `metode => 'smtp'`, `fra` (avsenderadressen på domenet med SPF/DKIM/DMARC), `fraNavn => 'tilganger.no'`, og `smtp`: `vert`, `port` (587 med `kryptering => 'tls'`, eller 465 med `'ssl'`), `bruker`, `passord`, `tidsavbrudd` (5). Har SMTP-tjeneren et sertifikat fra en intern CA, sett `cafil` til CA-fila. Sertifikatet sjekkes alltid. Uten STARTTLS hos tjeneren sendes ingenting. |
 | `oppdatering.nokkel` | Nøkkelen den eksterne pingen bruker, minst 32 tegn: `openssl rand -hex 32`. Uten nøkkel er oppdateringssiden stengt (403). |
+| `skribenter` | Hvem som kan skrive på «Nyheter, tips og triks» og Om-siden: `'navn@eksempel.no' => 'Fornavn Etternavn'`. Uten denne vises ikke «Nytt innlegg» for noen. |
+| `utgivelse.nokkel` | Bare webhotell: gir ny kode fra GitHub (se «Webhotell: ny kode fra GitHub»). Tom = av. |
 | `grenser` | Rate-begrensningen. Standardverdiene passer vanligvis. |
 
 Konfigfila har hemmeligheter. Den skal aldri i git (den står i `navigator/.gitignore`), aldri i lagringsmappa (API-et nekter da å kjøre) og aldri i samme sikkerhetskopi som lagringsmappa. Endringer gjelder med en gang, eller etter høyst 2 sekunder med opcache (`opcache.revalidate_freq`). Med `opcache.validate_timestamps=0` må PHP startes på nytt.
 
-Sjekk at Egne roller er satt opp: `curl -s https://navigator.eksempel.no/api/konto` skal gi `401` med `"kode":"ikke-innlogget"`. Får du `503`, står årsaken i svaret, se «Feilsøking».
+Sjekk at Ditt arbeidsområde er satt opp: `curl -s https://navigator.eksempel.no/api/konto` skal gi `401` med `"kode":"ikke-innlogget"`. Får du `503`, står årsaken i svaret, se «Feilsøking».
 
 ## 6. Første datahenting
 
-Datafilene i git virker med en gang, så Navigatøren kan brukes før første henting. Første henting gjøres helst med oppdateringssiden. Den skriver en ny versjonsmappe og setter `data/.aktiv`, og rører ikke filene fra git:
+Datafilene i git virker med en gang, så tilganger.no kan brukes før første henting. Første henting gjøres helst med oppdateringssiden. Den skriver en ny versjonsmappe og setter `data/.aktiv`, og rører ikke filene fra git:
 
 ```bash
 curl -fsS --max-time 30 -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?tving=1"
@@ -122,7 +153,7 @@ curl -fsS --max-time 30 -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eks
 curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?status=1"
 ```
 
-Når `"iOrden": true` står i status (forrige henting lyktes, ingen henger, og den er nyere enn et døgn), er de nye dataene i bruk. Loggen er `/var/lib/datanavigator/logg/oppdatering.logg`. Den roteres selv: over 1 MB flyttes den til `oppdatering.logg.1`. Feiler hentingen, står det i loggen hvorfor, og de gamle dataene gjelder fortsatt.
+Når `"iOrden": true` står i status (se avsnitt 7), er de nye dataene i bruk. Loggen er `/var/lib/datanavigator/logg/oppdatering.logg`. Den roteres selv: over 1 MB flyttes den til `oppdatering.logg.1`. Feiler hentingen, står det i loggen hvorfor, og de gamle dataene gjelder fortsatt.
 
 Det samme kan gjøres fra kommandolinjen, fra rota av utsjekken:
 
@@ -134,27 +165,84 @@ sudo -u www-data php navigator/verktoy/bygg-data.php --versjonert --maks-fall 0.
 
 ## 7. Ekstern ping
 
-En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden henter bare når forrige vellykkede henting er eldre enn `minsteAvstand` (standard 6 timer), og venter `ventEtterFeil` (30 minutter) etter en feil. Kall hver time er derfor nok, og hyppigere kall gjør ingenting.
+En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden følger en fast tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time fra kl. 06 til og med kl. 02. Etter en feil venter den `ventEtterFeil` (30 minutter); feilet en full henting, er neste forsøk en endringssjekk, og så prøves full igjen. Ett kall i timen er derfor nok, og hyppigere kall gjør ingenting. Står `minsteAvstand` i `konfig/roller.php` fra en eldre installasjon, gjelder den i stedet for planen; slett linjen. Planen er forklart i README, «Drift: automatisk oppdatering uten cron».
 
-På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på Navigatøren-serveren:
+På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på tilganger.no-serveren. Lim inn nøkkelen når kommandoen spør (den vises ikke, og havner ikke i historikken):
 
 ```bash
 sudo adduser --disabled-password --gecos '' navigator-ping
-sudo -u navigator-ping sh -c 'umask 077; printf "X-Oppdater-Nokkel: %s\n" "<nøkkel>" > ~/.navigator-nokkel'
+sudo -u navigator-ping bash -c 'umask 077; read -rs -p "Oppdateringsnøkkel: " n; echo; printf "X-Oppdater-Nokkel: %s\n" "$n" > ~/.navigator-nokkel'
 sudo crontab -u navigator-ping -e
 ```
 
 ```cron
-# Navigatøren: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.
+# tilganger.no: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.
 # --max-time 30: gi opp etter 30 s. --retry 2: prøv igjen ved nettfeil og 5xx. -f: kode 22 ved 403 (feil nøkkel), så cron sender e-post.
 17 * * * * curl -fsS --max-time 30 --retry 2 --retry-delay 60 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
 # Overvåking hver morgen: varsle (cron sender utskriften på e-post) hvis siste henting feilet, henger eller er eldre enn et døgn.
-40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
+40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "tilganger.no: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
 ```
 
-`"iOrden": true` betyr at forrige henting lyktes, at ingen henting henger (`"henger"`), og at siste vellykkede henting (`"sisteVellykkede"`) er nyere enn `maksAlder` i konfig (standard 24 timer). Sjekk ikke bare `"lyktes"`: den beholder verdien fra forrige kjøring mens en ny kjøring pågår eller henger, og når pingen har stoppet.
+`"iOrden": true` betyr at forrige henting lyktes, at ingen henting henger (`"henger"`), at siste vellykkede henting (`"sisteVellykkede"`) er nyere enn `maksAlder` i konfig (standard 24 timer), og at siste fulle henting (`"sisteFulle"`) er nyere enn 48 timer. Sjekk ikke bare `"lyktes"`: den beholder verdien fra forrige kjøring mens en ny kjøring pågår eller henger, og når pingen har stoppet.
 
 `-H @fil` krever curl 7.55 eller nyere. Kan tjenesten ikke sende egne hoder, går `?nokkel=<nøkkel>` også an, men da havner nøkkelen i tilgangsloggene. Svarene er beskrevet i README, «Drift: automatisk oppdatering uten cron».
+
+### Webhotell: trinnvis henting
+
+På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter at svaret er sendt, og `request_terminate_timeout` eller `FcgidIOTimeout` kan ikke endres. Da blir en samlet henting (et par minutter) aldri ferdig. Bruk trinnvis modus: hvert ping arbeider i høyst `tidPerKall` sekunder, lagrer det som er hentet, og neste ping fortsetter. Bakgrunnen står i README, «Trinnvis modus (webhotell)».
+
+1. Sett i `oppdatering` i `konfig/roller.php`:
+
+   ```php
+   'oppdatering' => [
+       'nokkel' => '<64 tegn fra openssl rand -hex 32>',
+       'modus' => 'trinnvis',
+       'tidPerKall' => 40,       // et ping varer høyst tidPerKall + kallTidsavbrudd = 70 s
+       'kallTidsavbrudd' => 30,
+       'maksFall' => 0.3,
+       // la minsteAvstand og maksAlder stå ute: da gjelder tidsplanen, og 30 timer som grense for «iOrden»
+   ],
+   ```
+
+   I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//` foran `minsteAvstand`, gjelder ikke tidsplanen). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
+   Har webhotellet `serialize_precision` satt til noe annet enn -1 (one.com har 100), setter tilganger.no riktig verdi selv med `ini_set`; du trenger ikke endre noe.
+2. `memory_limit` må fortsatt være minst 256M: pingene som henter, bruker under 100 MB, men pinget som bygger dataene, bruker rundt 150 MB.
+3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt de første 15 minuttene av hver time. Én linje er nok; siden avgjør selv hva som skal gjøres:
+
+   ```cron
+   # tilganger.no, trinnvis: ett ping i minuttet, minutt 0–14 hver time (ekstra ping gjør ingenting).
+   0-14 * * * * curl -fsS --max-time 90 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
+   # Overvåking etter vinduet: varsle hvis runden feilet, et ping henger, eller dataene er eldre enn 30 timer.
+   30 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "tilganger.no: datahentingen er ikke i orden – se ?status=1 og logg/oppdatering.logg i lagringsmappa"
+   ```
+
+4. Første runde: kall `…/api/oppdater?tving=1` én gang og så `…/api/oppdater` en gang i minuttet (eller vent til vinduet), og følg med på `…/api/oppdater?status=1`. `"runde"` viser trinnet (`grunnlag`, `pakker`, `roller`, `ikoner`, `regler`, `bygg`), `"fremdrift"` og antall ping. Når runden er ferdig, er `"runde": null`, `"sisteFullforteRunde"` har `"lyktes": true`, og `"iOrden": true`.
+
+Blir ikke runden ferdig, fortsetter den ved første ping neste time, og de gamle dataene gjelder så lenge. En runde som er eldre enn 36 timer (`maksRundealder`), startes på nytt. Feiler kall i 5 ping (`maksFeiledePing`), eller blir ping drept av webhotellet, gis runden opp; da står årsaken i loggen, og ny runde starter etter `ventEtterFeil` (30 minutter, i praksis neste time). Ser du i loggen at ping blir avbrutt («Forrige ping … ble avbrutt før det ble ferdig»), er `tidPerKall + kallTidsavbrudd` høyere enn webhotellets grense, eller `memory_limit` for lav i byggepinget.
+
+Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Går runden over flere timer, er resten av dataene hentet senere; loggen sier fra ved bygget.
+
+**Lagringsmappa på webhotellet.** Kan ikke PHP skrive utenfor webroten (one.com), sett `'lagring' => dirname(__DIR__) . '/lagring/<16 tilfeldige tegn>'` og `'lagringIWebroten' => true` i `konfig/roller.php`. Mappa sperres av `navigator/.htaccess` og av sin egen `.htaccess`. Sjekk etter opplasting at `https://<vert>/lagring/` og `https://<vert>/data/meta.json` gir 403. Får du noe annet, mangler `.htaccess`-filene (Mac skjuler dem i Finder; vis dem med Cmd + Shift + punktum).
+
+#### Besøksdrevet oppdatering (anbefalt på webhotell)
+
+Har webhotellet ingen cron, kan de besøkende drive runden i bakgrunnen mens de ser forrige versjon av dataene. Hver økt i nettleseren sender høyst én liten forespørsel (`POST /api/oppfrisk`, med `sendBeacon`) når dataene er eldre enn 12 timer, og serveren gjør da høyst ett trinn, aldri oftere enn hvert `besokendeAvstand` sekund (60) uansett antall besøkende. Nye data vises først når hele runden er bygd og byttet (alt-eller-ingenting). Slik slår du det på:
+
+1. Legg til i `oppdatering` i `konfig/roller.php` (modus må være `trinnvis`; i samlet modus ignoreres valget):
+
+   ```php
+   'modus' => 'trinnvis',
+   'besokende' => true,
+   // 'besokendeAvstand' => 60,    // sekunder mellom to trinn drevet av besøk (standard 60)
+   // 'besokendeIpAvstand' => 300, // samme adresse driver høyst ett trinn per 5 minutter (0 = av)
+   // 'besokendeVentEtterFeil' => 21600, // etter en feilet runde starter et besøk ny runde tidligst etter 6 timer
+   ```
+
+2. Sjekk med `…/api/oppdater?status=1` (med nøkkel) at `"besokende": "på"`. Trinn fra besøk står i `logg/oppdatering.logg` med «(besøk)».
+3. La gjerne pingen stå som reserve, så runden blir ferdig også på dager med få besøk. Pinger og besøk deler låsen, så de går aldri samtidig.
+4. Sjekk etter et døgn eller to i `?status=1` at `runde.avbrutteBesok` ikke stiger jevnt. Gjør den det, dreper webhotellet PHP-prosessen når en besøkende lukker fanen før trinnet er ferdig (CGI uten `fastcgi_finish_request` svarer først når trinnet er ferdig). Det skader ikke (trinnet telles ikke som feil, det som var lagret, beholdes, og neste trinn fortsetter), men da er det pingen som fullfører rundene. Du kan prøve det selv: `curl -X POST --max-time 1 https://<vert>/api/oppfrisk` med gamle data, og se i loggen om neste trinn melder «avbrutt utenfra».
+
+`/api/oppfrisk` tar ingen parametre, svarer `204` når ingenting skal gjøres og `202 {"status":"trinn"}` når et trinn starter, avviser andre nettsteder (`403`) og `GET`/`HEAD` (`405`), og har en grense per adresse (`429`). Adressene lagres aldri, bare en avkortet HMAC med dagens dato i nøkkelen, i `oppfrisk-adresser.json` i lagringsmappa. Utgåtte oppføringer slettes ved neste besøk som driver runden, og hele fila slettes når runden er ferdig. Detaljene står i README, «Besøksdrevet oppdatering (webhotell)». En egen server med cron eller ping hver time trenger ikke dette; la `besokende` stå av der.
 
 ## 8. Sjekk etter hver utrulling
 
@@ -162,16 +250,29 @@ Fra en maskin med Node.js og Playwright (for eksempel en utviklermaskin med repo
 
 ```bash
 node navigator/verktoy/test-drift.js https://navigator.eksempel.no
-OPPDATER_NOKKEL=<nøkkel> node navigator/verktoy/test-drift.js https://navigator.eksempel.no --oppdater   # med en full henting
+read -rs -p "Oppdateringsnøkkel: " OPPDATER_NOKKEL; echo; export OPPDATER_NOKKEL   # nøkkelen havner ikke i historikken
+node navigator/verktoy/test-drift.js https://navigator.eksempel.no --oppdater   # med en full henting
 ```
 
-Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og Cross-Origin-Opener-Policy, at hvert hode bare står én gang, og ingen versjon i `Server`) og at `http://` sender videre. Den sjekker også at `verktoy/`, `data/`, `konfig/`, `lagring/`, skjulte filer, eksempelfiler og andre PHP-filer gir 403 eller 404, også med `%2F`, `//` og `../`, og at oppdateringssiden avviser feil nøkkel. Til slutt åpner den forsiden, et område, en pakke, en tjeneste, Datakart i begge visningene og Egne roller i Chromium, uten konsollfeil og uten brudd på CSP. `--uten-nettleser` hopper over Chromium. `php navigator/verktoy/test-api.php https://navigator.eksempel.no` sjekker API-et grundigere. Begge rører bare data som er offentlige. `test-drift.js` sender ingen e-post og lager ingen konto. Bare med `--smtp-mappe <mappe>` (SMTP-tjeneren for test, se «Feilsøking») ber den om en innloggingslenke til en adresse på det reserverte domenet `.invalid`, logger inn med lenken og sletter arbeidsområdet og kontoen etterpå. Den brukte lenken ryddes bort av seg selv etter et døgn.
+Testen sjekker sikkerhetshodene (CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og Cross-Origin-Opener-Policy, at hvert hode bare står én gang, og ingen versjon i `Server`) og at `http://` sender videre. Den sjekker også at `verktoy/`, `data/`, `konfig/`, `lagring/`, skjulte filer, eksempelfiler og andre PHP-filer gir 403 eller 404, også med `%2F`, `//` og `../`, og at oppdateringssiden avviser feil nøkkel. Til slutt åpner den forsiden, et område, en pakke, en tjeneste, Datakart i begge visningene og Ditt arbeidsområde i Chromium, uten konsollfeil og uten brudd på CSP. `--uten-nettleser` hopper over Chromium. `php navigator/verktoy/test-api.php https://navigator.eksempel.no` sjekker API-et grundigere. Begge rører bare data som er offentlige. `test-drift.js` sender ingen e-post og lager ingen konto. Bare med `--smtp-mappe <mappe>` (SMTP-tjeneren for test, se «Feilsøking») ber den om en innloggingslenke til en adresse på det reserverte domenet `.invalid`, logger inn med lenken og sletter arbeidsområdet og kontoen etterpå. Den brukte lenken ryddes bort av seg selv etter et døgn.
 
 Sikkerhetshodene står tre steder: `navigator/.htaccess` (fasit), `nginx.conf.eksempel` og `router.php` (utviklingsserveren). CSP tillater bare det innebygde skriptet i `index.html` med hashen. Endres det skriptet, skriver `test-api.php` ut den nye hashen, og den må byttes alle tre stedene og i nginx-oppsettet på serveren.
 
 Med automatisk oppdatering (avsnitt 12) kjører utrulleren en røyktest selv etter hvert bytte og ruller tilbake hvis den feiler. `test-drift.js` er da en grundigere sjekk av hele oppsettet, for eksempel etter endringer i vhost-fila eller nginx-oppsettet. Med `OPPDATER_NOKKEL` satt sjekker den også at `/api/utrulling` sier `"iOrden": true`.
 
 ## 9. Oppdatere koden
+
+**Fra 0.10.x:** sett `epost.fraNavn` til `tilganger.no` og legg til `skribenter` i `konfig/roller.php`. Filen overskrives aldri av en ny versjon.
+
+### Webhotell: ny kode fra GitHub
+
+Utrulleren i avsnitt 12 krever egen server. På et webhotell sender GitHub koden i stedet, hver gang testene på `main` er grønne:
+
+1. Lag en nøkkel (`openssl rand -hex 32`) og sett den i `konfig/roller.php`: `'utgivelse' => ['nokkel' => '…'],`.
+2. Legg den samme verdien i GitHub: **Settings → Secrets and variables → Actions → New repository secret**, med navnet `TILGANGER_NOKKEL`.
+3. Kjør **Actions → Tester → Run workflow** på `main`, eller flett inn en endring.
+
+Jobben «Ny utgave til webhotellet» sender filene signert til `POST /api/utgave`. Nettstedet avviser feil signatur og eldre utgaver, skriver aldri i `data/`, `lagring/` eller `konfig/roller.php`, og legger de gamle filene tilbake hvis det svarer feil etterpå. PHP må kunne skrive i mappa til nettstedet. Filer som er fjernet fra repoet, blir liggende. Den som har nøkkelen, kan bytte all koden: hold den hemmelig, og bytt den begge steder hvis den kommer på avveie. Adressen står i `.github/workflows/test.yml`.
 
 Med automatisk oppdatering fra GitHub (avsnitt 12) gjøres dette av utrulleren, og ingen skal kjøre `git pull` på serveren. Det som står her, gjelder en vanlig git-utsjekk. Punktene om vhost-fila, nginx-oppsettet og `roller.php.eksempel` under gjelder i begge tilfeller. Med automatisk oppdatering ser du endringene i disse filene med `sudo -u deploy git -C /var/www/navigator/repo.git diff --stat <forrige sha> <ny sha> -- navigator/apache-vhost.conf.eksempel navigator/nginx.conf.eksempel navigator/konfig/roller.php.eksempel` (sha-ene står i `utrull.php status`), og `roller.php` er `/var/www/navigator/delt/konfig/roller.php`.
 
@@ -216,22 +317,22 @@ sudo chown -R www-data:www-data /var/lib/datanavigator && sudo chmod 0700 /var/l
 curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?tving=1"   # nye data
 ```
 
-Sjekk etterpå at `curl -s https://navigator.eksempel.no/api/konto` gir `401` med `"kode":"ikke-innlogget"`, og at feilloggen ikke har linjer med `Navigatøren-roller: avviste`. Gjenopprettes lagringsmappa til en ny server, må `basisUrl` peke på den nye adressen.
+Sjekk etterpå at `curl -s https://navigator.eksempel.no/api/konto` gir `401` med `"kode":"ikke-innlogget"`, og at feilloggen ikke har linjer med `tilganger.no-roller: avviste`. Gjenopprettes lagringsmappa til en ny server, må `basisUrl` peke på den nye adressen.
 
 Med automatisk oppdatering (avsnitt 12) på en ny server: lag driftsbrukeren, deploy key og en git-utsjekk som i avsnitt 2, legg `roller.php` fra passordhvelvet i utsjekken (`navigator/konfig/roller.php`, `root:www-data` 0640), og kjør installeren (avsnitt 12, «Første installasjon»). Den kopierer `roller.php` til `/var/www/navigator/delt/konfig/` og lager en ny `utrulling.php` med ny hemmelighet for webhooken; legg den nye hemmeligheten inn i webhooken i GitHub. Har du tatt vare på `utrulling.php`, kan du i stedet legge den i `/var/www/navigator/delt/konfig/` (`deploy:www-data` 0640) før installeren kjøres. Gjenopprett så lagringsmappa som over, med kommandoene fra `/var/www/navigator/current`. Slett utsjekken når alt virker.
 
 ## 11. Feilsøking
 
-Loggene: PHPs feillogg, med linjer som begynner med `Navigatøren-roller:`, `Navigatøren-API:` og `Navigatøren-oppdatering:`. Med Apache og mod_php står den i `/var/log/apache2/datanavigator-error.log`. Apache skriver tegn utenfor ASCII med kode, så der står `Navigat\xc3\xb8ren-roller:`. Søk derfor med `grep -E 'Navigat(ø|\\xc3\\xb8)ren-'` (eller bare `grep 'ren-roller:'`), som virker i begge loggene. Med nginx og PHP-FPM står den i `/var/log/nginx/datanavigator-error.log` som `FastCGI sent in stderr: "PHP message: …"`, så lenge `error_log` ikke er satt i poolen. Oppdateringen logger i `/var/lib/datanavigator/logg/oppdatering.logg` (roteres ved 1 MB). Har du ellers lagt loggfiler i lagringsmappa (for eksempel fra cron), roter dem med logrotate. E-postadresser skrives aldri i feilloggen (de byttes ut med `[e-post]`), og nøkler og passord står aldri der.
+Loggene: PHPs feillogg, med linjer som begynner med `tilganger.no-roller:`, `tilganger.no-API:` og `tilganger.no-oppdatering:`. Med Apache og mod_php står den i `/var/log/apache2/datanavigator-error.log`. Apache skriver tegn utenfor ASCII med kode, så der står `Navigat\xc3\xb8ren-roller:`. Søk derfor med `grep -E 'Navigat(ø|\\xc3\\xb8)ren-'` (eller bare `grep 'ren-roller:'`), som virker i begge loggene. Med nginx og PHP-FPM står den i `/var/log/nginx/datanavigator-error.log` som `FastCGI sent in stderr: "PHP message: …"`, så lenge `error_log` ikke er satt i poolen. Oppdateringen logger i `/var/lib/datanavigator/logg/oppdatering.logg` (roteres ved 1 MB). Har du ellers lagt loggfiler i lagringsmappa (for eksempel fra cron), roter dem med logrotate. E-postadresser skrives aldri i feilloggen (de byttes ut med `[e-post]`), og nøkler og passord står aldri der.
 
 | Symptom | Årsak og løsning |
 |---|---|
 | `/api/…` gir 404 fra Apache (HTML, ikke JSON) | `mod_rewrite` er ikke på, eller `AllowOverride` er ikke `All`. |
 | `/api/…` gir 403 fra Apache med «AH10411» i feilloggen | Gammel `api/.htaccess` uten flagget `B`. Oppdater koden. |
 | Siden er blank, og konsollen sier «Refused to execute inline script» | Hashen i CSP stemmer ikke med skriptet i `index.html`. `php navigator/verktoy/test-api.php <adresse>` skriver ut den riktige. Bytt den i `.htaccess`, nginx-oppsettet og `router.php`. |
-| Egne roller: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS. |
-| 500 med kode `skadet` | En fil i lagringsmappa er skadet (ikke gyldig JSON), har feil id (byttet med en annen fil), eller har et filformat denne utgaven ikke kan lese (for eksempel fra en utviklingsutgave). Feilloggen sier hvilken fil og hvorfor (`Navigatøren-roller: avviste …`). Ingenting er skrevet over. Gjenopprett fila fra sikkerhetskopien, eller slett den hvis den ikke trengs. De andre arbeidsområdene virker som før. |
-| 503 med kode `epost`, «Vi fikk ikke sendt e-posten akkurat nå …» | SMTP feilet. Feilloggen har linjen `Navigatøren-roller: e-post feilet: SMTP: …`: «får ikke kontakt» (vert, port eller brannmur), «STARTTLS feilet (sertifikatet kunne ikke godkjennes)» (sertifikatet passer ikke til `vert`, eller `cafil` mangler for en intern CA), «CA-fila i cafil kan ikke leses av PHP-brukeren» (feil sti, mappa eller fila kan ikke leses av `www-data`, eller fila ligger i `/tmp`, som Apache ikke ser med `PrivateTmp=true`), «tjeneren tilbyr ikke STARTTLS» (bruk port 587 med `tls` eller 465 med `ssl`), «uventet svar (innlogging): 535» (feil bruker eller passord), «uventet svar (RCPT TO): 550» (tjeneren avviser mottakeren eller avsenderen), eller «tidsavbrudd». En invitasjon som ikke kom fram, er lagret og kan sendes på nytt. Varselet før sletting prøves igjen ved neste rydding. |
+| Ditt arbeidsområde: 503 «… ikke ferdig satt opp (…)» | Årsaken står i parentesen: konfig mangler, e-post i logg-modus, `basisUrl` ikke `https://`, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS. |
+| 500 med kode `skadet` | En fil i lagringsmappa er skadet (ikke gyldig JSON), har feil id (byttet med en annen fil), eller har et filformat denne utgaven ikke kan lese (for eksempel fra en utviklingsutgave). Feilloggen sier hvilken fil og hvorfor (`tilganger.no-roller: avviste …`). Ingenting er skrevet over. Gjenopprett fila fra sikkerhetskopien, eller slett den hvis den ikke trengs. De andre arbeidsområdene virker som før. |
+| 503 med kode `epost`, «Vi fikk ikke sendt e-posten akkurat nå …» | SMTP feilet. Feilloggen har linjen `tilganger.no-roller: e-post feilet: SMTP: …`: «får ikke kontakt» (vert, port eller brannmur), «STARTTLS feilet (sertifikatet kunne ikke godkjennes)» (sertifikatet passer ikke til `vert`, eller `cafil` mangler for en intern CA), «CA-fila i cafil kan ikke leses av PHP-brukeren» (feil sti, mappa eller fila kan ikke leses av `www-data`, eller fila ligger i `/tmp`, som Apache ikke ser med `PrivateTmp=true`), «tjeneren tilbyr ikke STARTTLS» (bruk port 587 med `tls` eller 465 med `ssl`), «uventet svar (innlogging): 535» (feil bruker eller passord), «uventet svar (RCPT TO): 550» (tjeneren avviser mottakeren eller avsenderen), eller «tidsavbrudd». En invitasjon som ikke kom fram, er lagret og kan sendes på nytt. Varselet før sletting prøves igjen ved neste rydding. |
 | E-postene kommer ikke fram, men ingen feil | Sjekk søppelpost, og SPF, DKIM og DMARC for avsenderdomenet. `fra` må være en adresse SMTP-tjenesten får sende fra. |
 | Oppdateringssiden svarer alltid 403 | Nøkkelen i konfig mangler eller er kortere enn 32 tegn, eller den eksterne tjenesten sender feil nøkkel. Med `Authorization: Bearer` på Apache trengs `CGIPassAuth On` (står i `api/.htaccess`). |
 | Status viser `"henger": true` | En henting har gått lenger enn `hengerEtter`. Vanligvis er den drept av `request_terminate_timeout` eller minnegrensen. Neste kall retter statusen. Se loggen (ved feil står `memory_limit` og minnetoppen der). |
@@ -257,12 +358,12 @@ Slik virker det:
 1. GitHub sender en **webhook** til `https://<vert>/api/github` for hver push. `api/github.php` sjekker signaturen (HMAC-SHA256 med hemmeligheten), at den gjelder riktig repo og grenen `main`, og at leveringen ikke er sett før (verken leverings-id-en eller den samme kroppen). Så legger den et ønske i kømappa og svarer med en gang (202). Webserveren kjører aldri git og skriver aldri kode.
 2. **Utrulleren** `verktoy/utrull.php kjor` kjøres hvert minutt av driftsbrukeren `deploy` (cron eller systemd). Er køen tom, gjør den ingenting, bortsett fra at den selv ser etter ny commit hvert tiende minutt (`sjekkHvert`), i tilfelle en webhook ikke kom fram. Pingen `/api/oppdater?kode=1` legger også et ønske i køen.
 3. For en ny commit: `git fetch` til `repo.git`, sjekk at commit-en er en etterkommer av den som kjører (ellers avvises den, se `--tillat-tilbakespoling`), eventuelt at sjekkene i GitHub er grønne (`krevGronneSjekker`), og så `git archive` til en ny mappe `releases/<tid>-<sha>/`.
-4. **Sjekkene før byttet**: `php -l` på alle PHP-filer, at de nødvendige filene finnes, at CSP-hashen i `.htaccess`, `nginx.conf.eksempel` og `router.php` stemmer med skriptet i `index.html`, og en røyktest med `php -S` mot den nye utgaven. Røyktesten bruker en tom konfig for Egne roller og en egen, midlertidig tilstandsmappe, så den aldri skriver der webserveren kan skrive. Feiler noe, byttes ingenting, og commit-en er «avvist».
+4. **Sjekkene før byttet**: `php -l` på alle PHP-filer, at de nødvendige filene finnes, at CSP-hashen i `.htaccess`, `nginx.conf.eksempel` og `router.php` stemmer med skriptet i `index.html`, og en røyktest med `php -S` mot den nye utgaven. Røyktesten bruker en tom konfig for Ditt arbeidsområde og en egen, midlertidig tilstandsmappe, så den aldri skriver der webserveren kan skrive. Feiler noe, byttes ingenting, og commit-en er «avvist».
 5. **Byttet**: pågår en datahenting, venter utrulleren til den er ferdig (høyst `ventPaDatahenting`, 15 minutter), fordi omlastingen i neste punkt ellers ville stoppet den. Så byttes symlenken `current` atomisk til den nye utgaven, og kommandoene i `etterBytte` kjøres (får PHP til å bruke den nye koden).
-6. **Røyktesten over HTTP** mot den ekte adressen: `/api/utrulling` må melde den nye commit-en (beviser at PHP kjører den nye koden), forsiden må ha en CSP som tillater skriptet i den nye `index.html`, API-et må svare, Egne roller (`/api/konto` uten innlogging) og oppdateringssiden (`/api/oppdater` uten nøkkel) må svare som før byttet, og webhooken og konfigen må være sperret. Feiler den, **rulles det tilbake** til forrige utgave med en gang.
+6. **Røyktesten over HTTP** mot den ekte adressen: `/api/utrulling` må melde den nye commit-en (beviser at PHP kjører den nye koden), forsiden må ha en CSP som tillater skriptet i den nye `index.html`, API-et må svare, Ditt arbeidsområde (`/api/konto` uten innlogging) og oppdateringssiden (`/api/oppdater` uten nøkkel) må svare som før byttet, og webhooken og konfigen må være sperret. Feiler den, **rulles det tilbake** til forrige utgave med en gang.
 7. De 5 nyeste utgavene beholdes (`behold`). Forrige utgave beholdes alltid.
 
-Datafilene (`data/`), konfigen og lagringsmappa til Egne roller deles av alle utgavene og røres ikke av en utrulling.
+Datafilene (`data/`), konfigen og lagringsmappa til Ditt arbeidsområde deles av alle utgavene og røres ikke av en utrulling.
 
 ### Mapper og rettigheter
 
@@ -275,7 +376,7 @@ Datafilene (`data/`), konfigen og lagringsmappa til Egne roller deles av alle ut
 | `/var/www/navigator/repo.git/` | Bart git-repo som koden hentes til | `deploy`, 0755 |
 | `/var/lib/navigator-utrulling/` | Tilstanden: `status.json`, låsfila `utrulling.laas` (0600, bare `deploy`), `logg/utrulling.logg` | `deploy:www-data`, **2750** |
 | `/var/lib/navigator-utrulling/ko/` | Køen: ønsker fra webhooken og pingen, leverings-id-ene (`.leveringer.json`), `.webhook.logg` og `.webhook-avvist.logg`. Bare webserveren skriver her; utrulleren leser og sletter. | `deploy:www-data`, **3770** (sticky-bit: webserveren kan ikke bytte ut filer som ikke er dens egne) |
-| `/var/lib/datanavigator/` | Lagringsmappa til Egne roller, som før | `www-data:www-data`, 0700 |
+| `/var/lib/datanavigator/` | Lagringsmappa til Ditt arbeidsområde, som før | `www-data:www-data`, 0700 |
 
 Mappa over rota (`/var/www/navigator`) er sperret i vhost-fila (`Require all denied`), og bare `current/navigator` er webroten. `delt/` og `repo.git/` kan derfor ikke nås over HTTP.
 
@@ -409,7 +510,7 @@ curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" https://navigator.eksempel.no/api/ut
 `"iOrden": true` betyr: siste forsøk gikk bra, ingen kjøring henger, siste vellykkede sjekk mot GitHub er nyere enn `maksAlder` (1 time), serveren kjører den nyeste commit-en på `main`, og PHP kjører den samme utgaven som `current` peker på. En enkelt nettfeil mot GitHub er i orden så lenge forrige sjekk er ny nok. Legg overvåkingen inn ved siden av den for datahentingen (avsnitt 7):
 
 ```cron
-45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/utrulling | grep -q '"iOrden": true' || echo "Navigatøren: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"
+45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/utrulling | grep -q '"iOrden": true' || echo "tilganger.no: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"
 ```
 
 Pingen kan også be om en sjekk av koden med en gang: `/api/oppdater?kode=1` (samme nøkkel). Svaret har da `"kode": "sjekk lagt i kø"`.
@@ -446,7 +547,7 @@ og sett `'tokenFil' => '/home/deploy/.config/navigator-github-token'` under `git
 | «git fetch feilet: Permission denied (publickey)» | Deploy key mangler i GitHub, eller `sshNokkel` peker feil. «Host key verification failed»: `github.com` mangler i `known_hosts` ved siden av nøkkelen (se «Driftsbrukeren og deploy key»). |
 | «avvist: Commit-en er ikke en etterkommer av den som kjører …» | Historikken på `main` er skrevet om eller spolt tilbake (force push). Sjekk hva som har skjedd, og kjør `kjor --tillat-tilbakespoling` hvis det er meningen. |
 | «avvist: Utgaven bestod ikke sjekkene før byttet: php -l …» | Syntaksfeil, manglende fil eller feil CSP-hash i commit-en. Ingenting er byttet. Rett det med en ny commit på `main`. |
-| «avvist: … /api/konto gir 500» | Egne roller feiler i den nye utgaven. Ingenting er byttet. Rett det med en ny commit på `main`. |
+| «avvist: … /api/konto gir 500» | Ditt arbeidsområde feiler i den nye utgaven. Ingenting er byttet. Rett det med en ny commit på `main`. |
 | «tilbakerullet: … kjørende commit … ikke …» | PHP kjører fortsatt den gamle koden: `etterBytte` mangler eller virker ikke (sudoers). Se tabellen over, og kjør `kjor --tving`. |
 | «tilbakerullet: … CSP-hodet fra serveren …» | nginx med gammel hash, se «CSP-hashen med nginx». |
 | Status `"henger": true` | En kjøring har gått lenger enn `hengerEtter` (15 minutter). Se loggen; neste kjøring tar over når låsen er ledig. |

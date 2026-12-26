@@ -1,8 +1,8 @@
-/* Navigatøren, testutgaven – oppstart. Vanlig skript (ikke modul) som lastes før assets/app.js.
+/* tilganger.no, testutgaven – oppstart. Vanlig skript (ikke modul) som lastes før assets/app.js.
  *
  * Kobler om fetch for stier som begynner på api/ (relativt til siden): lese-API-et svares av api-lokal.js
  * (porten av api/index.php) og Egne roller av roller-lokal.js (lagring i claude.ai). Alt annet går
- * uendret til nettet. Starter deretter testutgavens tillegg i grensesnittet (tekster-lokal.js: merket «Testutgave»,
+ * uendret til nettet. Starter deretter testutgavens tillegg i grensesnittet (tekster-lokal.js: merket «Beta»,
  * «Rediger tekster» og Om testutgaven). */
 (function () {
   'use strict';
@@ -41,7 +41,7 @@
     init = init || {};
     var metode = String(init.method || (input && input.method) || 'GET').toUpperCase();
     var forste = a.sti.split('/')[0];
-    var rolle = ['konto', 'arbeidsomrade', 'delt'].indexOf(forste) >= 0;
+    var rolle = ['konto', 'arbeidsomrade', 'delt', 'innlegg'].indexOf(forste) >= 0;
     var svar = rolle
       ? modul('roller-lokal.js').then(function (m) { return m.svar(a.sti, a.qs, metode, hoderSomObjekt(init.headers), init.body); })
         .then(function (s) { return new Response(metode === 'HEAD' ? null : s.tekst, { status: s.status, headers: s.hoder }); })
@@ -50,11 +50,11 @@
           return new Response(metode === 'HEAD' ? null : s.json, { status: s.status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
         });
     return svar.catch(function (e) {
-      console.error('Navigatøren (testutgaven):', e);
+      console.error('tilganger.no (testutgaven):', e);
       return new Response(JSON.stringify({ feil: 'Fikk ikke hentet dataene. Last siden på nytt.', status: 503 }), { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     });
   };
 
-  function start() { modul('tekster-lokal.js').then(function (m) { m.start(); }).catch(function (e) { console.error('Navigatøren (testutgaven):', e); }); }
+  function start() { modul('tekster-lokal.js').then(function (m) { m.start(); }).catch(function (e) { console.error('tilganger.no (testutgaven):', e); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

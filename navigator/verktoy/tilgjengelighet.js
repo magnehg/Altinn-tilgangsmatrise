@@ -120,6 +120,9 @@ function egneSjekker() {
     const al = e.getAttribute('aria-label');
     if (al && e.matches('a, button, [role="button"], [role="link"]')) {
       const kopi = e.cloneNode(true); kopi.querySelectorAll('svg, .skjult').forEach((x) => x.remove()); // aria-hidden tekst er like fullt synlig
+      // lenker i SVG (ArchiMate-diagrammet): hver <text> er en egen linje, og kuttemerket «…» (aria-hidden, foran resten av en
+      // lang tekst, som er klippet bort) er ikke en del av teksten
+      if (e instanceof SVGElement) { kopi.querySelectorAll('[aria-hidden="true"]').forEach((t) => { if (t.textContent.trim() === '…') t.remove(); }); kopi.querySelectorAll('text').forEach((t) => t.append(' ')); }
       const synlig = ord(tekstAv(kopi));
       if (synlig.length > 2 && !ord(al).includes(synlig)) legg('label-content-name-mismatch', e, `synlig «${tekstAv(kopi).slice(0, 50)}» står ikke i navnet «${al.slice(0, 60)}»`);
     }

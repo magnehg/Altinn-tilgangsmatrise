@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – hvilken mappe datafilene leses fra. Brukes av API-et (api/index.php, api/roller.php) og av bygget.
+ * tilganger.no – hvilken mappe datafilene leses fra. Brukes av API-et (api/index.php, api/roller.php) og av bygget.
  *
  * Datafilene ligger enten rett i data/ (slik de er sjekket inn i repoet), eller – etter at oppdateringssiden har
  * hentet nye data – i en versjonsmappe data/.v-<tid>-<tilfeldig>/. Pekerfila data/.aktiv sier da hvilken versjon som

@@ -1,4 +1,4 @@
-/* Datakart i Navigatøren (#/datakart). Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
+/* Datakart på tilganger.no (#/datakart). Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
  *
  * #/datakart viser to visninger (Oversikt nederst i fila): klyngeoversikten (et fullmaktsområde som et tre: området øverst,
  * pakkene, leverandørene eller ressurstypene under, og tjenestene under gruppen sin) og «Hvem eier hva» (rutenett
@@ -7,7 +7,7 @@
  *
  * Dataene kommer fra GET /api/kart (data/kart.json). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.php.
  * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
- * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er Navigatørens CSS-variabler,
+ * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er nettstedets CSS-variabler,
  * så kartet følger fargetemaet.
  *
  * Nøkler i tilstanden (state): sel = valgt ('p:3' pakke, 's:12' tjeneste, 'e:' leverandør, 'r:' rolle,
@@ -15,6 +15,10 @@
  * fo = temaer foldet ut av bobler, V = synlige typer, z/cx/cy = zoom og midtpunkt, dr = detaljskuffen,
  * lp = pakkelisten, ui = underinndeling i klyngen. I adressen står id-er, ikke indekser.
  */
+/** Kildene (D.rk) til rollene som hører til privatpersoner; alle andre roller hører til virksomheter. */
+const PERSONKILDE = /^(Folkeregisteret|Brukertype|Domstolene|Vergemålsregisteret)/;
+/** Antall tjenester «+ N flere» folder ut om gangen under en gruppe i klyngegrafen. */
+const FOLD_N = 50;
 export class Kart {
   constructor(D, valg) {
     this.D = D;
@@ -92,7 +96,7 @@ export class Kart {
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
-  // «Gjelder for» fra Navigatørens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  // «Data for» fra nettstedets innstillinger: pakker som er filtrert bort, finnes ikke i kartet
   settFiltre(f, stille) {
     const D = this.D;
     this.filtre = Object.assign({ for: 'alle' }, this.filtre || {}, f || {});
@@ -102,6 +106,10 @@ export class Kart {
     this.sPf = this.sP0.map(l => l.filter(x => this.pOk[x[0]]));
     this.aPf = this.aP0.map(l => l.filter(pi => this.pOk[pi]));
     this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
+    // Til søket: rollene som hører til utvalget (som rolle_gjelder i api/index.php), og tjenestene som enten gis av en pakke i
+    // utvalget eller ikke er med i noen pakke (kartdataene har ikke availableForType).
+    this.rOk = D.r.map(r => !gt || PERSONKILDE.test(D.rk[r[4]]) === (gt === 'Person'));
+    this.sOk = this.sP0.map((l, si) => !gt || !l.length || this.sPf[si].length > 0);
     this.fv = (this.fv || 0) + 1; this.memo = {}; this.fmemo = null;
     if (stille) return;
     const S = this.state, ok = k => this.valid(k);
@@ -119,7 +127,7 @@ export class Kart {
   husk(id, hash){
     this.ventende = id ? { id: id, hash: hash } : null;
     const sel = this.fraId(id), typ = String(id || '').split(':')[0];
-    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult med innstillingene dine («Gjelder for»).';
+    if (sel && sel[0] !== 'q' && sel[0] !== 'a') this.ugyldig = this.kind(sel) + ' «' + this.label(sel) + '» er skjult av «Data for» i Innstillinger.';
     else this.ugyldig = ({ pakke: 'Tilgangspakken', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', rolle: 'Rollen', omrade: 'Fullmaktsområdet', tilgang: 'Tilgangen', sok: 'Søket' }[typ] || 'Det valgte') + (sel ? ' finnes ikke i kartet med innstillingene dine.' : ' finnes ikke i dataene. Lenken kan være gammel, eller det valgte kan være tatt ut.');
   }
   glem(){ this.ventende = null; this.ugyldig = ''; }
@@ -261,9 +269,9 @@ export class Kart {
     q = (q || '').trim().toLowerCase(); const D = this.D, r = { p: [], s: [], e: [], r: [], t: [] };
     if (q.length < 2) return r;
     D.p.forEach((p, i) => { if (this.pOk[i] && p[0].toLowerCase().indexOf(q) >= 0 && p[4].length) r.p.push(i); });
-    for (let i = 0; i < this.N; i++) if (this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
-    D.e.forEach((e, i) => { if (e[0].toLowerCase().indexOf(q) >= 0) r.e.push(i); });
-    D.r.forEach((x, i) => { if (x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
+    for (let i = 0; i < this.N; i++) if (this.sOk[i] && this.SL[i].indexOf(q) >= 0) r.s.push(i);   // i hele tittelen, ikke den forkortede
+    D.e.forEach((e, i) => { if (e[0].toLowerCase().indexOf(q) >= 0 && this.eS[i].some(si => this.sOk[si])) r.e.push(i); });
+    D.r.forEach((x, i) => { if (this.rOk[i] && x[0].toLowerCase().indexOf(q) >= 0) r.r.push(i); });
     D.th.forEach((t, i) => { if (this.thOk[i] && t[0].toLowerCase().indexOf(q) >= 0 && this.areaN(i) > 0) r.t.push(i); });
     return r;
   }
@@ -403,8 +411,8 @@ export class Kart {
   // kol = fast antall kolonner (ellers så mange som får plass i PW), cw = fast kolonnebredde
   graf(ti, mode, list, PW, opt){
     opt = opt || {};
-    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + list.length + ',' + PW + ',' + this.fv + ',' + (opt.maks || '') + ',' + (opt.med == null ? '' : opt.med) + ',' + (opt.kol || '') + ',' + (opt.cw || '') + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
-    const MAXS = opt.maks || 30, GAP = 28, LH = 17, IN = 18;
+    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + list.length + ',' + PW + ',' + this.fv + ',' + (opt.maks || '') + ',' + (opt.med == null ? '' : opt.med) + ',' + (opt.kol || '') + ',' + (opt.cw || '') + ',' + (opt.fold || []).join('~') + ',' + (opt.kh || '') + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
+    const MAXS = opt.maks || 30, GAP = 28, LH = 17, IN = 18, KH = opt.kh || 32;   // KH: høyden på knappene («+ N flere» o.l.)
     const gs = this.klyngeGrupper(ti, mode, list);
     const of = {}; gs.forEach((g, j) => { g.n = g.sv.length; g.sv.forEach(si => { (of[si] || (of[si] = [])).push(j); }); });
     const all = Object.keys(of).map(Number);
@@ -433,7 +441,15 @@ export class Kart {
     ord.forEach(si => { const l = of[si], r0 = rowOf(l[l.length - 1]); let h = l[l.length - 1]; l.forEach(j => { if (rowOf(j) === r0 && stack[j].length < stack[h].length) h = j; }); stack[h].push(si); });
     stack.forEach(l => l.sort((a, b) => (of[b].length > 1) - (of[a].length > 1) || (D.s.n[a] < D.s.n[b] ? -1 : 1)));
     const shown = {}; vis.forEach(si => { shown[si] = 1; });
-    const o = { gs: [], ss: [], ar: [], ed: [], more: [], rest: all.length - vis.length, n: all.length, ng: gs.length };
+    // utfoldede grupper (opt.fold: [gruppens nokkel, antall]): tjenestene som alt vises, blir stående øverst (de som sto under
+    // andre grupper flyttes hit), og resten følger alfabetisk til antallet er nådd. En tjeneste står fortsatt bare én gang.
+    const foldet = {};
+    (opt.fold || []).forEach(([nk, antall]) => { const j = gs.findIndex(g => g.nokkel === nk); if (j < 0 || foldet[j]) return;
+      const g = gs[j]; let nv = g.sv.filter(si => shown[si]).length; foldet[j] = { mal: antall };
+      stack.forEach((l, k) => { if (k !== j && !foldet[k]) stack[k] = l.filter(si => { if (of[si].indexOf(j) < 0) return true; stack[j].push(si); return false; }); });
+      g.sv.filter(si => !shown[si]).sort((a, b) => this.SF[a].localeCompare(this.SF[b], 'nb') || a - b).forEach(si => { if (nv < antall) { stack[j].push(si); shown[si] = 1; nv++; } }); });
+    // fl: knappene i en utfoldet kolonne («Vis færre» øverst og nederst, «Vis alle N i listen»)
+    const o = { gs: [], ss: [], ar: [], ed: [], more: [], fl: [], rest: all.filter(si => !shown[si]).length, n: all.length, ng: gs.length };
     // området
     const aw = Math.min(PW - 8, 340), aL = wrap(D.th[ti][0], 16, true, aw - 28, 2), ah = 16 + aL.length * 20 + 22;
     const np = gs.filter(g => g.kind === 'p').length, ordn = { p: ['pakke', 'pakker'], e: ['leverandør', 'leverandører'], y: ['ressurstype', 'ressurstyper'] }[mode];
@@ -444,11 +460,17 @@ export class Kart {
       const js = []; for (let j = r * c; j < Math.min(gs.length, r * c + c); j++) js.push(j);
       const L = js.map(j => wrap(gs[j].name, 13.5, true, CW - 22, 3)), gh = Math.max.apply(null, L.map(l => 12 + l.length * LH + 22));
       let bot = y + gh;
-      js.forEach((j, k) => { const g = gs[j], x = colX(k); o.gs.push({ j: j, name: g.name, n: g.n, kind: g.kind, sel: g.sel, lines: L[k], x: x, y: y, w: CW, h: gh });
-        let sy = y + gh + 34;
+      js.forEach((j, k) => { const g = gs[j], x = colX(k); o.gs.push({ j: j, nk: g.nokkel, name: g.name, n: g.n, kind: g.kind, sel: g.sel, lines: L[k], x: x, y: y, w: CW, h: gh });
+        let sy = y + gh + 34; const fo = foldet[j], knapp = (h, x2) => { const r = Object.assign({ j: j, nk: g.nokkel, x: x + IN, y: sy, w: CW - IN, h: KH }, x2); sy += KH + 10; h.push(r); };
+        if (fo) knapp(o.fl, { hva: 'topp', text: 'Vis færre' });
         stack[j].forEach(si => { const sl = wrap(D.s.n[si], 13, false, CW - IN - 20, 4), h = 14 + sl.length * LH; o.ss.push({ si: si, lines: sl, x: x + IN, y: sy, w: CW - IN, h: h, gj: of[si], home: j }); sy += h + 10; });
         const left = g.sv.filter(si => !shown[si]).length;
-        if (left) { o.more.push({ j: j, n: left, text: left === 1 ? '+ 1 til' : '+ ' + this.fmt(left) + ' flere', x: x + IN, y: sy, w: CW - IN, h: 32, sel: g.sel, kind: g.kind, nk: g.nokkel || '' }); sy += 42; }
+        if (fo) { const b0 = o.gs[o.gs.length - 1]; b0.fold = true; b0.vist = g.n - left; b0.bunn = sy - 10;
+          // «+ 50 til» går til neste hele porsjon; over én porsjon kan hele gruppen også åpnes i listen
+          if (left) { const mal = (Math.floor((g.n - left) / FOLD_N) + 1) * FOLD_N, til = Math.min(mal, g.n) - (g.n - left); knapp(o.more, { n: left, mal: mal, sel: g.sel, kind: g.kind, text: '+ ' + this.fmt(til) + ' til' }); }
+          if (g.n > FOLD_N) knapp(o.fl, { hva: 'liste', n: g.n, text: 'Vis alle ' + this.fmt(g.n) + ' i listen' });
+          knapp(o.fl, { hva: 'bunn', text: 'Vis færre' });
+        } else if (left) { o.more.push({ j: j, n: left, text: left === 1 ? '+ 1 til' : '+ ' + this.fmt(left) + ' flere', x: x + IN, y: sy, w: CW - IN, h: KH, sel: g.sel, kind: g.kind, nk: g.nokkel || '' }); sy += KH + 10; }
         bot = Math.max(bot, sy - 10); });
       rows.push({ y: y, h: gh, bot: bot }); y = bot + 46; }
     o.h = y - 46 + 6;
@@ -903,7 +925,7 @@ export class Kart {
         groups.push({ title: 'Tjenester i pakken', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester i pakken', 'e:' + e, R.E[e])) });
         const prs = this.pR[si0];
-        if (prs.length) groups.push({ title: 'Roller som gir pakken', n: prs.length, items: prs.map(r => lkRow(this.rn[r], D.rk[D.r[r][4]], 'r:' + r)) });
+        if (prs.length) groups.push({ title: 'Følger automatisk av roller', n: prs.length, items: prs.map(r => lkRow(this.rn[r], D.rk[D.r[r][4]], 'r:' + r)) });
         groups.push({ title: 'Fullmaktsområde', n: 1, items: [lkRow(p[3], '', 't:' + p[6], this.areaN(p[6]))] });
         note = 'Pakkens tjenester er tegnet på sine faste plasser; perlene på lenkene er tilgangene.'; }
       if (st === 'e') { const nup = R.all.filter(si => !this.sP[si].length).length;
@@ -920,10 +942,10 @@ export class Kart {
         note = (kn.length ? 'Hold pekeren over en lenke i kartet for å se hva den er, og klikk for å gå dit.' : 'Tjenesten har ingen knytninger.'); }
       if (st === 'r') { const r = D.r[si0], rp = this.rPf[si0].filter(pi => D.p[pi][4].length > 0);
         facts = [{ k: 'Kilde', v: D.rk[r[4]] }, { k: 'Tjenester direkte', v: this.fmt(mem.length) }, { k: 'Tilgangspakker', v: String(rp.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
-        groups.push({ title: 'Tjenester rollen gir direkte', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
-        groups.push({ title: 'Tilgangspakker rollen gir', n: rp.length, items: rp.map(pi => lkRow(this.pn[pi], D.p[pi][3], 'p:' + pi, D.p[pi][4].length)) });
+        groups.push({ title: 'Tjenester som følger direkte av rollen', n: mem.length, items: mem.map(m => svcRow(m[0], D.acts[m[1]][0] + ' · ' + eName(D.s.e[m[0]]))) });
+        groups.push({ title: 'Tilgangspakker som følger automatisk av rollen', n: rp.length, items: rp.map(pi => lkRow(this.pn[pi], D.p[pi][3], 'p:' + pi, D.p[pi][4].length)) });
         groups.push({ title: 'Leverandører', n: Object.keys(R.E).length, items: byCount(R.E).map(e => row(D.e[e][0], 'tjenester fra rollen', 'e:' + e, R.E[e])) });
-        note = 'Rollen gir tjenestene direkte (regel uten pakke), og pakkene i listen.'; }
+        note = 'Tjenestene følger direkte av rollen (regel uten pakke), og pakkene i listen følger automatisk av den.'; }
       if (st === 't') { const ps = this.aPf[si0].filter(pi => D.p[pi][4].length > 0);
         facts = [{ k: 'Gruppe', v: D.gr[D.th[si0][3]] || '–' }, { k: 'Tilgangspakker', v: String(ps.length) }, { k: 'Tjenester', v: this.fmt(R.all.length) }, { k: 'Leverandører', v: String(Object.keys(R.E).length) }];
         groups.push({ title: 'Tilgangspakker i området', n: ps.length, items: ps.map(pi => lkRow(this.pn[pi], '', 'p:' + pi, D.p[pi][4].length)) });
@@ -998,7 +1020,7 @@ export class Kart {
       klPanel: 'position: absolute; left: 12px; right: ' + (drOpen ? 384 : 12) + 'px; top: 12px; bottom: 12px; z-index: 16; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--l6); border-radius: 10px; box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 14%, transparent)',
       klClose: () => self.setState({ ui: '0' }), klShow: () => self.setState({ ui: 'p', lp: false }),
       dots: dots, edges: edges, nodes: nodes, nodeLabs: nodeLabs, themeLabs: themeLabs, actLabs: actLabs, svcBtns: svcBtns, extAt: extAt, perls: perls.length,
-      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Gjelder for»)
+      // temaøyene kan klikkes når ingenting er valgt: én per tema med tjenester (med gjeldende «Data for»)
       oyer: !sel && drawMap ? D.reg.map((g, k) => this.valid('t:' + k)) : null,
       empty: !sel, emptyStyle: 'position: absolute; top: 38%; left: ' + (S.lp ? 344 : 0) + 'px; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 4',
       zoomHint: svcBtns.length || !nDrawn ? '' : 'Zoom inn for å klikke enkelttjenester i kartet.', hasZoomHint: !svcBtns.length && nDrawn > 0,
@@ -1093,10 +1115,10 @@ function oppdater(g, n) {
   morfBarn(g, n);
 }
 
-/* ---------- Datakart: kobler Kart-klassen til Navigatøren ---------- */
+/* ---------- Datakart: kobler Kart-klassen til tilganger.no ---------- */
 export class Datakart {
   /**
-   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i Navigatørens søkepanel).
+   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i nettstedets søkepanel).
    * opt: { for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
    */
   constructor(rot, data, opt) {
@@ -1152,10 +1174,10 @@ export class Datakart {
     const f = this.opt.sokFelt; if (f) { f.value = q; f.focus(); }
     this.sok(q);
   }
-  /** Taster i Navigatørens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
+  /** Taster i nettstedets søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
   sokTast(e) {
     const q = String(this.K.state.q || '').trim();
-    if (e.key === 'ArrowDown') { const b = this.sokBoks && this.sokBoks.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
+    if (e.key === 'ArrowDown') { const b = this.sokBoks && (this.sokBoks.querySelector('.kart-treff-b') || this.sokBoks.querySelector('button')); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
     if (e.key === 'Enter') { e.preventDefault(); if (q.length >= 2) { this.fokusEtter = 'skuff'; this.K.go({ sel: 'q:' + q.toLowerCase() }); } return true; }
     return false;
   }
@@ -1335,11 +1357,12 @@ export class Datakart {
   }
   handler(a) { a = String(a || ''); return a[0] === 'd' ? this.HD[Number(a.slice(1))] : this.H[Number(a)]; }
 
-  // ---------- søketreff (i Navigatørens søkepanel) ----------
+  // ---------- søketreff (i nettstedets søkepanel) ----------
   treffHtml(v) {
     if (!v.hasResults && !v.noResults) return '';
-    if (v.noResults) return '<p class="kart-treff-tom">Ingen treff i kartet.</p>';
-    const ut = ['<div class="kart-treff">'];
+    const utvalg = this.opt.sokUtvalg ? this.opt.sokUtvalg() : '';   // «Viser bare treff for virksomheter · Vis alle»
+    if (v.noResults) return utvalg + '<p class="kart-treff-tom">Ingen treff i kartet.</p>';
+    const ut = ['<div class="kart-treff">', utvalg];
     for (const g of v.hitGroups) {
       ut.push(`<h3 class="kart-treff-gruppe">${esc(g.label)}</h3><ul class="kart-treff-liste">`);
       for (const r of g.items) {
@@ -1556,7 +1579,7 @@ ${rad('<span class="kart-tegn-pakke stor"></span>', 'Tilgangspakke, plassert i t
 ${rad('<span class="kart-ft-lev"></span>', 'Leverandør (tjenesteeier); størrelse = antall tjenester')}
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 12 C10 2 22 2 33 6" fill="none" style="stroke: var(--accent)" stroke-width="1"></path><path d="M1 15 C10 7 22 7 33 12" fill="none" style="stroke: var(--accent)" stroke-width="3"></path></svg>', 'Pakke til tjeneste: lenken bærer tilgangene, tykkelse = antall handlinger')}
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 8 C12 0 22 16 33 8" fill="none" style="stroke: var(--ok)" stroke-width="1.4"></path></svg>', 'Tjeneste til leverandør')}
-${rad('<span class="kart-ft-rolle"><span></span></span>', 'Rolle (sekskant), plassert i tyngdepunktet av tjenestene den gir direkte')}
+${rad('<span class="kart-ft-rolle"><span></span></span>', 'Rolle (sekskant), plassert i tyngdepunktet av tjenestene som følger direkte av den')}
 ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M1 12 C10 2 22 2 33 8" fill="none" style="stroke: var(--text2)" stroke-width="1.6" stroke-dasharray="5 3"></path></svg>', 'Rolle til tjeneste (regel uten pakke), stiplet')}
 ${rad('<span class="kart-ft-merke">Rolle</span>', 'Merkelapp når pekeren eller fokus står på en lenke; klikk eller Enter går dit')}
 ${rad('<span class="kart-ft-ext">' + IKON.globus + IKON.ut + '</span>', 'Ekstern adresse (nettside eller skjema i Altinn), åpnes i ny fane. Lenkene i kartet navigerer internt')}
@@ -1577,35 +1600,134 @@ ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M17 8h0" style="
  * største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området (nådd via minst én
  * tilgangspakke), og søylene viser omfanget per område og per eier. Oransje: tjenester som nås via flere pakker.
  * Tilstanden står i adressen: #/datakart?omrade=<id>[&u=e|y][&merk=pakke:<id>] og #/datakart?visning=eiere[&celle=<område>~<eier>].
- * Flere pakker kan markeres på én gang (en rolle: «Vis i datakart» i Egne roller og på en Altinn-rolle):
- * #/datakart?[omrade=<id>&]merk=pakke:<a>&merk=pakke:<b>&merk=rolle:<c>[&fra=rolle]. merk=rolle:<id> står for alle pakkene
- * Altinn-rollen gir. Uten omrade= åpnes området med flest av pakkene; pakkene i området markeres, og en linje over treet
- * lenker til de andre områdene pakkene ligger i (fra=rolle: «Rollen har også pakker i: …»).
+ * Flere pakker kan markeres på én gang (en rolle: «Vis i datakart» i Ditt arbeidsområde og på en rolle i Enhetsregisteret):
+ * #/datakart?[omrade=<id>&]merk=pakke:<a>&merk=pakke:<b>&merk=rolle:<c>[&fra=rolle]. merk=rolle:<id> står for alle
+ * tilgangspakkene som følger av rollen. Gamle lenker med merk=rolle:hovedadministrator (den interne Altinn-rollen) eller et
+ * vergemålsområde markerer tilgangspakken med samme navn. Uten omrade= åpnes området med flest av pakkene; pakkene i området markeres, og en linje over treet
+ * lenker til de andre områdene pakkene ligger i (fra=rolle: «Tilgangspakkene fra rollen ligger også i: …»).
  * Gamle lenker med valgt=omrade:/pakke:/tjeneste:/eier:/rolle: (og x= med flere pakker og roller) åpner riktig område;
  * andre valgt= gir standardvisningen. */
 const OV_EIERE = 12, OV_RADER = 18;
+/** Hva en rolle i kartet er, ut fra registeret (visningskilde i kartdataene): «Rolle i Enhetsregisteret», «Rolle fra
+ *  Folkeregisteret», brukertypen Selvregistrert bruker og rollene i Digitalt dødsbo. */
+const rolleKildeTekst = (k) => (k === 'Enhetsregisteret' ? 'Rolle i Enhetsregisteret' : k === 'Folkeregisteret' ? 'Rolle fra Folkeregisteret'
+  : k === 'Brukertype i Altinn' ? 'Brukertype i Altinn' : k === 'Domstolene / Digitalt dødsbo' ? 'Rolle i Digitalt dødsbo (domstolene)'
+    : k === 'Vergemålsområde' ? 'Vergemålsområde i Vergemålsregisteret' : k && k !== 'Ukjent' ? 'Rolle · ' + k : 'Rolle');
+/** Roller ArchiMate tegner som Business Role: roller i Enhetsregisteret og Privatperson (Folkeregisteret). Brukertypen
+ *  Selvregistrert bruker og rollene i Digitalt dødsbo står i kartet, men ikke i ArchiMate. Vergemålsområdene til
+ *  vergemålspakkene tegnes også som Business Role (kartdataene 'pv', se amModell). */
+const AM_ROLLEKILDER = new Set(['Enhetsregisteret', 'Folkeregisteret']);
 // fargetrinnene i rutenettet (antall tjenester i cellen)
 const OV_GRENSER = [[1, 2], [3, 9], [10, 29], [30, 69], [70, Infinity]];
-// korte navn på kolonnene (det fulle navnet står i title og aria-label)
+// korte navn på kolonnene (det fulle navnet står i forklaringsboblen og aria-label)
 const OV_KORT = {
-  'Statistisk sentralbyrå': 'SSB', 'Landbruksdirektoratet': 'Landbruksdir.', 'Direktoratet for forvaltning og økonomistyring': 'DFØ',
-  'Digitaliseringsdirektoratet': 'Digdir', 'Brønnøysundregistrene': 'Brønnøysundreg.', 'Arbeids- og velferdsetaten (NAV)': 'NAV',
+  'Statistisk sentralbyrå': 'SSB', 'Direktoratet for forvaltning og økonomistyring': 'DFØ',
+  'Digitaliseringsdirektoratet': 'Digdir', 'Arbeids- og velferdsetaten (NAV)': 'NAV',
   'Utdanningsdirektoratet': 'Udir', 'Statsforvalterens fellestjenester': 'Statsforvalteren', 'Direktoratet for byggkvalitet': 'DiBK',
   'Direktoratet for samfunnssikkerhet og beredskap': 'DSB',
 };
+// kortnavn som bare brukes når kolonnene er for smale til navnet, også med orddeling
+const OV_TRANG = { 'Brønnøysundregistrene': 'Brreg.' };
+/* Orddeling i kolonnenavnene: myk bindestrek (U+00AD) ved sammensetningsgrensene. ENDELSER deles fra ordet foran, og
+   inni (ved |) bare når kolonnen er for smal til hele endelsen (| først: endelsen deles bare fra ordet da); MIDTLEDD deles på begge sider inni et ord. */
+const SHY = '\u00AD';
+const ENDELSER = ['direk|toratet', 'direk|torat', 'til|synet', 'etaten', 'forval|teren', 'forval|terens', 'forvalt|ningen', 'regis|trene', 'regis|teret', 'veg|vesenet', 'vesenet', '|vesen', 'verket',
+  'departe|mentet', 'kontoret', 'insti|tuttet', 'sentralen', 'banken', 'kassen', 'nemnda', 'rådet', 'kommune', 'tje|nester', 'byrået'].map((e) => [new RegExp('(?<=[\\p{L}\u00AD]{3})' + e.replace('|', '') + '(?!\\p{L})', 'giu'), e.indexOf('|')]);
+const MIDTLEDD = /(?<=\p{L}{3})(bruks|sund|fylkes)(?=\p{L}{3})/giu;
+const mykDel = (navn, inni) => ENDELSER.reduce((s, [re, k]) => s.replace(re, (m) => (k === 0 && !inni ? '' : SHY) + (inni && k > 0 ? m.slice(0, k) + SHY + m.slice(k) : m)), String(navn).replace(MIDTLEDD, (m) => (inni ? SHY : '') + m + SHY)).replace(/\u00AD{2,}/g, SHY);
+/** Navnet som HTML: den myke bindestreken er et tomt element (tegnet settes inn av CSS), så teksten er ren for skjermlesere, søk i siden, kopiering og bilder. */
+const mykHtml = (t) => t.split(SHY).map(esc).join('<span class="ov-myk"></span>');
 // grafen: kolonnebredde og mellomrom som i Kart.graf. Grafen forminskes helst ikke mer enn til OV_GOD_SKALA (teksten er
 // fortsatt lett å lese); trengs det mer, brytes gruppene i rader. Treet blir helst ikke smalere enn OV_MIN_KOL grupper
 // side om side: på smal skjerm forminskes det heller ned mot OV_MIN_SKALA. Under OV_MIN_SKALA blir boksene for små å
 // treffe (en tjeneste på én linje er 31 px høy med 10 px mellomrom: 0,6 gir 18,6 px og 6 px, så sirkler på 24 px rundt
 // boksene ikke overlapper, WCAG 2.5.8); da står heller to grupper side om side, og er det for smalt for det også, ruller
 // grafen vannrett.
+const OV_KLISTRE = 8;   // avstanden fra toppen av vinduet til en klistret gruppe
 const OV_KOL = 200, OV_GAP = 28, OV_GOD_SKALA = 0.7, OV_MIN_SKALA = 0.6, OV_MIN_KOL = 3;
 const ovEnc = (v) => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%7E/gi, '~');
 const ovSti = (rute, id) => '#/' + rute + '/' + encodeURIComponent(id);
 const ovSammenlign = (a, b) => (a < b ? -1 : a > b ? 1 : 0);   // som Pythons sortering i skissen (tegn for tegn)
 
+/* ---------- ArchiMate i Datakart (#/datakart?visning=archimate&utsnitt=<type>:<id>[&fane=bokser|systemer]) ----------
+ * Et utsnitt (et fullmaktsområde, en tilgangspakke, en tjenesteeier, en rolle eller en egen rolle) tegnes med
+ * ArchiMate-notasjon i tre visninger: «Lagdelt» (forretning, applikasjon og teknologi med linjer), «Bokser» (nesting i stedet
+ * for linjer) og «Systemer» (applikasjonssamarbeid: hvordan et sluttbrukersystem bruker tilgangen via en systembruker).
+ * Koblingen til ArchiMate:
+ *   rolle → Business Role, tilgangspakke → Contract, fullmaktsområde → Grouping, tjeneste → Application Service,
+ *   tjenesteeier → Business Actor, målsystem fra tjenesteregisteret (resourceReferences, se GET /api/malsystemer):
+ *   app-id → Application Component («Altinn-app org/app»), Maskinporten-scope → Application Interface; uten målsystem en grå
+ *   stiplet boks «Målsystem ikke oppgitt» (ikke et element, skjules med Tilpass). Altinn Autorisasjon, Ressursregisteret og
+ *   Maskinporten → Application Component, Altinn 3-plattformen → Node, systembrukeren → Business Role.
+ * Bare roller i Enhetsregisteret og Privatperson (Folkeregisteret) er Business Role; Hovedadministrator er en tilgangspakke
+ * (Contract) som alle andre, og den interne Altinn-rollen med samme navn er ikke i kartdataene.
+ * Relasjonene: rolle–pakke assosiasjon, pakke–tjeneste assosiasjon med handlingene som
+ * etikett (ArchiMate tillater ikke aggregering fra Contract til Application Service, og Archi avviser slike filer), eier–tjeneste
+ * assosiasjon, app-id realiserer tjenesten, API-scope er tilordnet tjenesten, Altinn 3-plattformen (Node) betjener Autorisasjon
+ * og Ressursregisteret (ikke Maskinporten, som er Digdirs egen tjeneste), området (Grouping) aggregerer pakkene.
+ * Diagrammene er SVG regnet ut her fra kartdataene; den samme utregningen gir visningen (koordinatene) i Open Exchange-fila, med
+ * de linjene diagrammet tegner som koblinger (Bokser har ingen). En tjenesteeier tar med alle tjenestene sine, også dem som ikke
+ * ligger i noen tilgangspakke. */
+const AM_W = 1360;
+const AM_F = { fo: '#ffffb5', ap: '#b5ffff', te: '#c9e7b7', bgF: '#fffbe0', bgA: '#e6fbfb', bgT: '#ecf6e4', strek: '#333333', mangler: '#f4f4f4', eier: '#8a6d3b' };
+// ArchiMate-ikonene øverst til høyre i boksene (16–18 px), som i skissen
+const AM_IKON = {
+  rolle: '<path d="M3 0h10a3 4 0 0 1 0 8H3"/><ellipse cx="3" cy="4" rx="3" ry="4"/>',
+  aktor: '<circle cx="5" cy="2.5" r="2.5"/><path d="M5 5v5M1 7h8M5 10l-4 4M5 10l4 4"/>',
+  kontrakt: '<rect width="16" height="11"/><path d="M0 3.5h16M0 7h16"/>',
+  tjeneste: '<rect width="18" height="8" rx="4"/>',
+  node: '<path d="M0 4h12v10H0zM0 4l4-4h12v10l-4 4M12 4l4-4"/>',
+  komp: '<rect x="3" width="13" height="13"/><rect y="2.5" width="6" height="3"/><rect y="7.5" width="6" height="3"/>',
+  grensesnitt: '<circle cx="11" cy="6" r="4.5"/><path d="M0 6h6.5"/>',
+  gruppe: '<path d="M0 3h7v-3h-7zM0 3h16v9H0z"/>',
+};
+const AM_FANER = [['lagdelt', 'Lagdelt'], ['bokser', 'Bokser'], ['systemer', 'Systemer']];
+const AM_TILPASS = [['roller', 'Roller'], ['eiere', 'Tjenesteeiere'], ['handlinger', 'Handlinger på linjene'], ['mangler', 'Manglende målsystem'], ['teknologi', 'Teknologilaget']];
+const AM_TYPE = { omrade: 'Område', pakke: 'Pakke', eier: 'Tjenesteeier', rolle: 'Rolle', egen: 'Egen rolle' };
+// ArchiMate-typen til hvert slags element (Open Exchange Format), og navnet på norsk i tekstene
+const AM_XT = { rolle: 'BusinessRole', egen: 'BusinessRole', pakke: 'Contract', omrade: 'Grouping', tjeneste: 'ApplicationService', eier: 'BusinessActor',
+  app: 'ApplicationComponent', scope: 'ApplicationInterface', komp: 'ApplicationComponent', node: 'Node', aktor: 'BusinessActor', sysrolle: 'BusinessRole', eksempel: 'ApplicationComponent' };
+const AM_VIS_NOKKEL = 'navigator-archimate-tilpass';
+const lesAmVis = () => {
+  const v = { roller: true, eiere: true, handlinger: true, mangler: true, teknologi: true };
+  try { const x = JSON.parse(localStorage.getItem(AM_VIS_NOKKEL) || '{}'); for (const k of Object.keys(v)) if (typeof x[k] === 'boolean') v[k] = x[k]; } catch { /* privat modus o.l. */ }
+  return v;
+};
+// plattformkomponentene (faste, ikke fra dataene)
+const AM_PLATTFORM = {
+  'k:autorisasjon': ['Altinn Autorisasjon', 'Sjekker roller, pakker og systembrukere'],
+  'k:ressursregister': ['Ressursregisteret', 'Beskriver tjenestene og målsystemene'],
+  'k:maskinporten': ['Maskinporten', 'Utsteder token til systemer'],
+};
+/** XML-id (xs:ID) for en nøkkel: «id-» og nøkkelen med alt utenom A–Z, a–z, 0–9, punktum og bindestrek kodet som _hex. */
+const amXmlId = (k) => 'id-' + String(k).replace(/[^A-Za-z0-9.-]/g, (c) => '_' + [...new TextEncoder().encode(c)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+const amXml = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+/** Omtrentlig tekstbredde (som Kart.tw) og avkorting med … så teksten får plass i boksen. */
+const amBredde = (s, fs) => { let w = 0; for (const ch of s) w += ch === ' ' ? 0.26 : /[il.,:;'|!()[\]ftjrI1·]/.test(ch) ? 0.3 : /[mwMWÆ]/.test(ch) ? 0.84 : /[A-ZÆØÅ0-9«»]/.test(ch) ? 0.62 : 0.52; return w * fs * 1.1; };
+const amKutt = (s, fs, maks) => { s = String(s || ''); if (amBredde(s, fs) <= maks) return s; let t = s; while (t.length > 1 && amBredde(t + '…', fs) > maks) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+/** Teksten delt på to linjer (ord for ord); den andre linjen avkortes med … når den ikke får plass. */
+const amDel = (s, fs, maks) => {
+  const ord = String(s || '').split(' '); let l1 = '';
+  while (ord.length && amBredde((l1 ? l1 + ' ' : '') + ord[0], fs) <= maks) l1 = (l1 ? l1 + ' ' : '') + ord.shift();
+  if (!l1) return [amKutt(s, fs, maks), ''];
+  return [l1, amKutt(ord.join(' '), fs, maks)];
+};
+const amListe = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1] : a.join(''));
+const amTall = (n, en, flere) => n + ' ' + (n === 1 ? en : flere);
+/** Linjene i et diagram: stien, med en etikett (x, y, tekst) og typen (strek og pilhode). */
+function amSti(x1, y1, x2, y2, kurve = true) {
+  if (!kurve || Math.abs(x1 - x2) < 1) return `M${r1(x1)} ${r1(y1)} L${r1(x2)} ${r1(y2)}`;
+  const my = (y1 + y2) / 2;
+  return `M${r1(x1)} ${r1(y1)} C${r1(x1)} ${r1(my)} ${r1(x2)} ${r1(my)} ${r1(x2)} ${r1(y2)}`;
+}
+const r1 = (v) => Math.round(v * 10) / 10;
+
+/** Tomt diagram: lagene, rammene, boksene, linjene og løse tekster, i rekkefølgen de tegnes. */
+function amNy() { return { W: AM_W, H: 0, lag: [], rammer: [], bokser: [], linjer: [], tekster: [], forklaring: '' }; }
+
 export class Oversikt {
-  /** rot: elementet visningene tegnes i. opt: { for; meld(tekst); endret(); rapport(knapp): «Skriv ut og last ned» (app.js) } */
+  /** rot: elementet visningene tegnes i. opt: { for; meld(tekst); endret(); rapport(knapp): «Skriv ut og last ned» (app.js);
+   *  enk: { tekst, svg, merke } for «E» i treet og etter navnene i listene; lukkBoble() } */
   constructor(rot, data, opt) {
     this.rot = rot;
     this.opt = opt || {};
@@ -1614,10 +1736,19 @@ export class Oversikt {
     this.rot.classList.toggle('hel-bredde', this.hel);
     // mk: én markering ('p:', 'e:', 's:' eller 'g:<gruppe>'); mm: flere pakker ('p:' og 'r:', en rolle står for pakkene sine);
     // fra: 'rolle' når mm er pakkene til en rolle
-    // liste: gruppen (nokkel fra klyngeGrupper) som er listet under treet («+ N flere»)
-    this.S = { vis: 'klynge', ti: -1, ui: 'p', mk: '', mm: [], fra: '', celle: '', liste: '' };
+    // fold: gruppene som er foldet ut i treet, [nokkel fra klyngeGrupper, antall tjenester] («+ N flere»)
+    // liste: gruppen (nokkel) som er listet ved siden av treet («Vis alle N i listen»)
+    // ArchiMate: ut = utsnittet ('pakke:<id>', 'omrade:<id>', 'eier:<id>', 'rolle:<id>' eller 'egen:<id>'), fane = diagrammet;
+    // em = markeringen i «Hvem eier hva» ('omrade:<id>' eller 'eier:<id>'); egen = den egne rollen mm står for (klyngeoversikten)
+    this.S = { vis: 'klynge', ti: -1, ui: 'p', mk: '', mm: [], fra: '', celle: '', liste: '', fold: [], ut: '', fane: 'lagdelt', em: '', egen: '' };
+    this.amVis = lesAmVis();   // Tilpass-valgene i ArchiMate (huskes i nettleseren)
+    this.apen = '';            // menyen som er åpen i panelhodet: 'tilpass', 'last' eller ''
+    this.egne = null;          // de egne rollene (når brukeren er logget inn)
+    this.mal = null;           // målsystemene (GET /api/malsystemer)
+    this.gl = { q: '', s: 'navn' };   // søket og sorteringen i listen
     this.hv = null;   // det pekeren eller fokus står på i grafen: { g } eller { s }
     this.lyttere();
+    this.hentEgne();
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.rot.isConnected) this.tegnGraf(); });
   }
   // ---------- offentlige metoder for app.js ----------
@@ -1634,16 +1765,26 @@ export class Oversikt {
   settFiltre(f) {
     this.K.settFiltre(f, true);
     this.rmemo = null;
+    const ut0 = this.S.ut, navn0 = (this.utInfo(ut0) || {}).navn;
     this.S = this.gyldig(Object.assign({}, this.S, { notis: null }));
+    // ArchiMate: utsnittet passer ikke med «Data for» lenger. Forklaringen sier det (ikke «lenken»), også når adressen leses
+    // på nytt etterpå (settHash i app.js)
+    this.filtNotis = null;
+    if (ut0 && this.S.ut !== ut0) {
+      const ny = this.utInfo(this.S.ut);
+      this.filtNotis = { ut: ut0, notis: { navn: '', tekst: `«${navn0 || ut0}» har ingen tilgangspakker eller tjenester som passer med «Data for» i Innstillinger. Diagrammet viser ${ny ? (ny.typeNavn || AM_TYPE[ny.type] || '').toLowerCase() + ' ' + ny.navn : 'standardutsnittet'} i stedet.` } };
+      if (this.S.vis === 'archimate') this.S.notis = this.filtNotis.notis;
+    }
     this.tegn();
     this.skrivHash(false);
   }
   /** Adressen i listevisningen for det som vises: den markerte pakken, tjenesteeieren eller tjenesten, ellers området. */
   listeHref() {
     const S = this.S, D = this.K.D;
+    if (S.vis === 'archimate') { const M = this.amModell(S.ut); return M.ok ? M.utforsk : '#/'; }
     if (S.vis !== 'klynge' || S.ti < 0) return '#/';
     if (S.mm.length) {
-      // én Altinn-rolle: rollen; ellers pakken når bare én av pakkene ligger i området, og ellers området
+      // én rolle: rollen; ellers pakken når bare én av pakkene ligger i området, og ellers området
       if (S.mm.length === 1 && S.mm[0][0] === 'r') return ovSti('rolle', D.id.r[Number(S.mm[0].slice(2))]);
       const her = this.pakkerHer();
       return her.length === 1 ? ovSti('pakke', D.id.p[her[0]]) : ovSti('omrade', D.id.th[S.ti]);
@@ -1663,24 +1804,68 @@ export class Oversikt {
     this.rot.classList.toggle('hel-bredde', hel);
     this.tegn();
     if (stille) return;
-    const b = this.rot.querySelector(`.bredde-valg [data-bredde="${hel ? 'hel' : 'standard'}"]`); if (b) b.focus();
+    const b = this.rot.querySelector('[data-ov-bredde]'); if (b) b.focus();
     this.meld(hel ? 'Datakart bruker hele bredden i vinduet.' : 'Datakart bruker standard bredde.');
   }
-  fjern() { if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.vedResize); clearTimeout(this.rTimer); }
+  fjern() { window.removeEventListener('scroll', this.vedRull); if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.vedResize); document.removeEventListener('pointerdown', this.vedPeker); clearTimeout(this.rTimer); }
+  /** Bytter visning. «Vis for» følger med der det gir mening: ArchiMate tegner det klyngeoversikten viser (og omvendt), og en
+   *  tjenesteeier eller et område markeres i «Hvem eier hva». */
+  byttVisning(ny) {
+    const S = this.S;
+    this.apen = ''; this.vf = null;
+    if (ny === 'archimate') this.gaa({ vis: ny, ut: (S.vis === 'eiere' ? S.em : this.utFraKlynge(S)) || S.ut, celle: '', liste: '' }, true);
+    else if (ny === 'eiere') this.gaa({ vis: ny, em: this.emFra(S.vis === 'archimate' ? S.ut : this.utFraKlynge(S), S.vis === 'archimate'), liste: '' }, true);
+    else {
+      const f = S.vis === 'archimate' ? S.ut : S.em;
+      if (!(f && f !== this.utFraKlynge(S) && this.visKlynge(f))) this.gaa({ vis: 'klynge', celle: '' }, true);
+    }
+    this.meld(ny === 'eiere' ? 'Viser Hvem eier hva.' : ny === 'archimate' ? 'Viser ArchiMate.' : 'Viser klyngeoversikten.');
+  }
   meld(t) { if (this.opt.meld) this.opt.meld(t); }
+  /** Det «Hvem eier hva» kan markere for et utsnitt: en tjenesteeier (kolonnen) eller et område (raden). En pakke gir området
+   *  sitt, en rolle eller egen rolle området når alle pakkene ligger i ett område. Fra klyngeoversikten markeres ikke området
+   *  alene (det er alltid valgt der). */
+  emFra(ut, medOmrade) {
+    const K = this.K, D = K.D, j = String(ut || '').indexOf(':'); if (j < 1) return '';
+    const type = ut.slice(0, j), id = ut.slice(j + 1);
+    if (type === 'eier') return ut;
+    if (type === 'omrade') return medOmrade ? ut : '';
+    let pis = [];
+    if (type === 'pakke') { const pi = K.IX.p.get(id); if (pi != null) pis = [pi]; }
+    else if (type === 'rolle' || type === 'egen') { const M = this.amModell(ut); if (M.ok) pis = M.pakker.map((p) => p.pi); }
+    const om = [...new Set(pis.map((pi) => D.p[pi][6]))];
+    return om.length === 1 && K.valid('t:' + om[0]) ? 'omrade:' + D.id.th[om[0]] : '';
+  }
 
   // ---------- adressen ----------
   lesHash(q) {
     const K = this.K, D = K.D, kv = {}, alle = {};
     String(q || '').replace(/^[#?]/, '').split('&').forEach((x) => { const j = x.indexOf('='); if (j > 0) { try { const k = x.slice(0, j), v = decodeURIComponent(x.slice(j + 1)); kv[k] = v; (alle[k] = alle[k] || []).push(v); } catch { /* ugyldig koding */ } } });
-    const S = { vis: kv.visning === 'eiere' ? 'eiere' : 'klynge', ti: -1, ui: /^[pey]$/.test(kv.u || '') ? kv.u : 'p', mk: '', mm: [], fra: kv.fra === 'rolle' ? 'rolle' : '', celle: kv.celle || '', liste: kv.liste || '' };
+    const vis = kv.visning === 'eiere' || kv.visning === 'archimate' ? kv.visning : 'klynge', S0 = this.S || {};
+    const S = { vis, ti: -1, ui: /^[pey]$/.test(kv.u || '') ? kv.u : 'p', mk: '', mm: [], fra: kv.fra === 'rolle' ? 'rolle' : '', celle: kv.celle || '', liste: kv.liste || '',
+      fold: (alle.fold || []).map((x) => { const j = x.lastIndexOf(':'); return j > 0 ? [x.slice(0, j), Number(x.slice(j + 1))] : [x, FOLD_N]; }),
+      // utsnittet i ArchiMate huskes når en annen visning vises; fanen står i adressen (Lagdelt uten fane=)
+      ut: vis === 'archimate' ? kv.utsnitt || S0.ut || '' : S0.ut || '', fane: AM_FANER.some((f) => f[0] === kv.fane) ? kv.fane : 'lagdelt',
+      em: vis === 'eiere' ? (alle.merk || []).find((x) => /^(omrade|eier):/.test(x)) || '' : '', egen: kv.egen || '' };
+    if (vis !== 'klynge') {
+      // «Hvem eier hva» og ArchiMate: klyngeoversiktens tilstand står urørt (merk= gjelder visningen som vises)
+      Object.assign(S, { ti: S0.ti >= 0 ? S0.ti : -1, ui: S0.ui || 'p', mk: S0.mk || '', mm: S0.mm || [], fra: S0.fra || '', egen: S0.egen || '', liste: '', fold: S0.fold || [] });
+      const G = this.gyldig(S);
+      G.notis = vis === 'archimate' && kv.utsnitt && G.ut !== kv.utsnitt
+        ? (this.filtNotis && this.filtNotis.ut === kv.utsnitt ? this.filtNotis.notis : this.amIkkeRolleNotis(kv.utsnitt)
+          || { navn: '', tekst: 'Utsnittet i lenken finnes ikke i dataene eller vises ikke med innstillingene dine. Diagrammet viser standardutsnittet.' }) : null;
+      return G;
+    }
     // en ukjent omrade= gir standardområdet (det markerte vises bare om det hører til der)
     if (kv.omrade != null) { const i = K.IX.th.get(kv.omrade); S.ti = i != null ? i : this.standardOmrade(); }
     // uten omrade= i adressen: området det markerte hører til
     const utenOmr = kv.omrade == null;
-    const valgt = K.fraId(kv.valgt), merk = (alle.merk || []).map((x) => K.fraId(x)).filter(Boolean);
+    // gamle lenker til «roller» som er tilgangspakker (den interne Hovedadministrator-rollen, vergemålsområdene): pakken
+    const omd = (x) => { const m = /^rolle:(.+)$/.exec(x || ''); if (!m || K.IX.r.has(m[1])) return x;
+      return K.IX.p.has(m[1]) ? 'pakke:' + m[1] : K.IX.p.has('vergemal-' + m[1]) ? 'pakke:vergemal-' + m[1] : x; };
+    const valgt = K.fraId(omd(kv.valgt)), merk = (alle.merk || []).map((x) => K.fraId(omd(x))).filter(Boolean);
     // det lenken peker på, men som ikke finnes i kartdataene (gammel lenke, feil id, eller en rolle uten pakker og tjenester)
-    const ukjent = [kv.valgt, ...(alle.merk || [])].filter((x) => x && !K.fraId(x));
+    const ukjent = [kv.valgt, ...(alle.merk || [])].filter((x) => x && !K.fraId(omd(x)));
     // gamle lenker (og «Vis i datakart» andre steder): valgt=pakke:/rolle: med x= (flere pakker og roller) markerer dem alle
     if (/^[pr]:/.test(valgt)) merk.unshift(valgt, ...String(kv.x || '').split(',').map((x) => K.fraId(x)).filter(Boolean));
     const pr = merk.filter((k, j) => /^[pr]:/.test(k) && merk.indexOf(k) === j);
@@ -1726,8 +1911,8 @@ export class Oversikt {
       if (S.mm.length || S.mk) return null;
       const r = onsket.filter((k) => k[0] === 'r'), navn = r.length === 1 && onsket.length === 1 ? K.rn[Number(r[0].slice(2))] : '';
       if (r.length) return { navn, tekst: S.ti >= 0 && this.flerePakker(r).length === 0 && r.some((k) => (K.rS[Number(k.slice(2))] || []).some(([si]) => D.s.t[si] === S.ti))
-        ? 'Rollen gir ingen tilgangspakker som vises, så ingenting er markert. Området er det med flest av tjenestene rollen gir.'
-        : 'Rollen gir ingen tilgangspakker som vises, så ingenting er markert.' };
+        ? 'Ingen tilgangspakker som vises, følger av rollen, så ingenting er markert. Området er det med flest av tjenestene som følger direkte av rollen.'
+        : 'Ingen tilgangspakker som vises, følger av rollen, så ingenting er markert.' };
       return { navn: '', tekst: 'Tilgangspakkene vises ikke med innstillingene dine, så ingenting er markert.' };
     }
     if (!onsket || onsket === S.mk) return null;
@@ -1744,8 +1929,8 @@ export class Oversikt {
     const navn = ukjent.map((x) => { const j = x.indexOf(':'), t = j > 0 ? TYPE[x.slice(0, j)] : ''; return t ? t + ' «' + x.slice(j + 1) + '»' : '«' + x + '»'; }).join(', ');
     return { navn, tekst: 'Finnes ikke i dataene for Datakart, eller gir verken tilgangspakker eller tjenester der, og er derfor ikke markert. Lenken kan være gammel.' };
   }
-  /** Pakkene (indekser) som en markering med flere pakker står for (mm: 'p:<i>' og 'r:<i>'; en Altinn-rolle står for pakkene
-   *  den gir), i rekkefølgen i adressen. Bare pakker med tjenester som «Gjelder for» viser. */
+  /** Pakkene (indekser) som en markering med flere pakker står for (mm: 'p:<i>' og 'r:<i>'; en rolle står for pakkene
+   *  den gir), i rekkefølgen i adressen. Bare pakker med tjenester som «Data for» viser. */
   flerePakker(mm) {
     const K = this.K, D = K.D, ut = [], sett = new Set();
     const legg = (pi) => { if (!sett.has(pi) && K.valid('p:' + pi) && K.valid('t:' + D.p[pi][6])) { sett.add(pi); ut.push(pi); } };
@@ -1764,7 +1949,7 @@ export class Oversikt {
     const best = [...n.keys()].sort((a, b) => n.get(b) - n.get(a) || (dir.get(b) || 0) - (dir.get(a) || 0) || forst.get(a) - forst.get(b))[0];
     return best == null ? -1 : best;
   }
-  /** Retter tilstanden etter dataene og «Gjelder for»: ukjent eller skjult område gir standardområdet, ugyldig markering fjernes. */
+  /** Retter tilstanden etter dataene og «Data for»: ukjent eller skjult område gir standardområdet, ugyldig markering fjernes. */
   gyldig(S0) {
     const K = this.K, D = K.D, S = Object.assign({ mm: [], fra: '' }, S0);
     // flere pakker: bare med underinndeling etter pakke, og bare når noen av dem vises; én pakke uten rolle er en vanlig markering
@@ -1784,6 +1969,16 @@ export class Oversikt {
     }
     if (S.celle && !this.finnCelle(S.celle)) S.celle = '';
     if (S.liste && (S.vis !== 'klynge' || !this.listeGruppe(S))) S.liste = '';
+    // utfoldede grupper: bare grupper i området, hver gruppe én gang, i hele porsjoner og ikke mer enn gruppen har
+    if (S.fold && S.fold.length) {
+      const gs = S.ti >= 0 ? K.klyngeGrupper(S.ti, S.ui, this.omrListe(S.ti)) : [], sett = new Set();
+      S.fold = S.fold.map(([nk, n]) => { const g = gs.find((x) => x.nokkel === nk); if (!g || sett.has(nk)) return null; sett.add(nk);
+        return [nk, FOLD_N * Math.max(1, Math.min(Math.ceil(g.sv.length / FOLD_N), Math.ceil(n / FOLD_N) || 1))]; }).filter(Boolean);
+    } else S.fold = [];
+    if (!S.mm.length) S.egen = '';
+    if (S.em && !this.utInfo(S.em)) S.em = '';
+    if (!AM_FANER.some((f) => f[0] === S.fane)) S.fane = 'lagdelt';
+    if (S.vis === 'archimate' && !this.amModell(S.ut).ok) S.ut = this.standardUt(S);
     return S;
   }
   standardOmrade() {
@@ -1793,11 +1988,13 @@ export class Oversikt {
   }
   hashFor(S) {
     const K = this.K, D = K.D, p = [];
-    if (S.vis === 'eiere') { p.push('visning=eiere'); if (S.celle) p.push('celle=' + ovEnc(S.celle)); return p.join('&'); }
+    if (S.vis === 'eiere') { p.push('visning=eiere'); if (S.em) p.push('merk=' + ovEnc(S.em)); if (S.celle) p.push('celle=' + ovEnc(S.celle)); return p.join('&'); }
+    if (S.vis === 'archimate') { p.push('visning=archimate'); if (S.ut) p.push('utsnitt=' + ovEnc(S.ut)); if (S.fane && S.fane !== 'lagdelt') p.push('fane=' + S.fane); return p.join('&'); }
     if (S.ti >= 0) p.push('omrade=' + ovEnc(D.id.th[S.ti]));
     if (S.ui !== 'p') p.push('u=' + S.ui);
-    if (S.mm && S.mm.length) { S.mm.forEach((k) => { const id = K.tilId(k); if (id) p.push('merk=' + ovEnc(id)); }); if (S.fra) p.push('fra=' + S.fra); }
+    if (S.mm && S.mm.length) { S.mm.forEach((k) => { const id = K.tilId(k); if (id) p.push('merk=' + ovEnc(id)); }); if (S.fra) p.push('fra=' + S.fra); if (S.egen) p.push('egen=' + ovEnc(S.egen)); }
     else if (S.mk && S.mk[0] !== 'g') { const id = K.tilId(S.mk); if (id) p.push('merk=' + ovEnc(id)); }
+    (S.fold || []).forEach(([nk, n]) => p.push('fold=' + ovEnc(nk) + ':' + n));
     if (S.liste) p.push('liste=' + ovEnc(S.liste));
     return p.join('&');
   }
@@ -1809,7 +2006,9 @@ export class Oversikt {
   }
   /** Nytt valg. ny = egen visning (nytt punkt i nettleserens historikk, så Tilbake virker); ellers skrives adressen bare om. */
   gaa(patch, ny) {
-    this.S = this.gyldig(Object.assign({}, this.S, { notis: null }, patch));
+    // et annet område eller en annen underinndeling har andre grupper: ingen er foldet ut
+    const annet = ['ti', 'ui'].some((k) => k in patch && patch[k] !== this.S[k]);
+    this.S = this.gyldig(Object.assign({}, this.S, { notis: null }, annet ? { fold: [] } : null, patch));
     this.hv = null;
     this.tegn();
     this.skrivHash(!!ny);
@@ -1835,7 +2034,7 @@ export class Oversikt {
     if (ui === 'p') return K.aPf[ti].filter((pi) => D.p[pi][4].length).length + (K.aTx[ti].length ? 1 : 0);
     return new Set(liste.map((si) => (ui === 'e' ? D.s.e[si] : D.s.ty[si]))).size;
   }
-  /** Rutenettet i «Hvem eier hva», regnet ut som i skissen (d3_rutenett.py) fra kartdataene, med «Gjelder for».
+  /** Rutenettet i «Hvem eier hva», regnet ut som i skissen (d3_rutenett.py) fra kartdataene, med «Data for».
    *  En tjeneste regnes med når en pakke gir den: med en regel eller fordi pakken lister den («Uten regel»); begge er
    *  koblinger mellom pakken og tjenesten i kartdataene (verktoy/kartlayout.php, pakkekoblinger()). */
   rutenett() {
@@ -1852,7 +2051,7 @@ export class Oversikt {
     const eNavn = (e) => (e >= 0 ? D.e[e][0] : 'Ukjent eier');
     const eiere = [...eS.keys()].sort((a, b) => eS.get(b).length - eS.get(a).length || ovSammenlign(eNavn(a), eNavn(b)));
     const topp = eiere.slice(0, OV_EIERE), andre = eiere.slice(OV_EIERE);
-    const kol = topp.map((e) => ({ navn: OV_KORT[eNavn(e)] || K.cut(eNavn(e), 22), full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
+    const kol = topp.map((e) => ({ navn: OV_KORT[eNavn(e)] || K.cut(eNavn(e), 34), trang: OV_TRANG[eNavn(e)] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
     if (andre.length) kol.push({ navn: 'Andre (' + andre.length + ')', full: 'Andre tjenesteeiere (' + andre.length + ')', id: null, nokkel: 'andre', eiere: andre, andre: true });
     const kolAv = new Map(); kol.forEach((c, j) => c.eiere.forEach((e) => kolAv.set(e, j)));
     const om = [...omS.keys()].sort((a, b) => omS.get(b).size - omS.get(a).size || ovSammenlign(D.th[a][0], D.th[b][0]));
@@ -1879,15 +2078,39 @@ export class Oversikt {
   // ---------- tegning ----------
   tegn() {
     if (!this.rot.isConnected) return;
+    if (this.S.vis === 'archimate') this.hentMal();
+    if (this.opt.lukkBoble) this.opt.lukkBoble();
+    if (this.glNk !== this.S.liste) { this.glNk = this.S.liste; this.gl = { q: '', s: 'navn' }; }
     morfInn(this.rot, this.html());
-    const sel = this.rot.querySelector('#ov-omrade'); if (sel && this.S.ti >= 0 && sel.value !== String(this.S.ti)) sel.value = String(this.S.ti);
+    const gq = this.rot.querySelector('#ov-gl-sok'), gs = this.rot.querySelector('#ov-gl-sort');
+    if (gq && gq.value !== this.gl.q) gq.value = this.gl.q;
+    if (gs && gs.value !== this.gl.s) gs.value = this.gl.s;
     this.tegnGraf();
     this.rullTegn();
+  }
+  /** Kolonnenavnene i «Hvem eier hva» etter bredden på kolonnene: 11,5 px, så 11 px, så kortnavn (OV_TRANG) eller tettere
+   *  orddeling, og til slutt … på ord som likevel ikke får plass. Boblen med det fulle navnet er på kolonnene der det ikke står helt. */
+  tilpassTitler() {
+    const tab = this.rot.querySelector('.ov-rutenett'); if (!tab) return;
+    tab.classList.toggle('ov-smal', tab.parentElement.clientWidth < 1120);
+    const navn = [...tab.querySelectorAll('.ov-kol-navn')], over = (n) => n.scrollWidth > n.clientWidth;
+    const sett = (n, t) => { const h = mykHtml(t); if (n.innerHTML !== h) n.innerHTML = h; };
+    navn.forEach((n) => sett(n, n.dataset.navn));
+    tab.classList.remove('ov-liten');
+    if (navn.some(over)) tab.classList.add('ov-liten');
+    for (const n of navn) {
+      if (over(n)) sett(n, n.dataset.trang);
+      const u = n.parentElement, full = u.dataset.full;
+      if (n.textContent !== full || over(n)) u.dataset.boble = full; else delete u.dataset.boble;
+      // «Andre» er ikke en lenke: uten eget tabulatorstopp ville boblen bare vært for mus
+      if (u.matches('.ov-kol-boks')) { if (u.dataset.boble) { u.tabIndex = 0; u.setAttribute('role', 'img'); u.setAttribute('aria-label', full); } else ['tabindex', 'role', 'aria-label'].forEach((a) => u.removeAttribute(a)); }
+    }
   }
   /** Rutenettet bredere enn plassen: skygge i kanten der det er mer å se, og en linje om å rulle sideveis. */
   rullTegn() {
     const r = this.rot.querySelector('.ov-rull'), ramme = this.rot.querySelector('.ov-rull-ramme'), hint = this.rot.querySelector('.ov-rull-hint');
     if (!r || !ramme) return;
+    this.tilpassTitler();
     const maks = r.scrollWidth - r.clientWidth, bred = maks > 1;
     ramme.classList.toggle('mer-hoyre', bred && r.scrollLeft < maks - 1);
     ramme.classList.toggle('mer-venstre', bred && r.scrollLeft > 1);
@@ -1896,26 +2119,26 @@ export class Oversikt {
   }
   html() {
     const S = this.S, ut = [];
-    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Datakart">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}</div>
-<button type="button" class="kart-lenke rapport-knapp" id="ov-rapport" data-ov-rapport aria-haspopup="dialog">${IKON.skriv}<span>Skriv ut og last ned (rapport, PNG, SVG)</span></button>
-<span class="kart-fyll"></span><div class="bredde-valg" data-key="bredde" role="group" aria-label="Bredde på Datakart">${[['standard', 'Standard bredde', false], ['hel', 'Hele bredden', true]].map(([k, t, hel]) => `<button type="button" data-bredde="${k}" aria-pressed="${this.hel === hel}">${t}</button>`).join('')}</div></div>`);
-    ut.push(S.vis === 'eiere' ? this.eiereHtml() : this.klyngeHtml());
+    // visningsbryteren og «Vis for» (det som vises: et område, en pakke, en tjenesteeier eller en rolle)
+    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Datakart">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}</div>
+${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
+    ut.push(S.vis === 'eiere' ? this.eiereHtml() : S.vis === 'archimate' ? this.archimateHtml() : this.klyngeHtml());
     return ut.join('');
   }
+  /** «E» for enkelttilgang: tegningen og teksten er appens egne (opt.enk), og boblen er den felles (initBoble i app.js). */
+  enkHtml() { const e = this.opt.enk; return `<span class="ov-enk" aria-hidden="true" data-boble="${esc(e.tekst)}">${e.svg}</span>`; }
   // ---------- klyngeoversikten ----------
   klyngeHtml() {
     const K = this.K, D = K.D, S = this.S, ut = [];
     if (S.ti < 0) return '<p class="ov-tom" data-key="tom">Ingen fullmaktsområder passer med innstillingene dine.</p>';
-    // velgeren: fullmaktsområdene gruppert som i Altinn, med antall tjenester
-    const grupper = D.gr.map((g, gi) => ({ g, l: D.th.map((t, k) => k).filter((k) => k > 0 && D.th[k][3] === gi && K.valid('t:' + k)).sort((a, b) => D.th[a][0].localeCompare(D.th[b][0], 'nb')) })).filter((x) => x.l.length);
-    ut.push(`<div class="ov-verktoy" data-key="vk"><div class="ov-felt ov-felt-omrade"><label for="ov-omrade">Fullmaktsområde</label><select id="ov-omrade" class="kart-felt" data-key="omr">${grupper.map((x) => `<optgroup label="${esc(x.g)}">${x.l.map((k) => `<option value="${k}"${k === S.ti ? ' selected' : ''}>${esc(D.th[k][0])} (${K.fmt(this.omrN(k))})</option>`).join('')}</optgroup>`).join('')}</select></div>
-<div class="ov-felt"><span id="ov-ui-t" class="ov-etikett">Underinndeling</span><div class="segment" role="group" aria-labelledby="ov-ui-t">${[['p', 'Pakke (Altinn)'], ['e', 'Leverandør'], ['y', 'Ressurstype']].map(([k, t]) => `<button type="button" data-ov-ui="${k}" aria-pressed="${S.ui === k}">${t}</button>`).join('')}</div></div></div>`);
+    // fullmaktsområdet velges i «Vis for» over panelet; underinndelingen under «Tilpass»
     const hva = { p: 'pakke', e: 'leverandør', y: 'ressurstype' }[S.ui];
-    ut.push(`<section class="ov-panel ov-klynge" aria-labelledby="ov-kl-t" data-key="kl"><div class="ov-panel-hode"><h2 id="ov-kl-t" tabindex="-1">${esc(D.th[S.ti][0] + ' · underinndelt etter ' + hva)}</h2><p class="ov-sum" data-key="sum"></p></div>`);
+    ut.push(`<section class="ov-panel ov-klynge" aria-labelledby="ov-kl-t" data-key="kl"><div class="ov-panel-hode"><div class="ov-hode-rad"><h2 id="ov-kl-t" tabindex="-1">${esc(D.th[S.ti][0] + ' · underinndelt etter ' + hva)}</h2>${this.handlingerHtml()}</div><p class="ov-sum" data-key="sum"></p></div>`);
     if (S.notis) ut.push(`<p class="ov-notis" data-key="notis" role="status">${S.notis.navn ? `<span class="ov-notis-navn">${esc(S.notis.navn)}</span>: ` : ''}<span>${esc(S.notis.tekst)}</span></p>`);
     ut.push(this.markertHtml());
-    ut.push('<div class="ov-graf" data-key="graf" data-behold></div>');
-    ut.push(this.glisteHtml());
+    ut.push(`<p class="ov-enk-ft" data-key="enk">${this.enkHtml()} <span>Kan delegeres som enkelttilgang</span> <span class="ov-enk-n"></span></p>`);
+    ut.push(`<div class="ov-kropp${S.liste ? ' med-liste' : ''}" data-key="kropp"><div class="ov-graf" data-key="graf" data-behold></div>`);
+    ut.push(this.glisteHtml() + '</div>');
     ut.push(`<p class="ov-hint">Pek på eller gå med Tab til en gruppe for å fremheve tjenestene dens. Klikk på en gruppe for å markere den, og på en tjeneste for å åpne den.</p></section>`);
     return ut.join('');
   }
@@ -1924,23 +2147,36 @@ export class Oversikt {
     S = S || this.S; if (!S.liste || S.ti < 0) return null;
     return this.K.klyngeGrupper(S.ti, S.ui, this.omrListe(S.ti)).find((g) => g.nokkel === S.liste) || null;
   }
-  /** Alle tjenestene i én gruppe, listet under treet når «+ N flere» er trykket (likt for alle slags grupper). Har gruppen en
-   *  egen side (en tilgangspakke eller en tjenesteeier), lenker listehodet dit. Tjenesteeieren står ved hver tjeneste, unntatt
-   *  når gruppen er en leverandør (da er den den samme for alle). */
+  /** Alle tjenestene i én gruppe, listet ved siden av treet (under det på smal skjerm) med «Vis alle N i listen», med søk og
+   *  sortering. Har gruppen en egen side (en tilgangspakke eller en tjenesteeier), lenker listehodet dit. Tjenesteeieren står
+   *  ved hver tjeneste, unntatt når gruppen er en leverandør (da er den den samme for alle). */
   glisteHtml() {
     const K = this.K, D = K.D, S = this.S, g = this.listeGruppe();
     if (!g) return '<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" hidden></div>';
-    const sv = g.sv.slice().sort((a, b) => K.SF[a].localeCompare(K.SF[b], 'nb'));
     const i = g.sel ? Number(g.sel.slice(2)) : -1;
     const side = g.kind === 'p' && i >= 0 ? [ovSti('pakke', D.id.p[i]), 'Åpne pakken'] : g.kind === 'e' && i >= 0 ? [ovSti('eier', D.id.e[i]), 'Åpne tjenesteeieren'] : null;
-    const ut = [`<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" role="region" aria-labelledby="ov-gliste-t"><div class="ov-liste-hode"><h3 id="ov-gliste-t" tabindex="-1">${esc(g.name + ' · ' + D.th[S.ti][0])}</h3>
-${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.liste}<span>${esc(side[1])}</span></a>` : ''}<button type="button" class="kart-knapp liten" data-ov-glukk>Lukk listen</button></div><p class="ov-liste-sum">${esc(K.tj(sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">`];
-    for (const si of sv) {
-      const e = D.s.e[si];
-      ut.push(`<li><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}</a></span>${g.kind === 'e' ? '' : `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>`}</li>`);
-    }
-    ut.push('</ul></div>');
-    return ut.join('');
+    return `<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" role="region" aria-labelledby="ov-gliste-t"><div class="ov-liste-hode"><h3 id="ov-gliste-t" tabindex="-1">${esc(g.name + ' · ' + D.th[S.ti][0])}</h3>
+${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.liste}<span>${esc(side[1])}</span></a>` : ''}<button type="button" class="kart-knapp liten" data-ov-glukk>Lukk listen</button></div>
+<div class="ov-gl-valg"><div class="ov-felt"><label for="ov-gl-sok">Søk i listen</label><input type="search" id="ov-gl-sok" class="ov-gl-felt" autocomplete="off" spellcheck="false"></div>
+<div class="ov-felt"><label for="ov-gl-sort">Sorter etter</label><select id="ov-gl-sort" class="ov-gl-felt"><option value="navn">Navn, A til Å</option><option value="navn-ned">Navn, Å til A</option>${g.kind === 'e' ? '' : '<option value="eier">Tjenesteeier</option>'}</select></div></div>
+<div class="ov-gl-treff">${this.glisteTreff(g)}</div></div>`;
+  }
+  /** Tjenestene i listen etter søket (alle ordene må stå i navnet eller tjenesteeieren) og sorteringen. */
+  glisteTreff(g) {
+    const K = this.K, D = K.D, eier = (si) => (D.s.e[si] >= 0 ? D.e[D.s.e[si]][0] : 'Ukjent eier'), nb = (a, b) => a.localeCompare(b, 'nb');
+    const ord = this.gl.q.toLowerCase().split(/\s+/).filter(Boolean), s = this.gl.s, medEier = g.kind !== 'e';
+    const sv = g.sv.filter((si) => { const t = (K.SF[si] + (medEier ? ' ' + eier(si) : '')).toLowerCase(); return ord.every((o) => t.includes(o)); })
+      .sort((a, b) => (s === 'eier' ? nb(eier(a), eier(b)) : 0) || (s === 'navn-ned' ? -1 : 1) * nb(K.SF[a], K.SF[b]));
+    this.glN = sv.length;
+    return `<p class="ov-liste-sum">${esc(ord.length ? K.fmt(sv.length) + ' av ' + K.tj(g.sv.length) + ' passer med søket.' : K.tj(g.sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">${sv.map((si) =>
+      `<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
+  }
+  /** Søket eller sorteringen i listen er endret: bare treffene tegnes på nytt, og antallet leses opp når skrivingen stopper. */
+  glisteEndret() {
+    const g = this.listeGruppe(), el = this.rot.querySelector('.ov-gl-treff'); if (!g || !el) return;
+    morfInn(el, this.glisteTreff(g));
+    clearTimeout(this.glTid);
+    this.glTid = setTimeout(() => this.meld('Listen viser ' + this.K.fmt(this.glN) + ' av ' + this.K.tj(g.sv.length) + '.'), 500);
   }
   /** Linjen om det som er markert i grafen, med lenke videre og knapp som fjerner markeringen. Med flere pakker (en rolle)
    *  også en linje med lenker til de andre fullmaktsområdene pakkene ligger i. */
@@ -1961,13 +2197,13 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
   flereHtml() {
     const K = this.K, D = K.D, S = this.S, v = this.flereInfo();
     const rolle = S.mm.length === 1 && S.mm[0][0] === 'r' ? Number(S.mm[0].slice(2)) : -1;
-    const hva = rolle >= 0 ? 'Tilgangspakker i området fra rollen' : S.fra ? 'Rollens tilgangspakker i området' : 'Markerte tilgangspakker i området';
+    const hva = rolle >= 0 ? 'Tilgangspakker i området som følger av rollen' : S.fra ? (S.mm.some((k) => k[0] === 'r') ? 'Tilgangspakker i området som følger av rollene' : 'Tilgangspakker i området fra den egne rollen') : 'Markerte tilgangspakker i området';
     const lenke = rolle >= 0 ? `<a class="kart-lenke" href="${esc(ovSti('rolle', D.id.r[rolle]))}">${IKON.liste}<span>Åpne rollen</span></a> ` : '';
     const ut = [`<p class="ov-markert" data-key="mk"><span class="ov-markert-t">Markert</span> <span class="ov-markert-hva"><span>${esc(hva)}</span>${rolle >= 0 ? ` <span class="ov-markert-rolle">${esc(K.rn[rolle])}</span>` : ''} <span class="ov-markert-navn">${esc(v.tekst)}</span></span> ${lenke}<button type="button" class="kart-knapp liten" data-ov-fjern>Fjern markeringen</button></p>`];
     if (v.andre.length) {
-      const t = v.her.length ? (S.fra ? 'Rollen har også pakker i:' : 'De markerte pakkene ligger også i:')
-        : (S.fra ? 'Rollen har ingen pakker i dette området. Pakkene ligger i:' : 'Ingen av de markerte pakkene ligger i dette området. De ligger i:');
-      ut.push(`<div class="ov-ogsa" data-key="ogsa"><span class="ov-ogsa-t" id="ov-ogsa-t">${esc(t)}</span> <ul class="ov-ogsa-liste" aria-labelledby="ov-ogsa-t">${v.andre.map((a) => `<li><a href="${esc('#/datakart?' + this.hashFor(Object.assign({}, S, { ti: a.t, mk: '', liste: '' })))}" aria-label="${esc(D.th[a.t][0] + ': ' + K.fmt(a.n) + (a.n === 1 ? ' pakke' : ' pakker'))}">${esc(D.th[a.t][0])} <span class="ov-ogsa-n">(${K.fmt(a.n)})</span></a></li>`).join('')}</ul></div>`);
+      const t = v.her.length ? (S.fra ? 'Tilgangspakkene fra rollen ligger også i:' : 'De markerte pakkene ligger også i:')
+        : (S.fra ? 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' : 'Ingen av de markerte pakkene ligger i dette området. De ligger i:');
+      ut.push(`<div class="ov-ogsa" data-key="ogsa"><span class="ov-ogsa-t" id="ov-ogsa-t">${esc(t)}</span> <ul class="ov-ogsa-liste" aria-labelledby="ov-ogsa-t">${v.andre.map((a) => `<li><a href="${esc('#/datakart?' + this.hashFor(Object.assign({}, S, { ti: a.t, mk: '', liste: '', fold: [] })))}" aria-label="${esc(D.th[a.t][0] + ': ' + K.fmt(a.n) + (a.n === 1 ? ' pakke' : ' pakker'))}">${esc(D.th[a.t][0])} <span class="ov-ogsa-n">(${K.fmt(a.n)})</span></a></li>`).join('')}</ul></div>`);
     }
     return ut.join('');
   }
@@ -2005,17 +2241,56 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     const plass = Math.floor(el.clientWidth) || 960;
     this.sistBredde = plass;
     const L = this.oppsett(plass, ng), med = S.mk[0] === 's' ? Number(S.mk.slice(2)) : null;
-    const F = K.graf(S.ti, S.ui, liste, L.PW, { maks: Math.min(60, Math.max(30, ng * 4)), med, kol: L.kol, cw: L.cw });
+    const F = K.graf(S.ti, S.ui, liste, L.PW, { maks: Math.min(60, Math.max(30, ng * 4)), med, kol: L.kol, cw: L.cw, fold: S.fold,
+      kh: matchMedia('(pointer: coarse)').matches ? Math.ceil(44 / L.s) : 32 });   // grov peker: knappene er minst 44 px etter forminskningen
     this.F = F; this.L = L;
     morfInn(el, this.grafHtml(F, L));
     el.classList.toggle('ov-rull', Math.ceil(L.PW * L.s) > plass + 1);
     const ord = { p: ['pakke', 'pakker'], e: ['leverandør', 'leverandører'], y: ['ressurstype', 'ressurstyper'] }[S.ui];
     const sum = (S.ui === 'p' ? F.area.sub : K.tj(F.n) + ' i ' + F.ng + ' ' + ord[F.ng === 1 ? 0 : 1]) + '.' + (S.ui === 'p' ? ' En tjeneste i flere pakker står én gang, med en pil fra hver.' : '')
-      + (F.rest ? ' Grafen viser ' + F.ss.length + ' av ' + K.fmt(F.n) + '; «+ N flere» lister alle tjenestene i gruppen under treet.' : '')
-      + (L.s < 1 ? ' Grafen er forminsket til ' + Math.round(L.s * 100) + ' %' + (Math.ceil(L.PW * L.s) > plass + 1 ? ' og er bredere enn plassen: rull sideveis for å se hele treet' : ' så hele treet får plass')
+      + (F.rest ? ' Grafen viser ' + F.ss.length + ' av ' + K.fmt(F.n) + '; «+ N flere» folder ut gruppen.' : '')
+      + (L.s < 0.995 ? ' Grafen er forminsket til ' + Math.round(L.s * 100) + ' %' + (Math.ceil(L.PW * L.s) > plass + 1 ? ' og er bredere enn plassen: rull sideveis for å se hele treet' : ' så hele treet får plass')
         + (L.rader > 1 ? ', i ' + L.rader + ' rader.' : '.') : (L.rader > 1 ? ' Gruppene står i ' + L.rader + ' rader.' : ''));
     const p = this.rot.querySelector('.ov-sum'); if (p && p.textContent !== sum) p.textContent = sum;
+    // tegnforklaringen til «E»: hvor mange av tjenestene i treet som kan delegeres enkeltvis
+    const enk = this.rot.querySelector('.ov-enk-ft'), nEnk = F.ss.filter((x) => K.EI[x.si]).length;
+    if (enk) { enk.hidden = !nEnk; enk.querySelector('.ov-enk-n').textContent = '(' + K.fmt(nEnk) + ' av ' + K.fmt(F.ss.length) + (F.ss.length === 1 ? ' vist tjeneste)' : ' viste tjenester)'); }
     this.fremhev();
+    this.klistre();
+  }
+  /** Boksen til en utfoldet gruppe følger med øverst i vinduet mens man ruller nedover kolonnen. Treet er forminsket med transform,
+   *  og da regner position: sticky feil, så forskyvningen regnes ut her. */
+  klistre() {
+    const F = this.F, sk = this.rot.querySelector('.ov-graf-skala'); if (!F || !sk || !F.gs.some((g) => g.fold)) return;
+    const s = this.L.s, y0 = sk.getBoundingClientRect().top;
+    for (const g of F.gs) {
+      if (!g.fold) continue;
+      const el = sk.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`); if (!el) continue;
+      const d = Math.max(0, Math.min((OV_KLISTRE - y0) / s - g.y, g.bunn - g.y - g.h));
+      el.style.transform = d ? `translateY(${Math.round(d * 10) / 10}px)` : '';
+      el.classList.toggle('klistret', d > 0);
+    }
+  }
+  /** Fokus på en tjeneste i en utfoldet kolonne skal ikke havne under gruppens klistrede boks (WCAG 2.4.11). */
+  fokusFri(b) {
+    const h = b.closest('.ov-g-celler'), g = h && this.rot.querySelector(`.kart-g-gruppe.klistret[data-j="${h.dataset.j}"]`); if (!g) return;
+    const d = b.getBoundingClientRect().top - g.getBoundingClientRect().bottom - 8;
+    if (d < 0) window.scrollBy(0, d);
+  }
+  /** Folder ut gruppen til n tjenester, eller sammen (n = 0). Fokus går til den første nye tjenesten, eller tilbake til «+ N flere». */
+  foldUt(nk, n, tastatur) {
+    const rot = this.rot, F0 = this.F, g0 = F0.gs.find((g) => g.nk === nk); if (!g0) return;
+    const for0 = new Set(F0.ss.filter((x) => x.home === g0.j).map((x) => x.si)), fold = this.S.fold.filter((x) => x[0] !== nk || n);
+    const i = fold.findIndex((x) => x[0] === nk); if (n) { if (i < 0) fold.push([nk, n]); else fold[i] = [nk, n]; }
+    this.gaa({ fold }, true);
+    const g = this.F.gs.find((x) => x.nk === nk); if (!g) return;
+    let mal;
+    if (n) { const ny = this.F.ss.find((x) => x.home === g.j && !for0.has(x.si)); mal = ny && rot.querySelector(`.kart-g-tjeneste[data-si="${ny.si}"]`); }
+    mal = mal || rot.querySelector(`.kart-g-flere[data-j="${g.j}"]`) || rot.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`);
+    if (mal) { mal.focus(); this.fokusFri(mal); }
+    // med musen: ingen fremheving av tjenesten som fikk fokus, så hele kolonnen leses likt
+    if (!tastatur) { this.hv = null; this.fremhev(); }
+    this.meld(n ? 'Viser ' + this.K.fmt(g.vist) + ' av ' + this.K.tj(g.n) + ' i ' + g.name + '.' : 'Viser færre tjenester i ' + g.name + '.');
   }
   grafHtml(F, L) {
     const K = this.K, D = K.D, S = this.S, ut = [];
@@ -2035,17 +2310,26 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     // Rekkefølgen i siden (og for Tab) følger treet: hver gruppe, så tjenestene under den og «+ N flere», gruppe for gruppe
     // og rad for rad (boksene står med absolutt plassering, så rekkefølgen endrer ikke tegningen).
     for (const g of F.gs) {
-      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}" data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
+      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}${g.fold ? ' ov-foldet' : ''}" data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
+      ut.push(`<div class="ov-g-celler" id="ov-g-celler-${g.j}" data-key="C:${g.j}" data-j="${g.j}">`);
+      const knapp = (m, attr, al) => ut.push(`<button type="button" class="kart-g-boks kart-g-flere${m.hva ? ' ov-g-' + m.hva : ''}" data-key="${m.hva || 'M'}:${m.j}" data-j="${m.j}" ${attr} aria-label="${esc(al)}" style="${box(m)}">${esc(m.text)}</button>`);
+      const styrer = `aria-controls="ov-g-celler-${g.j}"`, fl = F.fl.filter((m) => m.j === g.j);
+      const faerre = (m) => knapp(m, `data-ov-fold="${esc(m.nk)}" data-n="0" aria-expanded="true" ${styrer}`, m.text + ' tjenester i ' + g.name);
+      fl.filter((m) => m.hva === 'topp').forEach(faerre);
       for (const t of F.ss) {
         if (t.home !== g.j) continue;
-        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn">${lin(t.lines)}</span></a>`);
+        const enk = K.EI[t.si];
+        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
       }
       for (const m of F.more) {
         if (m.j !== g.j) continue;
-        // alltid en knapp som lister alle tjenestene i gruppen under treet (listehodet lenker til pakken eller tjenesteeieren)
-        const al = m.text + ' i ' + g.name + ' (' + K.tj(m.n) + ').';
-        ut.push(`<button type="button" class="kart-g-boks kart-g-flere" data-key="M:${m.j}" data-j="${m.j}" data-ov-liste="${esc(m.nk)}" aria-expanded="${S.liste === m.nk}" aria-controls="ov-gliste" aria-label="${esc(al + ' Vis alle tjenestene i gruppen i en liste under treet')}" style="${box(m)}">${esc(m.text)}</button>`);
+        // «+ N flere» folder ut kolonnen; er den alt foldet ut, henter «+ 50 til» neste porsjon
+        knapp(m, `data-ov-fold="${esc(m.nk)}" data-n="${m.mal || FOLD_N}" ${m.mal ? '' : 'aria-expanded="false" '}${styrer}`,
+          m.mal ? m.text + ' i ' + g.name + '. Viser ' + K.fmt(g.vist) + ' av ' + K.tj(g.n) : m.text + ' i ' + g.name + ' (' + K.tj(m.n) + '). Fold ut tjenestene i treet');
       }
+      fl.filter((m) => m.hva === 'liste').forEach((m) => knapp(m, `data-ov-liste="${esc(m.nk)}" aria-expanded="${S.liste === m.nk}" aria-controls="ov-gliste"`, m.text + ', ' + g.name));
+      fl.filter((m) => m.hva === 'bunn').forEach(faerre);
+      ut.push('</div>');
     }
     ut.push('</div></div>');
     return ut.join('');
@@ -2085,8 +2369,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
   eiereHtml() {
     const K = this.K, R = this.rutenett(), S = this.S, f = (n) => K.fmt(n), ut = [];
     const valgt = this.finnCelle(S.celle);
-    ut.push(`<section class="ov-panel ov-eiere" aria-labelledby="ov-ei-t" data-key="ei"><div class="ov-panel-hode"><h2 id="ov-ei-t">Hvem eier hva i tilgangspakkene?</h2>
+    ut.push(`<section class="ov-panel ov-eiere" aria-labelledby="ov-ei-t" data-key="ei"><div class="ov-panel-hode"><div class="ov-hode-rad"><h2 id="ov-ei-t">Hvem eier hva i tilgangspakkene?</h2>${this.handlingerHtml()}</div>
 <p class="ov-sum"><span>Antall tjenester per fullmaktsområde og tjenesteeier</span> · <span>${f(R.tot)} tjenester nås via pakker, ${f(R.nfl)} av dem via flere pakker</span></p></div>`);
+    // «Vis for» markerer raden (et område) eller kolonnen (en tjenesteeier)
+    const em = this.eiereMerk(R);
+    if (em) ut.push(`<p class="ov-markert" data-key="emk"><span class="ov-markert-t">Markert</span> <span>${esc(em.tekst)}</span></p>`);
     if (!R.rad.length) { ut.push('<p class="ov-tom">Ingen tilgangspakker passer med innstillingene dine.</p></section>'); return ut.join(''); }
     // cellen som nås med Tab (resten med piltastene): den valgte, den som sist hadde fokus, ellers den første
     const forste = R.rad.reduce((k, r) => k || (r.celler.findIndex((c) => c.n) >= 0 ? r.nokkel + '~' + R.kol[r.celler.findIndex((c) => c.n)].nokkel : ''), '');
@@ -2097,22 +2384,24 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       // Navnet til skjermlesere: det fulle navnet og forkortelsen som vises, etter komma og ikke i parentes, fordi
       // talestyring og axe-core (label-content-name-mismatch) ser bort fra det som står i parentes.
       const ord = (t) => ' ' + t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ') + ' ';
-      const fullt = c.full.split(' (' + c.navn + ')').join(''), al = ord(fullt).includes(ord(c.navn)) ? fullt : fullt + ', ' + c.navn;
-      const navn = `<span class="ov-kol-navn">${esc(c.navn)}</span>`;
-      ut.push(`<th scope="col" class="ov-kol${c.andre ? ' ov-andre' : ''}">${c.id ? `<a href="${esc(ovSti('eier', c.id))}" title="${esc(c.full)}" aria-label="${esc(al)}">${navn}</a>` : `<span class="ov-kol-boks" title="${esc(c.full)}">${navn}</span>`}</th>`);
+      const fullt = c.full.split(' (' + c.navn + ')').join(''), al = [c.navn, c.trang].filter((x) => x && !ord(fullt).includes(ord(x))).reduce((a, x) => a + ', ' + x, fullt);
+      const navn = `<span class="ov-kol-navn" data-navn="${esc(mykDel(c.navn))}" data-trang="${esc(c.trang || mykDel(c.navn, true))}">${mykHtml(mykDel(c.navn))}</span>`;
+      ut.push(`<th scope="col" class="ov-kol${c.andre ? ' ov-andre' : ''}${em && em.c === R.kol.indexOf(c) ? ' ov-merket' : ''}" style="width: ${(90 / R.kol.length).toFixed(2)}%">${c.id ? `<a href="${esc(ovSti('eier', c.id))}" data-full="${esc(c.full)}" aria-label="${esc(al)}">${navn}</a>` : `<span class="ov-kol-boks" data-full="${esc(c.full)}">${navn}</span>`}</th>`);
     }
     ut.push('<th scope="col" class="ov-kol-sum"><span>Tjenester i området</span></th></tr></thead><tbody>');
     for (const [ri, r] of R.rad.entries()) {
-      ut.push(`<tr${r.andre ? ' class="ov-rest"' : ''}><th scope="row" class="ov-rad">${r.id ? `<a href="${esc(ovSti('omrade', r.id))}">${esc(r.navn)}</a>` : `<span>${esc(r.navn)}</span>`}</th>`);
+      ut.push(`<tr class="${[r.andre ? 'ov-rest' : '', em && em.r === ri ? 'ov-merket-rad' : ''].filter(Boolean).join(' ')}"><th scope="row" class="ov-rad${em && em.r === ri ? ' ov-merket' : ''}">${r.id ? `<a href="${esc(ovSti('omrade', r.id))}">${esc(r.navn)}</a>` : `<span>${esc(r.navn)}</span>`}</th>`);
       for (const [ci, c] of r.celler.entries()) {
-        if (!c.n) { ut.push('<td class="ov-tom-celle"></td>'); continue; }
+        const mk = em && (em.r === ri || em.c === ci) ? ' class="ov-merket"' : '';
+        if (!c.n) { ut.push(`<td class="ov-tom-celle${mk ? ' ov-merket' : ''}"></td>`); continue; }
         const k = this.klasse(c.n), fl = c.nf * 2 >= c.n, er = valgt && valgt.r === ri && valgt.c === ci;
         const al = r.navn + ', ' + R.kol[ci].full + ': ' + K.tj(c.n) + (c.nf ? ', ' + f(c.nf) + ' via flere pakker' : '') + '. Vis tjenestene';
         const ck = r.nokkel + '~' + R.kol[ci].nokkel;
-        ut.push(`<td><button type="button" class="ov-celle ov-k${k}${fl ? ' ov-flere' : ''}" data-celle="${esc(ck)}" data-r="${ri}" data-c="${ci}" tabindex="${ck === tabK ? 0 : -1}" aria-pressed="${!!er}" aria-label="${esc(al)}">${f(c.n)}</button></td>`);
+        ut.push(`<td${mk}><button type="button" class="ov-celle ov-k${k}${fl ? ' ov-flere' : ''}" data-celle="${esc(ck)}" data-r="${ri}" data-c="${ci}" tabindex="${ck === tabK ? 0 : -1}" aria-pressed="${!!er}" aria-label="${esc(al)}">${f(c.n)}</button></td>`);
       }
-      const b = 118, wEn = b * (r.n - r.nf) / R.radMaks, wFl = b * r.nf / R.radMaks;
-      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${wEn.toFixed(1)}px"></span><span class="ov-stolpe-fl" style="width: ${wFl.toFixed(1)}px"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span><span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
+      // søylene er andeler av --ov-sb (kart.css): kortere når rutenettet er smalt
+      const sb = (n) => `calc(var(--ov-sb) * ${(n / R.radMaks).toFixed(4)})`;
+      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${sb(r.n - r.nf)}"></span><span class="ov-stolpe-fl" style="width: ${sb(r.nf)}"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span><span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
     }
     ut.push('</tbody><tfoot><tr><th scope="row" class="ov-rad ov-rad-sum"><span>Tjenester per eier</span></th>');
     for (const c of R.kol) ut.push(`<td class="ov-kstolpe"><span class="ov-kstolpe-s" style="height: ${(34 * c.n / R.kolMaks).toFixed(1)}px"></span><span class="ov-kstolpe-tall" aria-hidden="true">${f(c.n)}</span><span class="skjult">${esc(K.tj(c.n))}</span></td>`);
@@ -2126,6 +2415,16 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     ut.push('</section>');
     return ut.join('');
   }
+  /** Markeringen fra «Vis for» i rutenettet: { r (rad) eller c (kolonne), tekst } eller null. */
+  eiereMerk(R) {
+    const i = this.utInfo(this.S.em); if (!i) return null;
+    if (i.type === 'omrade') {
+      const ti = this.K.IX.th.get(i.id), r = R.rad.findIndex((x) => x.omr.includes(ti)); if (r < 0) return null;
+      return { r, c: -1, tekst: 'Fullmaktsområdet ' + i.navn + (R.rad[r].andre ? ', i raden «' + R.rad[r].navn + '»' : ', raden i rutenettet') };
+    }
+    const e = this.K.IX.e.get(i.id), c = R.kol.findIndex((x) => x.eiere.includes(e)); if (c < 0) return null;
+    return { r: -1, c, tekst: 'Tjenesteeieren ' + i.navn + (R.kol[c].andre ? ', i kolonnen «' + R.kol[c].navn + '»' : ', kolonnen i rutenettet') };
+  }
   /** Tjenestene i den valgte cellen, med lenker til tjenestene og pakkene som gir dem. */
   celleHtml(v, R) {
     const K = this.K, D = K.D;
@@ -2136,7 +2435,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     for (const si of sv) {
       const pk = R.pk[si].slice().sort((a, b) => (v.rad.omr.indexOf(D.p[b][6]) >= 0) - (v.rad.omr.indexOf(D.p[a][6]) >= 0) || K.pn[a].localeCompare(K.pn[b], 'nb'));
       const e = D.s.e[si];
-      ut.push(`<li><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
+      ut.push(`<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
     }
     ut.push('</ul></div>');
     return ut.join('');
@@ -2149,6 +2448,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
    *    utelat, pseudo, bildeNavn, bildeEtikett } eller null. */
   rapport() {
     if (this.S.vis === 'eiere') return this.rapportEiere();
+    if (this.S.vis === 'archimate') return this.rapportArchimate();
     return this.S.ti >= 0 ? this.rapportKlynge() : null;
   }
   /** Klyngeoversikten: området, underinndelingen, gruppene og alle tjenestene (også dem grafen ikke har plass til),
@@ -2168,11 +2468,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     const mk = mkEl ? [...mkEl.children].filter((e) => e.tagName === 'SPAN' && !e.classList.contains('ov-markert-t')).map((e) => e.textContent).join(' ') : '';
     const fi = S.mm.length ? this.flereInfo() : null;
     const ogsa = fi && fi.andre.length ? fi.andre.map((a) => D.th[a.t][0] + ' (' + K.fmt(a.n) + ')').join(', ') : '';
-    // gruppen som er listet under treet («+ N flere»); tjenestene står i tabellen «Tjenester i gruppene»
+    // gruppen som er listet ved treet («Vis alle N i listen»); tjenestene står i tabellen «Tjenester i gruppene»
     const lg = this.listeGruppe();
     const felt = [['Fullmaktsområde', D.th[S.ti][0]], ['Områdegruppe', D.gr[D.th[S.ti][3]] || ''],
       ['Underinndeling', { p: 'Pakke (Altinn)', e: 'Leverandør', y: 'Ressurstype' }[S.ui]], ['Tjenester', K.fmt(alle.size)], ['Grupper', K.fmt(gs.length)],
-      ['I grafen', F ? K.fmt(F.ss.length) + ' av ' + K.fmt(F.n) + ' tjenester' : ''], ['Markert', mk], ['Listet under treet', lg ? lg.name + ' (' + K.tj(lg.sv.length) + ')' : ''],
+      ['I grafen', F ? K.fmt(F.ss.length) + ' av ' + K.fmt(F.n) + ' tjenester' : ''], ['Markert', mk], ['Foldet ut i treet', F ? F.gs.filter((g) => g.fold).map((g) => g.name + ' (' + K.fmt(g.vist) + ' av ' + K.tj(g.n) + ')').join(', ') : ''], ['Listet ved treet', lg ? lg.name + ' (' + K.tj(lg.sv.length) + ')' : ''],
       [S.fra ? 'Rollens pakker i andre områder' : 'Markerte pakker i andre områder', ogsa]];
     const hva = { p: 'pakke', e: 'leverandor', y: 'ressurstype' }[S.ui];
     return {
@@ -2193,7 +2493,8 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       oppsett: () => {
         const sk = this.rot.querySelector('.ov-graf-skala'); if (!sk) return () => {};
         const t = sk.style.transform; sk.style.transform = 'none';
-        return () => { sk.style.transform = t; };
+        const kl = [...sk.querySelectorAll('.klistret')].map((e) => [e, e.style.transform]); kl.forEach(([e]) => { e.style.transform = ''; });   // klistrede grupper på plassen sin
+        return () => { sk.style.transform = t; kl.forEach(([e, x]) => { e.style.transform = x; }); };
       },
       bildeNavn: 'Klyngeoversikt – ' + D.th[S.ti][0], bildeEtikett: 'Bilde av treet',
     };
@@ -2235,13 +2536,20 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
         felt, seksjoner,
       },
       bilde: () => this.rot.querySelector('.ov-eiere'),
-      // hele rutenettet: panelet så bredt som tabellen (ingen sideveis rulling) og uten listen under, mens bildet lages
+      // hele rutenettet: er tabellen bredere enn plassen (mobil), gjøres panelet så bredt som den mens bildet lages; listen under er ikke med
       oppsett: () => {
         const sek = this.rot.querySelector('.ov-eiere'); if (!sek) return () => {};
         const rull = sek.querySelector('.ov-rull'), skjul = [...sek.querySelectorAll('.ov-liste, .ov-rull-hint')];
         const for0 = { w: sek.style.width, o: rull ? rull.style.overflow : '', x: rull ? rull.scrollLeft : 0, d: skjul.map((e) => e.style.display) };
-        sek.style.width = 'max-content'; if (rull) rull.style.overflow = 'visible'; skjul.forEach((e) => { e.style.display = 'none'; });
-        return () => { sek.style.width = for0.w; skjul.forEach((e, i) => { e.style.display = for0.d[i]; }); if (rull) { rull.style.overflow = for0.o; rull.scrollLeft = for0.x; } };
+        if (rull && rull.scrollWidth > rull.clientWidth + 1) sek.style.width = sek.offsetWidth + rull.scrollWidth - rull.clientWidth + 'px'; if (rull) rull.style.overflow = 'visible'; skjul.forEach((e) => { e.style.display = 'none'; });
+        // kolonnenavn delt over to linjer: bindestreken og linjeskiftet skrives ut, for bildet tegner bare det som er tekst i siden
+        const delt = [...sek.querySelectorAll('.ov-kol-navn')].filter((n) => n.querySelector('.ov-myk')).map((n) => {
+          const html = n.innerHTML, topp = (t) => { const g = document.createRange(); g.selectNodeContents(t); const r = g.getClientRects(); return r.length ? [r[0].top, r[r.length - 1].top] : [0, 0]; };
+          const ny = [...n.childNodes].map((x) => (x.nodeType === 3 ? esc(x.data) : Math.abs(topp(x.previousSibling)[1] - topp(x.nextSibling)[0]) > 2 ? '-<br>' : '')).join('');
+          return [n, html, ny];
+        });
+        delt.forEach(([n, , ny]) => { n.innerHTML = ny; });
+        return () => { delt.forEach(([n, html]) => { n.innerHTML = html; }); sek.style.width = for0.w; skjul.forEach((e, i) => { e.style.display = for0.d[i]; }); if (rull) { rull.style.overflow = for0.o; rull.scrollLeft = for0.x; } };
       },
       utelat: '.skjult, .ov-liste, .ov-rull-hint', pseudo: '.ov-flere',   // det oransje hjørnet er ::before og ::after
       bildeNavn: 'Datakart – Hvem eier hva', bildeEtikett: 'Bilde av rutenettet',
@@ -2252,27 +2560,41 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
   lyttere() {
     const rot = this.rot;
     rot.addEventListener('click', (e) => {
+      // et treff i «Vis for»
+      const o = e.target.closest && e.target.closest('.ov-vf-valg');
+      if (o && rot.contains(o)) { const x = this.vf && this.vf.treff[Number(o.dataset.i)]; if (x) this.velgUtsnitt(x.type, x.id); return; }
+      if (e.target.id === 'ov-visfor' && !this.vf) { this.vfTegn(true); return; }
       const b = e.target.closest('button'); if (!b || !rot.contains(b)) return;
-      if (b.dataset.ovVisning) { if (b.dataset.ovVisning !== this.S.vis) { this.gaa({ vis: b.dataset.ovVisning, celle: '', liste: '' }, true); this.meld(b.dataset.ovVisning === 'eiere' ? 'Viser Hvem eier hva.' : 'Viser klyngeoversikten.'); } return; }
-      if (b.dataset.ovUi) { if (b.dataset.ovUi !== this.S.ui) this.gaa({ ui: b.dataset.ovUi, mk: this.S.mk[0] === 's' ? this.S.mk : '', mm: [], fra: '', liste: '' }, true); return; }
+      if (b.dataset.ovVisning) { if (b.dataset.ovVisning !== this.S.vis) this.byttVisning(b.dataset.ovVisning); return; }
+      if (b.dataset.ovMeny) { this.settMeny(this.apen === b.dataset.ovMeny ? '' : b.dataset.ovMeny); return; }
+      if (b.dataset.ovLast) { this.lastNed(b.dataset.ovLast); return; }
+      if (b.hasAttribute('data-ov-chipx')) { this.fjernValg(); return; }
+      if (b.dataset.ovFane) { if (b.dataset.ovFane !== this.S.fane) { this.gaa({ fane: b.dataset.ovFane }, true); const t = rot.querySelector('#ov-fane-' + this.S.fane); if (t) t.focus(); this.meld('Viser diagrammet ' + t.textContent + '.'); } return; }
+      if (b.hasAttribute('data-ov-bredde')) { this.settBredde(!this.hel); return; }
+      if (b.dataset.ovFold != null) { this.foldUt(b.dataset.ovFold, Number(b.dataset.n), e.detail === 0); return; }
       if (b.dataset.ovListe != null) {
-        // «+ N flere»: alle tjenestene i gruppen listes under treet, som et eget punkt i historikken
+        // «Vis alle N i listen»: alle tjenestene i gruppen i listen ved siden av treet, som et eget punkt i historikken
         const nk = b.dataset.ovListe, av = this.S.liste === nk;
         this.gaa({ liste: av ? '' : nk }, true);
         const g = this.listeGruppe();
-        if (g) { const h = rot.querySelector('#ov-gliste-t'); if (h) h.focus(); this.meld(this.K.tj(g.sv.length) + ' i ' + g.name + ' er listet under treet.'); }
+        if (g) { const h = rot.querySelector('#ov-gliste-t'); if (h) h.focus(); this.meld(this.K.tj(g.sv.length) + ' i ' + g.name + ' vises i listen.'); }
         else this.meld('Listen er lukket.');
         return;
       }
       if (b.hasAttribute('data-ov-glukk')) {
-        const nk = this.S.liste; this.gaa({ liste: '' }, true);
-        // fokus tilbake til «+ N flere»; har gruppen ingen (adressen åpnet listen, og alle tjenestene står i grafen), til overskriften
-        const fb = rot.querySelector(`.kart-g-flere[data-ov-liste="${CSS.escape(nk)}"]`) || rot.querySelector('#ov-kl-t'); if (fb) fb.focus();
+        const nk = this.S.liste, g = this.F && this.F.gs.find((x) => x.nk === nk); this.gaa({ liste: '' }, true);
+        // fokus tilbake til «Vis alle N i listen», ellers «+ N flere» i gruppen; har den ingen (adressen åpnet listen, og alle tjenestene står i treet), til overskriften
+        const fb = rot.querySelector(`.kart-g-flere[data-ov-liste="${CSS.escape(nk)}"]`) || (g && rot.querySelector(`.kart-g-flere[data-j="${g.j}"]`)) || rot.querySelector('#ov-kl-t'); if (fb) fb.focus();
         this.meld('Listen er lukket.');
         return;
       }
-      if (b.dataset.bredde) { this.settBredde(b.dataset.bredde === 'hel'); return; }
-      if (b.hasAttribute('data-ov-rapport')) { if (this.opt.rapport) this.opt.rapport(b); return; }
+      if (b.hasAttribute('data-ov-rapport')) {
+        // menyen lukkes, og fokus står på «Last ned» når rapporten lukkes igjen
+        this.settMeny('', true);
+        const lb = rot.querySelector('#ov-last-ned') || b;
+        if (this.opt.rapport) this.opt.rapport(lb);
+        return;
+      }
       if (b.hasAttribute('data-ov-fjern')) { this.gaa({ mk: '', mm: [], fra: '' }); const h = rot.querySelector('#ov-kl-t'); if (h) h.focus(); /* overskriften: fokus på en gruppe ville fremheve den igjen */ this.meld('Markeringen er fjernet.'); return; }
       if (b.classList.contains('kart-g-gruppe')) {
         const F = this.F, g = F && F.gs[Number(b.dataset.j)]; if (!g) return;
@@ -2328,9 +2650,70 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     });
     rot.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('ov-rull')) this.rullTegn(); }, true);
     rot.addEventListener('change', (e) => {
-      if (e.target.id !== 'ov-omrade') return;
-      const ti = Number(e.target.value); if (ti >= 0 && ti !== this.S.ti) this.gaa({ ti, mk: '', liste: '' }, true);
+      const t = e.target;
+      if (t.id === 'ov-gl-sort') { this.gl.s = t.value; this.glisteEndret(); return; }
+      if (t.dataset && t.dataset.ovVis) {
+        // Tilpass i ArchiMate: huskes i nettleseren, og diagrammet tegnes på nytt (menyen står åpen)
+        this.amVis = Object.assign({}, this.amVis, { [t.dataset.ovVis]: t.checked });
+        try { localStorage.setItem(AM_VIS_NOKKEL, JSON.stringify(this.amVis)); } catch { /* privat modus o.l. */ }
+        this.tegn();
+        this.meld((AM_TILPASS.find((x) => x[0] === t.dataset.ovVis) || ['', ''])[1] + (t.checked ? ' vises.' : ' er skjult.'));
+        return;
+      }
+      if (t.dataset && t.dataset.ovUi && t.checked && t.dataset.ovUi !== this.S.ui) {
+        this.gaa({ ui: t.dataset.ovUi, mk: this.S.mk[0] === 's' ? this.S.mk : '', mm: [], fra: '', egen: '', liste: '' }, true);
+        this.meld('Underinndelt etter ' + { p: 'pakke', e: 'leverandør', y: 'ressurstype' }[this.S.ui] + '.');
+      }
     });
+    // «Vis for»: søket, piltastene, Enter og Esc (WAI-ARIA combobox); fanene; Esc lukker menyene
+    rot.addEventListener('input', (e) => { if (e.target.id === 'ov-visfor') this.vfTegn(true, -1); else if (e.target.id === 'ov-gl-sok') { this.gl.q = e.target.value; this.glisteEndret(); } });
+    rot.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t.id === 'ov-visfor') {
+        const vf = this.vf, n = vf ? vf.treff.length : 0;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!vf) { this.vfTegn(true, e.altKey ? -1 : e.key === 'ArrowDown' ? 0 : 1e9); return; }
+          if (!n) return;
+          const a = vf.aktiv < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (vf.aktiv + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+          this.vfTegn(true, a);
+        } else if (e.key === 'Enter') {
+          if (!vf) return;
+          e.preventDefault();
+          const x = vf.treff[vf.aktiv >= 0 ? vf.aktiv : 0]; if (x) this.velgUtsnitt(x.type, x.id);
+        } else if (e.key === 'Escape') {
+          if (vf) { e.preventDefault(); this.vfTegn(false); } else if (t.value) { e.preventDefault(); t.value = ''; }
+        } else if (e.key === 'Tab') this.vfTegn(false);
+        return;
+      }
+      if (t.getAttribute && t.getAttribute('role') === 'tab' && t.dataset.ovFane) {
+        const k = AM_FANER.map((f) => f[0]), i = k.indexOf(t.dataset.ovFane);
+        const ny = e.key === 'ArrowRight' ? k[(i + 1) % k.length] : e.key === 'ArrowLeft' ? k[(i - 1 + k.length) % k.length] : e.key === 'Home' ? k[0] : e.key === 'End' ? k[k.length - 1] : null;
+        if (!ny) return;
+        e.preventDefault();
+        this.gaa({ fane: ny }, true);
+        const nt = rot.querySelector('#ov-fane-' + ny); if (nt) nt.focus();
+        this.meld('Viser diagrammet ' + (nt ? nt.textContent : ny) + '.');
+        return;
+      }
+      if (e.key === 'Escape' && this.apen && t.closest && t.closest('.ov-meny')) { e.preventDefault(); this.settMeny('', true); }
+    });
+    // treffene: et klikk skal ikke ta fokus fra søkefeltet; fokus ut av «Vis for» lukker listen, og ut av en meny lukker menyen
+    rot.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('#ov-visfor-liste')) e.preventDefault(); });
+    rot.addEventListener('focusout', (e) => {
+      const r = e.relatedTarget;
+      if (e.target.id === 'ov-visfor' && this.vf && !(r && r.closest && r.closest('.ov-cb'))) this.vfTegn(false);
+      const m = e.target.closest && e.target.closest('.ov-meny');
+      if (m && this.apen && r && !m.contains(r)) this.settMeny('');
+    });
+    // «Diagrammet som tekst» og forklaringen står åpne når diagrammet tegnes på nytt
+    rot.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.amDet) this.amApne = Object.assign({}, this.amApne, { [d.dataset.amDet]: d.open }); }, true);
+    this.vedPeker = (e) => {
+      if (!this.rot.isConnected) return;
+      if (this.apen && !(e.target.closest && e.target.closest('.ov-meny'))) this.settMeny('');
+      if (this.vf && !(e.target.closest && e.target.closest('.ov-cb'))) this.vfTegn(false);
+    };
+    document.addEventListener('pointerdown', this.vedPeker);
     // pekeren og fokus i grafen fremhever gruppen eller tjenesten og pilene dens
     const pa = (e) => {
       const b = e.target.closest && e.target.closest('.kart-g-gruppe, .kart-g-tjeneste, .kart-g-flere'); if (!b || !rot.contains(b)) return;
@@ -2344,6 +2727,9 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       this.hv = null; this.fremhev();
     };
     rot.addEventListener('mouseover', pa); rot.addEventListener('focusin', pa);
+    rot.addEventListener('focusin', (e) => this.fokusFri(e.target));
+    this.vedRull = () => { if (this.rot.isConnected && this.S.vis === 'klynge') this.klistre(); };
+    window.addEventListener('scroll', this.vedRull, { passive: true });
     rot.addEventListener('mouseout', av); rot.addEventListener('focusout', av);
     // ny bredde: grafen legges ut på nytt (vindu, «Hele bredden», rullefelt som kommer og går)
     // Oversikt lever videre når en annen rute vises (app.js setter den inn igjen), så lytterne blir stående; uten siden gjøres ingenting.
@@ -2352,3 +2738,1064 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     window.addEventListener('resize', this.vedResize);
   }
 }
+
+/* ---------- ArchiMate: modellen, diagrammene, teksten og Open Exchange-fila (metoder på Oversikt) ---------- */
+const AM_METODER = {
+  /** Utsnittet som modell: { ok, type, id, navn, roller, pakker, omrader, tj (Map si → tjeneste), eiere, direkte, el (Map nøkkel →
+   *  element), rel (relasjoner) }. Alt i utsnittet er med (også det diagrammet samler i «+ N»), så eksporten er fullstendig. */
+  amModell(ut) {
+    const K = this.K, D = K.D, j = String(ut || '').indexOf(':'), type = j > 0 ? ut.slice(0, j) : '', id = j > 0 ? ut.slice(j + 1) : '';
+    const M = { ut, type, id, ok: false, navn: '', roller: [], pakker: [], omrader: [], tj: new Map(), eiere: [], direkte: [], el: new Map(), rel: [], egen: null, utforsk: '#/' };
+    let pis = [], eier = -1, utenPakke = [];
+    const direkte = [];   // [si, handlingstekst, fra-nøkkel]
+    const at = (c) => (c >= 0 && D.acts[c] ? (D.acts[c][1] ? D.acts[c][0] : '') : '');
+    if (type === 'pakke') {
+      const pi = K.IX.p.get(id); if (pi == null || !K.valid('p:' + pi)) return M;
+      pis = [pi]; M.navn = K.pn[pi]; M.utforsk = ovSti('pakke', id);
+    } else if (type === 'omrade') {
+      const ti = K.IX.th.get(id); if (ti == null || !K.valid('t:' + ti)) return M;
+      pis = K.aPf[ti].filter((pi) => D.p[pi][4].length); M.navn = D.th[ti][0]; M.utforsk = ovSti('omrade', id);
+      if (!pis.length) return M;
+    } else if (type === 'eier') {
+      eier = K.IX.e.get(id); if (eier == null) return M;
+      M.navn = D.e[eier][0]; M.utforsk = ovSti('eier', id);
+      const ps = new Set(); K.eS[eier].forEach((si) => K.sPf[si].forEach(([pi]) => ps.add(pi)));
+      pis = [...ps];
+      // tjenestene som ikke ligger i noen tilgangspakke, er også med (som på eiersiden i Utforsk); tjenester der alle pakkene
+      // er skjult med «Data for», er utelatt
+      utenPakke = K.eS[eier].filter((si) => !K.sP0[si].length);
+      if (!pis.length && !utenPakke.length) return M;
+    } else if (type === 'rolle') {
+      const ri = K.IX.r.get(id); if (ri == null || !this.amRolleOk(ri)) return M;
+      pis = (K.rPf[ri] || []).filter((pi) => D.p[pi][4].length); M.navn = K.rn[ri]; M.utforsk = ovSti('rolle', id);
+      (K.rS[ri] || []).forEach(([si, c]) => direkte.push([si, at(c), 'r:' + ri]));
+      if (!pis.length && !direkte.length) return M;
+    } else if (type === 'egen') {
+      const r = this.egne && this.egne.roller.find((x) => x.id === id); if (!r) return M;
+      M.navn = r.navn; M.egen = r; M.utforsk = r.href || '#/roller';
+      const ps = new Set(r.pakker.map((x) => K.IX.p.get(x)).filter((pi) => pi != null && K.pOk[pi] && D.p[pi][4].length));
+      r.roller.forEach((x) => { const ri = K.IX.r.get(x); if (ri != null) (K.rPf[ri] || []).forEach((pi) => { if (D.p[pi][4].length) ps.add(pi); }); });
+      pis = [...ps];
+      r.tjenester.forEach((t) => { const si = K.IX.s.get(t.id); if (si != null) direkte.push([si, (t.handlinger || []).join(' · '), 'g:' + id]); });
+      if (!pis.length && !direkte.length) return M;
+    } else return M;
+    M.ok = true;
+    const nb = (a, b) => a.localeCompare(b, 'nb');
+    pis = [...new Set(pis)].filter((pi) => K.pOk[pi]).sort((a, b) => nb(K.pn[a], K.pn[b]));
+    const leggTj = (si) => {
+      if (!M.tj.has(si)) M.tj.set(si, { si, navn: K.SF[si], e: D.s.e[si], via: [], mal: this.amMal(si) });
+      return M.tj.get(si);
+    };
+    for (const pi of pis) {
+      const tj = [];
+      D.p[pi][4].forEach((si, k) => { if (eier >= 0 && D.s.e[si] !== eier) return; tj.push([si, at(D.p[pi][5][k])]); });
+      if (!tj.length) continue;
+      tj.sort((a, b) => nb(K.SF[a[0]], K.SF[b[0]]));
+      M.pakker.push({ pi, navn: K.pn[pi], id: D.id.p[pi], ti: D.p[pi][6], tj });
+      tj.forEach(([si, h]) => leggTj(si).via.push({ fra: 'p:' + pi, h }));
+    }
+    // pakkene med flest tjenester i utsnittet først: diagrammene samler resten i «+ N», så de viktigste skal vises
+    M.pakker.sort((a, b) => b.tj.length - a.tj.length || nb(a.navn, b.navn));
+    direkte.sort((a, b) => nb(K.SF[a[0]], K.SF[b[0]]));
+    for (const [si, h, fra] of direkte) { const t = leggTj(si); if (!t.via.some((v) => v.fra === fra)) { t.via.push({ fra, h }); M.direkte.push(si); } }
+    // tjenesteeier: tjenestene som ikke ligger i noen tilgangspakke
+    M.utenPakke = utenPakke.slice().sort((a, b) => nb(K.SF[a], K.SF[b]));
+    M.utenPakke.forEach((si) => leggTj(si));
+    // fullmaktsområdene, det med flest tjenester i utsnittet først
+    const omN = new Map(); M.pakker.forEach((p) => omN.set(p.ti, (omN.get(p.ti) || 0) + p.tj.length));
+    M.omrader = [...omN.keys()].sort((a, b) => omN.get(b) - omN.get(a) || nb(D.th[a][0], D.th[b][0]));
+    // rollene pakkene følger av (for en rolle: rollen selv; for en egen rolle: den egne rollen og eldre rollevalg i den).
+    // Bare roller i Enhetsregisteret og Privatperson (Folkeregisteret) og vergemålsområdene er Business Role (amRolleOk).
+    const rm = new Map(), rolle = (ri, pakker, rid) => ({ k: 'r:' + ri, ri, navn: K.rn[ri], kilde: D.rk[D.r[ri][4]] || '', pakker, id: rid });
+    if (type === 'rolle') { const ri = K.IX.r.get(id); rm.set('r:' + ri, rolle(ri, M.pakker.map((p) => p.pi), id)); }
+    else if (type === 'egen') {
+      rm.set('g:' + id, { k: 'g:' + id, egen: true, navn: M.navn, kilde: 'Egen rolle', pakker: M.pakker.filter((p) => M.egen.pakker.includes(p.id)).map((p) => p.pi), id });
+      M.egen.roller.forEach((x) => { const ri = K.IX.r.get(x); if (ri != null && this.amRolleOk(ri)) rm.set('r:' + ri, rolle(ri, M.pakker.filter((p) => (K.rPf[ri] || []).includes(p.pi)).map((p) => p.pi), D.id.r[ri])); });
+    } else {
+      M.pakker.forEach((p) => (K.pR[p.pi] || []).forEach((ri) => {
+        if (!this.amRolleOk(ri)) return;
+        if (!rm.has('r:' + ri)) rm.set('r:' + ri, rolle(ri, [], D.id.r[ri]));
+        rm.get('r:' + ri).pakker.push(p.pi);
+      }));
+      // vergemålspakkene følger av vergemålsområdet med samme navn (slått sammen med pakken i dataene)
+      const pv = new Map((D.pv || []).map(([pi, vid]) => [pi, vid]));
+      M.pakker.forEach((p) => { if (pv.has(p.pi)) rm.set('v:' + p.pi, { k: 'v:' + p.pi, vergemal: true, navn: p.navn, kilde: 'Vergemålsområde', pakker: [p.pi], id: pv.get(p.pi), pakkeId: p.id }); });
+    }
+    const kildeRang = (r) => (r.egen ? 0 : 1);
+    M.roller = [...rm.values()].sort((a, b) => kildeRang(a) - kildeRang(b) || b.pakker.length - a.pakker.length || nb(a.navn, b.navn));
+    // tjenesteeierne, flest tjenester først
+    const em = new Map();
+    for (const t of M.tj.values()) { if (!em.has(t.e)) em.set(t.e, []); em.get(t.e).push(t.si); }
+    M.eiere = [...em.keys()].map((e) => ({ e, k: 'e:' + e, navn: e >= 0 ? D.e[e][0] : 'Ukjent eier', id: e >= 0 ? D.id.e[e] : '', tj: em.get(e) }))
+      .sort((a, b) => b.tj.length - a.tj.length || nb(a.navn, b.navn));
+    this.amElementer(M);
+    return M;
+  },
+  /** Notisen når lenken ber om ArchiMate for en «rolle» som ikke tegnes (brukertypen, rollene i Digitalt dødsbo), ellers null. */
+  amIkkeRolleNotis(ut) {
+    const m = /^rolle:(.+)$/.exec(String(ut || '')), ri = m ? this.K.IX.r.get(m[1]) : null;
+    if (ri == null || this.amRolleOk(ri)) return null;
+    return { navn: '', tekst: `«${this.K.rn[ri]}» (${((t) => t.charAt(0).toLowerCase() + t.slice(1))(rolleKildeTekst(this.K.D.rk[this.K.D.r[ri][4]]))}) er ikke en rolle i Enhetsregisteret eller Folkeregisteret og tegnes ikke i ArchiMate. Diagrammet viser standardutsnittet.` };
+  },
+  /** Om rollen tegnes som Business Role i ArchiMate (se AM_ROLLEKILDER). */
+  amRolleOk(ri) { const D = this.K.D; return AM_ROLLEKILDER.has(D.rk[D.r[ri][4]]); },
+  /** Målsystemene til en tjeneste: fra GET /api/malsystemer når svaret er hentet, ellers app-id-en i kartdataene. */
+  amMal(si) {
+    const K = this.K, tid = K.D.id.s[si];
+    if (this.mal && this.mal.tjenester) return (this.mal.tjenester[tid] || []).map((x) => ({ type: x.type, ref: x.referanse }));
+    return K.AU[si] ? [{ type: 'ApplicationId', ref: K.AU[si] }] : [];
+  },
+  /** Elementene og relasjonene i modellen (alle, også dem diagrammet samler). */
+  amElementer(M) {
+    const K = this.K, D = K.D, el = M.el, rel = M.rel, sett = new Set();
+    const nyEl = (k, type, navn, eg = {}, dok = '') => { if (!el.has(k)) el.set(k, { k, type, navn, eg, dok }); return k; };
+    const nyRel = (type, fra, til, navn = '', eg = {}, rettet = false) => { const k = type + ':' + fra + '>' + til; if (!sett.has(k)) { sett.add(k); rel.push({ k, type, fra, til, navn, eg, rettet }); } };
+    for (const ti of M.omrader) nyEl('t:' + ti, 'omrade', D.th[ti][0], { kilde: 'Fullmaktsområde i Altinn', id: D.id.th[ti] });
+    for (const r of M.roller) nyEl(r.k, r.egen ? 'egen' : 'rolle', r.navn, r.egen ? { kilde: 'Egen rolle på tilganger.no' } : { kilde: rolleKildeTekst(r.kilde), id: r.vergemal ? 'urn:altinn:external-role:cra:' + r.id : r.id });
+    for (const p of M.pakker) {
+      nyEl('p:' + p.pi, 'pakke', p.navn, { kilde: 'Tilgangspakke i Altinn', urn: 'urn:altinn:accesspackage:' + p.id, id: p.id, tjenester: String(p.tj.length) });
+      nyRel('Aggregation', 't:' + p.ti, 'p:' + p.pi);
+    }
+    for (const r of M.roller) for (const pi of r.pakker) nyRel('Association', r.k, 'p:' + pi, 'får automatisk', {}, true);
+    for (const e of M.eiere) nyEl(e.k, 'eier', e.navn, { kilde: 'Tjenesteeier i ressursregisteret', id: e.id });
+    for (const t of M.tj.values()) {
+      const tid = D.id.s[t.si];
+      nyEl('s:' + t.si, 'tjeneste', t.navn, { kilde: 'Tjeneste i ressursregisteret', id: tid, urn: 'urn:altinn:resource:' + tid, malsystem: t.mal.length ? t.mal.map((m) => m.ref).join(', ') : 'ikke oppgitt' });
+      for (const v of t.via) {
+        if (v.fra[0] === 'p') nyRel('Association', v.fra, 's:' + t.si, 'gir tilgang til', v.h ? { handlinger: v.h } : { handlinger: 'Uten regel' }, true);
+        else nyRel('Association', v.fra, 's:' + t.si, 'får direkte tilgang til', v.h ? { handlinger: v.h } : {}, true);
+      }
+      nyRel('Association', 'e:' + t.e, 's:' + t.si, 'eier', {}, true);
+      for (const m of t.mal) {
+        if (m.type === 'ApplicationId') { const k = 'ma:' + m.ref; nyEl(k, 'app', 'Altinn-app ' + m.ref, { kilde: 'App-id i tjenesteregisteret (ApplicationId)', referanse: m.ref }); nyRel('Realization', k, 's:' + t.si); }
+        else { const k = 'mi:' + m.ref; nyEl(k, 'scope', 'API ' + m.ref, { kilde: 'Maskinporten-scope i tjenesteregisteret (MaskinportenScope)', referanse: m.ref }); nyRel('Assignment', k, 's:' + t.si, 'eksponerer'); }
+      }
+    }
+    // plattformen
+    nyEl('k:autorisasjon', 'komp', AM_PLATTFORM['k:autorisasjon'][0], { kilde: 'Altinn 3' }, AM_PLATTFORM['k:autorisasjon'][1]);
+    nyEl('k:ressursregister', 'komp', AM_PLATTFORM['k:ressursregister'][0], { kilde: 'Altinn 3' }, AM_PLATTFORM['k:ressursregister'][1]);
+    if ([...M.tj.values()].some((t) => t.mal.some((m) => m.type === 'MaskinportenScope'))) nyEl('k:maskinporten', 'komp', AM_PLATTFORM['k:maskinporten'][0], { kilde: 'Digdir' }, AM_PLATTFORM['k:maskinporten'][1]);
+    nyEl('n:altinn3', 'node', 'Altinn 3-plattformen', { kilde: 'Altinn 3' }, 'Kjører autorisasjonen, ressursregisteret og Altinn-appene');
+    for (const k of ['k:autorisasjon', 'k:ressursregister']) nyRel('Serving', 'n:altinn3', k, 'betjener');
+    M.nyEl = nyEl; M.nyRel = nyRel;
+  },
+  /** Elementene bare «Systemer» viser (systembrukeren, virksomheten og sluttbrukersystemet, som er et eksempel). */
+  amSystemElementer(M) {
+    const { nyEl, nyRel } = M;
+    nyEl('b:virksomhet', 'aktor', 'Virksomheten', { kilde: 'Eksempel' }, 'Virksomheten som har gitt systembrukeren tilgang');
+    nyEl('b:systembruker', 'sysrolle', 'Systembruker', { kilde: 'Systembruker i Altinn' }, 'Har fått tilgangspakkene i utsnittet');
+    nyEl('k:sluttbruker', 'eksempel', 'Sluttbrukersystem (eksempel)', { kilde: 'Eksempel, ikke fra dataene' }, 'For eksempel et lønnssystem. Tegnet som eksempel.');
+    nyEl('k:maskinporten', 'komp', AM_PLATTFORM['k:maskinporten'][0], { kilde: 'Digdir' }, AM_PLATTFORM['k:maskinporten'][1]);
+    nyRel('Assignment', 'b:virksomhet', 'b:systembruker', 'har');
+    nyRel('Serving', 'k:sluttbruker', 'b:virksomhet', 'betjener');
+    nyRel('Association', 'b:systembruker', 'k:autorisasjon', 'registrert i', {}, true);
+    nyRel('Flow', 'k:sluttbruker', 'k:maskinporten', 'ber om token');
+    nyRel('Flow', 'k:maskinporten', 'k:autorisasjon', 'sjekker systembrukeren');
+    for (const p of M.pakker) nyRel('Association', 'b:systembruker', 'p:' + p.pi, 'har fått', {}, true);
+    for (const k of M.el.keys()) {
+      if (k.startsWith('ma:') || k.startsWith('mi:')) { nyRel('Flow', 'k:sluttbruker', k, 'kaller med token'); nyRel('Flow', k, 'k:autorisasjon', 'spør om tilgang'); }
+    }
+  },
+
+  /* ---------- diagrammene ---------- */
+  /** Boks i et diagram. b: { k, el, ikon, x, y, w, h, t, u, fyll, stipl, href, aria, rx, eksempel } */
+  amBoks(L, b) { L.bokser.push(Object.assign({ rx: 0, fyll: AM_F.ap }, b)); return L.bokser[L.bokser.length - 1]; },
+  amLag(L, navn, y, h, bg) { L.lag.push({ navn, y, h, bg }); },
+  amHref(ut) { return '#/datakart?' + this.hashFor(Object.assign({}, this.S, { vis: 'archimate', ut })); },
+  /** Lenken og navnet til en boks som bytter utsnitt (rolle, pakke, eier, område). */
+  amLenke(type, id) {
+    const tn = { rolle: 'rollen', pakke: 'tilgangspakken', eier: 'tjenesteeieren', omrade: 'fullmaktsområdet', egen: 'den egne rollen' }[type];
+    return { href: this.amHref(type + ':' + id), aria: `${AM_TYPE[type]}. Vis ArchiMate for ${tn}` };
+  },
+  /** Undertittelen til en rolle i diagrammet: registeret rollen er fra (Enhetsregisteret, Folkeregisteret). */
+  amRolleU(r) { return r.egen ? 'Egen rolle' : r.vergemal ? 'Vergemålsområde' : r.kilde && r.kilde !== 'Ukjent' ? r.kilde : 'Rolle'; },
+  /** Linjen (assosiasjon) fra en rolle til en pakke som følger av den. */
+  amRolleRel(r, pi) { return 'Association:' + r.k + '>p:' + pi; },
+  amMalTekst(t) {
+    const a = t.mal.find((m) => m.type === 'ApplicationId'), s = t.mal.find((m) => m.type === 'MaskinportenScope');
+    return a ? 'Altinn-app ' + a.ref : s ? 'API ' + s.ref : '';
+  },
+  /** Målsystemboksen under en tjeneste (Lagdelt): Altinn-app, API-scope eller «Målsystem ikke oppgitt». */
+  amMalBoks(L, t, x, y, w, V) {
+    const a = t.mal.find((m) => m.type === 'ApplicationId'), s = t.mal.find((m) => m.type === 'MaskinportenScope');
+    if (a || s) {
+      const m = a || s, k = (a ? 'ma:' : 'mi:') + m.ref;
+      this.amBoks(L, { k: 'm' + t.si + ':' + k, el: k, ikon: a ? 'komp' : 'grensesnitt', x, y, w, h: 28, t: (a ? 'Altinn-app ' : 'API ') + m.ref, fyll: AM_F.ap, liten: true });
+      L.linjer.push({ type: a ? 'realisering' : 'tilordning', rel: [(a ? 'Realization:' : 'Assignment:') + k + '>s:' + t.si], d: amSti(x + w / 2, y, x + w / 2, y - 14, false) });
+      return true;
+    }
+    if (!V.mangler) return false;
+    this.amBoks(L, { k: 'x' + t.si, el: null, ikon: 'komp', x, y, w, h: 28, t: 'Målsystem ikke oppgitt', fyll: AM_F.mangler, stipl: true, mangler: true, liten: true });
+    return true;
+  },
+  /** Lagdelt: rollene, pakkene (i fullmaktsområdene) og eierne i forretningslaget, tjenestene med målsystem og plattformen i
+   *  applikasjonslaget og Altinn 3-plattformen i teknologilaget. Få tjenester (høyst 16 fra høyst 3 eiere og 3 pakker): én boks
+   *  per tjeneste, gruppert per eier. Ellers én kolonne per pakke med de første tjenestene og «+ N tjenester». */
+  amLagdelt(M, V) {
+    const L = amNy(), W = AM_W, K = this.K, D = K.D;
+    const tjMode = M.tj.size <= 16 && M.pakker.length <= 3 && M.eiere.length <= 3 && !M.direkte.length;
+    L.modus = tjMode ? 'tjenester' : 'pakker';
+    let y = 36;
+    // roller
+    const rb = new Map(), rolleY = y;
+    if (V.roller && M.roller.length) {
+      // pakkemodus: rollene står over pakkene (høyre kolonne er til eierne og plattformen)
+      const bredR = tjMode ? W - 80 : W - 80 - 270, maks = Math.max(3, Math.floor((bredR + 16) / (168 + 16))), vis = M.roller.length > maks ? M.roller.slice(0, maks - 1) : M.roller, n = vis.length + (vis.length < M.roller.length ? 1 : 0), rw = 168, g = 16;
+      let x = 40 + (bredR - (n * rw + (n - 1) * g)) / 2;
+      for (const r of vis) {
+        const l = r.egen ? { href: '', aria: '' } : r.vergemal ? this.amLenke('pakke', r.pakkeId) : this.amLenke('rolle', r.id);
+        rb.set(r.k, this.amBoks(L, { k: r.k, el: r.k, ikon: 'rolle', x, y, w: rw, h: 42, rx: 10, t: r.navn, u: this.amRolleU(r), fyll: AM_F.fo, href: r.egen ? '' : l.href, aria: l.aria }));
+        x += rw + g;
+      }
+      if (vis.length < M.roller.length) this.amBoks(L, { k: 'r+', el: null, ikon: '', x, y, w: rw, h: 42, rx: 10, t: '+ ' + amTall(M.roller.length - vis.length, 'rolle', 'roller'), u: 'Se alle i Utforsk', fyll: AM_F.fo, stipl: true, flere: true, href: M.utforsk, aria: '' });
+      y += 42 + 80;
+    }
+    // pakkene: kolonnene (pakkemodus) eller midtstilt (tjenestemodus)
+    const pakkeY = y, ph = 56;
+    // de pakkene som har flest tjenester i utsnittet (M.pakker er sortert slik), gruppert etter fullmaktsområde så rammene
+    // rundt områdene ikke overlapper
+    const ekstra = (M.direkte.length ? 1 : 0) + (M.utenPakke.length ? 1 : 0), maksP = 5 - (ekstra > 1 ? 1 : 0);
+    const visP = (M.pakker.length > maksP ? M.pakker.slice(0, maksP - 1) : M.pakker.slice()).sort((a, b) => M.omrader.indexOf(a.ti) - M.omrader.indexOf(b.ti) || b.tj.length - a.tj.length);
+    const flereP = M.pakker.length - visP.length;
+    L.visP = visP.length; L.flereP = flereP;
+    const kol = [...visP.map((p) => ({ p })), ...(flereP ? [{ flere: flereP }] : []), ...(M.direkte.length ? [{ direkte: true }] : []), ...(M.utenPakke.length && !tjMode ? [{ uten: true }] : [])];
+    const hoyreB = tjMode ? 0 : 270;   // pakkemodus: høyre kolonne til eierne og plattformen
+    const bred = W - 80 - hoyreB, n = Math.max(1, kol.length);
+    const kw = tjMode ? (n === 1 ? 300 : 260) : Math.min(230, (bred - (n - 1) * 16) / n), kg = tjMode ? 20 : 16;
+    let x0 = 40 + (bred - (n * kw + (n - 1) * kg)) / 2;
+    const pb = new Map();
+    kol.forEach((c, i) => {
+      c.x = x0 + i * (kw + kg); c.w = kw;
+      if (c.p) {
+        const l = this.amLenke('pakke', c.p.id, c.p.navn);
+        pb.set(c.p.pi, this.amBoks(L, { k: 'p:' + c.p.pi, el: 'p:' + c.p.pi, ikon: 'kontrakt', x: c.x, y: pakkeY, w: kw, h: ph, t: c.p.navn, u: (tjMode ? 'Tilgangspakke · ' : '') + K.tj(c.p.tj.length), fyll: AM_F.fo, href: l.href, aria: l.aria, wrap: !tjMode }));
+      } else if (c.flere) {
+        this.amBoks(L, { k: 'p+', el: null, ikon: '', x: c.x, y: pakkeY, w: kw, h: ph, t: '+ ' + amTall(c.flere, 'pakke', 'pakker'), u: 'med færre tjenester', fyll: AM_F.fo, stipl: true, flere: true, href: M.utforsk, aria: 'Se alle ' + M.pakker.length + ' pakkene i Utforsk' });
+      }
+    });
+    // fullmaktsområdene rundt pakkene sine (Grouping). En smal ramme får navnet på to linjer (uten «Fullmaktsområde:», ikonet
+    // øverst til høyre viser at det er en gruppering), så navnet kan leses
+    const omrR = [];
+    for (const ti of M.omrader) {
+      const bx = [...pb.entries()].filter(([pi]) => D.p[pi][6] === ti).map(([, b]) => b); if (!bx.length) continue;
+      // (rammene til områder side om side skal ikke overlappe: margen er under halve mellomrommet mellom kolonnene)
+      const m = Math.min(12, kg / 2 - 2), x1 = Math.min(...bx.map((b) => b.x)) - m, x2 = Math.max(...bx.map((b) => b.x + b.w)) + m;
+      omrR.push({ ti, x1, x2, to: amBredde('Fullmaktsområde: ' + D.th[ti][0], 12) > x2 - x1 - 40 });
+    }
+    // er én tittel for lang, står alle uten «Fullmaktsområde:» (likt), og smale rammer får navnet på to linjer
+    const kortO = omrR.some((r) => r.to), fTopp = omrR.some((r) => amBredde(D.th[r.ti][0], 12) > r.x2 - r.x1 - 40) ? 42 : 28;
+    for (const r of omrR) {
+      const ti = r.ti, l = this.amLenke('omrade', D.id.th[ti], D.th[ti][0]);
+      L.rammer.push({ k: 't:' + ti, el: 't:' + ti, x: r.x1, y: pakkeY - fTopp, w: r.x2 - r.x1, h: ph + fTopp + 12, t: 'Fullmaktsområde: ' + D.th[ti][0], kort: kortO ? D.th[ti][0] : '', toLinjer: fTopp > 28, stipl: true, ikon: 'gruppe', href: l.href, aria: l.aria });
+    }
+    // der linjen fra en rolle går inn i rammen: midt på pakken, eller til høyre for tittelen når tittelen er så bred at linjen
+    // ellers ville krysset den
+    const innX = (p) => {
+      const f = L.rammer.find((x) => x.k === 't:' + D.p[p.pi][6]), t0 = f ? f.kort || f.t : '', mx = f ? f.w - 40 : 0;
+      const tw = !f ? 0 : f.toLinjer && amBredde(t0, 12) > mx ? Math.min(mx, Math.max(...(() => { const l1 = amDel(t0, 12, mx)[0]; return [amBredde(l1, 12), amBredde(t0.slice(l1.length + 1), 12)]; })())) : Math.min(mx, amBredde(t0, 12));
+      const midt = p.x + p.w / 2;
+      return !f || f.x + 10 + tw + 6 < midt ? midt : p.x + p.w - 14;
+    };
+    // rolle–pakke: én linje per rolle og pakke; med mange (over 28) én linje per rolle til fullmaktsområdet
+    const par = [];
+    for (const r of M.roller) { const b = rb.get(r.k); if (!b) continue; for (const pi of r.pakker) if (pb.has(pi)) par.push([r, b, pi]); }
+    if (par.length <= 12) {
+      for (const [r, b, pi] of par) { const p = pb.get(pi), ix = innX(Object.assign({ pi }, p)); L.linjer.push({ type: 'assosiasjon', rel: [this.amRolleRel(r, pi)], d: amSti(b.x + b.w / 2, b.y + b.h, ix, pakkeY - fTopp) + ` L${r1(ix)} ${pakkeY}` }); }
+    } else {
+      const sett = new Set();
+      for (const [r, b, pi] of par) {
+        const ti = D.p[pi][6], f = L.rammer.find((x) => x.k === 't:' + ti), k = r.k + '>' + ti; if (!f || sett.has(k)) continue; sett.add(k);
+        L.linjer.push({ type: 'assosiasjon', rel: r.pakker.filter((p) => D.p[p][6] === ti).map((p) => this.amRolleRel(r, p)), d: amSti(b.x + b.w / 2, b.y + b.h, f.x + f.w - 30, f.y) });
+      }
+    }
+    y = pakkeY + ph + 22;
+    const appTopp = (yy) => yy;
+    let yA, bunnF;
+    const rammeTj = [];
+    if (tjMode) {
+      // tjenestemodus: rammer per eier side om side, med tjenestene i et rutenett og målsystemet under hver tjeneste
+      const grupper = V.eiere ? M.eiere : [{ k: '', navn: '', tj: [...M.tj.keys()] }];
+      const ng = grupper.length, gap = 24, fw = (W - 80 - (ng - 1) * gap) / ng, kolTj = ng === 1 ? 4 : ng === 2 ? 2 : 1;
+      // eierne står på høyde med pakkene når de får plass til høyre for fullmaktsområdet, ellers under
+      const fx1 = Math.max(40, ...L.rammer.map((f) => f.x + f.w), ...[...pb.values()].map((b) => b.x + b.w));
+      const eierHoyre = grupper.every((g, gi) => 40 + gi * (fw + gap) + fw - Math.min(220, fw - 120) - 10 > fx1 + 24);
+      const eierY = eierHoyre ? pakkeY + 5 : y + 18, eh = 46;
+      bunnF = (V.eiere && !eierHoyre ? eierY + eh : y) + 28;
+      yA = bunnF;
+      const radH = 44 + 16 + 28 + 18;
+      let maksH = 0;
+      grupper.forEach((g, gi) => {
+        const fx = 40 + gi * (fw + gap), fy = yA + 34, rader = Math.ceil(g.tj.length / kolTj), fh = 34 + rader * radH + 4;
+        const tittel = g.navn ? 'Tjenester fra ' + g.navn : 'Tjenester i utsnittet';
+        rammeTj.push({ g, fx, fy, fw, fh });
+        L.rammer.push({ k: 'f:' + gi, el: null, x: fx, y: fy, w: fw, h: fh, t: tittel, stipl: true });
+        const cw = (fw - 32 - (kolTj - 1) * 14) / kolTj;
+        g.tj.slice().sort((a, b) => K.SF[a].localeCompare(K.SF[b], 'nb')).forEach((si, i) => {
+          const t = M.tj.get(si), r = Math.floor(i / kolTj), c = i % kolTj, x = fx + 16 + c * (cw + 14), yy = fy + 34 + r * radH;
+          const hl = [...new Set(t.via.map((v) => v.h).filter(Boolean))].join(' / ');
+          this.amBoks(L, { k: 's:' + si, el: 's:' + si, ikon: 'tjeneste', x, y: yy, w: cw, h: 44, rx: 10, t: t.navn, u: V.handlinger ? hl || 'Uten regel' : '', fyll: AM_F.ap, href: ovSti('tjeneste', D.id.s[si]), aria: 'Tjeneste. Åpne tjenesten i Utforsk' });
+          this.amMalBoks(L, t, x + 18, yy + 60, cw - 36, V);
+        });
+        maksH = Math.max(maksH, fh);
+        if (V.eiere && g.k) {
+          const ew = Math.min(220, fw - 120), ex = fx + fw - ew - 10, l = this.amLenke('eier', g.id, g.navn);
+          this.amBoks(L, { k: g.k, el: g.k, ikon: 'aktor', x: ex, y: eierY, w: ew, h: eh, t: g.navn, u: 'Tjenesteeier · ' + K.tj(g.tj.length), fyll: AM_F.fo, href: l.href, aria: l.aria });
+          L.linjer.push({ type: 'eier', rel: g.tj.map((si) => 'Association:' + g.k + '>s:' + si), d: amSti(ex + ew / 2, eierY + eh, ex + ew / 2, fy, false), lbl: { x: ex + ew / 2 + 6, y: fy - 8, t: 'eier' } });
+        }
+      });
+      // pakke → rammene med tjenestene: ned fra pakken, bort til rammen, ned til rammen
+      const busY = pakkeY + ph + 12 + (V.eiere ? 0 : 6);
+      for (const p of M.pakker) {
+        const b = pb.get(p.pi); if (!b) continue;
+        rammeTj.forEach((f, fi) => {
+          const mine = p.tj.filter(([si]) => f.g.tj.includes(si)); if (!mine.length) return;
+          const dx = ng === 1 ? b.x + b.w / 2 : f.fx + 40 + fi * 0;
+          const sx = b.x + b.w / 2 + (M.pakker.length > 1 ? 0 : 0);
+          const d = Math.abs(sx - dx) < 1 ? amSti(sx, b.y + b.h, dx, f.fy, false) : `M${r1(sx)} ${r1(b.y + b.h)} L${r1(sx)} ${r1(busY)} L${r1(dx)} ${r1(busY)} L${r1(dx)} ${r1(f.fy)}`;
+          const hl = [...new Set(mine.map(([, h]) => h).filter(Boolean))];
+          L.linjer.push({ type: 'assosiasjon', rel: mine.map(([si]) => 'Association:p:' + p.pi + '>s:' + si), d, lbl: { x: dx + 8, y: f.fy - 10, t: 'gir tilgang til ' + K.tj(mine.length) + (V.handlinger && hl.length === 1 ? ' (' + hl[0] + ')' : '') } });
+        });
+      }
+      y = yA + 34 + maksH + 22;
+    } else {
+      // pakkemodus: én kolonne per pakke med de første tjenestene, «+ N tjenester» og målsystemene oppsummert
+      bunnF = y + 10;
+      yA = bunnF;
+      let maksY = yA + 40;
+      const yS = yA + 40, sh = 50;
+      kol.forEach((c) => {
+        let tjs = [], fra = '', tittelHref = M.utforsk;
+        if (c.p) { tjs = c.p.tj; fra = 'p:' + c.p.pi; tittelHref = ovSti('pakke', c.p.id); }
+        else if (c.direkte) {
+          tjs = M.direkte.map((si) => [si, (M.tj.get(si).via.find((v) => v.fra[0] !== 'p') || {}).h || '']);
+          fra = M.type === 'egen' ? 'g:' + M.id : 'r:' + K.IX.r.get(M.id);
+          L.rammer.push({ k: 'dk', el: null, x: c.x - 8, y: pakkeY - 8, w: c.w + 16, h: ph + 16, t: '', stipl: true });
+          this.amBoks(L, { k: 'dk-t', el: null, ikon: '', x: c.x, y: pakkeY, w: c.w, h: ph, t: M.type === 'egen' ? 'Enkelttilganger' : 'Direkte fra rollen', u: K.tj(tjs.length), fyll: AM_F.fo, stipl: true, notat: true });
+          const b = rb.get(fra);
+          if (b) L.linjer.push({ type: 'assosiasjon', rel: tjs.map(([si]) => 'Association:' + fra + '>s:' + si), d: amSti(b.x + b.w / 2, b.y + b.h, c.x + c.w / 2, pakkeY - 8) });
+        } else if (c.uten) {
+          // tjenesteeier: tjenestene som ikke ligger i noen tilgangspakke (bare eier–tjeneste)
+          tjs = M.utenPakke.map((si) => [si, '']); fra = 'u'; tittelHref = M.utforsk;
+          this.amBoks(L, { k: 'up-t', el: null, ikon: '', x: c.x, y: pakkeY, w: c.w, h: ph, t: 'Ikke i noen tilgangspakke', u: K.tj(tjs.length), fyll: AM_F.fo, stipl: true, notat: true, wrap: true });
+        } else return;
+        const vis = tjs.length > 4 ? tjs.slice(0, 3) : tjs;
+        let yy = yS;
+        vis.forEach(([si, h]) => {
+          const t = M.tj.get(si);
+          this.amBoks(L, { k: 's:' + si + '@' + fra, el: 's:' + si, ikon: 'tjeneste', x: c.x, y: yy, w: c.w, h: sh, rx: 10, wrap: true, liten: true, t: t.navn, u: V.handlinger && h ? h : t.e >= 0 ? D.e[t.e][0] : '', fyll: AM_F.ap, href: ovSti('tjeneste', D.id.s[si]), aria: 'Tjeneste. Åpne tjenesten i Utforsk' });
+          yy += sh + 10;
+        });
+        if (tjs.length > vis.length) {
+          this.amBoks(L, { k: 's+' + fra, el: null, ikon: '', x: c.x, y: yy, w: c.w, h: 30, rx: 10, t: '+ ' + K.tj(tjs.length - vis.length), fyll: AM_F.ap, stipl: true, flere: true, href: tittelHref, aria: `Se alle ${K.tj(tjs.length)} i Utforsk` });
+          yy += 40;
+        }
+        // målsystemene i kolonnen, oppsummert
+        const ms = tjs.map(([si]) => M.tj.get(si)), na = ms.filter((t) => t.mal.some((m) => m.type === 'ApplicationId')).length, nsc = ms.filter((t) => !t.mal.some((m) => m.type === 'ApplicationId') && t.mal.some((m) => m.type === 'MaskinportenScope')).length, nu = ms.length - na - nsc;
+        const deler = [na ? amTall(na, 'Altinn-app', 'Altinn-apper') : '', nsc ? nsc + ' API' : '', V.mangler && nu ? nu + ' ikke oppgitt' : ''].filter(Boolean);
+        if (deler.length) { const nh = 28 + deler.length * 16; this.amBoks(L, { k: 'mn' + fra, el: null, ikon: '', x: c.x, y: yy + 4, w: c.w, h: nh, t: 'Målsystem', linjer: deler, fyll: AM_F.mangler, notat: true, liten: true }); yy += nh + 10; }
+        if (c.p) { const b = pb.get(c.p.pi); L.linjer.push({ type: 'assosiasjon', rel: tjs.map(([si]) => 'Association:p:' + c.p.pi + '>s:' + si), d: amSti(b.x + b.w / 2, b.y + b.h, c.x + c.w / 2, yS, false), lbl: { x: c.x + c.w / 2 + 6, y: b.y + b.h + 27, t: K.tj(tjs.length) } }); }
+        maksY = Math.max(maksY, yy);
+      });
+      // eierne til høyre i forretningslaget
+      if (V.eiere && M.eiere.length) {
+        const ex = W - 40 - 230, maksE = 4, visE = M.eiere.length > maksE ? M.eiere.slice(0, maksE - 1) : M.eiere;
+        let ey = Math.min(rolleY, pakkeY) + 18;
+        const tot = (visE.length + (visE.length < M.eiere.length ? 1 : 0));
+        const eh = Math.max(30, Math.min(46, (pakkeY + ph - ey - (tot - 1) * 6) / tot));
+        L.tekster.push({ x: ex, y: ey - 6, t: 'Tjenesteeiere', fet: true });
+        visE.forEach((e) => { const l = this.amLenke('eier', e.id, e.navn); this.amBoks(L, { k: e.k, el: e.k, ikon: 'aktor', x: ex, y: ey, w: 230, h: eh, t: e.navn, u: eh >= 40 ? K.tj(e.tj.length) : '', fyll: AM_F.fo, href: l.href, aria: l.aria }); ey += eh + 6; });
+        if (visE.length < M.eiere.length) this.amBoks(L, { k: 'e+', el: null, ikon: '', x: ex, y: ey, w: 230, h: eh, t: '+ ' + amTall(M.eiere.length - visE.length, 'tjenesteeier', 'tjenesteeiere'), fyll: AM_F.fo, stipl: true, flere: true, href: M.utforsk, aria: 'Se alle tjenesteeierne i Utforsk' });
+      }
+      y = maksY + 10;
+    }
+    // plattformen i applikasjonslaget
+    const kk = ['k:autorisasjon', 'k:ressursregister', ...(M.el.has('k:maskinporten') ? ['k:maskinporten'] : [])];
+    let plattform;
+    if (tjMode) {
+      const pw = 250, g = 20, px = (W - (kk.length * pw + (kk.length - 1) * g)) / 2;
+      plattform = kk.map((k, i) => this.amBoks(L, { k, el: k, ikon: 'komp', x: px + i * (pw + g), y: y + 4, w: pw, h: 42, t: AM_PLATTFORM[k][0], u: AM_PLATTFORM[k][1], fyll: AM_F.ap }));
+      y += 4 + 42 + 24;
+    } else {
+      const px = W - 40 - 230; let py = yA + 40;
+      L.rammer.push({ k: 'pl', el: null, x: px - 10, y: py - 30, w: 250, h: kk.length * 50 + 36, t: kk.includes('k:maskinporten') ? 'Altinn 3 og Maskinporten' : 'Altinn 3 (systemer)', stipl: false, fyll: '#d9f6f6' });
+      plattform = kk.map((k) => { const b = this.amBoks(L, { k, el: k, ikon: 'komp', x: px, y: py, w: 230, h: 42, t: AM_PLATTFORM[k][0], u: AM_PLATTFORM[k][1], fyll: AM_F.ap }); py += 50; return b; });
+      y = Math.max(y, py + 16);
+    }
+    const yT = y;
+    this.amLag(L, 'Forretningslag', 0, bunnF, AM_F.bgF);
+    this.amLag(L, 'Applikasjonslag', bunnF, yT - bunnF, AM_F.bgA);
+    if (V.teknologi) {
+      const nw = 420, nx = tjMode ? (W - nw) / 2 : W - 40 - 230 - 95 - 60, ny = yT + 34;
+      const nxx = tjMode ? nx : Math.min(W - 40 - nw, nx);
+      this.amBoks(L, { k: 'n:altinn3', el: 'n:altinn3', ikon: 'node', x: nxx, y: ny, w: nw, h: 52, t: 'Altinn 3-plattformen', u: 'Kjører autorisasjonen, ressursregisteret og Altinn-appene', fyll: AM_F.te });
+      // én betjener-linje til hver Altinn-komponent (Maskinporten er Digdirs egen tjeneste og kjører ikke på Altinn 3)
+      const alt = plattform.filter((b) => b.k !== 'k:maskinporten');
+      if (tjMode) {
+        alt.forEach((b, i) => { const sx = nxx + nw * (i + 1) / (alt.length + 1); L.linjer.push({ type: 'betjening', rel: ['Serving:n:altinn3>' + b.k], d: amSti(sx, ny, b.x + b.w / 2, b.y + b.h), lbl: i === 0 ? { x: sx + 8, y: ny - 8, t: 'betjener' } : null }); });
+      } else {
+        // pakkemodus: komponentene står under hverandre til høyre; linjene går opp langs høyre kant og inn til hver komponent
+        const kx = W - 14;
+        alt.forEach((b, i) => L.linjer.push({ type: 'betjening', rel: ['Serving:n:altinn3>' + b.k], d: `M${r1(nxx + nw)} ${r1(ny + 26)} H${kx} V${r1(b.y + b.h / 2)} H${r1(b.x + b.w)}`, lbl: i === 0 ? { x: kx - 58, y: ny - 12, t: 'betjener' } : null }));
+      }
+      L.H = ny + 52 + 26;
+      this.amLag(L, 'Teknologilag', yT, L.H - yT, AM_F.bgT);
+    } else L.H = yT;
+    L.forklaring = tjMode
+      ? 'Lagdelt visning: rollene, pakken og tjenesteeierne i forretningslaget (gult), tjenestene med målsystemet under og Altinn-komponentene i applikasjonslaget (blått)' + (V.teknologi ? ', og plattformen i teknologilaget (grønt).' : '.')
+      : 'Lagdelt visning med én kolonne per tilgangspakke: de første tjenestene i pakken, «+ N tjenester» med lenke til Utforsk og målsystemene oppsummert. Utsnittet har for mange tjenester til at alle kan tegnes'
+        + (flereP ? `, så de ${visP.length} pakkene med flest tjenester er tegnet, og de andre ${flereP} er samlet i «+ ${flereP} pakker»` : '')
+        + (M.utenPakke.length ? `. ${K.tj(M.utenPakke.length)} ligger ikke i noen tilgangspakke og står i en egen kolonne` : '') + '.';
+    return L;
+  },
+  /** Bokser: rammer (nesting) i stedet for linjer. Fullmaktsområdet (Grouping) samler tilgangspakkene sine. I applikasjonslaget
+   *  står tjenestene i én ramme per tilgangspakke (det pakken gir tilgang til) når utsnittet har flere pakker, ellers per
+   *  tjenesteeier; de rammene er grupperinger for oversikt, ikke egne ArchiMate-elementer. */
+  amBokser(M, V) {
+    const L = amNy(), W = AM_W, K = this.K, D = K.D;
+    let y = 36, x = 30, hF = 0;
+    const flereOmr = M.omrader.length > 1;
+    // rollene (bare roller i Enhetsregisteret og Privatperson, og vergemålsområdet til en vergemålspakke)
+    if (V.roller && M.roller.length) {
+      const kolR = Math.max(1, Math.min(flereOmr ? 2 : 3, M.roller.length)), maks = kolR * 5, vis = M.roller.length > maks ? M.roller.slice(0, maks - 1) : M.roller, n = vis.length + (vis.length < M.roller.length ? 1 : 0), rader = Math.ceil(n / kolR);
+      const hva = M.pakker.length === 1 ? 'pakken' : 'pakkene';
+      const tittel = (M.type === 'rolle' ? 'Rollen' : M.type === 'egen' ? 'Den egne rollen og eldre rollevalg i den'
+        : M.roller.every((r) => r.vergemal) ? (M.roller.length === 1 ? 'Vergemålsområdet som ' : 'Vergemålsområdene som ') + hva + ' følger av'
+          : 'Roller som ' + hva + ' følger av') + ' (' + M.roller.length + ')';
+      const fw = Math.max(28 + kolR * 180 - 10, Math.min(560, amBredde(tittel, 12) + 40)), fh = 30 + rader * 36 + 8;
+      L.rammer.push({ k: 'fr', el: null, x, y, w: fw, h: fh, t: tittel, stipl: true });
+      vis.forEach((r, i) => {
+        const l = r.egen ? { href: '', aria: '' } : r.vergemal ? this.amLenke('pakke', r.pakkeId) : this.amLenke('rolle', r.id);
+        this.amBoks(L, { k: r.k, el: r.k, ikon: 'rolle', x: x + 14 + (i % kolR) * 180, y: y + 28 + Math.floor(i / kolR) * 36, w: 170, h: 30, rx: 8, t: r.navn, fyll: AM_F.fo, href: l.href, aria: l.aria, liten: true });
+      });
+      if (vis.length < M.roller.length) { const i = vis.length; this.amBoks(L, { k: 'r+', el: null, ikon: '', x: x + 14 + (i % kolR) * 180, y: y + 28 + Math.floor(i / kolR) * 36, w: 170, h: 30, rx: 8, t: '+ ' + (M.roller.length - vis.length) + ' til', fyll: AM_F.fo, stipl: true, flere: true, href: M.utforsk, aria: 'Se alle i Utforsk', liten: true }); }
+      hF = Math.max(hF, fh); x += fw + 30;
+    }
+    // fullmaktsområdene med pakkene (de med flest tjenester i utsnittet; høyst to rader)
+    const eierB = V.eiere && M.eiere.length ? 250 : 0, igjen = W - 30 - eierB - x;
+    const kolO = Math.max(1, Math.min(M.omrader.length, Math.floor((igjen + 16) / 236))), omr = M.omrader.slice(0, kolO * 2);
+    const ow = (igjen - (kolO - 1) * 16) / kolO;
+    // «følger av 10 roller»: rollene pakken følger automatisk av
+    const gisAv = (p) => { const l = M.roller.filter((x) => x.pakker.includes(p.pi)), n = l.length; return !n ? '' : l.every((x) => x.vergemal) ? 'vergemålsområdet' : amTall(n, 'rolle', 'roller'); };
+    const pu = (p) => K.tj(p.tj.length) + (V.roller && M.type !== 'rolle' && M.type !== 'egen' && gisAv(p) ? ' · følger av ' + gisAv(p) : '');
+    const kortB = omr.some((ti) => amBredde('Fullmaktsområde: ' + D.th[ti][0], 12) > ow - 40);
+    let oy = y, radH = 0;
+    omr.forEach((ti, oi) => {
+      if (oi && oi % kolO === 0) { oy += radH + 16; radH = 0; }
+      const ps = M.pakker.filter((p) => p.ti === ti), ox = x + (oi % kolO) * (ow + 16), l = this.amLenke('omrade', D.id.th[ti], D.th[ti][0]);
+      const t = 'Fullmaktsområde: ' + D.th[ti][0], kort = kortB ? D.th[ti][0] : '';
+      if (ps.length === 1 && omr.length === 1) {
+        const p = ps[0], hl = [...new Set(p.tj.map(([, h]) => h).filter(Boolean).flatMap((h) => h.split(' · ')))];
+        L.rammer.push({ k: 't:' + ti, el: 't:' + ti, x: ox, y: oy, w: ow, h: 132, t, kort, stipl: true, ikon: 'gruppe', href: l.href, aria: l.aria });
+        const lp = this.amLenke('pakke', p.id, p.navn);
+        this.amBoks(L, { k: 'p:' + p.pi, el: 'p:' + p.pi, ikon: 'kontrakt', x: ox + 20, y: oy + 30, w: ow - 40, h: 86, t: 'Tilgangspakken ' + p.navn, linjer: [pu(p), hl.length ? 'Handlinger: ' + amListe(hl) : ''], fyll: AM_F.fo, href: lp.href, aria: lp.aria, stor: true });
+        radH = Math.max(radH, 132);
+        return;
+      }
+      const kolP = ow > 440 ? 2 : 1, pw = (ow - 28 - (kolP - 1) * 10) / kolP, maks = omr.length > 1 ? kolP * 3 : 8, vis = ps.length > maks ? ps.slice(0, maks - 1) : ps, n = vis.length + (vis.length < ps.length ? 1 : 0), rader = Math.ceil(n / kolP);
+      const fh = 30 + rader * 60 + 6;
+      L.rammer.push({ k: 't:' + ti, el: 't:' + ti, x: ox, y: oy, w: ow, h: fh, t, kort, stipl: true, ikon: 'gruppe', href: l.href, aria: l.aria });
+      vis.forEach((p, i) => { const lp = this.amLenke('pakke', p.id, p.navn); this.amBoks(L, { k: 'p:' + p.pi, el: 'p:' + p.pi, ikon: 'kontrakt', x: ox + 14 + (i % kolP) * (pw + 10), y: oy + 28 + Math.floor(i / kolP) * 60, w: pw, h: 54, t: p.navn, u: pu(p), wrap: true, fyll: AM_F.fo, href: lp.href, aria: lp.aria }); });
+      if (vis.length < ps.length) { const i = vis.length; this.amBoks(L, { k: 'p+' + ti, el: null, ikon: '', x: ox + 14 + (i % kolP) * (pw + 10), y: oy + 28 + Math.floor(i / kolP) * 60, w: pw, h: 54, t: '+ ' + amTall(ps.length - vis.length, 'pakke', 'pakker'), fyll: AM_F.fo, stipl: true, flere: true, href: ovSti('omrade', D.id.th[ti]), aria: 'Se alle pakkene i ' + D.th[ti][0] + ' i Utforsk' }); }
+      radH = Math.max(radH, fh);
+    });
+    hF = Math.max(hF, oy - y + radH);
+    const flereO = M.omrader.length - omr.length;
+    if (flereO) L.tekster.push({ x, y: y + hF + 18, t: '+ ' + amTall(flereO, 'fullmaktsområde', 'fullmaktsområder') + ' til med ' + amTall(M.omrader.slice(omr.length).reduce((s, ti) => s + M.pakker.filter((p) => p.ti === ti).length, 0), 'pakke', 'pakker') + ' (se teksten under diagrammet)' });
+    // eierne
+    if (eierB) {
+      const ex = W - 30 - 220, maks = 4, vis = M.eiere.length > maks ? M.eiere.slice(0, maks - 1) : M.eiere;
+      vis.forEach((e, i) => { const l = this.amLenke('eier', e.id, e.navn); this.amBoks(L, { k: e.k, el: e.k, ikon: 'aktor', x: ex, y: y + 4 + i * 58, w: 220, h: 50, t: e.navn, u: 'Tjenesteeier, ' + K.tj(e.tj.length), fyll: AM_F.fo, href: l.href, aria: l.aria }); });
+      if (vis.length < M.eiere.length) this.amBoks(L, { k: 'e+', el: null, ikon: '', x: ex, y: y + 4 + vis.length * 58, w: 220, h: 50, t: '+ ' + amTall(M.eiere.length - vis.length, 'tjenesteeier', 'tjenesteeiere'), fyll: AM_F.fo, stipl: true, flere: true, href: M.utforsk, aria: 'Se alle tjenesteeierne i Utforsk' });
+      hF = Math.max(hF, (vis.length + (vis.length < M.eiere.length ? 1 : 0)) * 58);
+    }
+    const bunnF = y + hF + (flereO ? 30 : 16);
+    // applikasjonslaget: tjenestene per tilgangspakke (flere pakker) eller per tjenesteeier, og Altinn-systemene
+    const yA = bunnF + 36;
+    const sk = ['k:autorisasjon', 'k:ressursregister', ...(M.el.has('k:maskinporten') ? ['k:maskinporten'] : [])];
+    const sysB = 300, tjB = W - 60 - sysB - 30;
+    let grupper, perPakke = M.pakker.length > 1;
+    if (perPakke) {
+      const vp = M.pakker.slice(0, 4);
+      grupper = vp.map((p) => ({ k: 'p:' + p.pi, t: p.navn + ' gir tilgang til', tj: p.tj.map(([si]) => si), href: ovSti('pakke', p.id) }));
+      if (M.direkte.length) grupper.push({ k: 'dk', t: M.type === 'egen' ? 'Enkelttilganger' : 'Direkte fra rollen', tj: M.direkte.slice(), href: M.utforsk });
+      if (M.utenPakke.length) grupper.push({ k: 'u', t: 'Ikke i noen tilgangspakke', tj: M.utenPakke.slice(), href: M.utforsk });
+      if (M.pakker.length > vp.length) L.tekster.push({ x: 30, y: 0, t: '+ ' + amTall(M.pakker.length - vp.length, 'tilgangspakke', 'tilgangspakker') + ' til med færre tjenester (se teksten under diagrammet)', etter: true });
+    } else {
+      const eg = V.eiere ? M.eiere : [{ k: '', navn: '', tj: [...M.tj.keys()] }];
+      grupper = eg.slice(0, 2).map((g, gi) => ({ k: 'fa' + gi, t: (g.navn ? g.navn + ': tjenestene' : 'Tjenestene') + (M.type === 'pakke' ? ' i ' + M.navn : ''), tj: g.tj.slice().sort((a, b) => K.SF[a].localeCompare(K.SF[b], 'nb')), href: g.id ? ovSti('eier', g.id) : M.utforsk }));
+      if (eg.length > 2) L.tekster.push({ x: 30, y: 0, t: '+ ' + amTall(eg.length - 2, 'tjenesteeier', 'tjenesteeiere') + ' til med ' + K.tj(eg.slice(2).reduce((s, g) => s + g.tj.length, 0)) + ' (se teksten under diagrammet)', etter: true });
+    }
+    const ng = grupper.length, kolG = ng > 1 ? 2 : 1, gw = (tjB - (kolG - 1) * 16) / kolG, kolT = gw > 600 ? 2 : 1;
+    const maksT = perPakke ? 4 : kolT === 2 ? 12 : 8;
+    let gy = yA, gH = 0, hA = 0;
+    grupper.forEach((g, gi) => {
+      if (gi && gi % kolG === 0) { gy += gH + 16; gH = 0; }
+      const gx = 30 + (gi % kolG) * (gw + 16), tjs = g.tj;
+      const vis = tjs.length > maksT ? tjs.slice(0, maksT - 1) : tjs, n = vis.length + (vis.length < tjs.length ? 1 : 0), rader = Math.ceil(n / kolT), tw = (gw - 28 - (kolT - 1) * 10) / kolT;
+      const fh = 30 + rader * 46 + 6;
+      L.rammer.push({ k: 'fa:' + g.k, el: null, x: gx, y: gy, w: gw, h: fh, t: g.t + ' (' + K.tj(tjs.length) + ')', stipl: false, fyll: '#d9f6f6' });
+      vis.forEach((si, i) => {
+        const t = M.tj.get(si), mt = this.amMalTekst(t);
+        this.amBoks(L, { k: 's:' + si + '@' + g.k, el: 's:' + si, ikon: 'tjeneste', x: gx + 14 + (i % kolT) * (tw + 10), y: gy + 28 + Math.floor(i / kolT) * 46, w: tw, h: 38, rx: 10, t: t.navn, u: mt || (V.mangler ? 'Målsystem ikke oppgitt' : ''), fyll: AM_F.ap, href: ovSti('tjeneste', D.id.s[si]), aria: 'Tjeneste. Åpne tjenesten i Utforsk' });
+      });
+      if (vis.length < tjs.length) { const i = vis.length; this.amBoks(L, { k: 's+' + g.k, el: null, ikon: '', x: gx + 14 + (i % kolT) * (tw + 10), y: gy + 28 + Math.floor(i / kolT) * 46, w: tw, h: 38, rx: 10, t: '+ ' + K.tj(tjs.length - vis.length), fyll: AM_F.ap, stipl: true, flere: true, href: g.href, aria: 'Se alle tjenestene i Utforsk' }); }
+      gH = Math.max(gH, fh); hA = gy - yA + gH;
+    });
+    const sx = W - 30 - sysB;
+    sk.forEach((k) => M.nyEl(k, 'komp', AM_PLATTFORM[k][0], { kilde: k === 'k:maskinporten' ? 'Digdir' : 'Altinn 3' }, AM_PLATTFORM[k][1]));
+    const sh = 30 + sk.length * 46 + 6;
+    L.rammer.push({ k: 'sys', el: null, x: sx, y: yA, w: sysB, h: sh, t: sk.includes('k:maskinporten') ? 'Altinn 3 og Maskinporten' : 'Altinn 3 (systemer)', stipl: false, fyll: '#d9f6f6' });
+    sk.forEach((k, i) => this.amBoks(L, { k, el: k, ikon: 'komp', x: sx + 14, y: yA + 28 + i * 46, w: sysB - 28, h: 40, t: AM_PLATTFORM[k][0], u: AM_PLATTFORM[k][1], fyll: AM_F.ap }));
+    hA = Math.max(hA, sh);
+    const etter = L.tekster.filter((t) => t.etter);
+    etter.forEach((t, i) => { t.y = yA + hA + 18 + i * 18; });
+    hA += etter.length * 18 + (etter.length ? 8 : 0);
+    const yT = yA + hA + 20;
+    this.amLag(L, 'Forretningslag', 0, bunnF, AM_F.bgF);
+    this.amLag(L, 'Applikasjonslag', bunnF, yT - bunnF, AM_F.bgA);
+    if (V.teknologi) {
+      this.amBoks(L, { k: 'n:altinn3', el: 'n:altinn3', ikon: 'node', x: 30, y: yT + 34, w: W - 60, h: 52, t: 'Altinn 3-plattformen', u: 'Kjører Altinn Autorisasjon, Ressursregisteret og Altinn-appene', fyll: AM_F.te });
+      L.H = yT + 34 + 52 + 22;
+      this.amLag(L, 'Teknologilag', yT, L.H - yT, AM_F.bgT);
+    } else L.H = yT;
+    L.forklaring = 'Boksvisning: rammer i stedet for linjer. Fullmaktsområdet (Grouping) samler tilgangspakkene sine. '
+      + (perPakke ? 'I applikasjonslaget står tjenestene i én ramme per tilgangspakke (det pakken gir tilgang til), de pakkene med flest tjenester først. ' : 'I applikasjonslaget står tjenestene i én ramme per tjenesteeier. ')
+      + 'De rammene, og rammen rundt rollene, er bare grupperinger for oversikt. '
+      + (V.roller && M.type !== 'rolle' && M.type !== 'egen' ? 'Hvor mange roller som gir hver pakke, står i pakkeboksen; hvilke roller det er, står i teksten under diagrammet og i Lagdelt.' : 'Linjene står i Lagdelt.');
+    return L;
+  },
+  /** Systemer: applikasjonssamarbeid. Sluttbrukersystemet er et eksempel; målsystemene er fra dataene. */
+  amSystemer(M, V) {
+    this.amSystemElementer(M);
+    const L = amNy(), W = AM_W, K = this.K, D = K.D;
+    const pakkeTekst = M.pakker.length === 1 ? 'pakken ' + M.pakker[0].navn : M.pakker.length ? amTall(M.pakker.length, 'pakke', 'pakker') + ' i utsnittet' : 'tilgangene i utsnittet';
+    this.amBoks(L, { k: 'b:virksomhet', el: 'b:virksomhet', ikon: 'aktor', x: 60, y: 40, w: 240, h: 56, t: 'Virksomheten', u: 'Bruker sluttbrukersystemet', fyll: AM_F.fo });
+    this.amBoks(L, { k: 'b:systembruker', el: 'b:systembruker', ikon: 'rolle', x: 540, y: 40, w: 280, h: 56, rx: 10, t: 'Systembruker', u: 'Har fått ' + pakkeTekst, fyll: AM_F.fo });
+    const e0 = M.eiere[0];
+    if (V.eiere && e0) { const l = this.amLenke('eier', e0.id, e0.navn); this.amBoks(L, { k: e0.k, el: e0.k, ikon: 'aktor', x: 1040, y: 40, w: 280, h: 56, t: e0.navn, u: 'Tjenesteeier' + (M.eiere.length > 1 ? ' (og ' + amTall(M.eiere.length - 1, 'annen', 'andre') + ')' : ''), fyll: AM_F.fo, href: l.href, aria: l.aria }); }
+    const yA = 128, y1 = yA + 44;
+    this.amBoks(L, { k: 'k:sluttbruker', el: 'k:sluttbruker', ikon: 'komp', x: 60, y: y1, w: 260, h: 56, t: 'Lønnssystem (eksempel)', u: 'Sluttbrukersystem, ikke fra dataene', fyll: '#ffffff', stipl: true, eksempel: true });
+    this.amBoks(L, { k: 'k:maskinporten', el: 'k:maskinporten', ikon: 'komp', x: 400, y: y1, w: 230, h: 56, t: 'Maskinporten', u: 'Utsteder token', fyll: AM_F.ap });
+    this.amBoks(L, { k: 'k:autorisasjon', el: 'k:autorisasjon', ikon: 'komp', x: 710, y: y1, w: 270, h: 56, t: 'Altinn Autorisasjon', u: 'Sjekker systembrukerens pakker', fyll: AM_F.ap });
+    const fl = (k, rel, d, lbl) => L.linjer.push({ type: k, rel, d, lbl });
+    fl('flyt', ['Flow:k:sluttbruker>k:maskinporten'], amSti(320, y1 + 28, 400, y1 + 28, false), { x: 326, y: y1 + 20, t: 'ber om token' });
+    fl('flyt', ['Flow:k:maskinporten>k:autorisasjon'], amSti(630, y1 + 28, 710, y1 + 28, false), { x: 634, y: y1 + 20, t: 'sjekker' });
+    fl('betjening', ['Serving:k:sluttbruker>b:virksomhet'], amSti(180, y1, 180, 96, false), { x: 186, y: y1 - 14, t: 'betjener' });
+    fl('assosiasjon', ['Association:b:systembruker>k:autorisasjon'], amSti(680, 96, 845, y1), { x: 770, y: 130, t: 'registrert i' });
+    // målsystemene fra dataene
+    const yM = y1 + 112;
+    const tjs = [...M.tj.values()].sort((a, b) => (b.mal.length > 0) - (a.mal.length > 0) || a.navn.localeCompare(b.navn, 'nb'));
+    const med = tjs.filter((t) => t.mal.length), uten = tjs.filter((t) => !t.mal.length);
+    const maks = 6, vis = med.length > maks ? med.slice(0, maks - 1) : med;
+    const rader = vis.length + (vis.length < med.length ? 1 : 0);
+    const fh = 34 + Math.max(1, rader) * 56 + (V.mangler && uten.length && !med.length ? 70 : 0);
+    L.rammer.push({ k: 'ms', el: null, x: 40, y: yM, w: W - 80, h: fh, t: 'Målsystemer fra tjenesteregisteret (' + amTall(med.length, 'tjeneste', 'tjenester') + ' med målsystem av ' + M.tj.size + ')', stipl: true });
+    vis.forEach((t, i) => {
+      const yy = yM + 34 + i * 56, a = t.mal.find((m) => m.type === 'ApplicationId'), s = t.mal.find((m) => m.type === 'MaskinportenScope'), m = a || s, k = (a ? 'ma:' : 'mi:') + m.ref;
+      this.amBoks(L, { k, el: k, ikon: a ? 'komp' : 'grensesnitt', x: 60, y: yy, w: 430, h: 46, t: (a ? 'Altinn-app ' : 'API ') + m.ref, u: a ? 'Målsystem fra app-id (ApplicationId)' : 'Målsystem fra Maskinporten-scope (Application Interface)', fyll: AM_F.ap });
+      this.amBoks(L, { k: 's:' + t.si, el: 's:' + t.si, ikon: 'tjeneste', x: 620, y: yy, w: 400, h: 46, rx: 10, t: t.navn, u: 'Tjeneste' + (t.e >= 0 ? ' · ' + D.e[t.e][0] : ''), fyll: AM_F.ap, href: ovSti('tjeneste', D.id.s[t.si]), aria: 'Tjeneste. Åpne tjenesten i Utforsk' });
+      L.linjer.push({ type: a ? 'realisering' : 'tilordning', rel: [(a ? 'Realization:' : 'Assignment:') + k + '>s:' + t.si], d: amSti(490, yy + 23, 620, yy + 23, false), lbl: { x: 500, y: yy + 15, t: a ? 'realiserer' : 'eksponerer' } });
+    });
+    if (vis.length < med.length) this.amBoks(L, { k: 'ms+', el: null, ikon: '', x: 60, y: yM + 34 + vis.length * 56, w: 430, h: 40, t: '+ ' + amTall(med.length - vis.length, 'målsystem', 'målsystemer') + ' til', fyll: AM_F.ap, stipl: true, flere: true, href: M.utforsk, aria: 'Se alle tjenestene i Utforsk' });
+    if (V.mangler && uten.length) {
+      const ux = med.length ? 1060 : 60, uy = med.length ? yM + 34 : yM + 34;
+      this.amBoks(L, { k: 'x-sys', el: null, ikon: 'komp', x: ux, y: uy, w: med.length ? 240 : 520, h: 96, t: 'Målsystem ikke oppgitt', linjer: [amTall(uten.length, 'tjeneste', 'tjenester') + ' uten app-id eller API-scope', 'i tjenesteregisteret, f.eks.', amKutt(uten[0].navn, 10.5, med.length ? 210 : 490)], fyll: AM_F.mangler, stipl: true, mangler: true });
+    }
+    if (!med.length && !(V.mangler && uten.length)) L.tekster.push({ x: 60, y: yM + 60, t: 'Ingen av tjenestene har oppgitt målsystem.' });
+    fl('flyt', med.slice(0, 1).map((t) => { const m = t.mal[0]; return 'Flow:' + (m.type === 'ApplicationId' ? 'ma:' : 'mi:') + m.ref + '>k:autorisasjon'; }), amSti(845, yM, 845, y1 + 56, false), { x: 852, y: yM - 14, t: 'spør om tilgang (ja/nei)' });
+    fl('flyt', med.map((t) => { const m = t.mal[0]; return 'Flow:k:sluttbruker>' + (m.type === 'ApplicationId' ? 'ma:' : 'mi:') + m.ref; }), amSti(190, y1 + 56, 275, yM), { x: 206, y: yM - 14, t: 'kaller med token (dataflyt)' });
+    if (V.eiere && e0) L.linjer.push({ type: 'eier', rel: e0.tj.map((si) => 'Association:' + e0.k + '>s:' + si), d: amSti(1180, 96, 1180, yM, false), lbl: { x: 1186, y: yM - 14, t: 'eier' } });
+    const yT = yM + fh + 24;
+    this.amLag(L, 'Forretningslag', 0, yA, AM_F.bgF);
+    this.amLag(L, 'Applikasjonslag', yA, yT - yA, AM_F.bgA);
+    if (V.teknologi) {
+      this.amBoks(L, { k: 'n:altinn3', el: 'n:altinn3', ikon: 'node', x: 470, y: yT + 34, w: 420, h: 50, t: 'Altinn 3-plattformen', u: 'Kjører Altinn Autorisasjon (Maskinporten er Digdirs egen)', fyll: AM_F.te });
+      // rundt målsystemene på høyre side, til Autorisasjon. Maskinporten kjører ikke på Altinn 3, så den har ingen slik linje
+      L.linjer.push({ type: 'betjening', rel: ['Serving:n:altinn3>k:autorisasjon'], d: `M890 ${yT + 59} H${W - 22} V${y1 + 28} H980`, lbl: { x: W - 92, y: yT + 50, t: 'betjener' } });
+      L.H = yT + 34 + 50 + 24;
+      this.amLag(L, 'Teknologilag', yT, L.H - yT, AM_F.bgT);
+    } else L.H = yT;
+    L.forklaring = 'Systemvisning (applikasjonssamarbeid): hvordan et sluttbrukersystem (eksempel) bruker ' + pakkeTekst + ' via en systembruker, og målsystemene tjenesteregisteret oppgir for tjenestene.';
+    return L;
+  },
+  /** Diagrammet som SVG. iSiden: med lenker (fokus og klikk) og klasser for temaene; ellers en frittstående fil med faste farger. */
+  amSvg(L, tittel, iSiden) {
+    const W = L.W, H = L.H, ut = [], s = AM_F.strek, e = esc;
+    const ff = iSiden ? '' : ' font-family="\'Source Sans 3\', Arial, Helvetica, sans-serif"';
+    ut.push(`<svg xmlns="http://www.w3.org/2000/svg" class="am-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"${ff}${iSiden ? ' role="group" aria-labelledby="am-svg-t am-svg-d"' : ' role="img"'}>`);
+    ut.push(`<title${iSiden ? ' id="am-svg-t"' : ''}>${e(tittel)}</title><desc${iSiden ? ' id="am-svg-d"' : ''}>${e(L.forklaring)}${iSiden ? ' Diagrammet står også som tekst under.' : ''}</desc>`);
+    // pilspissene: halv pil (rettet assosiasjon), åpen pil (tilordning, betjening), fylt pil (flyt), hul trekant (realisering),
+    // prikk (starten av tilordning) og hul rombe (starten av aggregering)
+    ut.push(`<defs><marker id="am-m-pil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="am-m-strek" d="M0 0L10 5L0 10" fill="none" stroke="${s}"/></marker><marker id="am-m-halv" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="am-m-strek" d="M1 0.5L9.5 5" fill="none" stroke="${s}" stroke-width="1.3"/></marker><marker id="am-m-halv-e" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path class="am-m-strek" d="M1 0.5L9.5 5" fill="none" stroke="${AM_F.eier}" stroke-width="1.3"/></marker><marker id="am-m-flyt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="am-m-fyll" d="M0 0L10 5L0 10z" fill="${s}"/></marker><marker id="am-m-real" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path class="am-m-hul" d="M0 0L10 5L0 10z" fill="#ffffff" stroke="${s}"/></marker><marker id="am-m-prikk" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7"><circle class="am-m-fyll" cx="5" cy="5" r="4" fill="${s}"/></marker><marker id="am-m-rombe" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="14" markerHeight="9" orient="auto"><path class="am-m-hul" d="M1 5L8 1L15 5L8 9z" fill="#ffffff" stroke="${s}"/></marker></defs>`);
+    // bakgrunnen der en tekst står (til «glorien» rundt tekst som kan ligge over linjer)
+    const fylte = L.rammer.filter((f) => f.fyll && f.fyll !== 'none');
+    const bgVed = (x, y) => { const f = fylte.filter((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; if (f) return f.fyll; const l = L.lag.find((g) => y >= g.y && y < g.y + g.h); return l ? l.bg : '#ffffff'; };
+    const halo = (bg) => ` paint-order="stroke" stroke="${bg}" stroke-width="4" stroke-linejoin="round"`;
+    // tekst som kan være for lang: den synlige delen, «…» (skjult for skjermlesere) og resten gjennomsiktig og klippet bort,
+    // så hele teksten er tekstinnholdet (navnet på lenken begynner med den, WCAG 2.5.3) og bare det som får plass, vises
+    let nk = 0;
+    const tekst = (kls, x, y, t, fs, maks, attr = '') => {
+      t = String(t || '');
+      if (amBredde(t, fs) <= maks) return `<text class="${kls}" x="${r1(x)}" y="${r1(y)}" font-size="${fs}"${attr}>${e(t)}</text>`;
+      // (litt romslig: bredden er anslått, og «…» skal alltid synes helt)
+      // kuttet mellom to ord: skjermlesere og axe setter mellomrom mellom delene, så et ord delt i to ville ikke stått i navnet
+      let vis = amKutt(t, fs, maks - 8).slice(0, -1); const sp = vis.lastIndexOf(' '), id = 'am-k' + (iSiden ? '' : 'f') + (++nk);
+      if (sp <= 0 && t[vis.length] !== ' ') {
+        // ett langt ord: hele teksten i én tekstnode, klippet der «…» begynner
+        const cw = amBredde(vis, fs);
+        return `<clipPath id="${id}"><rect x="${r1(x - 2)}" y="${r1(y - fs * 1.2)}" width="${r1(cw + 2)}" height="${r1(fs * 1.7)}"/></clipPath><text class="${kls}" x="${r1(x)}" y="${r1(y)}" font-size="${fs}"${attr} clip-path="url(#${id})">${e(t)}</text><text class="am-kuttmerke" aria-hidden="true" x="${r1(x + cw)}" y="${r1(y)}" font-size="${fs}"${attr}>…</text>`;
+      }
+      if (sp > 0 && t[vis.length] !== ' ') vis = vis.slice(0, sp);
+      vis = vis.replace(/[\s,;:·–-]+$/, '');
+      const rest = t.slice(vis.length);
+      return `<clipPath id="${id}"><rect x="${r1(x - 2)}" y="${r1(y - fs * 1.2)}" width="${r1(maks + 6)}" height="${r1(fs * 1.7)}"/></clipPath><text class="${kls}" x="${r1(x)}" y="${r1(y)}" font-size="${fs}"${attr} clip-path="url(#${id})">${e(vis)}<tspan aria-hidden="true">…</tspan><tspan fill-opacity="0" stroke-opacity="0">${e(rest)}</tspan></text>`;
+    };
+    ut.push('<g aria-hidden="true">');
+    for (const l of L.lag) ut.push(`<rect class="am-lag" x="0" y="${r1(l.y)}" width="${W}" height="${r1(l.h)}" fill="${l.bg}"/><line class="am-lagkant" x1="0" x2="${W}" y1="${r1(l.y)}" y2="${r1(l.y)}" stroke="#bbbbbb"/>`);
+    ut.push('</g>');
+    const ikon = (k, x, y) => (k && AM_IKON[k] ? `<g class="am-ikon" transform="translate(${r1(x)},${r1(y)})" fill="none" stroke="${s}" stroke-width="1.1">${AM_IKON[k]}</g>` : '');
+    // rammene: de fylte (grupperinger av systemer og tjenester) under linjene; de stiplede (fullmaktsområder o.l.) over linjene,
+    // med tittelen på bakgrunnsfargen, så en linje aldri går gjennom tittelen
+    const ramme = (f) => {
+      const t0 = f.kort || f.t, bg = f.fyll && f.fyll !== 'none' ? f.fyll : bgVed(f.x + 12, f.y + 14), at = ` font-weight="600" fill="#111111"${halo(bg)}`, mx = f.w - 40;
+      let tt = '';
+      const l1 = t0 && f.toLinjer && amBredde(t0, 12) > mx ? amDel(t0, 12, mx)[0] : '';
+      if (l1 && !l1.endsWith('…')) tt = tekst('am-rammetittel am-halo', f.x + 10, f.y + 16, l1, 12, mx, at) + ' ' + tekst('am-rammetittel am-halo', f.x + 10, f.y + 30, t0.slice(l1.length + 1), 12, mx, at);
+      else if (t0) tt = tekst('am-rammetittel am-halo', f.x + 10, f.y + 18, t0, 12, mx, at);
+      const g = `<rect class="am-ramme" x="${r1(f.x)}" y="${r1(f.y)}" width="${r1(f.w)}" height="${r1(f.h)}" fill="${f.fyll || 'none'}" stroke="${s}"${f.stipl ? ' stroke-dasharray="6 4"' : ''}/>${ikon(f.ikon, f.x + f.w - 22, f.y + 6)}${tt}`;
+      // navnet begynner med den synlige teksten (WCAG 2.5.3), og forteller så hva lenken gjør
+      if (iSiden && f.href) ut.push(`<a class="am-lenke am-rammelenke" href="${e(f.href)}" aria-label="${e(f.t + '. ' + f.aria)}">${g}</a>`); else ut.push(`<g aria-hidden="true">${g}</g>`);
+    };
+    L.rammer.filter((f) => f.fyll && f.fyll !== 'none').forEach(ramme);
+    ut.push('<g aria-hidden="true">');
+    const ST = { assosiasjon: [s, '', 'am-m-halv'], eier: [AM_F.eier, '', 'am-m-halv-e'], aggregering: [s, '', ''], realisering: [s, '5 3', 'am-m-real'], tilordning: [s, '', 'am-m-pil'], betjening: ['#3d6b2c', '', 'am-m-pil'], flyt: [s, '5 3', 'am-m-flyt'] };
+    for (const l of L.linjer) {
+      const st = ST[l.type] || [s, '', ''];
+      const start = l.type === 'tilordning' ? ' marker-start="url(#am-m-prikk)"' : l.type === 'aggregering' ? ' marker-start="url(#am-m-rombe)"' : '';
+      ut.push(`<path class="am-linje am-linje-${l.type}" d="${l.d}" fill="none" stroke="${st[0]}"${st[1] ? ` stroke-dasharray="${st[1]}"` : ''}${st[2] ? ` marker-end="url(#${st[2]})"` : ''}${start}/>`);
+    }
+    ut.push('</g>');
+    L.rammer.filter((f) => !(f.fyll && f.fyll !== 'none')).forEach(ramme);
+    ut.push('<g aria-hidden="true">');
+    for (const l of L.lag) ut.push(`<text class="am-lagnavn am-halo" x="14" y="${r1(l.y + 20)}" font-size="12" font-weight="700" letter-spacing="1" fill="#4d4d38"${halo(l.bg)}>${e(l.navn.toUpperCase())}</text>`);
+    for (const l of L.linjer) if (l.lbl && l.lbl.t) ut.push(`<text class="am-etikett am-halo" x="${r1(l.lbl.x)}" y="${r1(l.lbl.y)}" font-size="10.5" fill="${l.type === 'eier' ? '#5c4620' : '#3d3d3d'}"${halo(bgVed(l.lbl.x, l.lbl.y))}>${e(l.lbl.t)}</text>`);
+    for (const t of L.tekster) ut.push(`<text class="am-fritekst" x="${r1(t.x)}" y="${r1(t.y)}" font-size="${t.liten ? 10.5 : 11.5}"${t.fet ? ' font-weight="700"' : ''} fill="#3d3d3d">${e(t.t)}</text>`);
+    ut.push('</g>');
+    for (const b of L.bokser) {
+      const fs = b.liten ? 11.5 : b.stor ? 13 : 12.5, ik = b.ikon ? 30 : 8, maksT = b.w - 10 - ik;
+      const g = [];
+      const kls = 'am-boks' + (b.mangler ? ' am-mangler' : '') + (b.flere ? ' am-flere' : '') + (b.eksempel ? ' am-eksempel' : '') + (b.notat ? ' am-notat' : '');
+      if (b.notat) g.push(`<path class="${kls}" d="M${r1(b.x)} ${r1(b.y)} H${r1(b.x + b.w - 10)} L${r1(b.x + b.w)} ${r1(b.y + 10)} V${r1(b.y + b.h)} H${r1(b.x)} Z" fill="${b.fyll}" stroke="#777777"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
+      else g.push(`<rect class="${kls}" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${b.rx}" fill="${b.fyll}" stroke="${b.mangler ? '#777777' : s}"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
+      g.push(ikon(b.ikon, b.x + b.w - 22, b.y + 6));
+      const tx = b.x + 10, fT = ` fill="${b.mangler ? '#333333' : '#111111'}"`, fU = ' fill="#3d3d3d"';
+      const l1 = b.wrap && amBredde(b.t, fs) > maksT ? amDel(b.t, fs, maksT)[0] : '';
+      if (l1 && !l1.endsWith('…')) {
+        // (mellomrommet mellom linjene er med i tekstinnholdet, så ordene ikke smelter sammen i navnet)
+        g.push(tekst('am-tekst', tx, b.y + 16, l1, fs, maksT, fT) + ' ' + tekst('am-tekst', tx, b.y + 30, b.t.slice(l1.length + 1), fs, maksT, fT));
+        if (b.u) g.push(tekst('am-under', tx, b.y + b.h - 6, b.u, 10, b.w - 20, fU));
+      } else if (b.linjer) {
+        g.push(tekst('am-tekst', tx, b.y + 20, b.t, fs, maksT, ` font-weight="${b.stor ? 600 : 400}"` + fT));
+        b.linjer.filter(Boolean).forEach((l, i) => g.push(tekst('am-under', tx, b.y + (b.stor ? 40 : 36) + i * (b.stor ? 18 : 16), l, 11, b.w - 20, fU)));
+      } else if (b.u) {
+        g.push(tekst('am-tekst', tx, b.y + b.h / 2 - 2, b.t, fs, maksT, fT));
+        g.push(tekst('am-under', tx, b.y + b.h / 2 + 12, b.u, 10.5, b.w - 20, fU));
+      } else g.push(tekst('am-tekst', tx, b.y + b.h / 2 + 4, b.t, fs, maksT, fT));
+      if (b.eksempel) g.push(`<text class="am-merke" x="${r1(b.x + b.w - 92)}" y="${r1(b.y - 5)}" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8a3b12">EKSEMPEL</text>`);
+      const synlig = [b.t, b.u, ...(b.linjer || [])].filter(Boolean).join(', ');
+      // navnet: den synlige teksten (hel), og så hva lenken gjør (ikke to ganger når undertittelen sier det samme)
+      const aria = b.aria && !synlig.includes(b.aria) ? '. ' + b.aria : '';
+      if (iSiden && b.href) ut.push(`<a class="am-lenke" href="${e(b.href)}" aria-label="${e(synlig + aria)}" data-am-k="${e(b.k)}">${g.join(' ')}</a>`);
+      else ut.push(`<g aria-hidden="true">${g.join(' ')}</g>`);
+    }
+    ut.push('</svg>');
+    return ut.join('');
+  },
+  /** Teksten under diagrammet (for skjermlesere og andre): det diagrammet viser, lag for lag, med relasjonene. */
+  amTekstHtml(M, L, V, fane) {
+    const K = this.K, D = K.D, e = esc, li = (t) => `<li>${e(t)}</li>`, ut = [];
+    const maks = 60;
+    ut.push(`<p>${e(L.forklaring)}</p>`);
+    const fo = [];
+    const pliste = (r) => (r.pakker.length === 1 ? 'tilgangspakken ' + K.pn[r.pakker[0]] : amTall(r.pakker.length, 'tilgangspakke', 'tilgangspakker') + ': ' + amListe(r.pakker.slice(0, 12).map((pi) => K.pn[pi])) + (r.pakker.length > 12 ? ' med flere' : ''));
+    if (V.roller) for (const r of M.roller) {
+      fo.push(r.egen ? `Egen rolle (Business Role) ${r.navn}${r.pakker.length ? ': den som har den egne rollen, får ' + pliste(r) : ''}.`
+        : r.vergemal ? `Vergemålsområde (Business Role) ${r.navn} (Vergemålsregisteret): den som er oppnevnt som verge for området, får automatisk ${pliste(r)}.`
+          : `Rolle (Business Role) ${r.navn} (${this.amRolleU(r)})${r.pakker.length ? ': den som er oppført med rollen, får automatisk ' + pliste(r) : ''}.`);
+    }
+    for (const ti of M.omrader) { const ps = M.pakker.filter((p) => p.ti === ti); fo.push(`Fullmaktsområde (Grouping) ${D.th[ti][0]} samler ${ps.length === 1 ? 'tilgangspakken' : amTall(ps.length, 'tilgangspakke', 'tilgangspakker') + ':'} ${amListe(ps.map((p) => p.navn))}.`); }
+    for (const p of M.pakker) fo.push(`Tilgangspakke (Contract) ${p.navn} gir tilgang til ${K.tj(p.tj.length)}.`);
+    if (V.eiere) for (const x of M.eiere) fo.push(`Tjenesteeier (Business Actor) ${x.navn} eier ${K.tj(x.tj.length)} i utsnittet${M.utenPakke.length && M.type === 'eier' ? `, ${K.fmt(M.utenPakke.length)} av dem ligger ikke i noen tilgangspakke` : ''}.`);
+    if (fane === 'systemer') fo.push('Virksomheten (Business Actor) har en systembruker (Business Role) som har fått tilgangene i utsnittet. Systembrukeren er registrert i Altinn Autorisasjon.');
+    ut.push(`<h3 class="am-tekst-h">Forretningslaget</h3><ul>${fo.map(li).join('')}</ul>`);
+    const ap = [], tjs = [...M.tj.values()].sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
+    for (const t of tjs.slice(0, maks)) {
+      const via = t.via.map((v) => (v.fra[0] === 'p' ? K.pn[Number(v.fra.slice(2))] : 'direkte') + (V.handlinger && v.h ? ' (' + v.h + ')' : '')).join('; ');
+      const mt = this.amMalTekst(t);
+      ap.push(`Tjeneste (Application Service) ${t.navn}${t.e >= 0 ? ', eid av ' + D.e[t.e][0] : ''}. ${via ? 'Via ' + via : 'Ikke i noen tilgangspakke'}. Målsystem: ${mt ? mt + (mt.startsWith('API') ? ' (Application Interface)' : ' (Application Component)') : 'ikke oppgitt'}.`);
+    }
+    if (tjs.length > maks) ap.push(`Og ${K.tj(tjs.length - maks)} til. Se alle i Utforsk.`);
+    if (fane === 'systemer') ap.push('Sluttbrukersystemet (eksempel, ikke fra dataene) ber Maskinporten om token, Maskinporten sjekker systembrukeren i Altinn Autorisasjon, og sluttbrukersystemet kaller målsystemet med tokenet. Målsystemet spør Altinn Autorisasjon om tilgang (ja/nei).');
+    for (const k of ['k:autorisasjon', 'k:ressursregister', 'k:maskinporten']) if (L.bokser.some((b) => b.k === k)) ap.push(`${k === 'k:maskinporten' ? 'Digdir-komponent' : 'Altinn-komponent'} (Application Component) ${AM_PLATTFORM[k][0]}: ${AM_PLATTFORM[k][1].toLowerCase()}.`);
+    ut.push(`<h3 class="am-tekst-h">Applikasjonslaget</h3><ul>${ap.map(li).join('')}</ul>`);
+    if (V.teknologi) ut.push(`<h3 class="am-tekst-h">Teknologilaget</h3><ul>${li('Altinn 3-plattformen (Node) betjener Altinn Autorisasjon og Ressursregisteret, og kjører Altinn-appene.' + (M.el.has('k:maskinporten') ? ' Maskinporten er Digdirs egen tjeneste og kjører ikke på Altinn 3.' : ''))}</ul>`);
+    return ut.join('');
+  },
+  /** Open Exchange Format (ArchiMate 3.1): elementene og relasjonene i utsnittet, egenskapene og diagrammet som vises. */
+  amOef(M, L, fane, tittel) {
+    const K = this.K, ut = [], nb = (t, tag = 'name') => `<${tag} xml:lang="nb">${amXml(t)}</${tag}>`;
+    const defs = [['kilde', 'Kilde'], ['id', 'Id i Altinn'], ['urn', 'URN'], ['tjenester', 'Tjenester'], ['malsystem', 'Målsystem'], ['referanse', 'Referanse i tjenesteregisteret'], ['handlinger', 'Handlinger'], ['utsnitt', 'Utsnitt på tilganger.no'], ['generert', 'Laget']];
+    const eg = (o, inn) => {
+      const x = Object.entries(o || {}).filter(([, v]) => v !== '' && v != null);
+      if (!x.length) return '';
+      return `${inn}<properties>\n${x.map(([k, v]) => `${inn}  <property propertyDefinitionRef="${amXmlId('egenskap.' + k)}">${nb(v, 'value')}</property>\n`).join('')}${inn}</properties>\n`;
+    };
+    // bare relasjoner mellom elementer som finnes
+    const rel = M.rel.filter((r) => M.el.has(r.fra) && M.el.has(r.til));
+    ut.push('<?xml version="1.0" encoding="UTF-8"?>\n');
+    ut.push('<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="' + amXmlId('modell.' + M.ut) + '">\n');
+    ut.push('  ' + nb('tilganger.no: ' + tittel) + '\n');
+    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart på tilganger.no, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
+    ut.push(eg({ utsnitt: AM_TYPE[M.type] + ': ' + M.navn, generert: new Date().toISOString().slice(0, 19) + 'Z' }, '  '));
+    ut.push('  <elements>\n');
+    for (const x of M.el.values()) ut.push(`    <element identifier="${amXmlId(x.k)}" xsi:type="${AM_XT[x.type]}">\n      ${nb(x.navn)}\n${x.dok ? '      ' + nb(x.dok, 'documentation') + '\n' : ''}${eg(x.eg, '      ')}    </element>\n`);
+    ut.push('  </elements>\n  <relationships>\n');
+    for (const r of rel) ut.push(`    <relationship identifier="${amXmlId('rel.' + r.k)}" source="${amXmlId(r.fra)}" target="${amXmlId(r.til)}" xsi:type="${r.type}"${r.type === 'Association' && r.rettet ? ' isDirected="true"' : ''}>\n${r.navn ? '      ' + nb(r.navn) + '\n' : ''}${eg(r.eg, '      ')}    </relationship>\n`);
+    ut.push('  </relationships>\n  <propertyDefinitions>\n');
+    for (const [k, n] of defs) ut.push(`    <propertyDefinition identifier="${amXmlId('egenskap.' + k)}" type="string">${nb(n)}</propertyDefinition>\n`);
+    ut.push('  </propertyDefinitions>\n  <views>\n    <diagrams>\n');
+    ut.push(`      <view identifier="${amXmlId('visning.' + fane + '.' + M.ut)}" xsi:type="Diagram">\n        ${nb(tittel + ' – ' + (AM_FANER.find((f) => f[0] === fane) || ['', ''])[1])}\n`);
+    // nodene: rammene (Grouping som element, ellers Container) med boksene som ligger inni som barn; resten på øverste nivå
+    const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `r="${(n >> 16) & 255}" g="${(n >> 8) & 255}" b="${n & 255}"`; };
+    const stil = (fyll, linje = '#333333') => `<style><fillColor ${rgb(fyll)}/><lineColor ${rgb(linje)}/></style>`;
+    const nodeId = new Map(); let nr = 0;
+    const inni = (b, f) => b.x >= f.x - 0.5 && b.y >= f.y - 0.5 && b.x + b.w <= f.x + f.w + 0.5 && b.y + b.h <= f.y + f.h + 0.5;
+    const rammer = L.rammer.slice().sort((a, b) => b.w * b.h - a.w * a.h);
+    const forelder = new Map();
+    const alle = [...rammer.map((f) => ({ f })), ...L.bokser.map((b) => ({ b }))];
+    for (const x of alle) { const r = x.f || x.b; const p = rammer.filter((f) => f !== x.f && inni(r, f) && f.w * f.h > r.w * r.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; forelder.set(x, p || null); }
+    const barn = (p) => alle.filter((x) => forelder.get(x) === p);
+    const V = (v) => Math.round(v);
+    const skriv = (x, inn) => {
+      const id = 'id-n' + (++nr); nodeId.set(x.f || x.b, id);
+      if (x.f) {
+        const f = x.f, tag = f.el && M.el.has(f.el) ? `elementRef="${amXmlId(f.el)}" xsi:type="Element"` : 'xsi:type="Container"';
+        ut.push(`${inn}<node identifier="${id}" ${tag} x="${V(f.x)}" y="${V(f.y)}" w="${V(f.w)}" h="${V(f.h)}">\n${tag.includes('Container') ? `${inn}  ${nb(f.t || ' ', 'label')}\n` : ''}${inn}  ${stil(f.fyll && f.fyll !== 'none' ? f.fyll : '#ffffff')}\n`);
+        for (const c of barn(f)) skriv(c, inn + '  ');
+        ut.push(`${inn}</node>\n`);
+      } else {
+        const b = x.b;
+        if (b.el && M.el.has(b.el)) ut.push(`${inn}<node identifier="${id}" elementRef="${amXmlId(b.el)}" xsi:type="Element" x="${V(b.x)}" y="${V(b.y)}" w="${V(b.w)}" h="${V(b.h)}">\n${inn}  ${stil(b.fyll)}\n${inn}</node>\n`);
+        else ut.push(`${inn}<node identifier="${id}" xsi:type="Label" x="${V(b.x)}" y="${V(b.y)}" w="${V(b.w)}" h="${V(b.h)}">\n${inn}  ${nb([b.t, b.u, ...(b.linjer || [])].filter(Boolean).join(' – '), 'label')}\n${inn}  ${stil(b.fyll, '#777777')}\n${inn}</node>\n`);
+      }
+    };
+    for (const x of barn(null)) skriv(x, '        ');
+    // koblingene: de relasjonene diagrammet tegner som linjer (så Archi viser det samme som tilganger.no), der begge elementene
+    // har en node (første forekomst). «Bokser» har ingen linjer: der viser rammene sammenhengen
+    const tegnet = new Set(L.linjer.flatMap((l) => l.rel || []));
+    const forsteNode = new Map();
+    for (const b of L.bokser) if (b.el && !forsteNode.has(b.el)) forsteNode.set(b.el, nodeId.get(b));
+    for (const f of L.rammer) if (f.el && !forsteNode.has(f.el)) forsteNode.set(f.el, nodeId.get(f));
+    let c = 0;
+    for (const r of rel) {
+      if (!tegnet.has(r.k)) continue;
+      const a = forsteNode.get(r.fra), b = forsteNode.get(r.til); if (!a || !b || a === b) continue;
+      ut.push(`        <connection identifier="id-c${++c}" relationshipRef="${amXmlId('rel.' + r.k)}" xsi:type="Relationship" source="${a}" target="${b}"/>\n`);
+    }
+    ut.push('      </view>\n    </diagrams>\n  </views>\n</model>\n');
+    return ut.join('');
+  },
+};
+
+/* ---------- Oversikt: «Vis for», menyene i panelhodet, ArchiMate-panelet og nedlastingene (metoder på Oversikt) ---------- */
+const OV_UI = {
+  /** Navnet på et utsnitt ('pakke:<id>' …): { type, id, navn } eller null. */
+  utInfo(ut) {
+    const K = this.K, D = K.D, j = String(ut || '').indexOf(':'); if (j < 1) return null;
+    const type = ut.slice(0, j), id = ut.slice(j + 1); let navn = '';
+    if (type === 'omrade') { const i = K.IX.th.get(id); if (i != null) navn = D.th[i][0]; }
+    else if (type === 'pakke') { const i = K.IX.p.get(id); if (i != null) navn = K.pn[i]; }
+    else if (type === 'eier') { const i = K.IX.e.get(id); if (i != null) navn = D.e[i][0]; }
+    else if (type === 'rolle') { const i = K.IX.r.get(id); if (i != null) navn = K.rn[i]; }
+    else if (type === 'egen') { const r = this.egne && this.egne.roller.find((x) => x.id === id); navn = r ? r.navn : 'Egen rolle'; }
+    return navn ? { type, id, navn } : null;
+  },
+  /** Utsnittet som svarer til det klyngeoversikten viser: den egne rollen, rollen, pakken, eieren eller området. */
+  utFraKlynge(S) {
+    const K = this.K, D = K.D;
+    if (S.egen && S.mm.length) return 'egen:' + S.egen;
+    if (S.mm.length === 1 && S.mm[0][0] === 'r') return 'rolle:' + D.id.r[Number(S.mm[0].slice(2))];
+    if (!S.mm.length && S.mk[0] === 'p') return 'pakke:' + D.id.p[Number(S.mk.slice(2))];
+    if (!S.mm.length && S.mk[0] === 'e') return 'eier:' + D.id.e[Number(S.mk.slice(2))];
+    return S.ti >= 0 ? 'omrade:' + D.id.th[S.ti] : '';
+  },
+  /** Standardutsnittet i ArchiMate (lenke uten utsnitt=): tilgangspakken A-ordningen, ellers det største området. Bytte fra
+   *  klyngeoversikten tar med det den viser (byttVisning). */
+  standardUt() {
+    const K = this.K, D = K.D;
+    const a = K.pn.findIndex((n, pi) => /^A-ordningen$/i.test(n) && K.valid('p:' + pi));
+    if (a >= 0) return 'pakke:' + D.id.p[a];
+    const t = this.standardOmrade(); return t >= 0 ? 'omrade:' + D.id.th[t] : '';
+  },
+  /** Spørringen (som i adressen) som viser et utsnitt i klyngeoversikten. */
+  klyngeQ(ut) {
+    const i = this.utInfo(ut); if (!i) return '';
+    const enc = (t, v) => 'merk=' + t + ':' + ovEnc(v);
+    if (i.type === 'omrade') return 'omrade=' + ovEnc(i.id);
+    if (i.type === 'pakke') return enc('pakke', i.id);
+    if (i.type === 'eier') return 'valgt=eier:' + ovEnc(i.id);
+    if (i.type === 'rolle') return enc('rolle', i.id);
+    const r = this.egne && this.egne.roller.find((x) => x.id === i.id); if (!r) return '';
+    const valg = [...r.pakker.map((x) => enc('pakke', x)), ...r.roller.map((x) => enc('rolle', x))];
+    if (!valg.length) return r.tjenester.length ? 'valgt=tjeneste:' + ovEnc(r.tjenester[0].id) : '';
+    return valg.join('&') + '&fra=rolle&egen=' + ovEnc(r.id);
+  },
+  /** Valget som står i «Vis for» (brikken): { type, navn, x (kan fjernes) }. */
+  visForValg() {
+    const K = this.K, D = K.D, S = this.S;
+    if (S.vis === 'archimate') { const i = this.utInfo(S.ut); return i ? { type: i.type, typeNavn: i.typeNavn, navn: i.navn, x: i.type !== 'omrade' } : null; }
+    if (S.vis === 'eiere') { const i = this.utInfo(S.em); return i ? { type: i.type, navn: i.navn, x: true } : null; }
+    if (S.ti < 0) return null;
+    if (S.egen && S.mm.length) { const i = this.utInfo('egen:' + S.egen); return { type: 'egen', navn: i ? i.navn : 'Egen rolle', x: true }; }
+    if (S.mm.length === 1 && S.mm[0][0] === 'r') { const ri = Number(S.mm[0].slice(2)); return { type: 'rolle', typeNavn: '', navn: K.rn[ri], x: true }; }
+    if (S.mm.length) return { type: 'pakker', navn: amTall(this.flerePakker(S.mm).length, 'tilgangspakke', 'tilgangspakker'), x: true };
+    const t = S.mk[0], i = Number(S.mk.slice(2));
+    if (t === 'p') return { type: 'pakke', navn: K.pn[i], x: true };
+    if (t === 'e') return { type: 'eier', navn: D.e[i][0], x: true };
+    if (t === 's') return { type: 'tjeneste', navn: K.SF[i], x: true };
+    return { type: 'omrade', navn: D.th[S.ti][0], x: false };
+  },
+  /** Det «Vis for» kan søke i: fullmaktsområdene, pakkene, tjenesteeierne, rollene og de egne rollene (bare når
+   *  brukeren er logget inn). I «Hvem eier hva» bare områdene og eierne. */
+  sokKilde() {
+    const K = this.K, D = K.D, vis = this.S.vis, nk = vis + '|' + K.fv + '|' + (this.egne ? this.egne.roller.length : -1);
+    if (this.skMemo && this.skMemo.nk === nk) return this.skMemo.l;
+    const l = [], nb = (a, b) => a.navn.localeCompare(b.navn, 'nb');
+    if (vis !== 'eiere' && this.egne) for (const r of this.egne.roller.slice().sort((a, b) => a.navn.localeCompare(b.navn, 'nb'))) l.push({ type: 'egen', id: r.id, navn: r.navn, under: 'I arbeidsområdet ditt' });
+    const om = []; for (let k = 1; k < D.th.length; k++) if (K.valid('t:' + k) && (vis !== 'eiere' || K.aPf[k].some((pi) => D.p[pi][4].length))) om.push({ type: 'omrade', id: D.id.th[k], navn: D.th[k][0], under: K.tj(this.omrN(k)) });
+    l.push(...om.sort(nb));
+    if (vis !== 'eiere') { const p = []; for (let pi = 0; pi < D.p.length; pi++) if (K.valid('p:' + pi) && K.valid('t:' + D.p[pi][6])) p.push({ type: 'pakke', id: D.id.p[pi], navn: K.pn[pi], under: D.th[D.p[pi][6]][0] }); l.push(...p.sort(nb)); }
+    const e = []; for (let i = 0; i < D.e.length; i++) { const n = K.eS[i].filter((si) => K.sPf[si].length).length; if (n) e.push({ type: 'eier', id: D.id.e[i], navn: D.e[i][0], under: vis === 'eiere' ? K.tj(n) + ' i pakker' : K.tj(K.eS[i].filter((si) => K.sPf[si].length || !K.sP0[si].length).length) }); }
+    l.push(...e.sort(nb));
+    if (vis !== 'eiere') { const r = []; for (let ri = 0; ri < D.r.length; ri++) if (K.rOk[ri] && (vis !== 'archimate' || this.amRolleOk(ri)) && ((K.rPf[ri] || []).some((pi) => K.valid('p:' + pi)) || (K.rS[ri] || []).length)) r.push({ type: 'rolle', id: D.id.r[ri], navn: K.rn[ri], under: rolleKildeTekst(D.rk[D.r[ri][4]]) }); l.push(...r.sort(nb)); }
+    const norm = (s) => s.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    l.forEach((x) => { x.n = norm(x.navn); });
+    this.skNorm = norm;
+    this.skMemo = { nk, l };
+    return l;
+  },
+  /** Treffene for en søketekst: tomt søk gir de egne rollene og områdene; ellers navn som begynner med teksten først. */
+  sokTreff(q) {
+    const l = this.sokKilde(), n = this.skNorm(String(q || '').trim());
+    if (!n) return l.filter((x) => x.type === 'egen' || x.type === 'omrade');
+    const rang = (x) => (x.n.startsWith(n) ? 0 : x.n.split(/[\s(«/-]+/).some((w) => w.startsWith(n)) ? 1 : x.n.includes(n) ? 2 : 9);
+    return l.map((x) => [rang(x), x]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0]).slice(0, 40).map(([, x]) => x);
+  },
+  visForHtml() {
+    const S = this.S, v = this.visForValg();
+    const ph = S.vis === 'eiere' ? 'Søk etter område eller tjenesteeier' : 'Søk etter område, pakke, eier eller rolle';
+    const typeNavn = v ? (v.typeNavn || AM_TYPE[v.type] || { pakker: 'Pakker', tjeneste: 'Tjeneste' }[v.type] || '') : '';
+    const chip = v ? `<span class="ov-chip" data-key="chip"><span class="ov-chip-type">${esc(typeNavn)}</span> <span class="ov-chip-navn" id="ov-visfor-valgt">${esc(v.navn)}</span>${v.x ? `<button type="button" class="ov-chip-x" data-ov-chipx aria-label="${esc('Fjern valget ' + v.navn)}">${IKON.lukk}</button>` : ''}</span>`
+      : `<span class="ov-chip ov-chip-tom" data-key="chip"><span class="ov-chip-navn" id="ov-visfor-valgt">${S.vis === 'eiere' ? 'Ingenting markert' : 'Ingenting valgt'}</span></span>`;
+    return `<div class="ov-visfor" data-key="vf-${S.vis}"><label class="ov-etikett" for="ov-visfor">Vis for</label><div class="ov-visfor-felt">${chip}<div class="ov-cb" data-key="cb" data-behold><input id="ov-visfor" class="kart-felt" type="text" role="combobox" aria-expanded="false" aria-controls="ov-visfor-liste" aria-autocomplete="list" aria-describedby="ov-visfor-valgt" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}"><ul id="ov-visfor-liste" class="ov-vf-liste" role="listbox" aria-label="Treff" hidden></ul></div></div></div>`;
+  },
+  /** Listen under «Vis for» (WAI-ARIA combobox med listbox). aktiv: indeksen som er valgt med piltastene, eller -1. */
+  vfTegn(apen, aktiv = -1) {
+    const inp = this.rot.querySelector('#ov-visfor'), ul = this.rot.querySelector('#ov-visfor-liste'); if (!inp || !ul) return;
+    if (!apen) { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); this.vf = null; return; }
+    const treff = this.sokTreff(inp.value);
+    this.vf = { treff, aktiv: Math.min(aktiv, treff.length - 1) };
+    const navn = { pakker: 'Pakker', tjeneste: 'Tjeneste' };
+    ul.innerHTML = treff.length ? treff.map((x, i) => `<li role="option" id="ov-vf-o${i}" class="ov-vf-valg" data-i="${i}" aria-selected="${i === this.vf.aktiv}"><span class="ov-vf-type">${esc(x.typeNavn || AM_TYPE[x.type] || navn[x.type])}</span><span class="ov-vf-navn">${esc(x.navn)}</span><span class="ov-vf-under">${esc(x.under)}</span></li>`).join('')
+      : '<li class="ov-vf-ingen" role="option" aria-disabled="true" aria-selected="false" id="ov-vf-ingen">Ingen treff</li>';
+    ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    if (this.vf.aktiv >= 0) { inp.setAttribute('aria-activedescendant', 'ov-vf-o' + this.vf.aktiv); const o = ul.querySelector('#ov-vf-o' + this.vf.aktiv); if (o && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' }); }
+    else inp.removeAttribute('aria-activedescendant');
+  },
+  /** Velger et utsnitt fra «Vis for» (eller en boks i ArchiMate-diagrammet). */
+  velgUtsnitt(type, id) {
+    const S = this.S, ut = type + ':' + id, i = this.utInfo(ut); if (!i) return;
+    const inp = this.rot.querySelector('#ov-visfor'); if (inp) inp.value = '';
+    this.vfTegn(false);
+    const tn = (i.typeNavn || AM_TYPE[type] || '').toLowerCase();
+    if (S.vis === 'archimate') { this.gaa({ ut }, true); this.meld('ArchiMate viser ' + tn + ' ' + i.navn + '.'); return; }
+    if (S.vis === 'eiere') { this.gaa({ em: ut, celle: '' }, true); this.meld(AM_TYPE[type] + ' ' + i.navn + ' er markert i rutenettet.'); return; }
+    if (!this.visKlynge(ut)) return;
+    this.meld('Klyngeoversikten viser ' + tn + ' ' + i.navn + '.');
+  },
+  /** Viser et utsnitt i klyngeoversikten (ny historikk). Et område vises som med den gamle områdevelgeren: underinndelingen
+   *  og markerte pakker eller roller beholdes. De andre utsnittene går via adressen (klyngeQ), der en pakke eller rolle
+   *  krever inndeling etter pakke og en tjenesteeier inndeling etter leverandør. */
+  visKlynge(ut) {
+    const i = this.utInfo(ut); if (!i) return false;
+    if (i.type === 'omrade') { const ti = this.K.IX.th.get(i.id); if (ti == null) return false; this.gaa({ vis: 'klynge', ti, mk: '', liste: '', celle: '' }, true); return true; }
+    const q = this.klyngeQ(ut); if (!q) return false;
+    this.S = this.lesHash(q); this.hv = null; this.tegn(); this.skrivHash(true);
+    return true;
+  },
+  /** × på brikken: fjerner markeringen (klyngeoversikten og «Hvem eier hva») eller går opp til fullmaktsområdet (ArchiMate). */
+  fjernValg() {
+    const S = this.S, K = this.K, D = K.D;
+    if (S.vis === 'eiere') { this.gaa({ em: '' }, true); this.meld('Markeringen er fjernet.'); }
+    else if (S.vis === 'archimate') {
+      const M = this.amModell(S.ut), ti = M.pakker.length ? M.pakker[0].ti : this.standardOmrade();
+      if (ti >= 0) { this.gaa({ ut: 'omrade:' + D.id.th[ti] }, true); this.meld('ArchiMate viser fullmaktsområdet ' + D.th[ti][0] + '.'); }
+    } else { this.gaa({ mk: '', mm: [], fra: '', egen: '' }); this.meld('Markeringen er fjernet.'); }
+    const inp = this.rot.querySelector('#ov-visfor'); if (inp) inp.focus();
+  },
+  /** De egne rollene (opt.egneRoller i app.js), hentet på nytt hver gang Datakart vises; tegner «Vis for» og brikken på
+   *  nytt når de kommer. De gamle tømmes først, så de ikke tegnes etter utlogging. */
+  hentEgne() {
+    if (!this.opt.egneRoller) return;
+    this.egne = null; this.skMemo = null; this.amC = null;
+    const lov = this.egneLov = Promise.resolve().then(() => this.opt.egneRoller()).then((e) => {
+      if (lov !== this.egneLov) return; // et eldre svar
+      if (e && Array.isArray(e.roller)) { this.egne = e; this.hadde = true; this.skMemo = null; this.amC = null; }
+      else if (this.hadde) {
+        // de egne rollene er borte (utlogget): valget av en egen rolle skal ikke bli stående
+        this.hadde = false;
+        const S = this.S;
+        if (S.egen) Object.assign(S, { egen: '', mm: [], mk: '', fra: '' });
+        if (S.ut.startsWith('egen:')) S.ut = '';
+        this.S = this.gyldig(S);
+        this.skrivHash(false);
+      } else return;
+      if (this.rot.isConnected) this.tegn();
+    }).catch(() => {});
+  },
+  /** Målsystemene (opt.malsystemer i app.js), hentet første gang ArchiMate vises. */
+  hentMal() {
+    if (this.malLov || !this.opt.malsystemer) return;
+    this.malLov = Promise.resolve().then(() => this.opt.malsystemer()).then((m) => {
+      if (m && m.tjenester) { this.mal = m; this.amC = null; if (this.S.vis === 'archimate' && this.rot.isConnected) this.tegn(); }
+    }).catch(() => { this.malFeil = true; if (this.S.vis === 'archimate' && this.rot.isConnected) this.tegn(); });
+  },
+  // ---------- menyene i panelhodet: Tilpass, Last ned og bredden ----------
+  handlingerHtml() {
+    const S = this.S, apen = this.apen || '', ut = [];
+    if (S.vis !== 'eiere') {
+      let innhold = '';
+      if (S.vis === 'archimate') innhold = `<fieldset class="ov-pop-gruppe"><legend>Vis i diagrammet</legend>${AM_TILPASS.map(([k, t]) => `<label class="ov-pop-valg"><input type="checkbox" data-ov-vis="${k}"${this.amVis[k] ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>`;
+      else innhold = `<fieldset class="ov-pop-gruppe"><legend>Underinndeling</legend>${[['p', 'Pakke (Altinn)'], ['e', 'Leverandør'], ['y', 'Ressurstype']].map(([k, t]) => `<label class="ov-pop-valg"><input type="radio" name="ov-ui" value="${k}" data-ov-ui="${k}"${S.ui === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>`;
+      ut.push(`<div class="ov-meny" data-key="m-tilpass-${S.vis}"><button type="button" class="kart-knapp ov-meny-knapp" id="ov-tilpass" data-ov-meny="tilpass" aria-expanded="${apen === 'tilpass'}" aria-controls="ov-tilpass-panel"><span>Tilpass</span>${IKON.ned}</button><div class="ov-popover ov-pop-hoyre" id="ov-tilpass-panel"${apen === 'tilpass' ? '' : ' hidden'}>${innhold}</div></div>`);
+    }
+    const valg = [...(S.vis === 'archimate' ? [['xml', 'ArchiMate-fil (.xml)', 'Open Exchange Format, åpnes i Archi']] : []), ['svg', 'Bilde (SVG)', 'Vektorbilde'], ['png', 'Bilde (PNG)', 'Punktbilde']];
+    ut.push(`<div class="ov-meny" data-key="m-last-${S.vis}"><button type="button" class="kart-knapp ov-meny-knapp" id="ov-last-ned" data-ov-meny="last" aria-expanded="${apen === 'last'}" aria-controls="ov-last-panel"><span>Last ned</span>${IKON.ned}</button><div class="ov-popover ov-pop-hoyre" id="ov-last-panel"${apen === 'last' ? '' : ' hidden'}><ul class="ov-pop-liste">${valg.map(([k, t, u]) => `<li><button type="button" class="ov-pop-knapp" id="ov-last-${k}" data-ov-last="${k}"><span class="ov-pop-t">${t}</span><span class="ov-pop-u">${u}</span></button></li>`).join('')}<li><button type="button" class="ov-pop-knapp" id="ov-rapport" data-ov-rapport aria-haspopup="dialog"><span class="ov-pop-t">Rapport</span><span class="ov-pop-u">Skriv ut, PDF, Word, regneark …</span></button></li></ul></div></div>`);
+    ut.push(`<button type="button" class="kart-knapp ov-ikonknapp" data-key="bredde" data-ov-bredde aria-pressed="${this.hel}" aria-label="Hele bredden" title="Hele bredden">${this.hel ? IKON.gjenopprett : IKON.maks}</button>`);
+    return `<div class="ov-handlinger" data-key="hand">${ut.join('')}</div>`;
+  },
+  /** Åpner eller lukker en meny (uten å tegne alt på nytt). fokus: knappen får fokus igjen når menyen lukkes. */
+  settMeny(navn, fokus) {
+    const for0 = this.apen; this.apen = navn || '';
+    for (const [k, id] of [['tilpass', 'ov-tilpass'], ['last', 'ov-last-ned']]) {
+      const b = this.rot.querySelector('#' + id), p = b && this.rot.querySelector('#' + b.getAttribute('aria-controls')); if (!b || !p) continue;
+      b.setAttribute('aria-expanded', String(this.apen === k)); p.hidden = this.apen !== k;
+      // menyen holdes innenfor skjermen (på smale skjermer kan knappen stå langt til venstre)
+      p.style.transform = '';
+      if (!p.hidden) { const r = p.getBoundingClientRect(), vb = document.documentElement.clientWidth, d = r.left < 8 ? 8 - r.left : r.right > vb - 8 ? Math.max(8 - r.left, vb - 8 - r.right) : 0; if (d) p.style.transform = `translateX(${Math.round(d)}px)`; }
+    }
+    if (this.apen) { const p = this.rot.querySelector(this.apen === 'tilpass' ? '#ov-tilpass-panel' : '#ov-last-panel'); const f = p && p.querySelector('input, button'); if (f && fokus !== false) f.focus(); }
+    else if (for0 && fokus) { const b = this.rot.querySelector(for0 === 'tilpass' ? '#ov-tilpass' : '#ov-last-ned'); if (b) b.focus(); }
+  },
+  /** «Last ned»: ArchiMate-fila (Open Exchange), SVG eller PNG av det som vises. */
+  async lastNed(hva) {
+    const S = this.S, knapp = this.rot.querySelector('#ov-last-ned');
+    this.settMeny('', true);
+    if (knapp) knapp.setAttribute('aria-busy', 'true');
+    try {
+      const R = await import('./rapport.js');
+      let navn, data, mime;
+      if (S.vis === 'archimate') {
+        const v = this.amVisning(); if (!v.M.ok) return;
+        const base = R.filnavnFor({ type: 'archimate', id: v.M.type + '-' + R.slug(v.M.navn, 60) + (S.fane !== 'lagdelt' ? '-' + S.fane : '') }, '').slice(0, -1);
+        if (hva === 'xml') { navn = base + '.xml'; data = this.amOef(v.M, v.L, S.fane, v.tittel); mime = 'application/xml'; }
+        else { const svg = this.amSvg(v.L, 'tilganger.no · ArchiMate · ' + v.tittel, false); navn = base + '.' + hva; data = hva === 'svg' ? svg : await R.pngFraSvg(svg); mime = hva === 'svg' ? 'image/svg+xml' : 'image/png'; }
+      } else {
+        const r = this.rapport(); if (!r) { this.meld('Det er ingenting å laste ned med innstillingene dine.'); return; }
+        const angre = r.oppsett ? r.oppsett() : null; let svg;
+        try { svg = R.svgFraElement(r.bilde(), { utelat: r.utelat || '', pseudo: r.pseudo || '', tittel: r.bildeNavn }); } finally { if (typeof angre === 'function') angre(); }
+        navn = R.filnavnFor(r.info, hva); data = hva === 'svg' ? svg : await R.pngFraSvg(svg); mime = hva === 'svg' ? 'image/svg+xml' : 'image/png';
+      }
+      const svar = await R.lastNedFil(navn, data, mime);
+      this.meld(svar === 'lagret' ? 'Lastet ned ' + navn + '.' : svar === 'avslatt' ? 'Nedlastingen ble avbrutt.' : 'Kunne ikke laste ned fila.');
+    } catch (f) {
+      this.meld('Kunne ikke laste ned fila. ' + (f && f.message ? f.message : ''));
+    } finally { if (knapp) knapp.removeAttribute('aria-busy'); }
+  },
+  // ---------- ArchiMate-panelet ----------
+  /** Modellen og diagrammet for utsnittet, fanen og Tilpass-valgene (huskes til noe av det endres). */
+  amVisning() {
+    const S = this.S, V = this.amVis, nk = [S.ut, S.fane, JSON.stringify(V), this.K.fv, !!this.mal, this.egne ? this.egne.roller.length : -1].join('|');
+    if (this.amC && this.amC.nk === nk) return this.amC;
+    const M = this.amModell(S.ut);
+    let L = null;
+    if (M.ok) L = S.fane === 'bokser' ? this.amBokser(M, V) : S.fane === 'systemer' ? this.amSystemer(M, V) : this.amLagdelt(M, V);
+    this.amC = { nk, M, L, tittel: M.ok ? (M.typeNavn || AM_TYPE[M.type]) + ': ' + M.navn : '' };
+    return this.amC;
+  },
+  archimateHtml() {
+    const S = this.S, K = this.K, v = this.amVisning(), M = v.M, ut = [];
+    if (!M.ok) return '<p class="ov-tom" data-key="tom">Ingen tilgangspakker eller tjenester passer med innstillingene dine.</p>';
+    const fn = (AM_FANER.find((f) => f[0] === S.fane) || AM_FANER[0])[1];
+    ut.push(`<section class="ov-panel ov-am" aria-labelledby="ov-am-t" data-key="am"><div class="ov-panel-hode"><div class="ov-hode-rad"><h2 id="ov-am-t" tabindex="-1">${esc('ArchiMate · ' + v.tittel)}</h2>`);
+    ut.push(`<div class="ov-faner" role="tablist" aria-label="Diagram" data-key="faner">${AM_FANER.map(([k, t]) => `<button type="button" role="tab" class="ov-fane" id="ov-fane-${k}" data-ov-fane="${k}" aria-selected="${S.fane === k}" aria-controls="ov-am-panel" tabindex="${S.fane === k ? 0 : -1}">${t}</button>`).join('')}</div>`);
+    ut.push(this.handlingerHtml() + '</div>');
+    const tj = [...M.tj.values()], med = tj.filter((t) => t.mal.length).length, app = tj.filter((t) => t.mal.some((m) => m.type === 'ApplicationId')).length, sc = tj.filter((t) => t.mal.some((m) => m.type === 'MaskinportenScope')).length;
+    const nV = M.roller.filter((r) => r.vergemal).length, nR = M.roller.length - nV;
+    const deler = [nR ? amTall(nR, 'rolle', 'roller') : '', nV ? amTall(nV, 'vergemålsområde', 'vergemålsområder') : '', M.pakker.length ? amTall(M.pakker.length, 'tilgangspakke', 'tilgangspakker') : '',
+      K.tj(tj.length) + ' fra ' + amTall(M.eiere.length, 'tjenesteeier', 'tjenesteeiere') + (M.utenPakke.length ? ' (' + K.fmt(M.utenPakke.length) + ' ikke i noen tilgangspakke)' : '')].filter(Boolean);
+    const malT = this.mal ? `${K.fmt(med)} av ${K.tj(tj.length)} har oppgitt målsystem (${app} med app-id, ${sc} med Maskinporten-scope).` : this.malFeil ? 'Målsystemene kunne ikke hentes; bare app-id-ene i kartdataene vises.' : 'Henter målsystemene …';
+    ut.push(`<p class="ov-sum" data-key="sum">${esc(deler.join(' · ') + '. ' + malT + (v.L.modus === 'pakker' && S.fane === 'lagdelt' ? (v.L.flereP ? ` Diagrammet viser de ${v.L.visP} pakkene med flest tjenester og de første tjenestene i hver; resten er samlet i «+ N».` : ' Diagrammet viser de første tjenestene i hver pakke; resten er samlet i «+ N».') : ''))}</p></div>`);
+    if (S.notis) ut.push(`<p class="ov-notis" data-key="notis" role="status"><span>${esc(S.notis.tekst)}</span></p>`);
+    const dk = 'd-' + S.fane + '-' + v.nk.length + '-' + (this.amNr = (this.amNr || 0) + (this.amSistNk === v.nk ? 0 : 1)); this.amSistNk = v.nk;
+    ut.push(`<div id="ov-am-panel" class="ov-am-panel" role="tabpanel" aria-labelledby="ov-fane-${S.fane}" data-key="ampanel"><div class="am-rull" data-key="${dk}" tabindex="0" role="region" aria-label="${esc('Diagram: ' + fn + '. Rull sideveis om det ikke får plass')}">${this.amSvg(v.L, 'ArchiMate · ' + v.tittel + ' · ' + fn, true)}</div>`);
+    // på smale skjermer (diagrammet er minst 980 px bredt): en kort forklaring under rammen, som i «Hvem eier hva»
+    ut.push('<p class="am-rull-hint" data-key="amrh">Diagrammet er bredere enn skjermen. Rull sideveis, eller last ned SVG eller PNG.</p>');
+    const apen = this.amApne || {};
+    ut.push(`<details class="am-detaljer" data-key="amtekst" data-am-det="tekst"${apen.tekst ? ' open' : ''}><summary>Diagrammet som tekst</summary><div class="am-tekst">${this.amTekstHtml(M, v.L, this.amVis, S.fane)}</div></details>`);
+    ut.push(`<details class="am-detaljer" data-key="amkobling" data-am-det="kobling"${apen.kobling ? ' open' : ''}><summary>Slik er Altinn koblet til ArchiMate</summary>${this.amKoblingHtml()}</details>`);
+    ut.push(`<p class="ov-hint">Klikk på en rolle, pakke, tjenesteeier eller et fullmaktsområde for å tegne det i stedet. En tjeneste åpnes i Utforsk. «Last ned» gir en ArchiMate-fil som kan åpnes i Archi.</p></div></section>`);
+    return ut.join('');
+  },
+  amKoblingHtml() {
+    const rad = (a, b, c) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td><td>${esc(c)}</td></tr>`;
+    return `<div class="am-kobling-rull"><table class="am-kobling-tabell"><caption class="skjult">Hvordan Altinn-begrepene er tegnet i ArchiMate</caption><thead><tr><th scope="col">I Altinn</th><th scope="col">I ArchiMate</th><th scope="col">Merknad</th></tr></thead><tbody>
+${rad('Rolle (for eksempel daglig leder i Enhetsregisteret, Privatperson, et vergemålsområde eller en egen rolle)', 'Business Role', 'Gul, avrundet boks. Den som er oppført med rollen, får tilgangspakkene automatisk. Brukertypen Selvregistrert bruker og rollene i Digitalt dødsbo tegnes ikke')}
+${rad('Tilgangspakke', 'Contract', 'Gul boks med to linjer')}
+${rad('Fullmaktsområde', 'Grouping', 'Stiplet ramme rundt pakkene')}
+${rad('Tjeneste', 'Application Service', 'Blå, avrundet boks')}
+${rad('Tjenesteeier', 'Business Actor', 'Gul boks med figur')}
+${rad('App-id i tjenesteregisteret', 'Application Component «Altinn-app org/app»', 'Målsystem fra resourceReferences (ApplicationId); realiserer tjenesten')}
+${rad('Maskinporten-scope i tjenesteregisteret', 'Application Interface', 'Målsystem fra resourceReferences (MaskinportenScope); tilordnet tjenesten')}
+${rad('Uten oppgitt målsystem', 'Ingen (grå stiplet boks)', 'Ikke et ArchiMate-element; kan skjules under Tilpass')}
+${rad('Altinn Autorisasjon, Ressursregisteret, Maskinporten', 'Application Component', 'Plattformen, ikke fra dataene')}
+${rad('Altinn 3-plattformen', 'Node', 'Teknologilaget; betjener Altinn Autorisasjon og Ressursregisteret. Maskinporten er Digdirs egen tjeneste og kjører ikke på Altinn 3')}
+${rad('Systembruker', 'Business Role', 'Bare i «Systemer»')}
+</tbody></table></div><p class="am-kobling-linjer">Linjene: rolle–pakke, pakke–tjeneste og eier–tjeneste er rettede assosiasjoner (heltrukken linje med halv pilspiss; eier–tjeneste i brunt). Pakke–tjeneste er en assosiasjon med handlingene som etikett, fordi ArchiMate ikke tillater aggregering fra Contract til Application Service. Heltrukken linje med hul rombe: aggregering (fullmaktsområdet samler pakkene). Stiplet linje med hul pil: realiserer. Linje med prikk og pil: tilordnet. Grønn pil: betjener. Stiplet linje med fylt pil: flyt (i «Systemer»). Fargene følger ArchiMate-standarden: gult for forretningslaget, blått for applikasjonslaget og grønt for teknologilaget.</p>`;
+  },
+  /** Rapporten for ArchiMate: elementene og relasjonene i utsnittet, og diagrammet som bilde. */
+  rapportArchimate() {
+    const S = this.S, v = this.amVisning(), M = v.M; if (!M.ok) return null;
+    const fn = (AM_FANER.find((f) => f[0] === S.fane) || AM_FANER[0])[1];
+    const rel = M.rel.filter((r) => M.el.has(r.fra) && M.el.has(r.til));
+    return {
+      info: {
+        type: 'archimate', id: M.type + '-' + M.id + (S.fane !== 'lagdelt' ? '-' + S.fane : ''), typeNavn: 'ArchiMate', tittel: v.tittel,
+        ingress: 'ArchiMate-utsnitt fra Datakart: rollene, tilgangspakkene, tjenestene, tjenesteeierne og målsystemene, med Altinn-plattformen. Tabellene har alle elementene og relasjonene i utsnittet, også dem diagrammet samler i «+ N». Last ned ArchiMate-fila fra Datakart for å åpne modellen i Archi.',
+        felt: [['Utsnitt', v.tittel], ['Diagram', fn], ['Elementer', String(M.el.size)], ['Relasjoner', String(rel.length)]],
+        seksjoner: [
+          { tittel: 'Elementer', kolonner: ['Navn', 'ArchiMate-type', 'Kilde'], rader: [...M.el.values()].map((x) => [x.navn, AM_XT[x.type], x.eg.kilde || '']), tom: 'Ingen elementer.' },
+          { tittel: 'Relasjoner', kolonner: ['Fra', 'Relasjon', 'Til', 'Handlinger'], rader: rel.map((r) => [M.el.get(r.fra).navn, r.type + (r.navn ? ' (' + r.navn + ')' : ''), M.el.get(r.til).navn, r.eg.handlinger || '']), tom: 'Ingen relasjoner.' },
+        ],
+      },
+      bilde: () => this.rot.querySelector('.am-rull'),
+      oppsett: () => {
+        const r = this.rot.querySelector('.am-rull'); if (!r) return () => {};
+        const f = { o: r.style.overflow, w: r.style.width }; r.style.overflow = 'visible'; r.style.width = 'max-content';
+        return () => { r.style.overflow = f.o; r.style.width = f.w; };
+      },
+      bildeNavn: 'ArchiMate – ' + v.tittel, bildeEtikett: 'Bilde av diagrammet',
+    };
+  },
+};
+Object.assign(Oversikt.prototype, AM_METODER, OV_UI);

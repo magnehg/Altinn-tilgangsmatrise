@@ -1,12 +1,14 @@
 /* Egne roller (#/roller…). Lastes sammen med roller.js. Alle farger fra temaer.css.
- * Fargekoder: offisiell pakke = aksent (myk pille), skreddersydd = kobber (stiplet), Altinn-rolle = hvit boks,
+ * Fargekoder: offisiell pakke = aksent (myk pille), skreddersydd = kobber (stiplet), rolle (eldre valg) = hvit boks,
  * enkelttilgang = prikket ramme, «obs: Ikke en funksjon i Altinn» = stiplet kobber, store bokstaver. */
 
 /* Modus: rollene bruker hele bredden; søk, nøkkeltall, filtre, områder og høyrepanel skjules. */
-.roller-modus .sok, .roller-modus .nokkeltall, .roller-modus .filtre, .roller-modus .omrader, .roller-modus .hoyre { display: none; }
+.roller-modus .sok, .roller-modus .hoyre { display: none; }
 .roller-modus .midt { flex-basis: 100%; }
 .roller-modus .kolonner { margin-top: 0; }
-.roller-modus .filterlinje { display: none; }
+/* linjen under toppfeltet står igjen for visningsvalgene; brødsmulene skjules */
+.roller-modus .smuler { display: none; }
+.roller-modus .filterlinje { padding-bottom: 12px; border-bottom: 0; }
 .roller-konto { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--text2); }
 .roller-konto[hidden] { display: none; }
 .r-konto-navn { display: inline-flex; align-items: center; gap: 6px; }
@@ -52,6 +54,9 @@
 .r-bekreft .knapp.fare { background: var(--okInk); color: var(--surface); border-color: var(--okInk); }
 .knapp.kobber { background: var(--okSoft); color: var(--okInk); border: 1px dashed var(--ok); }
 .knapp.kobber:hover { background: var(--okB); color: var(--okInk); }
+/* «Lag ny skreddersydd tilgangspakke» før rollen er lagret: kan få fokus (aria-disabled), men gjør ingenting. */
+.knapp[aria-disabled="true"], .knapp[aria-disabled="true"]:hover { background: var(--l1); color: var(--text2); border: 1px dashed var(--l6); cursor: not-allowed; }
+.r-hjelp.r-hjelp-hindring { color: var(--ink); font-weight: 600; }
 .knapp[disabled] { opacity: .55; cursor: not-allowed; }
 .r-knapperad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .r-hoyrestilt { justify-content: flex-end; margin-left: auto; }
@@ -67,16 +72,16 @@
 .r-chip.r-skr { background: var(--okSoft); color: var(--okInk); border: 1px dashed var(--ok); }
 .r-chip.r-arolle { background: var(--surface); color: var(--ink); border: 1px solid var(--i2); border-radius: 4px; }
 .r-chip.r-enkelt { background: var(--surface); color: var(--text2); border: 1.5px dotted var(--i2); border-radius: 4px; }
+/* position: relative holder den skjulte typeteksten (.skjult er absolutt plassert) inne i brikken, så den ikke stikker ut av
+   rullefeltet rundt tabellen i samlet tilgang. */
+.r-kildechip { position: relative; }
+.r-kildechip .r-ik { display: inline-flex; }
+.r-kildechip svg { stroke: currentColor; width: 12px; height: 12px; }
 .r-chip-note { font-weight: 400; font-size: 12px; text-decoration: none; display: inline-block; }
 .r-chiplenke { text-decoration: none; }
 .r-chiplenke:hover { color: var(--okInk); box-shadow: inset 0 0 0 1px var(--ok); }
 .r-chipknapp { cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; background: var(--surface); border-color: var(--l6); color: var(--text2); }
 .r-chipknapp[aria-pressed="true"] { background: var(--accentSoft); border-color: var(--accent); color: var(--accentInk); box-shadow: inset 0 0 0 1px var(--accent); }
-.r-chip-x { display: inline-flex; border: 0; background: none; cursor: pointer; padding: 4px; margin-right: -6px; border-radius: 50%; color: inherit; }
-.r-chip-x svg { stroke: currentColor; }
-.r-chip-x:hover { background: var(--surface); }
-.r-valgte { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.r-valgt-chip { min-height: 34px; padding: 2px 12px 2px 13px; }
 
 /* skjemaer */
 .r-feltgruppe { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -122,7 +127,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-sokrad .r-felt { max-width: 380px; }
 
 /* rolleoversikt */
-.r-rolleliste, .r-wsliste, .r-skrliste, .r-lesliste, .r-tjliste, .r-treffliste, .r-ipakken-liste, .r-medlemmer, .r-lesrader { list-style: none; margin: 0; padding: 0; }
+.r-rolleliste, .r-wsliste, .r-skrliste, .r-lesliste, .r-tjliste, .r-treffliste, .r-ipakken-liste, .r-medlemmer { list-style: none; margin: 0; padding: 0; }
 .r-rolleliste { display: flex; flex-direction: column; gap: 12px; }
 .r-rollekort { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 110px; gap: 14px 24px; align-items: start; }
 .r-rollekort:hover, .r-rollekort:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -184,10 +189,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-redhode-topp { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 20px; }
 .r-redhode-topp > div:first-child { display: flex; flex-direction: column; gap: 6px; }
 .r-ulagret { color: var(--okInk) !important; font-weight: 600; }
-.r-ab { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .r-seksjon { display: flex; flex-direction: column; gap: 10px; }
-.r-seksjon-hode { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.r-seksjon-hode .r-seksjon-tittel { margin: 0; }
 .r-sokboks { display: flex; flex-direction: column; gap: 6px; }
 .r-sokfelt { background: var(--input); }
 .r-treffliste { border: 1px solid var(--l3); border-radius: 8px; overflow: hidden; }
@@ -196,10 +198,6 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-treff:first-child { border-top: 0; }
 .r-treffliste > .r-tom { padding: 10px 12px; }
 .r-valgt-tekst { color: var(--accentInk); font-weight: 700; padding-right: 6px; }
-.r-sek-skr { border-color: var(--okB); }
-.r-skrkort-rad { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
-.r-skrkort { background: var(--okSoft); border: 1px dashed var(--ok); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.r-skrkort-hode { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .r-eksisterende { display: flex; flex-direction: column; gap: 6px; }
 .r-eksisterende[hidden] { display: none; }
 .r-ekstreff { max-height: 420px; overflow-y: auto; border-color: var(--okB); }
@@ -244,7 +242,7 @@ a.r-tjnavn:hover { text-decoration: underline; color: var(--accent); }
 .r-ipakken-liste { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; margin-top: 8px; }
 .r-ipakken-liste li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--okB); }
 .r-ipakken-liste li > div { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
-/* Tilganger fra Altinn-roller i eldre skreddersydde pakker: Altinn-roller er utfaset som kilde og kan bare fjernes. */
+/* Tilganger fra roller i eldre skreddersydde pakker: roller kan ikke velges som kilde lenger, bare fjernes. */
 .r-ipakken-liste .r-utfases-merke { align-self: flex-start; height: 20px; margin: 2px 0; }
 .r-utfases-merknad { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--ok); background: var(--l1); color: var(--text2); }
 .r-kunrolle { padding: 10px 12px; }
@@ -263,19 +261,18 @@ a.r-tjnavn:hover { text-decoration: underline; color: var(--accent); }
 .r-stat dt { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .r-stat dd { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .r-kilderad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 360px; }
-.r-tabellramme { overflow-x: auto; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+/* position: skjult tekst ved ikonene i tabellen skal klippes av rammen, ikke gjøre siden bredere */
+.r-tabellramme { position: relative; overflow-x: auto; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .r-samlet-tabell, .r-loggtabell { width: 100%; border-collapse: collapse; font-size: 14px; }
 .r-samlet-tabell th, .r-samlet-tabell td, .r-loggtabell th, .r-loggtabell td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--l2); }
 .r-samlet-tabell thead th, .r-loggtabell thead th { border-top: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--l1); }
 .r-kol-tj { width: 38%; min-width: 300px; font-weight: 400; }
-.r-kol-tj .r-tjnavn { display: block; }
 .r-tjid { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.r-samlet-tabell .r-kol-tj:has(> .rad-ik) { position: relative; padding-left: 42px; }
+.r-kol-tj > .rad-ik { position: absolute; left: 12px; top: 8px; }
 .r-kol-tj .merkelapp { margin-top: 4px; }
 .r-eierrad th { background: var(--bg); font-size: 14px; padding: 8px 14px; }
 .r-eiernavn { font-weight: 700; }
-.r-hlrad { display: flex; flex-wrap: wrap; gap: 5px; }
-.r-hlvis { display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border-radius: 6px; font-size: 13px; font-weight: 600; background: var(--accentSoft); color: var(--accentInk); border: 1px solid var(--ab1); white-space: nowrap; }
-.r-hlvis.bare { background: var(--okSoft); color: var(--okInk); border: 1px dashed var(--ok); }
 tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparent); }
 .r-overlapp-note { font-size: 13px; color: var(--okInk); max-width: 26ch; }
 .r-nowrap { white-space: nowrap; }
@@ -292,8 +289,6 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
 .r-leskort[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .r-lesdetalj { display: flex; flex-direction: column; gap: 14px; }
 .r-lesseksjon { border-top: 1px solid var(--l2); padding-top: 12px; }
-.r-lesrader { display: flex; flex-direction: column; gap: 8px; }
-.r-lesrader li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 
 /* logg */
 .r-filterknapper { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -321,13 +316,143 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
 .r-inviter .r-feltgruppe { flex: 1 1 300px; }
 .r-inviter .r-hjelp { order: 3; }
 
+/* ---------- Tilganger i rollen: én liste, gruppert etter type ----------
+ * Typene skilles på tre måter samtidig (WCAG 1.4.1): fargen (offisiell pakke = aksent, skreddersydd = kobber/--ok, stiplet,
+ * enkelttilgang = prikket ramme, som i tegnforklaringen), formen på ikonet og typeetiketten som tekst. */
+.r-tilganger { display: flex; flex-direction: column; gap: 12px; }
+.r-tilg-hode { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 20px; }
+.r-tilg-hode-tekst { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
+.r-tilg-hode .r-seksjon-tittel { margin: 0; }
+.r-tilg-tittel:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
+.r-menyboks { position: relative; }
+.r-menyknapp .r-menypil { margin-left: 2px; }
+.r-menyknapp[aria-expanded="true"] .r-menypil { transform: rotate(180deg); }
+.r-meny { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; list-style: none; margin: 0; padding: 6px; min-width: 300px; max-width: calc(100vw - 32px);
+  background: var(--surface); border: 1px solid var(--l5); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .16); }
+.r-meny[hidden] { display: none; }
+.r-menyvalg { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border-radius: 7px; cursor: pointer; color: var(--ink); outline: none; }
+.r-menyvalg:hover { background: var(--l1); }
+.r-menyvalg:focus { background: var(--l1); box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid transparent; }
+.r-menyvalg-ik { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; flex: none; }
+.r-menyvalg-ik svg, .r-typeetikett svg { stroke: currentColor; }
+.r-menyvalg-tekst { display: flex; flex-direction: column; min-width: 0; }
+.r-menyvalg-navn { font-weight: 700; font-size: 15px; }
+.r-menyvalg-hjelp { font-size: 13px; color: var(--text2); }
+/* typefargene (de samme som brikkene i tegnforklaringen) */
+.r-te-pakke { background: var(--accentSoft); color: var(--accentInk); border: 1px solid var(--ab2); }
+.r-te-skr { background: var(--okSoft); color: var(--okInk); border: 1px dashed var(--ok); }
+.r-te-enkelt { background: var(--surface); color: var(--text2); border: 1.5px dotted var(--i2); }
+.r-te-rolle { background: var(--surface); color: var(--ink); border: 1px solid var(--i2); }
+.r-typeetikett { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; justify-self: start; align-self: center; }
+.r-te-pakke.r-typeetikett { border-radius: 999px; }
+
+/* velgeren under «Legg til» */
+.r-velger { border: 1px solid var(--l5); border-radius: 10px; padding: 14px 16px 16px; background: var(--l1); display: flex; flex-direction: column; gap: 10px; }
+.r-velger[hidden] { display: none; }
+.r-velger-pakke { border-left: 4px solid var(--accent); }
+.r-velger-skr { border-left: 4px dashed var(--ok); }
+.r-velger-enkelt { border-left: 4px dotted var(--i2); }
+.r-velger-hode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.r-velger-t { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.r-velger-lukk { margin-left: auto; }
+.r-velger .r-treffliste, .r-velger .r-sokfelt { background: var(--surface); }
+.r-skrvelger { display: flex; flex-direction: column; gap: 16px; }
+.r-skrvelger > p[hidden] { display: none; }
+.r-velger-ny { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+/* meldingen (live-region) og «Angre» */
+.r-tilg-meldinger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.r-tilg-melding { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
+.r-tilg-melding:empty { padding: 0; }
+.r-angre[hidden] { display: none; }
+
+/* varsel om stor overlapp med en offisiell pakke. Nøytrale farger med tykk, mørk kant og varseltrekant, så det ikke blandes
+   med typefargene i listen (aksent = offisiell pakke, kobber stiplet = skreddersydd, prikket = enkelttilgang). */
+.r-overlappvarsler { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.r-overlappvarsler:empty { display: none; }
+.r-overlappvarsel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; padding: 12px 14px;
+  border: 1px solid var(--i2); border-left: 6px solid var(--ink); border-radius: 8px; background: var(--l1); color: var(--ink); }
+.r-varsel-ik { color: var(--ink); align-self: start; padding-top: 1px; }
+.r-varsel-ik svg { stroke: currentColor; }
+.r-varsel-tekst strong { color: var(--ink); font-size: 14px; }
+.r-varsel-tekst p { margin: 2px 0 0; font-size: 14px; color: var(--ink); }
+.r-varsel-knapper { justify-content: flex-end; }
+
+/* listen */
+.r-tilgliste { display: flex; flex-direction: column; gap: 16px; }
+.r-tgruppe { display: flex; flex-direction: column; gap: 6px; }
+.r-tgruppe-t { margin: 0; padding-bottom: 4px; border-bottom: 1px solid var(--l2); font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--text2); }
+.r-tliste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.r-trad { display: grid; grid-template-columns: 172px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 14px; padding: 9px 10px 9px 12px; border-radius: 8px; }
+.r-trad:not(:has(.r-trad-ekstra)) { grid-template-columns: 172px minmax(0, 1fr) auto; }
+.r-trad-pakke { background: color-mix(in srgb, var(--accentSoft) 60%, var(--surface)); border: 1px solid var(--ab1); border-left: 5px solid var(--accent); }
+.r-trad-skr { background: color-mix(in srgb, var(--okSoft) 70%, var(--surface)); border: 1px dashed var(--ok); border-left: 5px dashed var(--ok); }
+.r-trad-enkelt { background: var(--surface); border: 1.5px dotted var(--i2); border-left: 5px dotted var(--i2); }
+.r-trad-rolle { background: var(--surface); border: 1px solid var(--i2); border-left: 5px double var(--i2); }
+.r-trad-tekst { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.r-tnavn { font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; align-self: flex-start; }
+a.r-tnavn { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+a.r-tnavn:hover { text-decoration-color: currentColor; color: var(--accentInk); }
+a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.r-tinfo, .r-tbeskr, .r-thl { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.r-tmerk { font-size: 13px; font-weight: 600; }
+.r-trad-ekstra { min-width: 0; }
+.r-fjern { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 6px;
+  border: 1px solid var(--l6); background: var(--surface); color: var(--text2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.r-fjern svg { stroke: currentColor; }
+.r-fjern:hover { border-color: var(--okInk); color: var(--okInk); }
+.r-merke-plass:empty { display: none; }
+.r-merke-overflodig { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;
+  background: var(--okSoft); color: var(--okInk); border: 1px solid var(--okB); }
+.r-merke-overflodig svg { stroke: currentColor; }
+.r-utfases-merknad.r-mini { margin: 0; color: var(--text2); }
+.r-ingenarv { margin-top: 2px; }
+
+/* alle enkelttilganger rollen gir */
+.r-alle { display: flex; flex-direction: column; gap: 10px; }
+.r-alle-hode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.r-alle-hode .r-seksjon-tittel { margin: 0; }
+.r-antall-tall { font-weight: 600; }
+#r-vis-alle .r-menypil { transition: transform .15s; }
+#r-vis-alle.apen .r-menypil { transform: rotate(180deg); }
+.r-alle-innhold { display: flex; flex-direction: column; gap: 10px; }
+.r-alle-innhold[hidden] { display: none; }
+.r-alle-verktoy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.r-alle-verktoy .r-etikett-inline { margin-right: 0; color: var(--text2); }
+.r-alleliste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.r-alle-rad { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 8px 4px; border-top: 1px solid var(--l2); }
+.r-alle-tj { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.r-alle-tekst { display: flex; flex-direction: column; min-width: 0; }
+.r-med-hl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.r-alle-kilder { justify-content: flex-start; }
+.r-overlappmerke { font-size: 12px; font-weight: 700; color: var(--okInk); white-space: nowrap; }
+.r-tema { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.r-tema + .r-tema { border-top: 1px solid var(--l3); padding-top: 12px; }
+.r-tema-t { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 20px; color: var(--ink); }
+.r-tema-kilde { display: flex; flex-direction: column; gap: 2px; padding-left: 4px; }
+.r-tema-kilde-t { margin: 4px 0 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.r-tilganger-les .r-tilgliste { margin-top: 4px; }
+
+@media (max-width: 760px) {
+  .r-trad, .r-trad:not(:has(.r-trad-ekstra)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .r-trad .r-typeetikett { grid-column: 1 / -1; }
+  .r-trad-ekstra { grid-column: 1 / -1; grid-row: 3; }
+  .r-alle-rad { grid-template-columns: minmax(0, 1fr); }
+  .r-overlappvarsel { grid-template-columns: auto minmax(0, 1fr); }
+  .r-varsel-knapper { grid-column: 1 / -1; justify-content: flex-start; }
+  /* På smale skjermer legger menyen seg inn under knappen og skyver innholdet ned, i stedet for å dekke listen. */
+  .r-meny { position: static; margin-top: 6px; min-width: 0; max-width: none; width: 100%; box-shadow: none; }
+  .r-tilg-hode .r-menyboks { width: 100%; }
+}
+
 @media (max-width: 1100px) {
   .r-tokol, .r-pakkekol, .r-forside, .r-smal-side, .r-mine, .r-lesrutenett { grid-template-columns: minmax(0, 1fr); }
   .r-ipakken { position: static; }
   .r-steg { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 760px) {
-  .r-feltrad, .r-feltrad-2, .r-todelt, .r-ab, .r-innst, .r-tomsteg, .r-steg { grid-template-columns: minmax(0, 1fr); }
+  .r-feltrad, .r-feltrad-2, .r-todelt, .r-innst, .r-tomsteg, .r-steg { grid-template-columns: minmax(0, 1fr); }
   .r-rollekort { grid-template-columns: minmax(0, 1fr); }
   .r-tjrad, #r-enkeltliste .r-tjrad, .r-tjrad:not(:has(> .r-avkryss)) { grid-template-columns: auto minmax(0, 1fr); }
   .r-tjrad .r-hlvalg { grid-column: 1 / -1; }
@@ -358,8 +483,9 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
   .r-knapp, .r-fane, .r-hl { min-height: 44px; }
   .r-hl { height: 44px; min-width: 44px; justify-content: center; }
   .r-ikonknapp { width: 44px; height: 44px; }
-  .r-chip-x { position: relative; }
-  .r-chip-x::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; }
+  .r-fjern, .r-menyvalg, .r-velger-lukk { min-height: 44px; }
+  .r-fjern { min-width: 44px; }
+  a.r-tnavn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .r-lenkeknapp { min-height: 44px; }
   .r-filterknapp { height: 44px; }
   .r-segment-valg { min-height: 44px; }

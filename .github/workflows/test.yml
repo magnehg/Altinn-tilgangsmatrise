@@ -1,9 +1,11 @@
-# Testene for Navigatøren. Kjøres for hver push og hver pull request.
+# Testene for tilganger.no. Kjøres for hver push og hver pull request.
 #
 # Når konfig/utrulling.php på serveren har github.krevGronneSjekker => true, rulles en commit på main bare ut når alle
 # sjekkene her (check runs) er grønne. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
 #
-# test-bygg-data.php trenger rådata fra Altinn og kjøres ikke her. test-drift.js kjøres mot en server i drift.
+# test-bygg-data.php og test-trinnvis.php trenger rådata fra Altinn og kjøres ikke her; test-api.php har en liten test av
+# hentingen uten rådata. Testutgaven bygges og prøves i en egen jobb, sammen med installasjonssiden. test-drift.js kjøres mot en server i drift.
+# test-installer.sh trenger root og apt og sletter oppsettet på maskinen, så den kjøres i en container eller på en testmaskin.
 name: Tester
 
 on:
@@ -30,7 +32,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, openssl, curl
+          extensions: mbstring, openssl, curl, simplexml
           ini-values: memory_limit=512M
           coverage: none
 
@@ -57,9 +59,19 @@ jobs:
 
       - name: Automatisk oppdatering (test-utrulling.php)
         run: |
-          git config --global user.name "Navigatøren CI"
+          git config --global user.name "tilganger.no CI"
           git config --global user.email "ci@example.invalid"
           php navigator/verktoy/test-utrulling.php 8801
+
+      - name: Ny utgave til webhotellet (test-utgave.php)
+        run: php navigator/verktoy/test-utgave.php 8831
+
+      # Selve kjøringen prøves med test-installer.sh i en container eller på en testmaskin (root, apt, sletter oppsettet).
+      - name: Installasjonsskriptet (shellcheck og --hjelp)
+        run: |
+          shellcheck --version | head -n 2
+          shellcheck navigator/verktoy/installer-server.sh navigator/verktoy/test-installer.sh
+          bash navigator/verktoy/installer-server.sh --hjelp > /dev/null
 
   nettleser:
     name: Nettleser (datakartet og Egne roller)
@@ -72,7 +84,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, openssl, curl
+          extensions: mbstring, openssl, curl, simplexml
           ini-values: memory_limit=512M
           coverage: none
 
@@ -108,3 +120,69 @@ jobs:
           path: ${{ runner.temp }}/bilder*
           if-no-files-found: ignore
           retention-days: 7
+
+  testutgave:
+    name: Testutgaven og installasjonssiden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, curl, simplexml
+          ini-values: memory_limit=512M
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright og Chromium (utenfor repoet)
+        run: |
+          mkdir -p "$RUNNER_TEMP/node"
+          cd "$RUNNER_TEMP/node"
+          npm init -y > /dev/null
+          npm i --no-save --no-audit --no-fund playwright axe-core
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/node/node_modules" >> "$GITHUB_ENV"
+          echo "AXE_CORE=$RUNNER_TEMP/node/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+
+      - name: Testutgaven bygges, og JS-porten svarer som API-et (test-testutgave-api.js)
+        run: node navigator/verktoy/test-testutgave-api.js
+
+      - name: Installasjonssiden (test-installasjonsside.js)
+        run: node navigator/verktoy/test-installasjonsside.js
+
+      - name: Testutgaven i nettleseren (test-testutgave.js)
+        run: node navigator/verktoy/test-testutgave.js
+
+  # Webhotellet (tilganger.no) kan ikke hente koden selv: når alt over er grønt på main, sendes den dit, signert. Nettstedet
+  # kontrollerer signaturen, bytter filene og legger de gamle tilbake hvis det svarer feil (navigator/api/utgave.php).
+  webhotell:
+    name: Ny utgave til webhotellet
+    needs: [php, nettleser, testutgave]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ADRESSE: https://tilganger.no
+      TILGANGER_NOKKEL: ${{ secrets.TILGANGER_NOKKEL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pakk, signer og send
+        run: |
+          if [ -z "$TILGANGER_NOKKEL" ]; then
+            echo "::notice::Hemmeligheten TILGANGER_NOKKEL er ikke satt, så ingenting er sendt til webhotellet."
+            exit 0
+          fi
+          php navigator/verktoy/pakk-utgave.php "$GITHUB_RUN_NUMBER" > /tmp/utgave.gz
+          signatur="$(php -r 'echo hash_hmac_file("sha256", "/tmp/utgave.gz", getenv("TILGANGER_NOKKEL"));')"
+          curl -sS --fail-with-body --max-time 180 -H "X-Signatur: sha256=$signatur" -H 'Content-Type: application/octet-stream' \
+            --data-binary @/tmp/utgave.gz "$ADRESSE/api/utgave"
+          # Sett utenfra: API-et svarer, og nettstedet leverer den nye koden.
+          curl -sS --fail -o /dev/null "$ADRESSE/api/meta"
+          curl -sS --fail "$ADRESSE/assets/app.js" | cmp - navigator/assets/app.js

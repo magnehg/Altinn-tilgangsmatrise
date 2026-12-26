@@ -1,4 +1,4 @@
-# Eksempel på serverblokk for Navigatøren med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
+# Eksempel på serverblokk for tilganger.no med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
 # Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
 # symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
 # Uten automatisk oppdatering (en vanlig git-utsjekk): root /var/www/altinn-tilgangsmatrise/navigator.
@@ -44,7 +44,7 @@ server {
     # Endres det innebygde skriptet i index.html, må hashen i CSP byttes her på serveren for hånd før utgaven kan rulles
     # ut: røyktesten i utrulleren ser at CSP-hodet ikke stemmer, og ruller tilbake (INSTALL.md, avsnitt 12).
     add_header Strict-Transport-Security "max-age=31536000" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mGbyt2X/7RBNp8lp/zJMI5UWc9Fd7anMa49uha9AHEc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-iqrzoOkk2QEmYvLmjKnN8xkDRRDX+F0EIsXQnheLisU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "same-origin" always;
@@ -62,9 +62,10 @@ server {
 
     # PHP får stien med symlenken current løst opp ($realpath_root), så etter et bytte av utgave kjører PHP-FPM den nye
     # koden med en gang, uten at OPcache eller hurtigbufferen for stier må tømmes.
-    # Oppdateringssiden sender svaret før hentingen er ferdig (fastcgi_finish_request); uten komprimering, så svaret
-    # ikke holdes tilbake. Kalles av en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel.
-    location = /api/oppdater {
+    # Oppdateringssiden og besøksdrevet oppdatering (/api/oppfrisk, bare i trinnvis modus) sender svaret før hentingen
+    # er ferdig (fastcgi_finish_request); uten komprimering, så svaret ikke holdes tilbake. Oppdateringssiden kalles av
+    # en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel. Samme regel som no-gzip i .htaccess.
+    location ~ ^/api/(oppdater|oppfrisk)$ {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root/api/index.php;
@@ -93,7 +94,12 @@ server {
     }
     location ~ \.php$ { return 403; }
 
-    location / { try_files $uri $uri/ =404; }
+    # expires -1 gir Cache-Control: no-cache, som i .htaccess: nettleseren spør hver gang (304 når fila er uendret), så den
+    # ikke blander gamle og nye skript etter en utrulling. Ikke add_header her; da arves ikke sikkerhetshodene.
+    location / {
+        try_files $uri $uri/ =404;
+        expires -1;
+    }
 
     # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet, ikke
     # som ?nokkel=, og la loggene ha kort lagringstid.

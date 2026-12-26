@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – plasseringene i Datakart-visningen (data/kart.json). Brukes av bygg-data.php.
+ * tilganger.no – plasseringene i Datakart-visningen (data/kart.json). Brukes av bygg-data.php.
  * Ren PHP (ingen utvidelser utover mbstring), deterministisk.
  *
  * Dette er en port av den tidligere Python-utgaven (kartlayout.py, nå fjernet), som igjen var en port av forslag 6 («fortløpende nettverkskart»,
@@ -1147,6 +1147,15 @@ function beregn(array $d): array
     }
     $RV = [];
     foreach ($ro as $r_) {
+        // Roller i Enhetsregisteret, Privatperson, brukertypen Selvregistrert bruker, rollene i Digitalt dødsbo og
+        // vergemålsområder som ikke er slått sammen med pakken sin, står i kartet. Tekniske koblinger, koder i reglene,
+        // ER-relasjoner og den interne Hovedadministrator-rollen gjør det ikke (feltene gruppe og skjult fra marker_roller()
+        // i bygg-data-lib.php). Hvilke av dem ArchiMate tegner som Business Role, avgjør kart.js (bare Enhetsregisteret og
+        // Folkeregisteret, pluss vergemålsområdene til vergemålspakkene, se 'pv').
+        if (isset($r_['gruppe']) && (!empty($r_['skjult'])
+                || !in_array($r_['gruppe'], ['er', 'folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'], true))) {
+            continue;
+        }
         $med = !empty($r_svcs[$r_['id']]);
         if (!$med) {
             foreach ($r_['pakker'] as $p) {
@@ -1463,9 +1472,11 @@ function lag_data(array $L): array
     $RCI = array_flip($RCA);
     $DATA['rca'] = $RCA;
     $DATA['rd'] = enc(array_map(static fn($t) => isset($svc_def[$t]) ? $RCI[$svc_def[$t]] + 1 : 0, $SV));
+    // Kilden slik den bør vises (Folkeregisteret for Privatperson), se marker_roller() i bygg-data-lib.php.
+    $rkilde = static fn(array $r_): string => (string) ($r_['visningskilde'] ?? $r_['kilde']);
     $rk = [];
     foreach ($RV as $r_) {
-        $rk[$r_['kilde']] = true;
+        $rk[$rkilde($r_)] = true;
     }
     $DATA['rk'] = sortert(array_keys($rk));
     $RKI = array_flip($DATA['rk']);
@@ -1490,12 +1501,12 @@ function lag_data(array $L): array
             }
         }
         // r[3] = 2: rollen ligger i kartet (fast verdi, beholdt så formatet er det samme)
-        $DATA['r'][] = [$r_['navn'], pyround1($rx), pyround1($ry), 2, $RKI[$r_['kilde']], enc_set($pp),
+        $DATA['r'][] = [$r_['navn'], pyround1($rx), pyround1($ry), 2, $RKI[$rkilde($r_)], enc_set($pp),
             enc_set(array_map(static fn($x) => $SI[$x[0]], $lst)), enc($exc)];
     }
     $DATA['acts'] = $ACTS;
 
-    // ---- tillegg for Navigatøren (ikke i N6) ----
+    // ---- tillegg for tilganger.no (ikke i N6) ----
     $gtype = [];
     foreach ($om as $o) {
         $gtype[$o['id']] = (string) eller($o['gruppetype'] ?? null, '');
@@ -1505,8 +1516,17 @@ function lag_data(array $L): array
         'r' => array_map(static fn($r_) => $r_['id'], $RV), 'th' => $TH2];
     $DATA['regd'] = array_map(static fn($r) => $r['d'], $REG);          // omriss av temafeltene (SVG-sti, samme rekkefølge som reg/th)
     $DATA['regt'] = array_map(static fn($k) => $L['tint'][$k], array_keys($REG)); // tone 0–4 per temafelt (farge fra fargetemaet)
-    $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Gjelder for»
+    $DATA['thg'] = array_map(static fn($o) => $gtype[$o] ?? '', $TH2); // gruppetype (Organisasjon/Person) per tema, for «Data for»
     $DATA['tema'] = ['antall' => count($TH), 'pakke' => $kilde[0] ?? 0, 'tekst' => $kilde[1] ?? 0, 'uten' => $kilde[2] ?? 0];
+    // Vergemålspakkene: [pakkeindeks, vergemålsområdet (rolle-id)]. Vergemålsområdet er slått sammen med pakken (samme navn),
+    // og ArchiMate tegner det som Business Role pakken følger av (se marker_roller() i bygg-data-lib.php).
+    $pv = [];
+    foreach ($PV as $j => $p) {
+        if (!empty($p['vergemalsomrade']) && is_string($p['vergemalsomrade'])) {
+            $pv[] = [$j, $p['vergemalsomrade']];
+        }
+    }
+    $DATA['pv'] = $pv;
     return $DATA;
 }
 

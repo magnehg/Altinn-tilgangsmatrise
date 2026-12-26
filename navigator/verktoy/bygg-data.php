@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – bygger datafilene (navigator/data/*.json). Kommandolinje; selve arbeidet gjøres i bygg-data-lib.php.
+ * tilganger.no – bygger datafilene (navigator/data/*.json). Kommandolinje; selve arbeidet gjøres i bygg-data-lib.php.
  *
  * Bruk:
  *   php verktoy/bygg-data.php
@@ -17,7 +17,7 @@
  * sett pekerfila .aktiv, som oppdateringssiden; filene fra git i data/ røres ikke, så git pull ikke stopper) og
  * --maks-fall <andel> (avvis bygget hvis nøkkeltall faller mer enn andelen mot de gjeldende dataene, som maksFall).
  * På en server med git-utsjekk: bruk --versjonert --maks-fall 0.3, eller helst oppdateringssiden.
- * Krav: PHP 8.1+ med curl, json og mbstring, og memory_limit minst 256M. Ingen Composer, ingen andre utvidelser.
+ * Krav: PHP 8.1+ med curl, json, mbstring og xml, og memory_limit minst 256M. Ingen Composer, ingen andre utvidelser.
  * På serveren kjøres oppdateringen vanligvis via api/oppdater (se README), ikke herfra.
  *
  * Alt-eller-ingenting: feiler et kall mot Altinn for godt, skrives ingenting. Bare én kjøring kan skrive til samme

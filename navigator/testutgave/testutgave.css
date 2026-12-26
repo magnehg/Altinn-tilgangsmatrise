@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – merket, «Rediger tekster», dialoger og kodefelt. Bruker temaets fargevariabler. */
+/* tilganger.no, testutgaven – merket, «Rediger tekster», dialoger og kodefelt. Bruker temaets fargevariabler. */
 .tu-navnlinje { display: flex; align-items: center; gap: 10px; }
 .tu-merke {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
@@ -23,12 +23,14 @@ body.tu-rediger .tu-redigerbar:hover { background: color-mix(in srgb, var(--acce
 .tu-dialog h2 { margin: 0; font-size: 20px; }
 .tu-lukk { border: 0; background: none; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; min-width: 40px; min-height: 40px; }
 .tu-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; }
+#tu-tekstfelt { height: auto; min-height: calc(10 * 1.5em + 22px); padding: 10px 14px; line-height: 1.5; resize: vertical; } /* 10 linjer; .felt har ellers fast høyde 48 px */
 .tu-etikett { display: block; font-weight: 600; margin: 10px 0 4px; }
 .tu-knapper { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .tu-liten { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
 .tu-feil { color: #b3261e; font-weight: 600; }
 .tu-endrede-liste { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; max-height: 50vh; overflow: auto; }
 .tu-endrede-liste li { border: 1px solid var(--l3); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; justify-items: start; }
+.tu-ukjent { color: var(--feil, #a4262c); }
 
 .tu-melding {
   position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
@@ -59,7 +61,7 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
   .tu-start { grid-template-columns: 1fr; }
 }
 /* Smal skjerm: når «Rediger tekster» vises (eieren), får verktøyene en egen rad under navnet, så knappen aldri
-   ligger oppå navnet, merket «Testutgave» eller undertittelen. */
+   ligger oppå navnet, merket «Beta» eller undertittelen. */
 @media (max-width: 700px) {
   .tu-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
   .merke-under { white-space: normal; }
@@ -67,7 +69,6 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
 }
 @media (max-width: 520px) {
   .tu-lenke { display: none; }
-  .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; }
   .tu-merke { height: 20px; padding: 0 6px; font-size: 11px; }
 }
 
@@ -94,3 +95,19 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
 .tu-last-kort { border-style: dashed; }
 /* Endret tekst med flere avsnitt i et element som ikke er et avsnitt: vis skillet som en tom linje. */
 .tu-avsnitt { white-space: pre-line; }
+/* «Rediger tekster»: riktekstfeltet, verktøylinjen, plassholderne og rammen rundt en tekst blant annet innhold */
+.tu-rikfelt { overflow: auto; max-height: 50vh; white-space: normal; background: var(--surface); color: var(--ink); }
+.tu-rikfelt p, .tu-original p, .tu-endret-tekst p { margin: 0 0 .6em; }
+.tu-rikfelt p:last-child, .tu-original p:last-child, .tu-endret-tekst p:last-child { margin-bottom: 0; }
+.tu-rikfelt ul, .tu-original ul, .tu-endret-tekst ul, .tu-rikfelt ol { margin: 0 0 .6em; padding-left: 1.4em; }
+.tu-original { border-left: 3px solid var(--l3); padding: 4px 0 4px 10px; margin-top: 4px; color: var(--ink); font-size: 14px; }
+.tu-verktoylinje { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.tu-vk { min-height: 36px; padding: 4px 10px; border: 1px solid var(--l5); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.tu-vk:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.tu-vk:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tu-plass { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); color: var(--ink); font-size: .92em; user-select: all; white-space: nowrap; }
+.tu-lenkerad { margin: 8px 0 0; }
+.tu-lenkefelt { width: 100%; box-sizing: border-box; }
+.tu-avsnitt-blokk { margin: 0 0 .5em; }
+.tu-avsnitt-blokk:last-child { margin-bottom: 0; }
+body.tu-rediger .tu-ramme.tu-redigerbar { outline-offset: 1px; }

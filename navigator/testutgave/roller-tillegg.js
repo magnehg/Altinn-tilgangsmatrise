@@ -1,5 +1,5 @@
 /* ==========================================================================================================
- * Navigatøren, testutgaven – tillegg til roller.js (limes inn på slutten av roller.js av bygg-testutgave.py).
+ * tilganger.no, testutgaven – tillegg til roller.js (limes inn på slutten av roller.js av bygg-testutgave.py).
  * Koden kjører i samme modul som roller.js og bruker hjelperne der (h, knapp, felt, dialog, rapi, sett …).
  * Funksjonene under erstatter dem med samme navn i roller.js (de opprinnelige er omdøpt i patcher.py):
  * innlogging med e-post → delingskode og claude-bruker-id; nedlasting → «Kopier»; delingslenke → delingskode.
@@ -12,20 +12,20 @@ const TU_TEKSTER = {
   apneDeltLenke: 'Åpne med delingskode',
   apneDeltHjelp: 'Har du fått en delingskode fra en kollega, limer du den inn under «Opprett eller åpne». Koden gir lesetilgang; redaktører kan også endre.',
   hvaDetErPunkter: [
-    'En liste over tilgangspakker, Altinn-roller, skreddersydde pakker og enkelttilganger for en type ansatt.',
+    'En liste over tilgangspakker, skreddersydde tilgangspakker og enkelttilganger for en type ansatt.',
     'Et grunnlag for oppsett av integrasjoner eller manuell tilgangsstyring.',
     'Delbar: kolleger kan lese med en delingskode, redaktører kan endre.',
   ],
   steg: [
     ['Opprett eller åpne', 'Opprett et arbeidsområde, eller åpne et med delingskoden. Du bruker claude.ai-innloggingen din; ingen passord.'],
-    ['Bygg en rolle', 'Velg Altinns tilgangspakker, Altinn-roller og enkelttilganger, eller lag en skreddersydd pakke for rollen.'],
+    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. tilganger.no varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
     ['Se samlet tilgang', 'Alle tjenester og handlinger rollen gir, med hvor hver tilgang kommer fra og hva som overlapper.'],
     ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
   personvernPunkter: [
     'Bare de som har delingskoden, kan lese arbeidsområdet.',
     'Skriv ikke personnavn eller andre personopplysninger i roller og pakker. «Ansvarlig» er en funksjon, ikke en person.',
-    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren: se Om testutgaven.',
+    'Delingskoden gir lesetilgang. Siden lar bare redaktører endre, og endringene føres i en endringslogg. Det er en regel i siden, ikke en tilgangskontroll på serveren.',
   ],
   lesBanner: (ws) => `Du ser «${ws}» med delingskoden. Du kan se roller, pakker og samlet tilgang og kopiere dem, men ikke endre. Vil du endre, `,
   lesBannerLenke: 'be eieren legge deg til som redaktør',
@@ -45,7 +45,7 @@ const TU_TEKSTER = {
   nyttTekst: 'Et nytt arbeidsområde er tomt. Du blir eier og får en delingskode som du må ta godt vare på.',
   tommeSteg: [
     ['Gi rollen et navn på en stillingstype', 'For eksempel «Skoleleder». Ikke bruk navnet på en person.'],
-    ['Velg det rollen trenger', 'Altinns tilgangspakker, Altinn-roller, enkelttilganger og skreddersydde pakker. Roller arver ikke fra hverandre.'],
+    ['Velg det rollen trenger', 'Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger. Roller arver ikke fra hverandre.'],
     ['Lag skreddersydde pakker ved behov', 'Velg enkelttjenester og handlinger fra Altinns pakker, for eksempel en pakke for «Enhetsleder».'],
     ['Legg til redaktører og del lesetilgang', 'Delingskoden gir lesetilgang. Redaktører legges til ved å søke opp navnet deres under «Del arbeidsområdet».'],
   ],
@@ -137,7 +137,7 @@ function visRedaktorHjelp() {
 /* ---------- eksempelarbeidsområdet (bare i minnet i fanen; se roller-lokal.js) ---------- */
 const TU_EKS_KNAPP = 'Prøv eksempelarbeidsområdet';
 const TU_EKS_VARSEL = 'Dette er et eksempel. Endringer lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
-const TU_EKS_INNGANG = 'Se hvordan Egne roller virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
+const TU_EKS_INNGANG = 'Se hvordan Ditt arbeidsområde virker, uten å logge inn og uten å lagre: eksemplet har rollen «Rektorer» med tilgangspakken Skoleleder og to enkelttilganger fra NAV. Du kan endre og legge til roller og pakker. Endringene lagres ikke i testutgaven nå, men vil være mulig i produksjonsversjonen.';
 const TU_EKS_LOGG = 'Alle endringer i eksemplet, nyeste først. Loggen ligger bare i denne nettleserfanen, som resten av eksemplet, og forsvinner når du laster siden på nytt eller tilbakestiller eksemplet. I et ekte arbeidsområde vises loggen bare for redaktører, og redaktørene vises med navnet sitt fra claude.ai.';
 const TU_EKS_INNST = 'Gjelder hele eksemplet. Navnet og visningen kan endres her, men bare i denne fanen. Deling, sikkerhetskopi, overføring av eierskap og sletting finnes bare i ekte arbeidsområder.';
 const eksKnapp = (id, klasse = 'primar') => lenkeKnapp(TU_EKS_KNAPP, rlenke(TU.EKSEMPEL_ID), { klasse, ikon: 'mappe', id });
@@ -167,7 +167,7 @@ function wsLinje(ws, aktiv, lesemodus = false) {
 }
 
 /* ---------- hvem kan lagre (capability user: isOwner() og can('data.write'); se tilkobling.js) ---------- */
-const TU_LES_FORKLARING = 'Du kan se Navigatøren og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
+const TU_LES_FORKLARING = 'Du kan se tilganger.no og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
 const TU_AVVIST_FORKLARING = 'Lagringen i claude.ai avviste skrivingen, så feltene er skrivebeskyttet resten av besøket. Du kan fortsatt lese, åpne med delingskode og prøve eksemplet. For å lagre må eieren gi deg tilgang som redaktør.';
 /** 'ja' (eier eller kan lagre), 'nei' (kan ikke lagre, ikke innlogget, eller en lagring er avvist i besøket) eller
  *  'ukjent' (claude.ai svarte ikke på can(): som før, til en lagring eventuelt avvises). */
@@ -236,7 +236,9 @@ function tuLasFelt() {
 /** Knapper som skriver til lagringen utenfor redigeringssidene (innstillinger, deling, rolle- og pakkesletting). */
 const TU_ENDRINGSKNAPPER = '#r-slett-ws, #r-slett-rolle, #r-slett-pakke, #r-overfor, #r-overfor-ok, #r-forny-lenke, #r-innst-forny, #r-gjenopprett, #r-gjenopprett-ok, #r-lagre-rolle, #r-lagre-pakke';
 /** Knapper som bare viser eller kopierer, og som virker også når feltene er skrivebeskyttet. */
-const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-], [id^=r-rapport-]';
+/** «Alle tjenester rollen gir» (vis/skjul og alfabetisk/tematisk), «Lukk velgeren» og «Ikke nå» på overlappvarselet endrer
+ *  ikke rollen og virker også da. «Legg til»-menyen, fjern-knappene og «Bruk pakken i stedet» slås av. */
+const TU_LESEKNAPPER = '[role=tab], #r-del, #r-bli-redaktor, #r-til-mine, [id^=r-eksport-], [id^=r-kopier-], [id^=r-rapport-], #r-vis-alle, .r-visningsvalg button, #r-lukk-velger, [id^=r-ikke-naa-]';
 
 /** Banneret i lesevisningen. Den som står i redaktørlisten, men ikke kan lagre, får vite at hinderet er tilgangen i claude.ai. */
 function tuLesBanner(ws, aid) {
@@ -287,7 +289,7 @@ function visIngenLagring(venter) {
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-ingen-lagring' },
     overlinje(T.forsideOverlinje),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
-    avsnitt('Egne roller lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
+    avsnitt('Ditt arbeidsområde lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av tilganger.no – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,
     h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/'))),
     eksKort('r-prov-eksempel-uten')));
@@ -396,7 +398,7 @@ function visLoggInn(melding = '') {
       punkter([
         'Du bruker claude.ai-innloggingen din. Det er ingen e-post og ingen passord.',
         'Delingskoden gir lesetilgang: den som har den, kan lese arbeidsområdet.',
-        'Siden lar bare redaktører endre. Eieren legger til redaktører ved å søke opp navnet deres. Det er en regel i siden, ikke en tilgangskontroll på serveren: den som har koden og kan lagre på nettstedet, kan med tekniske grep endre uansett (se Om testutgaven).',
+        'Siden lar bare redaktører endre. Eieren legger til redaktører ved å søke opp navnet deres. Det er en regel i siden, ikke en tilgangskontroll på serveren: den som har koden og kan lagre på nettstedet, kan med tekniske grep endre uansett.',
         'Mister alle koden, er dataene tapt – heller ikke vi kan hente dem fram igjen.',
       ], 'r-punkter r-liten'),
       knapp('Slik blir du redaktør', { id: 'r-vis-bli-redaktor', onclick: visRedaktorHjelp }))));
@@ -425,7 +427,7 @@ function visNokkel(ws) {
   tatt.addEventListener('change', () => { videre.disabled = !tatt.checked; });
   // Last ned delingskoden som en tekstfil (brukeren bekrefter nedlastingen i claude.ai).
   const filnavn = `delingskode-${String(ws.arbeidsomrade.navn).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arbeidsomrade'}.txt`;
-  const filtekst = `Navigatøren (testutgaven) – delingskode\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nDelingskode: ${kode}\r\n\r\nDen som har delingskoden, kan lese arbeidsområdet.\r\nUten koden kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
+  const filtekst = `tilganger.no (testutgaven) – delingskode\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nDelingskode: ${kode}\r\n\r\nDen som har delingskoden, kan lese arbeidsområdet.\r\nUten koden kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
   const lastNed = knapp('Last ned koden som tekstfil', { klasse: 'sekundar', id: 'r-last-ned-nokkel', onclick: async () => {
     lastNed.disabled = true;
     const r = await tuLastNedTekst(filnavn, filtekst);
@@ -623,7 +625,7 @@ function visInnst(ws) {
           knapp(T.glemNettleser, { id: 'r-glem', onclick: glemHer })),
         epFeil, avsnitt('«Glem på denne enheten» sletter delingskoden fra denne nettleseren. Arbeidsområdet finnes fortsatt, og du kan åpne det igjen med koden.', 'r-mini')),
       h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-lagringstid-t' }, h('h2', { class: 'r-h2', id: 'r-lagringstid-t' }, T.lagringstid),
-        punkter(T.lagringstidPunkter, 'r-punkter r-liten'), h('p', { class: 'r-liten' }, 'Les mer under ', h('a', { href: '#/om' }, 'Om testutgaven'), '.')),
+        punkter(T.lagringstidPunkter, 'r-punkter r-liten')),
       eier ? h('section', { class: 'r-kort r-seksjon r-fareseksjon', 'aria-labelledby': 'r-slettws-t' }, h('h2', { class: 'r-h2', id: 'r-slettws-t' }, T.slettWs),
         avsnitt(T.slettWsTekst(ws.roller.length, ws.pakker.length), 'r-tekst'), knapp(T.slettWs, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-ws', onclick: slettWs })) : null));
 }
@@ -718,7 +720,7 @@ function delDialog(ws) {
             if (!await dialog({ tittel: T.bForny, tekst: T.bFornyTekst, knapp: T.bFornyKnapp })) return;
             try { const s = await rapi('POST', `arbeidsomrade/${aid}/del/forny`, {}); ws.delingslenke = s.delingslenke; ws.delingFornyet = s.delingFornyet; C.meld(T.fornyet); tegn(); dlg.querySelector('#r-forny-lenke').focus(); } catch (f) { visFeil(feil, f); }
           } })),
-        h('p', { class: 'r-mini', id: 'r-del-hjelp' }, T.fornyHjelp), avsnitt('Mottakeren åpner Egne roller, velger «Opprett eller åpne» og limer inn koden. Koden står aldri i adressen.', 'r-mini'),
+        h('p', { class: 'r-mini', id: 'r-del-hjelp' }, T.fornyHjelp), avsnitt('Mottakeren åpner Ditt arbeidsområde, velger «Opprett eller åpne» og limer inn koden. Koden står aldri i adressen.', 'r-mini'),
         avsnitt(T.delIkkeEpost, 'r-mini'), avsnitt(T.sistFornyet(dato(ws.delingFornyet, false)), 'r-mini')),
       h('section', { class: 'r-del-seksjon' }, h('h3', { class: 'r-h3' }, T.redaktorer(ws.medlemmer.length)), avsnitt(T.redaktorerTekst, 'r-liten'),
         h('ul', { class: 'r-medlemmer', id: 'r-medlemmer' }, ws.medlemmer.map(medlem)), feil,

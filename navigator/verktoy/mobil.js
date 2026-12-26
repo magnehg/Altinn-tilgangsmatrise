@@ -14,7 +14,8 @@
  *   – trykk: med grov peker (berøring) har knapper, faner, brikker, skjemafelt og lenker som står alene minst 44 × 44 px
  *     trykkflate. Unntatt: lenker i løpende tekst og i tabellceller (WCAG 2.5.8 gjør unntak for disse), punktene i kartet
  *     (tjenester, perler, noder, «+ flere», nettsidelenker), som har en usynlig trykkflate rundt seg (::after), og boksene
- *     i klyngegrafen, som er plassert av utregningen i kart.js.
+ *     i klyngegrafen, som er plassert av utregningen i kart.js. Ikoner med forklaringsboble som kan få fokus (tabindex="0"), er også med: der er trykkflaten en usynlig
+ *     ::after rundt ikonet.
  */
 'use strict';
 const { devices } = require('playwright');
@@ -35,7 +36,7 @@ function sjekkISiden(opt) {
     return d.join(' > ');
   };
   const vises = (e) => {
-    if (!e.getClientRects().length) return false;
+    if (!e.getClientRects().length || !e.checkVisibility()) return false; // checkVisibility: innholdet i en lukket <details>
     for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.visibility === 'hidden' || cs.display === 'none') return false; }
     return true;
   };
@@ -56,8 +57,8 @@ function sjekkISiden(opt) {
     if ((r.right > vb + 1 || r.left < -1) && !iRullboks(e) && !iFast(e)) { brede++; ut.push({ regel: 'bred', mal: beskriv(e), tekst: `går utenfor skjermen (${Math.round(r.left)}–${Math.round(r.right)} px, skjermen er ${vb} px)` }); }
   }
 
-  // tekst oppå tekst
-  const unntatt = '.kart-flate, .kart-panel-innhold, #innst-panel, #sok-panel, #rapport-visning, .kart-del-panel, .kart-tip, .kart-oy-tip, dialog, .skjult, .hopp, [hidden], svg' + (opt.unntak ? ', ' + opt.unntak : '');
+  // tekst oppå tekst (innhold som er inert, ligger bak en modal dialog i fullskjerm og vises ikke)
+  const unntatt = '[inert], .kart-flate, .kart-panel-innhold, #innst-panel, #sok-panel, #rapport-visning, .kart-del-panel, .kart-tip, .kart-oy-tip, dialog, .skjult, .hopp, [hidden], svg' + (opt.unntak ? ', ' + opt.unntak : '');
   const biter = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {
@@ -83,7 +84,7 @@ function sjekkISiden(opt) {
 
   // trykkflate med grov peker
   if (matchMedia('(pointer: coarse)').matches) {
-    const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="option"]';
+    const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="option"], [tabindex="0"][data-boble], [tabindex="0"][data-boble-rekke]';
     const unntak = '.kart-s, .kart-n, .kart-pluss, .kart-ext:not(.kart-ext-liten), .kart-g-boks, .r-chip-x' + (opt.trykkUnntak ? ', ' + opt.trykkUnntak : '');
     for (const e of document.querySelectorAll(sel)) {
       if (e.closest('[hidden], [inert], .skjult, svg') || e.matches('.hopp, .skjult') || !vises(e)) continue;
@@ -92,7 +93,10 @@ function sjekkISiden(opt) {
       const cs = getComputedStyle(e);
       if (e.matches('a') && cs.display === 'inline' && !e.closest('nav')) continue; // lenke i løpende tekst
       if (e.matches('a') && e.closest('td, th')) continue; // lenke i en tabellcelle
-      const r = e.getBoundingClientRect();
+      let r = e.getBoundingClientRect();
+      // Ikonene med boble er små; trykkflaten er en usynlig ::after rundt dem.
+      const etter = e.matches('[data-boble], [data-boble-rekke]') && getComputedStyle(e, '::after');
+      if (etter && etter.content !== 'none' && etter.position === 'absolute' && parseFloat(etter.width) > r.width) r = { width: parseFloat(etter.width), height: parseFloat(etter.height) };
       if (r.width < 1 || r.height < 1) continue;
       if (r.width < 43.5 || r.height < 43.5) ut.push({ regel: 'trykk', mal: beskriv(e), tekst: `trykkflaten er ${Math.round(r.width)} × ${Math.round(r.height)} px «${(e.getAttribute('aria-label') || e.textContent || e.value || '').trim().slice(0, 30)}»` });
     }

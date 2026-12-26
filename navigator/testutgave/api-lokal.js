@@ -1,6 +1,6 @@
-/* Navigatøren, testutgaven – lese-API-et uten PHP.
+/* tilganger.no, testutgaven – lese-API-et uten PHP.
  * En ren JS-port av navigator/api/index.php (alle GET-rutene appen bruker): meta, omrader, pakke/{id}, tjeneste/{id},
- * rolle/{id}, eier/{id}, sok, enkelttilganger og kart, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
+ * rolle/{id}, eier/{id}, sok, enkelttilganger, tjenester, rolleliste, kart og malsystemer, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
  * og de samme feilmeldingene (400/404/405). Svarene skal være lik JSON som PHP-API-et gir; det sjekkes av
  * verktoy/test-testutgave-api.js, som kjører begge side om side.
  *
@@ -15,10 +15,26 @@ export const DETALJDELER = 64;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/;
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
-  ['petrol', 'Petrol'], ['petrol-graa', 'Petrol grå'], ['skog', 'Skog'], ['fjord', 'Fjord'], ['kontrollrom', 'Kontrollrom'],
-  ['avis', 'Avis'], ['raster', 'Raster'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['bento', 'Bento'], ['kartotek', 'Kartotek'],
+  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
 ].map(([id, navn]) => ({ id, navn }));
 const ROLLE_TILGANG_GRENSE = 500;
+/** Statusene i tjenesteregisteret: samme tabell som verktoy/statuser.php. */
+const TJENESTESTATUSER = {
+  Completed: ['Fullført', 'Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'Navn fra Altinn Studio; forklaring fra CPSV-AP-NO.'],
+  UnderDevelopment: ['Under utvikling', 'Tjenesteeier har oppgitt at tjenesten er under utvikling.', 'Altinn Studio.'],
+  Deprecated: ['Avviklet', 'Tjenesteeier fraråder bruk av tjenesten.', 'Altinn Studio; forklaring fra EU-vokabularet (Felles datakatalog: «Frarådet»).'],
+  Withdrawn: ['Trukket tilbake', 'Tjenesteeier har trukket tjenesten tilbake.', 'Altinn Studio.'],
+  Active: ['Aktiv', 'Tjenesteeier har oppgitt at tjenesten er aktiv.', 'Ikke en av Altinns faste verdier.'],
+  Discontinued: ['Nedlagt', 'Tjenesteeier har oppgitt at tjenesten er nedlagt.', 'Ikke en av Altinns faste verdier.'],
+};
+/** Detaljene med navn, forklaring og kilde for statusen (med_status i index.php). */
+export const medStatus = (detaljer) => detaljer.map((f) => {
+  const kode = f.felt === 'status' && f.verdi ? f.verdi.kode : null;
+  if (typeof kode !== 'string' || kode === '') return f;
+  const [tekst, forklaring, kilde] = Object.hasOwn(TJENESTESTATUSER, kode) ? TJENESTESTATUSER[kode]
+    : [`Ukjent status (${kode})`, 'Ukjent status.', 'Ikke en av Altinns faste verdier.'];
+  return { ...f, verdi: { kode, tekst, forklaring, kilde }, tekst };
+});
 export const HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 
 export class ApiFeil extends Error {
@@ -219,6 +235,12 @@ export function lagApi({ hent }) {
     const pers = ['PrivatePerson', 'SelfRegisteredUser'];
     return gruppe === 'Person' ? g.some((x) => pers.includes(x)) : g.some((x) => !pers.includes(x));
   }
+  /** rolle_gjelder i index.php: om rollen hører til valgt gruppe (for=). */
+  const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
+  function rolleGjelder(r, gruppe) {
+    const person = r.gruppe !== undefined && r.gruppe !== null ? PERSONROLLER.includes(r.gruppe) : r.id === 'privatperson' || r.kilde === 'Sivilrettsforvaltningen';
+    return gruppe === null || person === (gruppe === 'Person');
+  }
   function sjekkId(id) {
     if (!ID_RE.test(id)) throw new ApiFeil('Ugyldig id.', 400);
     return id;
@@ -262,7 +284,7 @@ export function lagApi({ hent }) {
       pakker += n;
       omrader += n > 0 ? 1 : 0;
     }
-    const tjenester = D.tjenester.size, roller = D.roller.size;
+    const tjenester = D.tjenester.size, roller = antallRoller(D, f.gruppe);
     let enkelt = 0;
     for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
     return {
@@ -272,7 +294,18 @@ export function lagApi({ hent }) {
   }
   function ruteMeta(D, P) {
     const f = P.filtre();
-    return { ...D.meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f) };
+    return { ...D.meta, temaer: TEMAER, standardTema: STANDARDTEMA, utvalg: utvalg(D, f), rolleoversikt: rolleoversikt(D) };
+  }
+  /** Som rolleoversikt() i index.php: det i rollelisten som ikke er en rolle i Enhetsregisteret eller Privatperson, og som
+   *  ikke er slått sammen med en tilgangspakke. Til Om-siden. */
+  function rolleoversikt(D) {
+    const ut = [];
+    for (const r of D.roller.values()) {
+      const g = r.gruppe || 'annen';
+      if (g === 'er' || g === 'folkeregisteret' || (g === 'vergemal' && r.tilsvarendePakke)) continue;
+      ut.push({ id: r.id, navn: r.navn, gruppe: g });
+    }
+    return ut;
   }
   function ruteOmrader(D, P) {
     const f = P.filtre();
@@ -292,6 +325,18 @@ export function lagApi({ hent }) {
     }
     return ut;
   }
+  /* Rollene er merket i byggingen (marker_roller() i verktoy/bygg-data-lib.php), som i index.php: rolle_skjult,
+   * rolle_telles, rolle_merking og rolle_omdiriger. Data uten feltene regnes som roller. */
+  const rolleSkjult = (r) => sann(r.skjult);
+  const rolleTelles = (r) => (r.telles === undefined ? true : !!r.telles);
+  const rolleMerking = (r) => ({ gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? (sann(r.kilde) ? r.kilde : null),
+    teknisk: sann(r.teknisk), skjult: rolleSkjult(r), tilsvarendePakke: r.tilsvarendePakke ?? null, troligFeil: sann(r.troligFeil) });
+  function rolleOmdiriger(D, r) {
+    const pid = r.tilsvarendePakke;
+    if (typeof pid !== 'string' || !D.pakker.has(pid) || !['teknisk', 'vergemal'].includes(r.gruppe || '')) return null;
+    return { type: 'pakke', id: pid };
+  }
+  function antallRoller(D, gruppe) { let n = 0; for (const r of D.roller.values()) n += rolleTelles(r) && rolleGjelder(r, gruppe) ? 1 : 0; return n; }
   function rutePakke(D, P, id) {
     const p0 = D.pakker.get(sjekkId(id).toLowerCase());
     if (!p0) throw new ApiFeil('Fant ikke tilgangspakken.', 404);
@@ -300,8 +345,21 @@ export function lagApi({ hent }) {
     const roller = [];
     for (const rid of p.roller) {
       const r = D.roller.get(rid);
-      roller.push({ id: rid, navn: r.navn, kilde: r.kilde });
+      if (rolleSkjult(r)) continue;
+      roller.push({ id: rid, navn: r.navn, kilde: r.kilde, gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? r.kilde });
     }
+    const giVidere = [];
+    for (const pid of p.kanGiVidere || []) {
+      const q = D.pakker.get(pid);
+      if (q) giVidere.push({ id: pid, navn: q.navn, omrade: q.omrade, kanTildeles: sann(q.kanTildeles) });
+    }
+    giVidere.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
+    // roller som får pakken for hvert konkursbo (Konkursbo administrator), som perBo i index.php
+    const perBo = [];
+    for (const [rid, r] of D.roller) if ((r.pakkerPerKonkursbo || []).includes(p.id)) perBo.push({ id: String(rid), navn: r.navn, gruppe: r.gruppe ?? null, visningskilde: r.visningskilde ?? r.kilde });
+    let vm = null;
+    const vr = typeof p.vergemalsomrade === 'string' ? D.roller.get(p.vergemalsomrade) : null;
+    if (vr) vm = { id: p.vergemalsomrade, navn: vr.navn, urn: vr.urn, visningskilde: vr.visningskilde ?? vr.kilde };
     const tilganger = [];
     let antall = 0;
     for (const [tid, h] of pakkeTilganger(D, p)) {
@@ -311,9 +369,26 @@ export function lagApi({ hent }) {
     }
     const o = D.omrader.get(p.omrade);
     return {
-      pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller, tilganger,
+      pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller,
+      delegerbarAvHovedadministrator: sann(p.delegerbarAvHovedadministrator), kanGiVidere: giVidere, vergemalsomrade: vm, perKonkursbo: perBo, tilganger,
       antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
     };
+  }
+  /** Hvordan en pakke gis (pakke_via i index.php): 'er' (rolle i Enhetsregisteret, også alle NUF-pakkene, id som slutter på
+   *  -nuf), 'privatperson' og/eller 'vergemal' (vergemålsrolle fra Sivilrettsforvaltningen), i den rekkefølgen; tom liste =
+   *  må delegeres (eller gis på annen måte når kanDelegeres er false). */
+  function pakkeVia(D, p) {
+    const via = new Set();
+    if (sann(p.vergemalsomrade)) via.add('vergemal'); // vergemålsområdet er slått sammen med pakken
+    for (const rid of p.roller) {
+      const r = D.roller.get(rid) || {};
+      const kilde = r.kilde || '';
+      if (kilde === 'Enhetsregisteret') via.add('er');
+      else if (rid === 'privatperson') via.add('privatperson');
+      else if (kilde === 'Sivilrettsforvaltningen' || String(r.urn || '').startsWith('urn:altinn:external-role:cra:')) via.add('vergemal');
+    }
+    if (String(p.id).endsWith('-nuf')) via.add('er');
+    return ['er', 'privatperson', 'vergemal'].filter((k) => via.has(k));
   }
   async function ruteTjeneste(D, P, id0) {
     let id = sjekkId(id0);
@@ -333,14 +408,14 @@ export function lagApi({ hent }) {
       if (typ === 'pakke') {
         const p = D.pakker.get(sid);
         sett.add(sid);
-        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h });
+        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h, via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
       } else if (typ === 'rolle') {
         const r = D.roller.get(sid);
-        roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h });
+        roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h, ...rolleMerking(r) });
       }
     }
     for (const [pid, p] of D.pakker) {
-      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [] });
+      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [], via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
     }
     pakker.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
     roller.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
@@ -349,7 +424,7 @@ export function lagApi({ hent }) {
     const ut = {
       tjeneste: { id, ...t }, eier, gisAv: { pakker, roller },
       enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id) : [],
-      detaljer: (det && det.detaljer) ?? [],
+      detaljer: medStatus((det && det.detaljer) ?? []),
       detaljkilde: (det && det.kilde) ?? 'ingen',
     };
     if (alle) {
@@ -368,14 +443,14 @@ export function lagApi({ hent }) {
     }
     const direkte = [];
     for (const [tid, h] of D.perRolle.get(r.id) || []) {
-      if (D.tjenester.has(tid) && enkeltvisPasser(D.tjenester.get(tid), f.enkeltvis)) {
-        const t = D.tjenester.get(tid);
+      const t = D.tjenester.get(tid);
+      if (t && enkeltvisPasser(t, f.enkeltvis) && tjenesteGjelder(t, f.gruppe)) {
         direkte.push({ tjeneste: { id: tid, tittel: t.tittel, eier: t.eier, enkeltvis: sann(t.enkeltvis) }, handlinger: h });
       }
     }
     direkte.sort((a, b) => sammenlignNorsk(a.tjeneste.tittel, b.tjeneste.tittel));
     return {
-      rolle: r, pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
+      rolle: r, omdiriger: rolleOmdiriger(D, r), synligMedFiltre: rolleGjelder(r, f.gruppe), pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
       antall: { pakker: pakker.length, direkteTilganger: direkte.length, vist: Math.min(direkte.length, ROLLE_TILGANG_GRENSE) },
     };
   }
@@ -387,7 +462,7 @@ export function lagApi({ hent }) {
     for (const tid of e.tjenester) {
       const n = antallPakker(D, tid);
       const t = D.tjenester.get(tid);
-      if (!enkeltvisPasser(t, f.enkeltvis)) continue;
+      if (!enkeltvisPasser(t, f.enkeltvis) || !tjenesteGjelder(t, f.gruppe)) continue;
       tjenester.push({ id: tid, tittel: t.tittel, enkeltvis: sann(t.enkeltvis), antallPakker: n });
     }
     tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
@@ -432,17 +507,22 @@ export function lagApi({ hent }) {
       }
     }
     if (type === 'alle' || type === 'rolle') {
-      for (const r of D.roller.values()) legg('rolle', r.id, r.navn, sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
+      for (const r of D.roller.values()) {
+        if (rolleSkjult(r) || !rolleGjelder(r, f.gruppe)) continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+        legg('rolle', r.id, r.navn, sann(r.visningskilde) ? r.visningskilde : sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id), { gruppe: r.gruppe ?? null });
+      }
     }
     if (type === 'alle' || type === 'eier') {
       for (const e of D.eiere.values()) {
-        const egne = e.tjenester;
-        legg('eier', e.id, e.navn, egne.length + ' tjenester' + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
+        // med for= teller bare tjenestene i utvalget, og eiere uten slike vises ikke
+        const n = f.gruppe === null ? e.tjenester.length : e.tjenester.filter((tid) => tjenesteGjelder(D.tjenester.get(String(tid)) || {}, f.gruppe)).length;
+        if (n === 0 && f.gruppe !== null) continue;
+        legg('eier', e.id, e.navn, n + (n === 1 ? ' tjeneste' : ' tjenester') + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
       }
     }
     if (type === 'alle' || type === 'tjeneste') {
       for (const [tid, t] of D.tjenester) {
-        if (enkeltvisPasser(t, f.enkeltvis)) {
+        if (enkeltvisPasser(t, f.enkeltvis) && tjenesteGjelder(t, f.gruppe)) {
           legg('tjeneste', tid, t.tittel, (sann(t.eier) ? t.eier : 'Ukjent eier') + ' · ' + tid, rang(t.tittel, tid), { enkeltvis: sann(t.enkeltvis) });
         }
       }
@@ -492,6 +572,91 @@ export function lagApi({ hent }) {
     };
   }
 
+  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises. */
+  function ruteTjenester(D, P) {
+    const f = P.filtre();
+    const iPakker = new Map();
+    for (const o of D.omradeliste) {
+      if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
+      for (const pid of o.pakker) {
+        const p = D.pakker.get(pid);
+        if (!pakkeSynlig(D, p, f)) continue;
+        for (const tid of pakkeTilganger(D, p).keys()) iPakker.set(tid, (iPakker.get(tid) || 0) + 1);
+      }
+    }
+    const grupper = new Map();
+    const antall = { tjenester: 0, enkeltvis: 0 };
+    for (const [tid, t] of D.tjenester) {
+      if (f.gruppe !== null && !iPakker.has(tid)) continue;
+      const e = sann(t.enkeltvis);
+      antall.tjenester++;
+      antall.enkeltvis += e ? 1 : 0;
+      const gid = t.eierId ?? '';
+      if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
+      grupper.get(gid).tjenester.push({
+        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], antallPakker: iPakker.get(tid) || 0,
+      });
+    }
+    const liste = [...grupper.values()];
+    liste.sort((a, b) => (Number(a.id === null) - Number(b.id === null)) || sammenlignNorsk(a.navn, b.navn));
+    for (const g of liste) g.tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
+    antall.eiere = liste.length;
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, eiere: liste };
+  }
+  /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
+  function ruteEndringer(D, P, logg) {
+    const g = P.filtre().gruppe;
+    if (g === null) return endringerMedLenker(D, logg);
+    const grupper = { pakke: new Map(), tjeneste: new Map() };
+    const legg = (type, id, gruppe) => grupper[type].set(id, (grupper[type].get(id) || new Set()).add(gruppe));
+    for (const o of D.omradeliste) for (const pid of o.pakker) {
+      legg('pakke', pid, o.gruppetype);
+      for (const tid of D.pakker.get(pid).tjenester) legg('tjeneste', String(tid), o.gruppetype);
+    }
+    return endringerMedLenker(D, logg.filter((x) => {
+      if (x.type === 'rolle') { const r = D.roller.get(x.id); return !r || rolleGjelder(r, g); }
+      const i = (grupper[x.type] && grupper[x.type].get(x.id)) || new Set();
+      const t = (x.type === 'tjeneste' && D.tjenester.get(x.id)) || {};
+      return i.has(g) || (t.gjelderFor && t.gjelderFor.length ? tjenesteGjelder(t, g) : !i.size);
+    }));
+  }
+  /** Som objektnavn() i index.php. */
+  function objektnavn(D, type, id) {
+    const x = { pakke: D.pakker, tjeneste: D.tjenester, rolle: D.roller, eier: D.eiere, omrade: D.omrader }[type]?.get(id);
+    return x?.tittel ?? x?.navn ?? null;
+  }
+  /** Som endringer_med_lenker() i index.php. */
+  function endringerMedLenker(D, logg) {
+    const eiere = new Map([...D.eiere.values()].map((e) => [e.navn, e.id]));
+    const finnes = (type, id) => (id !== null && objektnavn(D, type, id) !== null ? id : null);
+    return logg.map((x) => {
+      const id = finnes(x.type, x.id);
+      const ref = x.kat !== 'ny' ? (x.ref ?? []).map(([t, i, n]) => [t, finnes(t, i), n])
+        : (D.tilganger.get(id) ?? []).map(([n]) => { const i = n.indexOf(':'); return [n.slice(0, i), n.slice(i + 1)]; })
+          .filter(([t, i]) => objektnavn(D, t, i) !== null && (t !== 'rolle' || !rolleSkjult(D.roller.get(i)))).map(([t, i]) => [t, i, objektnavn(D, t, i)]);
+      return { ...x, id, eierId: eiere.get(x.eier) ?? null, ref };
+    });
+  }
+  const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };
+  /** Som rute_rolleliste i index.php: rollene som telles, sortert etter gruppe og navn. */
+  function ruteRolleliste(D, P) {
+    const f = P.filtre();
+    const ut = [];
+    for (const r of D.roller.values()) {
+      if (!rolleTelles(r) || !rolleGjelder(r, f.gruppe)) continue;
+      let n = 0;
+      for (const pid of r.pakker || []) n += D.pakker.has(pid) && pakkeSynlig(D, D.pakker.get(pid), f) ? 1 : 0;
+      ut.push({
+        id: r.id, navn: r.navn, beskrivelse: r.beskrivelse ?? '', gruppe: r.gruppe ?? null,
+        visningskilde: r.visningskilde ?? ((r.kilde ?? '') !== '' ? r.kilde : null), antallPakker: n,
+        antallPerKonkursbo: (r.pakkerPerKonkursbo || []).length,
+      });
+    }
+    const orden = (g) => ROLLELISTE_ORDEN[g ?? ''] ?? 9;
+    ut.sort((a, b) => (orden(a.gruppe) - orden(b.gruppe)) || sammenlignNorsk(a.navn, b.navn));
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall: { roller: ut.length }, roller: ut };
+  }
+
   /**
    * Svarer på ett kall. sti er delen etter «api/» (uten spørrestreng), qs er spørrestrengen uten «?».
    * Gir { status, json } der json er teksten som sendes (som i PHP: {feil, status} ved feil).
@@ -514,11 +679,18 @@ export function lagApi({ hent }) {
       const navn = deler[0];
       const arg = deler.length > 1 ? dekodSti(deler.slice(1).join('/')) : null;
       if (['pakke', 'tjeneste', 'rolle', 'eier'].includes(navn) && (arg === null || arg === '')) throw new ApiFeil('Id mangler.', 400);
-      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
+      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer', 'endringer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
       if (navn === 'kart') {
         P.filtre(); // for= valideres som på de andre rutene
         const tekst = await hent('kart', true);
         if (!tekst) throw new ApiFeil('Kartdataene mangler. Kjør verktoy/bygg-data.php.', 503);
+        return { status: 200, json: tekst };
+      }
+      if (navn === 'malsystemer') {
+        // regnet ut av bygg-testutgave.py fra tjenestedetaljene (som malsystemer() i index.php), så detaljene ikke må lastes
+        P.filtre();
+        const tekst = await hent('malsystemer', true);
+        if (!tekst) throw new ApiFeil('Datafilen tjenester-detaljer.json mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
       }
       const D = await data();
@@ -532,12 +704,15 @@ export function lagApi({ hent }) {
         case 'eier': ut = ruteEier(D, P, arg); break;
         case 'sok': ut = ruteSok(D, P); break;
         case 'enkelttilganger': ut = ruteEnkelttilganger(D, P); break;
+        case 'tjenester': ut = ruteTjenester(D, P); break;
+        case 'rolleliste': ut = ruteRolleliste(D, P); break;
+        case 'endringer': ut = ruteEndringer(D, P, (await hent('endringer')).logg); break;
         default: throw new ApiFeil('Ukjent rute.', 404);
       }
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };
     } catch (f) {
       if (f instanceof ApiFeil) return { status: f.status, json: JSON.stringify({ feil: f.message, status: f.status }) };
-      console.error('Navigatøren-API (testutgaven):', f);
+      console.error('tilganger.no-API (testutgaven):', f);
       return { status: 500, json: JSON.stringify({ feil: 'Intern feil.', status: 500 }) };
     }
   }
@@ -545,7 +720,7 @@ export function lagApi({ hent }) {
   return {
     svar, data, tjenestedetaljer,
     // Til Egne roller (roller-lokal.js): samme oppslag som roller.php bruker fra index.php.
-    hjelp: { pakkeTilganger, pakkeSynlig, enkeltHandlinger, sann, ID_RE },
+    hjelp: { objektnavn, pakkeTilganger, pakkeSynlig, enkeltHandlinger, sann, ID_RE },
     lagParam,
   };
 }

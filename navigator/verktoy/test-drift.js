@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Sjekk av en utrullet Navigatøren (Apache eller nginx) utenfra, over HTTP(S). Kjøres etter hver utrulling
+/* Sjekk av en utrullet tilganger.no (Apache eller nginx) utenfra, over HTTP(S). Kjøres etter hver utrulling
  * (README, driftssjekklista punkt 4 og 5), fra en maskin som når serveren:
  *
  *   node navigator/verktoy/test-drift.js <basis-URL> [valg]
@@ -78,7 +78,7 @@ function cspFraHtaccess() {
 }
 
 (async () => {
-  console.log('Navigatøren i drift: ' + BASIS);
+  console.log('tilganger.no i drift: ' + BASIS);
   const https_ = BASIS.startsWith('https:');
 
   // ---------- sikkerhetshoder ----------
@@ -231,7 +231,7 @@ function cspFraHtaccess() {
       try { await side.waitForSelector(vent, { timeout: 20000 }); } catch { funnet = false; }
       const t = funnet ? await side.textContent(vent).catch(() => '') : '';
       sjekk(`${navn}: vises (${vent})`, funnet && (vent.startsWith('#r-') || tekst.test(t || '')), t);
-      sjekk(`${navn}: bunnteksten står`, /privat initiativ uten tilknytning til Altinn/.test(await side.textContent('body')));
+      sjekk(`${navn}: bunnteksten står`, /privat initiativ fra Magne Haagen Grøtting/.test(await side.textContent('body')));
       if (BILDER) { await side.waitForTimeout(600); /* innfadingen er ferdig */ await side.screenshot({ path: path.join(BILDER, 'drift-' + navn.replace(/[^a-zæøå]+/gi, '-').toLowerCase() + '.png') }); }
       sjekk(`${navn}: ingen konsollfeil`, konsoll.length === forFeil, konsoll.slice(forFeil).join(' | '));
     }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
+ * tilganger.no – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
  * PHP 8.1+, ingen rammeverk, ingen database.
  *
  * Ruter (PATH_INFO eller ?r=):
@@ -10,10 +10,16 @@
  *   GET /api/tjeneste/{id}
  *   GET /api/rolle/{id}
  *   GET /api/eier/{id}
- *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
+ *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50&for=…
+ *     Med for= bare treff som gjelder gruppen: pakker etter gruppetype, tjenester etter availableForType, roller etter
+ *     gruppen i roller.json og eiere som har tjenester i utvalget (antallet teller bare dem).
  *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle
  *     Tjenestene gruppert per tjenesteeier, med feltet enkeltvis. Standard enkeltvis=1: bare tjenester som kan
  *     delegeres enkeltvis (delegable i tjenesteregisteret). q søker i tittel og id, eier= er en eier-id.
+ *   GET /api/tjenester?for=…
+ *     Tjenestene gruppert per tjenesteeier, til listen bak nøkkeltallet Tjenester. Med for= bare tjenestene i pakkene som vises.
+ *   GET /api/rolleliste?for=…
+ *     Rollene som telles i nøkkeltallet Roller, med antall tilgangspakker som følger av rollen.
  * Enkelttilganger: hver tjeneste har feltet enkeltvis (true når tjenesten kan delegeres enkeltvis, i tillegg til via
  *   tilgangspakker). Lister med tjenester (pakke, eier, rolle, søk, enkelttilganger) tar enkeltvis=1 for å vise bare
  *   slike tjenester (enkeltvis=0: bare dem som ikke kan). Altinn avgjør hva den enkelte faktisk får delegert.
@@ -21,21 +27,36 @@
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET|POST /api/oppdater?nokkel=…   henter dataene på nytt i bakgrunnen (kalles av en ekstern tjeneste; se api/oppdater.php)
  *     med kode=1 i tillegg: be utrulleren se etter ny kode på GitHub (se api/github.php og verktoy/utrull.php)
+ *   POST /api/oppfrisk                besøksdrevet oppdatering (sendBeacon fra assets/oppfrisk.js): ett trinn i den
+ *     trinnvise runden når 'besokende' er på; ingen parametre, svarer 204 eller 202 {"status":"trinn"} (api/oppfrisk.php)
  *   POST /api/github                  webhooken fra GitHub (signert): legger et ønske om utrulling i køen (api/github.php)
+ *   POST /api/utgave                  ny kode fra GitHub til et webhotell (signert, api/utgave.php)
  *   GET /api/utrulling?nokkel=…       status for den automatiske utrullingen fra GitHub (api/utrulling.php)
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
+ *   GET /api/malsystemer  målsystemet for hver tjeneste der tjenesteregisteret oppgir det (resourceReferences med
+ *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
+ *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
+ *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json).
+ *     for= tar bort endringer på det som bare gjelder den andre gruppen; er det ikke oppgitt hvem noe gjelder for, er det med.
  * Felles parametre:
- *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
+ *   for=person|virksomhet  filtrerer områder/pakker på gruppetype, og søket (se /api/sok).
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
  *     offentlig/privat er fjernet, og utfasede tjenester og roller er tatt ut av dataene (se verktoy/bygg-data-lib.php).
- * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter);
+ * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter; feltet status har
+ * navnet, forklaringen og kilden for koden, se verktoy/statuser.php);
  * med alle=1 i tillegg «raa» (hele rådataposten og alle regler).
  */
 declare(strict_types=1);
 
+// Noen webhotell (bl.a. one.com) har serialize_precision = 100; da blir flyttall i JSON-svarene lange og feil.
+if ((string) ini_get('serialize_precision') !== '-1' && function_exists('ini_set')) {
+    @ini_set('serialize_precision', '-1');
+}
+
 const DATAMAPPE = __DIR__ . '/../data';
 require_once __DIR__ . '/../verktoy/datamappe.php';
+require_once __DIR__ . '/../verktoy/statuser.php';
 
 /**
  * Mappen datafilene leses fra i denne forespørselen: data/ eller versjonsmappen som data/.aktiv peker på (se
@@ -54,19 +75,14 @@ const DETALJFIL = 'tjenester-detaljer';
 const KARTFIL = 'kart';
 // Økes når strukturen i de bufrede indeksene endres, så gamle cachefiler ikke brukes.
 const INDEKSVERSJON = 7;
-// Tillegg 2 F: Petrol er standard, Petrol grå er alternativet med grå bakgrunn. Samme rekkefølge som temavelgeren.
+// Petrol er standard. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
     ['id' => 'petrol', 'navn' => 'Petrol'],
-    ['id' => 'petrol-graa', 'navn' => 'Petrol grå'],
-    ['id' => 'skog', 'navn' => 'Skog'],
-    ['id' => 'fjord', 'navn' => 'Fjord'],
     ['id' => 'kontrollrom', 'navn' => 'Kontrollrom'],
-    ['id' => 'avis', 'navn' => 'Avis'],
-    ['id' => 'raster', 'navn' => 'Raster'],
+    ['id' => 'raster', 'navn' => 'Høy kontrast'],
     ['id' => 'terminal', 'navn' => 'Terminal'],
     ['id' => 'lune', 'navn' => 'Lune'],
-    ['id' => 'bento', 'navn' => 'Bento'],
     ['id' => 'kartotek', 'navn' => 'Kartotek'],
 ];
 const ROLLE_TILGANG_GRENSE = 500;
@@ -194,7 +210,9 @@ function data(): array
     $data = bygg_indekser();
     if ((is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
         foreach (glob($mappe . '/data-*.ser') ?: [] as $gammel) {
-            @unlink($gammel); // eldre dataversjoner
+            if ($gammel !== $cachefil) { // en samtidig forespørsel kan ha laget den for denne versjonen
+                @unlink($gammel); // eldre dataversjoner
+            }
         }
         $tmp = $cachefil . '.' . getmypid() . '.tmp';
         if (@file_put_contents($tmp, serialize($data)) !== false) {
@@ -207,7 +225,8 @@ function data(): array
 
 /**
  * Tjenestedetaljene (stor fil) lastes bare for /api/tjeneste og bare for den ene tjenesten:
- * APCu per tjeneste, ellers en serialisert blob-fil med en liten indeks (id → posisjon, lengde) i data/.cache/.
+ * en serialisert blob-fil med en liten indeks (id → posisjon, lengde) i data/.cache/. Ikke APCu: én dataversjon er rundt
+ * 19 MB, og blir minnet fullt (standard 32 MB), mangler noen av tjenestene.
  */
 function tjenestedetaljer(string $id): ?array
 {
@@ -221,18 +240,6 @@ function tjenestedetaljer(string $id): ?array
         }
         return json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
     };
-    if (function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
-        $merke = 'datanavigator-detaljer:' . $versjon;
-        if (!apcu_fetch($merke)) {
-            foreach ($alle() as $k => $v) {
-                apcu_store($merke . ':' . $k, $v, 86400);
-            }
-            apcu_store($merke, true, 86400);
-        }
-        $hit = false;
-        $v = apcu_fetch($merke . ':' . $id, $hit);
-        return $hit && is_array($v) ? $v : null;
-    }
     if (!filcache_pa()) {
         return $alle()[$id] ?? null;
     }
@@ -251,7 +258,9 @@ function tjenestedetaljer(string $id): ?array
         $data = $alle();
         if ((is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
             foreach (array_merge(glob($mappe . '/detaljer-*.idx') ?: [], glob($mappe . '/detaljer-*.blob') ?: []) as $gammel) {
-                @unlink($gammel);
+                if ($gammel !== $indeksfil && $gammel !== $blobfil) { // en samtidig forespørsel kan ha laget dem for denne versjonen
+                    @unlink($gammel);
+                }
             }
             $blob = '';
             $idx = [];
@@ -349,6 +358,21 @@ function tjeneste_gjelder(array $t, ?string $gruppe): bool
     return $gruppe === 'Person' ? $person : $org;
 }
 
+/** Gruppene i roller.json som hører til privatpersoner; alle andre roller hører til virksomheter. */
+const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
+
+/**
+ * Om rollen gjelder for valgt gruppe (for=): Privatperson, vergemålsområdene, selvregistrert bruker og rollene i Digitalt
+ * dødsbo er for privatpersoner, rollene i Enhetsregisteret og Konkursbo administrator for virksomheter. Data bygget før
+ * rollene ble merket med gruppe, har bare kilden.
+ */
+function rolle_gjelder(array $r, ?string $gruppe): bool
+{
+    $person = isset($r['gruppe']) ? in_array($r['gruppe'], PERSONROLLER, true)
+        : $r['id'] === 'privatperson' || ($r['kilde'] ?? '') === 'Sivilrettsforvaltningen';
+    return $gruppe === null || $person === ($gruppe === 'Person');
+}
+
 /** for=person|virksomhet → gruppetype, eller null for alle. */
 function gruppefilter(): ?string
 {
@@ -388,6 +412,99 @@ function pakke_tilganger(array $D, array $p): array
     return $ut;
 }
 
+/**
+ * Hvordan en pakke gis, til typeikonet i detaljkortet for tjenesten: 'er' når en rolle i Enhetsregisteret gir pakken,
+ * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, 'vergemal' når en vergemålsrolle fra
+ * Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) gjør det. Pakkene for norskregistrerte utenlandske foretak (id som
+ * slutter på -nuf) får alltid 'er': de følger av roller i Enhetsregisteret, men to av dem (Delegerbare Maskinporten scopes -
+ * NUF og Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata.
+ * Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
+ * Vergemålspakkene har feltet vergemalsomrade (vergemålsområdet er slått sammen med pakken og står ikke i roller).
+ * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke, og står heller ikke i roller på pakkene. Rekkefølgen er fast: er, privatperson, vergemal.
+ */
+function pakke_via(array $D, array $p): array
+{
+    $via = [];
+    if (!empty($p['vergemalsomrade'])) {
+        $via['vergemal'] = true; // vergemålsområdet er slått sammen med pakken (står ikke lenger i roller)
+    }
+    foreach ($p['roller'] as $rid) {
+        $r = $D['roller'][$rid] ?? [];
+        $kilde = $r['kilde'] ?? '';
+        if ($kilde === 'Enhetsregisteret') {
+            $via['er'] = true;
+        } elseif ($rid === 'privatperson') {
+            $via['privatperson'] = true;
+        } elseif ($kilde === 'Sivilrettsforvaltningen' || str_starts_with((string) ($r['urn'] ?? ''), 'urn:altinn:external-role:cra:')) {
+            $via['vergemal'] = true;
+        }
+    }
+    if (str_ends_with((string) $p['id'], '-nuf')) {
+        $via['er'] = true;
+    }
+    return array_values(array_filter(['er', 'privatperson', 'vergemal'], fn($k) => !empty($via[$k])));
+}
+
+/**
+ * Detaljene med navn, forklaring og kilde for statusen (verktoy/statuser.php). Legges på her, så de er riktige også når
+ * datafilene er bygget med eldre navn på statusene.
+ */
+function med_status(array $detaljer): array
+{
+    foreach ($detaljer as &$f) {
+        $kode = ($f['felt'] ?? '') === 'status' ? ($f['verdi']['kode'] ?? null) : null;
+        if (is_string($kode) && $kode !== '') {
+            $s = tjenestestatus($kode);
+            $f['verdi'] = ['kode' => $kode, 'tekst' => $s['navn'], 'forklaring' => $s['forklaring'], 'kilde' => $s['kilde']];
+            $f['tekst'] = $s['navn'];
+        }
+    }
+    unset($f);
+    return $detaljer;
+}
+
+/*
+ * Rollene i dataene er merket i byggingen (marker_roller() i verktoy/bygg-data-lib.php): gruppe, visningskilde, teknisk,
+ * skjult, telles, tilsvarendePakke og troligFeil. Data bygget før merkingen har ikke feltene; da regnes alle som roller.
+ */
+function rolle_skjult(array $r): bool
+{
+    return !empty($r['skjult']);
+}
+
+function rolle_telles(array $r): bool
+{
+    return (bool) ($r['telles'] ?? true);
+}
+
+/** Feltene som forteller hva en rolle er, til lister der rollen vises (Gis av, Roller med direkte tilgang). */
+function rolle_merking(array $r): array
+{
+    return ['gruppe' => $r['gruppe'] ?? null, 'visningskilde' => $r['visningskilde'] ?? (($r['kilde'] ?? '') !== '' ? $r['kilde'] : null),
+        'teknisk' => !empty($r['teknisk']), 'skjult' => rolle_skjult($r), 'tilsvarendePakke' => $r['tilsvarendePakke'] ?? null,
+        'troligFeil' => !empty($r['troligFeil'])];
+}
+
+/**
+ * Rollesiden sendes videre til pakken når «rollen» egentlig er en tilgangspakke: den interne Hovedadministrator-rollen
+ * (til tilgangspakken Hovedadministrator) og vergemålsområder som er slått sammen med pakken sin. En pakke-id brukt som
+ * rollekode (gruppe pakkekode) sendes ikke videre: regelen gir ikke pakken.
+ */
+function rolle_omdiriger(array $D, array $r): ?array
+{
+    $pid = $r['tilsvarendePakke'] ?? null;
+    if (!is_string($pid) || !isset($D['pakker'][$pid]) || !in_array($r['gruppe'] ?? '', ['teknisk', 'vergemal'], true)) {
+        return null;
+    }
+    return ['type' => 'pakke', 'id' => $pid];
+}
+
+/** Rollene i nøkkeltallet Roller: de som telles, og som gjelder for valgt gruppe (for=). */
+function antall_roller(array $D, ?string $gruppe): int
+{
+    return count(array_filter($D['roller'], fn($r) => rolle_telles($r) && rolle_gjelder($r, $gruppe)));
+}
+
 function tjeneste_kort(array $D, string $tid): array
 {
     $t = $D['tjenester'][$tid];
@@ -416,7 +533,25 @@ function norm(string $t): string
 function rute_meta(array $D): array
 {
     $f = filtre();
-    return $D['meta'] + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f)];
+    return $D['meta'] + ['temaer' => TEMAER, 'standardTema' => STANDARDTEMA, 'utvalg' => utvalg($D, $f), 'rolleoversikt' => rolleoversikt($D)];
+}
+
+/**
+ * Det i rollelisten som ikke er en rolle i Enhetsregisteret eller Privatperson, og som ikke er slått sammen med en
+ * tilgangspakke (vergemålsområdene med pakke): id, navn og gruppe, i rekkefølgen i roller.json. Til Om-siden, som viser
+ * «Andre registreringer i Enhetsregisteret», tekniske koblinger og koder i reglene samlet (de står ikke i søket).
+ */
+function rolleoversikt(array $D): array
+{
+    $ut = [];
+    foreach ($D['roller'] as $r) {
+        $g = $r['gruppe'] ?? 'annen';
+        if ($g === 'er' || $g === 'folkeregisteret' || ($g === 'vergemal' && !empty($r['tilsvarendePakke']))) {
+            continue;
+        }
+        $ut[] = ['id' => $r['id'], 'navn' => $r['navn'], 'gruppe' => $g];
+    }
+    return $ut;
 }
 
 /** Nøkkeltall for valgte filtre (for), slik at toppfeltet kan følge innstillingene. */
@@ -453,7 +588,7 @@ function utvalg(array $D, array $f): array
     return [
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
-        'pakketilganger' => $tilganger, 'roller' => count($D['roller']), 'enkelttilganger' => $enkelt,
+        'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt,
     ];
 }
 
@@ -492,7 +627,34 @@ function rute_pakke(array $D, string $id): array
     $roller = [];
     foreach ($p['roller'] as $rid) {
         $r = $D['roller'][$rid];
-        $roller[] = ['id' => $rid, 'navn' => $r['navn'], 'kilde' => $r['kilde']];
+        if (rolle_skjult($r)) {
+            continue; // tekniske koblinger gir ikke pakken (står ikke i roller i data bygget etter merkingen)
+        }
+        $roller[] = ['id' => $rid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'gruppe' => $r['gruppe'] ?? null,
+            'visningskilde' => $r['visningskilde'] ?? $r['kilde']];
+    }
+    // Pakkene den som har tilgangspakken Hovedadministrator, kan gi videre (bare på pakken Hovedadministrator).
+    $giVidere = [];
+    foreach ($p['kanGiVidere'] ?? [] as $pid) {
+        if (isset($D['pakker'][$pid])) {
+            $q = $D['pakker'][$pid];
+            $giVidere[] = ['id' => $pid, 'navn' => $q['navn'], 'omrade' => $q['omrade'], 'kanTildeles' => !empty($q['kanTildeles'])];
+        }
+    }
+    usort($giVidere, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
+    // Roller som får pakken for hvert konkursbo (Konkursbo administrator, pakkerPerKonkursbo fra marker_roller()).
+    $perBo = [];
+    foreach ($D['roller'] as $rid => $r) {
+        if (in_array($p['id'], $r['pakkerPerKonkursbo'] ?? [], true)) {
+            $perBo[] = ['id' => (string) $rid, 'navn' => $r['navn'], 'gruppe' => $r['gruppe'] ?? null,
+                'visningskilde' => $r['visningskilde'] ?? $r['kilde']];
+        }
+    }
+    $vm = null;
+    $vid = $p['vergemalsomrade'] ?? null;
+    if (is_string($vid) && isset($D['roller'][$vid])) {
+        $vr = $D['roller'][$vid];
+        $vm = ['id' => $vid, 'navn' => $vr['navn'], 'urn' => $vr['urn'], 'visningskilde' => $vr['visningskilde'] ?? $vr['kilde']];
     }
     $tilganger = [];
     $antall = 0;
@@ -508,6 +670,10 @@ function rute_pakke(array $D, string $id): array
         'pakke' => $p,
         'omrade' => ['id' => $o['id'], 'navn' => $o['navn'], 'gruppetype' => $o['gruppetype']],
         'roller' => $roller,
+        'delegerbarAvHovedadministrator' => !empty($p['delegerbarAvHovedadministrator']),
+        'kanGiVidere' => $giVidere,
+        'vergemalsomrade' => $vm,
+        'perKonkursbo' => $perBo,
         'tilganger' => $tilganger,
         'antall' => ['tjenester' => count($tilganger), 'tilganger' => $antall, 'roller' => count($roller)],
         'synligMedFiltre' => pakke_synlig($D, $p, $f),
@@ -542,17 +708,21 @@ function rute_tjeneste(array $D, string $id): array
             $p = $D['pakker'][$sid];
             $sett[$sid] = true;
             if (pakke_synlig($D, $p, $f)) {
-                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h];
+                $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h, 'via' => pakke_via($D, $p),
+                    'kanDelegeres' => !empty($p['kanDelegeres'])];
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
-            $roller[] = ['id' => $sid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'handlinger' => $h];
+            // Alle rollekodene i reglene er med, også tekniske og ukjente koder: merkingen sier hva de er, så nettleseren
+            // kan holde dem utenfor «Gis av» og bare vise dem i utvidet informasjon («Alle»).
+            $roller[] = ['id' => $sid, 'navn' => $r['navn'], 'kilde' => $r['kilde'], 'handlinger' => $h] + rolle_merking($r);
         }
     }
     // Pakker som lister tjenesten i pakke-API-et, men mangler regel i policyen.
     foreach ($D['pakker'] as $pid => $p) {
         if (!isset($sett[$pid]) && in_array($id, $p['tjenester'], true) && pakke_synlig($D, $p, $f)) {
-            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => []];
+            $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => [], 'via' => pakke_via($D, $p),
+                'kanDelegeres' => !empty($p['kanDelegeres'])];
         }
     }
     usort($pakker, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
@@ -563,7 +733,7 @@ function rute_tjeneste(array $D, string $id): array
         'tjeneste' => ['id' => $id] + $t, 'eier' => $eier, 'gisAv' => ['pakker' => $pakker, 'roller' => $roller],
         // Handlingene tjenesten kan velges med som enkelttilgang i Egne roller (alle handlinger pakkene og rollene gir).
         'enkeltHandlinger' => empty($t['enkeltvis']) ? [] : r_enkelt_handlinger($D, $id),
-        'detaljer' => $det['detaljer'] ?? [],
+        'detaljer' => med_status($det['detaljer'] ?? []),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
     if ($alle) {
@@ -585,8 +755,8 @@ function rute_rolle(array $D, string $id): array
     }
     $direkte = [];
     foreach ($D['perRolle'][$r['id']] ?? [] as $tid => $h) {
-        if (isset($D['tjenester'][$tid]) && enkeltvis_passer($D['tjenester'][$tid], $f['enkeltvis'])) {
-            $t = $D['tjenester'][$tid];
+        $t = $D['tjenester'][$tid] ?? null;
+        if ($t !== null && enkeltvis_passer($t, $f['enkeltvis']) && tjeneste_gjelder($t, $f['gruppe'])) {
             $direkte[] = ['tjeneste' => ['id' => (string) $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier'],
                 'enkeltvis' => !empty($t['enkeltvis'])], 'handlinger' => $h];
         }
@@ -595,6 +765,10 @@ function rute_rolle(array $D, string $id): array
     $totalt = count($direkte);
     return [
         'rolle' => $r,
+        // {type: 'pakke', id} når rollen egentlig er en tilgangspakke (siden sendes dit), ellers null
+        'omdiriger' => rolle_omdiriger($D, $r),
+        // false når for= skjuler rollen i søket og rollelisten; siden kan likevel åpnes direkte
+        'synligMedFiltre' => rolle_gjelder($r, $f['gruppe']),
         'pakker' => $pakker,
         'direkteTilganger' => array_slice($direkte, 0, ROLLE_TILGANG_GRENSE),
         'antall' => ['pakker' => count($pakker), 'direkteTilganger' => $totalt, 'vist' => min($totalt, ROLLE_TILGANG_GRENSE)],
@@ -612,7 +786,7 @@ function rute_eier(array $D, string $id): array
             $n += str_starts_with($k, 'pakke:') ? 1 : 0;
         }
         $t = $D['tjenester'][$tid];
-        if (!enkeltvis_passer($t, $f['enkeltvis'])) {
+        if (!enkeltvis_passer($t, $f['enkeltvis']) || !tjeneste_gjelder($t, $f['gruppe'])) {
             continue;
         }
         $tjenester[] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => !empty($t['enkeltvis']),
@@ -682,18 +856,27 @@ function rute_sok(array $D): array
     }
     if ($type === 'alle' || $type === 'rolle') {
         foreach ($D['roller'] as $r) {
-            $legg('rolle', $r['id'], $r['navn'], $r['kilde'] ?: 'Rolle', $rang($r['navn'], $r['id']));
+            if (rolle_skjult($r) || !rolle_gjelder($r, $f['gruppe'])) {
+                continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+            }
+            $legg('rolle', $r['id'], $r['navn'], ($r['visningskilde'] ?? '') ?: ($r['kilde'] ?: 'Rolle'), $rang($r['navn'], $r['id']),
+                ['gruppe' => $r['gruppe'] ?? null]); // hva slags rolle det er, til ikonet i trefflisten
         }
     }
     if ($type === 'alle' || $type === 'eier') {
         foreach ($D['eiere'] as $e) {
-            $egne = $e['tjenester'];
-            $legg('eier', $e['id'], $e['navn'], count($egne) . ' tjenester' . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
+            // Med for= teller bare tjenestene i utvalget, og eiere uten slike vises ikke.
+            $n = $f['gruppe'] === null ? count($e['tjenester'])
+                : count(array_filter($e['tjenester'], fn($tid) => tjeneste_gjelder($D['tjenester'][$tid] ?? [], $f['gruppe'])));
+            if ($n === 0 && $f['gruppe'] !== null) {
+                continue;
+            }
+            $legg('eier', $e['id'], $e['navn'], $n . ($n === 1 ? ' tjeneste' : ' tjenester') . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
         }
     }
     if ($type === 'alle' || $type === 'tjeneste') {
         foreach ($D['tjenester'] as $tid => $t) {
-            if (enkeltvis_passer($t, $f['enkeltvis'])) {
+            if (enkeltvis_passer($t, $f['enkeltvis']) && tjeneste_gjelder($t, $f['gruppe'])) {
                 $legg('tjeneste', (string) $tid, $t['tittel'], ($t['eier'] ?: 'Ukjent eier') . ' · ' . $tid, $rang($t['tittel'], (string) $tid),
                     ['enkeltvis' => !empty($t['enkeltvis'])]);
             }
@@ -775,6 +958,92 @@ function rute_enkelttilganger(array $D): array
     ];
 }
 
+/**
+ * GET /api/tjenester: tjenestene gruppert per tjenesteeier (alfabetisk), til listen bak nøkkeltallet Tjenester.
+ * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller).
+ * antallPakker teller pakkene som vises og gir tjenesten.
+ */
+function rute_tjenester(array $D): array
+{
+    $f = filtre();
+    $iPakker = [];
+    foreach ($D['omradeliste'] as $o) {
+        if ($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) {
+            continue;
+        }
+        foreach ($o['pakker'] as $pid) {
+            $p = $D['pakker'][$pid];
+            if (!pakke_synlig($D, $p, $f)) {
+                continue;
+            }
+            foreach (array_keys(pakke_tilganger($D, $p)) as $tid) {
+                $iPakker[(string) $tid] = ($iPakker[(string) $tid] ?? 0) + 1;
+            }
+        }
+    }
+    $grupper = [];
+    $antall = ['tjenester' => 0, 'enkeltvis' => 0];
+    foreach ($D['tjenester'] as $tid => $t) {
+        $tid = (string) $tid;
+        if ($f['gruppe'] !== null && !isset($iPakker[$tid])) {
+            continue;
+        }
+        $e = !empty($t['enkeltvis']);
+        $antall['tjenester']++;
+        $antall['enkeltvis'] += $e ? 1 : 0;
+        $gid = $t['eierId'] ?? '';
+        $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
+        $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => $e,
+            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'antallPakker' => $iPakker[$tid] ?? 0];
+    }
+    $grupper = array_values($grupper);
+    usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));
+    foreach ($grupper as &$g) {
+        usort($g['tjenester'], fn($a, $b) => sammenlign_norsk($a['tittel'], $b['tittel']));
+    }
+    unset($g);
+    $antall['eiere'] = count($grupper);
+    return [
+        'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
+        'antall' => $antall,
+        'eiere' => $grupper,
+    ];
+}
+
+/** Rekkefølgen på gruppene i rollelisten: roller i Enhetsregisteret, Privatperson og Konkursbo administrator. */
+const ROLLELISTE_ORDEN = ['er' => 0, 'folkeregisteret' => 1, 'konkursbo' => 2];
+
+/**
+ * GET /api/rolleliste: rollene som telles i nøkkeltallet Roller (telles i roller.json) og gjelder for valgt gruppe (for=),
+ * sortert etter gruppe og navn.
+ * antallPakker teller tilgangspakkene som følger av rollen og vises med for=. antallPerKonkursbo er pakkene en
+ * konkursbo-administrator får for hvert konkursbo (uten filter, som på rollesiden).
+ */
+function rute_rolleliste(array $D): array
+{
+    $f = filtre();
+    $ut = [];
+    foreach ($D['roller'] as $r) {
+        if (!rolle_telles($r) || !rolle_gjelder($r, $f['gruppe'])) {
+            continue;
+        }
+        $n = 0;
+        foreach ($r['pakker'] ?? [] as $pid) {
+            $n += isset($D['pakker'][$pid]) && pakke_synlig($D, $D['pakker'][$pid], $f) ? 1 : 0;
+        }
+        $ut[] = ['id' => $r['id'], 'navn' => $r['navn'], 'beskrivelse' => $r['beskrivelse'] ?? '', 'gruppe' => $r['gruppe'] ?? null,
+            'visningskilde' => $r['visningskilde'] ?? (($r['kilde'] ?? '') !== '' ? $r['kilde'] : null), 'antallPakker' => $n,
+            'antallPerKonkursbo' => count($r['pakkerPerKonkursbo'] ?? [])];
+    }
+    usort($ut, fn($a, $b) => (ROLLELISTE_ORDEN[$a['gruppe'] ?? ''] ?? 9) <=> (ROLLELISTE_ORDEN[$b['gruppe'] ?? ''] ?? 9)
+        ?: sammenlign_norsk($a['navn'], $b['navn']));
+    return [
+        'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
+        'antall' => ['roller' => count($ut)],
+        'roller' => $ut,
+    ];
+}
+
 /* ---------- Datakart ---------- */
 
 /** Endres når kartfila skrives på nytt (inngår i ETag-en for /api/kart). */
@@ -804,6 +1073,165 @@ function rute_kart(string $etag, bool $hode): void
         return;
     }
     send_tekst(200, $tekst, $hode, $etag);
+}
+
+/* ---------- målsystemer (ArchiMate i Datakart) ---------- */
+
+/** Referansetypene i tjenesteregisteret som peker på et målsystem: app-id i Altinn 3 og API-scope i Maskinporten. */
+const MALSYSTEMTYPER = ['ApplicationId', 'MaskinportenScope'];
+
+/**
+ * Målsystemene per tjeneste, hentet fra feltet resourceReferences i tjenesteregisterposten (felt i tjenester-detaljer.json).
+ * Den store detaljfila leses bare når svaret ikke er bufret: statisk variabel → APCu → data/.cache/malsystemer-*.ser.
+ * Samme utregning som malsystemer() i verktoy/bygg-testutgave.py (testutgaven leser den ferdige fila).
+ */
+function malsystemer(array $D): array
+{
+    static $ut = null;
+    if ($ut !== null) {
+        return $ut;
+    }
+    $sti = datamappe() . '/' . DETALJFIL . '.json';
+    clearstatcache();
+    $versjon = md5(INDEKSVERSJON . ':' . generert() . ':' . dataversjon() . ':' . (@filemtime($sti) ?: 0) . ':' . (@filesize($sti) ?: 0));
+    $apcu = function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN);
+    if ($apcu) {
+        $hit = false;
+        $v = apcu_fetch('datanavigator-malsystemer:' . $versjon, $hit);
+        if ($hit && is_array($v)) {
+            return $ut = $v;
+        }
+    }
+    $mappe = DATAMAPPE . '/.cache';
+    $cachefil = $mappe . '/malsystemer-' . $versjon . '.ser';
+    $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+    if (!$apcu && filcache_pa() && is_file($cachefil) && !is_link($cachefil) && @fileowner($cachefil) === $uid) {
+        $v = @unserialize((string) @file_get_contents($cachefil), ['allowed_classes' => false]);
+        if (is_array($v)) {
+            return $ut = $v;
+        }
+    }
+    $tekst = @file_get_contents($sti);
+    if ($tekst === false) {
+        throw new ApiFeil('Datafilen ' . DETALJFIL . '.json mangler. Kjør verktoy/bygg-data.php.', 503);
+    }
+    $alle = json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
+    unset($tekst);
+    $tj = [];
+    $antall = ['tjenester' => 0, 'app' => 0, 'scope' => 0, 'uten' => 0];
+    foreach ($D['tjenester'] as $tid => $_) {
+        $tid = (string) $tid;
+        $antall['tjenester']++;
+        $refs = $alle[$tid]['felt']['resourceReferences'] ?? null;
+        $liste = [];
+        foreach (is_array($refs) ? $refs : [] as $r) {
+            $type = is_array($r) ? ($r['referenceType'] ?? null) : null;
+            $ref = is_array($r) && is_string($r['reference'] ?? null) ? trim($r['reference']) : '';
+            if (in_array($type, MALSYSTEMTYPER, true) && $ref !== '') {
+                $liste[] = ['type' => $type, 'referanse' => $ref];
+            }
+        }
+        if ($liste) {
+            $tj[$tid] = $liste;
+            $typer = array_column($liste, 'type');
+            if (in_array('ApplicationId', $typer, true)) {
+                $antall['app']++;
+            }
+            if (in_array('MaskinportenScope', $typer, true)) {
+                $antall['scope']++;
+            }
+        } else {
+            $antall['uten']++;
+        }
+    }
+    unset($alle);
+    $ut = ['antall' => $antall, 'tjenester' => $tj];
+    if ($apcu) {
+        apcu_store('datanavigator-malsystemer:' . $versjon, $ut, 86400);
+    } elseif (filcache_pa() && (is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
+        foreach (glob($mappe . '/malsystemer-*.ser') ?: [] as $gammel) {
+            if ($gammel !== $cachefil) { // en samtidig forespørsel kan ha laget den for denne versjonen
+                @unlink($gammel);
+            }
+        }
+        $tmp = $cachefil . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, serialize($ut)) !== false) {
+            @chmod($tmp, 0600);
+            @rename($tmp, $cachefil);
+        }
+    }
+    return $ut;
+}
+
+function rute_malsystemer(array $D): array
+{
+    filtre(); // for= valideres som på de andre rutene (ugyldig verdi gir 400), men målsystemene filtreres ikke
+    $m = malsystemer($D);
+    return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester']]; // {} også når ingen har målsystem
+}
+
+/** Endringsloggen (nyeste først). Tom på data bygget før loggen fantes. for= tar bort det som bare gjelder den andre gruppen:
+ *  tjenester etter pakkene de er i og availableForType, pakker etter området og roller etter rollegruppen. Eiere, det som er
+ *  fjernet, og tjenester uten noe av dette, er med i begge. */
+function rute_endringer(array $D): array
+{
+    $g = filtre()['gruppe'];
+    $d = json_decode((string) @file_get_contents(datamappe() . '/endringer.json'), true);
+    $logg = is_array($d['logg'] ?? null) ? $d['logg'] : [];
+    if ($g === null) {
+        return endringer_med_lenker($D, $logg);
+    }
+    $pakker = $tjenester = [];
+    foreach ($D['omradeliste'] as $o) {
+        foreach ($o['pakker'] as $pid) {
+            $pakker[$pid][$o['gruppetype']] = true;
+            foreach ($D['pakker'][$pid]['tjenester'] as $tid) {
+                $tjenester[$tid][$o['gruppetype']] = true;
+            }
+        }
+    }
+    return endringer_med_lenker($D, array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
+        $id = $x['id'] ?? '';
+        if ($x['type'] === 'rolle') {
+            return !isset($D['roller'][$id]) || rolle_gjelder($D['roller'][$id], $g);
+        }
+        $i = ($x['type'] === 'pakke' ? $pakker : ($x['type'] === 'tjeneste' ? $tjenester : []))[$id] ?? [];
+        $t = $x['type'] === 'tjeneste' ? $D['tjenester'][$id] ?? [] : [];
+        return isset($i[$g]) || (empty($t['gjelderFor']) ? $i === [] : tjeneste_gjelder($t, $g));
+    })));
+}
+
+/** Navnet på et objekt i dataene (type: pakke, tjeneste, rolle, eier eller omrade), eller null når det ikke finnes. */
+function objektnavn(array $D, string $type, string $id): ?string
+{
+    $x = $D[['pakke' => 'pakker', 'tjeneste' => 'tjenester', 'rolle' => 'roller', 'eier' => 'eiere', 'omrade' => 'omrader'][$type] ?? ''][$id] ?? null;
+    return $x['tittel'] ?? $x['navn'] ?? null;
+}
+
+/**
+ * Det som kan bli lenker i loggen, sjekket mot dataene nå: id (også i ref) er null når objektet ikke finnes lenger,
+ * eierId er tjenesteeieren, og ref for en ny tjeneste er pakkene og rollene som gir den.
+ */
+function endringer_med_lenker(array $D, array $logg): array
+{
+    $eiere = array_column($D['eiere'], 'id', 'navn');
+    return array_map(static function (array $x) use ($D, $eiere): array {
+        $finnes = static fn(string $type, ?string $id): ?string => $id !== null && objektnavn($D, $type, $id) !== null ? $id : null;
+        $x['id'] = $finnes($x['type'], $x['id']);
+        $x['eierId'] = $eiere[$x['eier'] ?? ''] ?? null;
+        if ($x['kat'] === 'ny') {
+            $x['ref'] = [];
+            foreach ($D['tilganger'][$x['id'] ?? ''] ?? [] as $n => $_) {
+                [$type, $id] = explode(':', (string) $n, 2);
+                if (($navn = objektnavn($D, $type, $id)) !== null && ($type !== 'rolle' || !rolle_skjult($D['roller'][$id]))) {
+                    $x['ref'][] = [$type, $id, $navn];
+                }
+            }
+        } else {
+            $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2]], $x['ref'] ?? []);
+        }
+        return $x;
+    }, $logg);
 }
 
 /* ---------- utsending ---------- */
@@ -882,9 +1310,19 @@ function kjor(): void
         oppdater_kjor($metode);
         return;
     }
+    if ($forste === 'oppfrisk' && rute() === 'oppfrisk') {
+        require_once __DIR__ . '/oppfrisk.php'; // besøksdrevet oppdatering: ett trinn i den trinnvise runden (se README)
+        oppfrisk_kjor($metode);
+        return;
+    }
     if ($forste === 'github' && rute() === 'github') {
         require_once __DIR__ . '/github.php'; // webhooken fra GitHub: legger et ønske om utrulling i køen (se INSTALL.md)
         github_kjor($metode);
+        return;
+    }
+    if ($forste === 'utgave' && rute() === 'utgave') {
+        require_once __DIR__ . '/utgave.php'; // ny kode fra GitHub til et webhotell (signert)
+        utgave_kjor($metode);
         return;
     }
     if ($forste === 'utrulling' && rute() === 'utrulling') {
@@ -907,10 +1345,11 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer', 'endringer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
-        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
+        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|'
+            . (@filemtime(__DIR__ . '/../verktoy/statuser.php') ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
             . ($navn === 'kart' ? '|' . kartversjon() : '')) . '"';
         if (etag_treffer($etag, (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) {
             http_response_code(304);
@@ -932,6 +1371,10 @@ function kjor(): void
             'eier' => rute_eier($D, $arg),
             'sok' => rute_sok($D),
             'enkelttilganger' => rute_enkelttilganger($D),
+            'tjenester' => rute_tjenester($D),
+            'rolleliste' => rute_rolleliste($D),
+            'malsystemer' => rute_malsystemer($D),
+            'endringer' => rute_endringer($D),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };
         // «*» betyr «hvilken som helst versjon»; svar 304 først når vi vet at ressursen finnes.
@@ -945,7 +1388,7 @@ function kjor(): void
     } catch (ApiFeil $e) {
         send_json($e->getCode(), ['feil' => $e->getMessage(), 'status' => $e->getCode()], $hode);
     } catch (Throwable $e) {
-        error_log('Navigatøren-API: ' . $e);
+        error_log('tilganger.no-API: ' . $e);
         send_json(500, ['feil' => 'Intern feil.', 'status' => 500], $hode);
     }
 }

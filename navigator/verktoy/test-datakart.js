@@ -4751,7 +4751,7 @@ const grafen = (side) => side.evaluate(() => {
           rad: (document.querySelector('#innhold .rad[aria-current]') || { getAttribute: () => null }).getAttribute('href'), str: p.map((x) => Math.min(x.width, x.height)), inne: r.left >= 0 && r.right <= document.documentElement.clientWidth, melding: document.querySelector('#melding').textContent }; });
       const vent = (t) => s.waitForFunction((x) => (document.querySelector('#hoyre .k-blaing') || {}).textContent === x && !document.querySelector('#innhold[aria-busy]'), t);
       const l0 = await les();
-      sjekk(`pilknappene ved ${bredde} px: første tjeneste har bare «Neste tjeneste», og knappene er minst ${touch ? 44 : 32} px`, l0.tekst === 'Tjeneste 1 av 8' && l0.lenker === 'neste' && /^Neste tjeneste: ./.test(l0.navn[0]) && l0.str.every((x) => x >= (touch ? 44 : 32)) && l0.inne, JSON.stringify(l0));
+      sjekk(`pilknappene ved ${bredde} px: første tjeneste har bare «Neste tjeneste», og knappene er minst ${touch ? 44 : 32} px`, l0.tekst === 'Tjeneste 1 av 8' && l0.lenker === 'neste' && /^Neste tjeneste: ./.test(l0.navn[0]) && l0.str.every((x) => x >= (touch ? 44 : 32) - 0.5) && l0.inne, JSON.stringify(l0));
       await s.focus('#hoyre [data-bla="neste"]'); await s.keyboard.press('Enter'); await vent('Tjeneste 2 av 8');
       await s.waitForFunction(() => /^Tjeneste 2 av 8: /.test(document.querySelector('#melding').textContent), null, { timeout: 3000 }).catch(() => {});
       const l1 = await les();

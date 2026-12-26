@@ -193,7 +193,7 @@ function meld(tekst) {
  * skjermlesere får det samme som navn (aria-label) eller beskrivelse (aria-describedby) på elementet. */
 const BOBLE = '[data-boble], [data-boble-fra]';
 const BOBLE_RAD = 'a.rad, .k-li, [data-boble-rad]';
-const boble = { el: null, mal: null, kilde: '', tid: 0, lukket: null, peker: 'mouse' };
+const boble = { el: null, mal: null, rad: null, kilde: '', tid: 0, lukket: null, peker: 'mouse' };
 const bobleLinjer = (tekst) => tekst.split('\n').map((l) => h('span', { class: 'boble-linje' }, l));
 function bobleInnhold(mal, rad) {
   if (rad) return [...new Set([...rad.querySelectorAll('[data-boble]')].map((e) => e.dataset.boble))].flatMap(bobleLinjer);
@@ -208,16 +208,18 @@ function plasserBoble() {
   if (!mal.isConnected || !r.width || r.bottom < 0 || r.top > hoyde) { lukkBoble(); return; }
   el.style.left = '0px'; // full bredde tilgjengelig når boblen måles
   const w = el.offsetWidth, hh = el.offsetHeight;
-  const under = r.bottom + 6 + hh <= hoyde - kant || r.top - 6 - hh < kant;
+  // Vises boblen for en rad med fokus, står den under (eller over) hele raden når det er plass, så den ikke dekker teksten.
+  const u = [boble.rad && boble.rad.getBoundingClientRect(), r].find((x) => x && (x.bottom + 6 + hh <= hoyde - kant || x.top - 6 - hh >= kant)) || r;
+  const under = u.bottom + 6 + hh <= hoyde - kant || u.top - 6 - hh < kant;
   el.style.left = Math.round(Math.max(kant, Math.min(r.left + r.width / 2 - w / 2, b - kant - w))) + 'px';
-  el.style.top = Math.round(under ? r.bottom + 6 : r.top - 6 - hh) + 'px';
+  el.style.top = Math.round(under ? u.bottom + 6 : u.top - 6 - hh) + 'px';
 }
 function visBoble(mal, kilde, rad = null) {
   clearTimeout(boble.tid);
   const innhold = bobleInnhold(mal, rad);
   if (!innhold.length) return;
   if (!boble.el) document.body.append(boble.el = h('div', { id: 'boble', class: 'boble', 'aria-hidden': 'true', hidden: true }));
-  Object.assign(boble, { mal, kilde, lukket: null });
+  Object.assign(boble, { mal, rad, kilde, lukket: null });
   boble.el.replaceChildren(...innhold);
   boble.el.hidden = false;
   plasserBoble();
@@ -225,7 +227,7 @@ function visBoble(mal, kilde, rad = null) {
 function lukkBoble() {
   clearTimeout(boble.tid);
   if (boble.el) boble.el.hidden = true;
-  Object.assign(boble, { mal: null, kilde: '' });
+  Object.assign(boble, { mal: null, rad: null, kilde: '' });
 }
 function initBoble() {
   const om = (ms, gjor) => { clearTimeout(boble.tid); boble.tid = setTimeout(gjor, ms); };
@@ -252,7 +254,11 @@ function initBoble() {
     const ikoner = rad && (rad === e.target || rad.querySelector('a[href], button, input') === e.target) ? rad.querySelectorAll('[data-boble]') : [];
     if (ikoner.length) visBoble(ikoner[ikoner.length - 1], 'fokus', rad);
   });
-  document.addEventListener('focusout', () => { if (boble.kilde === 'fokus') lukkBoble(); });
+  document.addEventListener('focusout', () => {
+    if (boble.kilde !== 'fokus') return;
+    if (boble.el.matches(':hover')) boble.kilde = 'hover'; // et trykk i boblen (f.eks. for å merke teksten) lukker den ikke
+    else lukkBoble();
+  });
   document.addEventListener('pointerdown', (e) => { boble.peker = e.pointerType || 'mouse'; }, true);
   // Klikk og trykk fester boblen; nytt klikk på det samme, eller et klikk utenfor, lukker den. I en lenke navigerer museklikk
   // som vanlig, mens det første trykket med finger på ikonene viser boblen (det neste åpner lenken).
@@ -1491,9 +1497,9 @@ const GIS_IKKE = {
 };
 const medStrek = (svg) => svg.replace('</svg>', '<path class="k-strek-halo" d="M2.2 2.2l11.6 11.6" stroke-width="3.8" stroke-linecap="round"/><path class="k-strek" d="M2.2 2.2l11.6 11.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
 /** Typen for en pakke ut fra via fra API-et ('er', 'privatperson', 'vergemal' eller tom = må delegeres); null når API-et
- *  ikke sier det. Eldre svar har 'nuf' for pakkene for NUF; de følger av roller i Enhetsregisteret. En pakke uten noen av
- *  disse som heller ikke kan delegeres (tekniske pakker som Eksplisitt tjenestedelegering), får ikke noe ikon. */
-const pakkeType = (p) => (!Array.isArray(p.via) ? null : p.via.includes('nuf') ? 'er' : ['er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
+ *  ikke sier det. En pakke uten noen av disse som heller ikke kan delegeres (tekniske pakker som Eksplisitt
+ *  tjenestedelegering), får ikke noe ikon. */
+const pakkeType = (p) => (!Array.isArray(p.via) ? null : ['er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
   || (p.kanDelegeres === false ? null : 'delegeres'));
 /** Typen for en rolle med direkte tilgang, etter gruppen fra API-et: roller i Enhetsregisteret, Privatperson
  *  (Folkeregisteret) eller vergemålsområder. Andre grupper (dødsbo, brukertype, tekniske koblinger og koder) har ingen type.
@@ -2491,13 +2497,13 @@ function lastKart() {
   }
   return kart.mod;
 }
-/** Overskriften i Datakart, med merknaden om tidlig versjon. Felles for oversikten og nettverkskartet. */
-function kartHode(ingress, ...ekstra) {
+/** Overskriften i Datakart, med forklaringen bak «Om kartet» (den felles boblen). Felles for oversikten og nettverkskartet. */
+function kartHode(om, ...ekstra) {
   return h('div', { class: 'kart-hode' },
     h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
-    // Én tekst (ikke delt i fet og vanlig tekst), så hele merknaden kan endres under «Rediger tekster» i testutgaven.
-    h('p', { class: 'kart-tidlig', role: 'note' }, 'Tidlig versjon: Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
-    h('p', { class: 'kart-ingress' }, ingress), ...ekstra);
+    h('button', { type: 'button', class: 'kart-knapp liten kart-om', 'data-boble-fra': 'kart-om-t', 'aria-describedby': 'kart-om-t' }, ikonEl('info'), h('span', {}, 'Om kartet')),
+    ...ekstra,
+    h('span', { id: 'kart-om-t', hidden: true }, om));
 }
 async function visDatakart(rute, nr) {
   if (erNettverk(rute.q)) await visNettverk(rute, nr);
@@ -2515,7 +2521,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport,
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) },
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -2725,7 +2731,7 @@ ${seksjon('behandling', 5, 'Behandling', `<p>Skriptet <code class="mono kodeord"
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
 ${seksjon('datakart', 6, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Ditt arbeidsområde» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
 <dl class="om-dl">
-<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» lister alle tjenestene i gruppen under treet, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
+<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» folder ut kolonnen med tjenestene i gruppen, 50 om gangen, og «Vis færre» folder den sammen. Har gruppen flere enn 50, åpner «Vis alle N i listen» en liste med søk og sortering, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». «E» merker tjenestene som kan delegeres som enkelttilgang. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
 <div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert. På en rolle (en rolle i Enhetsregisteret eller en av rollene i Ditt arbeidsområde) markeres alle tilgangspakkene som følger av rollen: området med flest av dem åpnes, og en linje over treet lenker til de andre områdene pakkene ligger i.</dd></div>
 <div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
 <div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>

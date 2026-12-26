@@ -689,7 +689,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside');
   await rolig(side);
-  sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomheter,Privatperson');
+  sjekk('oversikten: boksene heter Virksomheter og Privatperson, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatperson:1');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
     const synlig = (sel) => { const e = document.querySelector(sel); return !!e && e.checkVisibility(); };

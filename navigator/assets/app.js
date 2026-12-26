@@ -1267,7 +1267,7 @@ async function visStart(nr) {
   };
   const v = del('Organisasjon');
   const p = del('Person');
-  const boks = (tittel, d, tekst) => `<div class="kort boks"><h3>${tittel}</h3><p>${tekst}</p>
+  const boks = (ik, tittel, d, tekst) => `<div class="kort boks"><h3><span class="et-ik" aria-hidden="true">${GF_SVG[ik]}</span><span>${tittel}</span></h3><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
@@ -1285,8 +1285,8 @@ ${tilgangsfigur(u)}</div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
   $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatperson"><div class="todelt">
-${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
-${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
+${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
+${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
 ${forsideNytt(logg)}
 <p class="etikett"><span>Kom i gang</span></p>

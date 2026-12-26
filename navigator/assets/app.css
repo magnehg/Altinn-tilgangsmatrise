@@ -908,8 +908,10 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
 .forside-hoyre .todelt { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin: 14px 0 0; }
-.forside-hoyre .todelt .boks { display: flex; flex-direction: column; padding: 14px; }
-.forside-hoyre .boks h3 { font-size: 20px; }
+.forside-hoyre .todelt .boks { container-type: inline-size; display: flex; flex-direction: column; padding: 14px; }
+.forside-hoyre .boks h3 { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.forside-hoyre .boks h3 svg { width: 20px; height: 20px; }
+@container (max-width: 170px) { .forside-hoyre .boks h3 { flex-direction: column; align-items: flex-start; gap: 4px; } } /* ikon og tittel får ikke plass på én linje */
 .forside-hoyre .boks p { font-size: 14px; }
 .forside-hoyre .boks .smaa-tall { flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 12px; }
 @media (max-width: 380px) { .forside-hoyre .todelt { gap: 8px; } .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 17px; } }

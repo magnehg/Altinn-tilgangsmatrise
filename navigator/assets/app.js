@@ -2577,6 +2577,7 @@ const ENDRINGER = [
 ];
 const ENDR_NAVN = Object.fromEntries(ENDRINGER);
 const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
+const OBJEKTTYPE = { pakke: 'Tilgangspakke', tjeneste: 'Tjeneste', rolle: 'Rolle', eier: 'Tjenesteeier', omrade: 'Fullmaktsområde' };
 const osloDag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
 const hentEndringer = (valg) => api('endringer', valg);
 /* Innleggene på Nyheter, tips og triks (api/innlegg). Skribenten sender nøkkelen fra Ditt arbeidsområde og får også utkastene. */
@@ -2662,13 +2663,13 @@ const postTittel = (p) => (p.linjer.length > 1 ? `${pl(p.linjer.length, 'tjenest
 const endrEier = (x) => (x.eierId ? `<a href="${lenke('eier', x.eierId)}">${esc(x.eier)}</a>` : esc(x.eier));
 /** Teksten i en linje, med lenker på objektene den nevner (ref), og de som ikke fikk plass i teksten, i en liste under. */
 function endrTekst(x) {
-  // En ny tjeneste har ingen objekter i teksten; der sier ref hva som gir den nå.
-  const navn = (x.ref || []).map((r) => r[2]);
-  const tekst = x.kat !== 'ny' || !navn.length ? x.tekst || '' : `${x.tekst ? x.tekst + '. ' : ''}Gis av ${navn.length > 6 ? navn.slice(0, 5).join(', ') + ` og ${navn.length - 5} til` : navn.join(', ')}`;
+  const tekst = x.tekst || '';
+  // For en ny tjeneste sier ref hva som gir den. Det står på tjenestens egen side, ikke her.
+  const ref = x.kat === 'ny' ? [] : x.ref || [];
   const objekt = ([type, id, n]) => (id === null ? esc(n) : `<a href="${lenke(type, id)}">${esc(n)}</a>`);
   let html = '', pos = 0;
   const rest = [];
-  for (const r of x.ref || []) {
+  for (const r of ref) {
     const i = tekst.indexOf(r[2], pos);
     if (i < 0) { rest.push(r); continue; }
     html += esc(tekst.slice(pos, i)) + objekt(r);
@@ -2681,7 +2682,6 @@ const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); 
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
 /** Forsiden: tips og siste endringer i hver sin boks. */
 function forsideNytt(logg) {
-  const TYPE = { pakke: 'Tilgangspakke', tjeneste: 'Tjeneste', rolle: 'Rolle', eier: 'Tjenesteeier', omrade: 'Fullmaktsområde' };
   const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
@@ -2694,20 +2694,73 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
     + boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
       const x = p.linjer[0];
       return rad(objektIkon(x.type, x.id), p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), esc(postTittel(p)),
-        [TYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
+        [OBJEKTTYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
     }), '#/endringer', 'Alle endringer');
 }
+/** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
+const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
+const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
+const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
   const dager = new Map();
   for (const p of samleEndringer(logg.filter((x) => valgt.has(x.kat)))) dager.set(p.dag, [...(dager.get(p.dag) || []), p]);
-  const post = (p) => `<li><span class="endr-kat">${esc(ENDR_NAVN[p.kat])}</span><div>${p.linjer.length > 1
-    ? `<strong>${pl(p.linjer.length, 'tjeneste', 'tjenester')} fra ${endrEier(p.linjer[0])}</strong>${endrDetaljer(p.linjer[0])}<details><summary>Vis tjenestene</summary><ul>${p.linjer.map((x) => `<li>${endrNavn(x)}</li>`).join('')}</ul></details>`
-    : `${endrNavn(p.linjer[0])}${endrDetaljer(p.linjer[0], endrEier(p.linjer[0]))}`}</div></li>`;
-  // Nye tjenester står hver for seg, i to kolonner.
-  const nye = (l) => (l.length ? `<li><span class="endr-kat">${esc(ENDR_NAVN.ny)}</span><ul class="endr-nye">${l.map((x) => `<li>${endrNavn(x)}${endrDetaljer(x, endrEier(x))}</li>`).join('')}</ul></li>` : '');
-  return [...dager].map(([dag, poster]) => `<section class="kort endr-dag" aria-labelledby="d-${dag}"><div class="kort-hode"><h2 id="d-${dag}">${norskDato(dag)}</h2></div>
-<ul>${nye(poster.filter((p) => p.kat === 'ny').flatMap((p) => p.linjer))}${poster.filter((p) => p.kat !== 'ny').map(post).join('')}</ul></section>`).join('')
+  const alfa = (l) => [...l].sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
+  const pille = (t) => (t ? `<span class="endr-pille">${esc(t)}</span>` : '');
+  // Flere tjenester i én innførsel: hele raden åpner listen. Lenkene står i listen, for summary kan ikke ha lenker i seg.
+  const fold = (tittel, under, merke, innhold) => `<li class="endr-fold"><details><summary>${radIkon('tjeneste', true)}<span><strong>${tittel}</strong>${endrUnder(...under)}</span>${pille(merke)}${ikon.apne}</summary><div class="endr-fold-inn">${innhold}</div></details></li>`;
+  const rad = (x, status, merke) => `<li>${objektIkon(x.type, x.id)}<div>${endrNavn(x)}${endrDetaljer(status ? { ...x, tekst: '', ref: [] } : x, OBJEKTTYPE[x.type], endrEier(x))}</div>${pille(status || merke)}</li>`;
+  const post = (p) => {
+    const [x] = p.linjer;
+    const [, status] = /^Ny status: ([^.]+)$/.exec(p.tekst || '') || [];
+    if (p.linjer.length === 1) return rad(x, status, ENDR_NAVN[p.kat]);
+    return fold(esc(postTittel(p)), [OBJEKTTYPE[x.type], status ? '' : esc(p.tekst)], status || ENDR_NAVN[p.kat],
+      `${endrDetaljer(x, endrEier(x))}<ul class="endr-nye">${alfa(p.linjer).map((y) => `<li>${endrNavn(y)}</li>`).join('')}</ul>`);
+  };
+  const nye = (l) => {
+    if (l.length < 2) return l.map((x) => rad(x, '', 'Ny tjeneste')).join('');
+    const eiere = [...new Set(l.map((x) => x.eier))];
+    return fold(pl(l.length, 'ny tjeneste', 'nye tjenester'), [esc(eiere.length > 3 ? `${eiere.slice(0, 2).join(', ')} og ${eiere.length - 2} til` : eiere.join(', '))], '',
+      `<ul class="endr-nye">${l.map((x) => `<li>${endrNavn(x)}${endrDetaljer(x, endrEier(x))}</li>`).join('')}</ul>`);
+  };
+  // Innførslene med flere tjenester først, etter tjenesteeier, så enkeltradene etter navn.
+  const nokkel = (p) => (p.linjer.length > 1 ? p.linjer[0].eier || '' : p.linjer[0].navn);
+  const sorter = (l) => [...l].sort((a, b) => (a.linjer.length === 1) - (b.linjer.length === 1) || nokkel(a).localeCompare(nokkel(b), 'nb'));
+  return [...dager].map(([dag, poster]) => tlPost('section', ` aria-labelledby="d-${dag}"`, `<h2 class="tl-dato" id="d-${dag}">${tlDato(dag)}</h2>`, fmt(poster.reduce((n, p) => n + p.linjer.length, 0)),
+    `<div class="kort endr-dag"><ul>${nye(alfa(poster.filter((p) => p.kat === 'ny').flatMap((p) => p.linjer)))}${sorter(poster.filter((p) => p.kat !== 'ny')).map(post).join('')}</ul></div>`)).join('')
     || '<p class="mer">Ingen endringer i kategoriene du har valgt.</p>';
+}
+/** Linjegrafen over endringer per dag, fra den første til den siste dagen i loggen. Dager uten endringer er 0. Glideren ligger
+ *  usynlig over grafen, så dagene kan leses med mus, finger, piltaster og skjermleser. */
+function tegnEndringsgraf(el, logg, valgt) {
+  const antall = new Map();
+  for (const x of logg) { const d = osloDag.format(new Date(x.tid)); antall.set(d, (antall.get(d) || 0) + (valgt.has(x.kat) ? 1 : 0)); }
+  const kjente = [...antall.keys()].sort();
+  const dager = [];
+  for (let t = Date.parse(kjente[0]); t <= Date.parse(kjente.at(-1)); t += 864e5) dager.push(new Date(t).toISOString().slice(0, 10));
+  const tall = dager.map((d) => antall.get(d) || 0);
+  const topp = Math.max(...tall);
+  el.hidden = dager.length < 2 || !topp;
+  if (el.hidden) return;
+  const siste = dager.length - 1;
+  const x = (i) => (i / siste) * 100, y = (n) => 100 - (n / topp) * 100;
+  const linje = tall.map((n, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(n).toFixed(2)}`).join('');
+  const kort = (d) => norskDato(d).replace(/ \d{4}$/, '');
+  el.innerHTML = `<div class="graf-hode"><h2>Endringer per dag</h2><output for="endr-dag"></output></div>
+<div class="graf-flate"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="graf-fyll" d="${linje}L100 100L0 100Z"/><path class="graf-linje" d="${linje}"/></svg>
+<span class="graf-topp" aria-hidden="true">${fmt(topp)}</span><i class="graf-sikte"></i><i class="graf-prikk"></i><input type="range" id="endr-dag" min="0" max="${siste}" value="${siste}" aria-label="Dag"></div>
+<div class="graf-akse"><span>${kort(dager[0])}</span><span>${kort(dager[siste])}</span></div>`;
+  const glider = $('input', el), flate = $('.graf-flate', el);
+  const vis = () => {
+    const i = Number(glider.value);
+    const tekst = `${ukedag(dager[i])} ${kort(dager[i])}: ${pl(tall[i], 'endring', 'endringer')}`;
+    flate.style.setProperty('--x', `${x(i)}%`);
+    flate.style.setProperty('--y', `${y(tall[i])}%`);
+    $('output', el).textContent = tekst;
+    glider.setAttribute('aria-valuetext', tekst);
+  };
+  glider.addEventListener('input', vis);
+  flate.addEventListener('pointermove', (e) => { const r = flate.getBoundingClientRect(); glider.value = Math.round(((e.clientX - r.left) / r.width) * siste); vis(); });
+  vis();
 }
 /** «Nytt og endringer» på siden til et objekt: innleggene som lenker til det, og linjene i loggen som gjelder eller nevner det.
  *  Fylles inn i #nytt etter at siden er tegnet. pakker: for et fullmaktsområde, id-ene til pakkene i området. */
@@ -2745,10 +2798,12 @@ async function visEndringer(rute, nr) {
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
 <div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
 <p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><span id="endr-status" role="status" aria-live="polite"></span></div>
-<div id="endr-liste"></div>
+<section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
+<div id="endr-liste" class="tl"></div>
 </div>`;
   const bokser = [...document.querySelectorAll('[data-endr-filter] input')];
   const tegn = () => {
+    tegnEndringsgraf($('#endr-graf'), logg, valgt);
     $('#endr-liste').innerHTML = endringslisteHtml(logg, valgt);
     $('#endr-status').textContent = `Viser ${fmt(logg.filter((x) => valgt.has(x.kat)).length)} av ${fmt(logg.length)} endringer`;
   };
@@ -2788,9 +2843,9 @@ async function visTips(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-${d.innlegg.map((t) => `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${radIkon(t.kategori, true)}<span>${esc(t.tittel)}</span></h2>
+<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
-${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}
+${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
 </div>`;
   tegnSmuler(smuler);
 }

@@ -181,7 +181,7 @@ jobs:
           fi
           php navigator/verktoy/pakk-utgave.php "$GITHUB_RUN_NUMBER" > /tmp/utgave.gz
           signatur="$(php -r 'echo hash_hmac_file("sha256", "/tmp/utgave.gz", getenv("TILGANGER_NOKKEL"));')"
-          curl -sS --fail-with-body --max-time 180 -H "X-Signatur: sha256=$signatur" -H 'Content-Type: application/octet-stream' \
+          curl -sS --fail-with-body --connect-timeout 20 --retry 5 --max-time 180 -H "X-Signatur: sha256=$signatur" -H 'Content-Type: application/octet-stream' \
             --data-binary @/tmp/utgave.gz "$ADRESSE/api/utgave"
           # Sett utenfra: API-et svarer, og nettstedet leverer den nye koden.
           curl -sS --fail -o /dev/null "$ADRESSE/api/meta"

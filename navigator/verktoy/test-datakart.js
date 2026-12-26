@@ -902,6 +902,42 @@ const grafen = (side) => side.evaluate(() => {
     && el.status === '1\u00a0700 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
   sjekk('#/enkelttilganger: brødsmulene', /Enkelttilganger/.test(el.smule));
   await bilde(side, '15-enkelttilganger-liste');
+  { // funnene i WCAG-gjennomgangen 26.12.2026
+    const w = await (await nettleser.newContext({ viewport: { width: 1300, height: 900 } })).newPage();
+    const til = async (h) => { await w.goto(BASIS + '/' + h); await w.reload(); await rolig(w); };
+    await til('#/datakart');
+    await w.waitForSelector('.kart-g-gruppe');
+    const uten = await w.evaluate(() => { document.querySelectorAll('.kart-g-boks').forEach((b) => b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return [...document.querySelectorAll('.kart-g-navn[data-boble]')].filter((n) => !n.textContent.includes('…')).length; });
+    await w.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });
+    const b1 = await w.evaluate(() => { const l = [...document.querySelectorAll('.kart-g-boks')].filter((b) => [...b.querySelectorAll('.kart-g-linje')].some((x) => x.scrollWidth > x.clientWidth));
+      l.forEach((b) => b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return [l.length, l.filter((b) => b.querySelector('.kart-g-navn').dataset.boble && b.matches('[data-boble-rad]')).length]; });
+    sjekk('WCAG 1.4.12: navn som kuttes i Datakart ved stor tekstavstand, vises helt i boblen (ingen boble når alt får plass)', uten === 0 && b1[0] > 0 && b1[0] === b1[1], JSON.stringify([uten, b1]));
+    await til('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
+    await w.waitForSelector('svg a.am-lenke[href*="rolle:"]');
+    await w.evaluate(() => document.querySelector('svg a.am-lenke[href*="rolle:"]').focus());
+    await w.keyboard.press('Enter');
+    await w.waitForFunction(() => document.activeElement.id === 'ov-am-t', null, { timeout: 5000 }).catch(() => {});
+    sjekk('WCAG 2.4.3: et nytt utsnitt i ArchiMate gir fokus til overskriften', await w.evaluate(() => document.activeElement.id === 'ov-am-t'));
+    await til('#/datakart?visning=eiere');
+    const b2 = await w.evaluate(() => [...document.querySelectorAll('tbody .ov-stolpe')].filter((s) => s.querySelector('.ov-stolpe-fl').offsetWidth > 1).every((s) => /\d/.test(s.querySelector('.ov-stolpe-del')?.textContent)));
+    await w.fill('#ov-visfor', 'skatt');
+    const b3 = await w.waitForFunction(() => /^\d+ forslag$/.test(document.querySelector('#melding').textContent), null, { timeout: 3000 }).then(() => true, () => false);
+    sjekk('WCAG 1.4.1 og 4.1.3: delen «via flere pakker» står som tall, og «Vis for» melder antall forslag', b2 && b3, JSON.stringify([b2, b3]));
+    const h2 = [];
+    for (const r of ['#/tjeneste/minid-i-skolen', '#/rolle/daglig-leder', '#/enkelttilganger', '#/pakker']) { await til(r); await w.waitForSelector('#hoyre .panel-tittel'); h2.push(await w.evaluate(() => document.querySelector('#hoyre .panel-tittel').tagName)); }
+    sjekk('WCAG 1.3.1: tittelen i høyrepanelet er alltid en h2', h2.every((x) => x === 'H2'), h2.join());
+    await til('#/');
+    await w.waitForSelector('button.snarvei');
+    await w.click('button.snarvei');
+    const b4 = await w.evaluate(() => [...document.querySelectorAll('[aria-controls="mm-panel"]')].map((k) => k.getAttribute('aria-expanded')));
+    sjekk('WCAG 4.1.2: alle knappene til områdemenyen sier det samme om den er åpen', b4.length > 1 && b4.every((x) => x === 'true'), b4.join());
+    await w.keyboard.press('Escape');
+    const tema = async () => w.evaluate(() => document.documentElement.dataset.tema), bryt = () => w.evaluate(() => document.querySelector('#tilgjengelig-bryter').click());
+    await w.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="lune"]').click());
+    const t = []; for (let i = 0; i < 2; i++) { await bryt(); t.push(await tema()); }
+    sjekk('«Ekstra tilgjengelig visning» velger Høy kontrast, og temaet fra før kommer tilbake når den slås av', t.join() === 'raster,lune', t.join());
+    await w.context().close();
+  }
   await side.fill('#enk-q', 'a-melding');
   await side.waitForFunction(() => /a-melding|q=a-melding/i.test(location.hash) && document.querySelectorAll('#enk-liste .rad').length < 100);
   const sok = await side.evaluate(() => ({ hash: location.hash, rader: [...document.querySelectorAll('#enk-liste .rad')].map((r) => r.getAttribute('href')), apne: [...document.querySelectorAll('#enk-liste details')].every((d) => d.open) }));

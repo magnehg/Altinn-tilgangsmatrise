@@ -177,6 +177,8 @@ En endringssjekk er en vanlig runde der trinnet `regler` starter med reglene fra
 
 `?status=1` har i trinnvis modus i tillegg `modus`, `runde` (`id`, `type`, `startet`, `trinn`, `trinnNr`, `fremdrift`, `ping`, `feiledePing`, `sisteFeil`, `pingPagarSiden` og `sistePing` med `sek` og `minneMB`; `null` når ingen runde pågår) og `sisteFullforteRunde` (`id`, `startet`, `slutt`, `lyktes`, `ping`, `feiledePing`, `hentetidSek`). `sisteStart`, `sisteSlutt`, `varighetSek`, `lyktes`, `sisteVellykkede` og `antall` gjelder siste runde som ble ferdig eller feilet. `kjorer` er `true` mens et ping arbeider, og `henger` når et ping har holdt låsen lenger enn `hengerEtter`. `maksAlder` er 30 timer som standard i trinnvis modus, så `iOrden` tåler at runden blir ferdig litt senere enn dagen før. Loggen har én linje per ping med trinn, fremdrift, tid og minnetopp.
 
+**Lenken trenger ingen nøkkel i trinnvis modus.** `https://<vert>/api/oppdater` uten nøkkel gjør ett trinn når noe står for tur i tidsplanen (`202`), og ellers ingenting (`204`), så ekstra besøk er ufarlige. Det enkleste er ett besøk hvert femte minutt hele døgnet: `*/5 * * * *`. `?status=1`, `?tving=1` og `?kode=1` krever fortsatt nøkkelen, og i samlet modus (egen server) krever alt den.
+
 Eksempel med cron hos en ekstern tjeneste: ett ping i minuttet de første 15 minuttene av hver time. Én linje er nok, for siden avgjør selv hva som skal gjøres (en endringssjekk trenger 2–3 ping, en full henting rundt 5–10). Ett ping i timen er for lite i trinnvis modus: bygget kommer alltid i et eget ping etter hentingen, så dataene ville ligget en time etter.
 
 ```cron

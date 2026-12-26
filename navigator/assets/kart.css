@@ -513,6 +513,7 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-stolpe-en { background: var(--muted); }
 .ov-stolpe-fl { margin-left: 1px; border-radius: 0 3px 3px 0; background: var(--ov-fl); }
 .ov-stolpe-tall { margin-left: 6px; font-size: 12px; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.ov-stolpe-del { font-size: 12px; font-variant-numeric: tabular-nums; vertical-align: middle; color: var(--text2); }
 .ov-rutenett tfoot tr > * { padding-top: 4px !important; border-top: 1px solid var(--l5); vertical-align: top; }
 .ov-rad-sum { color: var(--muted); font-size: 13px; }
 .ov-kstolpe { text-align: center; }

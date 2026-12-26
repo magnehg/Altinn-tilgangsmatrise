@@ -2080,6 +2080,7 @@ export class Oversikt {
     if (!this.rot.isConnected) return;
     if (this.S.vis === 'archimate') this.hentMal();
     if (this.opt.lukkBoble) this.opt.lukkBoble();
+    const iNode = this.rot.contains(document.activeElement) && document.activeElement.closest('.am-lenke');
     if (this.glNk !== this.S.liste) { this.glNk = this.S.liste; this.gl = { q: '', s: 'navn' }; }
     morfInn(this.rot, this.html());
     const gq = this.rot.querySelector('#ov-gl-sok'), gs = this.rot.querySelector('#ov-gl-sort');
@@ -2087,6 +2088,8 @@ export class Oversikt {
     if (gs && gs.value !== this.gl.s) gs.value = this.gl.s;
     this.tegnGraf();
     this.rullTegn();
+    // noden med fokus er borte i det nye utsnittet: overskriften tar over, ellers starter Tab på nytt øverst (WCAG 2.4.3)
+    if (iNode && !this.rot.contains(document.activeElement)) { const t = this.rot.querySelector('#ov-am-t'); if (t) t.focus({ preventScroll: true }); }
   }
   /** Kolonnenavnene i «Hvem eier hva» etter bredden på kolonnene: 11,5 px, så 11 px, så kortnavn (OV_TRANG) eller tettere
    *  orddeling, og til slutt … på ord som likevel ikke får plass. Boblen med det fulle navnet er på kolonnene der det ikke står helt. */
@@ -2306,11 +2309,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     for (const a of F.ar) ut.push(`<path class="kart-g-pil" data-j="${a.j}" d="${a.d}" marker-end="url(#ov-g-p)"></path>`);
     for (const e of F.ed) { const k = F.gs[e.j].kind; ut.push(`<path class="kart-g-pil kart-g-pil-${k}" data-j="${e.j}" data-si="${e.si}" d="${e.d}" marker-end="url(#ov-g-${k === 'e' ? 'e' : k === 'p' ? 'p' : 'n'})"></path>`); }
     ut.push('</svg>');
-    ut.push(`<a class="kart-g-boks kart-g-omrade" data-key="A" href="${esc(ovSti('omrade', D.id.th[S.ti]))}" aria-label="${esc('Fullmaktsområdet ' + D.th[S.ti][0] + ': ' + F.area.sub + '. Åpne fullmaktsområdet')}" style="${box(F.area)}"><span class="kart-g-navn">${lin(F.area.lines)}</span> <span class="kart-g-tall">${esc(F.area.sub)}</span></a>`);
+    ut.push(`<a class="kart-g-boks kart-g-omrade" data-boble-rad data-key="A" href="${esc(ovSti('omrade', D.id.th[S.ti]))}" aria-label="${esc('Fullmaktsområdet ' + D.th[S.ti][0] + ': ' + F.area.sub + '. Åpne fullmaktsområdet')}" style="${box(F.area)}"><span class="kart-g-navn" data-full="${esc(D.th[S.ti][0])}">${lin(F.area.lines)}</span> <span class="kart-g-tall">${esc(F.area.sub)}</span></a>`);
     // Rekkefølgen i siden (og for Tab) følger treet: hver gruppe, så tjenestene under den og «+ N flere», gruppe for gruppe
     // og rad for rad (boksene står med absolutt plassering, så rekkefølgen endrer ikke tegningen).
     for (const g of F.gs) {
-      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}${g.fold ? ' ov-foldet' : ''}" data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
+      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}${g.fold ? ' ov-foldet' : ''}" data-boble-rad data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn" data-full="${esc(g.name)}">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
       ut.push(`<div class="ov-g-celler" id="ov-g-celler-${g.j}" data-key="C:${g.j}" data-j="${g.j}">`);
       const knapp = (m, attr, al) => ut.push(`<button type="button" class="kart-g-boks kart-g-flere${m.hva ? ' ov-g-' + m.hva : ''}" data-key="${m.hva || 'M'}:${m.j}" data-j="${m.j}" ${attr} aria-label="${esc(al)}" style="${box(m)}">${esc(m.text)}</button>`);
       const styrer = `aria-controls="ov-g-celler-${g.j}"`, fl = F.fl.filter((m) => m.j === g.j);
@@ -2319,7 +2322,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       for (const t of F.ss) {
         if (t.home !== g.j) continue;
         const enk = K.EI[t.si];
-        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
+        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn" data-full="${esc(K.SF[t.si])}">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
       }
       for (const m of F.more) {
         if (m.j !== g.j) continue;
@@ -2401,7 +2404,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       }
       // søylene er andeler av --ov-sb (kart.css): kortere når rutenettet er smalt
       const sb = (n) => `calc(var(--ov-sb) * ${(n / R.radMaks).toFixed(4)})`;
-      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${sb(r.n - r.nf)}"></span><span class="ov-stolpe-fl" style="width: ${sb(r.nf)}"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span><span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
+      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${sb(r.n - r.nf)}"></span><span class="ov-stolpe-fl" style="width: ${sb(r.nf)}"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span>${r.nf ? `<span class="ov-stolpe-del" aria-hidden="true"> (${f(r.nf)})</span>` : ''}<span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
     }
     ut.push('</tbody><tfoot><tr><th scope="row" class="ov-rad ov-rad-sum"><span>Tjenester per eier</span></th>');
     for (const c of R.kol) ut.push(`<td class="ov-kstolpe"><span class="ov-kstolpe-s" style="height: ${(34 * c.n / R.kolMaks).toFixed(1)}px"></span><span class="ov-kstolpe-tall" aria-hidden="true">${f(c.n)}</span><span class="skjult">${esc(K.tj(c.n))}</span></td>`);
@@ -2410,7 +2413,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     // forklaring
     ut.push(`<div class="ov-forklaring" data-key="ft"><div class="ov-ft-gruppe"><span class="ov-ft-t">Tjenester i cellen</span>${OV_GRENSER.map(([a, b], i) => `<span class="ov-ft-del"><span class="ov-ft-celle ov-k${i}" aria-hidden="true"></span>${b === Infinity ? a + '+' : a + '–' + b}</span>`).join('')}
 <span class="ov-ft-del"><span class="ov-ft-celle ov-k1 ov-flere" aria-hidden="true"></span><span>Minst halvparten nås via flere pakker</span></span></div>
-<div class="ov-ft-gruppe"><span class="ov-ft-t">Tjenester i området</span><span class="ov-ft-del"><span class="ov-ft-farge ov-stolpe-en" aria-hidden="true"></span><span>Via én pakke</span></span><span class="ov-ft-del"><span class="ov-ft-farge ov-stolpe-fl" aria-hidden="true"></span><span>Via flere pakker</span></span></div></div>`);
+<div class="ov-ft-gruppe"><span class="ov-ft-t">Tjenester i området</span><span class="ov-ft-del"><span class="ov-ft-farge ov-stolpe-en" aria-hidden="true"></span><span>Via én pakke</span></span><span class="ov-ft-del"><span class="ov-ft-farge ov-stolpe-fl" aria-hidden="true"></span><span>Via flere pakker (tallet i parentes)</span></span></div></div>`);
     ut.push(this.celleHtml(valgt, R));
     ut.push('</section>');
     return ut.join('');
@@ -2666,7 +2669,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       }
     });
     // «Vis for»: søket, piltastene, Enter og Esc (WAI-ARIA combobox); fanene; Esc lukker menyene
-    rot.addEventListener('input', (e) => { if (e.target.id === 'ov-visfor') this.vfTegn(true, -1); else if (e.target.id === 'ov-gl-sok') { this.gl.q = e.target.value; this.glisteEndret(); } });
+    rot.addEventListener('input', (e) => { if (e.target.id === 'ov-visfor') { this.vfTegn(true, -1); const n = this.vf ? this.vf.treff.length : 0; this.meld(n ? n + ' forslag' : 'Ingen treff'); } else if (e.target.id === 'ov-gl-sok') { this.gl.q = e.target.value; this.glisteEndret(); } });
     rot.addEventListener('keydown', (e) => {
       const t = e.target;
       if (t.id === 'ov-visfor') {
@@ -2726,6 +2729,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       if (e.relatedTarget && b.contains(e.relatedTarget)) return;
       this.hv = null; this.fremhev();
     };
+    // Navn som ikke får plass i boksen (lange, eller med større tekstavstand, WCAG 1.4.12), vises helt i boblen. Måles når
+    // pekeren eller fokus kommer dit; boblen i app.js lytter på document og ser det derfor etterpå.
+    const helt = (e) => { const n = e.target.closest('.kart-g-boks')?.querySelector('[data-full]'); if (!n) return;
+      if ([...n.children].some((l) => l.scrollWidth > l.clientWidth || l.textContent.includes('…'))) n.dataset.boble = n.dataset.full; else delete n.dataset.boble; };
+    rot.addEventListener('pointerover', helt); rot.addEventListener('focusin', helt);
     rot.addEventListener('mouseover', pa); rot.addEventListener('focusin', pa);
     rot.addEventListener('focusin', (e) => this.fokusFri(e.target));
     this.vedRull = () => { if (this.rot.isConnected && this.S.vis === 'klynge') this.klistre(); };

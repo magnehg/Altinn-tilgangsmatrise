@@ -20,11 +20,11 @@ const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
-  kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
+  kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.13.0';
+const APPVERSJON = '0.13.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -435,7 +435,7 @@ function byggInnstillinger() {
 <p class="radio-hjelp data-merknad">Gjelder fullmaktsområder, pakker, søk og Datakart.</p></fieldset>
 <div class="innst-gruppe bryter-gruppe" role="group" aria-label="Visning">
 ${bryterValg('detaljert-bryter', 'Detaljert visning', 'Viser forklaringene som tekst, ikke bare ikoner.')}
-${bryterValg('tilgjengelig-bryter', 'Ekstra tilgjengelig visning', 'Viser tekst ved ikonene, og en «?»-knapp med forklaringer i detaljkortet for tjenesten.')}
+${bryterValg('tilgjengelig-bryter', 'Ekstra tilgjengelig visning', 'Viser tekst ved ikonene, og velger temaet Høy kontrast.')}
 </div>
 <fieldset class="innst-gruppe" id="ig-tema"><legend>Fargetema</legend>
 <div class="tema-rutenett">${TEMAER.map(([id, navn]) => `<label class="tema-valg"><input type="radio" name="tema" value="${id}">${prove(id)}<span class="tema-valg-navn">${esc(navn)}${id === STANDARDTEMA ? ' <span class="std">standard</span>' : ''}</span></label>`).join('')}</div>
@@ -519,7 +519,10 @@ function initInnstillinger() {
       tilstand.tilgjengelig = el.checked;
       lagre(NOKLER.tilgjengelig, el.checked ? '1' : '0');
       document.documentElement.classList.toggle('ekstra-tilgj', el.checked);
-      meld(el.checked ? 'Forklaringene vises som tekst ved ikonene.' : 'Ikonene vises uten tekst.');
+      // Høy kontrast følger med. Av igjen: temaet fra før, hvis brukeren ikke har valgt et annet imens.
+      if (el.checked) { lagre(NOKLER.temaFor, gjeldendeTema()); settTema('raster'); }
+      else if (gjeldendeTema() === 'raster') settTema(les(NOKLER.temaFor, STANDARDTEMA));
+      meld(el.checked ? 'Forklaringene vises som tekst ved ikonene, med høy kontrast.' : 'Ikonene vises uten tekst.');
     } else if (el.id === 'bredde-bryter') {
       document.documentElement.classList.toggle('full-bredde', el.checked);
       lagre(NOKLER.bredde, el.checked ? '1' : '0');
@@ -619,7 +622,7 @@ function tegnOmrader() {
 function oppdaterMMKnapper() {
   document.querySelectorAll('#mm-knapp, [data-apne-omrader]').forEach((k) => {
     k.setAttribute('aria-controls', MM_SMAL.matches ? 'mm-dialog' : 'mm-panel');
-    k.setAttribute('aria-expanded', String(mm.apen && (k === mm.kilde || k === mmKnapp)));
+    k.setAttribute('aria-expanded', String(mm.apen));
     if (MM_SMAL.matches) k.setAttribute('aria-haspopup', 'dialog'); else k.removeAttribute('aria-haspopup');
   });
 }
@@ -1842,7 +1845,7 @@ function tjenestePanel(d, ktx) {
   const gfFelt = finn('availableForType');
   const gfKoder = gfFelt && Array.isArray(gfFelt.verdi) ? gfFelt.verdi.map((k) => k.kode) : t.gjelderFor;
   const eierEl = !alle && (eier || (gfKoder && gfKoder.length)) ? h('div', { class: 'k-eier' },
-    h('div', { class: 'k-eier-t' }, h('span', { class: 'k-lbl' }, 'Tjenesteeier'),
+    h('div', { class: 'k-eier-t' }, h('h3', { class: 'k-lbl' }, 'Tjenesteeier'),
       eier ? (eier.id ? h('a', { href: lenke('eier', eier.id) }, eier.navn || eier.id) : h('span', {}, eier.navn || 'Ukjent')) : h('span', {}, 'Ukjent')),
     gjelderForEl(gfKoder)) : null;
 
@@ -1857,7 +1860,7 @@ function tjenestePanel(d, ktx) {
   const panel = h('div', { class: 'panel k-kort' },
     topplinje,
     ktx.utenTittel
-      ? h('p', { class: 'panel-tittel panel-tittel-liten', lang: 'nb' }, 'Detaljer')
+      ? h('h2', { class: 'panel-tittel panel-tittel-liten', lang: 'nb' }, 'Detaljer')
       : h('h2', { class: 'panel-tittel', tabindex: '-1' }, tittel),
     beskrEl,
     slikEl,
@@ -2229,7 +2232,7 @@ ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" hr
     : `<p class="mer">Ingen tjenester følger direkte av ${rolleOrd(r)} med innstillingene du har valgt.</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>${r.skjult ? SKJULT_OM[r.gruppe] || 'Om koden' : r.gruppe === 'brukertype' ? 'Om brukertypen' : 'Om rollen'}</span></p><div class="panel">
-<p class="panel-tittel panel-tittel-liten">${esc(r.navn)}</p><div class="panel-id mono">${esc(r.urn || r.id)}</div>
+<h2 class="panel-tittel panel-tittel-liten">${esc(r.navn)}</h2><div class="panel-id mono">${esc(r.urn || r.id)}</div>
 ${flereOpplysninger('rolle-flere', r.troligFeil ? 3 : 2, `<dl class="egenskaper"><div class="felt-rad"><dt>Hva det er</dt><dd>${esc(etikett)}</dd></div><div class="felt-rad"><dt>Kilde</dt><dd>${esc(kilde)}</dd></div>${r.troligFeil ? '<div class="felt-rad"><dt>Merknad</dt><dd>Trolig feil i tjenestens regel</dd></div>' : ''}</dl>`)}</div></div>`;
   tegnSmuler([r.skjult ? { tekst: SKJULT_SMULE[r.gruppe] || 'Koder i reglene' } : { tekst: 'Roller', href: '#/rolleliste' }, { tekst: r.navn }]);
   fyllNytt(nr, 'rolle', r.id);
@@ -2339,13 +2342,12 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
 <p class="enk-status-linje" id="enk-status" role="status" aria-live="polite"></p>
 <div id="enk-liste"></div>
 </div>`;
-  const tegn = (kungjor) => {
+  const tegn = () => {
     const r = enkListe(d, f, true);
     $('#enk-liste').innerHTML = r.html;
     $('#enk-status').textContent = r.status;
-    if (kungjor) meld(r.status);
   };
-  tegn(false);
+  tegn();
   let t = 0;
   const oppdater = () => {
     if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
@@ -2354,14 +2356,14 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
     f.vis = $('#enk-vis').value;
     try { history.replaceState(history.state, '', location.pathname + location.search + enkHash(f)); } catch (e) { /* ignorer */ }
     oppdaterBryter();
-    tegn(true);
+    tegn();
   };
   const skjema = $('[data-enk-filter]');
   skjema.addEventListener('submit', (e) => { e.preventDefault(); oppdater(); });
   skjema.addEventListener('change', oppdater);
   $('#enk-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(oppdater, 150); });
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om enkelttilganger</span></p><div class="panel">
-<p class="panel-tittel panel-tittel-liten">Hva er en enkelttilgang?</p>
+<h2 class="panel-tittel panel-tittel-liten">Hva er en enkelttilgang?</h2>
 <p>En tilgangspakke gir tilgang til mange tjenester på én gang. En enkelttilgang (enkeltrettighet) gir tilgang til én tjeneste, og kan velges enkeltvis når du gir noen fullmakt i Altinn.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, står i feltet <code class="mono">delegable</code> i tjenesteregisteret. Tjenesten kan likevel være med i tilgangspakker, eller følge direkte av en rolle, for eksempel i Enhetsregisteret.</p>
 <p>Altinn bestemmer hva hver enkelt får se og kan delegere. tilganger.no viser alle tjenestene, også dem du selv kanskje ikke har tilgang til.</p>
@@ -2536,20 +2538,19 @@ ${s.felt.join('\n')}
 <p class="enk-status-linje" id="liste-status" role="status" aria-live="polite"></p>
 <div id="liste-innhold"></div>
 </div>`;
-  const tegn = (kungjor) => {
+  const tegn = () => {
     const r = s.tegn();
     $('#liste-innhold').innerHTML = r.html;
     $('#liste-status').textContent = r.status;
-    if (kungjor) meld(r.status);
   };
-  tegn(false);
+  tegn();
   let t = 0;
   const oppdater = () => {
     if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
     for (const k of LISTE_FELT[side]) { const el = $('#liste-' + k); if (el) f[k] = el.value; }
     try { history.replaceState(history.state, '', location.pathname + location.search + listeHash(side, f)); } catch (e) { /* ignorer */ }
     oppdaterBryter();
-    tegn(true);
+    tegn();
   };
   const skjema = $('[data-liste-filter]');
   skjema.addEventListener('submit', (e) => { e.preventDefault(); oppdater(); });
@@ -2557,7 +2558,7 @@ ${s.felt.join('\n')}
   $('#liste-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(oppdater, 150); });
   const [omEtikett, omTittel, omTekst] = s.om;
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>${esc(omEtikett)}</span></p><div class="panel">
-<p class="panel-tittel panel-tittel-liten">${esc(omTittel)}</p>
+<h2 class="panel-tittel panel-tittel-liten">${esc(omTittel)}</h2>
 ${omTekst}</div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: s.smule }]);
 }
@@ -3090,7 +3091,7 @@ async function visOm(rute, nr) {
     'Tilgangspakker per rolle er hentet for én organisasjonsform (variant KOMM). For noen roller gir andre organisasjonsformer andre pakker; for eksempel står tilgangspakken Forretningsforer eiendom ikke på rollen Forretningsfører, og to tilgangspakker for norskregistrerte utenlandske foretak (NUF) står ikke på noen rolle.',
   ].filter(Boolean);
   const nokler = [
-    [NOKLER.tema, 'Valgt fargetema'],
+    [NOKLER.tema, 'Valgt fargetema'], [NOKLER.temaFor, 'Fargetemaet du hadde før Ekstra tilgjengelig visning valgte Høy kontrast'],
     [NOKLER.for, 'Data for: virksomheter (verdien virksomhet), privatperson (verdien person) eller alle (standard)'],
     ['navigator-innlegg', 'Nyheter, tips og triks: et innlegg du skriver på, til det er lagret (bare for skribenter)'],
     ['navigator-folg-venter', 'Favoritten eller varselet du valgte før du logget inn (til du har logget inn)'],
@@ -3292,14 +3293,15 @@ async function vis({ filterEndring = false } = {}) {
   if (nr !== tilstand.teller) return;
   midt.removeAttribute('aria-busy');
   tegnFolg();
-  document.title = (($('#innhold .h1, #innhold .feil h1') || {}).textContent || 'Oversikt').trim() + ' – tilganger.no';
+  const under = rute.type === 'tips' && rute.del ? $('#h-' + CSS.escape(rute.del)) : rute.type === 'pakke' && rute.tj ? $('#hoyre .panel-tittel') : null;
+  document.title = [under, $('#innhold .h1, #innhold .feil h1')].map((e) => e && e.textContent.trim()).filter(Boolean).concat('tilganger.no').join(' – ');
   const bla = tilstand.bla;
   tilstand.bla = null;
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).
   const smal = matchMedia('(max-width: 900px)').matches;
   if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
-    if (hd) { hd.scrollIntoView({ block: 'start' }); if (!tilstand.forsteVisning) hd.focus({ preventScroll: true }); }
+    if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');
@@ -3309,8 +3311,8 @@ async function vis({ filterEndring = false } = {}) {
         pil.focus({ preventScroll: true });
         lukkBoble();
         meld(`${$('#hoyre .k-blaing .tall').textContent}: ${pt.textContent}`);
-      } else if (pt) pt.focus({ preventScroll: !smal });
-      if (pt && smal && !pil) pt.scrollIntoView({ block: 'start' });
+      } else if (pt) pt.focus({ preventScroll: true });
+      if (pt && smal && !pil) $('#hoyre').scrollIntoView({ block: 'start' }); // hele kolonnen, så «Tjeneste N av M» over tittelen synes
     } else {
       const hd = $('#innhold .h1, #innhold .feil-tittel');
       if (hd) { hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst

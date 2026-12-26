@@ -207,7 +207,7 @@ På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter
    I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//` foran `minsteAvstand`, gjelder ikke tidsplanen). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
    Har webhotellet `serialize_precision` satt til noe annet enn -1 (one.com har 100), setter tilganger.no riktig verdi selv med `ini_set`; du trenger ikke endre noe.
 2. `memory_limit` må fortsatt være minst 256M: pingene som henter, bruker under 100 MB, men pinget som bygger dataene, bruker rundt 150 MB.
-3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt de første 15 minuttene av hver time. Én linje er nok; siden avgjør selv hva som skal gjøres:
+3. Det enkleste: la en ekstern tjeneste besøke `https://navigator.eksempel.no/api/oppdater` hvert femte minutt hele døgnet. I trinnvis modus trenger lenken ingen nøkkel, og besøk når ingenting står for tur, gjør ingenting. Med nøkkel, og med overvåking: en tjeneste som kan kalle en adresse hvert minutt de første 15 minuttene av hver time. Én linje er nok; siden avgjør selv hva som skal gjøres:
 
    ```cron
    # tilganger.no, trinnvis: ett ping i minuttet, minutt 0–14 hver time (ekstra ping gjør ingenting).

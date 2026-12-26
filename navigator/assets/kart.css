@@ -431,7 +431,7 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-graf .kart-g-gruppe[aria-pressed="true"] { border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 @media (forced-colors: active) { .ov-graf .kart-g-gruppe[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; } }
 /* «E»: tjenesten kan delegeres som enkelttilgang. Kobber bokstav i grå ramme, på hjørnet av boksen og i tegnforklaringen */
-.ov-enk { display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: var(--surface); color: var(--kobberInk); }
+.ov-enk { display: inline-block; width: 18px; height: 18px; border-radius: 4px; background: var(--surface); }
 .ov-enk svg { display: block; width: 18px; height: 18px; }
 .kart-g-tjeneste .ov-enk { position: absolute; top: -8px; right: -6px; }
 .ov-enk-ft { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin: 10px 0 0; font-size: 13px; color: var(--text2); }

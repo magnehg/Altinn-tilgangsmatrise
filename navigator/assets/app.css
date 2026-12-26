@@ -269,7 +269,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .ogsa-lenke .hvor { font-size: 12px; font-weight: 400; color: var(--ok); text-align: right; max-width: 45%; }
 .ogsa-lenke svg { stroke: var(--accent); }
 .ogsa-lenke .rad-ik svg { stroke: currentColor; }
-.forside-eksempler .rad-ik-e { color: var(--kobberInk); } /* som snarveien og figuren på forsiden */
 .ogsa p { margin: 10px 0 6px; font-size: 14px; color: var(--muted); }
 
 /* skjelett og feil */
@@ -653,7 +652,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   border: 0.14em solid var(--kobber); border-radius: 0.55em; background: var(--surface);
 }
 .tf-enkel .tf-navn { font-size: 1.05em; }
-.tf-rute-k { display: block; flex: none; border-radius: 0.2em; color: var(--kobberInk); }
+.tf-rute-k { display: block; flex: none; border-radius: 0.2em; }
 .tf-rute-k svg { display: block; width: 1.5em; height: 1.5em; }
 .tf-hva-e .tf-liten a { color: var(--kobberInk); }
 /* hva gir det */
@@ -717,7 +716,9 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tilgangsfigur figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .tilgangsfigur figcaption p { margin: 0 0 6px; }
 
-/* «E»: enkelttilgang. Rett på bakgrunnen i ikonfargen, med grå ramme, etter navnet på tjenesten. */
+/* «E»: enkelttilgang. Samme farge som teksten «Enkelttilganger» i eksemplene på forsiden, med grå ramme, rett på bakgrunnen. */
+.e-svg { color: var(--ok); }
+.k-ikke .e-svg { color: inherit; }
 .e-ramme { stroke: var(--l3); }
 /* «E» følger det siste ordet i navnet til ny linje og står aldri alene */
 /* Det harde mellomrommet holder «E» sammen med ordet, men har ingen bredde (font-size: 0), så understrekingen av en lenke slutter
@@ -728,6 +729,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .h1 .enk-ikon { vertical-align: 1px; margin-left: 20px; border-radius: 6px; }
 .h1 .enk-ikon svg { width: 30px; height: 30px; }
 @media (forced-colors: active) {
+  .e-svg { color: inherit; }
   .e-ramme { stroke: CanvasText; }
   .enk-ikon, .enk-merke, .tf-rute-k, .rad-ik, .k-hl { color: CanvasText; }
 }
@@ -856,7 +858,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .snarvei > svg:first-child { width: 22px; height: 22px; }
 .snarvei-navn { font-size: 16px; font-weight: 600; }
 .snarvei-om { grid-column: 2 / -1; color: var(--text2); font-size: 14px; line-height: 1.45; }
-.snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--l3); border-radius: 5px; color: var(--kobberInk); font-size: 15px; font-weight: 700; line-height: 1; }
+.snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--l3); border-radius: 5px; color: var(--ok); font-size: 15px; font-weight: 700; line-height: 1; }
 .snarvei:hover .snarvei-navn { text-decoration: underline; text-underline-offset: 0.18em; }
 .forside-figur { margin-top: 32px; }
 .forside-eksempler { margin-top: 32px; }

@@ -895,7 +895,7 @@ const grafen = (side) => side.evaluate(() => {
     figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => a.getAttribute('href')), ikoner: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke > .rad-ik svg').length, eks: [...document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke')].map((a) => a.getAttribute('href')) }));
   sjekk('forsiden: velgeren Privatperson setter «Data for», beholder fokus og bytter etikett og tekst', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.etikett === 'Løsningen viser data for privatpersoner' && !/virksomhet/i.test(fp.tekst) && /vergemål/.test(fp.tekst), JSON.stringify(fp));
   sjekk('forsiden for privatperson: figuren og eksemplene viser bare til innhold for privatperson', fp.figur.includes('#/rolle/privatperson') && fp.figur.includes('#/pakke/innbygger-helsetjenester') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)) && fp.eks.length === 7 && fp.ikoner === 7 && !fp.eks.some((h) => /daglig-leder|virksomheten/.test(h)), JSON.stringify([fp.figur, fp.eks]));
-  sjekk('forsiden: «E» i eksemplene har samme farge som i snarveien', await side.evaluate(() => getComputedStyle(document.querySelector('.forside-eksempler .rad-ik-e')).color === getComputedStyle(document.querySelector('.snarvei-e')).color));
+  sjekk('forsiden: «E» i eksemplene, snarveien og figuren har samme farge som teksten «Enkelttilganger»', await side.evaluate(() => { const f = (s) => getComputedStyle(document.querySelector(s)).color; return new Set(['.forside-eksempler .e-svg', '.snarvei-e', '.tf-rute-k .e-svg', '.forside-eksempler li:last-child .hvor'].map(f)).size === 1; }));
   for (const h of [...new Set([...fp.figur, ...fp.eks])].filter((x) => /^#\/(pakke|tjeneste|rolle|eier)\//.test(x))) {
     const [, type, id] = /^#\/(\w+)\/(.+)$/.exec(h);
     const sv = await side.evaluate(async (u) => { const r = await fetch(u); return r.ok; }, `api/${type}/${id}?for=person`);
@@ -1928,9 +1928,9 @@ const grafen = (side) => side.evaluate(() => {
         const farge = (v) => { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); return f; };
         return { feil: c.filter((x) => !!x.querySelector('.ov-enk') !== !!flagg[K.D.id.s[Number(x.dataset.si)]] || /Kan delegeres som enkelttilgang/.test(x.getAttribute('aria-label')) !== !!x.querySelector('.ov-enk')).length, med: c.filter((x) => x.querySelector('.ov-enk')).length, n: c.length,
           boble: e.every((x) => x.dataset.boble === 'Enkelttilgang: kan delegeres som enkelttilgang.' && x.getAttribute('aria-hidden') === 'true' && !!x.querySelector('svg.e-svg')), ft: document.querySelector('.ov-enk-ft').textContent.replace(/\s+/g, ' ').trim(),
-          farger: cs.color === farge('--kobberInk') && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-ramme')).stroke === farge('--l3') && cs.backgroundColor === farge('--surface') }; }, Object.fromEntries(Object.entries(tjAlle).filter(([, t]) => t.enkeltvis).map(([k]) => [k, 1])));
+          farger: getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-svg')).color === farge('--ok') && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-ramme')).stroke === farge('--l3') && cs.backgroundColor === farge('--surface') }; }, Object.fromEntries(Object.entries(tjAlle).filter(([, t]) => t.enkeltvis).map(([k]) => [k, 1])));
       sjekk('oversikt: «E» står på alle tjenestene som kan delegeres enkeltvis (enkeltvis i tjenester.json) og ingen andre, også i det tilgjengelige navnet', enk.feil === 0 && enk.med > 10 && enk.med < enk.n && enk.boble, JSON.stringify(enk));
-      sjekk('oversikt: tegnforklaringen til «E» har antallet, og «E» er kobber i grå ramme', enk.ft === `Kan delegeres som enkelttilgang (${enk.med} av ${enk.n} viste tjenester)` && enk.farger, enk.ft);
+      sjekk('oversikt: tegnforklaringen til «E» har antallet, og «E» har sin egen farge (--ok) i grå ramme', enk.ft === `Kan delegeres som enkelttilgang (${enk.med} av ${enk.n} viste tjenester)` && enk.farger, enk.ft);
       const bob = () => ov.evaluate(() => { const x = document.querySelector('#boble'), r = x.getBoundingClientRect(); return { vist: x.checkVisibility(), t: x.textContent, inne: r.left >= 0 && r.right <= document.documentElement.clientWidth }; });
       // Grafen tegnes på nytt etter endret vindusbredde; skjer det under pekeren, flyttes den bort og tilbake.
       for (let n = 0; n < 5; n++) {
@@ -3405,6 +3405,7 @@ const grafen = (side) => side.evaluate(() => {
         status: (inn.querySelector('.k-topp .k-status') || {}).textContent || '', statusOver: inn.querySelector('.k-topp').getBoundingClientRect().bottom <= inn.querySelector('.panel-tittel').getBoundingClientRect().top,
         plasser: alle.map(typ), ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.dataset.boble]),
         ikke: alle.filter((m) => m.classList.contains('k-ikke')).map((m) => [typ(m), m.getAttribute('aria-label'), m.dataset.boble, !!m.querySelector('svg .k-strek')]), hand: /M4 13\.5l2 1h5l3\.5/.test(inn.innerHTML), globus: /<ellipse/.test(inn.innerHTML),
+        eFarge: merker.filter((m) => m.querySelector('.e-svg')).every((m) => getComputedStyle(m.querySelector('.e-svg')).color === farge('var(--ok)')),
         farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + 'rgba(0, 0, 0, 0)',
         tittel: (inn.querySelector('h2.panel-tittel') || {}).textContent, klamp: inn.querySelector('.panel-beskrivelse') ? getComputedStyle(inn.querySelector('.panel-beskrivelse')).webkitLineClamp : null,
         eier: inn.querySelector('.k-eier a') ? [inn.querySelector('.k-eier a').textContent, inn.querySelector('.k-eier a').getAttribute('href')] : null,
@@ -3431,7 +3432,7 @@ const grafen = (side) => side.evaluate(() => {
       && s.plasser.join(',') === 'er,privatperson,delegeres,enkelt' && !s.hand && !s.globus, JSON.stringify([s.plasser, s.ikoner, s.hand, s.globus]));
     sjekk('detaljkort: det som ikke gjelder, har skråstrek, navn med «(gjelder ikke)» og boblen «Gjelder ikke: …»', JSON.stringify(s.ikke) === JSON.stringify([['delegeres', 'Må delegeres (gjelder ikke)', 'Gjelder ikke: tilgangspakke som må delegeres.', true]]), JSON.stringify(s.ikke));
     sjekk('detaljkort: hvert ikon er et bilde med samme tekst som tilgjengelig navn og i boblen', s.navn.every(([r, a, t]) => r === 'img' && a && a === t), JSON.stringify(s.navn));
-    sjekk('detaljkort: alle ikonene har samme farge (accentInk) rett på bakgrunnen, ingen flate og ingen kobber', s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
+    sjekk('detaljkort: ikonene har samme farge (accentInk) rett på bakgrunnen, uten flate, og «E» har sin egen (--ok)', s.eFarge && s.farger.length === 1 && s.farger[0] === s.aksent, JSON.stringify([s.farger, s.aksent]));
     sjekk('detaljkort: tittel og beskrivelsen kortet til tre linjer', s.tittel === 'Arbeidsgiverkontroll' && s.klamp === '3', JSON.stringify([s.tittel, s.klamp]));
     sjekk('detaljkort: tjenesteeieren som lenke, med «Gjelder for» som ikoner til høyre på samme linje', s.eier && s.eier[0] === 'Skatteetaten' && s.eier[1] === '#/eier/skatteetaten'
       && s.gf && s.gf[0] === 'Gjelder for virksomhet og privatperson' && s.gf[1] === 'virksomhet,person' && s.gf[2], JSON.stringify([s.eier, s.gf]));
@@ -4104,8 +4105,8 @@ const grafen = (side) => side.evaluate(() => {
         const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).borderTopColor), rgb(bak(e.parentElement))), 3);
       }
       for (const [sel, hva] of [['.tf-ruter i', 'rutene i pakken']]) { const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))), 3); }
-      const e0 = f.querySelector('.tf-rute-k'), kobber = document.createElement('i'); kobber.style.color = 'var(--kobberInk)'; f.append(kobber);
-      legg('«E» i enkelttilgangen, i kobber', getComputedStyle(e0).color === getComputedStyle(kobber).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); kobber.remove();
+      const e0 = f.querySelector('.tf-rute-k .e-svg'), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; f.append(ok);
+      legg('«E» i enkelttilgangen', getComputedStyle(e0).color === getComputedStyle(ok).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); ok.remove();
       legg('person', kf(rgb(getComputedStyle(f.querySelector('.tf-person circle')).fill), flate), 3);
       legg('nøkkel', kf(rgb(getComputedStyle(f.querySelector('.tf-nokkel circle')).stroke), flate), 3);
       for (const e of f.querySelectorAll('*')) {
@@ -4125,8 +4126,8 @@ const grafen = (side) => side.evaluate(() => {
       if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
       await ts.close();
     }
-    // Ikonene i listene, i alle temaene: «E» (enkelttilgang), eske og dokument foran radene og handlingsikonene er i ikonfargen
-    // (accentInk) rett på bakgrunnen, minst 3:1 (WCAG 1.4.11), også i den valgte raden. Rammen rundt «E» er --l3.
+    // Ikonene i listene, i alle temaene: eske og dokument foran radene og handlingsikonene er i ikonfargen
+    // (accentInk) og «E» (enkelttilgang) i --ok, rett på bakgrunnen, minst 3:1 (WCAG 1.4.11), også i den valgte raden. Rammen rundt «E» er --l3.
     const ikonMaal = (pg) => pg.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = (v) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
@@ -4135,9 +4136,9 @@ const grafen = (side) => side.evaluate(() => {
       const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
       const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
       const bak = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return '#fff'; };
-      const ink = farge('var(--accentInk)'), l3 = farge('var(--l3)');
+      const ink = farge('var(--accentInk)'), ok = farge('var(--ok)'), l3 = farge('var(--l3)');
       const alle = [...document.querySelectorAll('#innhold .enk-ikon, #innhold .rad-ik, #innhold .rad .k-hl, #hoyre .enk-merke, #hoyre .k-hl, #hoyre .k-merke:not(.k-ikke):not(.k-ingen)')].filter((e) => e.checkVisibility());
-      const feil = alle.map((e) => ({ hva: e.className, farge: getComputedStyle(e).color === ink, flate: getComputedStyle(e).backgroundColor, k: kf(rgb(getComputedStyle(e).color), rgb(bak(e))) }))
+      const feil = alle.map((e) => { const s = e.querySelector('.e-svg'), f = getComputedStyle(s || e).color; return { hva: e.className, farge: f === (s ? ok : ink), flate: getComputedStyle(e).backgroundColor, k: kf(rgb(f), rgb(bak(e))) }; })
         .filter((x) => !x.farge || x.flate !== 'rgba(0, 0, 0, 0)' || x.k < 3);
       const rammer = [...document.querySelectorAll('.e-ramme')].filter((e) => e.checkVisibility());
       return { n: alle.length, typer: [...new Set(alle.map((e) => e.className.split(' ')[0]))].sort(), feil: feil.slice(0, 4), rammer: rammer.length, ramme: rammer.every((e) => getComputedStyle(e).stroke === l3 && getComputedStyle(e.ownerSVGElement).backgroundColor === 'rgba(0, 0, 0, 0)') };
@@ -4152,7 +4153,7 @@ const grafen = (side) => side.evaluate(() => {
         await ts.waitForSelector(vent);
         ut.push([hash, await ikonMaal(ts)]);
       }
-      sjekk(`ikonene [${tema}]: «E», eske, dokument og handlingsikonene i ikonfargen rett på bakgrunnen, minst 3:1, og rammen rundt «E» i --l3`,
+      sjekk(`ikonene [${tema}]: eske, dokument og handlingsikonene i ikonfargen og «E» i sin egen, rett på bakgrunnen, minst 3:1, og rammen rundt «E» i --l3`,
         ut.every(([, m]) => m.n > 5 && !m.feil.length && m.ramme) && ut[1][1].typer.join() === 'enk-ikon,enk-merke,k-hl,k-merke,rad-ik' && ut[1][1].rammer > 5, JSON.stringify(ut));
       if (BILDER && tema === 'lune') await ts.screenshot({ path: path.join(BILDER, '63-omrade-lune.png') });
       await ts.close();

@@ -1111,7 +1111,7 @@ function fakta(liste) {
   }).join('')}</dl>`;
 }
 /** «E»: merket på tjenester som kan delegeres enkeltvis (enkelttilganger). Står etter navnet i oversikter over tjenester og
- *  foran navnet i lister over tilganger. Ikonfarge (accentInk; kobber i figuren på forsiden) med grå ramme. Merket har
+ *  foran navnet i lister over tilganger. Egen farge (--ok) med grå ramme. Merket har
  *  forklaringsboble. I en lenke er det ikke fokuserbart: fokus på raden gir boblen. fokus: utenfor lenker og knapper. */
 const ENK_TEKST = 'Enkelttilgang: kan delegeres som enkelttilgang.';
 const enkMerke = (x, { fokus = false } = {}) => (x ? `<span class="enk-fest">\u00a0<span class="enk-ikon" role="img" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}"${fokus ? ' tabindex="0"' : ''}>${GIS_IKON.enkelt}</span></span>` : '');

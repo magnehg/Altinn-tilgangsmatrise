@@ -1370,7 +1370,7 @@ function alleSeksjon({ hent, ws, rolle = null, merknad = null, lenke = null, kor
   const tjRad = (t, kilder, merk) => h('li', { class: 'r-alle-rad' + (t.overlapp ? ' r-alle-overlapp' : ''), 'data-tjeneste': t.tjeneste.id, 'data-boble-rad': '' },
     h('div', { class: 'r-alle-tj' }, h('span', { class: 'rad-ik r-ik', 'aria-hidden': 'true', html: TYPEIKON.tjeneste }),
       h('div', { class: 'r-alle-tekst' },
-        h('span', {}, h('a', { class: 'r-tnavn', ...lenkeAttr('#/tjeneste/' + enc(t.tjeneste.id)) }, t.tjeneste.tittel), t.tjeneste.enkeltvis ? enkIkon() : null),
+        h('a', { class: 'r-tnavn', ...lenkeAttr('#/tjeneste/' + enc(t.tjeneste.id)) }, h('span', {}, t.tjeneste.tittel, t.tjeneste.enkeltvis ? enkIkon() : null)),
         h('span', { class: 'r-tinfo r-med-hl' }, t.tjeneste.eier ? h('span', {}, t.tjeneste.eier) : null, hlRekke(t.handlinger)))),
     kilder.length ? h('div', { class: 'r-chips r-alle-kilder', role: 'group', 'aria-label': T.kilderTil(t.tjeneste.tittel) },
       merk ? h('span', { class: 'r-mini' }, merk) : null, ...kilder.map(kildeChip)) : null,

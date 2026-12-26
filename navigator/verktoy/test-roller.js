@@ -113,9 +113,10 @@ const ikonsjekk = async (side, hvor) => {
     const e = [...document.querySelectorAll('.e-svg')].filter((x) => x.checkVisibility());
     const hl = [...document.querySelectorAll('.k-hl')].filter((x) => x.checkVisibility());
     return { e: e.length, hl: hl.length, eFeil: e.filter((x) => { const b = x.closest('[data-boble]'); return !b || b.dataset.boble !== 'Enkelttilgang: kan delegeres som enkelttilgang.' || !/enkelttilgang/i.test(b.getAttribute('aria-label') || b.textContent); }).map((x) => x.parentElement.outerHTML.slice(0, 160)),
+      alene: [...document.querySelectorAll('.enk-fest')].filter((f) => f.checkVisibility()).filter((f) => { const r = document.createRange(); r.selectNodeContents(f.previousSibling); return f.querySelector('.enk-ikon').getBoundingClientRect().top > [...r.getClientRects()].at(-1).bottom - 2; }).length,
       hlFeil: hl.filter((x) => x.getAttribute('aria-label') !== x.dataset.boble || !/^Du kan .+\.$/.test(x.dataset.boble)).map((x) => x.outerHTML.slice(0, 160)), inni: document.querySelectorAll('a[href] [tabindex], button [tabindex]').length };
   });
-  sjekk(`ikonene i ${hvor}: alle «E» (${m.e}) og handlingsrekker (${m.hl}) har forklaringsboble og navn`, m.e > 0 && m.hl > 0 && !m.eFeil.length && !m.hlFeil.length && !m.inni, JSON.stringify([m.eFeil[0], m.hlFeil[0], m.inni]));
+  sjekk(`ikonene i ${hvor}: alle «E» (${m.e}) og handlingsrekker (${m.hl}) har forklaringsboble og navn, og «E» står aldri alene på en ny linje`, !m.alene && m.e > 0 && m.hl > 0 && !m.eFeil.length && !m.hlFeil.length && !m.inni, JSON.stringify([m.eFeil[0], m.hlFeil[0], m.inni, m.alene]));
 };
 const tekst = (side, sel) => side.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
 /** Åpner «Legg til»-menyen i rolleredigeringen og velger en type (pakke, skr, enkelt). */
@@ -416,8 +417,6 @@ let server;
   sjekk('rediger pakke: «Brukes i roller (1)»', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   sjekk('rediger pakke: pakken Skoleleder er åpen med valgte rader', (await side.$$eval('.r-tjrad.valgt', (l) => l.length)) >= 3);
   await bilde(side, 'RS10-pakke-rediger');
-  const eAlene = await side.evaluate(() => [...document.querySelectorAll('.r-tjrad .enk-ikon')].filter((e) => { const r = document.createRange(), t = e.closest('.enk-fest').previousSibling; r.selectNodeContents(t); const linje = [...r.getClientRects()].at(-1), b = e.getBoundingClientRect(); return b.top > linje.bottom - 2; }).length);
-  sjekk('pakkeredigeringen: «E» står aldri alene på en ny linje', eAlene === 0, String(eAlene));
   await ikonsjekk(side, 'pakkeredigeringen');
   await side.click('#r-avbryt-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
@@ -507,6 +506,10 @@ let server;
     sjekk('valget huskes i nettleseren (navigator-roller-visning)', await side.evaluate(() => localStorage.getItem('navigator-roller-visning')) === 'tematisk');
     await bilde(side, 'RS09-alle-tematisk');
     await ikonsjekk(side, '«Alle tjenester rollen gir»');
+    const bredde = side.viewportSize();
+    await side.setViewportSize({ width: 390, height: bredde.height });
+    await ikonsjekk(side, '«Alle tjenester rollen gir» på 390 px');
+    await side.setViewportSize(bredde);
     await side.reload();
     await klar(side);
     await side.click('#r-vis-alle');

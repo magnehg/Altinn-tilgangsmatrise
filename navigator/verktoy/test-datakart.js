@@ -83,7 +83,7 @@ const allTekst = (side) => side.evaluate(() => {
 /** Navn, logo («Ring gjennom»: bunn, ring, nål, blad og hale), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
-const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden og Om-siden
+const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden
 // Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
 const FORSIDE_INGRESS = 'tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn.';
 const merkevare = (side) => side.evaluate((bunn) => {
@@ -1166,10 +1166,10 @@ const grafen = (side) => side.evaluate(() => {
   await bilde(side, '20-oversikt-merkevare');
   await side.evaluate(() => { location.hash = '#/om'; });
   await side.waitForFunction(() => document.querySelector('#innhold .om-tekst'));
-  sjekk('Om-siden har slagordet, «tilganger.no» i ingressen og avsnittet om privat initiativ', await side.evaluate((s) => (document.querySelector('#innhold .slagord') || {}).textContent === s
+  sjekk('Om-siden har ikke slagordet, men «tilganger.no» i ingressen og avsnittet om privat initiativ', await side.evaluate(() => !document.querySelector('#innhold .slagord')
     && /^tilganger.no viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva tilganger.no er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
-    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText), SLAGORD_APP));
+    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen «Ring gjennom» i SVG (grønn ring, kobberfarget nål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M40.74 12.36A21.5/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
@@ -1645,10 +1645,10 @@ const grafen = (side) => side.evaluate(() => {
   // CSV: celler som begynner med =, +, - eller @ får en apostrof foran (formelinjeksjon), tall skrives som før.
   const csv = await rs.evaluate(async () => {
     const R = await import(new URL('assets/rapport.js', document.baseURI).href);
-    return R.tilCsv({ typeNavn: 'Egen rolle', tittel: '=HYPERLINK("https://example.invalid";"Klikk")', felt: [['A', '+1+1'], ['B', '@SUM(A1)'], ['C', '-12'], ['D', '+47 22 00 00 00'], ['E', ' =1']], seksjoner: [{ tittel: 'T', kolonner: ['K'], rader: [['-2+3']] }], hentet: 'Data hentet', laget: '2026-01-01T00:00:00Z' });
+    return R.tilCsv({ typeNavn: 'Tilgangsprofil', tittel: '=HYPERLINK("https://example.invalid";"Klikk")', felt: [['A', '+1+1'], ['B', '@SUM(A1)'], ['C', '-12'], ['D', '+47 22 00 00 00'], ['E', ' =1']], seksjoner: [{ tittel: 'T', kolonner: ['K'], rader: [['-2+3']] }], hentet: 'Data hentet', laget: '2026-01-01T00:00:00Z' });
   });
   const csvL = csv.replace(/^\ufeff/, '').split('\r\n');
-  sjekk('rapport CSV: vern mot formelinjeksjon', csvL[0] === `Egen rolle;"'=HYPERLINK(""https://example.invalid"";""Klikk"")"` && csvL[1] === "A;'+1+1" && csvL[2] === "B;'@SUM(A1)" && csvL[3] === 'C;-12' && csvL[4] === 'D;+47 22 00 00 00' && csvL[5] === "E;' =1" && csvL.includes("'-2+3"), csvL.slice(0, 9).join(' | '));
+  sjekk('rapport CSV: vern mot formelinjeksjon', csvL[0] === `Tilgangsprofil;"'=HYPERLINK(""https://example.invalid"";""Klikk"")"` && csvL[1] === "A;'+1+1" && csvL[2] === "B;'@SUM(A1)" && csvL[3] === 'C;-12' && csvL[4] === 'D;+47 22 00 00 00' && csvL[5] === "E;' =1" && csvL.includes("'-2+3"), csvL.slice(0, 9).join(' | '));
   await rk.close();
 
   // ---------- Datakart: klyngeoversikten og «Hvem eier hva» (standard i #/datakart; nettverkskartet er skjult bak nettverk=1) ----------
@@ -2064,8 +2064,8 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('flere pakker: uten område åpnes området med flest av pakkene, og alle pakkene står i adressen', f.hash === '#/datakart?omrade=skatt-avgift-regnskap-og-toll&' + ROLLE, f.hash);
       sjekk('flere pakker: alle pakkene i området er markert (aria-pressed, fremhevet), resten tonet ned', f.trykket.sort().join() === 'skatt-naering,toll' && f.paa && f.dimG > 0 && f.nTjOn > 0 && f.tjOn, JSON.stringify(f.trykket));
       sjekk('flere pakker: markeringen er tydelig (ramme på minst 3 px i tekstfargen, ikke bare farge)', f.ramme.length === 2 && f.ramme.every((r) => r >= 3), f.ramme.join());
-      sjekk('flere pakker: linjen «Markert: Tilgangspakker i området fra den egne rollen (2 av 4): Skatt næring og Toll»', /^Markert:? Tilgangspakker i området fra den egne rollen \(2 av 4\): Skatt næring og Toll/.test(f.mk), f.mk);
-      sjekk('flere pakker: linjen «Tilgangspakkene fra rollen ligger også i:» med lenker til de andre områdene (med antall)', f.ogsa === 'Tilgangspakkene fra rollen ligger også i:' && f.lenker.map((l) => l.t).join(' | ') === 'Oppvekst og utdanning (1) | Personale (1)'
+      sjekk('flere pakker: linjen «Markert: Tilgangspakker i området fra tilgangsprofilen (2 av 4): Skatt næring og Toll»', /^Markert:? Tilgangspakker i området fra tilgangsprofilen \(2 av 4\): Skatt næring og Toll/.test(f.mk), f.mk);
+      sjekk('flere pakker: linjen «Tilgangspakkene fra tilgangsprofilen ligger også i:» med lenker til de andre områdene (med antall)', f.ogsa === 'Tilgangspakkene fra tilgangsprofilen ligger også i:' && f.lenker.map((l) => l.t).join(' | ') === 'Oppvekst og utdanning (1) | Personale (1)'
         && f.lenker.every((l) => l.href.startsWith('#/datakart?omrade=') && l.href.endsWith('&' + ROLLE)), JSON.stringify(f.lenker));
       sjekk('flere pakker: «Utforsk» går til fullmaktsområdet når flere av pakkene ligger der', f.liste === '#/omrade/skatt-avgift-regnskap-og-toll', f.liste);
       await bilde(ov, '50b-oversikt-rollens-pakker');
@@ -2082,8 +2082,8 @@ const grafen = (side) => side.evaluate(() => {
       await visFor(ov, 'Integrasjoner', 'Område');
       await ov.waitForFunction(() => /^#\/datakart\?omrade=integrasjoner&merk=/.test(location.hash)); await rolig(ov);
       f = await flere();
-      sjekk('flere pakker: område uten noen av pakkene: ingen markert, «Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:» med lenkene', f.trykket.length === 0 && f.dimG === 0 && /\(0 av 4\)$/.test(f.mk.replace(/\s*Fjern markeringen$/, ''))
-        && f.ogsa === 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' && f.lenker.length === 3, JSON.stringify({ mk: f.mk, o: f.ogsa, n: f.lenker.length }));
+      sjekk('flere pakker: område uten noen av pakkene: ingen markert, «Ingen av tilgangspakkene fra tilgangsprofilen ligger i dette området. De ligger i:» med lenkene', f.trykket.length === 0 && f.dimG === 0 && /\(0 av 4\)$/.test(f.mk.replace(/\s*Fjern markeringen$/, ''))
+        && f.ogsa === 'Ingen av tilgangspakkene fra tilgangsprofilen ligger i dette området. De ligger i:' && f.lenker.length === 3, JSON.stringify({ mk: f.mk, o: f.ogsa, n: f.lenker.length }));
       // klikk på en gruppe markerer bare den (eget punkt i historikken), «Fjern markeringen» fjerner alle
       await tilOv('#/datakart?' + ROLLE);
       await ov.click('.kart-g-gruppe[aria-pressed="true"]');
@@ -2591,13 +2591,13 @@ const grafen = (side) => side.evaluate(() => {
         const l = o.sokTreff('');
         return { forst: l[0] && l[0].type + ':' + l[0].navn };
       });
-      await visFor(ov, 'Lønn og personal', 'Egen rolle');
+      await visFor(ov, 'Lønn og personal', 'Tilgangsprofil');
       await ov.waitForFunction(() => location.hash === '#/datakart?visning=archimate&utsnitt=egen:r1' && document.querySelector('.am-svg'));
       const eg2 = await ov.evaluate(() => { const o = window.__oversikt, M = o.amModell(o.S.ut); return { h: document.querySelector('#ov-am-t').textContent, rolle: document.querySelector('.am-svg').textContent.includes('Lønn og personal'), pakke: M.pakker.some((p) => p.id === 'a-ordning'), direkte: M.direkte.length, roller: M.roller.map((r) => r.navn).slice(0, 2).join(', ') }; });
-      sjekk('«Vis for»: egne roller står først når brukeren er logget inn, og en egen rolle tegnes med pakkene, Altinn-rollene og enkelttilgangene', eg.forst === 'egen:Lønn og personal' && /Egen rolle: Lønn og personal/.test(eg2.h) && eg2.rolle && eg2.pakke && eg2.direkte === 1 && /^Lønn og personal, Daglig leder/.test(eg2.roller), JSON.stringify({ eg, eg2 }));
+      sjekk('«Vis for»: egne roller står først når brukeren er logget inn, og en egen rolle tegnes med pakkene, Altinn-rollene og enkelttilgangene', eg.forst === 'egen:Lønn og personal' && /Tilgangsprofil: Lønn og personal/.test(eg2.h) && eg2.rolle && eg2.pakke && eg2.direkte === 1 && /^Lønn og personal, Daglig leder/.test(eg2.roller), JSON.stringify({ eg, eg2 }));
       await ov.click('[data-ov-visning="klynge"]');
       await ov.waitForFunction(() => /fra=rolle&egen=r1$/.test(location.hash) && document.querySelector('.ov-graf .kart-g-boks'));
-      sjekk('«Vis for»: byttet til klyngeoversikten tar med den egne rollen (pakkene markert, brikken «Egen rolle»)', await ov.evaluate(() => /Egen rolle\s*Lønn og personal/i.test(document.querySelector('.ov-chip').textContent)));
+      sjekk('«Vis for»: byttet til klyngeoversikten tar med den egne rollen (pakkene markert, brikken «Tilgangsprofil»)', await ov.evaluate(() => /Tilgangsprofil\s*Lønn og personal/i.test(document.querySelector('.ov-chip').textContent)));
       await ov.evaluate(() => { window.__oversikt.egne = null; window.__oversikt.skMemo = null; });
       await tilOv('#/datakart?omrade=skatt-avgift-regnskap-og-toll');
       // forced-colors: diagrammet bruker systemfargene
@@ -4960,7 +4960,7 @@ const grafen = (side) => side.evaluate(() => {
     await s.reload();
     await s.waitForSelector('#ov-rot .am-svg');
     const f5 = await s.evaluate(() => [location.hash, document.querySelector('#ov-am-t').textContent]);
-    sjekk('ArchiMate for en egen rolle tåler F5', f5[0] === AM && /Egen rolle: Lønn og personal/.test(f5[1]), JSON.stringify(f5));
+    sjekk('ArchiMate for en egen rolle tåler F5', f5[0] === AM && /Tilgangsprofil: Lønn og personal/.test(f5[1]), JSON.stringify(f5));
     await s.evaluate(() => localStorage.removeItem('navigator-roller-nokkel'));
     for (const hash of ['#/datakart?visning=archimate', '#/datakart?merk=pakke:a-ordning&fra=rolle&egen=r1']) {
       await tilKart(hash);

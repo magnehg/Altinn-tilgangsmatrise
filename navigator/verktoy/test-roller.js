@@ -6,7 +6,7 @@
  * Skriptet starter selv en egen utviklingsserver (php -S på porten, standard 8796) med en midlertidig lagringsmappe
  * og e-post i logg-modus, og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa berøres ikke.
  * Dekker: forside, innlogging med e-post (engangslenke fra e-postloggen, brukt lenke, ugyldig adresse),
- * tomt arbeidsområde, ny rolle med tilgangspakke, «Tilganger i rollen» som én samlet liste (offisielle pakker → skreddersydde →
+ * tomt arbeidsområde, ny rolle med tilgangspakke, «Tilganger i tilgangsprofilen» som én samlet liste (offisielle pakker → skreddersydde →
  * enkelttilganger, typeetikett som tekst på hver rad, fokus og live-melding etter legg til og fjern), «Legg til»-menyen (WAI-ARIA
  * menyknapp: tastatur med piltaster, Home/End, bokstavhopp, Escape og Tab, klikk utenfor, nøyaktig tre valg og ingen Altinn-rolle),
  * «Alle enkelttilganger rollen gir» (alfabetisk og tematisk, dubletter slått sammen, valget huskes), varsel om stor overlapp med
@@ -17,7 +17,7 @@
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
  * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»
- * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Tilgangspakkene fra rollen ligger også i: …»),
+ * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Tilgangspakkene fra tilgangsprofilen ligger også i: …»),
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
  * pakker (fjernes stille: vises ikke i noen form, gir ingen feil og er borte etter neste lagring; søkene i oversikten, skreddersydde
@@ -126,7 +126,7 @@ async function leggTil(side, type) {
   await side.click('#r-lt-' + type);
   await side.waitForSelector('#r-velger.r-velger-' + type);
 }
-/** Gruppene i «Tilganger i rollen», i rekkefølgen de står. */
+/** Gruppene i «Tilganger i tilgangsprofilen», i rekkefølgen de står. */
 const grupper = (side) => side.$$eval('#r-tilgliste .r-tgruppe', (l) => l.map((g) => g.dataset.gruppe).join(','));
 /** Rader i listen uten typeetikett som tekst. */
 const utenEtikett = (side) => side.$$eval('#r-tilgliste .r-trad', (l) => l.filter((r) => !/\S/.test((r.querySelector('.r-typeetikett') || {}).textContent || '')).length);
@@ -378,7 +378,7 @@ let server;
     sjekk('Om-siden: egen tittel beholdes når feltet i teksten ikke finnes lenger', /Mangler i datafilene/.test(await p.textContent('#om-mangler h2')) && await p.locator('#om-mangler li').count() > 2, await p.textContent('#om-mangler'));
     await kp.close();
   }
-  sjekk('tomt arbeidsområde (RS08)', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
+  sjekk('tomt arbeidsområde (RS08)', /Ingen tilgangsprofiler ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
   sjekk('toppfeltet viser maskert adresse og Eier', /p\*\*\*@eksempel\.kommune\.no/.test(await tekst(side, '#roller-konto')) && /Eier/.test(await tekst(side, '#roller-konto')), await tekst(side, '#roller-konto'));
   sjekk('nøkkelen lagres i localStorage, ikke adressen', await side.evaluate((e) => !!localStorage.getItem('navigator-roller-nokkel') && !JSON.stringify(localStorage).includes(e), EIER));
   await bilde(side, 'RS08-tom');
@@ -447,8 +447,8 @@ let server;
   await side.waitForSelector('#r-gr-pakker [data-pakke="sfo-leder"]');
   sjekk('pakken SFO-leder er valgt (gruppen Offisielle tilgangspakker)', /SFO-leder/.test(await tekst(side, '#r-gr-pakker')) && /Offisielle tilgangspakker \(1\)/.test(await tekst(side, '#r-gr-pakker-t')), await tekst(side, '#r-gr-pakker'));
   sjekk('fokus tilbake i søkefeltet etter «Legg til»', await side.evaluate(() => document.activeElement.id === 'r-pakkesok'));
-  await side.waitForFunction(() => /er lagt til i rollen/.test(document.querySelector('#r-tilg-melding').textContent));
-  sjekk('live-melding (role=status): «SFO-leder» er lagt til i rollen', /«SFO-leder» er lagt til i rollen/.test(await tekst(side, '#r-tilg-melding')) && await side.getAttribute('#r-tilg-melding', 'role') === 'status');
+  await side.waitForFunction(() => /er lagt til i tilgangsprofilen/.test(document.querySelector('#r-tilg-melding').textContent));
+  sjekk('live-melding (role=status): «SFO-leder» er lagt til i tilgangsprofilen', /«SFO-leder» er lagt til i tilgangsprofilen/.test(await tekst(side, '#r-tilg-melding')) && await side.getAttribute('#r-tilg-melding', 'role') === 'status');
   sjekk('raden har typeetiketten «Offisiell pakke» som tekst', /Offisiell pakke/i.test(await tekst(side, '#r-gr-pakker .r-typeetikett')));
   await side.keyboard.press('Escape');
   sjekk('Escape i velgeren (tomt felt etter Escape) lukker den med fokus på «Legg til»', await side.isHidden('#r-velger') || (await side.keyboard.press('Escape'), await side.isHidden('#r-velger')));
@@ -469,7 +469,7 @@ let server;
   const hl1 = await side.$$eval('#r-enkeltliste [data-tjeneste="nav_syfo_dialog"] .r-hl', (b) => b.map((x) => x.getAttribute('aria-pressed')));
   sjekk('enkelttilgangen får alle handlingene Altinn gir (4, på)', hl1.length === 4 && hl1.every((x) => x === 'true'), hl1.join(','));
   sjekk('samlet liste: offisielle pakker før enkelttilganger, typeetikett på hver rad', await grupper(side) === 'pakke,enkelt' && await utenEtikett(side) === 0, await grupper(side));
-  sjekk('samlet liste: «Tilganger i rollen (2)»', /Tilganger i rollen \(2\)/.test(await tekst(side, '#r-tilganger-t')), await tekst(side, '#r-tilganger-t'));
+  sjekk('samlet liste: «Tilganger i tilgangsprofilen (2)»', /Tilganger i tilgangsprofilen \(2\)/.test(await tekst(side, '#r-tilganger-t')), await tekst(side, '#r-tilganger-t'));
   // Tastatur: Tab til handlingsknapp og slå av med mellomrom.
   await side.focus('#r-e-nav_syfo_dialog-read');
   await side.keyboard.press('Tab');
@@ -565,7 +565,7 @@ let server;
   await side.click('#r-lagre-pakke');
   await side.waitForFunction((r) => location.hash.endsWith('/rolle/' + r), rid);
   await klar(side);
-  sjekk('pakken er lagt til rollen (gruppen Skreddersydde tilgangspakker)', /Skoleleder standard/.test(await tekst(side, '#r-gr-skr')) && /Laget for denne rollen/.test(await tekst(side, '#r-gr-skr')));
+  sjekk('pakken er lagt til rollen (gruppen Skreddersydde tilgangspakker)', /Skoleleder standard/.test(await tekst(side, '#r-gr-skr')) && /Laget for denne tilgangsprofilen/.test(await tekst(side, '#r-gr-skr')));
   sjekk('samlet liste i fast rekkefølge: offisielle pakker → skreddersydde → enkelttilganger', await grupper(side) === 'pakke,skr,enkelt' && await utenEtikett(side) === 0, await grupper(side));
   sjekk('typeetikettene er tekst: Offisiell pakke, Skreddersydd pakke, Enkelttilgang', (await side.$$eval('#r-tilgliste .r-typeetikett', (l) => [...new Set(l.map((x) => x.textContent))].join('|'))) === 'Offisiell pakke|Skreddersydd pakke|Enkelttilgang');
   await bilde(side, 'RS09-rolle-rediger');
@@ -574,7 +574,7 @@ let server;
   await side.waitForFunction(() => /\/pakke\/p[0-9a-f]+$/.test(location.hash));
   await klar(side);
   const pakkeHash = await side.evaluate(() => location.hash);
-  sjekk('rediger pakke: «Brukes i roller (1)»', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
+  sjekk('rediger pakke: «Brukes i tilgangsprofiler (1)»', /Brukes i tilgangsprofiler \(1\)/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   sjekk('rediger pakke: pakken Skoleleder er åpen med valgte rader', (await side.$$eval('.r-tjrad.valgt', (l) => l.length)) >= 3);
   await bilde(side, 'RS10-pakke-rediger');
   await ikonsjekk(side, 'pakkeredigeringen');
@@ -599,9 +599,9 @@ let server;
   await klar(side);
   sjekk('eldre pakke kan lagres uendret, og Altinn-rolle-kilden beholdes', harRolleKilde());
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
-  sjekk('rolleredigering: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(side, '.r-redhode', 'Egen rolle'));
+  sjekk('rolleredigering: etikettlinjen «Tilgangsprofil» med ikon over tittelen', await etikettIkon(side, '.r-redhode', 'Tilgangsprofil'));
   await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
-  sjekk('samlet tilgang: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(side, '.r-samlet-hode', 'Egen rolle'));
+  sjekk('samlet tilgang: etikettlinjen «Tilgangsprofil» med ikon over tittelen', await etikettIkon(side, '.r-samlet-hode', 'Tilgangsprofil'));
   sjekk('samlet tilgang virker med eldre Altinn-rolle-kilde', await finnes(side, `#r-samlet-tabell tr[data-tjeneste="${RTJ}"]`));
   // «Start med en kopi av» en eldre pakke: tilganger fra Altinn-roller kopieres ikke, merknaden sier det, og kopien kan lagres.
   await gaa(side, `#/roller/${aid}/pakke/ny`);
@@ -655,7 +655,7 @@ let server;
     const brikker = await side.$$eval('#r-alle-liste .r-chip', (l) => l.map((x) => x.textContent));
     sjekk('kildebrikkene har typen som tekst (offisiell / skreddersydd / enkelttilgang)', brikker.length > 0 && brikker.every((t) => /^(Offisiell pakke: |Skreddersydd pakke: |Rolle \(eldre valg\): |Enkelttilgang$)/.test(t))
       && brikker.some((t) => t === 'Offisiell pakke: SFO-leder') && brikker.some((t) => t === 'Skreddersydd pakke: Skoleleder standard'), [...new Set(brikker)].join(' | '));
-    sjekk('overskriften sier «Alle tjenester rollen gir»', /^Alle tjenester rollen gir/.test(await tekst(side, '#r-alle-t')), await tekst(side, '#r-alle-t'));
+    sjekk('overskriften sier «Alle tjenester tilgangsprofilen gir»', /^Alle tjenester tilgangsprofilen gir/.test(await tekst(side, '#r-alle-t')), await tekst(side, '#r-alle-t'));
     await side.click('#r-alle-tema');
     await side.waitForSelector('#r-alle-liste .r-tema');
     const tema = await side.$$eval('#r-alle-liste .r-tema', (l) => l.map((x) => ({ o: x.dataset.omrade, kilder: [...x.querySelectorAll('.r-tema-kilde-t')].map((k) => k.textContent), n: x.querySelectorAll('.r-alle-rad').length })));
@@ -668,10 +668,10 @@ let server;
     sjekk('tematisk: overskriften for enkelttilganger gjentar seg ikke («Enkelttilganger (1)», ikke «Enkelttilgang Enkelttilganger»)', enkOverskrift.length >= 1 && enkOverskrift.every((k) => /^Enkelttilganger \(\d+\)$/.test(k.trim())), enkOverskrift.join(' | '));
     sjekk('valget huskes i nettleseren (navigator-roller-visning)', await side.evaluate(() => localStorage.getItem('navigator-roller-visning')) === 'tematisk');
     await bilde(side, 'RS09-alle-tematisk');
-    await ikonsjekk(side, '«Alle tjenester rollen gir»');
+    await ikonsjekk(side, '«Alle tjenester tilgangsprofilen gir»');
     const bredde = side.viewportSize();
     await side.setViewportSize({ width: 390, height: bredde.height });
-    await ikonsjekk(side, '«Alle tjenester rollen gir» på 390 px');
+    await ikonsjekk(side, '«Alle tjenester tilgangsprofilen gir» på 390 px');
     await side.setViewportSize(bredde);
     await side.reload();
     await klar(side);
@@ -687,7 +687,7 @@ let server;
   // ---------- varsel om stor overlapp, «Bruk pakken i stedet», «Overflødig» (ny rolle, lagres ikke) ----------
   console.log('Overlapp med offisielle pakker');
   {
-    // En felles skreddersydd pakke med 3 av de 4 tjenestene i Renovasjon (brukes ikke i noen rolle; slettes igjen til slutt).
+    // En felles skreddersydd pakke med 3 av de 4 tjenestene i Renovasjon (brukes ikke i noen tilgangsprofil; slettes igjen til slutt).
     const SKR3 = 'p0e0e0e0e0e0e';
     const renov = await side.evaluate(async () => (await (await fetch('api/pakke/renovasjon')).json()).tilganger.map((t) => ({ tjeneste: t.tjeneste.id, handlinger: t.handlinger })));
     {
@@ -745,11 +745,11 @@ let server;
     sjekk('trykkflater i listen er minst 24 × 24 px (WCAG 2.5.8)', smaa.length === 0, smaa.join(', '));
     await leggTil(side, 'skr');
     sjekk('ny rolle som ikke er lagret: «Lag ny skreddersydd tilgangspakke» er aria-disabled, og hjelpeteksten sier at rollen må lagres først',
-      await side.getAttribute('#r-ny-skr', 'aria-disabled') === 'true' && /Lagre rollen først/.test(await tekst(side, '#r-ny-skr-hjelp')) && await side.getAttribute('#r-ny-skr', 'aria-describedby') === 'r-ny-skr-hjelp',
+      await side.getAttribute('#r-ny-skr', 'aria-disabled') === 'true' && /Lagre tilgangsprofilen først/.test(await tekst(side, '#r-ny-skr-hjelp')) && await side.getAttribute('#r-ny-skr', 'aria-describedby') === 'r-ny-skr-hjelp',
       await tekst(side, '#r-ny-skr-hjelp'));
     await side.focus('#r-ny-skr');
     await side.keyboard.press('Enter');
-    sjekk('… et trykk på den blir på siden og leser opp forklaringen', /\/rolle\/ny$/.test(await side.evaluate(() => location.hash)) && await side.evaluate(() => new Promise((ok) => setTimeout(() => ok(/Lagre rollen først/.test(document.querySelector('#r-tilg-melding').textContent)), 150))));
+    sjekk('… et trykk på den blir på siden og leser opp forklaringen', /\/rolle\/ny$/.test(await side.evaluate(() => location.hash)) && await side.evaluate(() => new Promise((ok) => setTimeout(() => ok(/Lagre tilgangsprofilen først/.test(document.querySelector('#r-tilg-melding').textContent)), 150))));
     await side.click('#r-alle-tema');
     await side.waitForSelector('#r-alle-liste .r-tema');
     // Tematisk: enkelttilgangene som utløser varselet om Renovasjon, står samlet under området til Renovasjon (ikke under
@@ -807,10 +807,10 @@ let server;
     // Fjern: fokus til neste rads fjern-knapp, og live-melding.
     const forste = await side.$$eval('#r-tilgliste .r-fjern', (l) => l.map((b) => b.getAttribute('aria-label')));
     await side.click('#r-enkeltliste [data-tjeneste="avfallsdeklarering-test"] .r-fjern');
-    await side.waitForFunction(() => /er fjernet fra rollen/.test(document.querySelector('#r-tilg-melding').textContent));
+    await side.waitForFunction(() => /er fjernet fra tilgangsprofilen/.test(document.querySelector('#r-tilg-melding').textContent));
     const fokusEtter = await side.evaluate(() => document.activeElement.getAttribute('aria-label'));
-    sjekk('fjern: live-melding og fokus på neste rads fjern-knapp', /«Avfallsdeklarering» er fjernet fra rollen/.test(await tekst(side, '#r-tilg-melding'))
-      && fokusEtter === forste[forste.indexOf('Fjern Avfallsdeklarering fra rollen') + 1], `${fokusEtter}`);
+    sjekk('fjern: live-melding og fokus på neste rads fjern-knapp', /«Avfallsdeklarering» er fjernet fra tilgangsprofilen/.test(await tekst(side, '#r-tilg-melding'))
+      && fokusEtter === forste[forste.indexOf('Fjern Avfallsdeklarering fra tilgangsprofilen') + 1], `${fokusEtter}`);
     for (let i = 0; i < 4; i++) { const f = await side.$('#r-tilgliste .r-fjern'); if (f) await f.click(); }
     sjekk('fjern den siste: fokus går til «Legg til», og listen sier at rollen er tom', await side.evaluate(() => document.activeElement.id) === 'r-legg-til' && /ingen tilganger ennå/.test(await tekst(side, '#r-tilgliste')));
 
@@ -821,7 +821,7 @@ let server;
     await side.fill('#r-rolle-navn', 'Renovasjon med skreddersydd');
     await leggTil(side, 'skr');
     await side.fill('#r-eks-sok', 'Renovasjon tre');
-    await side.click('#r-eks-treff button[aria-label="Legg til Renovasjon tre i rollen"]');
+    await side.click('#r-eks-treff button[aria-label="Legg til Renovasjon tre i tilgangsprofilen"]');
     await side.waitForSelector(`#r-gr-skr [data-pakke="${SKR3}"]`);
     await side.waitForTimeout(800);
     sjekk('skreddersydd pakke med 3 av 4 tjenester i Renovasjon: ingen varsel om å bruke pakken i stedet', !(await finnes(side, '.r-overlappvarsel')) && !(await finnes(side, `#r-gr-skr [data-pakke="${SKR3}"] .r-merke-overflodig`)));
@@ -842,7 +842,7 @@ let server;
   await gaa(side, `#/roller/${aid}`);
   const kortTekst = await tekst(side, '[data-rolle] .r-rolle-innhold');
   sjekk('rolleoversikt: pakke, skreddersydd og enkelttilganger på kortet', /SFO-leder/.test(kortTekst) && /Skoleleder standard/.test(kortTekst) && /1 enkelttilgang/.test(kortTekst), kortTekst);
-  sjekk('rolleoversikt: «obs: Ikke en funksjon i Altinn» og merknaden', /Ikke en funksjon i Altinn/i.test(await tekst(side, '[data-rolle]')) && /Rollen finnes ikke i Altinn/.test(await tekst(side, '.r-sidekolonne')));
+  sjekk('rolleoversikt: «obs: Ikke en funksjon i Altinn» og merknaden', /Ikke en funksjon i Altinn/i.test(await tekst(side, '[data-rolle]')) && /Tilgangsprofilen finnes ikke i Altinn/.test(await tekst(side, '.r-sidekolonne')));
   sjekk('rolleoversikt: tegnforklaringen har enkelttilgang', /Enkelttilgang/.test(await tekst(side, '.r-tf')));
   await side.fill('#r-rollesok', 'sykefravær');
   sjekk('søk i roller finner rollen via enkelttilgangen', (await side.$$eval('[data-rolle]', (l) => l.length)) === 1);
@@ -865,7 +865,7 @@ let server;
     return { fane: form(document.querySelector('#vb-roller svg')), over: form(document.querySelector('#innhold .r-overlinje svg')), n: rader.length,
       dok: rader.every((c) => { const i = c.querySelector('.rad-ik[aria-hidden="true"] svg'), a = c.querySelector('a'); return i && a && i.getBoundingClientRect().right <= a.getBoundingClientRect().left; }) };
   });
-  sjekk('samlet: «Egen rolle» har samme ikon som fanen Ditt arbeidsområde, og hver tjeneste har dokumentikonet foran navnet', !!ikSamlet.over && ikSamlet.over === ikSamlet.fane && ikSamlet.n > 0 && ikSamlet.dok, JSON.stringify(ikSamlet));
+  sjekk('samlet: «Tilgangsprofil» har samme ikon som fanen Ditt arbeidsområde, og hver tjeneste har dokumentikonet foran navnet', !!ikSamlet.over && ikSamlet.over === ikSamlet.fane && ikSamlet.n > 0 && ikSamlet.dok, JSON.stringify(ikSamlet));
   sjekk('samlet: bred tjenestekolonne', await side.evaluate(() => document.querySelector('th.r-kol-tj').getBoundingClientRect().width >= 300));
   const kartHref = await side.getAttribute('#r-vis-kart', 'href');
   sjekk('«Vis i datakart» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);
@@ -928,7 +928,7 @@ let server;
   await side.waitForTimeout(300);
   let kt = await kartTilstand();
   sjekk('«Vis i datakart» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
-    && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Tilgangspakker i området fra den egne rollen \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
+    && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Tilgangspakker i området fra tilgangsprofilen \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
   await bilde(side, 'RS12b-datakart-rollens-pakker');
   await side.goBack();
   await klar(side);
@@ -949,8 +949,8 @@ let server;
     await side.waitForSelector('.ov-ogsa a', { timeout: 15000 });
     await side.waitForTimeout(300);
     kt = await kartTilstand();
-    sjekk('Datakart: området med flest av pakkene, begge markert, og «Tilgangspakkene fra rollen ligger også i: Personale (1)»', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&' + href2.split('?')[1]
-      && kt.trykket.join() === 'SFO-leder,Skoleleder' && /\(2 av 3\): SFO-leder og Skoleleder/.test(kt.mk) && kt.ogsa === 'Tilgangspakkene fra rollen ligger også i:' && kt.lenker.join() === 'Personale (1)', JSON.stringify(kt));
+    sjekk('Datakart: området med flest av pakkene, begge markert, og «Tilgangspakkene fra tilgangsprofilen ligger også i: Personale (1)»', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&' + href2.split('?')[1]
+      && kt.trykket.join() === 'SFO-leder,Skoleleder' && /\(2 av 3\): SFO-leder og Skoleleder/.test(kt.mk) && kt.ogsa === 'Tilgangspakkene fra tilgangsprofilen ligger også i:' && kt.lenker.join() === 'Personale (1)', JSON.stringify(kt));
     await bilde(side, 'RS12c-datakart-rollen-har-ogsa-pakker-i');
     await side.click('.ov-ogsa a');
     await side.waitForFunction(() => /^#\/datakart\?omrade=personale&/.test(location.hash) && document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 1);
@@ -998,8 +998,8 @@ let server;
   await gaa(side, `#/roller/${aid}`);
   await side.click('#r-rapport-ws');
   const mw = await rapportAlle('Eksempel kommune – oppvekst', 'arbeidsomrade', aid, 'Skreddersydde', 'RS17-rapport-arbeidsomrade');
-  sjekk('rapport hele arbeidsområdet: hver rolle og hver skreddersydde pakke har egen seksjon', mw.seksjoner.includes('Rolle: Skoleleder') && mw.seksjoner.includes('Tjenester og handlinger: Skoleleder')
-    && mw.seksjoner.includes('Skreddersydd pakke: Skoleleder standard') && mw.seksjoner.includes('Roller'), mw.seksjoner.join(' | '));
+  sjekk('rapport hele arbeidsområdet: hver rolle og hver skreddersydde pakke har egen seksjon', mw.seksjoner.includes('Tilgangsprofil: Skoleleder') && mw.seksjoner.includes('Tjenester og handlinger: Skoleleder')
+    && mw.seksjoner.includes('Skreddersydd pakke: Skoleleder standard') && mw.seksjoner.includes('Tilgangsprofiler'), mw.seksjoner.join(' | '));
 
   // ---------- RS13 deling ----------
   console.log('Deling, lesetilgang og redaktør');
@@ -1032,7 +1032,7 @@ let server;
   sjekk('lesevisning: toppfeltet sier «Lesetilgang»', /Lesetilgang/.test(await tekst(les, '#roller-konto')));
   sjekk('lesevisning: ingen endringsknapper', !(await finnes(les, '#r-ny-rolle, #r-lagre-rolle, #r-del, #r-slett-rolle, a[href$="/innstillinger"], a[href$="/logg"], .r-fane[href$="/logg"]')));
   sjekk('lesevisning: rollen med seksjonen Enkelttilganger', /Skoleleder/.test(await tekst(les, '#r-les-h1')) && /Enkelttilganger \(1\)/.test(await tekst(les, '.r-lesdetalj')) && /Meldinger om sykefraværsoppfølging/.test(await tekst(les, '.r-lesdetalj')));
-  sjekk('lesevisning: etikettlinjen «Egen rolle» med ikon over tittelen', await etikettIkon(les, '.r-lesdetalj', 'Egen rolle'));
+  sjekk('lesevisning: etikettlinjen «Tilgangsprofil» med ikon over tittelen', await etikettIkon(les, '.r-lesdetalj', 'Tilgangsprofil'));
   sjekk('lesevisning: samme samlede liste i samme rekkefølge, uten meny og fjern-knapper', await grupper(les) === 'pakke,skr,enkelt' && await utenEtikett(les) === 0
     && !(await finnes(les, '#r-legg-til, .r-fjern, #r-tilgliste .r-hl')), await grupper(les));
   await les.click('#r-vis-alle');
@@ -1249,7 +1249,7 @@ let server;
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
   await side.click('#r-slett-rolle');
   await side.waitForSelector('dialog.r-bekreft[open]');
-  sjekk('slett rolle: dialog med fokus på Avbryt', await side.evaluate(() => document.activeElement.id) === 'r-b-avbryt' && /Slette rollen Skoleleder/.test(await tekst(side, 'dialog.r-bekreft h2')));
+  sjekk('slett rolle: dialog med fokus på Avbryt', await side.evaluate(() => document.activeElement.id) === 'r-b-avbryt' && /Slette tilgangsprofilen Skoleleder/.test(await tekst(side, 'dialog.r-bekreft h2')));
   sjekk('slett rolle: sier at den skreddersydde pakken ikke slettes', /Skoleleder standard/.test(await tekst(side, 'dialog.r-bekreft')));
   sjekk('slett rolle: ingen «null» i dialogteksten', !/null/.test(await tekst(side, 'dialog.r-bekreft')), await tekst(side, 'dialog.r-bekreft'));
   await bilde(side, 'RS17-bekreftelse', false);
@@ -1313,19 +1313,19 @@ let server;
   await side.keyboard.press('Enter');
   await side.waitForFunction(() => location.hash.endsWith('/rolle/ny'));
   await klar(side);
-  sjekk('tastatur: Enter på «Ny rolle» åpner skjemaet med fokus på overskriften', await side.evaluate(() => document.activeElement.classList.contains('h1')));
+  sjekk('tastatur: Enter på «Ny tilgangsprofil» åpner skjemaet med fokus på overskriften', await side.evaluate(() => document.activeElement.classList.contains('h1')));
   await side.goBack();
   await klar(side);
 
   // ---------- skreddersydde pakker felles for arbeidsområdet ----------
   console.log('Skreddersydd pakke uten rolle, søk på tvers av roller');
   await gaa(side, `#/roller/${aid}`);
-  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle roller/.test(await tekst(side, '.r-sidekolonne')), await tekst(side, '.r-sidekolonne'));
+  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle tilgangsprofiler/.test(await tekst(side, '.r-sidekolonne')), await tekst(side, '.r-sidekolonne'));
   await side.click('#r-ny-skr-felles');
   await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
   await klar(side);
   sjekk('ny pakke uten rolle: ingen «For rollen …», felles ingress', !(await finnes(side, '.r-redhode .r-overlinje')) && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')), await tekst(side, '.r-redhode'));
-  sjekk('ny pakke uten rolle: «Når du lagrer» sier at den ikke legges til noen rolle', /uten å legges til noen rolle/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
+  sjekk('ny pakke uten rolle: «Når du lagrer» sier at den ikke legges til noen rolle', /uten å legges til noen tilgangsprofil/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   await side.fill('#r-pakke-navn', 'Felles lederstøtte');
   await side.fill('#r-pakke-beskrivelse', 'Laget fra oversikten, uten rolle.');
   await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
@@ -1338,7 +1338,7 @@ let server;
   await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
   await klar(side);
   const skrSide = await tekst(side, '#r-skrliste');
-  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen rolle', /Felles lederstøtte/.test(skrSide) && /brukes ikke i noen rolle/.test(await tekst(side, '#r-skrliste li:first-child')), skrSide);
+  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen tilgangsprofil', /Felles lederstøtte/.test(skrSide) && /brukes ikke i noen tilgangsprofil/.test(await tekst(side, '#r-skrliste li:first-child')), skrSide);
   sjekk('oversikten: «Skreddersydde pakker (2)»', /\(2\)/.test(await tekst(side, '#r-skr-t')));
   await side.fill('#r-skrsok', 'lederstøtte');
   sjekk('søk i oversikten filtrerer på navn', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')));
@@ -1366,7 +1366,7 @@ let server;
   sjekk('søkefeltet har etikett, listen har navn', /Søk i arbeidsområdets skreddersydde pakker/.test(await tekst(side, 'label[for="r-eks-sok"]')) && !!(await side.getAttribute('#r-eks-treff', 'aria-label')));
   sjekk('uten søk vises alle pakkene i arbeidsområdet (2)', (await side.$$eval('#r-eks-treff li[data-pakke]', (l) => l.length)) === 2 && /2 pakker kan legges til/.test(await tekst(side, '#r-eks-status')), await tekst(side, '#r-eks-status'));
   await side.fill('#r-eks-sok', 'skoleleder standard');
-  sjekk('søket finner pakken laget i en annen rolle, med hvilke roller som bruker den', /Skoleleder standard/.test(await tekst(side, '#r-eks-treff')) && /brukes i 1 rolle \(Skoleleder\)/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
+  sjekk('søket finner pakken laget i en annen rolle, med hvilke roller som bruker den', /Skoleleder standard/.test(await tekst(side, '#r-eks-treff')) && /brukes i 1 tilgangsprofil \(Skoleleder\)/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
   await side.fill('#r-eks-sok', fellesTjTittel);
   sjekk('«Legg til eksisterende» finner på tjenestetittel', /Felles lederstøtte/.test(await tekst(side, '#r-eks-treff')), await tekst(side, '#r-eks-treff'));
   await side.fill('#r-eks-sok', 'lederstøtte');
@@ -1375,11 +1375,11 @@ let server;
   await side.focus('#r-eks-sok');
   await side.keyboard.press('ArrowDown');
   await side.evaluate(() => { window.__skrMelding = document.querySelector('#r-tilg-melding'); });
-  sjekk('tastatur: pil ned går til «Legg til»', await side.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Legg til Felles lederstøtte i rollen');
+  sjekk('tastatur: pil ned går til «Legg til»', await side.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Legg til Felles lederstøtte i tilgangsprofilen');
   await side.keyboard.press('Enter');
   await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-gr-skr')?.textContent || ''));
-  await side.waitForFunction(() => /er lagt til i rollen/.test(document.querySelector('#r-tilg-melding')?.textContent || ''));
-  sjekk('pakken er lagt til rollen, med melding', /er lagt til i rollen/.test(await tekst(side, '#r-tilg-melding')) && /\(1\)/.test(await tekst(side, '#r-gr-skr-t')));
+  await side.waitForFunction(() => /er lagt til i tilgangsprofilen/.test(document.querySelector('#r-tilg-melding')?.textContent || ''));
+  sjekk('pakken er lagt til rollen, med melding', /er lagt til i tilgangsprofilen/.test(await tekst(side, '#r-tilg-melding')) && /\(1\)/.test(await tekst(side, '#r-gr-skr-t')));
   sjekk('meldingen står i den samme live-regionen som før (lages ikke på nytt)', await side.evaluate(() => window.__skrMelding === document.querySelector('#r-tilg-melding')));
   sjekk('fokus står i søkefeltet etter «Legg til»', await side.evaluate(() => document.activeElement.id) === 'r-eks-sok');
   sjekk('søket er tømt etter «Legg til», statusen viser pakkene som er igjen', await side.inputValue('#r-eks-sok') === '' && /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')), await tekst(side, '#r-eks-status'));
@@ -1388,8 +1388,8 @@ let server;
   await side.waitForFunction(() => /\/rolle\/r[0-9a-f]+$/.test(location.hash));
   await klar(side);
   const assistent = await side.evaluate(() => location.hash.split('/').pop());
-  sjekk('rollen Assistent er lagret med den felles pakken', /Felles lederstøtte/.test(await tekst(side, '#r-gr-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-gr-skr')), await tekst(side, '#r-gr-skr'));
-  // Pakkens side uten rolle: «Brukes i roller (1)» og at den er felles.
+  sjekk('rollen Assistent er lagret med den felles pakken', /Felles lederstøtte/.test(await tekst(side, '#r-gr-skr')) && /brukes i 1 tilgangsprofil/.test(await tekst(side, '#r-gr-skr')), await tekst(side, '#r-gr-skr'));
+  // Pakkens side uten rolle: «Brukes i tilgangsprofiler (1)» og at den er felles.
   await gaa(side, `#/roller/${aid}`);
   // Søk på rollenavnet (står verken i pakkenavnet eller beskrivelsen): bare pakken som brukes i rollen Assistent.
   await side.fill('#r-skrsok', 'assistent');
@@ -1398,7 +1398,7 @@ let server;
   await side.click('#r-skrliste a:text("Felles lederstøtte")');
   await side.waitForFunction(() => /\/pakke\/p[0-9a-f]+$/.test(location.hash));
   await klar(side);
-  sjekk('pakkens side: brukes i 1 rolle, felles for arbeidsområdet', /Brukes i roller \(1\)/.test(await tekst(side, '.r-ipakken')) && /felles for arbeidsområdet/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
+  sjekk('pakkens side: brukes i 1 tilgangsprofil, felles for arbeidsområdet', /Brukes i tilgangsprofiler \(1\)/.test(await tekst(side, '.r-ipakken')) && /felles for arbeidsområdet/.test(await tekst(side, '.r-ipakken')), await tekst(side, '.r-ipakken'));
   // Rydd opp: slett rollen Assistent og pakken.
   await gaa(side, `#/roller/${aid}/rolle/${assistent}`);
   await side.click('#r-slett-rolle');
@@ -1487,7 +1487,7 @@ let server;
   await side.click('#r-b-ok');
   await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
   await klar(side);
-  sjekk('rollen er slettet, pakken er beholdt', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')) && /Skoleleder standard/.test(await tekst(side, '.r-sidekolonne')));
+  sjekk('rollen er slettet, pakken er beholdt', /Ingen tilgangsprofiler ennå/.test(await tekst(side, '#innhold .h1')) && /Skoleleder standard/.test(await tekst(side, '.r-sidekolonne')));
   await side.click('.r-skrliste a');
   await klar(side);
   await side.click('#r-slett-pakke');

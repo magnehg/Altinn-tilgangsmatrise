@@ -49,7 +49,7 @@ const R_KILDE_ENKELT = 'enkelttilgang';
 const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
 const R_MAKS_DOK = 250 * 1024; // db-dokumenter kan være 256 KiB
-export const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
+export const R_MERKNAD = 'Tilgangsprofilen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/;
 export const KODE_RE = /NAV1-([0-9a-f]{20})\.([A-Za-z0-9_-]{43})/;
 
@@ -133,7 +133,7 @@ async function pakkInn(verdi, n, tillegg) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(tillegg) }, n.key, data));
   const dok = { v: 1, kid: n.kid, z, iv: b64(iv), ct: b64(ct), endret: iso(na()) };
-  if (JSON.stringify(dok).length > R_MAKS_DOK) throw new RFeil('Arbeidsområdet er blitt for stort til å lagres i testutgaven. Fjern noen roller eller pakker.', 413, 'for-stort');
+  if (JSON.stringify(dok).length > R_MAKS_DOK) throw new RFeil('Arbeidsområdet er blitt for stort til å lagres i testutgaven. Fjern noen tilgangsprofiler eller pakker.', 413, 'for-stort');
   return dok;
 }
 async function pakkUt(dok, n, tillegg) {
@@ -279,9 +279,9 @@ async function lagreWs(ws, fornyFra = null) {
 const LOGGTYPER = {
   'arbeidsomrade.opprettet': ['Opprettet arbeidsområdet', 'deling'],
   'arbeidsomrade.endret': ['Endret navn på arbeidsområdet', 'deling'],
-  'rolle.opprettet': ['Opprettet rolle', 'roller'],
-  'rolle.endret': ['Endret rolle', 'roller'],
-  'rolle.slettet': ['Slettet rolle', 'roller'],
+  'rolle.opprettet': ['Opprettet tilgangsprofil', 'roller'],
+  'rolle.endret': ['Endret tilgangsprofil', 'roller'],
+  'rolle.slettet': ['Slettet tilgangsprofil', 'roller'],
   'pakke.opprettet': ['Opprettet skreddersydd pakke', 'pakker'],
   'pakke.endret': ['Endret skreddersydd pakke', 'pakker'],
   'pakke.slettet': ['Slettet skreddersydd pakke', 'pakker'],
@@ -712,10 +712,10 @@ function lagLogikk(D, H) {
       deler.push((r.skreddersydde.length > 1 ? 'de skreddersydde pakkene ' : 'den skreddersydde pakken ') + sitat(r.skreddersydde.map((id) => skr[id] ?? id)));
     }
     if ((r.enkelttilganger || []).length) deler.push((r.enkelttilganger.length > 1 ? 'enkelttilgangene ' : 'enkelttilgangen ') + sitat(r.enkelttilganger.map((e) => (tj(e.tjeneste) || {}).tittel ?? e.tjeneste)));
-    return deler.length ? forste(deler.join(' og ')) + '.' : 'Tom rolle.';
+    return deler.length ? forste(deler.join(' og ')) + '.' : 'Tom tilgangsprofil.';
   }
   function pakkeEndringer(gammel, s, antRoller) {
-    const slutt = ' Gjelder ' + antRoller + (antRoller === 1 ? ' rolle.' : ' roller.');
+    const slutt = ' Gjelder ' + antRoller + (antRoller === 1 ? ' tilgangsprofil.' : ' tilgangsprofiler.');
     const deler = [];
     const fn = (l) => JSON.stringify(l.map((t) => t.tjeneste + '|' + t.kilde + '|' + t.handlinger.join(',')));
     const tittel = (tid) => (tj(tid) || {}).tittel ?? tid;
@@ -766,7 +766,7 @@ function archimate(D, ws, rolle, sam) {
   const utenTomme = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== null && v !== undefined));
   const aktor = nyEl(xmlId('arbeidsomrade.' + ws.id), 'BusinessActor', ws.navn, 0, { kildetype: 'Arbeidsområde' });
   const egen = nyEl(xmlId('egenrolle.' + rolle.id), 'BusinessRole', rolle.navn, 1,
-    utenTomme({ kildetype: 'Egen rolle', ansvarlig: rolle.ansvarlig }), rolle.behov || '');
+    utenTomme({ kildetype: 'Tilgangsprofil', ansvarlig: rolle.ansvarlig }), rolle.behov || '');
   nyRel('Assignment', aktor, egen);
   const kildeId = {};
   for (const k of sam.kilder) {
@@ -1306,7 +1306,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
           const x = { id: 'm' + tilfeldigHex(6), bruker: ny, rolle: 'redaktor', lagtTil: na(), godtatt: na() };
           ws.medlemmer.push(x);
           await lagreWs(ws);
-          await logg(ws, MERKE_BRUKER(id), 'redaktor.lagtTil', MERKE_BRUKER(ny), 'Kan endre roller og pakker når hen har delingskoden og kan lagre på nettstedet (minst «Contributor»).');
+          await logg(ws, MERKE_BRUKER(id), 'redaktor.lagtTil', MERKE_BRUKER(ny), 'Kan endre tilgangsprofiler og pakker når hen har delingskoden og kan lagre på nettstedet (minst «Contributor»).');
           return ok(201, { medlem: medlemsvisning(x, meg, id) });
         });
       }
@@ -1375,7 +1375,7 @@ async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
     if (hode('X-Nokkel') !== '' && !hode('X-Delingslenke')) ws = (await wsRedaktor(aid)).ws;
     else ws = await lesWs(aid, true);
     const i = finn(ws.roller, rest[0]);
-    if (i === null) throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
+    if (i === null) throw new RFeil('Fant ikke tilgangsprofilen.', 404, 'ikke-funnet');
     ws = L.fjernUtgatte(ws);
     const r = ws.roller[i];
     const sam = L.samlet(ws, r);
@@ -1395,9 +1395,9 @@ async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
     const av = MERKE_BRUKER(id);
     if (n === 0) {
       metode(m, ['POST']);
-      if (ws.roller.length >= R_MAKS_ROLLER) throw new RFeil(`Et arbeidsområde kan ha høyst ${R_MAKS_ROLLER} roller.`, 409, 'grense');
+      if (ws.roller.length >= R_MAKS_ROLLER) throw new RFeil(`Et arbeidsområde kan ha høyst ${R_MAKS_ROLLER} tilgangsprofiler.`, 409, 'grense');
       const r0 = L.rolleFra(ws, kroppen(kropp), null);
-      unikt(ws.roller, r0.navn, null, 'en rolle');
+      unikt(ws.roller, r0.navn, null, 'en tilgangsprofil');
       const r = { id: 'r' + tilfeldigHex(6), ...r0, opprettet: na(), endret: na(), endretAv: av };
       ws.roller.push(r);
       await lagreWs(ws);
@@ -1407,18 +1407,18 @@ async function rollerRute(aid, rest, m, { D, L, P, ok, fil, hode, kropp }) {
     if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
     metode(m, ['PUT', 'DELETE']);
     const i = finn(ws.roller, rest[0]);
-    if (i === null) throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
+    if (i === null) throw new RFeil('Fant ikke tilgangsprofilen.', 404, 'ikke-funnet');
     const gammel = ws.roller[i];
     if (m === 'DELETE') {
       ws.roller.splice(i, 1);
       await lagreWs(ws);
       const skr = Object.fromEntries(ws.pakker.map((p) => [p.id, p.navn]));
       const beholdt = gammel.skreddersydde.map((x) => skr[x] ?? x);
-      await logg(ws, av, 'rolle.slettet', gammel.navn, beholdt.length ? 'De skreddersydde pakkene ' + sitat(beholdt) + ' er beholdt.' : 'Rollen er fjernet.');
+      await logg(ws, av, 'rolle.slettet', gammel.navn, beholdt.length ? 'De skreddersydde pakkene ' + sitat(beholdt) + ' er beholdt.' : 'Tilgangsprofilen er fjernet.');
       return ok(200, L.visning(ws, meg, id));
     }
     const r = L.rolleFra(ws, kroppen(kropp), gammel);
-    unikt(ws.roller, r.navn, gammel.id, 'en rolle');
+    unikt(ws.roller, r.navn, gammel.id, 'en tilgangsprofil');
     r.endret = na();
     r.endretAv = av;
     ws.roller[i] = r;
@@ -1444,12 +1444,12 @@ async function pakkerRute(aid, rest, m, { L, ok, kropp }) {
       // En skreddersydd pakke lages én gang for arbeidsområdet og kan brukes i alle roller. Med forRolle
       // («Ny skreddersydd pakke for denne rollen») legges den samtidig til den rollen.
       const fr = b.forRolle ?? null;
-      if (fr !== null && fr !== '' && typeof fr !== 'string') throw new RFeil('forRolle må være id-en til en rolle.', 400, 'felt', { felt: 'forRolle' });
+      if (fr !== null && fr !== '' && typeof fr !== 'string') throw new RFeil('forRolle må være id-en til en tilgangsprofil.', 400, 'felt', { felt: 'forRolle' });
       let ri = null;
       if (typeof fr === 'string' && fr !== '') {
         ri = finn(ws.roller, fr);
-        if (ri === null) throw new RFeil('Fant ikke rollen pakken skulle legges til (forRolle).', 400, 'felt', { felt: 'forRolle' });
-        if (ws.roller[ri].skreddersydde.length >= R_MAKS_SKR_I_ROLLE) throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+        if (ri === null) throw new RFeil('Fant ikke tilgangsprofilen pakken skulle legges til (forRolle).', 400, 'felt', { felt: 'forRolle' });
+        if (ws.roller[ri].skreddersydde.length >= R_MAKS_SKR_I_ROLLE) throw new RFeil('Tilgangsprofilen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
       }
       const navn = rTekst(b.navn ?? '', 'navn', R_NAVN_MAKS, true);
       unikt(ws.pakker, navn, null, 'en skreddersydd pakke');
@@ -1465,7 +1465,7 @@ async function pakkerRute(aid, rest, m, { L, ok, kropp }) {
       }
       await lagreWs(ws);
       const a = L.pakkeAntall(s);
-      const hvor = ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen rolle ennå.' : `Laget for rollen ${ws.roller[ri].navn}.`;
+      const hvor = ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen tilgangsprofil ennå.' : `Laget for tilgangsprofilen ${ws.roller[ri].navn}.`;
       await logg(ws, av, 'pakke.opprettet', navn, `${hvor} ${a.tjenester} tjenester, ${a.tilganger} tilganger.`);
       if (ri !== null) await logg(ws, av, 'rolle.endret', ws.roller[ri].navn, `La til den skreddersydde pakken «${navn}».`);
       return ok(201, { pakke: s.id, ...L.visning(ws, meg, id) });
@@ -1480,7 +1480,7 @@ async function pakkerRute(aid, rest, m, { L, ok, kropp }) {
       ws.pakker.splice(i, 1);
       for (const r of ws.roller) r.skreddersydde = r.skreddersydde.filter((x) => x !== gammel.id);
       await lagreWs(ws);
-      await logg(ws, av, 'pakke.slettet', gammel.navn, brukes.length ? 'Fjernet fra ' + (brukes.length > 1 ? 'rollene ' : 'rollen ') + sitat(brukes.map((r) => r.navn)) + '.' : 'Pakken var ikke i bruk.');
+      await logg(ws, av, 'pakke.slettet', gammel.navn, brukes.length ? 'Fjernet fra ' + (brukes.length > 1 ? 'tilgangsprofilene ' : 'tilgangsprofilen ') + sitat(brukes.map((r) => r.navn)) + '.' : 'Pakken var ikke i bruk.');
       return ok(200, L.visning(ws, meg, id));
     }
     const b = kroppen(kropp);

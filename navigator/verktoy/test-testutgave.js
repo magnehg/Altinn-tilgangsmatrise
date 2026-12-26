@@ -272,7 +272,7 @@ let nettleser;
   await klar(side);
   const aid = (await side.evaluate(() => location.hash)).split('/')[2];
   sjekk('koden står ikke i adressen', !(await side.evaluate(() => location.href)).includes('NAV1-') && kode.includes(aid));
-  sjekk('tomt arbeidsområde', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
+  sjekk('tomt arbeidsområde', /Ingen tilgangsprofiler ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
   sjekk('koden huskes ikke uten avkrysning', await side.evaluate(() => !localStorage.getItem('navigator-tu-koder')));
   sjekk('nøkkelen er fjernet fra fanens midlertidige lager etter avkrysning', await side.evaluate(() => !sessionStorage.getItem('navigator-tu-ventende-nokkel')));
 
@@ -400,14 +400,14 @@ let nettleser;
   console.log('Skreddersydd pakke uten rolle, søk på tvers av roller');
   const apiPost = (sti, kropp) => side.evaluate(async ([s, k]) => { const r = await fetch(s, { method: 'POST', headers: { 'X-Nokkel': 'x', 'Content-Type': 'application/json' }, body: JSON.stringify(k) }); return [r.status, await r.json()]; }, [sti, kropp]);
   const ukjentRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', forRolle: 'rfinnes', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
-  sjekk('API (lokalt): ukjent forRolle gir 400 med samme melding som roller.php', ukjentRolle[0] === 400 && ukjentRolle[1].felt === 'forRolle' && ukjentRolle[1].feil === 'Fant ikke rollen pakken skulle legges til (forRolle).', JSON.stringify(ukjentRolle));
+  sjekk('API (lokalt): ukjent forRolle gir 400 med samme melding som roller.php', ukjentRolle[0] === 400 && ukjentRolle[1].felt === 'forRolle' && ukjentRolle[1].feil === 'Fant ikke tilgangsprofilen pakken skulle legges til (forRolle).', JSON.stringify(ukjentRolle));
   const talRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', forRolle: 123, tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
-  sjekk('API (lokalt): forRolle som ikke er tekst gir 400 med samme melding som roller.php', talRolle[0] === 400 && talRolle[1].felt === 'forRolle' && talRolle[1].feil === 'forRolle må være id-en til en rolle.', JSON.stringify(talRolle));
+  sjekk('API (lokalt): forRolle som ikke er tekst gir 400 med samme melding som roller.php', talRolle[0] === 400 && talRolle[1].felt === 'forRolle' && talRolle[1].feil === 'forRolle må være id-en til en tilgangsprofil.', JSON.stringify(talRolle));
   // Altinn-roller er utfaset som kilde for skreddersydde pakker: samme avvisning og melding som roller.php.
   const medRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'X', tilganger: [{ tjeneste: 'altinn-profil-api-varslingsdaresser-for-virksomheter', handlinger: ['read'], kilde: 'rolle:daglig-leder' }] });
   sjekk('API (lokalt): ny tilgang fra en rolle gir 400 med samme melding som roller.php', medRolle[0] === 400 && medRolle[1].felt === 'tilganger'
     && medRolle[1].feil === 'En rolle kan ikke være kilde i en skreddersydd pakke. I Altinn 3 delegeres tilganger som tilgangspakker eller enkelttilganger. Velg en tilgangspakke eller enkelttilgang for «altinn-profil-api-varslingsdaresser-for-virksomheter».', JSON.stringify(medRolle));
-  // Uten forRolle: 201, pakken er felles (lagetFor null, brukes ikke i noen rolle). Slettes igjen så resten av flyten er uendret.
+  // Uten forRolle: 201, pakken er felles (lagetFor null, brukes ikke i noen tilgangsprofil). Slettes igjen så resten av flyten er uendret.
   const utenRolle = await apiPost(`api/arbeidsomrade/${aid}/pakker`, { navn: 'API felles', tilganger: [{ tjeneste: 'udir-tilsyn-les', handlinger: ['access'], kilde: 'enkelttilgang' }] });
   const utenRollePakke = (utenRolle[1].pakker || []).find((p) => p.id === utenRolle[1].pakke);
   sjekk('API (lokalt): POST uten forRolle gir 201 med lagetFor null og brukesI []', utenRolle[0] === 201 && !!utenRollePakke && utenRollePakke.lagetFor === null
@@ -417,7 +417,7 @@ let nettleser;
     sjekk('API (lokalt): pakken uten rolle kan slettes igjen', slettet === 200, String(slettet));
   }
   await gaa(side, `#/roller/${aid}`);
-  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle roller/.test(await tekst(side, '.r-sidekolonne')));
+  sjekk('oversikt: hjelpeteksten sier at pakkene kan brukes i alle roller', /kan brukes i alle tilgangsprofiler/.test(await tekst(side, '.r-sidekolonne')));
   await side.click('#r-ny-skr-felles');
   await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
   await klar(side);
@@ -450,7 +450,7 @@ let nettleser;
   await side.click('#r-lagre-pakke');
   await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid, { timeout: 15000 });
   await klar(side);
-  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen rolle', /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')) && /brukes ikke i noen rolle/.test(await tekst(side, '#r-skrliste li:first-child')), await tekst(side, '#r-skrliste'));
+  sjekk('pakken uten rolle står i oversikten og brukes ikke i noen tilgangsprofil', /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')) && /brukes ikke i noen tilgangsprofil/.test(await tekst(side, '#r-skrliste li:first-child')), await tekst(side, '#r-skrliste'));
   const fellesLagret = await side.evaluate(async (a) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': 'x' } })).json()).pakker.find((p) => p.navn === 'Felles lederstøtte'), aid);
   sjekk('API (lokalt): lagetFor null og brukesI tom', fellesLagret && fellesLagret.lagetFor === null && fellesLagret.brukesI.length === 0, JSON.stringify(fellesLagret));
   await side.fill('#r-skrsok', 'lederstøtte');
@@ -471,13 +471,13 @@ let nettleser;
   sjekk('«Legg til eksisterende» finner på tjenestetittel (ikke i pakkenavnet)', !/lederstøtte/i.test(fellesTjTittel) && /Felles lederstøtte/.test(await tekst(side, '#r-eks-treff')), `${fellesTjTittel}: ${await tekst(side, '#r-eks-treff')}`);
   await side.fill('#r-eks-sok', 'lederstøtte');
   sjekk('søket finner pakken uten rolle', /1 pakke kan legges til/.test(await tekst(side, '#r-eks-status')) && /Felles for arbeidsområdet/.test(await tekst(side, '#r-eks-treff')));
-  await side.click('#r-eks-treff button[aria-label="Legg til Felles lederstøtte i rollen"]');
+  await side.click('#r-eks-treff button[aria-label="Legg til Felles lederstøtte i tilgangsprofilen"]');
   await side.waitForFunction(() => /Felles lederstøtte/.test(document.querySelector('#r-gr-skr')?.textContent || ''));
   await side.click('#r-lagre-rolle');
   await side.waitForFunction(() => /\/rolle\/r[0-9a-f]+$/.test(location.hash), null, { timeout: 15000 });
   await klar(side);
   const assistent = (await side.evaluate(() => location.hash)).split('/').pop();
-  sjekk('rollen med den felles pakken er lagret', /Felles lederstøtte/.test(await tekst(side, '#r-gr-skr')) && /brukes i 1 rolle/.test(await tekst(side, '#r-gr-skr')), await tekst(side, '#r-gr-skr'));
+  sjekk('rollen med den felles pakken er lagret', /Felles lederstøtte/.test(await tekst(side, '#r-gr-skr')) && /brukes i 1 tilgangsprofil/.test(await tekst(side, '#r-gr-skr')), await tekst(side, '#r-gr-skr'));
   await gaa(side, `#/roller/${aid}`);
   await side.fill('#r-skrsok', 'assistent');
   sjekk('søk i oversikten finner på rollenavn (ikke i pakkenavnet)', (await side.$$eval('#r-skrliste > li[data-pakke]', (l) => l.length)) === 1 && /Felles lederstøtte/.test(await tekst(side, '#r-skrliste')), await tekst(side, '#r-skrliste'));
@@ -619,7 +619,7 @@ let nettleser;
   await side.click('#r-b-ok');
   await side.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
   await klar(side);
-  sjekk('rollen er slettet', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')));
+  sjekk('rollen er slettet', /Ingen tilgangsprofiler ennå/.test(await tekst(side, '#innhold .h1')));
   await gaa(side, `#/roller/${aid}/innstillinger`);
   await side.click('#r-gjenopprett');
   await side.fill('#r-gjenopprett-tekst', '{"tull":1}');

@@ -12,12 +12,12 @@ INDEX = [
      '<link rel="stylesheet" href="assets/testutgave.css">\n'
      '<script src="assets/testutgave.js"></script>\n'
      '<script type="module" src="assets/app.js"></script>'),
-    # Merket «Testutgave» ved navnet (navnet selv er uendret).
+    # Merket «Beta» ved navnet (navnet selv er uendret).
     # Det synlige slagordet står først i navnet, i samme rekkefølge som på skjermen (WCAG 2.5.3).
     ('<a class="merke" href="#/" aria-label="Navigatøren – Skaper oversikt over dine Altinn-tilganger. Til forsiden">',
-     '<a class="merke" href="#/" aria-label="Navigatøren Testutgave – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
+     '<a class="merke" href="#/" aria-label="Navigatøren Beta – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
     ('        <span class="merke-navn">Navigatøren</span>\n',
-     '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span> <span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
+     '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span> <span class="tu-merke tu-ui" aria-hidden="true">Beta</span></span>\n'),
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
      '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'

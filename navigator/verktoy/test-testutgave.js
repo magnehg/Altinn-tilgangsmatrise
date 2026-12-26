@@ -11,7 +11,7 @@
  * samme reglene som deklareres for nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
- * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Testutgave»,
+ * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Beta»,
  * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang via «Legg til»-menyen, én samlet liste
  * (offisielle pakker → skreddersydde → enkelttilganger), «Alle enkelttilganger rollen gir» tematisk, skreddersydd pakke for rollen og
  * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til» → «Skreddersydd», samlet
@@ -113,7 +113,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   if (!b || bTekst !== bunn) avvik.push('bunntekst');
   if (!/Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
   if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/Navigatøren/g, ''))) avvik.push('feil navn i teksten');
-  if (!document.querySelector('.tu-merke') || document.querySelector('.tu-merke').textContent !== 'Testutgave') avvik.push('merket «Testutgave»');
+  if (!document.querySelector('.tu-merke') || document.querySelector('.tu-merke').textContent !== 'Beta') avvik.push('merket «Beta»');
   return avvik;
 }, BUNNTEKST);
 
@@ -183,7 +183,7 @@ let nettleser;
   sjekk('Utforsk: Esc lukker megamenyen og gir fokus til knappen', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp')));
   await gaa(side, '#/');
   sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#hoyre .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
-  sjekk('navn, logo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('navn, logo, tittel, bunntekst og merket «Beta»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
   sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle brukerdata slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');

@@ -61,7 +61,7 @@ input.tu-kode { width: 100%; box-sizing: border-box; }
   .tu-start { grid-template-columns: 1fr; }
 }
 /* Smal skjerm: når «Rediger tekster» vises (eieren), får verktøyene en egen rad under navnet, så knappen aldri
-   ligger oppå navnet, merket «Testutgave» eller undertittelen. */
+   ligger oppå navnet, merket «Beta» eller undertittelen. */
 @media (max-width: 700px) {
   .tu-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
   .merke-under { white-space: normal; }

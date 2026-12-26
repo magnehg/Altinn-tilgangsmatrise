@@ -3620,10 +3620,17 @@ const grafen = (side) => side.evaluate(() => {
     const ferdigPille = await ks.evaluate(() => { const p = document.querySelector('#hoyre .k-status-pille'); return getComputedStyle(p).color + '/' + getComputedStyle(p).backgroundColor; });
     sjekk('detaljkort: status «Aktiv» vises som vanlig pille («Status: Aktiv», samme farge som «Fullført») uten avviksvarsel', ak.status === 'Status: Aktiv' && ak.avvik === null && akPille.klasse === 'k-status'
       && akPille.farge === ferdigPille, JSON.stringify([ak.status, ak.avvik, akPille, ferdigPille]));
-    // pakke som bare lister tjenesten uten regel, teller ikke i ikonene øverst
+    // pakke som bare lister tjenesten uten regel, teller ikke i ikonene øverst (ingen slike i dataene nå, så regelen tas ut av svarene)
+    const utenRegel = async (rt) => { const sv = await rt.fetch(), j = await sv.json();
+      if (j.gisAv) { j.gisAv.pakker.forEach((x) => { x.handlinger = []; }); j.gisAv.roller = j.gisAv.roller.filter((x) => x.gruppe !== 'er'); }
+      (j.tilganger || []).filter((x) => x.tjeneste.id === 'app_dsb_farligstoff').forEach((x) => { x.handlinger = []; });
+      return rt.fulfill({ response: sv, json: j }); };
+    const URF = /\/api\/(tjeneste\/app_dsb_farligstoff|pakke\/sikkerhet-og-internkontroll)/;
+    await ks.route(URF, utenRegel);
     await ks.evaluate(() => { location.hash = '#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff'; });
     await ventKort('#/pakke/sikkerhet-og-internkontroll/app_dsb_farligstoff');
     const ur = await kortet();
+    await ks.unroute(URF, utenRegel);
     sjekk('detaljkort: en pakke uten regel med handlinger gir ikke noe ikon øverst (kortet motsier ikke seg selv)', !ur.ikoner.includes('er') && /lister tjenesten, men det finnes ingen regel/.test(ur.gir || ''), JSON.stringify([ur.ikoner, ur.gir]));
     // «Les hele beskrivelsen» kommer tilbake når kortet blir smalere (zoom, mindre vindu), og går bort igjen når teksten får plass
     await ks.evaluate((h) => { location.hash = h; }, KORT);

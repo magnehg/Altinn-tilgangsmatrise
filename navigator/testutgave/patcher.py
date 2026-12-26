@@ -39,6 +39,8 @@ APP = [
     ("        h('button', { type: 'button', class: 'knapp sekundar liten', onclick: lastNed }, "
      "h('span', { class: 'ikon-boks', html: ikon.last, 'aria-hidden': 'true' }), 'Last ned JSON'),\n",
      ''),
+    # Testutgaven har ingen server, så dataene oppdateres ikke.
+    (' Løsningen oppdateres med ferske data fra Altinn hver time.', ' Dataene er fra byggetidspunktet.'),
 ]
 
 # Om-siden beskriver Ditt arbeidsområde med egen server (e-post, kontofil, delingslenke). I testutgaven gjelder noe annet;

@@ -127,7 +127,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-sokrad .r-felt { max-width: 380px; }
 
 /* rolleoversikt */
-.r-rolleliste, .r-wsliste, .r-skrliste, .r-lesliste, .r-tjliste, .r-treffliste, .r-ipakken-liste, .r-medlemmer, .r-lesrader { list-style: none; margin: 0; padding: 0; }
+.r-rolleliste, .r-wsliste, .r-skrliste, .r-lesliste, .r-tjliste, .r-treffliste, .r-ipakken-liste, .r-medlemmer { list-style: none; margin: 0; padding: 0; }
 .r-rolleliste { display: flex; flex-direction: column; gap: 12px; }
 .r-rollekort { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 110px; gap: 14px 24px; align-items: start; }
 .r-rollekort:hover, .r-rollekort:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -289,8 +289,6 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
 .r-leskort[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .r-lesdetalj { display: flex; flex-direction: column; gap: 14px; }
 .r-lesseksjon { border-top: 1px solid var(--l2); padding-top: 12px; }
-.r-lesrader { display: flex; flex-direction: column; gap: 8px; }
-.r-lesrader li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 
 /* logg */
 .r-filterknapper { display: flex; flex-wrap: wrap; gap: 6px; }

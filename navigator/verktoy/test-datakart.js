@@ -4854,6 +4854,63 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('«Data for», ikoner og filterrad: ingen JavaScript-feil', kfeil.length === 0, kfeil.join(' | '));
   }
 
+  // ---------- svar som kommer etter at brukeren har gått videre, og egne roller i Datakart (egen kontekst) ----------
+  {
+    const sk = await nettleser.newContext({ viewport: { width: 1280, height: 900 } });
+    const sf = [];
+    // arbeidsområdet er falskt: «innlogget» er nøkkelen i localStorage, og svaret kommer fra testen
+    const AID = 'a'.repeat(20);
+    const vent = (ms) => new Promise((r) => setTimeout(r, ms));
+    await sk.route('**/api/arbeidsomrade/' + AID, async (r) => { await vent(500); await r.fulfill({ json: { id: AID, pakker: [], oppslag: { pakker: { 'a-ordning': {} }, roller: {}, tjenester: {} },
+      roller: [{ id: 'r1', navn: 'Lønn og personal', pakker: ['a-ordning'], altinnRoller: [], enkelttilganger: [], skreddersydde: [] }] } }); });
+    const ny = async (hash) => {
+      const s = await sk.newPage();
+      s.on('pageerror', (e) => sf.push(e.message));
+      await s.route('**/api/kart*', async (r) => { await vent(800); await r.continue(); });
+      await s.goto(BASIS + '/' + hash);
+      return s;
+    };
+    const til = (s, hash) => s.evaluate((h) => { location.hash = h; }, hash);
+    for (const fra of ['#/om', '#/datakart']) {
+      const s = await ny('#/');
+      await s.waitForSelector('#innhold .h1');
+      await til(s, fra);
+      await s.waitForTimeout(100);
+      await til(s, '#/pakke/a-ordning');
+      await s.waitForTimeout(1500);
+      const v = await s.evaluate(() => [document.querySelector('#innhold .h1').textContent, document.title, [...document.querySelectorAll('[aria-current="page"]')].map((e) => e.textContent).join()]);
+      sjekk(`sent svar: ${fra} som blir ferdig etter at brukeren har gått til en pakke, endrer ikke siden eller brødsmulene`, /A-ordningen/.test(v[0]) && !/Datakart|Om tjenesten/.test(v[1] + v[2]), JSON.stringify(v));
+      await s.close();
+    }
+    const s = await ny('#/tjenester');
+    await s.waitForSelector('#liste-q');
+    await s.evaluate(() => { const q = document.querySelector('#liste-q'); q.value = 'skatt'; q.dispatchEvent(new Event('input', { bubbles: true })); location.hash = '#/'; });
+    await s.waitForTimeout(500);
+    sjekk('søkefeltet i listen rører ikke adressen etter at brukeren har gått videre', await s.evaluate(() => location.hash === '#/') && !sf.length, s.url() + ' ' + sf.join(' | '));
+    // egne roller: ikke logget inn, logget inn, F5 på ArchiMate for egen rolle, og logget ut
+    const egne = () => s.evaluate(() => window.__oversikt.sokKilde().filter((x) => x.type === 'egen').map((x) => x.navn).join());
+    const tilKart = async (hash) => { await til(s, '#/'); await s.waitForTimeout(100); await til(s, hash); await s.waitForSelector('#ov-rot .ov-graf .kart-g-boks, #ov-rot .am-svg'); await s.waitForTimeout(800); };
+    await tilKart('#/datakart');
+    const for0 = await egne();
+    await s.evaluate((a) => { localStorage.setItem('navigator-roller-nokkel', 'x'); localStorage.setItem('navigator-roller-sist', a); }, AID);
+    await tilKart('#/datakart');
+    sjekk('egne roller: kommer i «Vis for» etter innlogging uten at siden lastes på nytt', for0 === '' && await egne() === 'Lønn og personal', JSON.stringify([for0, await egne()]));
+    const AM = '#/datakart?visning=archimate&utsnitt=egen:r1';
+    await tilKart(AM);
+    await s.reload();
+    await s.waitForSelector('#ov-rot .am-svg');
+    const f5 = await s.evaluate(() => [location.hash, document.querySelector('#ov-am-t').textContent]);
+    sjekk('ArchiMate for en egen rolle tåler F5', f5[0] === AM && /Egen rolle: Lønn og personal/.test(f5[1]), JSON.stringify(f5));
+    await s.evaluate(() => localStorage.removeItem('navigator-roller-nokkel'));
+    for (const hash of ['#/datakart?visning=archimate', '#/datakart?merk=pakke:a-ordning&fra=rolle&egen=r1']) {
+      await tilKart(hash);
+      const u = await s.evaluate(() => [location.hash, window.__oversikt.S.ut, window.__oversikt.S.egen, document.querySelector('#ov-rot').textContent.includes('Lønn og personal')]);
+      sjekk('egne roller: etter utlogging er navnene og valget av egen rolle borte (' + hash + ')', await egne() === '' && !/egen/.test(u[0] + u[1]) && !u[2] && !u[3], JSON.stringify(u));
+    }
+    sjekk('sene svar og egne roller: ingen JavaScript-feil', !sf.length, sf.join(' | '));
+    await sk.close();
+  }
+
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.slice(0, 5).join(' | '));
 
   await nettleser.close();

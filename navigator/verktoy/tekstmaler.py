@@ -660,10 +660,6 @@ def literaler_for(kilde: Kilde, uttrykk: str, foreldre, pos: int):
 TAG_RE = re.compile(r'<!--.*?-->|<(/?)([a-zA-Z][\w-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>', re.S)
 
 
-def norm(t: str) -> str:
-    return re.sub(r'\s+', ' ', t)
-
-
 def attr(a: str, navn: str):
     m = re.search(r'(?:^|\s)' + navn + r'\s*=\s*("([^"]*)"|\'([^\']*)\')', a)
     if not m:

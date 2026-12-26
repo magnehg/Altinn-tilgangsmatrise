@@ -249,7 +249,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .egenskaper dd { margin: 4px 0 0; overflow-wrap: break-word; hyphens: auto; }
 .egenskaper dd.med-ikon { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .egenskaper dd.med-ikon svg { stroke: var(--accent); }
-.egenskaper dd.hl-rad { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .egenskaper a { font-weight: 600; }
 .ekstern svg { stroke: currentColor; vertical-align: -2px; margin-left: 4px; }
 .ogsa { margin-top: 20px; background: var(--l1); border: 1px solid var(--l4); border-radius: 8px; padding: 20px 20px 14px; }
@@ -437,7 +436,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kontakt-etikett { flex: 0 0 6.5em; color: var(--muted); }
 .kontakt-linje > span:last-child { min-width: 0; }
 .ogsa-lenke .navn { display: flex; flex-direction: column; gap: 5px; }
-.ogsa-navn { overflow-wrap: break-word; hyphens: auto; }
 .andre { margin-top: 20px; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; padding: 18px 20px 14px; }
 .andre h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .andre .tall { font-size: 14px; color: var(--muted); }

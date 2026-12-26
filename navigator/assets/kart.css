@@ -388,11 +388,8 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 /* Raster har svarte kanter, og aksent, aksentblekk og tekst er alle svarte: 30–69 får mørkegrått, så det skiller seg fra 70+ */
 [data-tema="raster"] .ov { --ov-kant: var(--l5); --ov-k3: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
 .ov-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ov-verktoy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
 .ov-felt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ov-felt label, .ov-etikett { font-size: 13px; font-weight: 700; color: var(--text2); }
-.ov-felt-omrade { flex: 0 1 440px; }
-.ov-felt-omrade select { width: 100%; max-width: 100%; cursor: pointer; }
 .ov-panel { min-width: 0; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .ov-panel-hode h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
 .ov-sum { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
@@ -545,7 +542,6 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 @media (max-width: 640px) {
   .ov-rutenett .ov-rad { min-width: 112px; max-width: 150px; white-space: normal; font-size: 13px; }
   .ov-celle { min-width: 46px; }
-  .ov-felt-omrade { flex-basis: 100%; }
 }
 @media (pointer: coarse) {
   .ov-celle { min-width: 44px; height: 44px; }

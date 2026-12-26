@@ -931,7 +931,6 @@ export async function testLeggUtfasedeValgIEksempel(rid, altinnRoller = [], enke
 export async function testEksempelPakker() { return klon((await eksempel()).ws.pakker); }
 
 /* ---------- ruting (samme kall som api/roller.php) ---------- */
-export const erRute = (navn) => ['konto', 'arbeidsomrade', 'delt'].includes(navn);
 
 async function grunnlag() {
   const api = nettleserApi();
@@ -1051,7 +1050,6 @@ export async function status(ms = 12000) {
   if (t.venter) return { venter: true, db: false, id: null };
   return { venter: false, db: !!t.db, id: t.id, eier: t.eier, kanSkrive: t.kanSkrive };
 }
-export async function minId() { return (await kobleTil()).id; }
 
 /**
  * Svarer på ett kall til Egne roller. sti er delen etter «api/», qs spørrestrengen, hoder et objekt med

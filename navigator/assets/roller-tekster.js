@@ -213,7 +213,6 @@ export const T = {
   ingenSkr: 'Ingen skreddersydde pakker ennå. En skreddersydd pakke lages én gang for arbeidsområdet, her eller inne i en rolle, og kan så legges til i alle roller.',
   redaktorerAntall: (n) => `Redaktører (${n})`,
   bareDeg: (m) => `Bare deg (${m}, eier). Legg til flere under «Del arbeidsområdet».`,
-  ingenEndringer: 'Ingen endringer ennå.',
 
   /* ---------- RS09 rolle ---------- */
   nyRolleTittel: 'Ny rolle',
@@ -520,7 +519,6 @@ export const T = {
   omSidenKort: 'Om-siden',
   slettWs: 'Slett arbeidsområdet',
   slettWsTekst: (r, p) => `Sletter alle ${fl(r, 'rolle', 'roller')}, ${fl(p, 'skreddersydd pakke', 'skreddersydde pakker')}, delingslenken, redaktørlisten og endringsloggen. Delingslenken slutter straks å virke. Kan ikke angres.`,
-  bareEier: 'Bare eieren kan gjøre dette.',
   wsSlettet: 'Arbeidsområdet er slettet.',
 
   /* ---------- RS17 bekreftelser ---------- */

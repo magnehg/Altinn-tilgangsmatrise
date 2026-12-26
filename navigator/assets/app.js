@@ -2069,11 +2069,12 @@ async function rapportModell(R, type, id) {
   return null;
 }
 async function apneRapportFor(knapp) {
+  const nr = tilstand.teller;
   knapp.setAttribute('aria-busy', 'true');
   try {
     const R = await lastRapport();
     const m = await rapportModell(R, knapp.dataset.rapport, knapp.dataset.rapportId);
-    if (m) R.apneRapport(m);
+    if (m && nr === tilstand.teller) R.apneRapport(m);
   } catch (f) {
     meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
   } finally { knapp.removeAttribute('aria-busy'); }
@@ -2082,6 +2083,7 @@ async function apneRapportFor(knapp) {
  *  i begge tilfeller med PNG og SVG av kartet (eller av grafen i «Velg klynge» når den er åpen). */
 async function apneKartRapport(knapp) {
   if (!kart.inst) return;
+  const nr = tilstand.teller;
   knapp.setAttribute('aria-busy', 'true');
   try {
     const R = await lastRapport();
@@ -2094,6 +2096,7 @@ async function apneKartRapport(knapp) {
       m = R.modellKart({ id: v ? v.type + '-' + v.id : 'utsnitt', tittel: tekstAv('.kart-sti-valgt') ? 'Datakart: ' + tekstAv('.kart-sti-valgt') : 'Datakart', valgt: tekstAv('.kart-sti-valgt'), status: tekstAv('.kart-status'), vis }, rapportKontekst());
     }
     const graf = () => rot.querySelector('.kart-kl .kart-panel-innhold > div');
+    if (nr !== tilstand.teller) return;
     R.apneRapport(m, {
       bilde: () => graf() || rot.querySelector('.kart-flate'),
       utelat: '.kart-skuff, .kart-tip, .kart-lp, .kart-oy-tip',
@@ -2108,11 +2111,13 @@ async function apneKartRapport(knapp) {
  *  og PNG og SVG av treet (i full størrelse) eller av rutenettet. Innholdet lages av Oversikt.rapport() i kart.js. */
 async function apneOversiktRapport(knapp) {
   if (!kart.ov) return;
+  const nr = tilstand.teller;
   knapp.setAttribute('aria-busy', 'true');
   try {
     const R = await lastRapport();
     const r = kart.ov.rapport();
     if (!r) { meld('Det er ingenting å lage rapport av med innstillingene dine.'); return; }
+    if (nr !== tilstand.teller) return;
     R.apneRapport(R.modellOversikt(r.info, rapportKontekst()), { bilde: r.bilde, bildeOppsett: r.oppsett, utelat: r.utelat, pseudo: r.pseudo, bildeNavn: r.bildeNavn, bildeEtikett: r.bildeEtikett });
   } catch (f) {
     meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
@@ -2337,6 +2342,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
   tegn(false);
   let t = 0;
   const oppdater = () => {
+    if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
     f.q = $('#enk-q').value;
     f.eier = $('#enk-eier').value;
     f.vis = $('#enk-vis').value;
@@ -2533,6 +2539,7 @@ ${s.felt.join('\n')}
   tegn(false);
   let t = 0;
   const oppdater = () => {
+    if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
     for (const k of LISTE_FELT[side]) { const el = $('#liste-' + k); if (el) f[k] = el.value; }
     try { history.replaceState(history.state, '', location.pathname + location.search + listeHash(side, f)); } catch (e) { /* ignorer */ }
     oppdaterBryter();
@@ -2679,6 +2686,7 @@ function kartHode(om, ...ekstra) {
 async function visDatakart(rute, nr) {
   if (erNettverk(rute.q)) await visNettverk(rute, nr);
   else await visOversikt(rute, nr);
+  if (nr !== tilstand.teller) return;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Datakart' }]);
 }
 /** #/datakart: klyngeoversikten (standard) og «Hvem eier hva», med visningsbryteren. Tilstanden står i adressen (se Oversikt i kart.js). */
@@ -2698,9 +2706,10 @@ async function visOversikt(rute, nr) {
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
     kart.oFiltre = tilstand.for;
     if (navigator.webdriver) window.__oversikt = kart.ov; // bare for testene (verktoy/test-datakart.js, Playwright)
-  } else if (!midt.contains(kart.oSeksjon)) {
-    midt.replaceChildren(kart.oSeksjon);
-  }
+  } else kart.ov.hentEgne(); // ut- og innlogging og endrede roller siden sist
+  // En egen rolle i adressen (F5, lagret lenke) finnes først når de egne rollene er hentet.
+  if (/utsnitt=egen(:|%3A)/i.test(rute.q)) { await kart.ov.egneLov; if (nr !== tilstand.teller) return; }
+  if (!midt.contains(kart.oSeksjon)) midt.replaceChildren(kart.oSeksjon);
   $('#hoyre').innerHTML = '';
   if (kart.oFiltre !== tilstand.for) { kart.oFiltre = tilstand.for; kart.ov.settFiltre({ for: tilstand.for }); }
   kart.ov.settHash(rute.q);
@@ -2780,12 +2789,13 @@ const OM_DELER = [
   ['hva', 'Hva Navigatøren er'], ['enkelttilganger', 'Enkelttilganger'], ['roller', 'Roller og tilgangspakker'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['datakart', 'Datakart'], ['mangler', 'Kjente mangler'],
   ['egne-roller', 'Ditt arbeidsområde'], ['personvern', 'Personvern'], ['oppdatering', 'Oppdatering'], ['teknisk', 'Teknisk'], ['lisenser', 'Lisenser'],
 ];
-async function visOm(rute) {
+async function visOm(rute, nr) {
   // Om-siden bruker tall for hele datasettet, uten filtre.
   const [m, kartData] = await Promise.all([
     api('meta', { filtre: false }),
     api('kart', { filtre: false }).catch(() => null),
   ]);
+  if (nr !== tilstand.teller) return;
   const kt = (kartData && kartData.tema) || {};
   const a = m.antall;
   const km = m.kjenteMangler || {};
@@ -2970,6 +2980,7 @@ async function vis({ filterEndring = false } = {}) {
     tegnOmrader();
     $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Tips og nytt</a> <a href="#/endringer">Endringer</a>`;
   } catch (f) {
+    if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
     return;
@@ -3055,13 +3066,11 @@ function initHandlinger() {
 
 /* ---------- søk ---------- */
 const sokFelt = $('#sok-felt');
-/* Plassholderen i søkefeltet. På smal skjerm får forsiden en kortere tekst, så den ikke kuttes midt i et ord. */
-const smalSkjerm = window.matchMedia('(max-width: 520px)');
+/* Plassholderen i søkefeltet. */
 function settPlassholder(type) {
   sokFelt.placeholder = type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder'
     : 'Søk i pakker, tjenester, roller og eiere';
 }
-smalSkjerm.addEventListener('change', () => { const r = lesRute(); settPlassholder(r.type === 'datakart' && !iNettverk(r) ? 'oversikt' : r.type); });
 const sokPanel = $('#sok-panel');
 const sokListe = $('#sok-liste');
 let sokTimer = 0;

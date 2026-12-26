@@ -1116,10 +1116,7 @@ export function apneRapport(m, opt = {}) {
       if (aktiv) aktiv.sist = { filnavn, resultat: r };
     } catch (f) { sett('Kunne ikke lage filen. ' + (f && f.message ? f.message : '')); }
   };
-  const filKnapper = FORMATER.map((f) => knapp('rapport-fil-' + f.id, f.navn, f.tittel, () => {
-    const fil = lagFil(m, f.id);
-    return lastNed(fil.filnavn, () => fil.data, fil.mime, f.navn);
-  }));
+  const filKnapper = FORMATER.map((f) => knapp('rapport-fil-' + f.id, f.navn, f.tittel, () => lastNed(filnavnFor(m, f.ext), () => lagFil(m, f.id).data, f.mime, f.navn)));
   const bildeKnapper = opt.bilde ? BILDEFORMATER.map((f) => knapp('rapport-bilde-' + f.id, f.navn, f.tittel, () => lastNed(filnavnFor(m, f.ext), async () => {
     const angre = opt.bildeOppsett ? opt.bildeOppsett() : null;
     let svg;

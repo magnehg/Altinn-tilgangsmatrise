@@ -3643,13 +3643,23 @@ const OV_UI = {
     } else { this.gaa({ mk: '', mm: [], fra: '', egen: '' }); this.meld('Markeringen er fjernet.'); }
     const inp = this.rot.querySelector('#ov-visfor'); if (inp) inp.focus();
   },
-  /** De egne rollene (opt.egneRoller i app.js), hentet én gang; tegner «Vis for» og brikken på nytt når de kommer. */
+  /** De egne rollene (opt.egneRoller i app.js), hentet på nytt hver gang Datakart vises; tegner «Vis for» og brikken på
+   *  nytt når de kommer. De gamle tømmes først, så de ikke tegnes etter utlogging. */
   hentEgne() {
-    if (this.egneLov || !this.opt.egneRoller) return;
-    this.egneLov = Promise.resolve().then(() => this.opt.egneRoller()).then((e) => {
-      if (!e || !Array.isArray(e.roller)) return;
-      this.egne = e; this.skMemo = null;
-      if (this.S.vis === 'archimate' && this.S.ut.startsWith('egen:')) this.S = this.gyldig(this.S);
+    if (!this.opt.egneRoller) return;
+    this.egne = null; this.skMemo = null; this.amC = null;
+    const lov = this.egneLov = Promise.resolve().then(() => this.opt.egneRoller()).then((e) => {
+      if (lov !== this.egneLov) return; // et eldre svar
+      if (e && Array.isArray(e.roller)) { this.egne = e; this.hadde = true; this.skMemo = null; this.amC = null; }
+      else if (this.hadde) {
+        // de egne rollene er borte (utlogget): valget av en egen rolle skal ikke bli stående
+        this.hadde = false;
+        const S = this.S;
+        if (S.egen) Object.assign(S, { egen: '', mm: [], mk: '', fra: '' });
+        if (S.ut.startsWith('egen:')) S.ut = '';
+        this.S = this.gyldig(S);
+        this.skrivHash(false);
+      } else return;
       if (this.rot.isConnected) this.tegn();
     }).catch(() => {});
   },

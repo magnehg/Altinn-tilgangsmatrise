@@ -1009,9 +1009,10 @@ sjekk('index.html: <title> med «tilganger.no»', $r['status'] === 200 && (bool)
 sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no #u', $html));
 sjekk('index.html: logoen «Ring gjennom» (aria-hidden, alle fem deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
     && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">tilganger.no</span>'));
-sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
+sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
+sjekk('favicon.ico i webroten (nettlesere uten støtte for SVG-ikon)', hent('GET', '/favicon.ico')['status'] === 200);
 $f = hent('GET', '/assets/favicon.svg');
 sjekk('favicon.svg: 200, SVG med logoen «Ring gjennom» (grønn ring, kobberfarget nål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
     && str_contains($f['kropp'], 'M40.74 12.36A21.5') && str_contains($f['kropp'], '#5fb0a3') && str_contains($f['kropp'], '#c9822f'));

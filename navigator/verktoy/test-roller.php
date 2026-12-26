@@ -1217,7 +1217,7 @@ sjekk('… og den ukjente lenkefila slettes når den er eldre enn en lenke kan l
 echo "innlegg (Tips og nytt og tekstene på Om-siden)\n";
 $SKR = logg_inn('skribent@eksempel.kommune.no')['nokkel'];
 $x = hent('GET', '/api/innlegg');
-sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'enkelttilganger'], vis($x));
+sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'spk-min-virksomhet'], vis($x));
 $ny = ['tittel' => 'Nytt om pakker', 'tekst' => 'Se [[pakke:hovedadministrator]] og [[eier:finnes-ikke|den gamle]].', 'utkast' => true];
 sjekk('POST uten innlogging gir 401, og som en annen enn skribenten 403', hent('POST', '/api/innlegg', $ny)['status'] === 401 && hent('POST', '/api/innlegg', $ny, n($NE))['status'] === 403);
 $x = hent('POST', '/api/innlegg', $ny, n($SKR));

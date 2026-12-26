@@ -11,12 +11,12 @@
       "publisert": true
     },
     {
-      "id": "enkelttilganger",
-      "tittel": "Slik finner du tjenester som kan gis én og én",
-      "tekst": "Noen tjenester kan gis direkte, uten en hel tilgangspakke. Åpne [[side:enkelttilganger|Enkelttilganger]] for å se alle, sortert etter tjenesteeier.",
+      "id": "spk-min-virksomhet",
+      "tittel": "Statens pensjonskasse - Endringer i tilgangsstyringen for \"Min virksomhet\"",
+      "tekst": "I forbindelse med overgang fra Altinn 2 til Altinn 3 har [Statens pensjonskasse](https://www.spk.no/) valgt å flytte tilgangsstyringen til portalen [Min virksomhet](https://www.spk.no/virksomhet/) fra Altinn til en proprietær løsning.\n\nDaglig leder eller styreleder for virksomheten må logge inn i løsningen for å utnevne de som skal ha ansvar for vedlikehold av virksomhetens tilganger til løsningen.\n\n[Informasjon om den nye tilgangsstyringen](https://www.spk.no/virksomhet/tilgang-til-var-selvbetjeningslosning/brukerveiledning-tilganger/) er tilgjengelig hos Statens Pensjonskasse.",
       "forfatter": "tilganger.no",
-      "tid": 1798290600,
-      "endret": 1798290600,
+      "tid": 1797764400,
+      "endret": 1797764400,
       "utkast": false,
       "publisert": true
     }

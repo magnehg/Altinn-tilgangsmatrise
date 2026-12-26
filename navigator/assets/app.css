@@ -189,6 +189,11 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .enk-gruppe:not([open]) > summary { border-bottom: 0; }
 .enk-gruppe > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .enk-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+/* Listene bak nøkkeltallene (#/omrader, #/pakker, #/tjenester, #/rolleliste): samme filter og statuslinje som enkelttilgangene. */
+.liste-gruppe { margin-top: 16px; }
+.liste-tall { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.liste-gruppe .kort-hode h2 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--ab3); }
+.liste-gruppe .kort-hode h2 a:hover { color: var(--accentInk); text-decoration-color: currentColor; }
 .enk-gruppe .mer { padding: 0 20px 14px; margin: 0; font-size: 14px; }
 
 .kort { margin-top: 32px; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; overflow: hidden; }
@@ -865,9 +870,15 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
 .filterlinje .visning { margin-left: auto; }
 /* Nøkkeltallene vises bare på forsiden, i filterraden foran visningsvalgene */
-body:not(.forside-modus) .nokkeltall { display: none; }
+body:not(.forside-modus) .nokkeltall-nav, body:not(.forside-modus) .nokkeltall { display: none; }
 .filterlinje .nokkeltall { margin: 0 0 0 auto; }
-.forside-modus .filterlinje .nokkeltall + .visning { margin-left: 0; }
+/* Tallene lenker til listene sine, så de står i et nav-landemerke. Det har ingen egen boks: dl-en er fortsatt elementet i filterraden. */
+.nokkeltall-nav { display: contents; }
+/* Hele ruten (tallet og etiketten) er trykkflaten til lenken, minst 44 × 44 px med grov peker. */
+.nokkeltall > div { position: relative; }
+.nokkeltall dd a::after { content: ''; position: absolute; inset: 0; }
+@media (pointer: coarse) { .nokkeltall > div { min-height: 44px; min-width: 44px; } }
+.forside-modus .filterlinje .nokkeltall-nav + .visning { margin-left: 0; }
 
 /* ---------- fullmaktsområdene: megamenyen (skissen F6, megameny-koden i app.js) ----------
    Knappen står først i filterraden, foran brødsmulene, adskilt med en tynn strek. Panelet legger seg rett under filterraden,

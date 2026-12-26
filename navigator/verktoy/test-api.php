@@ -371,7 +371,7 @@ sjekk('ugyldig type gir 400', hent('GET', '/api/sok?q=skatt&type=tull')['status'
 echo "gamle parametre (versjon=, a2=) fra eldre lenker\n";
 // Altinn-versjon er ikke lenger et valg: versjon= og a2= ignoreres (ikke 400), og ingen svar har versjon-felt.
 $gamleRuter = ['/api/meta', '/api/omrader', '/api/pakke/regnskapsforer-lonn', '/api/tjeneste/ske-innrapportering-amelding', '/api/tjeneste/asf_5299_1?alle=1',
-    '/api/sok?q=altinn', '/api/rolle/daglig-leder', '/api/eier/skatteetaten', '/api/enkelttilganger?enkeltvis=alle', '/api/kart'];
+    '/api/sok?q=altinn', '/api/rolle/daglig-leder', '/api/eier/skatteetaten', '/api/enkelttilganger?enkeltvis=alle', '/api/tjenester', '/api/rolleliste', '/api/kart'];
 $ignorert = [];
 foreach ($gamleRuter as $sti) {
     $std = hent('GET', $sti);
@@ -494,6 +494,49 @@ $uten = count(array_filter($a3, fn($t) => $t['enkeltvis'] && ($t['gjelderFor'] ?
 sjekk('for=person/virksomhet følger availableForType; tjenester uten den er med i begge', $vp < 1699 && $vv < 1699 && $vp >= $uten && $vv >= $uten && $vp + $vv >= 1699,
     "$vp / $vv / uten $uten");
 sjekk('meta utvalg følger for= (som /api/enkelttilganger)', (hent('GET', '/api/meta?for=person')['json']['utvalg']['enkelttilganger'] ?? -1) === $vp);
+
+echo "listene bak nøkkeltallene (/api/tjenester og /api/rolleliste)\n";
+foreach (['' => 'alle', '?for=person' => 'person', '?for=virksomhet' => 'virksomhet'] as $qq => $gf) {
+    $u = hent('GET', '/api/meta' . $qq)['json']['utvalg'] ?? [];
+    $x = hent('GET', '/api/tjenester' . $qq);
+    $tj = $x['json'];
+    $rader = array_merge([], ...array_map(fn($g) => $g['tjenester'], $tj['eiere'] ?? []));
+    $forventet = $gf === 'alle' ? ($u['tjenester'] ?? -1) : ($u['tjenesterIPakker'] ?? -1);
+    sjekk("tjenester ($gf): status 200, form og samme tall som nøkkeltallet ($forventet)", $x['status'] === 200 && har_nokler($tj, ['filter', 'antall', 'eiere'])
+        && har_nokler($rader[0] ?? null, ['id', 'tittel', 'enkeltvis', 'synlig', 'gjelderFor', 'antallPakker'])
+        && ($tj['antall']['tjenester'] ?? -2) === $forventet && count($rader) === $forventet && count(array_unique(array_column($rader, 'id'))) === $forventet
+        && ($tj['antall']['enkeltvis'] ?? -1) === count(array_filter($rader, fn($t) => $t['enkeltvis'])) && ($tj['antall']['eiere'] ?? -1) === count($tj['eiere'] ?? [])
+        && ($tj['filter']['for'] ?? '') === $gf, json_encode([$tj['antall'] ?? null, $forventet]));
+    if ($gf !== 'alle') {
+        sjekk("tjenester ($gf): hver tjeneste er med i minst én pakke som vises", count(array_filter($rader, fn($t) => $t['antallPakker'] < 1)) === 0);
+    }
+    $r = hent('GET', '/api/rolleliste' . $qq);
+    $rl = $r['json'];
+    $grupper = array_count_values(array_map(fn($x) => (string) $x['gruppe'], $rl['roller'] ?? []));
+    sjekk("rolleliste ($gf): status 200, 41 roller som nøkkeltallet, 39 i Enhetsregisteret, Privatperson og Konkursbo administrator", $r['status'] === 200
+        && ($rl['antall']['roller'] ?? -1) === ($u['roller'] ?? -2) && count($rl['roller'] ?? []) === 41
+        && $grupper === ['er' => 39, 'folkeregisteret' => 1, 'konkursbo' => 1] && har_nokler($rl['roller'][0] ?? null, ['id', 'navn', 'beskrivelse', 'gruppe', 'visningskilde', 'antallPakker', 'antallPerKonkursbo']),
+        json_encode([$rl['antall'] ?? null, $grupper]));
+}
+$tjA = hent('GET', '/api/tjenester')['json'];
+$navnT = array_column($tjA['eiere'] ?? [], 'navn');
+$sortT = $navnT;
+usort($sortT, fn($a, $b) => strcmp(strtr(mb_strtolower($a), ['æ' => '{', 'ø' => '|', 'å' => '}']), strtr(mb_strtolower($b), ['æ' => '{', 'ø' => '|', 'å' => '}'])));
+sjekk('tjenester: gruppert per tjenesteeier i alfabetisk rekkefølge, 1 699 kan delegeres enkeltvis', $navnT === $sortT && ($tjA['antall']['enkeltvis'] ?? 0) === 1699);
+$rlA = hent('GET', '/api/rolleliste')['json']['roller'] ?? [];
+$perId = array_column($rlA, null, 'id');
+sjekk('rolleliste: Enhetsregisteret først, så Privatperson og Konkursbo administrator; daglig leder gir 134 pakker, konkursbo 3 per bo',
+    ($rlA[0]['gruppe'] ?? '') === 'er' && ($rlA[39]['id'] ?? '') === 'privatperson' && ($rlA[40]['id'] ?? '') === 'innbygger-konkursbo-administrator'
+    && ($perId['daglig-leder']['antallPakker'] ?? 0) === 134 && ($perId['innbygger-konkursbo-administrator']['antallPerKonkursbo'] ?? 0) === 3,
+    json_encode([$perId['daglig-leder'] ?? null, $perId['innbygger-konkursbo-administrator'] ?? null], JSON_UNESCAPED_UNICODE));
+sjekk('rolleliste for=virksomhet: Privatperson gir ingen pakker, daglig leder fortsatt 134',
+    (function () { $l = array_column(hent('GET', '/api/rolleliste?for=virksomhet')['json']['roller'] ?? [], null, 'id'); return ($l['privatperson']['antallPakker'] ?? -1) === 0 && ($l['daglig-leder']['antallPakker'] ?? 0) === 134; })());
+foreach (['/api/tjenester?for=xx' => 400, '/api/rolleliste?for=xx' => 400, '/api/tjenester/x' => 404, '/api/rolleliste/x' => 404, '/api/tjenester?for%5B%5D=person' => 400] as $sti => $kode) {
+    sjekk("$sti gir $kode", hent('GET', $sti)['status'] === $kode);
+}
+$e1 = hent('GET', '/api/tjenester');
+sjekk('tjenester: ETag og 304', isset($e1['hoder']['etag']) && hent('GET', '/api/tjenester', ['If-None-Match: ' . $e1['hoder']['etag']])['status'] === 304);
+
 $t = hent('GET', '/api/tjeneste/ske-innrapportering-amelding')['json']['tjeneste'] ?? [];
 sjekk('tjeneste: feltet enkeltvis og synlig', ($t['enkeltvis'] ?? null) === true && array_key_exists('synlig', $t));
 $ikke = array_key_first(array_filter($a3, fn($t) => !$t['enkeltvis']));
@@ -635,6 +678,10 @@ sjekk('søk med ord som traff Altinn 2-tjenester og -roller', $skitne === [], im
 $skitne = [];
 foreach (['', '?enkeltvis=0', '?enkeltvis=alle', '?enkeltvis=alle&for=person', '?enkeltvis=alle&q=altinn', '?enkeltvis=alle&q=migrert', '?enkeltvis=alle&eier=bronnoysundregistrene'] as $q) {
     $sjekkRen('/api/enkelttilganger' . $q);
+}
+foreach (['', '?for=person', '?for=virksomhet'] as $q) {
+    $sjekkRen('/api/tjenester' . $q);
+    $sjekkRen('/api/rolleliste' . $q);
 }
 sjekk('enkelttilganger (alle filtre)', $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
 $borte = [];

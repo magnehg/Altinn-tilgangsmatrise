@@ -14,6 +14,10 @@
  *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle
  *     Tjenestene gruppert per tjenesteeier, med feltet enkeltvis. Standard enkeltvis=1: bare tjenester som kan
  *     delegeres enkeltvis (delegable i tjenesteregisteret). q søker i tittel og id, eier= er en eier-id.
+ *   GET /api/tjenester?for=…
+ *     Tjenestene gruppert per tjenesteeier, til listen bak nøkkeltallet Tjenester. Med for= bare tjenestene i pakkene som vises.
+ *   GET /api/rolleliste?for=…
+ *     Rollene som telles i nøkkeltallet Roller, med antall tilgangspakker som følger av rollen.
  * Enkelttilganger: hver tjeneste har feltet enkeltvis (true når tjenesten kan delegeres enkeltvis, i tillegg til via
  *   tilgangspakker). Lister med tjenester (pakke, eier, rolle, søk, enkelttilganger) tar enkeltvis=1 for å vise bare
  *   slike tjenester (enkeltvis=0: bare dem som ikke kan). Altinn avgjør hva den enkelte faktisk får delegert.
@@ -910,6 +914,91 @@ function rute_enkelttilganger(array $D): array
     ];
 }
 
+/**
+ * GET /api/tjenester: tjenestene gruppert per tjenesteeier (alfabetisk), til listen bak nøkkeltallet Tjenester.
+ * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller).
+ * antallPakker teller pakkene som vises og gir tjenesten.
+ */
+function rute_tjenester(array $D): array
+{
+    $f = filtre();
+    $iPakker = [];
+    foreach ($D['omradeliste'] as $o) {
+        if ($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) {
+            continue;
+        }
+        foreach ($o['pakker'] as $pid) {
+            $p = $D['pakker'][$pid];
+            if (!pakke_synlig($D, $p, $f)) {
+                continue;
+            }
+            foreach (array_keys(pakke_tilganger($D, $p)) as $tid) {
+                $iPakker[(string) $tid] = ($iPakker[(string) $tid] ?? 0) + 1;
+            }
+        }
+    }
+    $grupper = [];
+    $antall = ['tjenester' => 0, 'enkeltvis' => 0];
+    foreach ($D['tjenester'] as $tid => $t) {
+        $tid = (string) $tid;
+        if ($f['gruppe'] !== null && !isset($iPakker[$tid])) {
+            continue;
+        }
+        $e = !empty($t['enkeltvis']);
+        $antall['tjenester']++;
+        $antall['enkeltvis'] += $e ? 1 : 0;
+        $gid = $t['eierId'] ?? '';
+        $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
+        $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => $e,
+            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'antallPakker' => $iPakker[$tid] ?? 0];
+    }
+    $grupper = array_values($grupper);
+    usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));
+    foreach ($grupper as &$g) {
+        usort($g['tjenester'], fn($a, $b) => sammenlign_norsk($a['tittel'], $b['tittel']));
+    }
+    unset($g);
+    $antall['eiere'] = count($grupper);
+    return [
+        'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
+        'antall' => $antall,
+        'eiere' => $grupper,
+    ];
+}
+
+/** Rekkefølgen på gruppene i rollelisten: roller i Enhetsregisteret, Privatperson og Konkursbo administrator. */
+const ROLLELISTE_ORDEN = ['er' => 0, 'folkeregisteret' => 1, 'konkursbo' => 2];
+
+/**
+ * GET /api/rolleliste: rollene som telles i nøkkeltallet Roller (telles i roller.json), sortert etter gruppe og navn.
+ * antallPakker teller tilgangspakkene som følger av rollen og vises med for=. antallPerKonkursbo er pakkene en
+ * konkursbo-administrator får for hvert konkursbo (uten filter, som på rollesiden).
+ */
+function rute_rolleliste(array $D): array
+{
+    $f = filtre();
+    $ut = [];
+    foreach ($D['roller'] as $r) {
+        if (!rolle_telles($r)) {
+            continue;
+        }
+        $n = 0;
+        foreach ($r['pakker'] ?? [] as $pid) {
+            $n += isset($D['pakker'][$pid]) && pakke_synlig($D, $D['pakker'][$pid], $f) ? 1 : 0;
+        }
+        $ut[] = ['id' => $r['id'], 'navn' => $r['navn'], 'beskrivelse' => $r['beskrivelse'] ?? '', 'gruppe' => $r['gruppe'] ?? null,
+            'visningskilde' => $r['visningskilde'] ?? (($r['kilde'] ?? '') !== '' ? $r['kilde'] : null), 'antallPakker' => $n,
+            'antallPerKonkursbo' => count($r['pakkerPerKonkursbo'] ?? [])];
+    }
+    usort($ut, fn($a, $b) => (ROLLELISTE_ORDEN[$a['gruppe'] ?? ''] ?? 9) <=> (ROLLELISTE_ORDEN[$b['gruppe'] ?? ''] ?? 9)
+        ?: sammenlign_norsk($a['navn'], $b['navn']));
+    return [
+        'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
+        'antall' => ['roller' => count($ut)],
+        'roller' => $ut,
+    ];
+}
+
 /* ---------- Datakart ---------- */
 
 /** Endres når kartfila skrives på nytt (inngår i ETag-en for /api/kart). */
@@ -1135,7 +1224,7 @@ function kjor(): void
         if (in_array($navn, ['pakke', 'tjeneste', 'rolle', 'eier'], true) && ($arg === null || $arg === '')) {
             throw new ApiFeil('Id mangler.', 400);
         }
-        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'malsystemer'], true) && $arg !== null) {
+        if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
@@ -1160,6 +1249,8 @@ function kjor(): void
             'eier' => rute_eier($D, $arg),
             'sok' => rute_sok($D),
             'enkelttilganger' => rute_enkelttilganger($D),
+            'tjenester' => rute_tjenester($D),
+            'rolleliste' => rute_rolleliste($D),
             'malsystemer' => rute_malsystemer($D),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };

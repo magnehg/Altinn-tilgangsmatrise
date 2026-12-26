@@ -7,6 +7,8 @@
  * Dekker: tom start, søk, velg pakke, grafen i «Velg klynge» (område, pakker, tjenester, piler, «+ N flere», tastatur, tema, smal skjerm), merkelapp ved pekeren over en lenke, klikk på lenken, bytte til
  * liste og tilbake, «Vis i datakart» og «Åpne i liste», fargetema, at utfasede roller og tjenester er fjernet (ingen bryter i Innstillinger, ingen spor i siden,
  * gamle lenker med versjon=/a2= og gamle lagrede valg tåles og ryddes bort), «Gjelder for», at sektorvalget er borte (gammel lagret verdi og sektor= tåles), delbar lenke, bryteren «Standard bredde | Hele bredden» ved kartet og figuren på forsiden, ingen overlappende tekst,
+ * nøkkeltallene i toppfeltet (alle fem lenker til listen sin: #/omrader, #/pakker, #/tjenester, #/rolleliste og #/enkelttilganger, med samme tall
+ *   for alle tre «Gjelder for», søk, filter, fokus på overskriften, ingen konsollfeil og mobil),
  * enkelttilganger (Vis: Enkelttilganger markerer tjenester som kan delegeres enkeltvis, listen #/enkelttilganger med søk og
  * filter, tall i toppfeltet, på oversikten og Om-siden), «Privatperson» i «Gjelder for», forsiden etter skissen F01 (med høyremenyen,
  * uten venstremeny, søkefeltet i innholdet, snarveier, figuren, eksempler og «Gjelder for» med én boks i full bredde), figuren
@@ -689,7 +691,7 @@ const grafen = (side) => side.evaluate(() => {
     const sok = document.querySelector('.sok');
     const midt = document.querySelector('#innhold .forside').getBoundingClientRect();
     return {
-      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('.filterlinje > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
+      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('.filterlinje > nav.nokkeltall-nav > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
       sokIForside: !!sok && !!sok.closest('#innhold .forside-sokrad') && !!document.querySelector('#innhold #sok-felt'), knapp: (document.querySelector('#forside-sokknapp') || {}).textContent,
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
@@ -816,6 +818,139 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('#/enkelttilganger: ingen lenke «Marker enkelttilganger i datakart»', !(await side.evaluate(() => /Marker enkelttilganger i datakart/.test(document.body.innerText))));
   const tE = await allTekst(side);
   sjekk('#/enkelttilganger: ingen spor av utfasede tjenester i standardtilstanden', !/Altinn ?[2]|altinn[2]|migrert/i.test(tE), (tE.match(/.{0,40}(Altinn ?[2]|altinn[2]|migrert).{0,40}/i) || [''])[0]);
+  // ---------- nøkkeltallene: hvert tall lenker til listen sin, og listen viser samme tall med samme «Gjelder for» ----------
+  {
+    const LISTER = { Områder: ['omrader', 'Fullmaktsområder'], Pakker: ['pakker', 'Tilgangspakker'], Tjenester: ['tjenester', 'Tjenester'],
+      'Tjenester i pakkene': ['tjenester', 'Tjenester i pakkene'], Roller: ['rolleliste', 'Roller'] };
+    const forsteTall = (t) => Number((/^[\d\u00a0 ]+/.exec(t || '') || ['-1'])[0].replace(/\D/g, ''));
+    const k0 = konsoll.length;
+    const resultat = {};
+    for (const gf of ['alle', 'person', 'virksomhet']) {
+      await side.evaluate(() => { location.hash = '#/'; });
+      await side.waitForSelector('#innhold .forside');
+      await side.click(`#gjelder-for button[data-for="${gf}"]`);
+      await side.waitForFunction((g) => document.querySelector(`#gjelder-for button[data-for="${g}"][aria-pressed="true"]`) && document.querySelector('#nokkeltall a'), gf);
+      await rolig(side);
+      const tall = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => { const a = d.querySelector('dd a'); return { l: d.querySelector('dt').textContent, v: Number((a ? a.firstChild.textContent : d.querySelector('dd').textContent).replace(/\D/g, '')), href: a && a.getAttribute('href'), skjult: a && (a.querySelector('.skjult') || {}).textContent }; }));
+      resultat[gf] = { lenker: tall.map((t) => [t.l, t.href]) };
+      sjekk(`nøkkeltallene (${gf}): alle fem er lenker med skjult «: vis listen»`, tall.length === 5 && tall.every((t) => t.href && / vis listen$/.test(t.skjult || '')), JSON.stringify(tall));
+      for (const t of tall.filter((x) => LISTER[x.l])) {
+        const [rute, h1] = LISTER[t.l];
+        await side.evaluate(() => { location.hash = '#/'; });
+        await side.waitForSelector('#nokkeltall a');
+        await side.click(`#nokkeltall a[href="${t.href}"]`);
+        await side.waitForFunction((r) => location.hash === '#/' + r && document.querySelector(`#innhold [data-liste="${r}"] #liste-status`) && document.querySelector('#liste-status').textContent && !document.querySelector('#innhold[aria-busy]'), rute);
+        await rolig(side);
+        const l = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, fokus: document.activeElement === document.querySelector('#innhold .h1'),
+          status: document.querySelector('#liste-status').textContent, live: document.querySelector('#liste-status').getAttribute('aria-live'), rader: document.querySelectorAll('#liste-innhold .rad').length,
+          smule: document.querySelector('#smuler').textContent, etikett: document.querySelector('#innhold .etikett').textContent, hoyre: (document.querySelector('#hoyre .etikett') || {}).textContent || '',
+          tittel: document.title }));
+        sjekk(`nøkkeltallet ${t.l} (${gf}) lenker til #/${rute}, og listen viser ${t.v}`, t.href === '#/' + rute && l.h1 === h1 && forsteTall(l.status) === t.v && l.rader === t.v,
+          JSON.stringify({ tall: t.v, ...l }));
+        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('gjelder for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomhet' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – Navigatøren', JSON.stringify(l));
+      }
+    }
+    await side.click('#gjelder-for button[data-for="alle"]');
+    // Områder: gruppert Virksomheter / Privatperson, søk i navn, lenke til området
+    await side.evaluate(() => { location.hash = '#/omrader'; });
+    await side.waitForSelector('[data-liste="omrader"] #liste-innhold .rad');
+    const og = await side.$$eval('#liste-innhold .liste-gruppe h2', (h) => h.map((x) => x.textContent));
+    sjekk('#/omrader: gruppert Virksomheter og Privatperson', og.join('|') === 'Virksomheter|Privatperson', og.join('|'));
+    await bilde(side, '15b-liste-omrader');
+    await side.fill('#liste-q', 'skatt');
+    await side.waitForFunction(() => location.hash === '#/omrader?q=skatt');
+    const os = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.getAttribute('href')));
+    sjekk('#/omrader: søket filtrerer og står i adressen', os.includes('#/omrade/skatt-avgift-regnskap-og-toll') && os.length < 5, JSON.stringify(os));
+    await side.fill('#liste-q', 'vergemål');
+    await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/omrader?q=vergemål');
+    const ov = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.textContent));
+    sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ov.every((t) => /Vergemål/.test(t)), ov.length + ' ' + ov.slice(0, 3).join(' | '));
+    await side.fill('#liste-q', 'zzzz');
+    await side.waitForFunction(() => location.hash === '#/omrader?q=zzzz');
+    const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
+    sjekk('#/omrader: null treff med «Gjelder for: Alle» gir ikke tipset om «Gjelder for»', /Ingen områder passer/.test(ot) && !/Gjelder for/.test(ot), ot);
+    // Pakker: filter på område og søk
+    await side.evaluate(() => { location.hash = '#/pakker'; });
+    await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
+    await bilde(side, '15c-liste-pakker');
+    const og2 = await side.$$eval('#liste-omrade optgroup', (g) => g.map((x) => x.label + ':' + x.children.length));
+    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Virksomheter og Privatperson', og2.length === 2 && /^Virksomheter:\d+$/.test(og2[0]) && /^Privatperson:\d+$/.test(og2[1]), og2.join('|'));
+    await side.selectOption('#liste-omrade', 'administrere-tilganger');
+    await side.waitForFunction(() => location.hash === '#/pakker?omrade=administrere-tilganger');
+    const pf = await side.evaluate(() => ({ g: document.querySelectorAll('#liste-innhold .liste-gruppe').length, r: document.querySelectorAll('#liste-innhold .rad').length, status: document.querySelector('#liste-status').textContent }));
+    sjekk('#/pakker: filter på fullmaktsområde (Administrere tilganger: 5 pakker)', pf.g === 1 && pf.r === 5 && /^5 tilgangspakker i 1 fullmaktsområde$/.test(pf.status), JSON.stringify(pf));
+    // Et område som ikke finnes med «Gjelder for: Privatperson», nullstilles, også i adressen
+    await side.click('#gjelder-for button[data-for="person"]');
+    await side.waitForFunction(() => location.hash === '#/pakker' && document.querySelector('#liste-omrade')?.value === '');
+    await side.click('#gjelder-for button[data-for="alle"]');
+    await side.waitForFunction(() => document.querySelectorAll('#liste-innhold .rad').length > 100);
+    sjekk('#/pakker: et område som forsvinner med «Gjelder for», fjernes også fra adressen og kommer ikke tilbake', await side.evaluate(() => location.hash === '#/pakker' && document.querySelector('#liste-omrade').value === ''));
+    await side.fill('#liste-q', 'revisor');
+    await side.waitForFunction(() => location.hash === '#/pakker?q=revisor');
+    const ps = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.getAttribute('href')));
+    sjekk('#/pakker: søket filtrerer og lenker til pakkesiden', ps.includes('#/pakke/ansvarlig-revisor') && ps.every((h) => h.startsWith('#/pakke/')), JSON.stringify(ps));
+    await side.reload();
+    await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
+    sjekk('#/pakker: filteret i adressen gjenopprettes ved omlasting', await side.evaluate(() => document.querySelector('#liste-q').value === 'revisor'));
+    // Tjenester: filter på tjenesteeier og «Vis», søk, merket enkelttilganger
+    await side.evaluate(() => { location.hash = '#/tjenester'; });
+    await side.waitForSelector('[data-liste="tjenester"] #liste-innhold .rad', { state: 'attached' });
+    await bilde(side, '15d-liste-tjenester');
+    const tm = await side.evaluate(() => [document.querySelectorAll('#liste-innhold .merkelapp.enkeltvis').length, document.querySelectorAll('#liste-innhold .merkelapp.ikke-enkeltvis').length]);
+    sjekk('#/tjenester: enkelttilgangene er merket (1 699 enkeltvis, 287 ikke)', tm[0] === 1699 && tm[1] === 287, tm.join('/'));
+    await side.selectOption('#liste-eier', 'skatteetaten');
+    await side.waitForFunction(() => location.hash === '#/tjenester?eier=skatteetaten');
+    const te = await side.evaluate(() => ({ g: [...document.querySelectorAll('#liste-innhold .enk-gruppe h2')].map((h) => h.textContent), apen: [...document.querySelectorAll('#liste-innhold details')].every((d) => d.open) }));
+    sjekk('#/tjenester: filter på tjenesteeier', te.g.join() === 'Skatteetaten' && te.apen, JSON.stringify(te));
+    await side.selectOption('#liste-vis', '0');
+    await side.waitForFunction(() => location.hash === '#/tjenester?eier=skatteetaten&vis=0');
+    sjekk('#/tjenester: «Kan ikke delegeres enkeltvis» viser bare de som ikke kan', await side.evaluate(() => !document.querySelector('#liste-innhold .merkelapp.enkeltvis')));
+    await side.selectOption('#liste-vis', 'alle');
+    await side.selectOption('#liste-eier', '');
+    await side.fill('#liste-q', 'a-melding');
+    await side.waitForFunction(() => location.hash === '#/tjenester?q=a-melding');
+    sjekk('#/tjenester: søket i tittel og id filtrerer', (await side.$$eval('#liste-innhold .rad', (r) => r.map((x) => x.getAttribute('href')))).includes('#/tjeneste/ske-innrapportering-amelding'));
+    // Roller: gruppert etter hvor rollen kommer fra, med antall tilgangspakker og lenke til rollen
+    await side.evaluate(() => { location.hash = '#/rolleliste'; });
+    await side.waitForSelector('[data-liste="rolleliste"] #liste-innhold .rad');
+    await bilde(side, '15e-liste-roller');
+    const rg = await side.evaluate(() => ({ g: [...document.querySelectorAll('#liste-innhold .liste-gruppe')].map((s) => s.querySelector('h2').textContent + ':' + s.querySelectorAll('.rad').length),
+      dl: [...document.querySelectorAll('#liste-innhold .rad')].filter((r) => r.getAttribute('href') === '#/rolle/daglig-leder').map((r) => r.textContent)[0] || '',
+      kb: [...document.querySelectorAll('#liste-innhold .rad')].filter((r) => r.getAttribute('href') === '#/rolle/innbygger-konkursbo-administrator').map((r) => r.textContent)[0] || '', tekst: document.querySelector('#innhold').textContent + document.querySelector('#hoyre').textContent }));
+    sjekk('#/rolleliste: 41 roller gruppert i Roller i Enhetsregisteret (39), Privatperson (1) og Konkursbo (1)', rg.g.join('|') === 'Roller i Enhetsregisteret:39|Privatperson:1|Konkursbo:1', rg.g.join('|'));
+    sjekk('#/rolleliste: antall tilgangspakker som følger av rollen (Daglig leder 134, Konkursbo administrator per konkursbo)', /134 tilgangspakker/.test(rg.dl) && /3 tilgangspakker per konkursbo/.test(rg.kb), JSON.stringify([rg.dl, rg.kb]));
+    sjekk('#/rolleliste: ordbruken følger navnereglene', !/Altinn-rolle|roller i Altinn|tilleggspakke/i.test(rg.tekst), (rg.tekst.match(/.{0,30}(Altinn-rolle|roller i Altinn|tilleggspakke).{0,30}/i) || [''])[0]);
+    await side.fill('#liste-q', 'leder');
+    await side.waitForFunction(() => location.hash === '#/rolleliste?q=leder');
+    const rs = await side.$$eval('#liste-innhold .rad', (r) => r.map((x) => x.getAttribute('href')));
+    sjekk('#/rolleliste: søket filtrerer', rs.includes('#/rolle/daglig-leder') && rs.length < 12, JSON.stringify(rs));
+    await side.fill('#liste-q', 'qqqzzz');
+    await side.waitForFunction(() => /Ingen roller/.test(document.querySelector('#liste-status').textContent));
+    sjekk('#/rolleliste: uten treff står det i statuslinjen og i listen', await side.evaluate(() => /Ingen roller passer/.test(document.querySelector('#liste-innhold').textContent)));
+    await side.evaluate(() => { location.hash = '#/roller'; });
+    await side.waitForFunction(() => document.body.classList.contains('roller-modus'));
+    sjekk('#/roller er fortsatt Ditt arbeidsområde', await side.evaluate(() => !document.querySelector('[data-liste]')));
+    // Brødsmulene på område, tjeneste og rolle lenker til listene
+    await side.evaluate(() => { location.hash = '#/omrade/personale'; });
+    await side.waitForSelector('#smuler a[href="#/omrader"]');
+    await side.evaluate(() => { location.hash = '#/rolle/daglig-leder'; });
+    await side.waitForSelector('#smuler a[href="#/rolleliste"]');
+    sjekk('brødsmulene på områdesiden og rollesiden lenker til listene', true);
+    sjekk('listene bak nøkkeltallene: ingen konsollfeil', konsoll.length === k0, konsoll.slice(k0, k0 + 3).join(' | '));
+    // Smal skjerm (iPhone 13): ingen vannrett rulling, ingenting utenfor skjermen, 44 px trykkflate
+    const lm = await nettleser.newContext({ ...ENHETER['iPhone 13'] });
+    const ls = await lm.newPage();
+    ls.on('pageerror', (e) => konsoll.push('lister mobil: ' + e.message));
+    for (const r of ['omrader', 'pakker', 'tjenester?eier=skatteetaten', 'rolleliste']) {
+      await ls.goto(BASIS + '/#/' + r);
+      await ls.waitForSelector('#innhold:not([aria-busy]) #liste-innhold .rad', { state: 'attached' });
+      await ls.waitForTimeout(500);
+      const avvik = await mobilsjekk(ls);
+      sjekk(`#/${r} på mobil: ingen tekst utenfor skjermen eller oppå annen tekst, og 44 px trykkflate (mobil.js)`, avvik.length === 0, beskrivMobil(avvik));
+      if (BILDER) await bilde(ls, '15f-liste-mobil-' + r.split('?')[0]);
+    }
+    await lm.close();
+  }
   await side.evaluate(() => { location.hash = '#/tjeneste/ske-innrapportering-amelding'; });
   await side.waitForSelector('#hoyre .k-gis .k-enkelt');
   sjekk('tjenesten: ikonet for enkelttilgang i detaljkortet («Som enkelttilgang»), merke i overskriften og nøkkeltall', await side.evaluate(() => document.querySelector('#hoyre .k-gis .k-enkelt').getAttribute('aria-label') === 'Som enkelttilgang'
@@ -826,9 +961,8 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('pakkelisten: tjenester som kan delegeres enkeltvis er merket', (await side.$$('#innhold .rad .enk-ikon')).length > 0);
   await side.evaluate(() => { location.hash = '#/om/enkelttilganger'; });
   await side.waitForSelector('#om-enkelttilganger');
-  const omE = await side.evaluate(() => ({ t: document.querySelector('#om-enkelttilganger').textContent, tall: [...document.querySelectorAll('.om-tall > div')].map((d) => d.textContent) }));
-  sjekk('Om-siden: avsnittet Enkelttilganger (hva det er, at Altinn bestemmer, tallet)', /enkelttilgang/i.test(omE.t) && /Altinn bestemmer hva den enkelte faktisk får/.test(omE.t) && /1\u00a0699 av 1\u00a0986/.test(omE.t)
-    && omE.tall.some((x) => /^Enkelttilganger1\u00a0699$/.test(x)), omE.tall.join(' | '));
+  const omE = await side.evaluate(() => ({ t: document.querySelector('#om-enkelttilganger').textContent }));
+  sjekk('Om-siden: avsnittet Enkelttilganger (hva det er, at Altinn bestemmer, tallet)', /enkelttilgang/i.test(omE.t) && /Altinn bestemmer hva den enkelte faktisk får/.test(omE.t) && /1\u00a0699 av 1\u00a0986/.test(omE.t), omE.t.slice(0, 200));
   await side.goto(BASIS + '/#/datakart?nettverk=1');
   await side.waitForSelector('.kart-flate', { timeout: 15000 });
   await rolig(side);
@@ -875,7 +1009,7 @@ const grafen = (side) => side.evaluate(() => {
   }));
   // ---------- navn, logo, slagord og bunntekst på alle ruter ----------
   for (const [navn, h] of [['oversikt', '#/'], ['Om', '#/om'], ['Om (del)', '#/om/personvern'], ['Datakart', '#/datakart'], ['Datakart: Hvem eier hva', '#/datakart?visning=eiere'], ['Nettverkskart med valg', '#/datakart?valgt=pakke:regnskapsforer-lonn&nettverk=1'],
-    ['enkelttilganger', '#/enkelttilganger'], ['pakke', '#/pakke/regnskapsforer-lonn'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'], ['rolle', '#/rolle/daglig-leder'],
+    ['enkelttilganger', '#/enkelttilganger'], ['områdeliste', '#/omrader'], ['pakkeliste', '#/pakker'], ['tjenesteliste', '#/tjenester'], ['rolleliste', '#/rolleliste'], ['pakke', '#/pakke/regnskapsforer-lonn'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'], ['rolle', '#/rolle/daglig-leder'],
     ['eier', '#/eier/skatteetaten'], ['område', '#/omrade/administrere-tilganger'], ['søk', '#/sok/lønn'], ['Fant ikke (pakke)', '#/pakke/finnes-ikke'], ['Fant ikke (tjeneste)', '#/tjeneste/finnes-ikke'],
     ['Egne roller', '#/roller']]) {
     const forKonsoll = konsoll.length;
@@ -3400,7 +3534,7 @@ const grafen = (side) => side.evaluate(() => {
   const TILGJ_RUTER = [
     ['forsiden', '#/'], ['fullmaktsområde', '#/omrade/personale'], ['tilgangspakke', '#/pakke/a-ordning'],
     ['tjeneste i pakken', '#/pakke/a-ordning/ske-innrapportering-amelding'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'],
-    ['tjenesteeier', '#/eier/skatteetaten'], ['Altinn-rolle', '#/rolle/daglig-leder'], ['søk', '#/sok/lønn'], ['enkelttilganger', '#/enkelttilganger?q=a-melding'],
+    ['tjenesteeier', '#/eier/skatteetaten'], ['Altinn-rolle', '#/rolle/daglig-leder'], ['søk', '#/sok/lønn'], ['enkelttilganger', '#/enkelttilganger?q=a-melding'], ['områdeliste', '#/omrader'], ['pakkeliste', '#/pakker?q=skatt'], ['tjenesteliste', '#/tjenester?eier=skatteetaten'], ['rolleliste', '#/rolleliste'],
     ['Datakart: klyngeoversikt', '#/datakart'], ['Datakart: klyngeoversikt (stort område, pakke markert)', '#/datakart?omrade=skatt-avgift-regnskap-og-toll&merk=pakke:skatt-naering'],
     ['Datakart: klyngeoversikt etter leverandør', '#/datakart?omrade=forhold-ved-virksomheten&u=e'], ['Datakart: Hvem eier hva (celle åpen)', '#/datakart?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten'],
     ['Datakart: ArchiMate (Lagdelt)', '#/datakart?visning=archimate&utsnitt=pakke:a-ordning'], ['Datakart: ArchiMate (Bokser, stort område)', '#/datakart?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten&fane=bokser'],

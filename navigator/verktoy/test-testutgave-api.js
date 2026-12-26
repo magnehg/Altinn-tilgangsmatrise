@@ -126,6 +126,7 @@ function forskjell(a, b, sti = '') {
   legg('sok', 'q=%20%20skatt%20%20'); legg('sok', 'q=a+melding'); legg('sok', 'q=L%C3%98NN&grense=+5'); legg('sok', 'q=skatt&grense=5%0A');
   for (const v of ['', 'enkeltvis=alle', 'enkeltvis=0', 'q=skatt', 'q=a-melding&enkeltvis=alle', 'eier=skatteetaten', 'eier=SKATTEETATEN&versjon=begge', 'for=person', 'for=virksomhet&versjon=2', 'versjon=begge&enkeltvis=nei'])
     legg('enkelttilganger', v);
+  for (const v of ['', 'for=person', 'for=virksomhet', 'for=alle', 'for=organisasjon&versjon=begge', 'enkeltvis=1']) { legg('tjenester', v); legg('rolleliste', v); }
   for (const v of ['', 'versjon=begge', 'versjon=2', 'a2=1', 'for=person']) legg('kart', v);
   for (const v of ['', 'for=virksomhet', 'sektor=privat']) legg('malsystemer', v);
   // Feil og ugyldige verdier
@@ -137,6 +138,7 @@ function forskjell(a, b, sti = '') {
     ['sok', ''], ['sok', 'q=a'], ['sok', 'q=' + 'x'.repeat(101)], ['sok', 'q=skatt&type=bok'], ['sok', 'q=skatt&type='], ['sok', 'q=skatt&grense=0'], ['sok', 'q=skatt&grense=201'],
     ['sok', 'q=skatt&grense=05'], ['sok', 'q=skatt&grense=abc'], ['sok', 'q=skatt&grense=1e2'], ['sok', 'q=skatt&versjon=9'], ['sok', 'q[]=skatt'],
     ['enkelttilganger', 'q=a'], ['enkelttilganger', 'eier=finnes-ikke'], ['enkelttilganger', 'eier=%25%25'], ['enkelttilganger', 'enkeltvis=2'],
+    ['tjenester', 'for=barn'], ['tjenester/x', ''], ['rolleliste', 'for=barn'], ['rolleliste/x', ''], ['rolleliste', 'enkeltvis=2'],
     ['kart', 'versjon=x'], ['kart', 'for=barn'], ['meta/x', ''], ['kart/x', ''], ['malsystemer/x', ''], ['malsystemer', 'for=barn'], ['ukjent', ''], ['', ''], ['sok/x', 'q=skatt'],
   ]) legg(s, q);
   legg('meta', '', 'HEAD'); legg('sok', 'q=skatt', 'HEAD'); legg('pakke/finnes-ikke', '', 'HEAD');

@@ -14,7 +14,8 @@
  *   – trykk: med grov peker (berøring) har knapper, faner, brikker, skjemafelt og lenker som står alene minst 44 × 44 px
  *     trykkflate. Unntatt: lenker i løpende tekst og i tabellceller (WCAG 2.5.8 gjør unntak for disse), punktene i kartet
  *     (tjenester, perler, noder, «+ flere», nettsidelenker), som har en usynlig trykkflate rundt seg (::after), og boksene
- *     i klyngegrafen, som er plassert av utregningen i kart.js.
+ *     i klyngegrafen, som er plassert av utregningen i kart.js. For nøkkeltallene i toppfeltet måles hele ruten, som er lenkens
+ *     trykkflate.
  */
 'use strict';
 const { devices } = require('playwright');
@@ -92,7 +93,8 @@ function sjekkISiden(opt) {
       const cs = getComputedStyle(e);
       if (e.matches('a') && cs.display === 'inline' && !e.closest('nav')) continue; // lenke i løpende tekst
       if (e.matches('a') && e.closest('td, th')) continue; // lenke i en tabellcelle
-      const r = e.getBoundingClientRect();
+      // Nøkkeltallene i toppfeltet: hele ruten (tall og etikett) er trykkflaten (::after over ruten), så det er ruten som måles.
+      const r = (e.matches('.nokkeltall dd a') ? e.closest('.nokkeltall > div') : e).getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
       if (r.width < 43.5 || r.height < 43.5) ut.push({ regel: 'trykk', mal: beskriv(e), tekst: `trykkflaten er ${Math.round(r.width)} × ${Math.round(r.height)} px «${(e.getAttribute('aria-label') || e.textContent || e.value || '').trim().slice(0, 30)}»` });
     }

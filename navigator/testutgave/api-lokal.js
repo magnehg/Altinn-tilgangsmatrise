@@ -1,6 +1,6 @@
 /* Navigatøren, testutgaven – lese-API-et uten PHP.
  * En ren JS-port av navigator/api/index.php (alle GET-rutene appen bruker): meta, omrader, pakke/{id}, tjeneste/{id},
- * rolle/{id}, eier/{id}, sok, enkelttilganger, kart og malsystemer, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
+ * rolle/{id}, eier/{id}, sok, enkelttilganger, tjenester, rolleliste, kart og malsystemer, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
  * og de samme feilmeldingene (400/404/405). Svarene skal være lik JSON som PHP-API-et gir; det sjekkes av
  * verktoy/test-testutgave-api.js, som kjører begge side om side.
  *
@@ -548,6 +548,57 @@ export function lagApi({ hent }) {
     };
   }
 
+  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises. */
+  function ruteTjenester(D, P) {
+    const f = P.filtre();
+    const iPakker = new Map();
+    for (const o of D.omradeliste) {
+      if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
+      for (const pid of o.pakker) {
+        const p = D.pakker.get(pid);
+        if (!pakkeSynlig(D, p, f)) continue;
+        for (const tid of pakkeTilganger(D, p).keys()) iPakker.set(tid, (iPakker.get(tid) || 0) + 1);
+      }
+    }
+    const grupper = new Map();
+    const antall = { tjenester: 0, enkeltvis: 0 };
+    for (const [tid, t] of D.tjenester) {
+      if (f.gruppe !== null && !iPakker.has(tid)) continue;
+      const e = sann(t.enkeltvis);
+      antall.tjenester++;
+      antall.enkeltvis += e ? 1 : 0;
+      const gid = t.eierId ?? '';
+      if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
+      grupper.get(gid).tjenester.push({
+        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], antallPakker: iPakker.get(tid) || 0,
+      });
+    }
+    const liste = [...grupper.values()];
+    liste.sort((a, b) => (Number(a.id === null) - Number(b.id === null)) || sammenlignNorsk(a.navn, b.navn));
+    for (const g of liste) g.tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
+    antall.eiere = liste.length;
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, eiere: liste };
+  }
+  const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };
+  /** Som rute_rolleliste i index.php: rollene som telles, sortert etter gruppe og navn. */
+  function ruteRolleliste(D, P) {
+    const f = P.filtre();
+    const ut = [];
+    for (const r of D.roller.values()) {
+      if (!rolleTelles(r)) continue;
+      let n = 0;
+      for (const pid of r.pakker || []) n += D.pakker.has(pid) && pakkeSynlig(D, D.pakker.get(pid), f) ? 1 : 0;
+      ut.push({
+        id: r.id, navn: r.navn, beskrivelse: r.beskrivelse ?? '', gruppe: r.gruppe ?? null,
+        visningskilde: r.visningskilde ?? ((r.kilde ?? '') !== '' ? r.kilde : null), antallPakker: n,
+        antallPerKonkursbo: (r.pakkerPerKonkursbo || []).length,
+      });
+    }
+    const orden = (g) => ROLLELISTE_ORDEN[g ?? ''] ?? 9;
+    ut.sort((a, b) => (orden(a.gruppe) - orden(b.gruppe)) || sammenlignNorsk(a.navn, b.navn));
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall: { roller: ut.length }, roller: ut };
+  }
+
   /**
    * Svarer på ett kall. sti er delen etter «api/» (uten spørrestreng), qs er spørrestrengen uten «?».
    * Gir { status, json } der json er teksten som sendes (som i PHP: {feil, status} ved feil).
@@ -570,7 +621,7 @@ export function lagApi({ hent }) {
       const navn = deler[0];
       const arg = deler.length > 1 ? dekodSti(deler.slice(1).join('/')) : null;
       if (['pakke', 'tjeneste', 'rolle', 'eier'].includes(navn) && (arg === null || arg === '')) throw new ApiFeil('Id mangler.', 400);
-      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'malsystemer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
+      if (['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer'].includes(navn) && arg !== null) throw new ApiFeil('Ukjent rute.', 404);
       if (navn === 'kart') {
         P.filtre(); // for= valideres som på de andre rutene
         const tekst = await hent('kart', true);
@@ -595,6 +646,8 @@ export function lagApi({ hent }) {
         case 'eier': ut = ruteEier(D, P, arg); break;
         case 'sok': ut = ruteSok(D, P); break;
         case 'enkelttilganger': ut = ruteEnkelttilganger(D, P); break;
+        case 'tjenester': ut = ruteTjenester(D, P); break;
+        case 'rolleliste': ut = ruteRolleliste(D, P); break;
         default: throw new ApiFeil('Ukjent rute.', 404);
       }
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };

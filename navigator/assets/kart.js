@@ -15,6 +15,8 @@
  * fo = temaer foldet ut av bobler, V = synlige typer, z/cx/cy = zoom og midtpunkt, dr = detaljskuffen,
  * lp = pakkelisten, ui = underinndeling i klyngen. I adressen står id-er, ikke indekser.
  */
+/** Antall tjenester «+ N flere» folder ut om gangen under en gruppe i klyngegrafen. */
+const FOLD_N = 50;
 export class Kart {
   constructor(D, valg) {
     this.D = D;
@@ -403,8 +405,8 @@ export class Kart {
   // kol = fast antall kolonner (ellers så mange som får plass i PW), cw = fast kolonnebredde
   graf(ti, mode, list, PW, opt){
     opt = opt || {};
-    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + list.length + ',' + PW + ',' + this.fv + ',' + (opt.maks || '') + ',' + (opt.med == null ? '' : opt.med) + ',' + (opt.kol || '') + ',' + (opt.cw || '') + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
-    const MAXS = opt.maks || 30, GAP = 28, LH = 17, IN = 18;
+    PW = Math.max(240, PW || this.klW || 970); const D = this.D, key = ti + mode + list.length + ',' + PW + ',' + this.fv + ',' + (opt.maks || '') + ',' + (opt.med == null ? '' : opt.med) + ',' + (opt.kol || '') + ',' + (opt.cw || '') + ',' + (opt.fold || []).join('~') + ',' + (opt.kh || '') + (typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''); if (this.gmemo && this.gmemo.k === key) return this.gmemo.v;
+    const MAXS = opt.maks || 30, GAP = 28, LH = 17, IN = 18, KH = opt.kh || 32;   // KH: høyden på knappene («+ N flere» o.l.)
     const gs = this.klyngeGrupper(ti, mode, list);
     const of = {}; gs.forEach((g, j) => { g.n = g.sv.length; g.sv.forEach(si => { (of[si] || (of[si] = [])).push(j); }); });
     const all = Object.keys(of).map(Number);
@@ -433,7 +435,15 @@ export class Kart {
     ord.forEach(si => { const l = of[si], r0 = rowOf(l[l.length - 1]); let h = l[l.length - 1]; l.forEach(j => { if (rowOf(j) === r0 && stack[j].length < stack[h].length) h = j; }); stack[h].push(si); });
     stack.forEach(l => l.sort((a, b) => (of[b].length > 1) - (of[a].length > 1) || (D.s.n[a] < D.s.n[b] ? -1 : 1)));
     const shown = {}; vis.forEach(si => { shown[si] = 1; });
-    const o = { gs: [], ss: [], ar: [], ed: [], more: [], rest: all.length - vis.length, n: all.length, ng: gs.length };
+    // utfoldede grupper (opt.fold: [gruppens nokkel, antall]): tjenestene som alt vises, blir stående øverst (de som sto under
+    // andre grupper flyttes hit), og resten følger alfabetisk til antallet er nådd. En tjeneste står fortsatt bare én gang.
+    const foldet = {};
+    (opt.fold || []).forEach(([nk, antall]) => { const j = gs.findIndex(g => g.nokkel === nk); if (j < 0 || foldet[j]) return;
+      const g = gs[j]; let nv = g.sv.filter(si => shown[si]).length; foldet[j] = { mal: antall };
+      stack.forEach((l, k) => { if (k !== j && !foldet[k]) stack[k] = l.filter(si => { if (of[si].indexOf(j) < 0) return true; stack[j].push(si); return false; }); });
+      g.sv.filter(si => !shown[si]).sort((a, b) => this.SF[a].localeCompare(this.SF[b], 'nb') || a - b).forEach(si => { if (nv < antall) { stack[j].push(si); shown[si] = 1; nv++; } }); });
+    // fl: knappene i en utfoldet kolonne («Vis færre» øverst og nederst, «Vis alle N i listen»)
+    const o = { gs: [], ss: [], ar: [], ed: [], more: [], fl: [], rest: all.filter(si => !shown[si]).length, n: all.length, ng: gs.length };
     // området
     const aw = Math.min(PW - 8, 340), aL = wrap(D.th[ti][0], 16, true, aw - 28, 2), ah = 16 + aL.length * 20 + 22;
     const np = gs.filter(g => g.kind === 'p').length, ordn = { p: ['pakke', 'pakker'], e: ['leverandør', 'leverandører'], y: ['ressurstype', 'ressurstyper'] }[mode];
@@ -444,11 +454,17 @@ export class Kart {
       const js = []; for (let j = r * c; j < Math.min(gs.length, r * c + c); j++) js.push(j);
       const L = js.map(j => wrap(gs[j].name, 13.5, true, CW - 22, 3)), gh = Math.max.apply(null, L.map(l => 12 + l.length * LH + 22));
       let bot = y + gh;
-      js.forEach((j, k) => { const g = gs[j], x = colX(k); o.gs.push({ j: j, name: g.name, n: g.n, kind: g.kind, sel: g.sel, lines: L[k], x: x, y: y, w: CW, h: gh });
-        let sy = y + gh + 34;
+      js.forEach((j, k) => { const g = gs[j], x = colX(k); o.gs.push({ j: j, nk: g.nokkel, name: g.name, n: g.n, kind: g.kind, sel: g.sel, lines: L[k], x: x, y: y, w: CW, h: gh });
+        let sy = y + gh + 34; const fo = foldet[j], knapp = (h, x2) => { const r = Object.assign({ j: j, nk: g.nokkel, x: x + IN, y: sy, w: CW - IN, h: KH }, x2); sy += KH + 10; h.push(r); };
+        if (fo) knapp(o.fl, { hva: 'topp', text: 'Vis færre' });
         stack[j].forEach(si => { const sl = wrap(D.s.n[si], 13, false, CW - IN - 20, 4), h = 14 + sl.length * LH; o.ss.push({ si: si, lines: sl, x: x + IN, y: sy, w: CW - IN, h: h, gj: of[si], home: j }); sy += h + 10; });
         const left = g.sv.filter(si => !shown[si]).length;
-        if (left) { o.more.push({ j: j, n: left, text: left === 1 ? '+ 1 til' : '+ ' + this.fmt(left) + ' flere', x: x + IN, y: sy, w: CW - IN, h: 32, sel: g.sel, kind: g.kind, nk: g.nokkel || '' }); sy += 42; }
+        if (fo) { const b0 = o.gs[o.gs.length - 1]; b0.fold = true; b0.vist = g.n - left; b0.bunn = sy - 10;
+          // «+ 50 til» går til neste hele porsjon; over én porsjon kan hele gruppen også åpnes i listen
+          if (left) { const mal = (Math.floor((g.n - left) / FOLD_N) + 1) * FOLD_N, til = Math.min(mal, g.n) - (g.n - left); knapp(o.more, { n: left, mal: mal, sel: g.sel, kind: g.kind, text: '+ ' + this.fmt(til) + ' til' }); }
+          if (g.n > FOLD_N) knapp(o.fl, { hva: 'liste', n: g.n, text: 'Vis alle ' + this.fmt(g.n) + ' i listen' });
+          knapp(o.fl, { hva: 'bunn', text: 'Vis færre' });
+        } else if (left) { o.more.push({ j: j, n: left, text: left === 1 ? '+ 1 til' : '+ ' + this.fmt(left) + ' flere', x: x + IN, y: sy, w: CW - IN, h: KH, sel: g.sel, kind: g.kind, nk: g.nokkel || '' }); sy += KH + 10; }
         bot = Math.max(bot, sy - 10); });
       rows.push({ y: y, h: gh, bot: bot }); y = bot + 46; }
     o.h = y - 46 + 6;
@@ -1093,6 +1109,66 @@ function oppdater(g, n) {
   morfBarn(g, n);
 }
 
+/* ---------- forklaringsbobler ---------- */
+/**
+ * Forklaringsbobler i rot: vises når pekeren står på det som forklares, ved tastaturfokus og ved trykk på en knapp. Esc lukker,
+ * og boblen står mens pekeren er over den (WCAG 1.4.13). To slag:
+ *   data-boble="<id>": boblen er elementet med id-en (role="tooltip"), med fast tekst i siden;
+ *   data-boble-tekst="<tekst>": teksten vises i den felles boblen i rot ([data-boble-felles]).
+ * Står det som forklares inne i en lenke (f.eks. «E» i en tjenesteboks), vises boblen når lenken får tastaturfokus.
+ * Gir { skjul(), fjern() }.
+ */
+export function bobler(rot) {
+  const VALG = '[data-boble], [data-boble-tekst]';
+  let na = null, lukket = null, tid = 0;   // na: { u: det som forklares, el: boblen, fast: åpnet med trykk }
+  const boble = (u) => (u.dataset.boble ? rot.querySelector('#' + CSS.escape(u.dataset.boble)) : rot.querySelector('[data-boble-felles]'));
+  const skjul = () => { clearTimeout(tid); if (na) na.el.hidden = true; na = null; };
+  const vis = (u, fast, ved = u) => {
+    const el = boble(u); if (!el) return;
+    clearTimeout(tid);
+    if (na && na.u === u) { na.fast = na.fast || fast; return; }
+    skjul();
+    if (!u.dataset.boble) el.textContent = u.dataset.bobleTekst;
+    el.hidden = false; na = { u, el, fast };
+    // under det som forklares (over når det ikke er plass), innenfor skjermens bredde
+    el.style.left = el.style.top = '0px';
+    const r = ved.getBoundingClientRect(), b = el.getBoundingClientRect(), W = document.documentElement.clientWidth, H = window.innerHeight, kant = 8, luft = 6;
+    const x = Math.max(kant, Math.min(W - kant - b.width, b.width > 360 ? r.left : r.left + r.width / 2 - b.width / 2));
+    const y = r.bottom + luft + b.height > H - kant && r.top - luft - b.height >= kant ? r.top - luft - b.height : r.bottom + luft;
+    el.style.left = Math.round(x - b.left) + 'px'; el.style.top = Math.round(y - b.top) + 'px';
+  };
+  const finn = (e) => { const u = e.target.closest && e.target.closest(VALG); return u && rot.contains(u) ? u : null; };
+  rot.addEventListener('mouseover', (e) => {
+    if (na && na.el.contains(e.target)) { clearTimeout(tid); return; }
+    const u = finn(e); if (u && u !== lukket) vis(u, false);
+  });
+  rot.addEventListener('mouseout', (e) => {
+    const r = e.relatedTarget, u = finn(e);
+    if (u && u === lukket && !(r && u.contains(r))) lukket = null;
+    if (!na || na.fast || (r && (na.u.contains(r) || na.el.contains(r)))) return;
+    clearTimeout(tid);
+    // litt tid til å flytte pekeren inn i boblen
+    tid = setTimeout(() => { const f = document.activeElement; if (na && !na.fast && !(f && f.matches(':focus-visible') && (f === na.u || f.contains(na.u)))) skjul(); }, 180);
+  });
+  rot.addEventListener('focusin', (e) => {
+    const t = e.target; if (!t.matches(':focus-visible')) return;
+    // tegnet står inne i raden som har fokus: boblen legges under hele raden, så den ikke dekker teksten
+    const u = finn(e) || t.querySelector(VALG); if (u && u !== lukket) vis(u, false, u.contains(t) ? u : t);
+  });
+  // et trykk i boblen (f.eks. for å merke teksten) flytter fokus, men skal ikke lukke den
+  rot.addEventListener('focusout', () => { if (na && na.el.matches(':hover')) return; lukket = null; skjul(); });
+  rot.addEventListener('click', (e) => {
+    const u = finn(e); if (!u || u.tagName !== 'BUTTON') return;
+    // trykk: boblen blir stående til neste trykk, et trykk utenfor eller Esc. Med tastaturet slår Enter den av og på.
+    if (na && na.u === u && (na.fast || e.detail === 0)) { skjul(); lukket = u; } else { lukket = null; vis(u, true); }
+  });
+  const esc1 = (e) => { if (e.key !== 'Escape' || !na || !rot.isConnected) return; lukket = na.u; skjul(); e.stopPropagation(); };
+  const ute = (e) => { if (na && !na.u.contains(e.target) && !na.el.contains(e.target)) skjul(); };
+  document.addEventListener('keydown', esc1, true);
+  document.addEventListener('pointerdown', ute);
+  return { skjul, fjern() { skjul(); document.removeEventListener('keydown', esc1, true); document.removeEventListener('pointerdown', ute); } };
+}
+
 /* ---------- Datakart: kobler Kart-klassen til Navigatøren ---------- */
 export class Datakart {
   /**
@@ -1585,6 +1661,8 @@ ${rad('<svg width="34" height="16" viewBox="0 0 34 16"><path d="M17 8h0" style="
  * Gamle lenker med valgt=omrade:/pakke:/tjeneste:/eier:/rolle: (og x= med flere pakker og roller) åpner riktig område;
  * andre valgt= gir standardvisningen. */
 const OV_EIERE = 12, OV_RADER = 18;
+/** Forklaringen av «E» (tjenester som kan delegeres enkeltvis). */
+const ENK_TEKST = 'Enkelttilgang: kan delegeres som enkelttilgang.';
 /** Hva en rolle i kartet er, ut fra registeret (visningskilde i kartdataene): «Rolle i Enhetsregisteret», «Rolle fra
  *  Folkeregisteret», brukertypen Selvregistrert bruker og rollene i Digitalt dødsbo. */
 const rolleKildeTekst = (k) => (k === 'Enhetsregisteret' ? 'Rolle i Enhetsregisteret' : k === 'Folkeregisteret' ? 'Rolle fra Folkeregisteret'
@@ -1596,19 +1674,31 @@ const rolleKildeTekst = (k) => (k === 'Enhetsregisteret' ? 'Rolle i Enhetsregist
 const AM_ROLLEKILDER = new Set(['Enhetsregisteret', 'Folkeregisteret']);
 // fargetrinnene i rutenettet (antall tjenester i cellen)
 const OV_GRENSER = [[1, 2], [3, 9], [10, 29], [30, 69], [70, Infinity]];
-// korte navn på kolonnene (det fulle navnet står i title og aria-label)
+// korte navn på kolonnene (det fulle navnet står i forklaringsboblen og aria-label)
 const OV_KORT = {
-  'Statistisk sentralbyrå': 'SSB', 'Landbruksdirektoratet': 'Landbruksdir.', 'Direktoratet for forvaltning og økonomistyring': 'DFØ',
-  'Digitaliseringsdirektoratet': 'Digdir', 'Brønnøysundregistrene': 'Brønnøysundreg.', 'Arbeids- og velferdsetaten (NAV)': 'NAV',
+  'Statistisk sentralbyrå': 'SSB', 'Direktoratet for forvaltning og økonomistyring': 'DFØ',
+  'Digitaliseringsdirektoratet': 'Digdir', 'Arbeids- og velferdsetaten (NAV)': 'NAV',
   'Utdanningsdirektoratet': 'Udir', 'Statsforvalterens fellestjenester': 'Statsforvalteren', 'Direktoratet for byggkvalitet': 'DiBK',
   'Direktoratet for samfunnssikkerhet og beredskap': 'DSB',
 };
+// kortnavn som bare brukes når kolonnene er for smale til navnet, også med orddeling
+const OV_TRANG = { 'Brønnøysundregistrene': 'Brreg.' };
+/* Orddeling i kolonnenavnene: myk bindestrek (U+00AD) ved sammensetningsgrensene. ENDELSER deles fra ordet foran, og
+   inni (ved |) bare når kolonnen er for smal til hele endelsen (| først: endelsen deles bare fra ordet da); MIDTLEDD deles på begge sider inni et ord. */
+const SHY = '\u00AD';
+const ENDELSER = ['direk|toratet', 'direk|torat', 'til|synet', 'etaten', 'forval|teren', 'forval|terens', 'forvalt|ningen', 'regis|trene', 'regis|teret', 'veg|vesenet', 'vesenet', '|vesen', 'verket',
+  'departe|mentet', 'kontoret', 'insti|tuttet', 'sentralen', 'banken', 'kassen', 'nemnda', 'rådet', 'kommune', 'tje|nester', 'byrået'].map((e) => [new RegExp('(?<=[\\p{L}\u00AD]{3})' + e.replace('|', '') + '(?!\\p{L})', 'giu'), e.indexOf('|')]);
+const MIDTLEDD = /(?<=\p{L}{3})(bruks|sund|fylkes)(?=\p{L}{3})/giu;
+const mykDel = (navn, inni) => ENDELSER.reduce((s, [re, k]) => s.replace(re, (m) => (k === 0 && !inni ? '' : SHY) + (inni && k > 0 ? m.slice(0, k) + SHY + m.slice(k) : m)), String(navn).replace(MIDTLEDD, (m) => (inni ? SHY : '') + m + SHY)).replace(/\u00AD{2,}/g, SHY);
+/** Navnet som HTML: den myke bindestreken er et tomt element (tegnet settes inn av CSS), så teksten er ren for skjermlesere, søk i siden, kopiering og bilder. */
+const mykHtml = (t) => t.split(SHY).map(esc).join('<span class="ov-myk"></span>');
 // grafen: kolonnebredde og mellomrom som i Kart.graf. Grafen forminskes helst ikke mer enn til OV_GOD_SKALA (teksten er
 // fortsatt lett å lese); trengs det mer, brytes gruppene i rader. Treet blir helst ikke smalere enn OV_MIN_KOL grupper
 // side om side: på smal skjerm forminskes det heller ned mot OV_MIN_SKALA. Under OV_MIN_SKALA blir boksene for små å
 // treffe (en tjeneste på én linje er 31 px høy med 10 px mellomrom: 0,6 gir 18,6 px og 6 px, så sirkler på 24 px rundt
 // boksene ikke overlapper, WCAG 2.5.8); da står heller to grupper side om side, og er det for smalt for det også, ruller
 // grafen vannrett.
+const OV_KLISTRE = 8;   // avstanden fra toppen av vinduet til en klistret gruppe
 const OV_KOL = 200, OV_GAP = 28, OV_GOD_SKALA = 0.7, OV_MIN_SKALA = 0.6, OV_MIN_KOL = 3;
 const ovEnc = (v) => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%7E/gi, '~');
 const ovSti = (rute, id) => '#/' + rute + '/' + encodeURIComponent(id);
@@ -1700,14 +1790,17 @@ export class Oversikt {
     this.rot.classList.toggle('hel-bredde', this.hel);
     // mk: én markering ('p:', 'e:', 's:' eller 'g:<gruppe>'); mm: flere pakker ('p:' og 'r:', en rolle står for pakkene sine);
     // fra: 'rolle' når mm er pakkene til en rolle
-    // liste: gruppen (nokkel fra klyngeGrupper) som er listet under treet («+ N flere»)
+    // fold: gruppene som er foldet ut i treet, [nokkel fra klyngeGrupper, antall tjenester] («+ N flere»)
+    // liste: gruppen (nokkel) som er listet ved siden av treet («Vis alle N i listen»)
     // ArchiMate: ut = utsnittet ('pakke:<id>', 'omrade:<id>', 'eier:<id>', 'rolle:<id>' eller 'egen:<id>'), fane = diagrammet;
     // em = markeringen i «Hvem eier hva» ('omrade:<id>' eller 'eier:<id>'); egen = den egne rollen mm står for (klyngeoversikten)
-    this.S = { vis: 'klynge', ti: -1, ui: 'p', mk: '', mm: [], fra: '', celle: '', liste: '', ut: '', fane: 'lagdelt', em: '', egen: '' };
+    this.S = { vis: 'klynge', ti: -1, ui: 'p', mk: '', mm: [], fra: '', celle: '', liste: '', fold: [], ut: '', fane: 'lagdelt', em: '', egen: '' };
     this.amVis = lesAmVis();   // Tilpass-valgene i ArchiMate (huskes i nettleseren)
     this.apen = '';            // menyen som er åpen i panelhodet: 'tilpass', 'last' eller ''
     this.egne = null;          // de egne rollene (når brukeren er logget inn)
     this.mal = null;           // målsystemene (GET /api/malsystemer)
+    this.gl = { q: '', s: 'navn' };   // søket og sorteringen i listen
+    this.boble = bobler(rot);
     this.hv = null;   // det pekeren eller fokus står på i grafen: { g } eller { s }
     this.lyttere();
     this.hentEgne();
@@ -1769,7 +1862,7 @@ export class Oversikt {
     const b = this.rot.querySelector('[data-ov-bredde]'); if (b) b.focus();
     this.meld(hel ? 'Datakart bruker hele bredden i vinduet.' : 'Datakart bruker standard bredde.');
   }
-  fjern() { if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.vedResize); document.removeEventListener('pointerdown', this.vedPeker); clearTimeout(this.rTimer); }
+  fjern() { this.boble.fjern(); window.removeEventListener('scroll', this.vedRull); if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.vedResize); document.removeEventListener('pointerdown', this.vedPeker); clearTimeout(this.rTimer); }
   /** Bytter visning. «Vis for» følger med der det gir mening: ArchiMate tegner det klyngeoversikten viser (og omvendt), og en
    *  tjenesteeier eller et område markeres i «Hvem eier hva». */
   byttVisning(ny) {
@@ -1805,12 +1898,13 @@ export class Oversikt {
     String(q || '').replace(/^[#?]/, '').split('&').forEach((x) => { const j = x.indexOf('='); if (j > 0) { try { const k = x.slice(0, j), v = decodeURIComponent(x.slice(j + 1)); kv[k] = v; (alle[k] = alle[k] || []).push(v); } catch { /* ugyldig koding */ } } });
     const vis = kv.visning === 'eiere' || kv.visning === 'archimate' ? kv.visning : 'klynge', S0 = this.S || {};
     const S = { vis, ti: -1, ui: /^[pey]$/.test(kv.u || '') ? kv.u : 'p', mk: '', mm: [], fra: kv.fra === 'rolle' ? 'rolle' : '', celle: kv.celle || '', liste: kv.liste || '',
+      fold: (alle.fold || []).map((x) => { const j = x.lastIndexOf(':'); return j > 0 ? [x.slice(0, j), Number(x.slice(j + 1))] : [x, FOLD_N]; }),
       // utsnittet i ArchiMate huskes når en annen visning vises; fanen står i adressen (Lagdelt uten fane=)
       ut: vis === 'archimate' ? kv.utsnitt || S0.ut || '' : S0.ut || '', fane: AM_FANER.some((f) => f[0] === kv.fane) ? kv.fane : 'lagdelt',
       em: vis === 'eiere' ? (alle.merk || []).find((x) => /^(omrade|eier):/.test(x)) || '' : '', egen: kv.egen || '' };
     if (vis !== 'klynge') {
       // «Hvem eier hva» og ArchiMate: klyngeoversiktens tilstand står urørt (merk= gjelder visningen som vises)
-      Object.assign(S, { ti: S0.ti >= 0 ? S0.ti : -1, ui: S0.ui || 'p', mk: S0.mk || '', mm: S0.mm || [], fra: S0.fra || '', egen: S0.egen || '', liste: '' });
+      Object.assign(S, { ti: S0.ti >= 0 ? S0.ti : -1, ui: S0.ui || 'p', mk: S0.mk || '', mm: S0.mm || [], fra: S0.fra || '', egen: S0.egen || '', liste: '', fold: S0.fold || [] });
       const G = this.gyldig(S);
       G.notis = vis === 'archimate' && kv.utsnitt && G.ut !== kv.utsnitt
         ? (this.filtNotis && this.filtNotis.ut === kv.utsnitt ? this.filtNotis.notis : this.amIkkeRolleNotis(kv.utsnitt)
@@ -1930,6 +2024,12 @@ export class Oversikt {
     }
     if (S.celle && !this.finnCelle(S.celle)) S.celle = '';
     if (S.liste && (S.vis !== 'klynge' || !this.listeGruppe(S))) S.liste = '';
+    // utfoldede grupper: bare grupper i området, hver gruppe én gang, i hele porsjoner og ikke mer enn gruppen har
+    if (S.fold && S.fold.length) {
+      const gs = S.ti >= 0 ? K.klyngeGrupper(S.ti, S.ui, this.omrListe(S.ti)) : [], sett = new Set();
+      S.fold = S.fold.map(([nk, n]) => { const g = gs.find((x) => x.nokkel === nk); if (!g || sett.has(nk)) return null; sett.add(nk);
+        return [nk, FOLD_N * Math.max(1, Math.min(Math.ceil(g.sv.length / FOLD_N), Math.ceil(n / FOLD_N) || 1))]; }).filter(Boolean);
+    } else S.fold = [];
     if (!S.mm.length) S.egen = '';
     if (S.em && !this.utInfo(S.em)) S.em = '';
     if (!AM_FANER.some((f) => f[0] === S.fane)) S.fane = 'lagdelt';
@@ -1949,6 +2049,7 @@ export class Oversikt {
     if (S.ui !== 'p') p.push('u=' + S.ui);
     if (S.mm && S.mm.length) { S.mm.forEach((k) => { const id = K.tilId(k); if (id) p.push('merk=' + ovEnc(id)); }); if (S.fra) p.push('fra=' + S.fra); if (S.egen) p.push('egen=' + ovEnc(S.egen)); }
     else if (S.mk && S.mk[0] !== 'g') { const id = K.tilId(S.mk); if (id) p.push('merk=' + ovEnc(id)); }
+    (S.fold || []).forEach(([nk, n]) => p.push('fold=' + ovEnc(nk) + ':' + n));
     if (S.liste) p.push('liste=' + ovEnc(S.liste));
     return p.join('&');
   }
@@ -1960,7 +2061,9 @@ export class Oversikt {
   }
   /** Nytt valg. ny = egen visning (nytt punkt i nettleserens historikk, så Tilbake virker); ellers skrives adressen bare om. */
   gaa(patch, ny) {
-    this.S = this.gyldig(Object.assign({}, this.S, { notis: null }, patch));
+    // et annet område eller en annen underinndeling har andre grupper: ingen er foldet ut
+    const annet = ['ti', 'ui'].some((k) => k in patch && patch[k] !== this.S[k]);
+    this.S = this.gyldig(Object.assign({}, this.S, { notis: null }, annet ? { fold: [] } : null, patch));
     this.hv = null;
     this.tegn();
     this.skrivHash(!!ny);
@@ -2003,7 +2106,7 @@ export class Oversikt {
     const eNavn = (e) => (e >= 0 ? D.e[e][0] : 'Ukjent eier');
     const eiere = [...eS.keys()].sort((a, b) => eS.get(b).length - eS.get(a).length || ovSammenlign(eNavn(a), eNavn(b)));
     const topp = eiere.slice(0, OV_EIERE), andre = eiere.slice(OV_EIERE);
-    const kol = topp.map((e) => ({ navn: OV_KORT[eNavn(e)] || K.cut(eNavn(e), 22), full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
+    const kol = topp.map((e) => ({ navn: OV_KORT[eNavn(e)] || K.cut(eNavn(e), 34), trang: OV_TRANG[eNavn(e)] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
     if (andre.length) kol.push({ navn: 'Andre (' + andre.length + ')', full: 'Andre tjenesteeiere (' + andre.length + ')', id: null, nokkel: 'andre', eiere: andre, andre: true });
     const kolAv = new Map(); kol.forEach((c, j) => c.eiere.forEach((e) => kolAv.set(e, j)));
     const om = [...omS.keys()].sort((a, b) => omS.get(b).size - omS.get(a).size || ovSammenlign(D.th[a][0], D.th[b][0]));
@@ -2031,14 +2134,36 @@ export class Oversikt {
   tegn() {
     if (!this.rot.isConnected) return;
     if (this.S.vis === 'archimate') this.hentMal();
+    this.boble.skjul();
+    if (this.glNk !== this.S.liste) { this.glNk = this.S.liste; this.gl = { q: '', s: 'navn' }; }
     morfInn(this.rot, this.html());
+    const gq = this.rot.querySelector('#ov-gl-sok'), gs = this.rot.querySelector('#ov-gl-sort');
+    if (gq && gq.value !== this.gl.q) gq.value = this.gl.q;
+    if (gs && gs.value !== this.gl.s) gs.value = this.gl.s;
     this.tegnGraf();
     this.rullTegn();
+  }
+  /** Kolonnenavnene i «Hvem eier hva» etter bredden på kolonnene: 11,5 px, så 11 px, så kortnavn (OV_TRANG) eller tettere
+   *  orddeling, og til slutt … på ord som likevel ikke får plass. Boblen med det fulle navnet er på kolonnene der det ikke står helt. */
+  tilpassTitler() {
+    const tab = this.rot.querySelector('.ov-rutenett'); if (!tab) return;
+    tab.classList.toggle('ov-smal', tab.parentElement.clientWidth < 1120);
+    const navn = [...tab.querySelectorAll('.ov-kol-navn')], over = (n) => n.scrollWidth > n.clientWidth;
+    const sett = (n, t) => { const h = mykHtml(t); if (n.innerHTML !== h) n.innerHTML = h; };
+    navn.forEach((n) => sett(n, n.dataset.navn));
+    tab.classList.remove('ov-liten');
+    if (navn.some(over)) tab.classList.add('ov-liten');
+    for (const n of navn) {
+      if (over(n)) sett(n, n.dataset.trang);
+      const u = n.parentElement, full = u.dataset.full;
+      if (n.textContent !== full || over(n)) u.dataset.bobleTekst = full; else delete u.dataset.bobleTekst;
+    }
   }
   /** Rutenettet bredere enn plassen: skygge i kanten der det er mer å se, og en linje om å rulle sideveis. */
   rullTegn() {
     const r = this.rot.querySelector('.ov-rull'), ramme = this.rot.querySelector('.ov-rull-ramme'), hint = this.rot.querySelector('.ov-rull-hint');
     if (!r || !ramme) return;
+    this.tilpassTitler();
     const maks = r.scrollWidth - r.clientWidth, bred = maks > 1;
     ramme.classList.toggle('mer-hoyre', bred && r.scrollLeft < maks - 1);
     ramme.classList.toggle('mer-venstre', bred && r.scrollLeft > 1);
@@ -2051,6 +2176,8 @@ export class Oversikt {
     ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Datakart">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}</div>
 ${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
     ut.push(S.vis === 'eiere' ? this.eiereHtml() : S.vis === 'archimate' ? this.archimateHtml() : this.klyngeHtml());
+    // den felles forklaringsboblen («E» i treet, fulle navn på kolonnene)
+    ut.push('<div class="kart-boble" role="tooltip" data-key="boble" data-boble-felles data-behold hidden></div>');
     return ut.join('');
   }
   // ---------- klyngeoversikten ----------
@@ -2062,8 +2189,9 @@ ${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
     ut.push(`<section class="ov-panel ov-klynge" aria-labelledby="ov-kl-t" data-key="kl"><div class="ov-panel-hode"><div class="ov-hode-rad"><h2 id="ov-kl-t" tabindex="-1">${esc(D.th[S.ti][0] + ' · underinndelt etter ' + hva)}</h2>${this.handlingerHtml()}</div><p class="ov-sum" data-key="sum"></p></div>`);
     if (S.notis) ut.push(`<p class="ov-notis" data-key="notis" role="status">${S.notis.navn ? `<span class="ov-notis-navn">${esc(S.notis.navn)}</span>: ` : ''}<span>${esc(S.notis.tekst)}</span></p>`);
     ut.push(this.markertHtml());
-    ut.push('<div class="ov-graf" data-key="graf" data-behold></div>');
-    ut.push(this.glisteHtml());
+    ut.push(`<p class="ov-enk-ft" data-key="enk"><span class="ov-enk" aria-hidden="true" translate="no" data-boble-tekst="${esc(ENK_TEKST)}">E</span> <span>Kan delegeres som enkelttilgang</span> <span class="ov-enk-n"></span></p>`);
+    ut.push(`<div class="ov-kropp${S.liste ? ' med-liste' : ''}" data-key="kropp"><div class="ov-graf" data-key="graf" data-behold></div>`);
+    ut.push(this.glisteHtml() + '</div>');
     ut.push(`<p class="ov-hint">Pek på eller gå med Tab til en gruppe for å fremheve tjenestene dens. Klikk på en gruppe for å markere den, og på en tjeneste for å åpne den.</p></section>`);
     return ut.join('');
   }
@@ -2072,23 +2200,36 @@ ${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
     S = S || this.S; if (!S.liste || S.ti < 0) return null;
     return this.K.klyngeGrupper(S.ti, S.ui, this.omrListe(S.ti)).find((g) => g.nokkel === S.liste) || null;
   }
-  /** Alle tjenestene i én gruppe, listet under treet når «+ N flere» er trykket (likt for alle slags grupper). Har gruppen en
-   *  egen side (en tilgangspakke eller en tjenesteeier), lenker listehodet dit. Tjenesteeieren står ved hver tjeneste, unntatt
-   *  når gruppen er en leverandør (da er den den samme for alle). */
+  /** Alle tjenestene i én gruppe, listet ved siden av treet (under det på smal skjerm) med «Vis alle N i listen», med søk og
+   *  sortering. Har gruppen en egen side (en tilgangspakke eller en tjenesteeier), lenker listehodet dit. Tjenesteeieren står
+   *  ved hver tjeneste, unntatt når gruppen er en leverandør (da er den den samme for alle). */
   glisteHtml() {
     const K = this.K, D = K.D, S = this.S, g = this.listeGruppe();
     if (!g) return '<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" hidden></div>';
-    const sv = g.sv.slice().sort((a, b) => K.SF[a].localeCompare(K.SF[b], 'nb'));
     const i = g.sel ? Number(g.sel.slice(2)) : -1;
     const side = g.kind === 'p' && i >= 0 ? [ovSti('pakke', D.id.p[i]), 'Åpne pakken'] : g.kind === 'e' && i >= 0 ? [ovSti('eier', D.id.e[i]), 'Åpne tjenesteeieren'] : null;
-    const ut = [`<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" role="region" aria-labelledby="ov-gliste-t"><div class="ov-liste-hode"><h3 id="ov-gliste-t" tabindex="-1">${esc(g.name + ' · ' + D.th[S.ti][0])}</h3>
-${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.liste}<span>${esc(side[1])}</span></a>` : ''}<button type="button" class="kart-knapp liten" data-ov-glukk>Lukk listen</button></div><p class="ov-liste-sum">${esc(K.tj(sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">`];
-    for (const si of sv) {
-      const e = D.s.e[si];
-      ut.push(`<li><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}</a></span>${g.kind === 'e' ? '' : `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>`}</li>`);
-    }
-    ut.push('</ul></div>');
-    return ut.join('');
+    return `<div class="ov-liste ov-gliste" id="ov-gliste" data-key="gliste" role="region" aria-labelledby="ov-gliste-t"><div class="ov-liste-hode"><h3 id="ov-gliste-t" tabindex="-1">${esc(g.name + ' · ' + D.th[S.ti][0])}</h3>
+${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.liste}<span>${esc(side[1])}</span></a>` : ''}<button type="button" class="kart-knapp liten" data-ov-glukk>Lukk listen</button></div>
+<div class="ov-gl-valg"><div class="ov-felt"><label for="ov-gl-sok">Søk i listen</label><input type="search" id="ov-gl-sok" class="ov-gl-felt" autocomplete="off" spellcheck="false"></div>
+<div class="ov-felt"><label for="ov-gl-sort">Sorter etter</label><select id="ov-gl-sort" class="ov-gl-felt"><option value="navn">Navn, A til Å</option><option value="navn-ned">Navn, Å til A</option>${g.kind === 'e' ? '' : '<option value="eier">Tjenesteeier</option>'}</select></div></div>
+<div class="ov-gl-treff">${this.glisteTreff(g)}</div></div>`;
+  }
+  /** Tjenestene i listen etter søket (alle ordene må stå i navnet eller tjenesteeieren) og sorteringen. */
+  glisteTreff(g) {
+    const K = this.K, D = K.D, eier = (si) => (D.s.e[si] >= 0 ? D.e[D.s.e[si]][0] : 'Ukjent eier'), nb = (a, b) => a.localeCompare(b, 'nb');
+    const ord = this.gl.q.toLowerCase().split(/\s+/).filter(Boolean), s = this.gl.s, medEier = g.kind !== 'e';
+    const sv = g.sv.filter((si) => { const t = (K.SF[si] + (medEier ? ' ' + eier(si) : '')).toLowerCase(); return ord.every((o) => t.includes(o)); })
+      .sort((a, b) => (s === 'eier' ? nb(eier(a), eier(b)) : 0) || (s === 'navn-ned' ? -1 : 1) * nb(K.SF[a], K.SF[b]));
+    this.glN = sv.length;
+    return `<p class="ov-liste-sum">${esc(ord.length ? K.fmt(sv.length) + ' av ' + K.tj(g.sv.length) + ' passer med søket.' : K.tj(g.sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">${sv.map((si) =>
+      `<li><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
+  }
+  /** Søket eller sorteringen i listen er endret: bare treffene tegnes på nytt, og antallet leses opp når skrivingen stopper. */
+  glisteEndret() {
+    const g = this.listeGruppe(), el = this.rot.querySelector('.ov-gl-treff'); if (!g || !el) return;
+    morfInn(el, this.glisteTreff(g));
+    clearTimeout(this.glTid);
+    this.glTid = setTimeout(() => this.meld('Listen viser ' + this.K.fmt(this.glN) + ' av ' + this.K.tj(g.sv.length) + '.'), 500);
   }
   /** Linjen om det som er markert i grafen, med lenke videre og knapp som fjerner markeringen. Med flere pakker (en rolle)
    *  også en linje med lenker til de andre fullmaktsområdene pakkene ligger i. */
@@ -2115,7 +2256,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     if (v.andre.length) {
       const t = v.her.length ? (S.fra ? 'Tilgangspakkene fra rollen ligger også i:' : 'De markerte pakkene ligger også i:')
         : (S.fra ? 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' : 'Ingen av de markerte pakkene ligger i dette området. De ligger i:');
-      ut.push(`<div class="ov-ogsa" data-key="ogsa"><span class="ov-ogsa-t" id="ov-ogsa-t">${esc(t)}</span> <ul class="ov-ogsa-liste" aria-labelledby="ov-ogsa-t">${v.andre.map((a) => `<li><a href="${esc('#/datakart?' + this.hashFor(Object.assign({}, S, { ti: a.t, mk: '', liste: '' })))}" aria-label="${esc(D.th[a.t][0] + ': ' + K.fmt(a.n) + (a.n === 1 ? ' pakke' : ' pakker'))}">${esc(D.th[a.t][0])} <span class="ov-ogsa-n">(${K.fmt(a.n)})</span></a></li>`).join('')}</ul></div>`);
+      ut.push(`<div class="ov-ogsa" data-key="ogsa"><span class="ov-ogsa-t" id="ov-ogsa-t">${esc(t)}</span> <ul class="ov-ogsa-liste" aria-labelledby="ov-ogsa-t">${v.andre.map((a) => `<li><a href="${esc('#/datakart?' + this.hashFor(Object.assign({}, S, { ti: a.t, mk: '', liste: '', fold: [] })))}" aria-label="${esc(D.th[a.t][0] + ': ' + K.fmt(a.n) + (a.n === 1 ? ' pakke' : ' pakker'))}">${esc(D.th[a.t][0])} <span class="ov-ogsa-n">(${K.fmt(a.n)})</span></a></li>`).join('')}</ul></div>`);
     }
     return ut.join('');
   }
@@ -2153,17 +2294,56 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     const plass = Math.floor(el.clientWidth) || 960;
     this.sistBredde = plass;
     const L = this.oppsett(plass, ng), med = S.mk[0] === 's' ? Number(S.mk.slice(2)) : null;
-    const F = K.graf(S.ti, S.ui, liste, L.PW, { maks: Math.min(60, Math.max(30, ng * 4)), med, kol: L.kol, cw: L.cw });
+    const F = K.graf(S.ti, S.ui, liste, L.PW, { maks: Math.min(60, Math.max(30, ng * 4)), med, kol: L.kol, cw: L.cw, fold: S.fold,
+      kh: matchMedia('(pointer: coarse)').matches ? Math.ceil(44 / L.s) : 32 });   // grov peker: knappene er minst 44 px etter forminskningen
     this.F = F; this.L = L;
     morfInn(el, this.grafHtml(F, L));
     el.classList.toggle('ov-rull', Math.ceil(L.PW * L.s) > plass + 1);
     const ord = { p: ['pakke', 'pakker'], e: ['leverandør', 'leverandører'], y: ['ressurstype', 'ressurstyper'] }[S.ui];
     const sum = (S.ui === 'p' ? F.area.sub : K.tj(F.n) + ' i ' + F.ng + ' ' + ord[F.ng === 1 ? 0 : 1]) + '.' + (S.ui === 'p' ? ' En tjeneste i flere pakker står én gang, med en pil fra hver.' : '')
-      + (F.rest ? ' Grafen viser ' + F.ss.length + ' av ' + K.fmt(F.n) + '; «+ N flere» lister alle tjenestene i gruppen under treet.' : '')
-      + (L.s < 1 ? ' Grafen er forminsket til ' + Math.round(L.s * 100) + ' %' + (Math.ceil(L.PW * L.s) > plass + 1 ? ' og er bredere enn plassen: rull sideveis for å se hele treet' : ' så hele treet får plass')
+      + (F.rest ? ' Grafen viser ' + F.ss.length + ' av ' + K.fmt(F.n) + '; «+ N flere» folder ut gruppen.' : '')
+      + (L.s < 0.995 ? ' Grafen er forminsket til ' + Math.round(L.s * 100) + ' %' + (Math.ceil(L.PW * L.s) > plass + 1 ? ' og er bredere enn plassen: rull sideveis for å se hele treet' : ' så hele treet får plass')
         + (L.rader > 1 ? ', i ' + L.rader + ' rader.' : '.') : (L.rader > 1 ? ' Gruppene står i ' + L.rader + ' rader.' : ''));
     const p = this.rot.querySelector('.ov-sum'); if (p && p.textContent !== sum) p.textContent = sum;
+    // tegnforklaringen til «E»: hvor mange av tjenestene i treet som kan delegeres enkeltvis
+    const enk = this.rot.querySelector('.ov-enk-ft'), nEnk = F.ss.filter((x) => K.EI[x.si]).length;
+    if (enk) { enk.hidden = !nEnk; enk.querySelector('.ov-enk-n').textContent = '(' + K.fmt(nEnk) + ' av ' + K.fmt(F.ss.length) + (F.ss.length === 1 ? ' vist tjeneste)' : ' viste tjenester)'); }
     this.fremhev();
+    this.klistre();
+  }
+  /** Boksen til en utfoldet gruppe følger med øverst i vinduet mens man ruller nedover kolonnen. Treet er forminsket med transform,
+   *  og da regner position: sticky feil, så forskyvningen regnes ut her. */
+  klistre() {
+    const F = this.F, sk = this.rot.querySelector('.ov-graf-skala'); if (!F || !sk || !F.gs.some((g) => g.fold)) return;
+    const s = this.L.s, y0 = sk.getBoundingClientRect().top;
+    for (const g of F.gs) {
+      if (!g.fold) continue;
+      const el = sk.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`); if (!el) continue;
+      const d = Math.max(0, Math.min((OV_KLISTRE - y0) / s - g.y, g.bunn - g.y - g.h));
+      el.style.transform = d ? `translateY(${Math.round(d * 10) / 10}px)` : '';
+      el.classList.toggle('klistret', d > 0);
+    }
+  }
+  /** Fokus på en tjeneste i en utfoldet kolonne skal ikke havne under gruppens klistrede boks (WCAG 2.4.11). */
+  fokusFri(b) {
+    const h = b.closest('.ov-g-celler'), g = h && this.rot.querySelector(`.kart-g-gruppe.klistret[data-j="${h.dataset.j}"]`); if (!g) return;
+    const d = b.getBoundingClientRect().top - g.getBoundingClientRect().bottom - 8;
+    if (d < 0) window.scrollBy(0, d);
+  }
+  /** Folder ut gruppen til n tjenester, eller sammen (n = 0). Fokus går til den første nye tjenesten, eller tilbake til «+ N flere». */
+  foldUt(nk, n, tastatur) {
+    const rot = this.rot, F0 = this.F, g0 = F0.gs.find((g) => g.nk === nk); if (!g0) return;
+    const for0 = new Set(F0.ss.filter((x) => x.home === g0.j).map((x) => x.si)), fold = this.S.fold.filter((x) => x[0] !== nk || n);
+    const i = fold.findIndex((x) => x[0] === nk); if (n) { if (i < 0) fold.push([nk, n]); else fold[i] = [nk, n]; }
+    this.gaa({ fold }, true);
+    const g = this.F.gs.find((x) => x.nk === nk); if (!g) return;
+    let mal;
+    if (n) { const ny = this.F.ss.find((x) => x.home === g.j && !for0.has(x.si)); mal = ny && rot.querySelector(`.kart-g-tjeneste[data-si="${ny.si}"]`); }
+    mal = mal || rot.querySelector(`.kart-g-flere[data-j="${g.j}"]`) || rot.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`);
+    if (mal) { mal.focus(); this.fokusFri(mal); }
+    // med musen: ingen fremheving av tjenesten som fikk fokus, så hele kolonnen leses likt
+    if (!tastatur) { this.hv = null; this.fremhev(); }
+    this.meld(n ? 'Viser ' + this.K.fmt(g.vist) + ' av ' + this.K.tj(g.n) + ' i ' + g.name + '.' : 'Viser færre tjenester i ' + g.name + '.');
   }
   grafHtml(F, L) {
     const K = this.K, D = K.D, S = this.S, ut = [];
@@ -2183,17 +2363,26 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     // Rekkefølgen i siden (og for Tab) følger treet: hver gruppe, så tjenestene under den og «+ N flere», gruppe for gruppe
     // og rad for rad (boksene står med absolutt plassering, så rekkefølgen endrer ikke tegningen).
     for (const g of F.gs) {
-      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}" data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
+      ut.push(`<button type="button" class="kart-g-boks kart-g-gruppe kart-g-${g.kind}${g.fold ? ' ov-foldet' : ''}" data-key="G:${g.j}" data-j="${g.j}" aria-pressed="${merket.has(g.j)}" aria-label="${esc(KN[g.kind] + ': ' + g.name + ', ' + K.tj(g.n) + '. Marker tjenestene i grafen')}" style="${box(g)}"><span class="kart-g-navn">${lin(g.lines)}</span> <span class="kart-g-tall">${esc(K.tj(g.n))}</span></button>`);
+      ut.push(`<div class="ov-g-celler" id="ov-g-celler-${g.j}" data-key="C:${g.j}" data-j="${g.j}">`);
+      const knapp = (m, attr, al) => ut.push(`<button type="button" class="kart-g-boks kart-g-flere${m.hva ? ' ov-g-' + m.hva : ''}" data-key="${m.hva || 'M'}:${m.j}" data-j="${m.j}" ${attr} aria-label="${esc(al)}" style="${box(m)}">${esc(m.text)}</button>`);
+      const styrer = `aria-controls="ov-g-celler-${g.j}"`, fl = F.fl.filter((m) => m.j === g.j);
+      const faerre = (m) => knapp(m, `data-ov-fold="${esc(m.nk)}" data-n="0" aria-expanded="true" ${styrer}`, m.text + ' tjenester i ' + g.name);
+      fl.filter((m) => m.hva === 'topp').forEach(faerre);
       for (const t of F.ss) {
         if (t.home !== g.j) continue;
-        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn">${lin(t.lines)}</span></a>`);
+        const enk = K.EI[t.si];
+        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn">${lin(t.lines)}</span>${enk ? `<span class="ov-enk" aria-hidden="true" translate="no" data-boble-tekst="${esc(ENK_TEKST)}">E</span>` : ''}</a>`);
       }
       for (const m of F.more) {
         if (m.j !== g.j) continue;
-        // alltid en knapp som lister alle tjenestene i gruppen under treet (listehodet lenker til pakken eller tjenesteeieren)
-        const al = m.text + ' i ' + g.name + ' (' + K.tj(m.n) + ').';
-        ut.push(`<button type="button" class="kart-g-boks kart-g-flere" data-key="M:${m.j}" data-j="${m.j}" data-ov-liste="${esc(m.nk)}" aria-expanded="${S.liste === m.nk}" aria-controls="ov-gliste" aria-label="${esc(al + ' Vis alle tjenestene i gruppen i en liste under treet')}" style="${box(m)}">${esc(m.text)}</button>`);
+        // «+ N flere» folder ut kolonnen; er den alt foldet ut, henter «+ 50 til» neste porsjon
+        knapp(m, `data-ov-fold="${esc(m.nk)}" data-n="${m.mal || FOLD_N}" ${m.mal ? '' : 'aria-expanded="false" '}${styrer}`,
+          m.mal ? m.text + ' i ' + g.name + '. Viser ' + K.fmt(g.vist) + ' av ' + K.tj(g.n) : m.text + ' i ' + g.name + ' (' + K.tj(m.n) + '). Fold ut tjenestene i treet');
       }
+      fl.filter((m) => m.hva === 'liste').forEach((m) => knapp(m, `data-ov-liste="${esc(m.nk)}" aria-expanded="${S.liste === m.nk}" aria-controls="ov-gliste"`, m.text + ', ' + g.name));
+      fl.filter((m) => m.hva === 'bunn').forEach(faerre);
+      ut.push('</div>');
     }
     ut.push('</div></div>');
     return ut.join('');
@@ -2248,9 +2437,9 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       // Navnet til skjermlesere: det fulle navnet og forkortelsen som vises, etter komma og ikke i parentes, fordi
       // talestyring og axe-core (label-content-name-mismatch) ser bort fra det som står i parentes.
       const ord = (t) => ' ' + t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ') + ' ';
-      const fullt = c.full.split(' (' + c.navn + ')').join(''), al = ord(fullt).includes(ord(c.navn)) ? fullt : fullt + ', ' + c.navn;
-      const navn = `<span class="ov-kol-navn">${esc(c.navn)}</span>`;
-      ut.push(`<th scope="col" class="ov-kol${c.andre ? ' ov-andre' : ''}${em && em.c === R.kol.indexOf(c) ? ' ov-merket' : ''}">${c.id ? `<a href="${esc(ovSti('eier', c.id))}" title="${esc(c.full)}" aria-label="${esc(al)}">${navn}</a>` : `<span class="ov-kol-boks" title="${esc(c.full)}">${navn}</span>`}</th>`);
+      const fullt = c.full.split(' (' + c.navn + ')').join(''), al = [c.navn, c.trang].filter((x) => x && !ord(fullt).includes(ord(x))).reduce((a, x) => a + ', ' + x, fullt);
+      const navn = `<span class="ov-kol-navn" data-navn="${esc(mykDel(c.navn))}" data-trang="${esc(c.trang || mykDel(c.navn, true))}">${mykHtml(mykDel(c.navn))}</span>`;
+      ut.push(`<th scope="col" class="ov-kol${c.andre ? ' ov-andre' : ''}${em && em.c === R.kol.indexOf(c) ? ' ov-merket' : ''}" style="width: ${(90 / R.kol.length).toFixed(2)}%">${c.id ? `<a href="${esc(ovSti('eier', c.id))}" data-full="${esc(c.full)}" aria-label="${esc(al)}">${navn}</a>` : `<span class="ov-kol-boks" data-full="${esc(c.full)}">${navn}</span>`}</th>`);
     }
     ut.push('<th scope="col" class="ov-kol-sum"><span>Tjenester i området</span></th></tr></thead><tbody>');
     for (const [ri, r] of R.rad.entries()) {
@@ -2263,8 +2452,9 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
         const ck = r.nokkel + '~' + R.kol[ci].nokkel;
         ut.push(`<td${mk}><button type="button" class="ov-celle ov-k${k}${fl ? ' ov-flere' : ''}" data-celle="${esc(ck)}" data-r="${ri}" data-c="${ci}" tabindex="${ck === tabK ? 0 : -1}" aria-pressed="${!!er}" aria-label="${esc(al)}">${f(c.n)}</button></td>`);
       }
-      const b = 118, wEn = b * (r.n - r.nf) / R.radMaks, wFl = b * r.nf / R.radMaks;
-      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${wEn.toFixed(1)}px"></span><span class="ov-stolpe-fl" style="width: ${wFl.toFixed(1)}px"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span><span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
+      // søylene er andeler av --ov-sb (kart.css): kortere når rutenettet er smalt
+      const sb = (n) => `calc(var(--ov-sb) * ${(n / R.radMaks).toFixed(4)})`;
+      ut.push(`<td class="ov-stolpe"><span class="ov-stolpe-en" style="width: ${sb(r.n - r.nf)}"></span><span class="ov-stolpe-fl" style="width: ${sb(r.nf)}"></span><span class="ov-stolpe-tall" aria-hidden="true">${f(r.n)}</span><span class="skjult">${esc(K.tj(r.n) + ', ' + f(r.nf) + ' via flere pakker')}</span></td></tr>`);
     }
     ut.push('</tbody><tfoot><tr><th scope="row" class="ov-rad ov-rad-sum"><span>Tjenester per eier</span></th>');
     for (const c of R.kol) ut.push(`<td class="ov-kstolpe"><span class="ov-kstolpe-s" style="height: ${(34 * c.n / R.kolMaks).toFixed(1)}px"></span><span class="ov-kstolpe-tall" aria-hidden="true">${f(c.n)}</span><span class="skjult">${esc(K.tj(c.n))}</span></td>`);
@@ -2331,11 +2521,11 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     const mk = mkEl ? [...mkEl.children].filter((e) => e.tagName === 'SPAN' && !e.classList.contains('ov-markert-t')).map((e) => e.textContent).join(' ') : '';
     const fi = S.mm.length ? this.flereInfo() : null;
     const ogsa = fi && fi.andre.length ? fi.andre.map((a) => D.th[a.t][0] + ' (' + K.fmt(a.n) + ')').join(', ') : '';
-    // gruppen som er listet under treet («+ N flere»); tjenestene står i tabellen «Tjenester i gruppene»
+    // gruppen som er listet ved treet («Vis alle N i listen»); tjenestene står i tabellen «Tjenester i gruppene»
     const lg = this.listeGruppe();
     const felt = [['Fullmaktsområde', D.th[S.ti][0]], ['Områdegruppe', D.gr[D.th[S.ti][3]] || ''],
       ['Underinndeling', { p: 'Pakke (Altinn)', e: 'Leverandør', y: 'Ressurstype' }[S.ui]], ['Tjenester', K.fmt(alle.size)], ['Grupper', K.fmt(gs.length)],
-      ['I grafen', F ? K.fmt(F.ss.length) + ' av ' + K.fmt(F.n) + ' tjenester' : ''], ['Markert', mk], ['Listet under treet', lg ? lg.name + ' (' + K.tj(lg.sv.length) + ')' : ''],
+      ['I grafen', F ? K.fmt(F.ss.length) + ' av ' + K.fmt(F.n) + ' tjenester' : ''], ['Markert', mk], ['Foldet ut i treet', F ? F.gs.filter((g) => g.fold).map((g) => g.name + ' (' + K.fmt(g.vist) + ' av ' + K.tj(g.n) + ')').join(', ') : ''], ['Listet ved treet', lg ? lg.name + ' (' + K.tj(lg.sv.length) + ')' : ''],
       [S.fra ? 'Rollens pakker i andre områder' : 'Markerte pakker i andre områder', ogsa]];
     const hva = { p: 'pakke', e: 'leverandor', y: 'ressurstype' }[S.ui];
     return {
@@ -2356,7 +2546,8 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       oppsett: () => {
         const sk = this.rot.querySelector('.ov-graf-skala'); if (!sk) return () => {};
         const t = sk.style.transform; sk.style.transform = 'none';
-        return () => { sk.style.transform = t; };
+        const kl = [...sk.querySelectorAll('.klistret')].map((e) => [e, e.style.transform]); kl.forEach(([e]) => { e.style.transform = ''; });   // klistrede grupper på plassen sin
+        return () => { sk.style.transform = t; kl.forEach(([e, x]) => { e.style.transform = x; }); };
       },
       bildeNavn: 'Klyngeoversikt – ' + D.th[S.ti][0], bildeEtikett: 'Bilde av treet',
     };
@@ -2398,13 +2589,20 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
         felt, seksjoner,
       },
       bilde: () => this.rot.querySelector('.ov-eiere'),
-      // hele rutenettet: panelet så bredt som tabellen (ingen sideveis rulling) og uten listen under, mens bildet lages
+      // hele rutenettet: er tabellen bredere enn plassen (mobil), gjøres panelet så bredt som den mens bildet lages; listen under er ikke med
       oppsett: () => {
         const sek = this.rot.querySelector('.ov-eiere'); if (!sek) return () => {};
         const rull = sek.querySelector('.ov-rull'), skjul = [...sek.querySelectorAll('.ov-liste, .ov-rull-hint')];
         const for0 = { w: sek.style.width, o: rull ? rull.style.overflow : '', x: rull ? rull.scrollLeft : 0, d: skjul.map((e) => e.style.display) };
-        sek.style.width = 'max-content'; if (rull) rull.style.overflow = 'visible'; skjul.forEach((e) => { e.style.display = 'none'; });
-        return () => { sek.style.width = for0.w; skjul.forEach((e, i) => { e.style.display = for0.d[i]; }); if (rull) { rull.style.overflow = for0.o; rull.scrollLeft = for0.x; } };
+        if (rull && rull.scrollWidth > rull.clientWidth + 1) sek.style.width = sek.offsetWidth + rull.scrollWidth - rull.clientWidth + 'px'; if (rull) rull.style.overflow = 'visible'; skjul.forEach((e) => { e.style.display = 'none'; });
+        // kolonnenavn delt over to linjer: bindestreken og linjeskiftet skrives ut, for bildet tegner bare det som er tekst i siden
+        const delt = [...sek.querySelectorAll('.ov-kol-navn')].filter((n) => n.querySelector('.ov-myk')).map((n) => {
+          const html = n.innerHTML, topp = (t) => { const g = document.createRange(); g.selectNodeContents(t); const r = g.getClientRects(); return r.length ? [r[0].top, r[r.length - 1].top] : [0, 0]; };
+          const ny = [...n.childNodes].map((x) => (x.nodeType === 3 ? esc(x.data) : Math.abs(topp(x.previousSibling)[1] - topp(x.nextSibling)[0]) > 2 ? '-<br>' : '')).join('');
+          return [n, html, ny];
+        });
+        delt.forEach(([n, , ny]) => { n.innerHTML = ny; });
+        return () => { delt.forEach(([n, html]) => { n.innerHTML = html; }); sek.style.width = for0.w; skjul.forEach((e, i) => { e.style.display = for0.d[i]; }); if (rull) { rull.style.overflow = for0.o; rull.scrollLeft = for0.x; } };
       },
       utelat: '.skjult, .ov-liste, .ov-rull-hint', pseudo: '.ov-flere',   // det oransje hjørnet er ::before og ::after
       bildeNavn: 'Datakart – Hvem eier hva', bildeEtikett: 'Bilde av rutenettet',
@@ -2426,19 +2624,20 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       if (b.hasAttribute('data-ov-chipx')) { this.fjernValg(); return; }
       if (b.dataset.ovFane) { if (b.dataset.ovFane !== this.S.fane) { this.gaa({ fane: b.dataset.ovFane }, true); const t = rot.querySelector('#ov-fane-' + this.S.fane); if (t) t.focus(); this.meld('Viser diagrammet ' + t.textContent + '.'); } return; }
       if (b.hasAttribute('data-ov-bredde')) { this.settBredde(!this.hel); return; }
+      if (b.dataset.ovFold != null) { this.foldUt(b.dataset.ovFold, Number(b.dataset.n), e.detail === 0); return; }
       if (b.dataset.ovListe != null) {
-        // «+ N flere»: alle tjenestene i gruppen listes under treet, som et eget punkt i historikken
+        // «Vis alle N i listen»: alle tjenestene i gruppen i listen ved siden av treet, som et eget punkt i historikken
         const nk = b.dataset.ovListe, av = this.S.liste === nk;
         this.gaa({ liste: av ? '' : nk }, true);
         const g = this.listeGruppe();
-        if (g) { const h = rot.querySelector('#ov-gliste-t'); if (h) h.focus(); this.meld(this.K.tj(g.sv.length) + ' i ' + g.name + ' er listet under treet.'); }
+        if (g) { const h = rot.querySelector('#ov-gliste-t'); if (h) h.focus(); this.meld(this.K.tj(g.sv.length) + ' i ' + g.name + ' vises i listen.'); }
         else this.meld('Listen er lukket.');
         return;
       }
       if (b.hasAttribute('data-ov-glukk')) {
-        const nk = this.S.liste; this.gaa({ liste: '' }, true);
-        // fokus tilbake til «+ N flere»; har gruppen ingen (adressen åpnet listen, og alle tjenestene står i grafen), til overskriften
-        const fb = rot.querySelector(`.kart-g-flere[data-ov-liste="${CSS.escape(nk)}"]`) || rot.querySelector('#ov-kl-t'); if (fb) fb.focus();
+        const nk = this.S.liste, g = this.F && this.F.gs.find((x) => x.nk === nk); this.gaa({ liste: '' }, true);
+        // fokus tilbake til «Vis alle N i listen», ellers «+ N flere» i gruppen; har den ingen (adressen åpnet listen, og alle tjenestene står i treet), til overskriften
+        const fb = rot.querySelector(`.kart-g-flere[data-ov-liste="${CSS.escape(nk)}"]`) || (g && rot.querySelector(`.kart-g-flere[data-j="${g.j}"]`)) || rot.querySelector('#ov-kl-t'); if (fb) fb.focus();
         this.meld('Listen er lukket.');
         return;
       }
@@ -2505,6 +2704,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     rot.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('ov-rull')) this.rullTegn(); }, true);
     rot.addEventListener('change', (e) => {
       const t = e.target;
+      if (t.id === 'ov-gl-sort') { this.gl.s = t.value; this.glisteEndret(); return; }
       if (t.dataset && t.dataset.ovVis) {
         // Tilpass i ArchiMate: huskes i nettleseren, og diagrammet tegnes på nytt (menyen står åpen)
         this.amVis = Object.assign({}, this.amVis, { [t.dataset.ovVis]: t.checked });
@@ -2519,7 +2719,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       }
     });
     // «Vis for»: søket, piltastene, Enter og Esc (WAI-ARIA combobox); fanene; Esc lukker menyene
-    rot.addEventListener('input', (e) => { if (e.target.id === 'ov-visfor') this.vfTegn(true, -1); });
+    rot.addEventListener('input', (e) => { if (e.target.id === 'ov-visfor') this.vfTegn(true, -1); else if (e.target.id === 'ov-gl-sok') { this.gl.q = e.target.value; this.glisteEndret(); } });
     rot.addEventListener('keydown', (e) => {
       const t = e.target;
       if (t.id === 'ov-visfor') {
@@ -2580,6 +2780,9 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       this.hv = null; this.fremhev();
     };
     rot.addEventListener('mouseover', pa); rot.addEventListener('focusin', pa);
+    rot.addEventListener('focusin', (e) => this.fokusFri(e.target));
+    this.vedRull = () => { if (this.rot.isConnected && this.S.vis === 'klynge') this.klistre(); };
+    window.addEventListener('scroll', this.vedRull, { passive: true });
     rot.addEventListener('mouseout', av); rot.addEventListener('focusout', av);
     // ny bredde: grafen legges ut på nytt (vindu, «Hele bredden», rullefelt som kommer og går)
     // Oversikt lever videre når en annen rute vises (app.js setter den inn igjen), så lytterne blir stående; uten siden gjøres ingenting.

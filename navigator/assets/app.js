@@ -2406,13 +2406,15 @@ function lastKart() {
   }
   return kart.mod;
 }
-/** Overskriften i Datakart, med merknaden om tidlig versjon. Felles for oversikten og nettverkskartet. */
-function kartHode(ingress, ...ekstra) {
-  return h('div', { class: 'kart-hode' },
+/** Overskriften i Datakart, med forklaringen bak «Om kartet» (boblen i kart.js). Felles for oversikten og nettverkskartet. */
+function kartHode(mod, om, ...ekstra) {
+  const hode = h('div', { class: 'kart-hode' },
     h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
-    // Én tekst (ikke delt i fet og vanlig tekst), så hele merknaden kan endres under «Rediger tekster» i testutgaven.
-    h('p', { class: 'kart-tidlig', role: 'note' }, 'Tidlig versjon: Datakart er under utvikling, og funksjonaliteten vil forbedres fortløpende.'),
-    h('p', { class: 'kart-ingress' }, ingress), ...ekstra);
+    h('button', { type: 'button', class: 'kart-knapp liten kart-om', 'data-boble': 'kart-om-t', 'aria-describedby': 'kart-om-t' }, ikonEl('info'), h('span', {}, 'Om kartet')),
+    ...ekstra,
+    h('div', { class: 'kart-boble kart-boble-om', id: 'kart-om-t', role: 'tooltip', hidden: true }, om));
+  mod.bobler(hode);
+  return hode;
 }
 async function visDatakart(rute, nr) {
   if (erNettverk(rute.q)) await visNettverk(rute, nr);
@@ -2427,7 +2429,7 @@ async function visOversikt(rute, nr) {
   if (!kart.ov) {
     const rot = h('div', { class: 'kart ov', id: 'ov-rot' });
     kart.oSeksjon = h('div', { class: 'inn kart-side ov-side' },
-      kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
+      kartHode(mod, 'Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
     kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport,
@@ -2455,7 +2457,7 @@ async function visNettverk(rute, nr) {
   if (!kart.inst) {
     const rot = h('div', { class: 'kart', id: 'kart-rot' });
     kart.seksjon = h('div', { class: 'inn kart-side' },
-      kartHode('Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.',
+      kartHode(mod, 'Velg en tilgangspakke, et søketreff eller en klynge, så tegnes det valgte: tjenestene på faste plasser etter tema, med lenker til pakker, tjenesteeiere og roller. Tilgangene er perler på lenkene. Alt står også i detaljskuffen, og visningen står i adressen.',
         h('p', { class: 'til-kart kart-rapport' }, h('button', { type: 'button', class: 'kart-lenke rapport-knapp', id: 'kart-rapport', 'aria-haspopup': 'dialog',
           onclick: (e) => apneKartRapport(e.currentTarget) }, ikonEl('skriv'), h('span', {}, 'Skriv ut og last ned (rapport, PNG, SVG)')))),
       rot);
@@ -2638,7 +2640,7 @@ ${seksjon('behandling', 5, 'Behandling', `<p>Skriptet <code class="mono kodeord"
 <dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
 ${seksjon('datakart', 6, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Ditt arbeidsområde» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
 <dl class="om-dl">
-<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» lister alle tjenestene i gruppen under treet, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
+<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» folder ut kolonnen med tjenestene i gruppen, 50 om gangen, og «Vis færre» folder den sammen. Har gruppen flere enn 50, åpner «Vis alle N i listen» en liste med søk og sortering, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». «E» merker tjenestene som kan delegeres som enkelttilgang. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
 <div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert. På en rolle (en rolle i Enhetsregisteret eller en av rollene i Ditt arbeidsområde) markeres alle tilgangspakkene som følger av rollen: området med flest av dem åpnes, og en linje over treet lenker til de andre områdene pakkene ligger i.</dd></div>
 <div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
 <div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>

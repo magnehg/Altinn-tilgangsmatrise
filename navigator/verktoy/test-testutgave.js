@@ -773,16 +773,17 @@ let nettleser;
   await gaa(side, '#/om');
   await side.waitForTimeout(300);
   sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Datakart», «Personvern»)', await side.evaluate(() => ['Datakart', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
-  // «Datakart er under utvikling» kan redigeres
+  // forklaringen i «Om kartet» (boblen) kan redigeres, og merknaden «Tidlig versjon …» er borte
   await gaa(side, '#/datakart');
-  await side.waitForSelector('.kart-tidlig', { timeout: 10000 });
+  await side.waitForSelector('.kart-om', { timeout: 10000 });
+  await side.hover('.kart-om');
   await side.waitForTimeout(500);
-  const tidlig = await side.evaluate(() => { const p = document.querySelector('.kart-tidlig'); return { p: p.dataset.tuTekst || null, deler: p.childNodes.length }; });
-  sjekk('Rediger tekster: merknaden «Tidlig versjon: Datakart er under utvikling …» er én tekst som kan redigeres', !!tidlig.p && tidlig.deler === 1, JSON.stringify(tidlig));
-  if (tidlig.p) {
-    await side.click('.kart-tidlig', { position: { x: 200, y: 10 } });
+  const om = await side.evaluate(() => { const p = document.querySelector('#kart-om-t'); return { p: p.dataset.tuTekst || null, deler: p.childNodes.length, vist: p.checkVisibility(), tidlig: /Tidlig versjon/.test(document.querySelector('#innhold').textContent) }; });
+  sjekk('Rediger tekster: forklaringen i «Om kartet» er én tekst som kan redigeres, og «Tidlig versjon …» er borte', !!om.p && om.deler === 1 && om.vist && !om.tidlig, JSON.stringify(om));
+  if (om.p) {
+    await side.click('#kart-om-t', { position: { x: 100, y: 25 } });
     const dlg = await side.waitForSelector('#tu-tekstfelt', { timeout: 3000 }).catch(() => null);
-    sjekk('Rediger tekster: klikk på merknaden i Datakart åpner redigering av hele teksten', !!dlg && /^Tidlig versjon: Datakart er under utvikling/.test(await feltTekst(side)));
+    sjekk('Rediger tekster: klikk på forklaringen i boblen åpner redigering av hele teksten', !!dlg && /^Klyngeoversikten viser ett fullmaktsområde/.test(await feltTekst(side)));
     if (dlg) await side.keyboard.press('Escape');
   }
   // de nye tekstene i Datakart (klyngeoversikten og «Hvem eier hva») kan redigeres
@@ -844,15 +845,15 @@ let nettleser;
   await gaaDk('#/datakart?omrade=forhold-ved-virksomheten&liste=uten');
   await side.waitForSelector('#ov-gliste li', { timeout: 10000 });
   await side.waitForTimeout(300);
-  const ikkeGl = await kanRedigeres(['Lukk listen']);
-  sjekk('Rediger tekster: listen under treet («+ N flere» i Uten pakke) har redigerbar knapp', ikkeGl.length === 0, ikkeGl.join(', '));
-  // «+ N flere» under en pakke eller leverandør: listehodet lenker til pakken eller tjenesteeieren
+  const ikkeGl = await kanRedigeres(['Lukk listen', 'Søk i listen', 'Sorter etter', 'Kan delegeres som enkelttilgang', 'Om kartet']);
+  sjekk('Rediger tekster: listen ved treet, tegnforklaringen til «E» og «Om kartet» kan redigeres', ikkeGl.length === 0, ikkeGl.join(', '));
+  // listen for en pakke eller leverandør: listehodet lenker til pakken eller tjenesteeieren
   for (const [hash, lenke] of [['#/datakart?omrade=forhold-ved-virksomheten&liste=dokumentbasert-tilsyn', 'Åpne pakken'], ['#/datakart?omrade=forhold-ved-virksomheten&u=e&liste=statistisk-sentralbyra', 'Åpne tjenesteeieren']]) {
     await gaaDk(hash);
     await side.waitForSelector('#ov-gliste [data-ov-gside]', { timeout: 10000 });
     await side.waitForTimeout(300);
     const ikke = await kanRedigeres([lenke, 'Lukk listen']);
-    sjekk(`Rediger tekster: lenken «${lenke}» i listen under treet kan redigeres`, ikke.length === 0, ikke.join(', '));
+    sjekk(`Rediger tekster: lenken «${lenke}» i listen ved treet kan redigeres`, ikke.length === 0, ikke.join(', '));
   }
   // Tekst fra roller-tekster.js
   await gaa(side, `#/roller/${aid}/logg`);

@@ -1547,13 +1547,35 @@ const grafen = (side) => side.evaluate(() => {
       const o = window.__oversikt, K = o.K, D = K.D; let best = -1, bn = -1;
       for (let k = 1; k < D.th.length; k++) if (K.valid('t:' + k) && K.areaN(k) > bn) { bn = K.areaN(k); best = k; }
       return { hash: location.hash, storst: D.id.th[best], valgt: o.S.ti === best && document.querySelector('.ov-chip').textContent.includes(D.th[best][0]), h1: document.querySelector('#innhold .h1').textContent,
-        tidlig: (document.querySelector('.kart-tidlig') || {}).textContent || '', visning: [...document.querySelectorAll('[data-ov-visning]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
+        tidlig: /Tidlig versjon/.test(document.querySelector('#innhold').textContent) || !!document.querySelector('.kart-tidlig, .kart-ingress'), visning: [...document.querySelectorAll('[data-ov-visning]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
         gruppe: document.querySelector('.ov-visning').getAttribute('role'), ui: [...document.querySelectorAll('input[data-ov-ui]')].map((b) => b.closest('label').textContent + '=' + b.checked).join(','),
         nettverk: !!document.querySelector('.kart-flate, #kart-rot, #kart-klynge'), bredde: (document.querySelector('[data-ov-bredde][aria-pressed="true"]') || { getAttribute: () => '' }).getAttribute('aria-label'),
         kart: document.body.classList.contains('kart-modus'), tekst: document.body.innerText, vbKart: document.querySelector('#vb-kart').getAttribute('aria-current') };
     });
     sjekk('oversikt: #/datakart åpner klyngeoversikten for det største fullmaktsområdet, og adressen får området', st.hash === '#/datakart?omrade=' + st.storst && st.valgt, st.hash + ' / ' + st.storst);
-    sjekk('oversikt: overskriften «Datakart» og merknaden «Tidlig versjon: …»', st.h1 === 'Datakart' && /^Tidlig versjon: Datakart er under utvikling/.test(st.tidlig), st.h1);
+    sjekk('oversikt: overskriften «Datakart», uten merknaden «Tidlig versjon …» og uten ingress i siden', st.h1 === 'Datakart' && !st.tidlig, st.h1);
+    {
+      // «Om kartet»: ingressen står i en forklaringsboble (hover, fokus og trykk; Esc lukker; pekeren kan flyttes inn i boblen)
+      const om = () => ov.evaluate(() => { const t = document.querySelector('#kart-om-t'), k = document.querySelector('.kart-om'), r = t.getBoundingClientRect(); return { vist: t.checkVisibility(), tekst: t.textContent, rolle: t.getAttribute('role'),
+        kobling: k.getAttribute('aria-describedby') === t.id, navn: k.textContent, inne: r.left >= 0 && r.right <= document.documentElement.clientWidth, x: r.left + 20, y: r.top + 20 }; });
+      await ov.mouse.move(5, 5);
+      const o0 = await om();
+      await ov.hover('.kart-om'); const o1 = await om();
+      await ov.mouse.move(o1.x, o1.y, { steps: 4 }); await ov.waitForTimeout(300); const o2 = await om();
+      await ov.keyboard.press('Escape'); const o3 = await om();
+      await ov.mouse.move(5, 5); await ov.waitForTimeout(50);
+      sjekk('Om kartet: boblen med ingressen er lukket fra start, vises ved hover, står når pekeren er over den, og Esc lukker den', !o0.vist && o1.vist && o2.vist && !o3.vist && o1.rolle === 'tooltip' && o1.kobling && o1.inne && o1.navn === 'Om kartet' && /^Klyngeoversikten viser ett fullmaktsområde som et tre: .* så lenken kan deles\.$/.test(o1.tekst), JSON.stringify([o0.vist, o1.vist, o2.vist, o3.vist, o1.tekst.slice(0, 40)]));
+      await ov.focus('#vb-roller'); await ov.focus('#innhold .h1'); await ov.keyboard.press('Tab'); const f1 = await om();
+      const paa = await ov.evaluate(() => document.activeElement.classList.contains('kart-om'));
+      await ov.keyboard.press('Escape'); const f2 = await om(); await ov.keyboard.press('Enter'); const f3 = await om(); await ov.keyboard.press('Enter'); const f4 = await om();
+      sjekk('Om kartet: tastaturfokus viser boblen, Esc lukker, og Enter slår den av og på', paa && f1.vist && !f2.vist && f3.vist && !f4.vist, JSON.stringify([paa, f1.vist, f2.vist, f3.vist, f4.vist]));
+      await ov.keyboard.press('Tab'); await ov.mouse.move(5, 5);
+      await ov.click('.kart-om'); await ov.mouse.move(5, 5); await ov.waitForTimeout(300); const t1 = await om(); await ov.mouse.click(5, 300); const t2 = await om();
+      sjekk('Om kartet: trykk lar boblen stå til man trykker utenfor', t1.vist && !t2.vist, JSON.stringify([t1.vist, t2.vist]));
+      await ov.focus('#innhold .h1'); await ov.hover('.kart-om'); const t3 = await om(); await ov.mouse.click(t3.x, t3.y); const t4 = await om();
+      sjekk('Om kartet: et trykk i boblen lukker den ikke (teksten kan merkes)', t3.vist && t4.vist, JSON.stringify([t3.vist, t4.vist])); await ov.keyboard.press('Escape');
+      await ov.click('.kart-om'); const omA = await tilgjengelighet(ov); sjekk('tilgjengelighet: Datakart med «Om kartet» åpen', omA.length === 0, beskrivBrudd(omA)); await ov.keyboard.press('Escape'); await ov.mouse.move(5, 5);
+    }
     sjekk('oversikt: bryteren «Klyngeoversikt | Hvem eier hva | ArchiMate» (gruppe med aria-pressed)', st.visning === 'Klyngeoversikt=true,Hvem eier hva=false,ArchiMate=false' && st.gruppe === 'group', st.visning);
     sjekk('oversikt: underinndelingen «Pakke (Altinn) | Leverandør | Ressurstype» (radioknapper under «Tilpass»)', st.ui === 'Pakke (Altinn)=true,Leverandør=false,Ressurstype=false', st.ui);
     sjekk('oversikt: nettverkskartet tegnes ikke, og «Vis på kartet (faste plasser)» finnes ikke', !st.nettverk && !/Vis på kartet|faste plasser/.test(st.tekst));
@@ -1669,77 +1691,137 @@ const grafen = (side) => side.evaluate(() => {
           krtPriv: o.omrListe(K.IX.th.get('skatt-avgift-bank-og-forsikring')).includes(si) }; });
       sjekk('oversikt: Dokumentbasert tilsyn har 30 tjenester som på pakkesiden, og KRT-1178 står i virksomhetsområdet, ikke i privatpersonområdet', dok.boks === '30 tjenester' && dok.krtHer && !dok.krtPriv, JSON.stringify(dok));
       sjekk('oversikt: tjenestene i pakkene i klyngetreet er de samme som «Hvem eier hva» teller (pluss «Uten pakke»)', dok.n === dok.eiere + dok.uten, JSON.stringify(dok));
-      // «+ N flere» i «Uten pakke»: listen under treet med alle tjenestene, i adressen, Lukk gir fokus tilbake, Tilbake åpner den igjen
-      const fl = await ov.evaluate(() => { const b = document.querySelector('.kart-g-flere[data-ov-liste="uten"]'); return b ? { tag: b.tagName, t: b.textContent, exp: b.getAttribute('aria-expanded'), ctrl: b.getAttribute('aria-controls') } : null; });
-      sjekk('oversikt: «+ N flere» i «Uten pakke» er en knapp som viser listen under treet (aria-expanded, aria-controls)', !!fl && fl.tag === 'BUTTON' && fl.exp === 'false' && fl.ctrl === 'ov-gliste', JSON.stringify(fl));
-      await ov.click('.kart-g-flere[data-ov-liste="uten"]');
-      await ov.waitForFunction(() => /&liste=uten$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      const gl = await ov.evaluate(() => ({ n: document.querySelectorAll('#ov-gliste li').length, uten: window.__oversikt.K.aTx[window.__oversikt.S.ti].length, fokus: document.activeElement.id, exp: document.querySelector('.kart-g-flere[data-ov-liste="uten"]').getAttribute('aria-expanded'),
-        t: document.querySelector('#ov-gliste-t').textContent, lenker: [...document.querySelectorAll('#ov-gliste a.ov-tj')].every((a) => /^#\/tjeneste\//.test(a.getAttribute('href'))) }));
-      sjekk('oversikt: listen har alle tjenestene i «Uten pakke», med lenker, og fokus står på overskriften', gl.n === gl.uten && gl.n > 30 && gl.fokus === 'ov-gliste-t' && gl.exp === 'true' && gl.lenker && /^Uten pakke \(tema fra tekst\) · Forhold ved virksomheten$/.test(gl.t), JSON.stringify(gl));
-      await ov.click('[data-ov-glukk]');
-      await ov.waitForFunction(() => location.hash === '#/datakart?omrade=forhold-ved-virksomheten' && document.querySelector('#ov-gliste').hidden);
-      sjekk('oversikt: «Lukk listen» lukker den og gir fokus tilbake til «+ N flere»', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'uten'));
-      await ov.goBack();
-      await ov.waitForFunction(() => /&liste=uten$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      sjekk('oversikt: Tilbake åpner listen igjen', true);
-      await til('#/datakart?omrade=forhold-ved-virksomheten&u=y&liste=altinn-app', '#ov-gliste li');
-      const gy = await ov.evaluate(() => { const o = window.__oversikt, g = o.listeGruppe(); return { n: document.querySelectorAll('#ov-gliste li').length, g: g ? g.sv.length : -1, navn: g ? g.name : '' }; });
-      sjekk('oversikt: med ressurstype lister «+ N flere» alle tjenestene av typen (liste=altinn-app)', gy.n === gy.g && gy.n > 100 && gy.navn === 'Altinn-app', JSON.stringify(gy));
-      await til('#/datakart?omrade=personale&liste=altinn-app');
-      sjekk('oversikt: en liste som ikke finnes i området, tas bort fra adressen', await ov.evaluate(() => location.hash === '#/datakart?omrade=personale' && document.querySelector('#ov-gliste').hidden));
-      // «+ N flere» er likt for alle gruppene: alltid en knapp som lister gruppen under treet; listehodet lenker til pakken eller tjenesteeieren
-      const flereAlle = async () => ov.evaluate(() => { const F = window.__oversikt.F, b = [...document.querySelectorAll('.ov-graf .kart-g-flere')];
-        return { n: b.length, more: F.more.length, knapper: b.every((e) => e.tagName === 'BUTTON' && e.dataset.ovListe && e.getAttribute('aria-controls') === 'ov-gliste' && e.getAttribute('aria-expanded') === 'false' && !e.hasAttribute('href')),
-          slag: [...new Set(F.more.map((m) => F.gs[m.j].kind))].sort().join('') }; });
-      await til('#/datakart?omrade=forhold-ved-virksomheten');
-      const fp = await flereAlle();
-      sjekk('oversikt: alle «+ N flere» (pakkene og «Uten pakke») er knapper som viser listen under treet, ingen lenker', fp.n === fp.more && fp.n > 5 && fp.knapper && fp.slag === 'px', JSON.stringify(fp));
-      await ov.click('.kart-g-flere[data-ov-liste="dokumentbasert-tilsyn"]');
-      await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      const pl = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, pi = K.D.id.p.indexOf('dokumentbasert-tilsyn'), a = document.querySelector('#ov-gliste [data-ov-gside]');
-        return { n: document.querySelectorAll('#ov-gliste li').length, pk: K.D.p[pi][4].filter((si) => o.omrListe(o.S.ti).includes(si)).length, fokus: document.activeElement.id, t: document.querySelector('#ov-gliste-t').textContent,
-          a: a ? [a.textContent, a.getAttribute('href')] : null, eier: document.querySelectorAll('#ov-gliste .ov-tj-eier').length, sum: document.querySelector('#ov-gliste .ov-liste-sum').textContent,
-          exp: document.querySelector('.kart-g-flere[data-ov-liste="dokumentbasert-tilsyn"]').getAttribute('aria-expanded'), side: location.hash.startsWith('#/datakart') }; });
-      sjekk('oversikt: «+ N flere» under en pakke lister alle tjenestene i pakken under treet (ikke pakkesiden), med fokus på overskriften', pl.side && pl.n === 30 && pl.n === pl.pk && pl.fokus === 'ov-gliste-t' && pl.exp === 'true' && pl.t === 'Dokumentbasert tilsyn · Forhold ved virksomheten' && pl.eier === pl.n && pl.sum === '30 tjenester i gruppen.', JSON.stringify(pl));
-      sjekk('oversikt: listehodet for en pakke har lenken «Åpne pakken» til pakkesiden', !!pl.a && pl.a[0] === 'Åpne pakken' && pl.a[1] === '#/pakke/dokumentbasert-tilsyn', JSON.stringify(pl.a));
+      // «+ N flere» folder ut kolonnen med tjenestene i gruppen, 50 om gangen; tilstanden står i adressen
+      const kol = (nk) => ov.evaluate((nk) => { const o = window.__oversikt, F = o.F, g = F.gs.find((x) => x.nk === nk); if (!g) return null; const c = document.querySelector('#ov-g-celler-' + g.j);
+        const celler = [...c.querySelectorAll('a.kart-g-tjeneste')], knapper = [...c.querySelectorAll('button')], kb = celler.map((e) => e.getBoundingClientRect());
+        const full = o.K.klyngeGrupper(o.S.ti, o.S.ui, o.omrListe(o.S.ti)).find((x) => x.nokkel === nk);
+        const alle = [...document.querySelectorAll('.ov-graf .kart-g-boks:not(.klistret)')].map((e) => e.getBoundingClientRect()); let over = 0;
+        for (let i = 0; i < alle.length; i++) for (let k = i + 1; k < alle.length; k++) { const a = alle[i], b = alle[k]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) over++; }
+        const synlige = new Set(F.ss.map((x) => x.si));
+        return { hash: location.hash, n: full.sv.length, vist: g.vist, foldet: !!g.fold, celler: celler.length, avGruppen: celler.every((e) => full.sv.includes(Number(e.dataset.si))), enKolonne: new Set(kb.map((r) => Math.round(r.left))).size === 1,
+          knapper: knapper.map((b) => b.textContent), exp: knapper.map((b) => b.getAttribute('aria-expanded')), styrer: knapper.every((b) => !!document.getElementById(b.getAttribute('aria-controls'))),
+          fokus: document.activeElement.dataset.si ? celler.indexOf(document.activeElement) : document.activeElement.textContent, over, dobbelt: F.ss.length - synlige.size,
+          piler: document.querySelectorAll('path.kart-g-pil[data-si]').length === F.ss.reduce((a, x) => a + x.gj.length, 0) && [...document.querySelectorAll('path.kart-g-pil[data-si]')].every((p) => synlige.has(Number(p.dataset.si))),
+          si: celler.map((e) => Number(e.dataset.si)), aria: (document.querySelector('#meldinger, #live, [aria-live]') || {}).textContent, sideRull: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }, nk);
+      const FO = '#/datakart?omrade=forhold-ved-virksomheten', trykk = async (nk, sel) => { await ov.evaluate(([nk, sel]) => { const g = window.__oversikt.F.gs.find((x) => x.nk === nk); document.querySelector(`#ov-g-celler-${g.j} ${sel}`).focus(); }, [nk, sel]); await ov.keyboard.press('Enter'); await rolig(ov); };
+      const TIL = '.kart-g-flere[data-key^="M:"]';
+      const d0 = await kol('dokumentbasert-tilsyn');
+      sjekk('oversikt: «+ N flere» er en knapp med aria-expanded="false" og aria-controls til kolonnen', !d0.foldet && d0.knapper.length === 1 && /^\+ \d+ flere$/.test(d0.knapper[0]) && d0.exp[0] === 'false' && d0.styrer, JSON.stringify(d0.knapper));
+      await trykk('dokumentbasert-tilsyn', TIL);
+      const d1 = await kol('dokumentbasert-tilsyn');
+      sjekk('oversikt: «+ N flere» folder ut kolonnen med alle de 30 tjenestene som celler (høyst 50), i adressen (fold=), uten overlapp', d1.hash === FO + '&fold=dokumentbasert-tilsyn:50' && d1.n === 30 && d1.celler === 30 && d1.avGruppen && d1.enKolonne && d1.over === 0 && d1.sideRull <= 0, JSON.stringify(Object.assign({}, d1, { si: 0 })));
+      sjekk('oversikt: utfoldet kolonne har «Vis færre» øverst og nederst (aria-expanded="true"), og ikke «Vis alle … i listen» når alt vises', d1.knapper.join() === 'Vis færre,Vis færre' && d1.exp.join() === 'true,true' && d1.styrer, d1.knapper.join());
+      sjekk('oversikt: tjenestene som alt var vist, står fortsatt øverst, og fokus går til den første nye', d0.si.every((x, k) => d1.si[k] === x) && d1.fokus === d0.celler, JSON.stringify([d0.celler, d1.fokus]));
+      sjekk('oversikt: en tjeneste står bare én gang, og pilene (også fra andre grupper) går bare til synlige celler', d1.dobbelt === 0 && d1.piler);
+      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | '));
+      sjekk('oversikt: skjermlesere får «Viser 30 av 30 tjenester i Dokumentbasert tilsyn.»', m1.includes('Viser 30 av 30 tjenester i Dokumentbasert tilsyn.'), m1);
       const rf = await ov.evaluate(() => Object.fromEntries(window.__oversikt.rapport().info.felt));
-      sjekk('oversikt: rapporten nevner gruppen som er listet under treet', rf['Listet under treet'] === 'Dokumentbasert tilsyn (30 tjenester)', JSON.stringify(rf['Listet under treet']));
+      sjekk('oversikt: rapporten nevner gruppen som er foldet ut', rf['Foldet ut i treet'] === 'Dokumentbasert tilsyn (30 av 30 tjenester)', JSON.stringify(rf['Foldet ut i treet']));
+      await trykk('dokumentbasert-tilsyn', '.ov-g-bunn');
+      const d2 = await kol('dokumentbasert-tilsyn');
+      sjekk('oversikt: «Vis færre» folder sammen og gir fokus tilbake til «+ N flere»', d2.hash === FO && !d2.foldet && d2.si.join() === d0.si.join() && d2.fokus === d0.knapper[0], JSON.stringify([d2.hash, d2.fokus]));
+      await ov.goBack(); await ov.waitForFunction(() => /&fold=dokumentbasert-tilsyn:50$/.test(location.hash)); await rolig(ov);
+      sjekk('oversikt: Tilbake folder ut kolonnen igjen', (await kol('dokumentbasert-tilsyn')).celler === 30);
+      // over 50: porsjoner, «Vis alle N i listen», og grupper med hundrevis av tjenester
+      await til(FO + '&u=e');
+      const s0 = await kol('statistisk-sentralbyra');
+      await trykk('statistisk-sentralbyra', TIL); const s1 = await kol('statistisk-sentralbyra');
+      sjekk('oversikt: over 50 tjenester gir de første 50, «+ 50 til», «Vis alle N i listen» og «Vis færre»', s1.n > 100 && s1.celler === 50 && s1.vist === 50 && s1.knapper.join() === `Vis færre,+ 50 til,Vis alle ${s1.n} i listen,Vis færre` && s1.hash === FO + '&u=e&fold=statistisk-sentralbyra:50' && s1.over === 0, JSON.stringify([s1.n, s1.celler, s1.knapper, s1.hash]));
+      await bilde(ov, '50b-oversikt-utfoldet');
+      await trykk('statistisk-sentralbyra', TIL); const s2 = await kol('statistisk-sentralbyra');
+      sjekk('oversikt: «+ 50 til» viser 100, med fokus på nummer 51, og resten i neste knapp', s2.celler === 100 && s2.fokus === 50 && s1.si.every((x, k) => s2.si[k] === x) && s2.knapper[1] === `+ ${Math.min(50, s2.n - 100)} til` && /:100$/.test(s2.hash), JSON.stringify([s2.celler, s2.fokus, s2.knapper]));
+      // boksen til gruppen følger med øverst i vinduet, og stopper nederst i kolonnen
+      const klister = async (andel) => ov.evaluate(async (andel) => { const o = window.__oversikt, g = o.F.gs.find((x) => x.nk === 'statistisk-sentralbyra'), c = [...document.querySelectorAll('#ov-g-celler-' + g.j + ' a')], e = c[Math.round(andel * (c.length - 1))];
+        window.scrollBy(0, e.getBoundingClientRect().top - (andel === 1 ? -20 : 300)); await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+        const b = document.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`), r = b.getBoundingClientRect(), siste = c[c.length - 1].getBoundingClientRect(), midt = document.elementFromPoint(r.left + 30, Math.max(1, r.top + r.height / 2));
+        return { top: Math.round(r.top), klistret: b.classList.contains('klistret'), overst: !!midt && !!midt.closest('.kart-g-gruppe'), forbi: r.bottom - siste.bottom }; }, andel);
+      const k1 = await klister(0.5), k2 = await klister(1);
+      sjekk('oversikt: gruppens boks følger med øverst i vinduet (8 px) mens kolonnen rulles, over cellene', k1.klistret && k1.top === 8 && k1.overst, JSON.stringify(k1));
+      sjekk('oversikt: den klistrede boksen går ikke forbi den siste cellen i kolonnen', k2.forbi <= 1, JSON.stringify(k2));
+      // Shift+Tab oppover: cellen med fokus havner ikke under den klistrede boksen (WCAG 2.4.11)
+      await klister(0.5);
+      const skjult = await ov.evaluate(() => { const g = window.__oversikt.F.gs.find((x) => x.nk === 'statistisk-sentralbyra'), k = document.querySelector(`.kart-g-gruppe[data-j="${g.j}"]`).getBoundingClientRect(); const e = [...document.querySelectorAll('#ov-g-celler-' + g.j + ' a')].find((x) => x.getBoundingClientRect().bottom > k.bottom + 20); e.focus({ preventScroll: true }); return true; });
+      let under = 0; for (let k = 0; k < 6; k++) { await ov.keyboard.press('Shift+Tab'); await ov.waitForTimeout(40); under += await ov.evaluate(() => { const g = document.querySelector('.kart-g-gruppe.klistret'), e = document.activeElement.getBoundingClientRect(); return g && e.top < g.getBoundingClientRect().bottom - 1 && document.activeElement !== g ? 1 : 0; }); }
+      sjekk('oversikt: tjenesten som har fokus, havner ikke under den klistrede boksen', skjult && under === 0, String(under));
+      await ov.evaluate(() => window.scrollTo(0, 0));
+      // «Vis alle N i listen»: listen ved siden av treet, med søk og sortering
+      await trykk('statistisk-sentralbyra', '.ov-g-liste');
+      await ov.waitForFunction(() => /&fold=statistisk-sentralbyra:100&liste=statistisk-sentralbyra$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      const liste = () => ov.evaluate(() => { const l = document.querySelector('#ov-gliste'), gr = document.querySelector('.ov-graf').getBoundingClientRect(), r = l.getBoundingClientRect(), a = l.querySelector('[data-ov-gside]'), navn = [...l.querySelectorAll('a.ov-tj')].map((x) => x.textContent), eiere = [...l.querySelectorAll('.ov-tj-eier')].map((x) => x.textContent);
+        return { n: navn.length, navn, eiere, sum: l.querySelector('.ov-liste-sum').textContent, fokus: document.activeElement.id, t: l.querySelector('#ov-gliste-t').textContent, a: a ? [a.textContent, a.getAttribute('href')] : null, side: r.left >= gr.right, iVinduet: r.top >= 0 && r.top < innerHeight,
+          lenker: [...l.querySelectorAll('a.ov-tj')].every((x) => /^#\/tjeneste\//.test(x.getAttribute('href'))), sorter: [...l.querySelectorAll('#ov-gl-sort option')].map((x) => x.value).join() }; });
+      const l1 = await liste();
+      sjekk('oversikt: «Vis alle N i listen» viser alle tjenestene i gruppen til høyre for treet, med fokus på overskriften og lenken «Åpne tjenesteeieren»', l1.n === s1.n && l1.side && l1.iVinduet && l1.fokus === 'ov-gliste-t' && l1.lenker && l1.eiere.length === 0 && l1.a[0] === 'Åpne tjenesteeieren' && l1.a[1] === '#/eier/statistisk-sentralbyra' && l1.sorter === 'navn,navn-ned', JSON.stringify(Object.assign({}, l1, { navn: 0 })));
+      await bilde(ov, '50c-oversikt-liste-leverandor');
+      const ett = l1.navn[3].split(' ')[0];
+      await ov.fill('#ov-gl-sok', ett); const l2 = await liste();
+      sjekk('oversikt: søket i listen viser bare treffene, og antallet', l2.n > 0 && l2.n <= l1.n && l2.navn.every((x) => x.toLowerCase().includes(ett.toLowerCase())) && l2.sum === `${l2.n} av ${l1.n} tjenester passer med søket.`, JSON.stringify([ett, l2.n, l2.sum]));
+      await ov.fill('#ov-gl-sok', ''); await ov.selectOption('#ov-gl-sort', 'navn-ned'); const l3 = await liste();
+      sjekk('oversikt: sorteringen Å til A snur listen', l3.n === l1.n && l3.navn[0] === l1.navn[l1.n - 1] && l3.navn[l3.n - 1] === l1.navn[0]);
       await ov.click('[data-ov-glukk]');
-      await ov.waitForFunction(() => location.hash === '#/datakart?omrade=forhold-ved-virksomheten' && document.querySelector('#ov-gliste').hidden);
-      sjekk('oversikt: «Lukk listen» for en pakke gir fokus tilbake til «+ N flere» under pakken', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'dokumentbasert-tilsyn'));
-      await ov.goBack();
-      await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      sjekk('oversikt: Tilbake åpner listen for pakken igjen', true);
+      await ov.waitForFunction(() => /&fold=statistisk-sentralbyra:100$/.test(location.hash) && document.querySelector('#ov-gliste').hidden);
+      sjekk('oversikt: «Lukk listen» gir fokus tilbake til «Vis alle N i listen»', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'statistisk-sentralbyra'));
+      await ov.goBack(); await ov.waitForFunction(() => /&liste=statistisk-sentralbyra$/.test(location.hash) && document.querySelector('#ov-gliste li'));
+      sjekk('oversikt: Tilbake åpner listen igjen, med standardsortering', (await liste()).navn[0] === l1.navn[0]);
+      // en annen underinndeling har andre grupper: ingen er foldet ut
+      await velgUi(ov, 'p'); await ov.waitForFunction((h) => location.hash === h, FO);
+      sjekk('oversikt: ny underinndeling folder sammen', !(await ov.evaluate(() => window.__oversikt.F.gs.some((g) => g.fold))));
+      // to utfoldede grupper, og ugyldige verdier i adressen
+      await til(FO + '&fold=dokumentbasert-tilsyn:7&fold=uten:9999&fold=finnes-ikke:50');
+      const t1 = await kol('dokumentbasert-tilsyn'), t2 = await kol('uten');
+      sjekk('oversikt: flere grupper kan være foldet ut; antallet rettes til hele porsjoner, og ukjente grupper tas bort fra adressen', t1.hash === FO + `&fold=dokumentbasert-tilsyn:50&fold=uten:${50 * Math.ceil(t2.n / 50)}` && t1.vist === t1.n && t2.celler === t2.n && t1.over === 0 && t1.dobbelt === 0 && t1.piler, JSON.stringify([t1.hash, t1.vist, t2.celler, t2.n, t1.over]));
+      // den største gruppen i dataene: alt kan foldes ut
+      await til('#/datakart?omrade=fullmakter-for-regnskapsforer');
+      const stor = await ov.evaluate(() => { const o = window.__oversikt, g = o.K.klyngeGrupper(o.S.ti, 'p', o.omrListe(o.S.ti))[0]; return { nk: g.nokkel, n: g.sv.length }; });
+      await til('#/datakart?omrade=fullmakter-for-regnskapsforer&fold=' + stor.nk + ':500'); const st1 = await kol(stor.nk);
+      sjekk('oversikt: en gruppe med over 300 tjenester kan vises helt, uten overlapp', stor.n > 300 && st1.vist === stor.n && st1.over === 0 && st1.knapper.join() === `Vis færre,Vis alle ${stor.n} i listen,Vis færre`, JSON.stringify([stor, st1.vist, st1.over, st1.knapper]));
+      // listen fra adressen (også gamle lenker): pakke, «Uten pakke» og ressurstype
+      await til(FO + '&liste=dokumentbasert-tilsyn', '#ov-gliste li'); const pl = await liste();
+      sjekk('oversikt: liste=<pakke> i adressen lister alle tjenestene i pakken med tjenesteeieren, og «Åpne pakken»', pl.n === 30 && pl.eiere.length === 30 && pl.sum === '30 tjenester i gruppen.' && pl.t === 'Dokumentbasert tilsyn · Forhold ved virksomheten' && pl.a[0] === 'Åpne pakken' && pl.a[1] === '#/pakke/dokumentbasert-tilsyn' && pl.sorter === 'navn,navn-ned,eier', JSON.stringify(Object.assign({}, pl, { navn: 0, eiere: 0 })));
+      await ov.selectOption('#ov-gl-sort', 'eier'); const pe = await liste();
+      sjekk('oversikt: listen kan sorteres etter tjenesteeier', pe.eiere.every((x, k) => !k || pe.eiere[k - 1].localeCompare(x, 'nb') <= 0));
+      const rl = await ov.evaluate(() => Object.fromEntries(window.__oversikt.rapport().info.felt));
+      sjekk('oversikt: rapporten nevner gruppen som er listet ved treet', rl['Listet ved treet'] === 'Dokumentbasert tilsyn (30 tjenester)', JSON.stringify(rl['Listet ved treet']));
       await ov.click('#ov-gliste [data-ov-gside]');
       await ov.waitForFunction(() => location.hash === '#/pakke/dokumentbasert-tilsyn');
       await ov.goBack();
       await ov.waitForFunction(() => /&liste=dokumentbasert-tilsyn$/.test(location.hash) && document.querySelector('#ov-gliste li'));
       sjekk('oversikt: «Åpne pakken» åpner pakkesiden, og Tilbake gir Datakart med listen åpen', true);
-      // en gruppe uten «+ N flere» (alle tjenestene står i grafen) kan listes fra adressen; «Lukk listen» gir da fokus til overskriften
-      const hel = await ov.evaluate(() => { const F = window.__oversikt.F, g = F.gs.find((x) => x.kind === 'p' && !F.more.some((m) => m.j === x.j)); return g ? window.__oversikt.K.D.id.p[Number(g.sel.slice(2))] : ''; });
-      await til('#/datakart?omrade=forhold-ved-virksomheten&liste=' + hel, '#ov-gliste li');
       await ov.click('[data-ov-glukk]');
-      await ov.waitForFunction(() => location.hash === '#/datakart?omrade=forhold-ved-virksomheten' && document.querySelector('#ov-gliste').hidden);
+      await ov.waitForFunction((h) => location.hash === h && document.querySelector('#ov-gliste').hidden, FO);
+      sjekk('oversikt: «Lukk listen» uten utfoldet kolonne gir fokus til «+ N flere» i gruppen', await ov.evaluate(() => document.activeElement.dataset.ovFold === 'dokumentbasert-tilsyn'));
+      const hel = await ov.evaluate(() => { const F = window.__oversikt.F, g = F.gs.find((x) => x.kind === 'p' && !F.more.some((m) => m.j === x.j)); return g ? g.nk : ''; });
+      await til(FO + '&liste=' + hel, '#ov-gliste li');
+      await ov.click('[data-ov-glukk]');
+      await ov.waitForFunction((h) => location.hash === h && document.querySelector('#ov-gliste').hidden, FO);
       sjekk('oversikt: «Lukk listen» for en gruppe uten «+ N flere» gir fokus til overskriften over treet', !!hel && await ov.evaluate(() => document.activeElement.id === 'ov-kl-t'), hel);
-      // leverandør: listen har tjenesteeierens tjenester i området, uten eierkolonnen, og lenken «Åpne tjenesteeieren»
-      await til('#/datakart?omrade=forhold-ved-virksomheten&u=e');
-      const fe = await flereAlle();
-      sjekk('oversikt: med leverandør er alle «+ N flere» knapper som viser listen under treet', fe.n === fe.more && fe.n > 5 && fe.knapper && fe.slag === 'e', JSON.stringify(fe));
-      await ov.click('.kart-g-flere[data-ov-liste="statistisk-sentralbyra"]');
-      await ov.waitForFunction(() => /&u=e&liste=statistisk-sentralbyra$/.test(location.hash) && document.querySelector('#ov-gliste li'));
-      const el = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, e = K.D.id.e.indexOf('statistisk-sentralbyra'), a = document.querySelector('#ov-gliste [data-ov-gside]');
-        return { n: document.querySelectorAll('#ov-gliste li').length, sv: o.omrListe(o.S.ti).filter((si) => K.D.s.e[si] === e).length, fokus: document.activeElement.id, a: a ? [a.textContent, a.getAttribute('href')] : null, eier: document.querySelectorAll('#ov-gliste .ov-tj-eier').length }; });
-      sjekk('oversikt: «+ N flere» under en leverandør lister tjenesteeierens tjenester i området, uten eierkolonnen, med «Åpne tjenesteeieren»', el.n === el.sv && el.n > 100 && el.fokus === 'ov-gliste-t' && el.eier === 0 && !!el.a && el.a[0] === 'Åpne tjenesteeieren' && el.a[1] === '#/eier/statistisk-sentralbyra', JSON.stringify(el));
-      await bilde(ov, '50c-oversikt-liste-leverandor');
-      await ov.click('[data-ov-glukk]');
-      await ov.waitForFunction(() => /&u=e$/.test(location.hash) && document.querySelector('#ov-gliste').hidden);
-      sjekk('oversikt: «Lukk listen» for en leverandør gir fokus tilbake til «+ N flere»', await ov.evaluate(() => document.activeElement.dataset.ovListe === 'statistisk-sentralbyra'));
-      // uten egen side: ingen lenke i listehodet
-      for (const h of ['#/datakart?omrade=forhold-ved-virksomheten&liste=uten', '#/datakart?omrade=forhold-ved-virksomheten&u=y&liste=altinn-app']) {
-        await til(h, '#ov-gliste li');
-        sjekk(`oversikt: listen for en gruppe uten egen side har ingen «Åpne …»-lenke (${h.split('&').pop()})`, await ov.evaluate(() => !document.querySelector('#ov-gliste [data-ov-gside]') && !!document.querySelector('#ov-gliste [data-ov-glukk]')));
+      for (const h of [FO + '&liste=uten', FO + '&u=y&liste=altinn-app']) {
+        await til(h, '#ov-gliste li'); const x = await ov.evaluate(() => { const g = window.__oversikt.listeGruppe(); return g.sv.length; }), y = await liste();
+        sjekk(`oversikt: listen for en gruppe uten egen side har alle tjenestene og ingen «Åpne …»-lenke (${h.split('&').pop()})`, y.n === x && x > 30 && !y.a, y.n + ' / ' + x);
       }
+      await til('#/datakart?omrade=personale&liste=altinn-app&fold=altinn-app:50');
+      sjekk('oversikt: en gruppe som ikke finnes i området, tas bort fra adressen (liste= og fold=)', await ov.evaluate(() => location.hash === '#/datakart?omrade=personale' && document.querySelector('#ov-gliste').hidden));
+      // 1024 px: listen står under treet
+      await ov.setViewportSize({ width: 1024, height: 900 }); await til(FO + '&liste=uten', '#ov-gliste li');
+      sjekk('oversikt (1024 px): listen står under treet, uten vannrett rulling', await ov.evaluate(() => document.querySelector('#ov-gliste').getBoundingClientRect().top >= document.querySelector('.ov-graf').getBoundingClientRect().bottom - 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      await ov.setViewportSize({ width: 1440, height: 1000 });
+      // «E»: tjenestene som kan delegeres enkeltvis, med boble, tilgjengelig navn og tegnforklaring
+      await til('#/datakart?omrade=energi-vann-avlop-og-avfall');
+      const enk = await ov.evaluate((flagg) => { const K = window.__oversikt.K, c = [...document.querySelectorAll('.ov-graf .kart-g-tjeneste')], e = [...document.querySelectorAll('.ov-enk')], cs = getComputedStyle(c.find((x) => x.querySelector('.ov-enk')).querySelector('.ov-enk'));
+        const farge = (v) => { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); return f; };
+        return { feil: c.filter((x) => !!x.querySelector('.ov-enk') !== !!flagg[K.D.id.s[Number(x.dataset.si)]] || /Kan delegeres som enkelttilgang/.test(x.getAttribute('aria-label')) !== !!x.querySelector('.ov-enk')).length, med: c.filter((x) => x.querySelector('.ov-enk')).length, n: c.length,
+          boble: e.every((x) => x.dataset.bobleTekst === 'Enkelttilgang: kan delegeres som enkelttilgang.' && x.getAttribute('aria-hidden') === 'true' && x.textContent === 'E'), ft: document.querySelector('.ov-enk-ft').textContent.replace(/\s+/g, ' ').trim(),
+          farger: cs.color === farge('--kobberInk') && cs.borderTopColor === farge('--l3') && cs.backgroundColor === farge('--surface') }; }, Object.fromEntries(Object.entries(tjAlle).filter(([, t]) => t.enkeltvis).map(([k]) => [k, 1])));
+      sjekk('oversikt: «E» står på alle tjenestene som kan delegeres enkeltvis (enkeltvis i tjenester.json) og ingen andre, også i det tilgjengelige navnet', enk.feil === 0 && enk.med > 10 && enk.med < enk.n && enk.boble, JSON.stringify(enk));
+      sjekk('oversikt: tegnforklaringen til «E» har antallet, og «E» er kobber i grå ramme', enk.ft === `E Kan delegeres som enkelttilgang (${enk.med} av ${enk.n} viste tjenester)` && enk.farger, enk.ft);
+      const bob = () => ov.evaluate(() => { const x = document.querySelector('[data-boble-felles]'), r = x.getBoundingClientRect(); return { vist: x.checkVisibility(), t: x.textContent, inne: r.left >= 0 && r.right <= document.documentElement.clientWidth }; });
+      await ov.hover('.ov-graf .ov-enk'); const e1 = await bob(); await ov.keyboard.press('Escape'); const e2 = await bob(); await ov.mouse.move(5, 5);
+      await ov.focus('.ov-graf .kart-g-gruppe[data-j="0"]'); await ov.keyboard.press('Tab'); const e3 = Object.assign(await bob(), { med: await ov.evaluate(() => !!document.activeElement.querySelector('.ov-enk')), dekker: await ov.evaluate(() => { const a = document.activeElement.getBoundingClientRect(), x = document.querySelector('[data-boble-felles]').getBoundingClientRect(); return x.top < a.bottom && x.bottom > a.top; }) }); await ov.keyboard.press('Escape'); const e4 = await bob();
+      sjekk('oversikt: «E» har forklaringsboble ved hover og når tjenesten får tastaturfokus (uten å dekke den), og Esc lukker den', e1.vist && e1.inne && e1.t === 'Enkelttilgang: kan delegeres som enkelttilgang.' && !e2.vist && e3.med && e3.vist && !e3.dekker && !e4.vist, JSON.stringify([e1, e2.vist, e3, e4.vist]));
+      await ov.emulateMedia({ forcedColors: 'active' });
+      sjekk('oversikt (forced-colors): «E» og rammen får systemfargen CanvasText', await ov.evaluate(() => { const d = document.createElement('i'); d.style.color = 'CanvasText'; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); const c = getComputedStyle(document.querySelector('.ov-graf .ov-enk')); return c.color === f && c.borderTopColor === f; }));
+      await ov.emulateMedia({ forcedColors: 'none' });
+      await til(FO);
       // «+ 1 til», aldri «+ 1 flere»
       const enFlere = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, ut = [];
         for (let t = 1; t < K.D.th.length; t++) { if (!K.valid('t:' + t)) continue; const l = o.omrListe(t); ['p', 'e', 'y'].forEach((u) => K.graf(t, u, l, 1200, { maks: 30 }).more.forEach((m) => { if (m.n === 1) ut.push(m.text); })); }
@@ -1770,6 +1852,25 @@ const grafen = (side) => side.evaluate(() => {
         .filter(({ al, synlig }) => { const ord = (t) => ' ' + t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ') + ' ';
           return /\(([^()]+)\).*\(\1\)/.test(al) || !ord(al.replace(/\([^()]*\)/g, '')).includes(ord(synlig)) || ord(al).split(ord(synlig)).length > 2; }).map((x) => x.al));
       sjekk('Hvem eier hva: kolonneoverskriftene har forkortelsen én gang i navnet og utenfor parentes (som «Arbeids- og velferdsetaten, NAV»)', nav.length === 0, nav.join(', '));
+      // kolonnenavnene: vannrett midt over kolonnen, rutenettet aldri bredere enn boksen, og fullt navn i boble der det ikke står helt
+      for (const w of [1440, 1280, 1152, 1024]) {
+        await ov.setViewportSize({ width: w, height: 1000 }); await ov.waitForTimeout(250); await rolig(ov);
+        const k = await ov.evaluate(() => { const r = document.querySelector('.ov-rull'), rad = document.querySelector('.ov-rutenett tbody tr'), th = [...document.querySelectorAll('thead th.ov-kol')];
+          const x = th.map((t) => { const n = t.querySelector('.ov-kol-navn'), u = n.parentElement, rg = document.createRange(); rg.selectNodeContents(n); const b = rg.getBoundingClientRect(), c = rad.children[t.cellIndex].getBoundingClientRect(), cs = getComputedStyle(n);
+            const kort = n.textContent !== u.dataset.full || n.scrollWidth > n.clientWidth;
+            return { navn: [...n.childNodes].map((x) => (x.nodeType === 3 ? x.data : '|')).join(''), avvik: Math.abs(b.left + b.width / 2 - c.left - c.width / 2), w: c.width, vannrett: cs.writingMode === 'horizontal-tb' && cs.transform === 'none', px: parseFloat(cs.fontSize), kutt: n.scrollWidth > n.clientWidth, boble: kort ? u.dataset.bobleTekst === u.dataset.full : u.dataset.bobleTekst == null }; });
+          return { rull: r.scrollWidth - r.clientWidth, side: document.documentElement.scrollWidth - document.documentElement.clientWidth, avvik: Math.max(...x.map((y) => y.avvik)), like: Math.max(...x.map((y) => y.w)) - Math.min(...x.map((y) => y.w)), vannrett: x.every((y) => y.vannrett), px: Math.min(...x.map((y) => y.px)), kutt: x.filter((y) => y.kutt).map((y) => y.navn), boble: x.every((y) => y.boble), navn: x.map((y) => y.navn) }; });
+        sjekk(`Hvem eier hva (${w} px): rutenettet er ikke bredere enn boksen, og kolonnene er like brede`, k.rull <= 0 && k.side <= 0 && k.like <= 1, JSON.stringify([k.rull, k.side, k.like]));
+        sjekk(`Hvem eier hva (${w} px): kolonnenavnene står vannrett midt over kolonnen (±1 px), minst 11 px, uten avkutting, og med det fulle navnet i boble når det ikke står helt`, k.vannrett && k.avvik <= 1 && k.px >= 11 && k.kutt.length === 0 && k.boble, JSON.stringify(k));
+        if (w === 1440) sjekk('Hvem eier hva: myk bindestrek ved sammensetningsgrensen (Skatte|etaten, Landbruks|direktoratet, Finans|tilsynet, Brønnøysund|registrene, Mat|tilsynet), og kortnavnene SSB, NAV, DFØ, Digdir og Udir',
+          ['Skatte|etaten', 'Landbruks|direktoratet', 'Finans|tilsynet', 'Brønnøysund|registrene', 'Mat|tilsynet', 'Statens vegvesen', 'SSB', 'NAV', 'DFØ', 'Digdir', 'Udir'].every((n) => k.navn.includes(n)), k.navn.join(', '));
+        if (w === 1024) await bilde(ov, '51b-hvem-eier-hva-1024');
+      }
+      await ov.setViewportSize({ width: 1440, height: 1000 }); await ov.waitForTimeout(250);
+      await ov.hover('th.ov-kol a[href="#/eier/statistisk-sentralbyra"]');
+      const kb1 = await ov.evaluate(() => { const x = document.querySelector('[data-boble-felles]'); return x.checkVisibility() ? x.textContent : ''; }); await ov.keyboard.press('Escape');
+      sjekk('Hvem eier hva: «SSB» har det fulle navnet i forklaringsboblen, og Esc lukker den', kb1 === 'Statistisk sentralbyrå' && await ov.evaluate(() => !document.querySelector('[data-boble-felles]').checkVisibility()), kb1);
+      await ov.mouse.move(5, 5);
       // Oversikt lever videre når en annen rute vises: endret vindusstørrelse tegner ikke treet på nytt utenfor siden
       await til('#/datakart?omrade=forhold-ved-virksomheten');
       await ov.evaluate(() => { const o = window.__oversikt; window.__frakoblet = 0; const f = o.K.graf.bind(o.K); o.K.graf = (...a) => { if (!o.rot.isConnected) window.__frakoblet++; return f(...a); }; o.__grafFor = f; });
@@ -2422,6 +2523,10 @@ const grafen = (side) => side.evaluate(() => {
     });
     sjekk('klyngeoversikten (iPhone 13): boksene i treet holder kravet til trykkflater (WCAG 2.5.8)', smT.bokser > 10 && smT.brudd.length === 0, JSON.stringify(smT));
     ma = await mobilsjekk(sm);
+    await sm.evaluate(() => { location.hash = '#/datakart?omrade=forhold-ved-virksomheten&fold=uten:50'; });
+    await sm.waitForSelector('.ov-graf .ov-g-topp'); await rolig(sm);
+    const smF = await sm.evaluate(() => { const b = [...document.querySelectorAll('.ov-graf .kart-g-flere')].map((e) => e.getBoundingClientRect().height); return { n: b.length, h: Math.min(...b), side: document.documentElement.scrollWidth - document.documentElement.clientWidth, celler: document.querySelectorAll('.ov-g-celler .ov-g-topp').length }; });
+    sjekk('klyngeoversikten (iPhone 13): «+ N flere», «+ 50 til», «Vis alle N i listen» og «Vis færre» er minst 44 px høye, uten at siden ruller sideveis', smF.n > 4 && smF.h >= 44 && smF.side <= 0 && smF.celler === 1, JSON.stringify(smF));
     sjekk('klyngeoversikten (iPhone 13): mobilsjekken', ma.length === 0, beskrivMobil(ma));
     // ArchiMate på 390 px: siden ruller ikke sideveis, diagrammet ruller i sin egen ramme, og menyene og «Vis for» får plass
     for (const fane of ['lagdelt', 'bokser', 'systemer']) {
@@ -2631,7 +2736,7 @@ const grafen = (side) => side.evaluate(() => {
     // «Hvem eier hva»
     await tilOv('#/datakart?visning=eiere', '.ov-rutenett');
     sjekk('rapport i «Hvem eier hva»: «Last ned» står i panelhodet', await os.isVisible('#ov-rot .ov-panel-hode #ov-last-ned'));
-    const fe = await os.evaluate(() => { const R = window.__oversikt.rutenett(); return { rad: R.rad.map((r) => [r.navn, ...r.celler.map((c) => String(c.n)), String(r.n), String(r.nf)]), kol: R.kol.map((c) => c.navn), kolN: R.kol.map((c) => String(c.n)), tot: R.tot, nfl: R.nfl,
+    const fe = await os.evaluate(() => { const R = window.__oversikt.rutenett(); return { rad: R.rad.map((r) => [r.navn, ...r.celler.map((c) => String(c.n)), String(r.n), String(r.nf)]), kol: R.kol.map((c) => c.navn), vist: [...document.querySelectorAll('.ov-kol-navn')].map((n) => { const l = []; for (const x of n.childNodes) { if (x.nodeType !== 3) continue; for (const o of x.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(x, o.index); r.setEnd(x, o.index + o[0].length); const y = Math.round(r.getBoundingClientRect().top), f = l[l.length - 1]; if (f && f.y === y) f.t += (o.index ? ' ' : '') + o[0]; else { if (f && !o.index) f.t += '-'; l.push({ y, t: o[0] }); } } } return l.map((x) => x.t); }), kolN: R.kol.map((c) => String(c.n)), tot: R.tot, nfl: R.nfl,
       dom: [...document.querySelector('.ov-rutenett tbody tr').querySelectorAll('td')].slice(0, -1).map((td) => (td.textContent.trim() || '0')), flere: document.querySelectorAll('.ov-eiere .ov-flere').length, tabellB: (() => { const t = document.querySelector('.ov-rutenett'); t.style.width = '1px'; const b = Math.ceil(t.getBoundingClientRect().width); t.style.width = ''; return b; })() }; });
     await os.click('#ov-last-ned'); await os.click('#ov-rapport');
     await os.waitForSelector('#rapport-visning');
@@ -2662,7 +2767,7 @@ const grafen = (side) => side.evaluate(() => {
     bl = await RS.lastNedAlle(os, ['png', 'svg'], 'rapport-bilde-');
     const svgE = bl[1].buf.toString('utf8');
     for (const f of bl) sjekk(`rapport i «Hvem eier hva» ${f.format.toUpperCase()}: ${f.filnavn} har riktig signatur`, f.filnavn === `navigatoren-hvem-eier-hva-rutenett.${f.format}` && RS.sjekkFil(f.format, f.buf, f.format === 'svg' ? { navn: 'Hvem eier hva i tilgangspakkene?' } : {}).length === 0, f.filnavn);
-    sjekk('rapport i «Hvem eier hva» SVG: eiernavnene står loddrett, de oransje hjørnene og forklaringen er med, ingen skjulte tekster', fe.kol.every((k) => svgE.includes('>' + k.replace(/&/g, '&amp;') + '</text>')) && /transform="rotate\(-90 /.test(svgE)
+    sjekk('rapport i «Hvem eier hva» SVG: eiernavnene står vannrett (delt over to linjer med bindestrek der det trengs), de oransje hjørnene og forklaringen er med, ingen skjulte tekster', fe.vist.flat().every((k) => svgE.includes('>' + k.replace(/&/g, '&amp;') + '</text>')) && fe.vist.some((l) => l.length === 2 && l[0].endsWith('-')) && !/transform="rotate\(/.test(svgE)
       && (svgE.match(/<polygon /g) || []).length === 2 * fe.flere && svgE.includes('Minst halvparten nås via flere pakker') && !svgE.includes('Cellene er knapper') && !svgE.includes('Rutenettet er bredere enn skjermen'), (svgE.match(/<polygon /g) || []).length + ' / ' + 2 * fe.flere);
     sjekk('rapport i «Hvem eier hva» SVG: hele rutenettet er med', svgMaal(svgE)[0] >= fe.tabellB && pngMaal(bl[0].buf)[0] === 2 * svgMaal(svgE)[0], svgMaal(svgE).join('×') + ' / ' + fe.tabellB);
     if (BILDER) { require('fs').writeFileSync(path.join(BILDER, '54-rapport-hvem-eier-hva.png'), bl[0].buf); require('fs').writeFileSync(path.join(BILDER, '54-rapport-hvem-eier-hva.svg'), bl[1].buf); }
@@ -2670,7 +2775,7 @@ const grafen = (side) => side.evaluate(() => {
     await os.waitForSelector('#rapport-visning', { state: 'detached' });
     sjekk('rapport i «Hvem eier hva»: Escape gir fokus tilbake til «Last ned»', await os.evaluate(() => document.activeElement && document.activeElement.id === 'ov-last-ned'));
     // valgt celle, i et smalere vindu der rutenettet ruller sideveis: tjenestelisten i rapporten, og hele rutenettet i bildet
-    await os.setViewportSize({ width: 900, height: 900 });
+    await os.setViewportSize({ width: 600, height: 900 });
     const CELLE = 'forhold-ved-virksomheten~skatteetaten';
     await tilOv('#/datakart?visning=eiere&celle=' + CELLE, '.ov-tj-liste');
     const fc = await os.evaluate(() => { const r = document.querySelector('.ov-rull'); r.scrollLeft = 120; return { n: document.querySelectorAll('.ov-tj-liste > li').length, rull: r.scrollWidth > r.clientWidth, x: r.scrollLeft, tabellB: Math.ceil(document.querySelector('.ov-rutenett').getBoundingClientRect().width), panelB: Math.ceil(document.querySelector('.ov-eiere').getBoundingClientRect().width) }; });
@@ -3691,6 +3796,8 @@ const grafen = (side) => side.evaluate(() => {
           const cs = getComputedStyle(b), k = paa(cs.borderTopColor, flate), bredde = parseFloat(cs.borderTopWidth) + Number((/(\d+(?:\.\d+)?)px\s*$/.exec(cs.boxShadow) || [0, 0])[1]);
           legg('markert gruppe: rammen', bredde >= 3 ? Math.min(kf(k, flate), kf(k, bak(b))) : 0, 3, cs.borderTopColor + ' ' + bredde + ' px');
         }
+        // «E» på hjørnet av boksene og i tegnforklaringen
+        for (const e of document.querySelectorAll('.ov-enk')) { const eb = bak(e); legg('«E» (enkelttilgang) mot flaten', kf(paa(getComputedStyle(e).color, eb), eb), 4.5, getComputedStyle(e).color + ' på ' + eb); }
         // linjen over treet med lenker til de andre områdene (flere pakker markert)
         for (const e of document.querySelectorAll('.ov-ogsa-t, .ov-ogsa a, .ov-ogsa-n, .ov-markert-hva span')) { const ec = getComputedStyle(e), eb = bak(e); legg('tekst og lenker i linjene over treet', kf(paa(ec.color, eb), eb), 4.5, ec.color + ' på ' + eb); }
         fokus(graf.querySelector('.kart-g-gruppe'), 'boks i treet', s);
@@ -3765,7 +3872,7 @@ const grafen = (side) => side.evaluate(() => {
     // alt som skulle måles, ble målt i hvert tema (tomme lister gir ellers grønne sjekker uten innhold)
     const forventet = ['tall i cellene (ov-k0)', 'tall i cellene (ov-k2)', 'tall i cellene (ov-k4)', 'oransje hjørne mot flaten', 'kanten rundt cellene med 1–2 tjenester', 'oransje søyle (via flere pakker) mot flaten',
       'kant rundt boksene (p)', 'kant rundt boksene (e)', 'kant rundt boksene (y)', 'kant rundt boksene (tjeneste)', 'kant rundt boksene (tjeneste, tonet ned)', 'kant rundt boksene (p, tonet ned)',
-      'tekst i boksene (omrade)', 'tekst i boksene (flere)', 'markert gruppe: rammen', 'tekst og lenker i linjene over treet', 'piler (p)', 'piler (e)', 'piler (y)', 'pilspisser', 'fokusmarkering: celle i rutenettet', 'fokusmarkering: boks i treet', 'fokusmarkering: knapper og felt i oversikten'];
+      'tekst i boksene (omrade)', 'tekst i boksene (flere)', 'markert gruppe: rammen', '«E» (enkelttilgang) mot flaten', 'tekst og lenker i linjene over treet', 'piler (p)', 'piler (e)', 'piler (y)', 'pilspisser', 'fokusmarkering: celle i rutenettet', 'fokusmarkering: boks i treet', 'fokusmarkering: knapper og felt i oversikten'];
     const mangler = forventet.filter((h) => !maalt[h] || maalt[h].size !== ALLE_TEMAER.length);
     sjekk('kontrast i oversikten: cellene, hjørnet, søylene, kantene, pilene, teksten og fokusmarkeringen er målt i alle temaene', mangler.length === 0, mangler.join(', '));
   }

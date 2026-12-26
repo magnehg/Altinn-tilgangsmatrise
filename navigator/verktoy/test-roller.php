@@ -316,6 +316,7 @@ sjekk('ukjent rute under konto gir 404', hent('GET', '/api/konto/x')['status'] =
 sjekk('svar har Cache-Control: no-store', ($x['hoder']['cache-control'] ?? '') === 'no-store');
 
 echo "innlogging med engangslenke\n";
+time_sleep_until(floor(microtime(true)) + 1); // grensen teller hele sekunder: begge forsøkene under må komme i det samme
 $s1 = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
 sjekk('send lenke gir 202', $s1['status'] === 202, vis($s1));
 sjekk('svar på send lenke har ingen-store og ingen e-post', ($s1['hoder']['cache-control'] ?? '') === 'no-store' && !str_contains($s1['kropp'], 'personal'));

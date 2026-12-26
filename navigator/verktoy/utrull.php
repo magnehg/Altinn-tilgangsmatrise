@@ -998,6 +998,14 @@ function ut_kjor(array $k, array $flagg): int
         $s = utr_les_status($k);
         if (($s['kjorer'] ?? false) === true) {
             ut_logg('Forrige kjøring stoppet uten å bli ferdig (start ' . utr_tid((int) ($s['sisteForsok']['start'] ?? 0)) . ').');
+            // Stoppet den mellom byttet og røyktesten, kjører serveren en utgave som ikke er godkjent: tilbake til den siste
+            // godkjente, så forsøket under ruller ut den nye igjen med alle sjekkene.
+            $godkjent = $s['gjeldende']['utgave'] ?? null;
+            if ($godkjent !== null && $godkjent !== ut_gjeldende_navn($k) && in_array($godkjent, ut_utgaver($k), true)) {
+                ut_logg("  Utgaven som kjører, er ikke ferdig sjekket. Bytter tilbake til $godkjent.");
+                ut_bytt($k, $godkjent);
+                ut_etter_bytte($k);
+            }
             $s['kjorer'] = false;
             $s['sisteForsok'] = array_replace($s['sisteForsok'] ?? [], ['slutt' => time(), 'resultat' => 'feilet',
                 'melding' => 'Forrige kjøring stoppet uten å bli ferdig; se loggen.']);

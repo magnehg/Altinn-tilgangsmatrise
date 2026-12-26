@@ -392,18 +392,19 @@ function altinn_url(string $url): string
 /**
  * Henter mange adresser med curl_multi, høyst SAMTIDIGE om gangen, og gir svarene tilbake i samme rekkefølge.
  * Hver jobb: ['url' => …, 'type' => 'json'|'ikon', 'forsok' => n, 'tidsavbrudd' => sekunder].
- * JSON (som get() i Python-utgaven): 4 forsøk (policy-reglene 3) med 1,5·n sekunders pause, 400/401/403/404 gir null
- * med en gang, tom kropp gir [], ugyldig JSON eller nettfeil prøves på nytt. Ikon: ett forsøk, data-URI eller ''.
+ * JSON (som get() i Python-utgaven): 4 forsøk (policy-reglene 3) med 1,5·n sekunders pause, 400/404 gir null med
+ * en gang, tom kropp gir [], ugyldig JSON, nettfeil og andre HTTP-feil (også 401/403: sperret, ikke «finnes ikke») prøves på nytt. Ikon: ett forsøk, data-URI eller ''.
  * 429 (struping): pausen følger Retry-After (høyst 60 s), og antallet samtidige kall halveres (ned til 2).
  * $harde får [url, feil] for hvert kall som feilet for godt av andre grunner enn et legitimt «finnes ikke»
- * (nettfeil, tidsavbrudd, 5xx, 429, ugyldig JSON). hent_alt() avbryter bygget når noen slike finnes, så en delvis
+ * (nettfeil, tidsavbrudd, 5xx, 401, 403, 429, ugyldig JSON). hent_alt() avbryter bygget når noen slike finnes, så en delvis
  * henting aldri erstatter gode data.
  * Valgfritt for trinnvis oppdatering: jobben kan ha 'totaltid' (øvre grense for hele kallet, ellers TOTALTID) og
- * 'raa' => true (svaret gis som tekst, '' for tom kropp, etter at JSON-en er sjekket; null som ellers for 400–404).
+ * 'raa' => true (svaret gis som tekst, '' for tom kropp, etter at JSON-en er sjekket; null som ellers for 400 og 404).
  * Med $valg['frist'] (microtime) startes ingen kall etter fristen, og heller ingen nye forsøk; jobbene som da ikke er
  * ferdige, står i $utsatt (indeksene) og har null i svaret. Kall som allerede går, får gå ferdig (høyst totaltid).
  * Med 'reserve' (policy-reglene) hentes policyfilen (XACML) derfra når kallet gir 5xx: Altinns policy/rules svarer fast
- * med feil 500 for rundt 100 tjenester der policyfilen er i orden. Svarer heller ikke den, gjelder feilen som ellers.
+ * med feil 500 for rundt 100 tjenester der policyfilen er i orden. Svarer heller ikke den, gjelder feilen som ellers, og neste
+ * forsøk prøver begge på nytt.
  * Med $valg['slutt'] (microtime) i tillegg: ingen kall får vare forbi dette tidspunktet, heller ikke et nytt forsøk som
  * startet før fristen. Et kall som blir kuttet av slutt (eller ikke rekker å starte), står i $utsatt, ikke i $harde.
  */
@@ -425,7 +426,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     }
     $aktive = []; // (int) handle-id → [handle, indeks, forsøk-nr, kuttet av slutt]
     $ferdige = 0;
-    $reserve = []; // indeks → true mens reserven prøves, false når den er prøvd uten hell
+    $reserve = []; // indeks → true mens reserven prøves
     $viaReserve = 0;
     $venteTid = []; // (int) handle-id → Retry-After i sekunder
     $start = static function (int $i, int $n) use ($jobber, $mh, $slutt, &$reserve, &$aktive, &$venteTid, &$utsatt): void {
@@ -547,7 +548,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                     $fremdrift && $fremdrift(++$ferdige);
                     continue;
                 }
-                $reserve[$i] = false;
+                unset($reserve[$i]);
                 $feil = 'HTTP Error 5xx, og policyfilen kunne ikke leses';
             } elseif ($feil === '' && $kode >= 500 && isset($j['reserve']) && !isset($reserve[$i])) {
                 $reserve[$i] = true;
@@ -568,7 +569,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                         $feil = 'ugyldig JSON: ' . $e->getMessage();
                     }
                 }
-            } elseif ($feil === '' && in_array($kode, [400, 401, 403, 404], true)) {
+            } elseif ($feil === '' && in_array($kode, [400, 404], true)) {
                 $svar[$i] = null; // nytter ikke å prøve igjen
                 $ok = true;
             } elseif ($feil === '') {
@@ -987,7 +988,7 @@ function hent_alt(?string $lagre, array $valg): array
         }
     }
     logg($valg, sprintf('Regler hentet for %d tjenester, %d manglet.', count($rules), $mangler));
-    // «Manglet» er tjenester uten policy (404, rundt 126 i dag). Kall som feilet (5xx, 429, tidsavbrudd) stopper bygget.
+    // «Manglet» er tjenester uten policy (404, rundt 126 i dag). Kall som feilet (5xx, 401, 403, 429, tidsavbrudd) stopper bygget.
     krev_alle($harde, 'policy-regler');
     if ($lagre !== null && $lagre !== '') {
         if (!is_dir($lagre) && !mkdir($lagre, 0777, true) && !is_dir($lagre)) {

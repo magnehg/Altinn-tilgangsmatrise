@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – falsk Altinn-tjener for testene av datahentingen (test-trinnvis.php). Ingen ekte kall mot Altinn.
+ * Navigatøren – falsk Altinn-tjener for testene av datahentingen (test-trinnvis.php og test-api.php). Ingen ekte kall mot Altinn.
  *
  * 1. Lag svarene fra lagrede rådata (samme filer som bygg-data.php --fra-mappe bruker):
  *      php verktoy/test-falsk-altinn.php --lag <rådatamappe> <altinn-data.js> <svarmappe>
@@ -14,6 +14,7 @@
  * Styring underveis i <svarmappe>/styring.json (leses ved hvert kall):
  *      {"forsinkelseMs": 20}                    vent så lenge før hvert svar
  *      {"feil": {"/policy/rules": 3}}           de 3 første kallene med denne teksten i stien gir 500
+ *      {"avvis": "/policy"}                     alle kall med denne teksten i stien gir 403
  *      {"kutt": true}                           tjenesteregisteret med bare hver fjerde tjeneste og ingen tjenester i
  *                                               pakke-API-et (stort fall, for maksFall)
  *      {"regelfeil": ["<id>", …]}               policy/rules for disse gir alltid 500, men policyfilen (/policy) finnes
@@ -94,6 +95,10 @@ $styring = json_decode((string) @file_get_contents("$mappe/styring.json"), true)
 @file_put_contents("$mappe/kall.logg", $sti . "\n", FILE_APPEND | LOCK_EX);
 if (!empty($styring['forsinkelseMs'])) {
     usleep((int) $styring['forsinkelseMs'] * 1000);
+}
+if (isset($styring['avvis']) && str_contains($sti, $styring['avvis'])) {
+    http_response_code(403);
+    return true;
 }
 foreach ((array) ($styring['feil'] ?? []) as $tekst => $antall) {
     if (str_contains($sti, (string) $tekst)) {

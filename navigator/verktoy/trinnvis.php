@@ -411,7 +411,8 @@ function trinn_steg(string $A, array &$r, array $k, array $valg, bool &$hentet):
             }
             $neste = TRINN[array_search($t, TRINN, true) + 1];
             if ($neste === 'regler') {
-                trinn_forbered_regler($A, $r, $valg, trinn_hentevalg($valg, $frist, $k));
+                // Uten frist: er den nettopp passert, ville endringslisten ikke blitt hentet, og alle reglene hentet på nytt. 'slutt' gjelder.
+                trinn_forbered_regler($A, $r, $valg, ['frist' => null] + trinn_hentevalg($valg, $frist, $k));
             }
             logg($valg, sprintf('Trinnet %s er ferdig (%d svar).', $t, $r['antall'][$t] ?? 0));
             $r['trinn'] = $neste;

@@ -454,6 +454,23 @@ sjekk('kjor igjen uten ønske: ingenting å gjøre (kode 0, samme utgave)', $k =
 $j = json_decode($u, true);
 sjekk('utrull.php status: JSON, iOrden og utgavene (kode 0)', $k === 0 && ($j['iOrden'] ?? null) === true && count($j['utgaver'] ?? []) === 2, $u);
 
+echo "utrulleren drept mellom byttet og røyktesten\n";
+// Som etter SIGKILL rett etter byttet: current peker på en ny utgave, men statusen sier «kjører», og gjeldende er den gamle.
+$sha0b = $sha1;
+$sha1 = commit('Drept etter byttet', ['navigator/assets/merke-1b.txt' => "utgave 1b\n"]);
+webhook('push', push($sha1), $HEMMELIGHET);
+$forDrept = status();
+utrull('kjor');
+$utg1 = basename((string) readlink("$ROT/current"));
+file_put_contents("$TILSTAND/status.json", json_encode(['kjorer' => true] + $forDrept));
+[$k, $u] = utrull('kjor', '--tving');
+$s = status();
+$utgIgjen = basename((string) readlink("$ROT/current"));
+sjekk('neste kjøring bytter tilbake til den godkjente utgaven og ruller ut den nye igjen med røyktest', $k === 0 && str_contains($u, 'ikke ferdig sjekket')
+    && ($s['sisteForsok']['resultat'] ?? '') === 'utrullet' && $utgIgjen !== $utg1 && ($s['gjeldende']['utgave'] ?? '') === $utgIgjen
+    && ($s['forrige']['sha'] ?? '') === $sha0b && kjorende() === $sha1, $u);
+$utg1 = $utgIgjen;
+
 echo "commit med syntaksfeil\n";
 $shaSyntaks = commit('Syntaksfeil', ['navigator/verktoy/datamappe.php' => file_get_contents("$ARB/navigator/verktoy/datamappe.php") . "\nfunction (\n"]);
 webhook('push', push($shaSyntaks), $HEMMELIGHET);

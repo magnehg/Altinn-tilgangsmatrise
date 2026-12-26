@@ -14,7 +14,8 @@ Type=oneshot
 User=deploy
 Group=deploy
 ExecStart=/usr/bin/php /var/www/navigator/current/navigator/verktoy/utrull.php kjor --stille
-TimeoutStartSec=15min
+# Plass til ventingen på en datahenting (ventPaDatahenting, 15 minutter) i tillegg til git, sjekkene og røyktesten.
+TimeoutStartSec=45min
 # Herding. Utrulleren skriver bare i rot-mappa og tilstandsmappa. NoNewPrivileges=yes kan ikke brukes når etterBytte
 # kjører sudo (systemctl reload php8.3-fpm); uten sudo i etterBytte kan den slås på.
 ProtectSystem=full

@@ -42,6 +42,11 @@ Options -Indexes
     Header always set Referrer-Policy "same-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
     Header always set Cross-Origin-Opener-Policy "same-origin"
+    # Filene har faste navn uten versjon. no-cache: nettleseren spør hver gang (304 når fila er uendret), så den ikke
+    # blander gamle og nye skript etter en utrulling. API-et (index.php) setter sin egen Cache-Control.
+    <FilesMatch "\.(html|js|css|svg)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
     # HSTS bare når forespørselen kom over HTTPS (Egne roller krever HTTPS i drift).
     Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 </IfModule>

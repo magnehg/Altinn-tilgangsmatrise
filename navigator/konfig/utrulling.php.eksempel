@@ -20,7 +20,7 @@ return [
     'rot' => '/var/www/navigator',
 
     // Kø, status, lås og logg for utrullingen. Utenfor webroten og ikke i lagringsmappa til Egne roller.
-    // deploy:www-data 2750, med undermappa ko/ 2770 (webserveren skriver ønsker dit) og logg/.
+    // deploy:www-data 2750, med undermappa ko/ 3770 (webserveren skriver ønsker dit) og logg/.
     'tilstand' => '/var/lib/navigator-utrulling',
 
     // Hvor koden hentes fra. Med en deploy key (anbefalt, også for et offentlig repo):
@@ -98,7 +98,7 @@ return [
     // (/api/konto uten innlogging: samme svar som før byttet), oppdateringssiden (/api/oppdater uten nøkkel: 403), at
     // webhooken avviser et kall uten signatur, og at konfig/ er sperret.
     // Ekstra sjekker i røyktesten (både med php -S før byttet og over HTTP etter):
-    // 'rokSjekker' => [['sti' => '/api/sok?q=skatt', 'status' => 200, 'inneholder' => '"treff"']],
+    // 'rokSjekker' => [['sti' => '/api/sok?q=skatt', 'status' => 200, 'inneholder' => '"type"']],
 
     // Bare for test: CA-fil for et selvsignert sertifikat, og IP-adressen røyktesten kobler til (som curl --resolve).
     // 'ca' => '/etc/ssl/navigator-test/ca.pem',

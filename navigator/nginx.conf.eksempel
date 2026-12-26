@@ -94,7 +94,12 @@ server {
     }
     location ~ \.php$ { return 403; }
 
-    location / { try_files $uri $uri/ =404; }
+    # expires -1 gir Cache-Control: no-cache, som i .htaccess: nettleseren spør hver gang (304 når fila er uendret), så den
+    # ikke blander gamle og nye skript etter en utrulling. Ikke add_header her; da arves ikke sikkerhetshodene.
+    location / {
+        try_files $uri $uri/ =404;
+        expires -1;
+    }
 
     # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet, ikke
     # som ?nokkel=, og la loggene ha kort lagringstid.

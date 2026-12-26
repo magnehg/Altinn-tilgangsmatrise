@@ -85,7 +85,8 @@
     # Med PHP-FPM sender Apache API-svarene uten Content-Length (chunked). Det er lov; test-api.php godtar det.
     # Prøvd med Apache 2.4.58, mpm_event og PHP-FPM 8.3: test-api.php og test-drift.js er grønne.
 
-    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu bufres dataene i navigator/data/.cache/.
+    # Valgfritt: APCu gir raskere oppslag (apt install php-apcu). Uten APCu, og alltid for
+    # tjenestedetaljene, bufres dataene i navigator/data/.cache/.
 
     <IfModule mod_deflate.c>
         AddOutputFilterByType DEFLATE application/json text/html text/css application/javascript image/svg+xml

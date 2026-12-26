@@ -398,12 +398,6 @@ function py_html_unescape(string $s): string
     }, $s);
 }
 
-/** Pythons innebygde str-sammenligning (kodepunkter = UTF-8-bytes). */
-function sml(mixed $a, mixed $b): int
-{
-    return strcmp((string) $a, (string) $b) <=> 0;
-}
-
 /** sorted() for strenger. */
 function sortert(array $a): array
 {

@@ -48,7 +48,7 @@ Kort om hvordan Navigatøren kjører:
 |---|---|
 | Webserver | Apache 2.4.13 eller nyere med `mod_rewrite`, `mod_headers` og `mod_ssl` (og helst `mod_deflate`), med mod_php eller PHP-FPM. Eller nginx (prøvd med 1.24) med PHP-FPM. |
 | PHP | 8.1 eller nyere (prøvd med 8.3). Støttet versjon med sikkerhetsoppdateringer. |
-| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `xml` (policyfilene), `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring php8.3-xml` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
+| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `xml` (policyfilene), `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag, men ikke for tjenestedetaljene), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring php8.3-xml` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
 | `memory_limit` | Minst **256M** for datahentingen (bruker opptil rundt 160 MB). Skriptet hever selv til 512M hvis `ini_set` er tillatt. Er grensen låst (`php_admin_value`), sett den til 512M. |
 | `serialize_precision` | Må være **-1**, som er standard i PHP. Gamle `php.ini` kan ha 17. Da stopper datahentingen med en melding, fordi flyttallene i datafilene ellers blir feil. Sjekk med `php -i \| grep serialize_precision`, og for webserveren på status-siden til oppdateringen (feilen står i loggen). |
 | Tidsavbrudd | Med PHP-FPM: `request_terminate_timeout` i poolen `0` eller minst `600`. Med mod_fcgid: `FcgidIOTimeout` og `FcgidBusyTimeout` minst 600. `max_execution_time` overstyres av skriptet. |
@@ -112,7 +112,7 @@ Dette står i eksempelfila og i `.htaccess`-filene, og må være med:
    php_admin_value[memory_limit] = 512M
    ```
 
-`.htaccess` virker ikke med nginx. Derfor står alt i serverblokken: sperrene, sikkerhetshodene, `try_files`, og at bare `api/index.php` kjøres (`location ~ \.php$ { return 403; }`). `PATH_INFO` er stien slik klienten sendte den (`$request_uri` uten spørrestreng, via `map`), så API-et selv avviser ugyldige id-er. `fastcgi_hide_header` gjør at hodene som PHP og nginx begge setter, bare står én gang. Endrer du `navigator/.htaccess`, må nginx-oppsettet endres på samme måte. `test-drift.js` sjekker at sikkerhetshodene er like.
+`.htaccess` virker ikke med nginx. Derfor står alt i serverblokken: sperrene, sikkerhetshodene, `Cache-Control: no-cache` for filene (`expires -1`), `try_files`, og at bare `api/index.php` kjøres (`location ~ \.php$ { return 403; }`). `PATH_INFO` er stien slik klienten sendte den (`$request_uri` uten spørrestreng, via `map`), så API-et selv avviser ugyldige id-er. `fastcgi_hide_header` gjør at hodene som PHP og nginx begge setter, bare står én gang. Endrer du `navigator/.htaccess`, må nginx-oppsettet endres på samme måte. `test-drift.js` sjekker at sikkerhetshodene er like.
 
 ## 5. Konfig
 
@@ -151,7 +151,7 @@ curl -fsS --max-time 30 -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eks
 curl -fsS -H "X-Oppdater-Nokkel: <nøkkel>" "https://navigator.eksempel.no/api/oppdater?status=1"
 ```
 
-Når `"iOrden": true` står i status (forrige henting lyktes, ingen henger, og den er nyere enn et døgn), er de nye dataene i bruk. Loggen er `/var/lib/datanavigator/logg/oppdatering.logg`. Den roteres selv: over 1 MB flyttes den til `oppdatering.logg.1`. Feiler hentingen, står det i loggen hvorfor, og de gamle dataene gjelder fortsatt.
+Når `"iOrden": true` står i status (se avsnitt 7), er de nye dataene i bruk. Loggen er `/var/lib/datanavigator/logg/oppdatering.logg`. Den roteres selv: over 1 MB flyttes den til `oppdatering.logg.1`. Feiler hentingen, står det i loggen hvorfor, og de gamle dataene gjelder fortsatt.
 
 Det samme kan gjøres fra kommandolinjen, fra rota av utsjekken:
 
@@ -163,7 +163,7 @@ sudo -u www-data php navigator/verktoy/bygg-data.php --versjonert --maks-fall 0.
 
 ## 7. Ekstern ping
 
-En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden følger en fast tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time fra kl. 06 til og med kl. 02. Etter en feil venter den `ventEtterFeil` (30 minutter). Ett kall i timen er derfor nok, og hyppigere kall gjør ingenting. Står `minsteAvstand` i `konfig/roller.php` fra en eldre installasjon, gjelder den i stedet for planen; slett linjen. Planen er forklart i README, «Drift: automatisk oppdatering uten cron».
+En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden følger en fast tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time fra kl. 06 til og med kl. 02. Etter en feil venter den `ventEtterFeil` (30 minutter); feilet en full henting, er neste forsøk en endringssjekk, og så prøves full igjen. Ett kall i timen er derfor nok, og hyppigere kall gjør ingenting. Står `minsteAvstand` i `konfig/roller.php` fra en eldre installasjon, gjelder den i stedet for planen; slett linjen. Planen er forklart i README, «Drift: automatisk oppdatering uten cron».
 
 På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på Navigatøren-serveren. Lim inn nøkkelen når kommandoen spør (den vises ikke, og havner ikke i historikken):
 
@@ -181,7 +181,7 @@ sudo crontab -u navigator-ping -e
 40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
 ```
 
-`"iOrden": true` betyr at forrige henting lyktes, at ingen henting henger (`"henger"`), og at siste vellykkede henting (`"sisteVellykkede"`) er nyere enn `maksAlder` i konfig (standard 24 timer). Sjekk ikke bare `"lyktes"`: den beholder verdien fra forrige kjøring mens en ny kjøring pågår eller henger, og når pingen har stoppet.
+`"iOrden": true` betyr at forrige henting lyktes, at ingen henting henger (`"henger"`), at siste vellykkede henting (`"sisteVellykkede"`) er nyere enn `maksAlder` i konfig (standard 24 timer), og at siste fulle henting (`"sisteFulle"`) er nyere enn 48 timer. Sjekk ikke bare `"lyktes"`: den beholder verdien fra forrige kjøring mens en ny kjøring pågår eller henger, og når pingen har stoppet.
 
 `-H @fil` krever curl 7.55 eller nyere. Kan tjenesten ikke sende egne hoder, går `?nokkel=<nøkkel>` også an, men da havner nøkkelen i tilgangsloggene. Svarene er beskrevet i README, «Drift: automatisk oppdatering uten cron».
 

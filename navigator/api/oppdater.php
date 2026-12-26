@@ -16,7 +16,8 @@
  * ?tving=1 (med nøkkel) starter en full henting nå, og ?tving=endring en endringssjekk (men aldri to kjøringer samtidig).
  *
  * Tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time 06–02. En endringssjekk henter alt unntatt
- * policy-reglene for tjenestene som ikke er endret (uendrede_regler() i bygg-data-lib.php). Pingen kan komme så ofte den
+ * policy-reglene for tjenestene som ikke er endret (uendrede_regler() i bygg-data-lib.php). Etter en full henting som
+ * feilet, er neste kjøring en endringssjekk, og så prøves full igjen. Pingen kan komme så ofte den
  * vil; siden starter noe bare når en ny time i planen har begynt. Er 'minsteAvstand' satt i konfig, gjelder den i stedet
  * for planen, og alle hentinger er fulle.
  * ?kode=1 (med nøkkel) ber i tillegg utrulleren se etter ny kode på GitHub ved neste kjøring (verktoy/utrull.php), så
@@ -217,11 +218,18 @@ function oppd_neste_i_planen(int $t): int
     return $t;
 }
 
-/** 'full' når ingen full henting har lyktes siden siste kl. 04 (norsk tid), ellers 'endring'. */
+/**
+ * 'full' når ingen full henting har lyktes siden siste kl. 04 (norsk tid), ellers 'endring'. Feilet forrige kjøring og
+ * var full, blir det en endringssjekk først, så én tjeneste som feiler, ikke stopper alt nytt til den er rettet.
+ */
 function oppd_type(array $s, array $k, int $na): string
 {
     if ($k['minsteAvstand'] !== null) {
         return 'full';
+    }
+    // Har ingen full henting lyktes ennå, finnes det ingen regler å gjenbruke, og da er det full som gjelder.
+    if (($s['lyktes'] ?? null) === false && ($s['sisteType'] ?? '') === 'full' && isset($s['sisteFulle'])) {
+        return 'endring';
     }
     $fire = (new DateTimeImmutable('@' . $na))->setTimezone(new DateTimeZone('Europe/Oslo'))->setTime(4, 0);
     if ($fire->getTimestamp() > $na) {
@@ -324,7 +332,7 @@ function oppd_jobb(array $k, string $type): void
     $start = time();
     $t0 = microtime(true);
     $s = oppd_les_status();
-    $s = array_replace($s, ['kjorer' => true, 'sisteStart' => $start, 'sisteSlutt' => null, 'varighetSek' => null]);
+    $s = array_replace($s, ['kjorer' => true, 'sisteType' => $type, 'sisteStart' => $start, 'sisteSlutt' => null, 'varighetSek' => null]);
     oppd_skriv_status($s);
     $testmodus = is_string($k['testFraMappe']) && $k['testFraMappe'] !== '';
     oppd_logg($k, 'Start: ' . ($type === 'full' ? 'full henting' : 'endringssjekk') . ($testmodus ? ' (testmodus: leser lagrede rådata)' : '') . '.');
@@ -433,6 +441,7 @@ function oppd_trinn_avslutt(array $k, array $r, bool $lyktes, string $melding, ?
     $slutt = time();
     $s = array_replace(oppd_les_status(), [
         'kjorer' => false,
+        'sisteType' => $r['type'] ?? 'full',
         'sisteStart' => (int) $r['startet'],
         'sisteSlutt' => $slutt,
         'varighetSek' => $slutt - (int) $r['startet'],
@@ -670,8 +679,10 @@ function oppdater_kjor(string $metode): void
         oppd_svar(200, [
             // Til overvåkingen: alt er i orden når forrige kjøring lyktes, ingen kjøring henger, og siste vellykkede
             // henting er nyere enn maksAlder. «lyktes» alene er ikke nok: den står uendret mens en kjøring pågår eller
-            // henger, og når pingen har stoppet.
-            'iOrden' => !$henger && ($s['lyktes'] ?? null) === true && $vellykket !== null && time() - $vellykket <= (int) $k['maksAlder'],
+            // henger, og når pingen har stoppet. Følges tidsplanen, må også siste fulle henting være nyere enn 48 timer, ellers
+            // ville endringssjekkene skjult en full henting som aldri lykkes (mangler tidspunktet, er statusen fra en eldre utgave).
+            'iOrden' => !$henger && ($s['lyktes'] ?? null) === true && $vellykket !== null && time() - $vellykket <= (int) $k['maksAlder']
+                && ($k['minsteAvstand'] !== null || !isset($s['sisteFulle']) || time() - (int) $s['sisteFulle'] <= 172800),
             'kjorer' => !$har_las,
             'henger' => $henger,
             'sisteStart' => oppd_tid(isset($s['sisteStart']) ? (int) $s['sisteStart'] : null),

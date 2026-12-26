@@ -214,7 +214,9 @@ function data(): array
     $data = bygg_indekser();
     if ((is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
         foreach (glob($mappe . '/data-*.ser') ?: [] as $gammel) {
-            @unlink($gammel); // eldre dataversjoner
+            if ($gammel !== $cachefil) { // en samtidig forespørsel kan ha laget den for denne versjonen
+                @unlink($gammel); // eldre dataversjoner
+            }
         }
         $tmp = $cachefil . '.' . getmypid() . '.tmp';
         if (@file_put_contents($tmp, serialize($data)) !== false) {
@@ -227,7 +229,8 @@ function data(): array
 
 /**
  * Tjenestedetaljene (stor fil) lastes bare for /api/tjeneste og bare for den ene tjenesten:
- * APCu per tjeneste, ellers en serialisert blob-fil med en liten indeks (id → posisjon, lengde) i data/.cache/.
+ * en serialisert blob-fil med en liten indeks (id → posisjon, lengde) i data/.cache/. Ikke APCu: én dataversjon er rundt
+ * 19 MB, og blir minnet fullt (standard 32 MB), mangler noen av tjenestene.
  */
 function tjenestedetaljer(string $id): ?array
 {
@@ -241,18 +244,6 @@ function tjenestedetaljer(string $id): ?array
         }
         return json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
     };
-    if (function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
-        $merke = 'datanavigator-detaljer:' . $versjon;
-        if (!apcu_fetch($merke)) {
-            foreach ($alle() as $k => $v) {
-                apcu_store($merke . ':' . $k, $v, 86400);
-            }
-            apcu_store($merke, true, 86400);
-        }
-        $hit = false;
-        $v = apcu_fetch($merke . ':' . $id, $hit);
-        return $hit && is_array($v) ? $v : null;
-    }
     if (!filcache_pa()) {
         return $alle()[$id] ?? null;
     }
@@ -271,7 +262,9 @@ function tjenestedetaljer(string $id): ?array
         $data = $alle();
         if ((is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
             foreach (array_merge(glob($mappe . '/detaljer-*.idx') ?: [], glob($mappe . '/detaljer-*.blob') ?: []) as $gammel) {
-                @unlink($gammel);
+                if ($gammel !== $indeksfil && $gammel !== $blobfil) { // en samtidig forespørsel kan ha laget dem for denne versjonen
+                    @unlink($gammel);
+                }
             }
             $blob = '';
             $idx = [];
@@ -1161,7 +1154,9 @@ function malsystemer(array $D): array
         apcu_store('datanavigator-malsystemer:' . $versjon, $ut, 86400);
     } elseif (filcache_pa() && (is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
         foreach (glob($mappe . '/malsystemer-*.ser') ?: [] as $gammel) {
-            @unlink($gammel);
+            if ($gammel !== $cachefil) { // en samtidig forespørsel kan ha laget den for denne versjonen
+                @unlink($gammel);
+            }
         }
         $tmp = $cachefil . '.' . getmypid() . '.tmp';
         if (@file_put_contents($tmp, serialize($ut)) !== false) {

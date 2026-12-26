@@ -457,6 +457,13 @@ file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => false, 'l
     'sisteSlutt' => time() - 3 * 86400, 'sisteVellykkede' => time() - 3 * 86400])));
 $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
 sjekk('siste vellykkede henting er 3 døgn gammel: lyktes = true, men iOrden = false', ($st['json']['lyktes'] ?? null) === true && ($st['json']['iOrden'] ?? null) === false, $st['kropp']);
+$konfig(['minsteAvstand' => null] + $standard);
+foreach ([['3 døgn gammel, med vellykkede endringssjekker siden', 3 * 86400, false], ['ett døgn gammel', 86400, true], ['ukjent (status fra en eldre utgave)', null, true]] as [$navn, $alder, $orden]) {
+    file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => false, 'lyktes' => true, 'sisteVellykkede' => time(), 'sisteFulle' => $alder === null ? null : time() - $alder])));
+    $st = kall('/api/oppdater?status=1&nokkel=' . $NOKKEL);
+    sjekk("tidsplanen, siste fulle henting $navn: iOrden = " . json_encode($orden), ($st['json']['iOrden'] ?? null) === $orden, $st['kropp']);
+}
+$konfig($standard);
 file_put_contents($sf, json_encode(array_replace($gammel, ['kjorer' => true, 'lyktes' => true, 'sisteStart' => time() - 7200, 'sisteVellykkede' => time() - 7200])));
 $laas = fopen("$TMP/lagring/oppdatering.laas", 'c');
 flock($laas, LOCK_EX);

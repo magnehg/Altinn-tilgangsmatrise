@@ -95,6 +95,13 @@ foreach ([['2026-12-26 02:00', 'endring'], ['2026-12-26 04:00', 'full'], ['2026-
 }
 sjekk('etter dagens fulle henting er resten av døgnet endringssjekker', oppd_type(['sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-27 02:59')) === 'endring');
 sjekk('uten tidligere kjøring: full henting med en gang', oppd_type([], $plan, time()) === 'full' && oppd_neste([], $plan) === 0);
+$feilet = ['lyktes' => false, 'sisteType' => 'full', 'sisteFulle' => $oslo('2026-12-25 04:10')];
+sjekk('etter en full henting som feilet: endringssjekk, og så full igjen', oppd_type($feilet, $plan, $oslo('2026-12-26 04:40')) === 'endring'
+    && oppd_type(['lyktes' => true, 'sisteType' => 'endring'] + $feilet, $plan, $oslo('2026-12-26 06:00')) === 'full'
+    && oppd_type(['lyktes' => false, 'sisteType' => 'endring'] + $feilet, $plan, $oslo('2026-12-26 06:00')) === 'full');
+sjekk('… men full når ingen full henting har lyktes (ny installasjon), og når statusen ikke har typen (eldre utgave)',
+    oppd_type(['lyktes' => false, 'sisteType' => 'full'], $plan, $oslo('2026-12-26 04:40')) === 'full'
+    && oppd_type(['lyktes' => false, 'sisteFulle' => $oslo('2026-12-25 04:10')], $plan, $oslo('2026-12-26 04:40')) === 'full');
 sjekk('minsteAvstand i konfig gjelder foran planen', oppd_neste(['sisteVellykkede' => 1000], ['minsteAvstand' => 50] + $plan) === 1050
     && oppd_type(['sisteFulle' => time()], ['minsteAvstand' => 50] + $plan, time()) === 'full');
 $m = static fn(string $kat, string $id, string $v): string => "<a:Match><a:AttributeValue>$v</a:AttributeValue><a:AttributeDesignator AttributeId=\"$id\" Category=\"$kat\"/></a:Match>";
@@ -110,6 +117,48 @@ sjekk('policyfil: med flere grupper roller gjelder den siste, som i policy/rules
 sjekk('policyfil: Deny og regler uten mottaker gir ingen tilgang', $les($pol('<a:Rule Effect="Deny"><a:Target>' . $en($rolle('LEDE')) . $en($gjor('read'))
     . '</a:Target></a:Rule><a:Rule Effect="Permit"/><a:Rule Effect="Permit"><a:Target>' . $en($gjor('read')) . '</a:Target></a:Rule>')) === []);
 sjekk('policyfil: ugyldig XML og andre dokumenter gir null', $les('tull') === null && $les('') === null && $les('<html/>') === null);
+
+echo "Hentingen mot en falsk Altinn-tjener\n";
+$svar = sys_get_temp_dir() . '/navigator-test-api-' . bin2hex(random_bytes(4));
+mkdir($svar, 0700);
+$s = stream_socket_server('tcp://127.0.0.1:0'); // en ledig port
+$falsk = stream_socket_get_name($s, false);
+fclose($s);
+putenv(Navigatoren\Bygg\TEST_ALTINN_MILJO . "=http://$falsk");
+$tjener = proc_open([PHP_BINARY, '-S', $falsk, __DIR__ . '/test-falsk-altinn.php'], [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+    $ror, null, ['FALSK_ALTINN_SVAR' => $svar] + getenv());
+register_shutdown_function(static function () use ($tjener, $svar): void {
+    proc_terminate($tjener);
+    array_map('unlink', glob("$svar/*"));
+    rmdir($svar);
+});
+for ($i = 0; $i < 50 && !($h = @fsockopen('tcp://' . $falsk)); $i++) {
+    usleep(100000);
+}
+$stille = ['logg' => static fn(string $t) => null, 'logg_feil' => static fn(string $t) => null];
+foreach (['a', 'b', 'c'] as $id) {
+    file_put_contents("$svar/" . sha1(substr(Navigatoren\Bygg\regel_url($id), strlen('https:/'))),
+        '[{"action":{"value":"read"},"subject":[{"type":"urn:altinn:rolecode","value":"DAGL"}]}]');
+}
+$regler = static function (string $id, array $styring) use ($svar, $stille, &$harde): mixed {
+    file_put_contents("$svar/styring.json", json_encode($styring));
+    file_put_contents("$svar/kall.logg", '');
+    $url = Navigatoren\Bygg\regel_url($id);
+    return Navigatoren\Bygg\hent_mange([['url' => $url, 'reserve' => dirname($url), 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 5]], $stille, 1, null, $harde)[0];
+};
+// Teksten i «feil» treffer både policy/rules og policyfilen, så 2 er ett mislykket kall til hver.
+$r = $regler('a', ['regelfeil' => ['a'], 'feil' => ['/a/policy' => 2]]);
+sjekk('policyfilen feiler én gang: neste forsøk prøver den på nytt og lykkes', $harde === [] && Navigatoren\Bygg\regler_fra_policy($r) === ['rolecode:DAGL' => ['read']]
+    && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 4, json_encode($harde));
+sjekk('404 godtas som tomt', $regler('finnes-ikke', []) === null && $harde === []);
+sjekk('403 prøves på nytt og teller som feil', $regler('a', ['avvis' => '/policy']) === null && count($harde) === 1 && str_contains($harde[0][1], '403')
+    && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 2, json_encode($harde));
+$reg = [['identifier' => 'a'], ['identifier' => 'b'], ['identifier' => 'c']];
+Navigatoren\Bygg\lagre_regellager("$svar/lager.json", ['fetched' => gmdate('c')], ['a' => ['x' => ['read']], 'b' => [], 'c' => []], $reg);
+$reg[2]['title'] = 'Ny';
+file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
+sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
+    Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
 
 /** Logoen «Grønn rute»: alle seks delene (bunn, startstrek, startpunkt, rute, mål, målpunkt) og ingen klasser fra kompass- eller fjell-logoen. */
 function har_logo(string $html): bool

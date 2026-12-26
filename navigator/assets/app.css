@@ -926,6 +926,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .forside-eksempler { margin-top: 32px; }
 .forside-eksempler h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .forside-eksempler ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 24px; }
+/* Trangere felt, så «Fullmaktsområder» ikke deles rett over 1060 og 700 px. */
+@media (max-width: 1120px) { .snarvei { padding-inline: 12px; column-gap: 8px; } }
 @media (max-width: 700px) {
   .forside-snarveier { grid-template-columns: minmax(0, 1fr); }
   .snarvei + .snarvei { border-left: 0; border-top: 1px solid var(--l3); }

@@ -3123,6 +3123,12 @@ const grafen = (side) => side.evaluate(() => {
     const fsx = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
     await ms.keyboard.press('Escape');
     sjekk('megameny: «Fullmaktsområder» på forsiden åpner menyen (fokus i panelet), og Esc gir fokus tilbake til snarveien', fsx.fokus && fsx.utvidet === 'true' && fsx.b && await ms.evaluate(() => document.activeElement.matches('[data-apne-omrader]') && document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded') === 'false'), JSON.stringify(fsx));
+    const delt = [];
+    for (const width of [1110, 1090, 1070, 710]) {
+      await ms.setViewportSize({ width, height: 900 });
+      delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('.snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
+    }
+    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('.snarvei-navn').length === 3), delt.join(' | '));
     // Bredder: 1 440 (60/40, panelet like bredt som innholdet) og 1 024 (Særskilt under Allment)
     await ms.setViewportSize({ width: 1440, height: 900 });
     await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });

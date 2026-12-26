@@ -86,7 +86,7 @@ svg { flex: none; }
 .sok-fot:empty { display: none; }
 .sok-tom { padding: 14px 12px; color: var(--muted); font-size: 14px; }
 
-.nokkeltall { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.nokkeltall { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 14px 0; }
 .nokkeltall > div { padding: 0 10px; border-left: 1px solid var(--l3); display: flex; flex-direction: column-reverse; }
 .nokkeltall dt { font-size: 12px; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; }
 .nokkeltall dd { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -102,6 +102,8 @@ svg { flex: none; }
 .smuler li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .smuler li svg { stroke: var(--i2); }
 .smuler a { color: var(--text2); text-decoration: none; }
+.smuler .smule-hjem { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }
+.smuler .smule-hjem svg { stroke: currentColor; }
 .smuler a:hover { color: var(--accent); text-decoration: underline; }
 .smuler [aria-current] { font-weight: 600; color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
 .filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
@@ -307,8 +309,6 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 @media (max-width: 900px) {
   .topp-indre { padding: 16px 20px; gap: 14px 20px; }
   .side { padding: 16px 20px 40px; }
-  .nokkeltall { margin: 0; width: 100%; }
-  .nokkeltall > div:first-child { padding-left: 0; border-left: 0; }
   .h1 { font-size: 36px; }
   .kolonner { gap: 24px; margin-top: 20px; }
   .hoyre { max-width: none; }
@@ -317,20 +317,14 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 @media (max-width: 520px) {
   .merke-navn { font-size: 24px; }
-  .nokkeltall { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
-  .nokkeltall > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
   .enk-status { align-items: flex-start; flex-direction: row; }
-  .nokkeltall > div { padding: 0 10px; }
   .fakta > div { flex-basis: 90px; }
   .ogsa-lenke { flex-wrap: wrap; gap: 0 10px; padding: 6px; }
   .ogsa-lenke .navn { flex: 1 1 60%; padding: 4px 0 0; }
   .ogsa-lenke .hvor { order: 3; flex-basis: 100%; max-width: none; text-align: left; padding-bottom: 4px; }
-  .nokkeltall dd { font-size: 22px; }
-  .nokkeltall dt { font-size: 10px; letter-spacing: 0.02em; }
   .merke { flex: 1 1 0; min-width: 0; order: 0; }
   .verktoy { order: 1; }
   .sok { order: 2; flex-basis: 100%; max-width: none; }
-  .nokkeltall { order: 3; }
   .innst-knapp { padding: 0 10px; }
   .innst-knapp > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .filter-gruppe { flex-wrap: wrap; }
@@ -818,13 +812,9 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 }
 
 /* ---------- forsiden (skissen F01) ---------- */
-/* Det er ingen venstremeny; midtkolonnen og høyremenyen («Kom i gang») deler bredden. Nøkkeltallene står bare i
-   filterraden (ikke i innholdet), og søkefeltet er flyttet fra toppfeltet til forsiden (se sokTilForside() i app.js). */
+/* Det er ingen venstremeny; midtkolonnen og høyremenyen («Kom i gang») deler bredden. Toppfeltet
+   og filterraden er de samme som på de andre sidene. */
 .forside { max-width: 1000px; margin: 0 auto; }
-.forside-sokrad { display: flex; align-items: flex-start; gap: 10px; max-width: 760px; margin: 22px 0 6px; }
-.forside-sokrad .sok { order: 0; flex: 1 1 0; min-width: 0; max-width: none; }
-.forside-sokrad .felt { border: 1.5px solid var(--accent); border-radius: 10px; font-size: 16px; }
-.forside-sokknapp { height: 48px; padding: 0 18px; border-radius: 10px; font-size: 15px; }
 .forside-snarveier { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
 .forside-snarveier .knapp { border-width: 1.5px; border-radius: 10px; font-size: 15px; }
 .forside-figur { margin-top: 32px; }
@@ -832,19 +822,14 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .forside-eksempler h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .forside-eksempler ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 24px; }
 @media (max-width: 520px) {
-  .forside-sokknapp { padding: 0 14px; }
   .forside-snarveier .knapp { flex: 1 1 auto; justify-content: center; }
 }
-/* Toppfeltet på forsiden har nøkkeltallene som de andre sidene, og samme oppsett: navn og visningsvalg på første linje,
-   nøkkeltall og verktøy høyrejustert på linjen under. Da står «Innstillinger» alltid til høyre, og panelet (festet til
-   høyre kant av knappen) havner aldri utenfor venstre skjermkant. */
-
 /* ---------- berøringsskjerm (mobil og nettbrett) ---------- */
 /* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
    Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
 @media (pointer: coarse) {
   .knapp, .segment button, .visning-valg, .kart-lenke, .om-lenke, .innst-knapp, .mm-knapp,
-  .bredde-valg button, .forside-sokknapp { min-height: 44px; }
+  .bredde-valg button { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
   .segment button { height: 44px; min-width: 44px; }
@@ -853,6 +838,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .radio { min-height: 44px; }
   /* brødsmuler og lenken i bunnteksten: høyere trykkflate uten at teksten flytter seg */
   .smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .smuler .smule-hjem { min-height: 44px; min-width: 44px; }
   .smuler, .smuler ol { row-gap: 0; }
   .bunn-data a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
   /* søkeforslagene */
@@ -864,21 +850,22 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* forsiden: eksemplene står i høyremenyen. Midtkolonnen med figuren trenger mer bredde enn på de andre sidene, så
    høyremenyen står ved siden av fra ca. 1 100 px og under innholdet på smalere skjerm. */
 .forside-modus .midt { flex-basis: 640px; }
+/* Med «Hele bredden» på figuren legger høyremenyen seg under den, så figuren får hele vinduet. */
+@media (min-width: 901px) {
+  .forside-modus .kolonner:has(.forside-figur.hel-bredde) > :is(.midt, .hoyre) { flex-basis: 100%; max-width: none; }
+  .forside-modus .kolonner:has(.forside-figur.hel-bredde) .forside { margin-left: 0; }
+}
+.forside-hoyre .todelt { margin: 20px 0 28px; }
 .forside-hoyre .ogsa { margin-top: 0; }
 .forside-hoyre .side-merknad { margin-top: 14px; }
 
 /* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
 .filterlinje .visning { margin-left: auto; }
-/* Nøkkeltallene vises bare på forsiden, i filterraden foran visningsvalgene */
-body:not(.forside-modus) .nokkeltall-nav, body:not(.forside-modus) .nokkeltall { display: none; }
-.filterlinje .nokkeltall { margin: 0 0 0 auto; }
-/* Tallene lenker til listene sine, så de står i et nav-landemerke. Det har ingen egen boks: dl-en er fortsatt elementet i filterraden. */
-.nokkeltall-nav { display: contents; }
+/* Nøkkeltallene står øverst i forsidens høyremeny. Tallene lenker til listene sine, så de står i et nav-landemerke. */
 /* Hele ruten (tallet og etiketten) er trykkflaten til lenken, minst 44 × 44 px med grov peker. */
 .nokkeltall > div { position: relative; }
 .nokkeltall dd a::after { content: ''; position: absolute; inset: 0; }
 @media (pointer: coarse) { .nokkeltall > div { min-height: 44px; min-width: 44px; } }
-.forside-modus .filterlinje .nokkeltall-nav + .visning { margin-left: 0; }
 
 /* ---------- fullmaktsområdene: megamenyen (skissen F6, megameny-koden i app.js) ----------
    Knappen står først i filterraden, foran brødsmulene, adskilt med en tynn strek. Panelet legger seg rett under filterraden,

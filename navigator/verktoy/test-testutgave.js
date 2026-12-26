@@ -835,7 +835,7 @@ let nettleser;
   // Hver tekst hører til én fil: på oversikten er slagordet og «Enkelttilganger» tekster fra navigator-tekster.js.
   await gaa(side, '#/');
   await side.waitForTimeout(300);
-  const noklerOversikt = await side.evaluate(() => [...document.querySelectorAll('#innhold [data-tu-tekst]')].map((e) => [e.dataset.tuTekst, e.textContent.trim()]));
+  const noklerOversikt = await side.evaluate(() => [...document.querySelectorAll('#innhold [data-tu-tekst], #hoyre [data-tu-tekst]')].map((e) => [e.dataset.tuTekst, e.textContent.trim()]));
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);

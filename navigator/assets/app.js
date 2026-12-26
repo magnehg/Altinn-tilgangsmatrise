@@ -1,7 +1,7 @@
 /* Navigatøren – grensesnitt. Vanilla ES-modul uten byggesteg.
  * Henter alt fra API-et i api/ (relativt, så siden virker i en undermappe) og tegner tre kolonner:
  * fullmaktsområder/pakker, valgt pakke (eller rolle/eier/tjeneste/søk) og valgt tjeneste.
- * Forsiden (#/, skissen F01) har bare midtkolonnen, med søkefeltet fra toppfeltet flyttet inn i innholdet.
+ * Forsiden (#/) har samme toppfelt som de andre sidene, og nøkkeltallene i høyremenyen.
  * #/om er en egen dokumentasjonsside som bygges fra /api/meta.
  * #/datakart viser klyngeoversikten og «Hvem eier hva»; koden ligger i kart.js og kart.css og lastes først når Datakart åpnes.
  * Nettverkskartet er skjult inntil videre og vises bare med #/datakart?nettverk=1.
@@ -80,6 +80,7 @@ function brytbar(tekst) {
 const ikonEl = (navn) => { const s = document.createElement('span'); s.className = 'ikon-boks'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = ikon[navn]; return s; };
 
 const ikon = {
+  hjem: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 L12 4 L21 11.5 M5.5 9.8 V20 H10 V14.5 H14 V20 H18.5 V9.8"></path></svg>',
   pil: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
   ned: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
   person: '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21 C5 16 19 16 20 21"></path></svg>',
@@ -419,10 +420,10 @@ function initFiltre() {
   });
 }
 
-/* ---------- toppfelt: nøkkeltall ---------- */
+/* ---------- nøkkeltall (forsidens høyremeny) ---------- */
 function tegnNokkeltall() {
   const u = tilstand.meta && tilstand.meta.utvalg;
-  if (!u) return;
+  if (!u || !$('#nokkeltall')) return;
   // Tjenester har ingen gruppe i kildene. Med «Gjelder for»-filter teller vi derfor
   // tjenestene i pakkene som vises; ellers alle tjenester.
   const iPakker = tilstand.for !== 'alle';
@@ -943,12 +944,18 @@ function initOmrader() {
 }
 
 /* ---------- brødsmuler ---------- */
-function tegnSmuler(smuler) {
+function tegnSmuler(sti) {
+  // Alle stier begynner med forsiden, så hjemikonet står på samme sted på hver side.
+  const smuler = !sti.length || sti[0].tekst === 'Oversikt' ? sti : [{ tekst: 'Oversikt', href: '#/' }, ...sti];
   const deler = smuler.map((s, i) => {
     const sep = i > 0 ? `<span aria-hidden="true">${ikon.pil}</span>` : '';
+    // Forsiden («Oversikt») er et hjemikon; teksten står igjen for skjermlesere.
+    const hjem = i === 0 && s.tekst === 'Oversikt';
+    const tekst = hjem ? `${ikon.hjem}<span class="skjult">${esc(s.tekst)}</span>` : esc(s.tekst);
+    const kl = hjem ? ' class="smule-hjem" title="Oversikt"' : '';
     let inn;
-    if (i === smuler.length - 1) inn = `<span aria-current="page">${esc(s.tekst)}</span>`;
-    else if (s.href) inn = `<a href="${s.href}">${esc(s.tekst)}</a>`;
+    if (i === smuler.length - 1) inn = `<span${kl} aria-current="page">${tekst}</span>`;
+    else if (s.href) inn = `<a${kl} href="${s.href}">${tekst}</a>`;
     else inn = `<span>${esc(s.tekst)}</span>`;
     return `<li>${sep}${inn}</li>`;
   });
@@ -1014,13 +1021,7 @@ function plasserHelFigur() {
   const f = fig.parentElement, st = getComputedStyle(f);
   const venstre = f.getBoundingClientRect().left + parseFloat(st.paddingLeft || '0') + parseFloat(st.borderLeftWidth || '0');
   const fra = 16, vb = document.documentElement.clientWidth;
-  // Står høyremenyen ved siden av og rekker ned til figuren, stopper figuren foran den.
-  let til = vb - 16;
-  const hy = $('#hoyre');
-  if (hy && hy.offsetParent && hy.childElementCount) {
-    const hr = hy.getBoundingClientRect(), fr = fig.getBoundingClientRect();
-    if (hr.left > fra + 200 && hr.bottom > fr.top) til = hr.left - 24;
-  }
+  const til = vb - 16; // høyremenyen legger seg under figuren (app.css)
   fig.style.setProperty('--fx', (fra - venstre) + 'px');
   fig.style.setProperty('--fw', (til - fra) + 'px');
 }
@@ -1098,19 +1099,8 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden (skissen F01) har midtkolonnen og høyremenyen «Kom i gang». Søkefeltet fra
- * toppfeltet flyttes inn i forsidens innhold mens forsiden vises (samme felt med forslag og tastatur), og settes
- * tilbake i toppfeltet før hver ny visning, slik at det aldri blir borte når #innhold tegnes på nytt. */
-function sokTilTopp() {
-  const sok = $('.sok');
-  const topp = $('.topp-indre');
-  if (sok && topp && sok.parentNode !== topp) topp.insertBefore(sok, $('.topp-indre > .visning'));
-}
-function sokTilForside() {
-  const plass = $('#forside-sokplass');
-  if (plass) plass.replaceWith($('.sok'));
-}
-
+/* Forsiden har samme toppfelt og filterrad som de andre sidene. Høyremenyen har nøkkeltallene, boksene
+ * Virksomheter og Privatperson, og «Kom i gang». */
 async function visStart() {
   const meta = tilstand.meta;
   const u = meta.utvalg;
@@ -1124,27 +1114,26 @@ async function visStart() {
   const boks = (tittel, d, tekst) => `<div class="kort boks"><h2>${tittel}</h2><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
   // «Utforsk fullmaktsområdene» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
-  sokTilTopp();
   $('#innhold').innerHTML = `<div class="inn forside">
 <p class="etikett"><span>Oversikt · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">Velkommen!</h1>
 <p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
 <p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk. Tjenesten forventes å bli satt i produksjon rundt nyttår, men du kan allerede nå benytte de fleste funksjonene i denne utviklingsversjonen.</p>
-<div class="forside-sokrad"><div id="forside-sokplass"></div><button type="button" class="knapp forside-sokknapp" id="forside-sokknapp">Søk</button></div>
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="knapp sekundar" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>Utforsk fullmaktsområdene</button>
 <a class="knapp sekundar" href="#/datakart">Åpne Datakart</a>
 <a class="knapp sekundar" href="#/enkelttilganger">Enkelttilganger</a>
 </nav>
+<div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik fungerer tilgangsstyringen i Altinn</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
+${tilgangsfigur(u)}</div>
+</div>`;
+  // Høyremenyen: nøkkeltallene, boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
+  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><nav class="nokkeltall-nav" aria-label="Nøkkeltall for valgte innstillinger"><dl class="nokkeltall" id="nokkeltall"></dl></nav>
 <div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<div class="kort forside-figur${figurHel() ? ' hel-bredde' : ''}" id="forside-figur"><div class="kort-hode"><h2>Slik fungerer tilgangsstyringen i Altinn</h2>${breddeValg('Bredde på figuren', figurHel(), 'figur-bredde')}</div>
-${tilgangsfigur(u)}</div>
-</div>`;
-  // Høyremenyen: samme oppbygging som på de andre sidene (etikett og innhold), her med eksempler og lenke til Om-siden.
-  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><p class="etikett"><span>Kom i gang</span></p>
+<p class="etikett"><span>Kom i gang</span></p>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
 <li><a class="ogsa-lenke" href="${lenke('pakke', 'ordinaer-post-til-virksomheten')}"><span class="navn">Ordinær post til virksomheten</span><span class="hvor">Tilgangspakke</span>${ikon.hoyre}</a></li>
@@ -1157,7 +1146,7 @@ ${tilgangsfigur(u)}</div>
 </ul></section>
 <p class="side-merknad"><a href="#/om">Om tjenesten og dataene</a>: kilder, behandling og kjente mangler.</p>
 </div>`;
-  sokTilForside();
+  tegnNokkeltall();
   plasserHelFigur();
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
@@ -2697,8 +2686,6 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
   document.body.classList.toggle('forside-modus', rute.type === 'start');
-  // Ved filterendring på forsiden blir feltet stående til forsiden tegnes på nytt (visStart flytter det selv).
-  if (!(rute.type === 'start' && filterEndring)) sokTilTopp();
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
   settPlassholder(rute.type === 'datakart' && !iNettverk(rute) ? 'oversikt' : rute.type);
   if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
@@ -2714,11 +2701,9 @@ async function vis({ filterEndring = false } = {}) {
       tilstand.omradeNavn[o.id] = o.navn;
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
-    tegnNokkeltall();
     tegnOmrader();
     $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <a href="#/om">Om tjenesten og dataene</a>`;
   } catch (f) {
-    sokTilTopp();
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
     return;
@@ -2744,7 +2729,6 @@ async function vis({ filterEndring = false } = {}) {
     else await visStart();
   } catch (f) {
     if (nr !== tilstand.teller) return;
-    sokTilTopp();
     midt.innerHTML = feilBoks(f, true);
     $('#hoyre').innerHTML = '';
     tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: f.status === 404 || f.status === 400 ? 'Ikke funnet' : 'Feil' }]);
@@ -2781,11 +2765,6 @@ function initHandlinger() {
     if (rk) apneRapportFor(rk);
     const fb = e.target.closest('#figur-bredde [data-bredde]');
     if (fb) velgFigurBredde(fb);
-    if (e.target.closest('#forside-sokknapp')) {
-      // «Søk» på forsiden gir alle treff; med under to tegn flyttes fokus bare til feltet.
-      const q = sokFelt.value.trim();
-      if (q.length >= 2) { clearTimeout(sokTimer); gaTil(lenke('sok', q)); } else sokFelt.focus();
-    }
   });
 }
 
@@ -2795,8 +2774,7 @@ const sokFelt = $('#sok-felt');
 const smalSkjerm = window.matchMedia('(max-width: 520px)');
 function settPlassholder(type) {
   sokFelt.placeholder = type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder'
-    : type === 'start' ? (smalSkjerm.matches ? 'Pakke, tjeneste, rolle eller eier' : 'Søk etter pakke, tjeneste, rolle eller tjenesteeier')
-      : 'Søk i pakker, tjenester, roller og eiere';
+    : 'Søk i pakker, tjenester, roller og eiere';
 }
 smalSkjerm.addEventListener('change', () => { const r = lesRute(); settPlassholder(r.type === 'datakart' && !iNettverk(r) ? 'oversikt' : r.type); });
 const sokPanel = $('#sok-panel');
@@ -2843,13 +2821,6 @@ function lukkSok() {
 function apneSok() {
   sokPanel.hidden = false;
   sokFelt.setAttribute('aria-expanded', 'true');
-  // På forsiden står søkefeltet langt nede: rull så mye at forslagslisten får plass i vinduet, men aldri så langt
-  // at selve feltet forsvinner over kanten.
-  if (document.body.classList.contains('forside-modus')) {
-    const over = sokPanel.getBoundingClientRect().bottom - window.innerHeight + 12;
-    const rom = sokFelt.getBoundingClientRect().top - 12;
-    if (over > 0 && rom > 0) window.scrollBy(0, Math.min(over, rom));
-  }
 }
 async function kjorSok() {
   const q = sokFelt.value.trim();

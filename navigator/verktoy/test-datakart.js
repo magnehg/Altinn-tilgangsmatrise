@@ -596,7 +596,7 @@ const grafen = (side) => side.evaluate(() => {
     return side.evaluate(() => ({ hash: location.hash, tekst: document.querySelector('#innhold').innerText.replace(/\s+/g, ' '),
       fakta: [...document.querySelectorAll('#innhold .fakta')].map((e) => e.innerText.replace(/\s+/g, ' ')).join(' | '),
       kart: !!document.querySelector('#innhold .til-kart a[href^="#/datakart"]'), rapport: !!document.querySelector('#innhold .til-kart button, #innhold [data-rapport]'),
-      smuler: [...document.querySelectorAll('#smuler li')].map((e) => e.textContent.trim()).join(' › '),
+      smuler: [...document.querySelectorAll('#smuler li:not(:has(.smule-hjem))')].map((e) => e.textContent.trim()).join(' › '),
       hoyre: ((document.querySelector('#hoyre .etikett') || {}).textContent || '').trim() }));
   };
   let pt = await sideTekst('#/pakke/eksplisitt');
@@ -683,16 +683,17 @@ const grafen = (side) => side.evaluate(() => {
   const topp = await side.evaluate(() => [...document.querySelectorAll('#nokkeltall > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, (d.querySelector('a') || {}).getAttribute ? d.querySelector('a').getAttribute('href') : null]));
   const tEnk = topp.find((x) => x[0] === 'Enkelttilganger');
   sjekk('forsiden: nøkkeltallet Enkelttilganger 1 699 med lenke til listen', !!tEnk && tEnk[1].startsWith('1\u00a0699') && tEnk[2] === '#/enkelttilganger', JSON.stringify(tEnk));
-  sjekk('oversikten: nøkkeltallene står bare i filterraden, ikke en gang til i innholdet', !(await side.$('#innhold .forside .fakta')));
-  sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#innhold .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomheter,Privatperson');
+  sjekk('oversikten: nøkkeltallene står bare i høyremenyen, ikke i filterraden eller innholdet', await side.evaluate(() => document.querySelectorAll('.nokkeltall').length === 1 && !!document.querySelector('#hoyre .nokkeltall') && !document.querySelector('#innhold .forside .fakta')));
+  sjekk('oversikten: boksen heter Privatperson', (await side.$$eval('#hoyre .boks h2', (h) => h.map((x) => x.textContent))).join(',') === 'Virksomheter,Privatperson');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
     const synlig = (sel) => { const e = document.querySelector(sel); return !!e && e.checkVisibility(); };
     const sok = document.querySelector('.sok');
     const midt = document.querySelector('#innhold .forside').getBoundingClientRect();
     return {
-      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('.filterlinje > nav.nokkeltall-nav > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
-      sokIForside: !!sok && !!sok.closest('#innhold .forside-sokrad') && !!document.querySelector('#innhold #sok-felt'), knapp: (document.querySelector('#forside-sokknapp') || {}).textContent,
+      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), toppTall: synlig('#nokkeltall') && !!document.querySelector('#hoyre nav.nokkeltall-nav > #nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
+      sokITopp: !!sok && sok.parentNode === document.querySelector('.topp-indre') && document.querySelectorAll('#sok-felt').length === 1,
+      hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0]).join(','), brudt: [...document.querySelectorAll('#nokkeltall dt')].filter((x) => x.getBoundingClientRect().height > 22).map((x) => x.textContent),
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
       snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
@@ -701,14 +702,31 @@ const grafen = (side) => side.evaluate(() => {
       eksempler: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#hoyre .side-merknad a[href="#/om"]'),
     };
   });
-  sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, høyremenyen «Kom i gang» til høyre og nøkkeltallene i filterraden vises', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.toppTall]));
+  sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, og høyremenyen med nøkkeltallene til høyre', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.toppTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.toppTall]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
-  sjekk('forsiden: etikett, ingress og rekkefølge som i F01 (søk, snarveier, boksene, figuren, eksempler)', fs.etikett === 'Oversikt · gjelder for alle' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,forside-sokrad,forside-snarveier,todelt,kort$/.test(fs.rekkefolge), fs.rekkefolge + ' | ' + fs.ingress);
-  sjekk('forsiden: søkefeltet står i innholdet med «Søk»-knapp og teksten fra F01', fs.sokIForside && fs.knapp === 'Søk' && fs.plass === 'Søk etter pakke, tjeneste, rolle eller tjenesteeier', JSON.stringify([fs.sokIForside, fs.knapp, fs.plass]));
+  sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; nøkkeltall, boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Oversikt · gjelder for alle' && fs.ingress === FORSIDE_INGRESS
+    && /^etikett,h1,slagord,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'nokkeltall-nav,todelt,etikett,ogsa,side-merknad' && !fs.brudt.length, fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.brudt + ' | ' + fs.ingress);
+  sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Utforsk fullmaktsområdene (åpner menyen over områdene), Åpne Datakart og Enkelttilganger', fs.snarveier.length === 3 && fs.snarveier[0][0] === 'Utforsk fullmaktsområdene' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Åpne Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger', JSON.stringify(fs.snarveier));
   sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn», sju eksempler og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.eksempler === 7 && fs.om, JSON.stringify([fs.figur, fs.eksempler, fs.om]));
+  {
+    // Toppfeltet og filterraden er like på forsiden og på de andre sidene, på bred og smal skjerm.
+    const lk = await nettleser.newContext(), lp = await lk.newPage(), avvik = [];
+    for (const w of [1440, 1100, 760, 390]) {
+      const maal = {};
+      await lp.setViewportSize({ width: w, height: 900 });
+      for (const h of ['#/', '#/tjenester']) {
+        await lp.goto(BASIS + '/' + h);
+        await lp.waitForSelector(h === '#/' ? '#nokkeltall a' : '#liste-innhold .rad', { state: 'attached' });
+        await rolig(lp);
+        maal[h] = await lp.evaluate(() => JSON.stringify(['.topp', '.merke', '.sok', '.filtre', '.verktoy', '.filterlinje', '#mm-knapp', '.visning'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.top, b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); }).concat([document.querySelector('#sok-felt').placeholder])));
+      }
+      if (maal['#/'] !== maal['#/tjenester']) avvik.push(w + ' ' + maal['#/'] + ' / ' + maal['#/tjenester']);
+    }
+    sjekk('forsiden: samme toppfelt og filterrad som de andre sidene (1440, 1100, 760 og 390 px)', avvik.length === 0, avvik.join('; '));
+    await lk.close();
+  }
   // ---------- figuren etter skissen F-3 «Tre spørsmål»: tre kolonner, pakken i aksent og den direkte enkelttilgangen i kobber ----------
   const figurSjekk = (pg) => pg.evaluate(() => {
     const f = document.querySelector('#forside-figur .tilgangsfigur'), q = (s) => f.querySelector(s), r = (e) => e.getBoundingClientRect();
@@ -770,21 +788,24 @@ const grafen = (side) => side.evaluate(() => {
   await bilde(side, '01b-forside-figur');
   await side.fill('#sok-felt', 'lønn');
   await side.waitForSelector('#sok-panel:not([hidden]) .sok-treff');
-  sjekk('forsiden: søkefeltet i innholdet gir forslag under feltet', await side.evaluate(() => !!document.querySelector('#sok-panel').closest('#innhold .forside-sokrad')));
-  await side.click('#forside-sokknapp');
+  sjekk('forsiden: søkefeltet i toppfeltet gir forslag under feltet', await side.evaluate(() => !!document.querySelector('#sok-panel').closest('.topp-indre')));
+  await side.keyboard.press('Escape');
+  await side.fill('#sok-felt', 'lønn');
+  await side.waitForSelector('#sok-panel:not([hidden]) .sok-treff');
+  await side.press('#sok-felt', 'Enter');
   // Vent til forsiden faktisk er byttet ut: rett etter adresseendringen står forsidens overskrift ennå i innholdet.
   await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/sok/lønn' && document.querySelector('#innhold .h1') && !document.querySelector('#innhold .forside') && !document.querySelector('#innhold[aria-busy]'));
-  const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#mm-knapp').checkVisibility(), tall: !document.querySelector('#nokkeltall').checkVisibility(), modus: document.body.classList.contains('forside-modus') }));
-  sjekk('forsiden: «Søk» viser alle treff, søkefeltet og menyknappen for fullmaktsområdene er tilbake i vanlig oppsett, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
+  const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#mm-knapp').checkVisibility(), tall: !document.querySelector('#nokkeltall'), modus: document.body.classList.contains('forside-modus') }));
+  sjekk('forsiden: Enter i søkefeltet viser alle treff, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
-  await side.waitForSelector('#innhold .forside-sokrad .sok');
+  await side.waitForSelector('#innhold .forside');
   await side.click('#gjelder-for button[data-for="virksomhet"]');
-  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 1 && document.querySelector('#innhold .forside-sokrad .sok'));
-  const enBoks = await side.evaluate(() => { const b = document.querySelector('#innhold .boks'), t = document.querySelector('#innhold .todelt'); return { navn: b.querySelector('h2').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) < 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
+  await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 1 && document.querySelector('.topp-indre > .sok'));
+  const enBoks = await side.evaluate(() => { const b = document.querySelector('#hoyre .boks'), t = document.querySelector('#hoyre .todelt'); return { navn: b.querySelector('h2').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) < 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
   sjekk('forsiden: «Gjelder for» Virksomhet viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomheter' && enBoks.full && enBoks.etikett === 'Oversikt · gjelder for virksomhet', JSON.stringify(enBoks));
   await side.click('#gjelder-for button[data-for="alle"]');
-  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 2);
+  await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 2);
   await side.click('#nokkeltall a[href="#/enkelttilganger"]');
   await side.waitForSelector('#enk-liste .enk-gruppe');
   await rolig(side);
@@ -1187,15 +1208,15 @@ const grafen = (side) => side.evaluate(() => {
     return { venstre: Math.round(r.left), hoyre: Math.round(r.right), vb: document.documentElement.clientWidth, svg: Math.round(svg.width), svgH: Math.round(svg.height), vh: innerHeight, skrift,
       midt: Math.round(document.querySelector('.midt').getBoundingClientRect().left), venstreKolonne: !!document.querySelector('#omrader, .omrader'),
       aria: g.getAttribute('aria-label'), rolle: g.getAttribute('role'), trykket: [...g.querySelectorAll('button')].map((k) => k.getAttribute('aria-pressed')), lagret: localStorage.getItem('navigator-figur-bredde'),
-      forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), snarveier: Math.round(document.querySelector('#innhold .forside-snarveier').getBoundingClientRect().width), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      forside: Math.round(document.querySelector('#innhold .forside').getBoundingClientRect().width), forsideX: Math.round(document.querySelector('#innhold .h1').getBoundingClientRect().left), menyUnder: document.querySelector('#hoyre').getBoundingClientRect().top >= r.bottom, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
   const f0 = await figurInfo(br);
   sjekk('bredde: figuren på forsiden har bryteren, med standard bredde i forsidens kolonne', f0.rolle === 'group' && f0.aria === 'Bredde på figuren' && f0.trykket.join('|') === 'true|false' && f0.hoyre - f0.venstre <= 1000 && f0.svg <= 820, JSON.stringify(f0));
   await br.click('#figur-bredde [data-bredde="hel"]');
   await rolig(br);
   const f1 = await figurInfo(br);
-  sjekk('bredde: «Hele bredden» gir figuren hele vinduets bredde (16 px fra begge kanter, ingen venstremeny), større tegning som får plass i høyden, og resten av forsiden står som før',
-    f1.venstre === 16 && !f1.venstreKolonne && f1.midt > 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.skrift > f0.skrift && f1.svgH <= f1.vh && f1.forside === f0.forside && f1.snarveier === f0.snarveier && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
+  sjekk('bredde: «Hele bredden» gir figuren hele vinduets bredde (16 px fra begge kanter, ingen venstremeny), større tegning som får plass i høyden, høyremenyen under, og teksten på samme sted',
+    f1.venstre === 16 && !f1.venstreKolonne && f1.midt > 16 && f1.hoyre === f1.vb - 16 && f1.svg > f0.svg && f1.skrift > f0.skrift && f1.svgH <= f1.vh && f1.forside <= 1000 && f1.forsideX === f0.forsideX && !f0.menyUnder && f1.menyUnder && f1.trykket.join('|') === 'false|true' && f1.lagret === '1' && f1.rull <= 0, JSON.stringify(f1));
   await bilde(br, '26-bredde-figur-hel');
   // Nullstill innstillinger setter begge tilbake til standard bredde
   await br.click('#innst-knapp');
@@ -1205,7 +1226,7 @@ const grafen = (side) => side.evaluate(() => {
   const f2 = await figurInfo(br);
   sjekk('bredde: «Nullstill innstillinger» gir standard bredde igjen', f2.venstre === f0.venstre && f2.trykket.join('|') === 'true|false' && f2.lagret === null && await br.evaluate(() => localStorage.getItem('navigator-kart-bredde') === null), JSON.stringify([f2.venstre, f2.lagret]));
   sjekk('bredde: nøklene står i tabellen over lagrede innstillinger på Om-siden', await (async () => { await br.goto(BASIS + '/#/om/personvern'); await br.waitForSelector('.om-tabell'); return br.evaluate(() => /navigator-kart-bredde/.test(document.querySelector('.om-tabell').textContent) && /navigator-figur-bredde/.test(document.querySelector('.om-tabell').textContent)); })());
-  // Innstillinger-panelet ligger helt innenfor vinduet på alle bredder, også på forsiden der nøkkeltallene står i toppfeltet.
+  // Innstillinger-panelet ligger helt innenfor vinduet på alle bredder, også på forsiden.
   // Fra 901 px står knappen til høyre i toppfeltet på forsiden som på de andre sidene.
   {
     const avvik = [];
@@ -2701,6 +2722,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny 1280: med en lang brødsmulesti (pakke med valgt tjeneste) står knappen, brødsmulene og visningsvalgene på samme rad (stien brytes inne i brødsmulene)', o.vis.t < o.knapp.b && o.vis.b > o.knapp.t && o.smuler.r <= o.vis.l, JSON.stringify([o.knapp, o.smuler, o.vis]));
     const k0 = await ms.evaluate(() => { const k = document.querySelector('#mm-knapp'); return { tag: k.tagName, type: k.type, tekst: k.textContent.replace(/\s+/g, ' ').trim(), utvidet: k.getAttribute('aria-expanded'), styrer: k.getAttribute('aria-controls'), popup: k.getAttribute('aria-haspopup'), h: k.getBoundingClientRect().height, rolle: k.getAttribute('role') }; });
     sjekk('megameny: knappen «Fullmaktsområder 46» er en disclosure-knapp (button, aria-expanded=false, aria-controls=mm-panel, ingen role=menu/haspopup på bred skjerm)', k0.tag === 'BUTTON' && k0.type === 'button' && /^Fullmaktsområder 46( områder)?$/.test(k0.tekst) && k0.utvidet === 'false' && k0.styrer === 'mm-panel' && !k0.popup && !k0.rolle && k0.h >= 24, JSON.stringify(k0));
+    sjekk('brødsmuler: forsiden er et hjemikon med lenke, forklaring og teksten «Oversikt» for skjermlesere', await ms.evaluate(() => { const a = document.querySelector('#smuler li:first-child a.smule-hjem[href="#/"]'); return !!a && !!a.querySelector('svg') && a.title === 'Oversikt' && a.textContent === 'Oversikt' && a.querySelector('.skjult').getBoundingClientRect().width <= 1 && a.getBoundingClientRect().height >= 24; }));
     sjekk('megameny: smulen for fullmaktsområdet er en lenke til området', await ms.evaluate(() => { const a = document.querySelector('#smuler a[href="#/omrade/personale"]'); return !!a && a.textContent === 'Personale'; }));
     await ms.hover('#mm-knapp');
     await ms.waitForTimeout(400);

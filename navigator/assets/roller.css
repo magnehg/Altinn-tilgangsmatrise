@@ -493,3 +493,9 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   .r-smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .r-smuler ol { row-gap: 0; }
 }
+
+/* favoritter og varsler */
+.r-folg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.r-folg .til-kart { margin: 0; }
+.r-folg-valg { margin-top: 24px; }
+.r-folg-valg legend { font-weight: 600; float: left; }

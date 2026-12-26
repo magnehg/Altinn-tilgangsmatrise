@@ -46,6 +46,12 @@ svg { flex: none; }
 .merke-blad { fill: #eef5f3; stroke: #eef5f3; }
 .merke-hale { fill: #5fb0a3; stroke: #5fb0a3; }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
+.merke-navnlinje { display: flex; align-items: center; gap: 10px; }
+.merke-beta {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
+  border: 1px dashed var(--l5); color: var(--text2); background: var(--surface);
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+}
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 
 .sok { flex: 1 1 180px; min-width: 0; } /* fyller plassen mellom navnet og Innstillinger */
@@ -313,6 +319,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 @media (max-width: 520px) {
   .merke-navn { font-size: 24px; }
+  .merke-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
+  .merke-beta { height: 20px; padding: 0 6px; font-size: 11px; }
   .enk-status { align-items: flex-start; flex-direction: row; }
   .fakta > div { flex-basis: 90px; }
   .ogsa-lenke { flex-wrap: wrap; gap: 0 10px; padding: 6px; }
@@ -561,6 +569,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 .kart-lenke svg { stroke: currentColor; }
 .kart-lenke:hover { background: var(--accentSoft); color: var(--accentInk); }
+.folg-knapp[aria-pressed="true"] { background: var(--accentSoft); border-color: var(--accent); }
+.folg-knapp[aria-pressed="true"] svg { fill: currentColor; }
 .panel .til-kart { margin: 10px 0 4px; }
 
 /* Datakart: hele bredden; venstre og høyre kolonne og filterraden skjules (kartet har egne paneler).
@@ -985,7 +995,8 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tl-post { position: relative; display: grid; grid-template-columns: 76px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
 .tl-post::before { content: ''; position: absolute; left: 111px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
-.tl .tl-dato { margin: 0; padding-top: 4px; font: 400 14px/1.25 'Source Sans 3', system-ui, sans-serif; text-align: right; color: var(--muted); }
+.tl .tl-dato { margin: 0; scroll-margin-top: 20px; padding-top: 4px; font: 400 14px/1.25 'Source Sans 3', system-ui, sans-serif; text-align: right; color: var(--muted); }
+.tl-dato:focus, .tl-dato:focus b { color: var(--accent); outline-offset: 4px; }
 .tl-dato b { display: block; font: 300 34px/1 Fraunces, Georgia, serif; color: var(--ink); }
 .tl-punkt { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--surface); font-weight: 700; }
 .tl-punkt svg { width: 24px; height: 24px; stroke-width: 1.2; }
@@ -1013,7 +1024,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .graf-sikte, .graf-prikk { position: absolute; left: var(--x); pointer-events: none; }
 .graf-sikte { top: 0; bottom: 0; border-left: 1px solid var(--l6); }
 .graf-prikk { top: var(--y); width: 10px; height: 10px; margin: -7px 0 0 -7px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
-.graf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: crosshair; touch-action: pan-y; }
+.graf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; }
 .graf-flate:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 4px; }
 @media (forced-colors: active) { .tl-punkt, .endr-pille { border: 1px solid; } }
 @media (max-width: 640px) {

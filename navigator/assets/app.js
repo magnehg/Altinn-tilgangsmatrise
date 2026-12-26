@@ -24,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.12.0';
+const APPVERSJON = '0.13.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -101,6 +101,8 @@ const ikon = {
   arbeidsomrade: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>',
   kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
+  favoritt: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"></path></svg>',
+  varsel: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5 V11 a6 6 0 0 1 12 0 V16.5 L19.5 18.5 H4.5 Z"></path><path d="M10 21 h4"></path></svg>',
   skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
 };
 
@@ -330,6 +332,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
+  if (type === 'tilbakemelding') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
   if (/^[\p{L}\d_-]+$/u.test(type || '')) return { type: 'ukjent' };
@@ -367,7 +370,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    roller.setAttribute('aria-current', 'page');
+    if (rute.deler[0] !== 'tilbakemelding') roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
@@ -1347,7 +1350,7 @@ ${etikettLinje(['pakke', 'Tilgangspakke'], gruppeLedd(d.omrade.gruppetype))}
 <h1 class="h1" tabindex="-1">${esc(pk.navn)}</h1>
 ${skjult}
 <p class="ingress">${esc(pk.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
-<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}${rapportKnapp('pakke', pk.id)}</p>
+<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}${folgKnapper('pakke', pk.id)}${rapportKnapp('pakke', pk.id)}</p>
 ${fakta([[d.antall.tjenester, d.antall.tjenester === 1 ? 'Tjeneste' : 'Tjenester'], [d.antall.tilganger, d.antall.tilganger === 1 ? 'Tilgang' : 'Tilganger'], vo ? [1, 'Vergemålsområde'] : [d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller']])}
 <div id="nytt"></div>
 <div class="blokk"><h2 class="blokk-tittel">${vo ? 'Vergemålsområde' : 'Følger automatisk av roller'} <span class="tallmerke">${fmt(vo ? 1 : d.roller.length)}</span></h2>
@@ -2141,7 +2144,7 @@ async function visOmrade(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 ${etikettLinje(['omrade', 'Fullmaktsområde'], gruppeLedd(o.gruppetype), [null, o.gruppe])}
 <h1 class="h1" tabindex="-1">${esc(o.navn)}</h1>
-<p class="til-kart">${kartLenke('omrade', o.id)}${rapportKnapp('omrade', o.id)}</p>
+<p class="til-kart">${kartLenke('omrade', o.id)}${folgKnapper('omrade', o.id)}${rapportKnapp('omrade', o.id)}</p>
 ${fakta([[o.pakker.length, o.pakker.length === 1 ? 'Tilgangspakke' : 'Tilgangspakker'], [nTj, 'Tjenester i pakkene (med gjentak)']])}
 <div id="nytt"></div>
 <section class="kort" aria-labelledby="op-t"><div class="kort-hode"><h2 id="op-t">Tilgangspakker</h2><span class="sum">${tallmerker(pl(o.pakker.length, 'pakke', 'pakker'))}</span></div>
@@ -2162,7 +2165,7 @@ async function visTjeneste(rute, nr) {
 ${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn]] : []))}
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
-<p class="til-kart">${kartLenke('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
+<p class="til-kart">${kartLenke('tjeneste', t.id)}${folgKnapper('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger'], [t.enkeltvis ? 'Ja' : 'Nei', 'Kan delegeres enkeltvis', true, t.enkeltvis ? '#/enkelttilganger' : null]])}
 <div id="nytt"></div>
 <section class="kort" aria-labelledby="gp-t"><div class="kort-hode"><h2 id="gp-t">Gis av tilgangspakker</h2><span class="sum">${tallmerker(pl(d.gisAv.pakker.length, 'pakke', 'pakker'))}</span>${forklaring}</div>
@@ -2221,7 +2224,7 @@ ${etikettLinje([ETIKETT_ROLLE[rolleType(r)] || null, etikett])}
 ${skjult}
 <p class="ingress">${esc(r.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
 ${hva ? `<p class="varsel">${ikon.info}<span>${hva}</span></p>` : ''}
-${r.skjult ? '' : `<p class="til-kart">${d.pakker.length || d.antall.direkteTilganger || tilstand.for !== 'alle' ? kartLenke('rolle', r.id) : ''}${rapportKnapp('rolle', r.id)}</p>`}
+${r.skjult ? '' : `<p class="til-kart">${d.pakker.length || d.antall.direkteTilganger || tilstand.for !== 'alle' ? kartLenke('rolle', r.id) : ''}${folgKnapper('rolle', r.id)}${rapportKnapp('rolle', r.id)}</p>`}
 ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direkte tilganger'], [kilde, 'Kilde', true]])}
 <div id="nytt"></div>
 <section class="kort" aria-labelledby="rp-t"><div class="kort-hode"><h2 id="rp-t">Tilgangspakker som følger automatisk</h2><span class="sum">${tallmerker(pl(d.pakker.length, 'pakke', 'pakker'))}</span></div>
@@ -2248,7 +2251,7 @@ async function visEier(rute, nr) {
 <p class="etikett"><span class="et-ledd">${etikettIkon('eier')}<span>Tjenesteeier</span></span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
 ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.orgnr)}</span></p>` : ''}
-<p class="til-kart">${kartLenke('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
+<p class="til-kart">${kartLenke('eier', e.id)}${folgKnapper('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
 ${fakta([[d.antall.tjenester, 'Tjenester'],
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}
 <div id="nytt"></div>
@@ -2592,6 +2595,56 @@ async function innleggApi(metode = 'GET', id = '', kropp = undefined) {
   if (metode !== 'GET') innleggBuffer.lofte = null;
   return d;
 }
+/* Favoritter (stjernen) og e-postvarsler (bjellen), se r_folger_* i roller.php. Krever innlogging i Ditt arbeidsområde. */
+const FOLG = { favoritt: ['Favoritt', 'Lagt til i favorittene.', 'Fjernet fra favorittene.'], varsel: ['Varsle meg om endringer', 'Du får e-post når dette endres.', 'Varselet er slått av.'] };
+const folgInnlogget = () => innloggingsnokkel() !== '';
+const folgBuffer = { lofte: null, nokkel: null };
+async function folgApi(metode, kropp) {
+  const svar = await fetch('api/konto/folger', { method: metode, headers: { Accept: 'application/json', 'X-Nokkel': innloggingsnokkel(), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp) });
+  const d = await svar.json().catch(() => null);
+  if (!svar.ok || !d) throw Object.assign(new Error((d && d.feil) || `Serveren svarte ${svar.status}.`), { status: svar.status });
+  if (metode !== 'GET') folgBuffer.lofte = Promise.resolve(d);
+  return d;
+}
+function hentFolger() {
+  if (!folgInnlogget()) return Promise.resolve({ punkter: [] });
+  const n = innloggingsnokkel();
+  if (!folgBuffer.lofte || folgBuffer.nokkel !== n) {
+    folgBuffer.nokkel = n;
+    folgBuffer.lofte = folgApi('GET');
+    folgBuffer.lofte.catch(() => { folgBuffer.lofte = null; });
+  }
+  return folgBuffer.lofte;
+}
+/** Knappene på siden til en pakke, tjeneste, rolle, tjenesteeier eller et fullmaktsområde. navn: bare i lister med flere. */
+const folgKnapper = (type, id, navn = '') => Object.entries(FOLG).map(([felt, [tekst]]) => `<button type="button" class="kart-lenke rapport-knapp folg-knapp" data-folg="${felt}" data-folg-type="${esc(type)}" data-folg-id="${esc(id)}" aria-pressed="false">${ikon[felt]}<span>${tekst}${navn ? `<span class="skjult">: ${esc(navn)}</span>` : ''}</span></button>`).join('');
+/** Viser hvilke knapper som er på. Uten svar fra serveren står de som av. */
+async function tegnFolg() {
+  if (!$('[data-folg]')) return;
+  const d = await hentFolger().catch(() => ({ punkter: [] }));
+  document.querySelectorAll('[data-folg]').forEach((k) => {
+    const p = d.punkter.find((x) => x.type === k.dataset.folgType && x.id === k.dataset.folgId);
+    k.setAttribute('aria-pressed', String(!!(p && p[k.dataset.folg])));
+  });
+}
+async function endreFolg(k) {
+  const { folg, folgType: type, folgId: id } = k.dataset;
+  const paa = k.getAttribute('aria-pressed') !== 'true';
+  const loggInn = () => {
+    // Lagres når innloggingen er gjort (visInn i roller.js), også når lenken i e-posten åpnes i en ny fane.
+    lagre('navigator-folg-venter', JSON.stringify({ tid: Date.now(), type, id, [folg]: true }));
+    location.hash = '#/roller/logg-inn';
+  };
+  if (!folgInnlogget()) { loggInn(); return; }
+  try {
+    await folgApi('PUT', { type, id, [folg]: paa });
+    meld(FOLG[folg][paa ? 1 : 2]);
+  } catch (f) {
+    if (f.status === 401) { loggInn(); return; }
+    meld(f.message);
+  }
+  tegnFolg();
+}
 /** Kategoriene for innlegg (R_INNLEGG_KATEGORIER i roller.php). Ikonene står i TYPE_IKON. */
 const KATEGORIER = { nyhet: 'Nyhet', tips: 'Tips og triks' };
 const innleggBuffer = { lofte: null, nokkel: null };
@@ -2607,7 +2660,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Datakart'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Datakart'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, **fet**, _kursiv_,
@@ -2725,12 +2778,12 @@ function endringslisteHtml(logg, valgt) {
   // Innførslene med flere tjenester først, etter tjenesteeier, så enkeltradene etter navn.
   const nokkel = (p) => (p.linjer.length > 1 ? p.linjer[0].eier || '' : p.linjer[0].navn);
   const sorter = (l) => [...l].sort((a, b) => (a.linjer.length === 1) - (b.linjer.length === 1) || nokkel(a).localeCompare(nokkel(b), 'nb'));
-  return [...dager].map(([dag, poster]) => tlPost('section', ` aria-labelledby="d-${dag}"`, `<h2 class="tl-dato" id="d-${dag}">${tlDato(dag)}</h2>`, fmt(poster.reduce((n, p) => n + p.linjer.length, 0)),
+  return [...dager].map(([dag, poster]) => tlPost('section', ` aria-labelledby="d-${dag}"`, `<h2 class="tl-dato" id="d-${dag}" tabindex="-1">${tlDato(dag)}</h2>`, fmt(poster.reduce((n, p) => n + p.linjer.length, 0)),
     `<div class="kort endr-dag"><ul>${nye(alfa(poster.filter((p) => p.kat === 'ny').flatMap((p) => p.linjer)))}${sorter(poster.filter((p) => p.kat !== 'ny')).map(post).join('')}</ul></div>`)).join('')
     || '<p class="mer">Ingen endringer i kategoriene du har valgt.</p>';
 }
 /** Linjegrafen over endringer per dag, fra den første til den siste dagen i loggen. Dager uten endringer er 0. Glideren ligger
- *  usynlig over grafen, så dagene kan leses med mus, finger, piltaster og skjermleser. */
+ *  usynlig over grafen, så dagene kan leses med mus, finger, piltaster og skjermleser. Klikk eller Enter går til dagen i listen. */
 function tegnEndringsgraf(el, logg, valgt) {
   const antall = new Map();
   for (const x of logg) { const d = osloDag.format(new Date(x.tid)); antall.set(d, (antall.get(d) || 0) + (valgt.has(x.kat) ? 1 : 0)); }
@@ -2759,7 +2812,18 @@ function tegnEndringsgraf(el, logg, valgt) {
     glider.setAttribute('aria-valuetext', tekst);
   };
   glider.addEventListener('input', vis);
-  flate.addEventListener('pointermove', (e) => { const r = flate.getBoundingClientRect(); glider.value = Math.round(((e.clientX - r.left) / r.width) * siste); vis(); });
+  const pek = (e) => { const r = flate.getBoundingClientRect(); glider.value = Math.round(((e.clientX - r.left) / r.width) * siste); vis(); };
+  // Til dagen i listen, eller den nærmeste med endringer.
+  const gaTil = () => {
+    const i = Number(glider.value);
+    const j = tall.reduce((best, n, k) => (n && (best < 0 || Math.abs(k - i) <= Math.abs(best - i)) ? k : best), -1);
+    const dag = $(`#d-${dager[j]}`);
+    dag.focus({ preventScroll: true });
+    dag.scrollIntoView({ block: 'start' });
+  };
+  flate.addEventListener('pointermove', pek);
+  flate.addEventListener('click', (e) => { pek(e); gaTil(); });
+  glider.addEventListener('keydown', (e) => { if (e.key === 'Enter') gaTil(); });
   vis();
 }
 /** «Nytt og endringer» på siden til et objekt: innleggene som lenker til det, og linjene i loggen som gjelder eller nevner det.
@@ -2961,7 +3025,7 @@ async function visRoller(rute, nr) {
   tegnSmuler([]);
   await mod.vis(rute.deler, {
     h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, vis: () => vis({ filterEndring: true }),
-    gyldig: () => nr === tilstand.teller, tittel: () => {},
+    gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
   });
 }
 
@@ -3044,6 +3108,7 @@ async function visOm(rute, nr) {
     [NOKLER.tema, 'Valgt fargetema'],
     [NOKLER.for, 'Data for: virksomheter (verdien virksomhet), privatperson (verdien person) eller alle (standard)'],
     ['navigator-innlegg', 'Nyheter, tips og triks: et innlegg du skriver på, til det er lagret (bare for skribenter)'],
+    ['navigator-folg-venter', 'Favoritten eller varselet du valgte før du logget inn (til du har logget inn)'],
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse, maskert'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester rollen gir» vises alfabetisk eller tematisk'],
@@ -3065,6 +3130,7 @@ async function visOm(rute, nr) {
     ['/api/kart', 'Plasseringer og koblinger for Datakart (tema, koordinater og temafelt, i kompakt koding)'],
     ['/api/innlegg', 'Innleggene på Nyheter, tips og triks (også POST, PUT og DELETE for skribenter)'],
     ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Ditt arbeidsområde: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],
+    ['/api/konto/folger, /api/tilbakemelding', 'Favoritter og varsler (GET og PUT), og tilbakemeldinger (POST)'],
   ];
   const tittelFor = (url) => (KILDETITLER.find(([re]) => re.test(url)) || [null, 'Kilde'])[1];
   const behandling = [
@@ -3122,7 +3188,7 @@ ${seksjon('egne-roller', 8, 'Ditt arbeidsområde', `<p><a href="#/roller">Ditt a
 <div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>
 <div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</dd></div>
 </dl>`)}
-${seksjon('personvern', 9, 'Personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker og invitasjoner, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${seksjon('personvern', 9, 'Personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 <table class="tabell om-tabell" data-fast="nokler"><caption class="skjult">Lagrede innstillinger</caption><thead><tr><th scope="col">Nøkkel</th><th scope="col">Innstilling</th></tr></thead>
 <tbody>${nokler.map(([k, x]) => `<tr><td class="mono">${k}</td><td>${x}</td></tr>`).join('')}</tbody></table>`)}
 ${seksjon('oppdatering', 10, 'Oppdatering', `<p>Dataene hentes på nytt ved å kjøre byggeskriptet (PHP), som skriver nye filer til <code class="mono kodeord">data/</code>:</p>
@@ -3207,7 +3273,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>`;
   } catch (f) {
     if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
@@ -3243,6 +3309,7 @@ async function vis({ filterEndring = false } = {}) {
   }
   if (nr !== tilstand.teller) return;
   midt.removeAttribute('aria-busy');
+  tegnFolg();
   document.title = (($('#innhold .h1, #innhold .feil h1') || {}).textContent || 'Oversikt').trim() + ' – tilganger.no';
   const bla = tilstand.bla;
   tilstand.bla = null;
@@ -3287,6 +3354,8 @@ function initHandlinger() {
     if (fl) fl.setAttribute('aria-expanded', String(fl.getAttribute('aria-expanded') !== 'true'));
     const rk = e.target.closest('button[data-rapport]');
     if (rk) apneRapportFor(rk);
+    const fk = e.target.closest('button[data-folg]');
+    if (fk) endreFolg(fk);
     const vf = e.target.closest('[data-velg-for]');
     if (vf) endreFilter('for', vf.dataset.velgFor);
   });

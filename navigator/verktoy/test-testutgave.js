@@ -113,7 +113,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   if (!b || bTekst !== bunn) avvik.push('bunntekst');
   if (!/tilganger.no$/.test(document.title)) avvik.push('tittel: ' + document.title);
   if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/tilganger.no/g, ''))) avvik.push('feil navn i teksten');
-  if (!document.querySelector('.tu-merke') || document.querySelector('.tu-merke').textContent !== 'Beta') avvik.push('merket «Beta»');
+  if (!document.querySelector('.merke-beta') || document.querySelector('.merke-beta').textContent !== 'Beta') avvik.push('merket «Beta»');
   return avvik;
 }, BUNNTEKST);
 
@@ -1273,7 +1273,7 @@ print(json.dumps([a, b]))
     await me.waitForSelector('#tu-rediger:not([hidden])', { timeout: 20000 });
     const overlapp = await me.evaluate(() => {
       const b = document.querySelector('#tu-rediger').getBoundingClientRect();
-      return ['.merke-navn', '.tu-merke', '.merke-under', '.merke-logo'].filter((s) => {
+      return ['.merke-navn', '.merke-beta', '.merke-under', '.merke-logo'].filter((s) => {
         const r = document.querySelector(s).getBoundingClientRect();
         return r.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
       });

@@ -555,3 +555,28 @@ og sett `'tokenFil' => '/home/deploy/.config/navigator-github-token'` under `git
 Loggene: `/var/lib/navigator-utrulling/logg/utrulling.logg` (hver kjøring med årsak), `/var/lib/navigator-utrulling/ko/.webhook.logg` (hver levering med gyldig signatur: tid, leverings-id, hendelse og svar, uten kropp og signatur), `/var/lib/navigator-utrulling/ko/.webhook-avvist.logg` (kall uten gyldig signatur, holdt for seg så de ikke fortrenger de ekte leveringene), og `journalctl -u navigatoren-utrulling` eller e-posten fra cron. `sudo -u deploy php …/utrull.php sjekk` går gjennom konfig, mapper, rettigheter og kontakten med GitHub uten å endre noe.
 
 Sikkerhetskopi (avsnitt 10): konfigen ligger nå i `delt/konfig/` (`roller.php` og `utrulling.php`, med hemmeligheten til webhooken); ta vare på den i passordhvelvet som før. Utgavene, `repo.git`, `delt/data/` og tilstandsmappa trengs ikke: koden hentes fra GitHub, og dataene hentes på nytt med oppdateringssiden.
+
+## 13. Flytte fra webhotellet til egen server
+
+Alt som må flyttes, er **lagringsmappa** og **`hemmelighet`** i `konfig/roller.php`. Det er ingen database. Koden kommer fra GitHub, og dataene hentes på nytt. Domenet og e-posten kan bli værende hos webhotellet; bare A- og AAAA-postene i DNS endres (la MX stå).
+
+**En uke før**
+
+1. Sett levetiden (TTL) på A- og AAAA-postene til 300 sekunder.
+2. Pek et midlertidig navn (for eksempel `ny.tilganger.no`) til serveren, og kjør installasjonsskriptet med det navnet (øverst i denne veiledningen).
+3. Kopier `hemmelighet` og `skribenter` fra webhotellets `konfig/roller.php` til serverens (`/var/www/navigator/delt/konfig/roller.php`). `hemmelighet` må være helt lik, ellers finnes ingen kontoer, og delingslenkene og avmeldingslenkene slutter å virke. Behold serverens egne `lagring`, `epost` og `oppdatering`.
+4. Prøv flyttingen med en kopi av lagringsmappa (punkt 2 og 3 under). Logg inn på det midlertidige navnet, og se at arbeidsområdene er der. Slett kopien etterpå (`sudo rm -rf` på innholdet i `/var/lib/datanavigator`). Kjører pingen mot serveren mens kopien ligger der, kan brukere få varsler på e-post fra begge steder.
+
+**Flyttedagen** (Utforsk og Datakart virker hele tiden; Ditt arbeidsområde er stengt noen minutter)
+
+1. Steng for endringer: gi `konfig/roller.php` på webhotellet navnet `roller-flyttet.php`. `/api/konto` skal da svare `503`. Slett den ikke; den trengs hvis du må tilbake.
+2. Last ned hele lagringsmappa med SFTP, også skjulte filer (`lagring/<tilfeldig navn>/`), og legg innholdet i `/var/lib/datanavigator`. `oppdatering-arbeid/` trengs ikke.
+3. Rett eier og rettigheter: `sudo chown -R www-data:www-data /var/lib/datanavigator && sudo chmod -R u=rwX,go= /var/lib/datanavigator`.
+4. Endre A- og AAAA-postene for `tilganger.no` til serveren. Når `dig +short tilganger.no` viser den nye adressen, kjører du installasjonsskriptet på nytt med `--domene tilganger.no --bytt-domene`.
+5. Sjekk: `curl -s https://tilganger.no/api/konto` gir `401`, en innloggingslenke kommer fram på e-post, og arbeidsområdene er der. Kjør `node navigator/verktoy/test-drift.js https://tilganger.no`.
+6. Slett hemmeligheten `TILGANGER_NOKKEL` i GitHub, så koden ikke lenger sendes til webhotellet. Serveren henter den selv (avsnitt 12, med webhooken).
+7. Bytt nøkkelen i tjenesten som pinger `/api/oppdater`, til `oppdatering.nokkel` på serveren.
+
+**Må du tilbake:** endre DNS-postene tilbake og gi `roller-flyttet.php` det gamle navnet. Endringer gjort på serveren i mellomtiden må i så fall kopieres tilbake: steng der først, og kopier lagringsmappa motsatt vei.
+
+**Etter en uke:** slett lagringsmappa, `roller-flyttet.php` og de nedlastede kopiene. De har e-postadresser og hemmeligheter.

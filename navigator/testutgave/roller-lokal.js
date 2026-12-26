@@ -1098,6 +1098,26 @@ async function innleggRute(D, api, rest, m, kropp) {
   return [gammel ? 200 : 201, visning(x)];
 }
 
+/** Favoritter og varsler, som r_folger_vis og r_folger_endre i roller.php. Lagres i nettleseren; ingen e-post sendes. */
+const FOLGER = 'navigator-folger';
+function folger(D, api, m, kropp) {
+  let f = { hyppighet: 'daglig', punkter: [] };
+  try { f = { ...f, ...JSON.parse(localStorage.getItem(FOLGER)) }; } catch { /* ingen lagret, eller privat modus */ }
+  if (m === 'PUT') {
+    const { hyppighet, type, id, favoritt, varsel } = kroppen(kropp);
+    if (hyppighet) f.hyppighet = hyppighet;
+    if (type) {
+      const p = { favoritt: false, varsel: false, ...f.punkter.find((x) => x.type === type && x.id === id), type, id };
+      if (favoritt !== undefined) p.favoritt = favoritt;
+      if (varsel !== undefined) p.varsel = varsel;
+      f.punkter = [...f.punkter.filter((x) => x.type !== type || x.id !== id), ...(p.favoritt || p.varsel ? [p] : [])];
+    }
+    localStorage.setItem(FOLGER, JSON.stringify(f));
+  }
+  const punkter = f.punkter.map((p) => ({ ...p, navn: api.hjelp.objektnavn(D, p.type, p.id) }));
+  return { ...f, punkter: punkter.sort((a, b) => sammenlignNorsk(a.navn ?? a.id, b.navn ?? b.id)) };
+}
+
 /** Status for skjermen: om lagring og innlogging finnes. */
 export async function status(ms = 12000) {
   const t = await kobleTil(ms);
@@ -1156,10 +1176,12 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
         liste.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
         return ok(200, { maskert: t.id ? MERKE_BRUKER(t.id) : 'Ikke innlogget på claude.ai', arbeidsomrader: liste });
       }
+      if (n === 2 && d[1] === 'folger') { metode(m, ['GET', 'PUT']); return ok(200, folger(D, api, m, kropp)); }
       if (n === 2 && d[1] === 'ut') { metode(m, ['POST']); await glemAlle(); return ok(200, { utlogget: true }); }
       throw new RFeil('Ukjent rute.', 404, 'rute');
     }
     if (d[0] === 'innlegg') return ok(...(await innleggRute(D, api, d.slice(1), m, kropp)));
+    if (d[0] === 'tilbakemelding') { metode(m, ['POST']); throw new RFeil('Testutgaven sender ikke e-post. Skjemaet virker på tilganger.no.', 403, 'testutgave'); }
     if (d[0] === 'delt') {
       if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
       metode(m, ['GET']);

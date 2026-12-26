@@ -6,6 +6,9 @@
  *   #/roller/logg-inn                 logg inn med e-post (RS01, RS02)
  *   #/roller/inn/{token}              engangslenke fra e-post (POST /api/konto/inn); feil gir RS03
  *   #/roller/mine                     mine arbeidsområder (RS06)
+ *   #/roller/favoritter               favoritter og e-postvarsler
+ *   #/roller/varsler-av/{token}       slå av alle varsler (lenke i e-posten, uten innlogging)
+ *   #/tilbakemelding[/{token}]        tilbakemelding til driftsansvarlig, og bekreftelsen av e-postadressen
  *   #/roller/{aid}                    rolleoversikt (RS07, tom: RS08)
  *   #/roller/{aid}/rolle/ny           ny rolle (RS09)
  *   #/roller/{aid}/rolle/{rid}        rediger rolle (RS09)
@@ -88,6 +91,7 @@ const ikon = {
   varsel: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
   skjold: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
   klokke: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  stjerne: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"/></svg>',
   tannhjul: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
 };
 const ik = (navn) => h('span', { class: 'r-ik', 'aria-hidden': 'true', html: ikon[navn] });
@@ -222,6 +226,7 @@ function wsLinje(ws, aktiv, lesemodus = false) {
   const faner = lesemodus
     ? [fane('roller', T.fane.roller, rlenke('delt', S.delt), 'liste')]
     : [fane('roller', T.fane.roller, rlenke(ws.arbeidsomrade.id), 'liste'), fane('logg', T.fane.logg, rlenke(ws.arbeidsomrade.id, 'logg'), 'klokke'),
+      fane('favoritter', T.fane.favoritter, rlenke('favoritter'), 'stjerne'),
       fane('innstillinger', T.fane.innstillinger, rlenke(ws.arbeidsomrade.id, 'innstillinger'), 'tannhjul')];
   return h('div', { class: 'r-wslinje' },
     h('div', { class: 'r-ws' }, ik('mappe'), h('div', {}, overlinje(T.arbeidsomrade), h('div', { class: 'r-wsnavn' }, ws.arbeidsomrade.navn))),
@@ -249,7 +254,10 @@ export async function vis(deler, ctx) {
   if (a !== 'delt') S.delt = null;
   try {
     if (!a) return await visStart();
-    if (a === 'logg-inn') return visLoggInn();
+    if (a === 'logg-inn') return visLoggInn(folgVenter() ? T.folgLoggInn : '');
+    if (a === 'favoritter') return await visFavoritter();
+    if (a === 'varsler-av') return visVarslerAv(b);
+    if (a === 'tilbakemelding') return await visTilbakemelding(b);
     if (a === 'inn') return await visInn(b);
     if (a === 'mine') return await visMine();
     if (a === 'delt') return await visDelt(b, c === 'rolle' ? d : null, e === 'samlet');
@@ -419,6 +427,13 @@ async function visInn(token) {
   skriv(LS.maskert, svar.maskert);
   S.sendt = null;
   C.meld(T.innlogget);
+  const venter = folgVenter();
+  fjernLs(FOLG_VENTER);
+  if (venter) {
+    try { await C.folgApi('PUT', venter); } catch (f) { C.meld(f.message); }
+    location.replace(rlenke('favoritter'));
+    return;
+  }
   // Fjern lenken fra adressen og historikken (den er brukt).
   location.replace(svar.arbeidsomrade ? rlenke(svar.arbeidsomrade) : '#/roller');
 }
@@ -437,6 +452,83 @@ function visLenkeFeil(f) {
   h('div', { class: 'r-knapperad' }, h('button', { type: 'submit', class: 'knapp r-knapp primar' }, ik('epost'), h('span', {}, T.sendNyLenke)),
     lenkeKnapp(T.tilForsiden, '#/roller')));
   sett(h('div', { class: 'r-smal-side' }, skjema));
+}
+
+/* ---------- favoritter og varsler ---------- */
+const FOLG_VENTER = 'navigator-folg-venter';
+/** Favoritten eller varselet som ble valgt før innloggingen (settes i app.js). Gjelder i én time. */
+function folgVenter() {
+  try { const { tid, ...v } = JSON.parse(les(FOLG_VENTER)); return Date.now() - tid < 3600000 ? v : null; } catch { return null; }
+}
+async function visFavoritter() {
+  C.tittel(T.folgTittel);
+  let d;
+  try { d = await C.hentFolger(); } catch (f) { if (f.status !== 401) throw f; glemLokalt(); }
+  if (!gyldig()) return;
+  if (!d || !d.hyppighet) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }
+  settKonto('inne');
+  const rad = (p) => h('li', { class: 'r-kort r-folg' },
+    h('div', {}, overlinje(C.typeNavn[p.type], '', TYPEIKON[p.type] ? p.type : null), p.navn ? h('a', { href: C.lenke(p.type, p.id) }, p.navn) : h('span', {}, `${p.id} (${T.finnesIkke})`)),
+    h('div', { class: 'til-kart', html: C.folgKnapper(p.type, p.id, p.navn || p.id) }));
+  const valg = (v, tekst) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'r-hyppighet', value: v, checked: d.hyppighet === v, onchange: async () => {
+    try { await C.folgApi('PUT', { hyppighet: v }); C.meld(T.folgLagret); } catch (f) { C.meld(f.message); }
+  } }), h('span', { class: 'radio-tittel' }, tekst));
+  sett(smuler([{ tekst: T.minSide, href: '#/roller' }, { tekst: T.folgTittel }]),
+    h('h1', { class: 'h1', tabindex: '-1' }, T.folgTittel), avsnitt(T.folgIngress, 'ingress r-ingress'),
+    d.punkter.length ? h('ul', { class: 'r-wsliste', id: 'r-folger' }, d.punkter.map(rad)) : avsnitt(T.folgTom, 'r-tekst'),
+    h('fieldset', { class: 'r-kort r-folg-valg' }, h('legend', {}, T.folgHyppighet), h('div', { class: 'radio-rad' }, valg('daglig', T.folgDaglig), valg('ukentlig', T.folgUkentlig)), avsnitt(T.folgHjelp, 'r-hjelp')));
+}
+function visVarslerAv(token) {
+  settKonto(nokkel() ? 'inne' : 'ute');
+  C.tittel(T.avmeldTittel);
+  const feil = feilboks('r-avmeld-feil');
+  const btn = knapp(T.avmeldKnapp, { klasse: 'primar', id: 'r-avmeld', onclick: async () => {
+    try { await rapi('POST', 'konto/varsler-av', { token: token || '' }); } catch (f) { visFeil(feil, f); return; }
+    kvittering(T.avmeldTittel, T.avmeldt);
+  } });
+  sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt' }, h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, T.avmeldTittel), avsnitt(T.avmeldTekst, 'r-tekst'), feil, btn)));
+}
+function kvittering(tittel, tekst) {
+  sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-kvittering' }, h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, tittel), avsnitt(tekst, 'r-tekst'), lenkeKnapp(T.tilUtforsk, '#/'))));
+  midt().querySelector('.h1').focus();
+}
+
+/* ---------- tilbakemelding ---------- */
+async function visTilbakemelding(token) {
+  settKonto(nokkel() ? 'inne' : 'ute');
+  C.tittel(T.tmTittel);
+  const feil = feilboks('r-tm-feil');
+  if (token) {
+    sett(h('p', { class: 'henter' }, T.tmSender));
+    if (!S.brukt.has(token)) S.brukt.set(token, rapi('POST', 'tilbakemelding/bekreft', { token }));
+    try { await S.brukt.get(token); } catch (f) {
+      if (f.status === 0 || f.status >= 500) S.brukt.delete(token); // kan prøves igjen
+      if (gyldig()) feilSide(f);
+      return;
+    }
+    if (gyldig()) kvittering(T.tmTakk, T.tmSendt);
+    return;
+  }
+  const inne = nokkel() !== '';
+  const skjema = h('form', { class: 'r-kort r-smalt', id: 'r-tm', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const [tekst, epost] = [skjema.querySelector('#r-tm-tekst'), skjema.querySelector('#r-epost')];
+    if (!tekst.value.trim()) { visFeil(feil, T.tmTom, tekst); return; }
+    if (epost && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost.value.trim())) { visFeil(feil, T.ugyldigEpost, epost); return; }
+    const btn = skjema.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      const svar = await rapi('POST', 'tilbakemelding', { tekst: tekst.value, ...(epost ? { epost: epost.value.trim() } : {}) });
+      if (gyldig()) kvittering(svar.bekreft ? T.sendtTittel : T.tmTakk, svar.bekreft ? T.tmBekreft : T.tmSendt);
+    } catch (f) { visFeil(feil, f); btn.disabled = false; }
+  } },
+  h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, T.tmTittel), avsnitt(T.tmIngress, 'r-tekst'),
+  felt({ id: 'r-tm-tekst', etikett: T.tmFelt, flerlinje: true, maks: 5000 }),
+  inne ? null : felt({ id: 'r-epost', etikett: T.epostadresse, type: 'email', plass: T.epostEksempel, maks: 254, autocomplete: 'email', hjelp: T.tmEpostHjelp }),
+  feil, h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-tm-send' }, ik('epost'), h('span', {}, T.tmSend)));
+  skjema.querySelector('textarea').rows = 8;
+  sett(h('div', { class: 'r-smal-side' }, skjema,
+    h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-tm-om' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-tm-om' }, T.tmOmTittel), avsnitt(T.tmOm, 'r-liten'))));
 }
 
 /* ---------- RS06 mine arbeidsområder ---------- */
@@ -472,7 +564,7 @@ function visMineInnhold(k) {
         h('div', {}, h('h2', { class: 'r-h3' }, w.navn), h('span', { class: 'r-status' }, w.rolle === 'eier' ? T.eier : T.redaktor),
           h('p', { class: 'r-liten r-dempet' }, [T.roller(w.roller), T.antallSkreddersydde(w.pakker), T.sistEndret(dato(w.endret, false))].join(' · '))),
         lenkeKnapp(T.apne, rlenke(w.id), { klasse: 'primar' })))),
-      h('div', { class: 'r-knapperad' }, knapp(T.glemNettleser, { onclick: loggUt }), knapp(T.loggUt, { onclick: loggUt }))),
+      h('div', { class: 'r-knapperad' }, lenkeKnapp(T.folgTittel, rlenke('favoritter'), { ikon: 'stjerne' }), knapp(T.glemNettleser, { onclick: loggUt }), knapp(T.loggUt, { onclick: loggUt }))),
     skjema));
 }
 

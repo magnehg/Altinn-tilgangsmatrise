@@ -12,12 +12,7 @@ INDEX = [
      '<link rel="stylesheet" href="assets/testutgave.css">\n'
      '<script src="assets/testutgave.js"></script>\n'
      '<script type="module" src="assets/app.js"></script>'),
-    # Merket «Beta» ved navnet (navnet selv er uendret).
     # Det synlige slagordet står først i navnet, i samme rekkefølge som på skjermen (WCAG 2.5.3).
-    ('<a class="merke" href="#/" aria-label="tilganger.no – Skaper oversikt over dine Altinn-tilganger. Til forsiden">',
-     '<a class="merke" href="#/" aria-label="tilganger.no Beta – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
-    ('        <span class="merke-navn">tilganger.no</span>\n',
-     '        <span class="tu-navnlinje"><span class="merke-navn">tilganger.no</span> <span class="tu-merke tu-ui" aria-hidden="true">Beta</span></span>\n'),
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
      '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
@@ -67,8 +62,10 @@ APP += [
      '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</dd></div>\n'
      '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
      '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</dd></div>\n'),
-    ('Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker og invitasjoner, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse».',
-     'Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: i testutgaven lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, lagret sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises.'),
+    ('Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer.',
+     'Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: i testutgaven lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, lagret sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises. Favoritter og varsler lagres bare i nettleseren.'),
+    # Favoritter og varsler ligger i nettleseren (roller-lokal.js), uten innlogging.
+    ("const folgInnlogget = () => innloggingsnokkel() !== '';", 'const folgInnlogget = () => true;'),
 ]
 
 # Funksjonene som roller-tillegg.js erstatter, får nytt navn her (to funksjoner med samme navn er ikke lov i en modul).

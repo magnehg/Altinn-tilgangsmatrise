@@ -255,6 +255,8 @@ export async function vis(deler, ctx) {
   C = ctx;
   // Eksemplet virker uten lagring og uten innlogging (men ikke forbi kodeskjermen til et nytt arbeidsområde).
   if (deler[0] === TU.EKSEMPEL_ID && !S.tuVentende && !TU.ventende()) return visOriginal(deler, ctx);
+  // Favorittene ligger i nettleseren, og skjemaet for tilbakemelding vises uten lagring.
+  if (['favoritter', 'varsler-av', 'tilbakemelding'].includes(deler[0])) return visOriginal(deler, ctx);
   let ferdig = false;
   setTimeout(() => { if (!ferdig && gyldig()) sett(h('p', { class: 'henter', id: 'r-kobler' }, 'Kobler til lagringen i claude.ai …')); }, 200);
   const st = await TU.status(12000);

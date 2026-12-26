@@ -2230,7 +2230,7 @@ function endringstekst(array $deler): array
 /**
  * Endringsloggen (data/endringer.json): sammenligner de nye dataene med de forrige og legger linjene øverst i loggen.
  *   status  statuskoden per tjeneste, så neste sammenligning slipper å lese detaljfila (12 MB)
- *   logg    [{tid, kat, type, id, navn, eier, tekst, ref}], nyeste først; id er null når siden ikke finnes lenger.
+ *   logg    [{tid, kat, type, id, navn, eier, tekst, ref}], nyeste først. Det som er fjernet, beholder id-en (API-et gir null for det som ikke finnes).
  *           ref: [[type, id, navn], …], objektene teksten nevner (mangler i linjer fra før 0.11.0)
  * $gammel er de forrige datafilene (navn → innhold). Mangler de, beholdes loggen uten nye linjer, så første bygg ikke
  * melder alt som nytt.
@@ -2309,7 +2309,7 @@ function endringslogg(array $ny, array $gammel): array
                 $var[] = [$type, $kilde, $x['navn']];
             }
         }
-        $legg('borte', 'tjeneste', null, $t['tittel'], $t['eier'], ...endringstekst(['Ble gitt av' => $var]));
+        $legg('borte', 'tjeneste', $id, $t['tittel'], $t['eier'], ...endringstekst(['Ble gitt av' => $var]));
     }
     foreach (['pakke' => [$pak, $gpak, 'pakker', 'Ny tilgangspakke', 'Tilgangspakken er fjernet'],
         'rolle' => [$rol, $grol, 'roller', 'Ny rolle', 'Rollen er fjernet'],
@@ -2330,8 +2330,8 @@ function endringslogg(array $ny, array $gammel): array
                 $legg($kat, $type, $id, $x['navn'], null, ...endringstekst(['Lagt til:' => $objekter($inn), 'Tatt ut:' => $objekter($ut)]));
             }
         }
-        foreach (array_diff_key($da, $na) as $x) {
-            $legg($kat, $type, null, $x['navn'], null, $vekk);
+        foreach (array_diff_key($da, $na) as $id => $x) {
+            $legg($kat, $type, $id, $x['navn'], null, $vekk);
         }
     }
     foreach (['tjeneste' => [$tj, $gtj, 'tittel'], 'pakke' => [$pak, $gpak, 'navn'], 'rolle' => [$rol, $grol, 'navn'],

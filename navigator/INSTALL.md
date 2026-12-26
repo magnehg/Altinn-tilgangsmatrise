@@ -203,12 +203,13 @@ På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter
    ```
 
    I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//`, overstyrer de standardverdiene for trinnvis modus). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
+   Har webhotellet `serialize_precision` satt til noe annet enn -1 (one.com har 100), setter Navigatøren riktig verdi selv med `ini_set`; du trenger ikke endre noe.
 2. `memory_limit` må fortsatt være minst 256M: pingene som henter, bruker under 100 MB, men pinget som bygger dataene, bruker rundt 150 MB.
 3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt i et tidsvindu, for eksempel 04:00–04:14 (rundt 15 ping; en runde trenger vanligvis langt færre):
 
    ```cron
    # Navigatøren, trinnvis: ett ping i minuttet 04:00–04:14 (bruk «* 4 * * *» for hele timen; ekstra ping gjør ingenting).
-   0-14 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
+   0-14 4 * * * curl -fsS --max-time 90 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
    # Overvåking etter vinduet: varsle hvis runden feilet, et ping henger, eller dataene er eldre enn 30 timer.
    30 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden – se ?status=1 og logg/oppdatering.logg i lagringsmappa"
    ```

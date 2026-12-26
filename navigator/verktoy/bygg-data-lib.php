@@ -2127,6 +2127,10 @@ function bygg_kjor(array $valg): array
         throw new ByggFeil(sprintf('memory_limit er %s, men bygget trenger minst 256M (helst 512M) og fikk ikke økt den. '
             . 'Sett memory_limit for PHP (eller FPM-poolen) til minst 256M.', ini_get('memory_limit')));
     }
+    // Noen webhotell (bl.a. one.com) har serialize_precision = 100. Sett riktig verdi selv; stopp bare hvis det ikke går.
+    if ((string) ini_get('serialize_precision') !== '-1' && function_exists('ini_set')) {
+        @ini_set('serialize_precision', '-1');
+    }
     if ((string) ini_get('serialize_precision') !== '-1') {
         throw new ByggFeil('serialize_precision må være -1 (standard i PHP), ellers blir flyttallene i datafilene feil.');
     }

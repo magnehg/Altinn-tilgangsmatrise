@@ -273,6 +273,15 @@ exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M -d disable_functions=in
     '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut6"])) . ' 2>&1', $u6, $k6);
 sjekk('for lav memory_limit som ikke kan økes: kode 1 med klar melding', $k6 === 1 && str_contains(implode("\n", $u6), 'memory_limit er 128M'), "kode $k6: " . implode("\n", $u6));
 
+// Webhotell (bl.a. one.com) med serialize_precision = 100: bygget setter -1 selv og gir de samme filene.
+exec(escapeshellarg(PHP_BINARY) . ' -d serialize_precision=100 ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
+    '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut7"])) . ' 2>&1', $u7, $k7);
+$avvik7 = $k7 === 0 ? sammenlign("$TMP/ut7", "$NAV/data", $FILER) : ['kode ' . $k7];
+sjekk('serialize_precision = 100 (som one.com): bygget setter -1 selv, og filene er byte-like', !$avvik7, implode(', ', $avvik7) . ' ' . implode("\n", $u7));
+exec(escapeshellarg(PHP_BINARY) . ' -d serialize_precision=100 -d disable_functions=ini_set ' . implode(' ', array_map('escapeshellarg', [__DIR__ . '/bygg-data.php',
+    '--fra-mappe', $RAA, '--altinn-data', $ALTINN, '--ut', "$TMP/ut8"])) . ' 2>&1', $u8, $k8);
+sjekk('serialize_precision = 100 som ikke kan endres: kode 1 med klar melding', $k8 === 1 && str_contains(implode("\n", $u8), 'serialize_precision'), "kode $k8: " . implode("\n", $u8));
+
 /* ---------- 3. oppdateringssiden ---------- */
 echo "\nOppdateringssiden (/api/oppdater)\n";
 $KOPI = "$TMP/nav";

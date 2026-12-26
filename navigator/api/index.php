@@ -41,6 +41,11 @@
  */
 declare(strict_types=1);
 
+// Noen webhotell (bl.a. one.com) har serialize_precision = 100; da blir flyttall i JSON-svarene lange og feil.
+if ((string) ini_get('serialize_precision') !== '-1' && function_exists('ini_set')) {
+    @ini_set('serialize_precision', '-1');
+}
+
 const DATAMAPPE = __DIR__ . '/../data';
 require_once __DIR__ . '/../verktoy/datamappe.php';
 

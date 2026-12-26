@@ -158,8 +158,9 @@ Hver runde henter alt på nytt, men bare én gang i døgnet (samlet modus med st
 Eksempel med cron hos en ekstern tjeneste: ping hvert minutt fra 04:00 til 04:14 (15 ping, rundt 10 minutter arbeid med standardverdiene; en runde trengte 5 ping i testen med 300 ms per kall):
 
 ```cron
-# Navigatøren, trinnvis: ett ping i minuttet 04:00–04:14. --max-time 30: svaret kommer på under ett sekund.
-0-14 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://<vert>/api/oppdater >/dev/null
+# Navigatøren, trinnvis: ett ping i minuttet 04:00–04:14. --max-time 90: på webhotell med CGI/FastCGI (uten fastcgi_finish_request)
+# kan svaret først komme når pinget er ferdig, etter høyst tidPerKall + kallTidsavbrudd sekunder.
+0-14 4 * * * curl -fsS --max-time 90 -H @"$HOME/.navigator-nokkel" https://<vert>/api/oppdater >/dev/null
 # Overvåking etter vinduet: varsle hvis runden ikke er i orden (feilet, henger, eller dataene er eldre enn 30 timer).
 30 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://<vert>/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden – se ?status=1"
 ```

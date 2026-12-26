@@ -894,6 +894,13 @@ $x = hent('GET', '/api/endringer');
 $kat = array_unique(array_column($x['json'] ?? [], 'kat'));
 sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst']) === []
     && array_column($x['json'], 'tid') === (static function (array $t) { rsort($t); return $t; })(array_column($x['json'], 'tid')), json_encode($kat));
+$alleE = array_column($x['json'], 'id');
+$persE = array_column(hent('GET', '/api/endringer?for=person')['json'], 'id');
+$virkE = array_column(hent('GET', '/api/endringer?for=virksomhet')['json'], 'id');
+$iPers = array_merge(...array_map(static fn($e) => array_column($e['tjenester'], 'id'), hent('GET', '/api/tjenester?for=person')['json']['eiere']));
+$iVirk = array_merge(...array_map(static fn($e) => array_column($e['tjenester'], 'id'), hent('GET', '/api/tjenester?for=virksomhet')['json']['eiere']));
+sjekk('/api/endringer følger «Data for»: tjenestene i gruppens pakker er med, begge utelater noe, og ingen endring faller ut av begge', array_diff(array_intersect($alleE, $iPers), $persE) === []
+    && array_diff(array_intersect($alleE, $iVirk), $virkE) === [] && array_diff($alleE, $persE) !== [] && array_diff($alleE, $virkE) !== [] && array_diff($alleE, $persE, $virkE) === [], count($alleE) . ' ' . count($persE) . ' ' . count($virkE));
 echo "malsystemer (Datakart: ArchiMate)\n";
 // Målsystemene fra tjenesteregisteret (resourceReferences med typen ApplicationId eller MaskinportenScope) per tjeneste.
 $x = hent('GET', '/api/malsystemer');

@@ -36,7 +36,8 @@
  *   GET /api/malsystemer  målsystemet for hver tjeneste der tjenesteregisteret oppgir det (resourceReferences med
  *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
  *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
- *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json). for= filtrerer ikke.
+ *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json).
+ *     for= tar bort endringer på det som bare gjelder den andre gruppen; er det ikke oppgitt hvem noe gjelder for, er det med.
  * Felles parametre:
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype, og søket (se /api/sok).
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
@@ -1178,12 +1179,35 @@ function rute_malsystemer(array $D): array
     return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester']]; // {} også når ingen har målsystem
 }
 
-/** Endringsloggen (nyeste først), lik for alle valg av «Data for». Tom på data bygget før loggen fantes. */
-function rute_endringer(): array
+/** Endringsloggen (nyeste først). Tom på data bygget før loggen fantes. for= tar bort det som bare gjelder den andre gruppen:
+ *  tjenester etter pakkene de er i og availableForType, pakker etter området og roller etter rollegruppen. Eiere, det som er
+ *  fjernet, og tjenester uten noe av dette, er med i begge. */
+function rute_endringer(array $D): array
 {
-    filtre();
+    $g = filtre()['gruppe'];
     $d = json_decode((string) @file_get_contents(datamappe() . '/endringer.json'), true);
-    return is_array($d['logg'] ?? null) ? $d['logg'] : [];
+    $logg = is_array($d['logg'] ?? null) ? $d['logg'] : [];
+    if ($g === null) {
+        return $logg;
+    }
+    $pakker = $tjenester = [];
+    foreach ($D['omradeliste'] as $o) {
+        foreach ($o['pakker'] as $pid) {
+            $pakker[$pid][$o['gruppetype']] = true;
+            foreach ($D['pakker'][$pid]['tjenester'] as $tid) {
+                $tjenester[$tid][$o['gruppetype']] = true;
+            }
+        }
+    }
+    return array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
+        $id = $x['id'] ?? '';
+        if ($x['type'] === 'rolle') {
+            return !isset($D['roller'][$id]) || rolle_gjelder($D['roller'][$id], $g);
+        }
+        $i = ($x['type'] === 'pakke' ? $pakker : ($x['type'] === 'tjeneste' ? $tjenester : []))[$id] ?? [];
+        $t = $x['type'] === 'tjeneste' ? $D['tjenester'][$id] ?? [] : [];
+        return isset($i[$g]) || (empty($t['gjelderFor']) ? $i === [] : tjeneste_gjelder($t, $g));
+    }));
 }
 
 /* ---------- utsending ---------- */
@@ -1321,7 +1345,7 @@ function kjor(): void
             'tjenester' => rute_tjenester($D),
             'rolleliste' => rute_rolleliste($D),
             'malsystemer' => rute_malsystemer($D),
-            'endringer' => rute_endringer(),
+            'endringer' => rute_endringer($D),
             default => throw new ApiFeil('Ukjent rute.', 404),
         };
         // «*» betyr «hvilken som helst versjon»; svar 304 først når vi vet at ressursen finnes.

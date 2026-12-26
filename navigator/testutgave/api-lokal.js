@@ -604,6 +604,23 @@ export function lagApi({ hent }) {
     antall.eiere = liste.length;
     return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, eiere: liste };
   }
+  /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
+  function ruteEndringer(D, P, logg) {
+    const g = P.filtre().gruppe;
+    if (g === null) return logg;
+    const grupper = { pakke: new Map(), tjeneste: new Map() };
+    const legg = (type, id, gruppe) => grupper[type].set(id, (grupper[type].get(id) || new Set()).add(gruppe));
+    for (const o of D.omradeliste) for (const pid of o.pakker) {
+      legg('pakke', pid, o.gruppetype);
+      for (const tid of D.pakker.get(pid).tjenester) legg('tjeneste', String(tid), o.gruppetype);
+    }
+    return logg.filter((x) => {
+      if (x.type === 'rolle') { const r = D.roller.get(x.id); return !r || rolleGjelder(r, g); }
+      const i = (grupper[x.type] && grupper[x.type].get(x.id)) || new Set();
+      const t = (x.type === 'tjeneste' && D.tjenester.get(x.id)) || {};
+      return i.has(g) || (t.gjelderFor && t.gjelderFor.length ? tjenesteGjelder(t, g) : !i.size);
+    });
+  }
   const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };
   /** Som rute_rolleliste i index.php: rollene som telles, sortert etter gruppe og navn. */
   function ruteRolleliste(D, P) {
@@ -660,10 +677,6 @@ export function lagApi({ hent }) {
         if (!tekst) throw new ApiFeil('Datafilen tjenester-detaljer.json mangler. Kjør verktoy/bygg-data.php.', 503);
         return { status: 200, json: tekst };
       }
-      if (navn === 'endringer') {
-        P.filtre();
-        return { status: 200, json: JSON.stringify((await hent('endringer')).logg) };
-      }
       const D = await data();
       let ut;
       switch (navn) {
@@ -677,6 +690,7 @@ export function lagApi({ hent }) {
         case 'enkelttilganger': ut = ruteEnkelttilganger(D, P); break;
         case 'tjenester': ut = ruteTjenester(D, P); break;
         case 'rolleliste': ut = ruteRolleliste(D, P); break;
+        case 'endringer': ut = ruteEndringer(D, P, (await hent('endringer')).logg); break;
         default: throw new ApiFeil('Ukjent rute.', 404);
       }
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };

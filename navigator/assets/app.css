@@ -858,7 +858,9 @@ html.kompakt .nk-ik { display: inline-flex; }
   .nokkeltall dd a:hover { text-decoration: underline; }
   .nk-ik { display: inline-flex; }
 }
-@media (max-width: 340px) { .nokkeltall dd a, html.kompakt .nokkeltall dd a { gap: 4px; padding: 0 5px; } }
+/* God margin på små telefoner: også en litt bredere reserveskrift får de fem på én linje. */
+@media (max-width: 380px) { .nokkeltall dd a, html.kompakt .nokkeltall dd a { gap: 4px; padding: 0 5px; } }
+@media (max-width: 340px) { .nokkeltall dd, html.kompakt .nokkeltall dd { font-size: 14px; } .nokkeltall dd a, html.kompakt .nokkeltall dd a { gap: 3px; padding: 0 3px; } }
 /* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
 @media (max-width: 520px) {
   .filter-hoyre { flex-basis: 100%; }

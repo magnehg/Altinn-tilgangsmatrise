@@ -1913,7 +1913,12 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('oversikt: «E» står på alle tjenestene som kan delegeres enkeltvis (enkeltvis i tjenester.json) og ingen andre, også i det tilgjengelige navnet', enk.feil === 0 && enk.med > 10 && enk.med < enk.n && enk.boble, JSON.stringify(enk));
       sjekk('oversikt: tegnforklaringen til «E» har antallet, og «E» er kobber i grå ramme', enk.ft === `Kan delegeres som enkelttilgang (${enk.med} av ${enk.n} viste tjenester)` && enk.farger, enk.ft);
       const bob = () => ov.evaluate(() => { const x = document.querySelector('#boble'), r = x.getBoundingClientRect(); return { vist: x.checkVisibility(), t: x.textContent, inne: r.left >= 0 && r.right <= document.documentElement.clientWidth }; });
-      await ov.hover('.ov-graf .ov-enk'); await ov.waitForSelector('#boble:not([hidden])'); const e1 = await bob(); await ov.keyboard.press('Escape'); const e2 = await bob(); await ov.mouse.move(5, 5);
+      // Grafen tegnes på nytt etter endret vindusbredde; skjer det under pekeren, flyttes den bort og tilbake.
+      for (let n = 0; n < 5; n++) {
+        await ov.mouse.move(5, 5); await ov.hover('.ov-graf .ov-enk');
+        if (await ov.waitForSelector('#boble:not([hidden])', { timeout: 2000 }).then(() => true, () => false)) break;
+      }
+      const e1 = await bob(); await ov.keyboard.press('Escape'); const e2 = await bob(); await ov.mouse.move(5, 5);
       await ov.focus('.ov-graf .kart-g-gruppe[data-j="0"]'); await ov.keyboard.press('Tab'); const e3 = Object.assign(await bob(), { med: await ov.evaluate(() => !!document.activeElement.querySelector('.ov-enk')), dekker: await ov.evaluate(() => { const a = document.activeElement.getBoundingClientRect(), x = document.querySelector('#boble').getBoundingClientRect(); return x.top < a.bottom && x.bottom > a.top; }) }); await ov.keyboard.press('Escape'); const e4 = await bob();
       sjekk('oversikt: «E» har forklaringsboble ved hover og når tjenesten får tastaturfokus (uten å dekke den), og Esc lukker den', e1.vist && e1.inne && e1.t === 'Enkelttilgang: kan delegeres som enkelttilgang.' && !e2.vist && e3.med && e3.vist && !e3.dekker && !e4.vist, JSON.stringify([e1, e2.vist, e3, e4.vist]));
       await ov.emulateMedia({ forcedColors: 'active' });
@@ -4772,6 +4777,10 @@ const grafen = (side) => side.evaluate(() => {
       await s.goto(BASIS + '/#/'); await s.waitForSelector('#nokkeltall a'); await rolig(s);
       const topp = await s.evaluate(() => [...new Set([...document.querySelectorAll('#nokkeltall > div')].map((d) => Math.round(d.getBoundingClientRect().top)))]);
       sjekk(`nøkkeltallene ved ${bredde} px [${f}]: alle fem på én linje`, topp.length === 1, topp.join());
+      if (bredde === 320) { // luft til en litt bredere reserveskrift før webskriften er lastet
+        const luft = await s.evaluate(() => document.querySelector('#nokkeltall').parentElement.clientWidth - [...document.querySelectorAll('#nokkeltall > div')].reduce((sum, d) => sum + d.getBoundingClientRect().width, 0));
+        sjekk(`nøkkeltallene ved 320 px [${f}]: minst 16 px til overs`, luft >= 16, String(Math.round(luft)));
+      }
       await s.context().close();
     }
 

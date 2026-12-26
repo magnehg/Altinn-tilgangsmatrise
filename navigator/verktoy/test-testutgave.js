@@ -269,7 +269,7 @@ let nettleser;
   sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
   sjekk('navn, logo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
-  sjekk('banneret: claude-bruker for egne roller, under utvikling, data slettes ved flytting til produksjon', /^Du må være innlogget med claude-bruker for å lage egne roller\. Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
+  sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
   await side.fill('#sok-felt', 'sykefravær');
   await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });

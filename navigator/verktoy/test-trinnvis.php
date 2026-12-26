@@ -22,6 +22,14 @@
  *   - maksFall avviser nye data med stort fall
  *   - et nytt forsøk som starter like før fristen, kuttes ved tidPerKall + kallTidsavbrudd (hent_mange med 'slutt'),
  *     og HEAD forkaster ikke en gammel runde
+ *   - besøksdrevet oppdatering (POST /api/oppfrisk, api/oppfrisk.php): av som standard (204, ingen arbeid); på: ett
+ *     besøk gjør ett trinn (202 {"status":"trinn"}) mens de gamle dataene vises; 20 samtidige besøk gir ett trinn;
+ *     besokendeAvstand og grensen per adresse (429, bare HMAC lagret, utgåtte oppføringer slettes); feil Origin eller
+ *     Sec-Fetch-Site gir 403; GET/HEAD gir 405; tving=1 og andre parametre leses ikke; ferske data gir ingen arbeid;
+ *     en hel runde bare med besøk gir byte-like data (og fila med grensen per adresse slettes); et besøkstrinn drept
+ *     utenfra telles i avbrutteBesok, ikke feiledePing (med pingFatal, eller fra pingen, telles det som før); IPv4 vist
+ *     som ::ffff:a.b.c.d regnes som IPv4; etter en feilet runde venter besøk besokendeVentEtterFeil; ingen svar har
+ *     mer enn {"status"}; samlet modus ignorerer valget
  * Port+2 brukes av en treg testtjener for kuttet.
  * Med --maaling kjøres i tillegg en runde med standardinnstillingene (tidPerKall 40) mot en tjener med 300 ms
  * forsinkelse per kall, og tid og minne per ping skrives ut.
@@ -417,6 +425,348 @@ sjekk('tjenesteregisteret med en fjerdedel av tjenestene: runden avvises av maks
     && aktiv_datamappe("$KOPI/data") === $AKTIV && str_contains(substr(loggtekst(), $fra), 'Nye data avvist: mer enn 30 % nedgang'), json_encode($st));
 sjekk('… og ingen halvferdige mapper i data/', !glob("$KOPI/data/.ny-*") && !file_exists($A));
 
+/* ---------- besøksdrevet oppdatering (POST /api/oppfrisk) ---------- */
+echo "\nBesøksdrevet oppdatering (POST /api/oppfrisk)\n";
+
+/** Hodene fra siden selv (som sendBeacon fra Navigatøren sender dem). */
+function egne_hoder(): array
+{
+    global $PORT;
+    return ["Origin: http://127.0.0.1:$PORT", 'Sec-Fetch-Site: same-origin'];
+}
+
+function besok_handtak(string $metode, array $hoder, string $q): \CurlHandle
+{
+    global $PORT;
+    $ch = curl_init("http://127.0.0.1:$PORT/api/oppfrisk$q");
+    $h = [];
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => $hoder, CURLOPT_PROXY => '',
+        CURLOPT_CUSTOMREQUEST => $metode, CURLOPT_NOBODY => $metode === 'HEAD', CURLOPT_HEADER => true]);
+    if ($metode === 'POST') {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, ''); // som sendBeacon uten innhold: Content-Length 0
+    }
+    return $ch;
+}
+
+function besok_svar(\CurlHandle $ch, string $raa, float $sek): array
+{
+    $hs = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $hoder = [];
+    foreach (explode("\r\n", substr($raa, 0, $hs)) as $l) {
+        if (str_contains($l, ':')) {
+            [$n, $v] = explode(':', $l, 2);
+            $hoder[strtolower(trim($n))] = trim($v);
+        }
+    }
+    $kropp = substr($raa, $hs);
+    return ['status' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'kropp' => $kropp, 'json' => json_decode($kropp, true),
+        'hoder' => $hoder, 'sek' => $sek];
+}
+
+/** Ett besøk (standard: POST med hodene fra siden). Alle svar samles i $BESOKSVAR for lekkasjesjekken. */
+function besok(?array $hoder = null, string $metode = 'POST', string $q = ''): array
+{
+    global $BESOKSVAR;
+    $ch = besok_handtak($metode, $hoder ?? egne_hoder(), $q);
+    $t = microtime(true);
+    $raa = (string) curl_exec($ch);
+    $r = besok_svar($ch, $raa, microtime(true) - $t);
+    curl_close($ch);
+    $BESOKSVAR[] = $r;
+    return $r;
+}
+
+/** $n besøk samtidig (curl_multi). Gir svarene. */
+function besok_samtidig(int $n): array
+{
+    global $BESOKSVAR;
+    $mh = curl_multi_init();
+    $hs = [];
+    for ($i = 0; $i < $n; $i++) {
+        $hs[$i] = besok_handtak('POST', egne_hoder(), '');
+        curl_multi_add_handle($mh, $hs[$i]);
+    }
+    $t = microtime(true);
+    do {
+        $st = curl_multi_exec($mh, $aktive);
+        if ($aktive) {
+            curl_multi_select($mh, 1.0);
+        }
+    } while ($aktive && $st === CURLM_OK);
+    $ut = [];
+    foreach ($hs as $ch) {
+        $ut[] = $r = besok_svar($ch, (string) curl_multi_getcontent($ch), microtime(true) - $t);
+        $BESOKSVAR[] = $r;
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+    }
+    curl_multi_close($mh);
+    return $ut;
+}
+
+/** Venter til ingen kjøring holder låsen. Gir status etterpå. */
+function vent_ferdig(): array
+{
+    $t0 = microtime(true);
+    do {
+        usleep(50000);
+        $st = status();
+    } while (($st['kjorer'] ?? true) && microtime(true) - $t0 < 120);
+    return $st;
+}
+
+/** Statusfila med gamle data (forrige vellykkede runde for 30 timer siden), så minsteAvstand er gått. */
+function gamle_data(): void
+{
+    global $TMP;
+    $sf = "$TMP/lagring/oppdatering-status.json";
+    $s = json_decode((string) file_get_contents($sf), true);
+    $s = array_replace($s, ['lyktes' => true, 'sisteVellykkede' => time() - 30 * 3600, 'sisteSlutt' => time() - 30 * 3600, 'kjorer' => false]);
+    file_put_contents($sf, json_encode($s));
+}
+
+/** Flytter forrige ping i runde.json $sek sekunder bakover (i stedet for å vente på besokendeAvstand). */
+function forrige_trinn_for(int $sek): void
+{
+    global $A;
+    $rj = json_decode((string) file_get_contents("$A/runde.json"), true);
+    $rj['sistePing']['start'] = time() - $sek;
+    $rj['sistePing']['sek'] = 0;
+    $rj['pingPagar'] = null;
+    file_put_contents("$A/runde.json", json_encode($rj));
+}
+
+function antall_ping(): int
+{
+    return (int) (status()['runde']['ping'] ?? 0);
+}
+
+$BESOKSVAR = [];
+$besokCfg = ['besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0] + $standard;
+styr(['forsinkelseMs' => 60]); // så runden trenger flere trinn enn sjekkene under bruker før den hele runden
+
+// Av som standard
+$konfig($standard);
+gamle_data();
+$fra = strlen(loggtekst());
+$st = status();
+sjekk('av som standard: status sier «besokende»: «av»', ($st['besokende'] ?? '') === 'av', json_encode($st['besokende'] ?? null));
+$r = besok();
+sjekk('av: POST /api/oppfrisk svarer 204 uten innhold, med Cache-Control: no-store', $r['status'] === 204 && $r['kropp'] === ''
+    && ($r['hoder']['cache-control'] ?? '') === 'no-store', $r['status'] . ' ' . $r['kropp']);
+sjekk('… og gjør ingenting (ingen runde, ingenting i loggen)', !file_exists($A) && strlen(loggtekst()) === $fra);
+
+// På: ett besøk driver ett trinn
+$konfig($besokCfg);
+$st = status();
+sjekk('på: status sier «besokende»: «på»', ($st['besokende'] ?? '') === 'på', json_encode($st['besokende'] ?? null));
+$metaFor = kall('/api/meta')['json']['generert'] ?? null;
+$AKTIV = aktiv_datamappe("$KOPI/data");
+$fra = strlen(loggtekst());
+$r = besok();
+sjekk('på, gamle data: ett besøk svarer 202 med bare {"status":"trinn"}, innen ett sekund', $r['status'] === 202 && $r['json'] === ['status' => 'trinn']
+    && $r['sek'] < 1.0 && ($r['hoder']['cache-control'] ?? '') === 'no-store', sprintf('%d %s %.2f s', $r['status'], $r['kropp'], $r['sek']));
+$st = vent_ferdig();
+$rundeB = $st['runde']['id'] ?? '';
+sjekk('… og gjør ett trinn: ny runde med ett ping, merket «besøk» i loggen', ($st['runde']['ping'] ?? 0) === 1 && $rundeB !== ''
+    && str_contains(substr(loggtekst(), $fra), 'startet av et besøk') && str_contains(substr(loggtekst(), $fra), "Ping 1 i runde $rundeB: trinn grunnlag (besøk)."),
+    json_encode($st['runde'] ?? $st));
+sjekk('mens runden pågår, ser besøkende de gamle dataene (samme meta.generert, samme .aktiv)', $metaFor !== null
+    && (kall('/api/meta')['json']['generert'] ?? '') === $metaFor && aktiv_datamappe("$KOPI/data") === $AKTIV);
+
+// ?tving=1, GET og HEAD
+$r = besok(null, 'POST', '?tving=1&status=1&nokkel=x');
+$st = vent_ferdig();
+sjekk('POST /api/oppfrisk?tving=1&status=1: parametrene leses ikke (samme runde, intet statusinnhold)', ($st['runde']['id'] ?? '') === $rundeB
+    && in_array($r['status'], [202, 204], true) && ($r['status'] === 204 ? $r['kropp'] === '' : $r['json'] === ['status' => 'trinn']), $r['kropp']);
+$n0 = antall_ping();
+$rg = besok(null, 'GET');
+$rh = besok(null, 'HEAD');
+sjekk('GET og HEAD: 405 med Allow: POST, og ingen arbeid', $rg['status'] === 405 && $rh['status'] === 405 && ($rg['hoder']['allow'] ?? '') === 'POST'
+    && $rg['json'] === ['status' => 405] && $rh['kropp'] === '' && ($rg['hoder']['cache-control'] ?? '') === 'no-store');
+usleep(300000);
+sjekk('… (antall ping uendret)', antall_ping() === $n0 && (status()['kjorer'] ?? true) === false);
+
+// Feil opphav
+$n0 = antall_ping();
+$avvist = [];
+foreach ([['Origin: https://ondsinnet.example', 'Sec-Fetch-Site: cross-site'], ['Origin: https://ondsinnet.example'], ['Sec-Fetch-Site: cross-site'],
+    ['Sec-Fetch-Site: same-site', "Origin: http://127.0.0.1:$PORT"], ['Origin: null'], ["Origin: http://127.0.0.1:" . ($PORT + 7)],
+    ["Origin: http://127.0.0.1:$PORT/sti"]] as $h) {
+    $r = besok($h);
+    $avvist[] = $r['status'] === 403 && $r['json'] === ['status' => 403];
+}
+usleep(300000);
+sjekk('feil Origin eller Sec-Fetch-Site (annet nettsted, «null», annen port): 403 og ingen arbeid', !in_array(false, $avvist, true) && antall_ping() === $n0,
+    json_encode($avvist));
+
+// besokendeAvstand
+$konfig(['besokendeAvstand' => 30] + $besokCfg);
+forrige_trinn_for(10);
+$n0 = antall_ping();
+$r = besok();
+usleep(300000);
+sjekk('besokendeAvstand 30 s, forrige trinn for 10 s siden: 204 og ingen arbeid', $r['status'] === 204 && antall_ping() === $n0, $r['status'] . ' ' . $r['kropp']);
+forrige_trinn_for(40);
+$r = besok();
+$st = vent_ferdig();
+sjekk('… forrige trinn for 40 s siden: 202 og ett trinn', $r['status'] === 202 && ($st['runde']['ping'] ?? 0) === $n0 + 1, json_encode($st['runde'] ?? null));
+$r = besok();
+usleep(300000);
+sjekk('… rett etter et trinn: 204 igjen', $r['status'] === 204 && antall_ping() === $n0 + 1, (string) $r['status']);
+
+// Mange samtidige besøk
+forrige_trinn_for(100);
+$n0 = antall_ping();
+$fra = strlen(loggtekst());
+$svar = besok_samtidig(20);
+$st = vent_ferdig();
+$koder = array_count_values(array_map(static fn($x) => $x['status'], $svar));
+sjekk('20 samtidige besøk: ett svarer 202, resten 204, og det blir nøyaktig ett trinn', ($koder[202] ?? 0) === 1 && ($koder[204] ?? 0) === 19
+    && ($st['runde']['ping'] ?? 0) === $n0 + 1 && substr_count(substr(loggtekst(), $fra), '(besøk).') === 1, json_encode($koder) . ' ping ' . ($st['runde']['ping'] ?? '?'));
+$svar = besok_samtidig(20);
+usleep(300000);
+sjekk('… og 20 til rett etterpå gir bare 204 (besokendeAvstand)', array_count_values(array_map(static fn($x) => $x['status'], $svar)) === [204 => 20]
+    && antall_ping() === $n0 + 1);
+
+// Grense per adresse
+$konfig(['besokendeIpAvstand' => 300] + $besokCfg);
+$n0 = antall_ping();
+$r1 = besok();
+vent_ferdig();
+$r2 = besok();
+$r3 = besok(array_merge(egne_hoder(), ['X-Forwarded-For: 203.0.113.9']));
+usleep(300000);
+sjekk('grense per adresse (300 s): første besøk 202, neste fra samme adresse 429 med Retry-After, også med X-Forwarded-For',
+    $r1['status'] === 202 && $r2['status'] === 429 && $r2['json'] === ['status' => 429] && ($r2['hoder']['retry-after'] ?? '') === '300'
+    && $r3['status'] === 429 && antall_ping() === $n0 + 1, "{$r1['status']} {$r2['status']} {$r3['status']}");
+$af = "$TMP/lagring/oppfrisk-adresser.json";
+$innhold = (string) @file_get_contents($af);
+$adr = json_decode($innhold, true) ?: [];
+sjekk('… adressene lagres bare som avkortet HMAC (ingen IP-adresse), fila er 0600', is_file($af) && (fileperms($af) & 0777) === 0600
+    && count($adr) === 1 && preg_match('/^[0-9a-f]{24}$/', (string) array_key_first($adr)) === 1 && !str_contains($innhold, '127.0.0.1'), $innhold);
+file_put_contents($af, json_encode([array_key_first($adr) => time() - 301, 'abcdefabcdefabcdefabcdef' => time() - 5000]));
+$r = besok();
+vent_ferdig();
+$adr = json_decode((string) file_get_contents($af), true) ?: [];
+sjekk('… etter 300 s slipper adressen til igjen, og utgåtte oppføringer slettes', $r['status'] === 202 && count($adr) === 1
+    && !isset($adr['abcdefabcdefabcdefabcdef']) && antall_ping() === $n0 + 2, json_encode($adr));
+
+// Et besøkstrinn som blir drept utenfra (forbindelsen lukket på CGI) teller ikke som feilet trinn; stopper PHP selv, teller det.
+$konfig($besokCfg);
+/** Lar runde.json se ut som om forrige trinn ble drept for 100 s siden (pingPagar står), fra besøk eller ping, med eller uten pingFatal. */
+function drept_trinn(bool $besok, bool $fatal): void
+{
+    global $A;
+    $rj = json_decode((string) file_get_contents("$A/runde.json"), true);
+    $rj['pingPagar'] = time() - 100;
+    $rj['pingBesok'] = $besok;
+    if ($fatal) {
+        $rj['pingFatal'] = true;
+    } else {
+        unset($rj['pingFatal']);
+    }
+    file_put_contents("$A/runde.json", json_encode($rj));
+}
+$st0 = status()['runde'] ?? [];
+drept_trinn(true, false);
+$fra = strlen(loggtekst());
+$r = besok();
+$st = vent_ferdig();
+$rj = json_decode((string) file_get_contents("$A/runde.json"), true);
+sjekk('besøkstrinn drept utenfra: neste besøk fortsetter, telles i avbrutteBesok, ikke i feiledePing', $r['status'] === 202
+    && ($st['runde']['feiledePing'] ?? -1) === ($st0['feiledePing'] ?? -2) && ($st['runde']['avbrutteBesok'] ?? 0) === ($st0['avbrutteBesok'] ?? 0) + 1
+    && str_contains(substr(loggtekst(), $fra), 'avbrutt utenfra') && empty($rj['pingPagar']) && ($rj['pingBesok'] ?? null) === true && !isset($rj['pingFatal']),
+    json_encode($st['runde'] ?? $st));
+drept_trinn(true, true);
+$r = besok();
+$st = vent_ferdig();
+sjekk('… besøkstrinn der PHP stoppet selv (pingFatal): telles i feiledePing som før', $r['status'] === 202
+    && ($st['runde']['feiledePing'] ?? 0) === ($st0['feiledePing'] ?? 0) + 1 && ($st['runde']['avbrutteBesok'] ?? 0) === ($st0['avbrutteBesok'] ?? 0) + 1,
+    json_encode($st['runde'] ?? $st));
+drept_trinn(false, false);
+$r = besok();
+$st = vent_ferdig();
+sjekk('… drept trinn fra pingen: telles i feiledePing som før', $r['status'] === 202
+    && ($st['runde']['feiledePing'] ?? 0) === ($st0['feiledePing'] ?? 0) + 2 && ($st['runde']['avbrutteBesok'] ?? 0) === ($st0['avbrutteBesok'] ?? 0) + 1,
+    json_encode($st['runde'] ?? $st));
+// Adressen grensen gjelder (oppfrisk_adresse), kalt direkte.
+$ut = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('define("DATANAVIGATOR_API", 1); require ' . var_export("$NAV/api/oppfrisk.php", true) . ';
+    foreach (["::ffff:1.2.3.4", "::ffff:5.6.7.8", "1.2.3.4", "2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:2::1"] as $i) {
+        $_SERVER["REMOTE_ADDR"] = $i; echo bin2hex(oppfrisk_adresse()), " "; }'));
+sjekk('grense per adresse: IPv4 vist som IPv6 (::ffff:a.b.c.d) regnes som IPv4, ikke som felles /64; IPv6 per /64', trim((string) $ut)
+    === '01020304 05060708 01020304 20010db800000001 20010db800000001 20010db800000002', (string) $ut);
+
+// En hel runde bare med besøk
+$konfig($besokCfg);
+$n = 0;
+$kodene = [];
+do {
+    $r = besok();
+    $kodene[] = $r['status'];
+    $st = vent_ferdig();
+    $n++;
+} while (($st['runde'] ?? null) !== null && $n < 300);
+$logg = loggtekst();
+preg_match_all('/Ping \d+ i runde ' . preg_quote($rundeB, '/') . ': trinn \w+( \(besøk\))?\./u', $logg, $m);
+sjekk(sprintf('hele runden ble fullført bare med besøk (%d trinn i alt, alle merket «besøk»; %d besøk etter de over, alle 202)', count($m[0]), $n),
+    ($st['lyktes'] ?? null) === true && ($st['sisteFullforteRunde']['id'] ?? '') === $rundeB && count($m[0]) > 3
+    && count(array_filter($m[1])) === count($m[0]) && array_count_values($kodene) === [202 => $n],
+    json_encode(array_count_values($kodene)) . ' ' . json_encode($st['sisteFullforteRunde'] ?? $st));
+$NYAKTIV = aktiv_datamappe("$KOPI/data");
+$avvik = sammenlign($NYAKTIV, "$TMP/fasit-samlet", $FILER);
+sjekk('… med byte-like datafiler (data/.aktiv byttet til en ny versjon)', $NYAKTIV !== $AKTIV && !$avvik, implode(', ', $avvik));
+sjekk('… og først nå ser besøkende de nye dataene (ny meta.generert)', (kall('/api/meta')['json']['generert'] ?? $metaFor) !== $metaFor);
+sjekk('… og fila med grensen per adresse er slettet når runden er ferdig', !file_exists($af));
+
+// Ferske data
+$fra = strlen(loggtekst());
+$r = besok();
+usleep(300000);
+sjekk('ferske data: 204 og ingen arbeid (ingen runde, ingenting i loggen)', $r['status'] === 204 && !file_exists($A) && strlen(loggtekst()) === $fra);
+
+// Etter en feilet runde: besøk venter besokendeVentEtterFeil (standard 6 t), ikke bare ventEtterFeil (30 min)
+$konfig(['besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0] + $standard);
+/** Statusfila som etter en feilet runde som sluttet for $sek sekunder siden (forrige vellykkede for 30 timer siden). */
+function feilet_runde_for(int $sek): void
+{
+    global $TMP;
+    $sf = "$TMP/lagring/oppdatering-status.json";
+    $s = array_replace(json_decode((string) file_get_contents($sf), true), ['lyktes' => false, 'sisteVellykkede' => time() - 30 * 3600,
+        'sisteSlutt' => time() - $sek, 'kjorer' => false]);
+    file_put_contents($sf, json_encode($s));
+}
+feilet_runde_for(31 * 60);
+$fra = strlen(loggtekst());
+$r = besok();
+usleep(300000);
+sjekk('feilet runde for 31 min siden (ventEtterFeil 30 min er gått): besøk gir 204 og starter ingen ny runde', $r['status'] === 204 && !file_exists($A)
+    && strlen(loggtekst()) === $fra, (string) $r['status']);
+feilet_runde_for(5 * 3600);
+$r = besok();
+usleep(300000);
+sjekk('… for 5 t siden: fortsatt 204', $r['status'] === 204 && !file_exists($A), (string) $r['status']);
+feilet_runde_for(6 * 3600 + 60);
+$r = besok();
+$st = vent_ferdig();
+sjekk('… for 6 t siden: besøket starter en ny runde (202)', $r['status'] === 202 && ($st['runde']['ping'] ?? 0) === 1
+    && str_contains(substr(loggtekst(), $fra), 'startet av et besøk'), json_encode($st['runde'] ?? $st));
+$konfig(['besokendeVentEtterFeil' => 1000] + ['besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0] + $standard);
+$rundeF = $st['runde']['id'] ?? '';
+exec('rm -rf ' . escapeshellarg($A));
+feilet_runde_for(35 * 60); // over både ventEtterFeil (30 min) og besokendeVentEtterFeil (1000 s)
+$r = besok();
+$st = vent_ferdig();
+sjekk('… besokendeVentEtterFeil 1000 s, feilet for 35 min siden: 202 (ny runde)', $r['status'] === 202 && ($st['runde']['id'] ?? $rundeF) !== $rundeF, json_encode($st['runde'] ?? $st));
+exec('rm -rf ' . escapeshellarg($A));
+
+// Ingen lekkasje
+$lekker = array_filter($BESOKSVAR, static fn($x) => !($x['kropp'] === '' || (is_array($x['json']) && array_keys($x['json']) === ['status']
+    && (is_int($x['json']['status']) || $x['json']['status'] === 'trinn'))));
+sjekk(sprintf('ingen statuslekkasje: alle %d svar er tomme eller bare {"status": …}', count($BESOKSVAR)), !$lekker,
+    implode(' | ', array_map(static fn($x) => $x['kropp'], array_slice($lekker, 0, 3))));
+sjekk('… og alle har Cache-Control: no-store', !array_filter($BESOKSVAR, static fn($x) => ($x['hoder']['cache-control'] ?? '') !== 'no-store'));
+
 /* ---------- samlet modus ---------- */
 echo "\nSamlet modus (uendret)\n";
 mkdir($A, 0700);
@@ -432,6 +782,14 @@ do {
 sjekk('samlet henting mot den falske tjeneren lyktes, uten trinnvis-felt i status', ($st['lyktes'] ?? null) === true && !array_key_exists('runde', $st)
     && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), json_encode($st));
 sjekk('… og en halv trinnvis runde fra før er ryddet bort', !file_exists($A));
+$konfig(['nokkel' => $NOKKEL, 'besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0]);
+gamle_data();
+$fra = strlen(loggtekst());
+$r = besok();
+usleep(300000);
+$st = status();
+sjekk('samlet modus med besokende => true: ignoreres (204, ingen arbeid), status sier det', $r['status'] === 204 && !file_exists($A)
+    && strlen(loggtekst()) === $fra && ($st['besokende'] ?? '') === 'av (virker bare i trinnvis modus)', json_encode($st['besokende'] ?? null));
 
 /* ---------- kutt ved tidPerKall + kallTidsavbrudd ---------- */
 echo "\nNytt forsøk like før fristen\n";

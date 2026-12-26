@@ -25,6 +25,9 @@
  * døgn, til den er ferdig eller eldre enn maksRundealder. ?tving=1 forkaster runden og starter en ny. ?status=1 har i
  * tillegg «modus», «runde» (trinn, fremdrift, antall ping, feilede ping, siste ping med tid og minne) og
  * «sisteFullforteRunde». Byttet av data skjer med de samme reglene (alt-eller-ingenting, maksFall, .aktiv).
+ * Med 'besokende' => true kan også de besøkende drive runden, ett trinn per besøk, gjennom POST /api/oppfrisk uten
+ * nøkkel (api/oppfrisk.php kaller oppd_trinnvis() her med $besok). ?status=1 har feltet «besokende»: «på», «av» eller
+ * «av (virker bare i trinnvis modus)».
  *
  * Konfig: seksjonen 'oppdatering' i konfig/roller.php (eller fila i DATANAVIGATOR_KONFIG), se roller.php.eksempel.
  * Lås, status og logg ligger i lagringsmappa (utenfor webroten i drift): oppdatering.laas, oppdatering-status.json
@@ -70,11 +73,20 @@ function oppd_konfig(): array
         'kallTidsavbrudd' => 30,    // sekunder: øvre grense for ett kall mot Altinn (et ping varer høyst tidPerKall + dette)
         'maksFeiledePing' => 5,     // så mange ping med feilede kall (eller drepte ping) før runden gis opp
         'maksRundealder' => 129600, // sekunder: en runde som ikke er ferdig etter 36 timer, forkastes og startes på nytt
+        // Besøksdrevet oppdatering (POST /api/oppfrisk fra siden; bare trinnvis modus, ignoreres i samlet modus):
+        'besokende' => false,       // true: besøkende driver runden, ett trinn om gangen, mens de gamle dataene vises
+        'besokendeAvstand' => 60,   // sekunder: minste tid fra forrige trinn (ping eller besøk) til et besøk gjør et nytt
+        'besokendeIpAvstand' => 300, // sekunder: samme adresse (IPv6: /64) kan drive høyst ett trinn så ofte
+        'besokendeVentEtterFeil' => 21600, // sekunder: etter en feilet runde starter et besøk ny runde tidligst så lenge etter
     ], $k);
     $k['modus'] = $k['modus'] === 'trinnvis' ? 'trinnvis' : 'samlet';
     $k['tidPerKall'] = max(1, (int) $k['tidPerKall']);
     $k['kallTidsavbrudd'] = max(1, (int) $k['kallTidsavbrudd']);
     $k['maksFeiledePing'] = max(1, (int) $k['maksFeiledePing']);
+    $k['besokende'] = $k['besokende'] === true;
+    $k['besokendeAvstand'] = max(0, (int) $k['besokendeAvstand']);
+    $k['besokendeIpAvstand'] = max(0, (int) $k['besokendeIpAvstand']);
+    $k['besokendeVentEtterFeil'] = max(0, (int) $k['besokendeVentEtterFeil']);
     return $k;
 }
 
@@ -120,6 +132,15 @@ function oppd_svar(int $status, array $innhold): void
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
         echo $tekst;
     }
+}
+
+/** 204 uten innhold (POST /api/oppfrisk når ingenting skal gjøres). */
+function oppd_svar_tomt(int $status = 204): void
+{
+    http_response_code($status);
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Robots-Tag: noindex');
 }
 
 function oppd_nokkel_fra_foresporsel(): string
@@ -352,6 +373,7 @@ function oppd_trinn_status(): ?array
     return ['id' => $r['id'], 'startet' => oppd_tid((int) $r['startet'])] + \Navigatoren\Bygg\trinn_fremdrift($A, $r) + [
         'ping' => (int) $r['ping'],
         'feiledePing' => (int) $r['feiledePing'],
+        'avbrutteBesok' => (int) ($r['avbrutteBesok'] ?? 0),
         'sisteFeil' => $r['sisteFeil'] ?? null,
         'pingPagarSiden' => oppd_tid(isset($r['pingPagar']) ? (int) $r['pingPagar'] : null),
         'sistePing' => $sp,
@@ -377,13 +399,24 @@ function oppd_trinn_avslutt(array $k, array $r, bool $lyktes, string $melding, ?
         $s['antall'] = $res['antall'];
     }
     oppd_skriv_status($s);
+    // Grensen per adresse for besøksdrevet oppdatering (api/oppfrisk.php) trengs ikke etter runden.
+    @unlink(oppd_sti('oppfrisk-adresser.json'));
 }
 
 /**
  * Ett ping i trinnvis modus: arbeider i høyst tidPerKall sekunder (pluss ett kalls tidsavbrudd) i runden $r og lagrer
  * det som er hentet. Kjøres etter at svaret er sendt, med låsen holdt. Se verktoy/trinnvis.php.
+ * $besok: trinnet ble utløst av et besøk (POST /api/oppfrisk, api/oppfrisk.php), ikke av pingen; det står i loggen.
+ *
+ * Et trinn som stoppet uten å skrive at det var ferdig (pingPagar står), telles i feiledePing, og etter
+ * maksFeiledePing gis runden opp. Unntaket er et besøkstrinn som ble drept utenfra uten feil i PHP: på CGI uten
+ * fastcgi_finish_request kan webserveren drepe prosessen når den besøkende lukker forbindelsen (fanen lukkes, mobilen
+ * låses), og det sier ingenting om at trinnet feiler. Det telles i avbrutteBesok i stedet, så besøkende (eller noen
+ * som med vilje kutter forbindelsen) ikke kan få runden gitt opp. Stopper PHP selv (minnegrense, tidsavbrudd),
+ * noterer avslutningsfunksjonen pingFatal, og da telles trinnet som før. En runde som aldri blir ferdig, forkastes
+ * uansett etter maksRundealder.
  */
-function oppd_trinn_ping(array $k, string $A, array $r): void
+function oppd_trinn_ping(array $k, string $A, array $r, bool $besok = false): void
 {
     set_time_limit(0);
     if (function_exists('memory_reset_peak_usage')) {
@@ -391,7 +424,12 @@ function oppd_trinn_ping(array $k, string $A, array $r): void
     }
     $t0 = microtime(true);
     $logg = oppd_trinn_logg($k);
-    if (!empty($r['pingPagar'])) {
+    if (!empty($r['pingPagar']) && !empty($r['pingBesok']) && empty($r['pingFatal'])) {
+        // Forrige trinn kom fra et besøk og ble drept utenfra uten feil i PHP (trolig fordi forbindelsen ble lukket).
+        $r['avbrutteBesok'] = (int) ($r['avbrutteBesok'] ?? 0) + 1;
+        oppd_logg($k, sprintf('Merk: Forrige trinn (besøk, startet %s, trinn %s) ble avbrutt utenfra før det ble ferdig; telles ikke som feil '
+            . '(%d slike i runden). Det som var lagret, beholdes.', oppd_tid((int) $r['pingPagar']), $r['trinn'], $r['avbrutteBesok']));
+    } elseif (!empty($r['pingPagar'])) {
         // Forrige ping holdt ikke låsen lenger, men skrev ikke at det var ferdig: det ble drept (tidsavbrudd, minne).
         $r['feiledePing']++;
         $r['sisteFeil'] = sprintf('ping som startet %s (trinn %s) ble avbrutt før det ble ferdig', oppd_tid((int) $r['pingPagar']), $r['trinn']);
@@ -399,12 +437,24 @@ function oppd_trinn_ping(array $k, string $A, array $r): void
     }
     $r['ping']++;
     $r['pingPagar'] = time();
+    $r['pingBesok'] = $besok;
+    unset($r['pingFatal']);
     \Navigatoren\Bygg\trinn_lagre_runde($A, $r);
     $fraTrinn = $r['trinn'];
-    oppd_logg($k, sprintf('Ping %d i runde %s: trinn %s.', $r['ping'], $r['id'], $r['trinn']));
+    oppd_logg($k, sprintf('Ping %d i runde %s: trinn %s%s.', $r['ping'], $r['id'], $r['trinn'], $besok ? ' (besøk)' : ''));
     $ferdig = false;
-    register_shutdown_function(static function () use (&$ferdig, $k): void {
+    register_shutdown_function(static function () use (&$ferdig, $k, $A): void {
         if (!$ferdig) {
+            // PHP stoppet selv (ignore_user_abort er på, så ikke fordi klienten forsvant): et ekte feilet trinn.
+            try {
+                $rn = \Navigatoren\Bygg\trinn_les_runde($A);
+                if ($rn !== null && !empty($rn['pingPagar'])) {
+                    $rn['pingFatal'] = true;
+                    \Navigatoren\Bygg\trinn_lagre_runde($A, $rn);
+                }
+            } catch (Throwable $e) {
+                // Kan ikke noteres: neste trinn ser det som drept utenfra.
+            }
             $feil = error_get_last();
             oppd_logg($k, 'FEIL. Pinget ble avbrutt' . ($feil ? ': ' . $feil['message'] : '.') . ' (' . oppd_minne() . '). Runden fortsetter i neste ping.');
         }
@@ -452,9 +502,14 @@ function oppd_trinn_ping(array $k, string $A, array $r): void
     $ferdig = true;
 }
 
-/** Ping i trinnvis modus (låsen er tatt). Svarer straks, og arbeider så i høyst tidPerKall sekunder. */
-function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las): void
+/**
+ * Ping i trinnvis modus (låsen er tatt). Svarer straks, og arbeider så i høyst tidPerKall sekunder.
+ * $tving: ?tving=1 fra pingen med nøkkel. $besok: kalt fra POST /api/oppfrisk (api/oppfrisk.php): aldri tving, og
+ * svarene er bare 204 (ingenting gjort) eller 202 {"status":"trinn"}, uten runde, trinn, fremdrift eller tider.
+ */
+function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las, bool $tving = false, bool $besok = false): void
 {
+    $tving = $tving && !$besok;
     require_once __DIR__ . '/../verktoy/trinnvis.php';
     $A = oppd_arbeidsmappe();
     $r = \Navigatoren\Bygg\trinn_les_runde($A);
@@ -476,7 +531,6 @@ function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las): void
         \Navigatoren\Bygg\trinn_forkast($A);
         $r = null;
     }
-    $tving = !empty($_GET['tving']);
     if ($r !== null && $tving) {
         oppd_logg($k, sprintf('Merk: tving=1: runde %s (trinn %s) forkastes, og en ny runde starter.', $r['id'], $r['trinn']));
         \Navigatoren\Bygg\trinn_forkast($A);
@@ -486,7 +540,7 @@ function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las): void
     if ($r === null) {
         if (time() < $neste && !$tving) {
             $slipp();
-            oppd_svar(200, ['status' => 'ikke nødvendig ennå', 'nesteTidligst' => oppd_tid($neste ?: null)]);
+            $besok ? oppd_svar_tomt() : oppd_svar(200, ['status' => 'ikke nødvendig ennå', 'nesteTidligst' => oppd_tid($neste ?: null)]);
             return;
         }
         try {
@@ -494,15 +548,17 @@ function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las): void
         } catch (Throwable $e) {
             $slipp();
             oppd_logg($k, 'FEIL. ' . $e->getMessage());
-            oppd_svar(503, ['feil' => 'Kan ikke lage arbeidsmappa.', 'status' => 503]);
+            $besok ? oppd_svar_tomt() : oppd_svar(503, ['feil' => 'Kan ikke lage arbeidsmappa.', 'status' => 503]);
             return;
         }
         $ny = true;
-        oppd_logg($k, sprintf('Start: ny trinnvis runde %s (tidPerKall %d s, kallTidsavbrudd %d s).', $r['id'], $k['tidPerKall'], $k['kallTidsavbrudd']));
+        oppd_logg($k, sprintf('Start: ny trinnvis runde %s (tidPerKall %d s, kallTidsavbrudd %d s)%s.', $r['id'], $k['tidPerKall'], $k['kallTidsavbrudd'],
+            $besok ? ', startet av et besøk' : ''));
     }
-    oppd_svar_og_fortsett(202, ['status' => 'trinn', 'nyRunde' => $ny, 'runde' => $r['id']] + \Navigatoren\Bygg\trinn_fremdrift($A, $r));
+    oppd_svar_og_fortsett(202, $besok ? ['status' => 'trinn']
+        : ['status' => 'trinn', 'nyRunde' => $ny, 'runde' => $r['id']] + \Navigatoren\Bygg\trinn_fremdrift($A, $r));
     try {
-        oppd_trinn_ping($k, $A, $r);
+        oppd_trinn_ping($k, $A, $r, $besok);
     } finally {
         $slipp();
     }
@@ -576,6 +632,8 @@ function oppdater_kjor(string $metode): void
             'antall' => $s['antall'] ?? null,
             'nesteTidligst' => oppd_tid($neste ?: null),
             'minsteAvstandSek' => (int) $k['minsteAvstand'],
+            // Besøksdrevet oppdatering (POST /api/oppfrisk): virker bare i trinnvis modus.
+            'besokende' => !$k['besokende'] ? 'av' : ($k['modus'] === 'trinnvis' ? 'på' : 'av (virker bare i trinnvis modus)'),
         ] + ($k['modus'] === 'trinnvis' ? [
             // Trinnvis: runden som pågår (trinn, fremdrift, antall ping), og den siste som ble ferdig eller feilet.
             'modus' => 'trinnvis',
@@ -595,7 +653,7 @@ function oppdater_kjor(string $metode): void
         return;
     }
     if ($k['modus'] === 'trinnvis') {
-        oppd_trinnvis($k, $metode, $neste, $las);
+        oppd_trinnvis($k, $metode, $neste, $las, !empty($_GET['tving']));
         return;
     }
     if ($metode === 'HEAD' || (time() < $neste && empty($_GET['tving']))) {

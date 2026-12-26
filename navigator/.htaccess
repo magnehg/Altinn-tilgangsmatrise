@@ -13,9 +13,10 @@ Options -Indexes
     RewriteRule ^api/?$ api/index.php [L,QSA]
 </IfModule>
 
-# Oppdateringssiden (/api/oppdater) sender svaret før hentingen er ferdig; komprimering ville holde det tilbake.
+# Oppdateringssiden (/api/oppdater) og besøksdrevet oppdatering (/api/oppfrisk) sender svaret før hentingen er
+# ferdig; komprimering ville holde det tilbake.
 <IfModule mod_setenvif.c>
-    SetEnvIf Request_URI "/api/oppdater" no-gzip=1
+    SetEnvIf Request_URI "/api/(oppdater|oppfrisk)" no-gzip=1
 </IfModule>
 
 <FilesMatch "\.(py|md|ser|tmp|eksempel|logg)$">

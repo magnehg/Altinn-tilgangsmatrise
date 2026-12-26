@@ -62,9 +62,10 @@ server {
 
     # PHP får stien med symlenken current løst opp ($realpath_root), så etter et bytte av utgave kjører PHP-FPM den nye
     # koden med en gang, uten at OPcache eller hurtigbufferen for stier må tømmes.
-    # Oppdateringssiden sender svaret før hentingen er ferdig (fastcgi_finish_request); uten komprimering, så svaret
-    # ikke holdes tilbake. Kalles av en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel.
-    location = /api/oppdater {
+    # Oppdateringssiden og besøksdrevet oppdatering (/api/oppfrisk, bare i trinnvis modus) sender svaret før hentingen
+    # er ferdig (fastcgi_finish_request); uten komprimering, så svaret ikke holdes tilbake. Oppdateringssiden kalles av
+    # en ekstern tjeneste med nøkkelen i hodet X-Oppdater-Nokkel. Samme regel som no-gzip i .htaccess.
+    location ~ ^/api/(oppdater|oppfrisk)$ {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root/api/index.php;

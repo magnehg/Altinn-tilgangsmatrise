@@ -220,6 +220,26 @@ Blir ikke runden ferdig i vinduet, fortsetter den ved første ping neste dag, og
 
 Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Fortsetter runden neste dag, er resten av dataene hentet senere; loggen sier fra ved bygget.
 
+#### Besøksdrevet oppdatering (anbefalt på webhotell)
+
+Har webhotellet ingen cron, kan de besøkende drive runden i bakgrunnen mens de ser forrige versjon av dataene. Hver økt i nettleseren sender høyst én liten forespørsel (`POST /api/oppfrisk`, med `sendBeacon`) når dataene er eldre enn 12 timer, og serveren gjør da høyst ett trinn, aldri oftere enn hvert `besokendeAvstand` sekund (60) uansett antall besøkende. Nye data vises først når hele runden er bygd og byttet (alt-eller-ingenting). Slik slår du det på:
+
+1. Legg til i `oppdatering` i `konfig/roller.php` (modus må være `trinnvis`; i samlet modus ignoreres valget):
+
+   ```php
+   'modus' => 'trinnvis',
+   'besokende' => true,
+   // 'besokendeAvstand' => 60,    // sekunder mellom to trinn drevet av besøk (standard 60)
+   // 'besokendeIpAvstand' => 300, // samme adresse driver høyst ett trinn per 5 minutter (0 = av)
+   // 'besokendeVentEtterFeil' => 21600, // etter en feilet runde starter et besøk ny runde tidligst etter 6 timer
+   ```
+
+2. Sjekk med `…/api/oppdater?status=1` (med nøkkel) at `"besokende": "på"`. Trinn fra besøk står i `logg/oppdatering.logg` med «(besøk)».
+3. La gjerne pingen 04:00–04:14 stå som reserve, så runden blir ferdig også på dager med få besøk. Pinger og besøk deler låsen, så de går aldri samtidig.
+4. Sjekk etter et døgn eller to i `?status=1` at `runde.avbrutteBesok` ikke stiger jevnt. Gjør den det, dreper webhotellet PHP-prosessen når en besøkende lukker fanen før trinnet er ferdig (CGI uten `fastcgi_finish_request` svarer først når trinnet er ferdig). Det skader ikke (trinnet telles ikke som feil, det som var lagret, beholdes, og neste trinn fortsetter), men da er det pingen som fullfører rundene. Du kan prøve det selv: `curl -X POST --max-time 1 https://<vert>/api/oppfrisk` med gamle data, og se i loggen om neste trinn melder «avbrutt utenfra».
+
+`/api/oppfrisk` tar ingen parametre, svarer `204` når ingenting skal gjøres og `202 {"status":"trinn"}` når et trinn starter, avviser andre nettsteder (`403`) og `GET`/`HEAD` (`405`), og har en grense per adresse (`429`). Adressene lagres aldri, bare en avkortet HMAC med dagens dato i nøkkelen, i `oppfrisk-adresser.json` i lagringsmappa. Utgåtte oppføringer slettes ved neste besøk som driver runden, og hele fila slettes når runden er ferdig. Detaljene står i README, «Besøksdrevet oppdatering (webhotell)». En egen server med cron eller ping hver time trenger ikke dette; la `besokende` stå av der.
+
 ## 8. Sjekk etter hver utrulling
 
 Fra en maskin med Node.js og Playwright (for eksempel en utviklermaskin med repoet):

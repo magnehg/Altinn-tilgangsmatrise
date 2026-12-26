@@ -78,5 +78,14 @@ return [
         // 'kallTidsavbrudd' => 30,    // sekunder: øvre grense for ett kall mot Altinn i trinnvis modus
         // 'maksFeiledePing' => 5,     // ping med feilede kall (eller drepte ping) før runden gis opp
         // 'maksRundealder' => 129600, // sekunder: en runde som ikke er ferdig etter 36 timer, startes på nytt
+
+        // Besøksdrevet oppdatering (bare trinnvis modus; ignoreres i samlet modus): true lar de besøkende drive runden i
+        // bakgrunnen, ett trinn om gangen, mens de gamle dataene vises. Siden sender da høyst én forespørsel per økt
+        // (POST /api/oppfrisk) når dataene er gamle. Pingen kan stå som reserve. Egen server med cron trenger det ikke.
+        // Se README, «Besøksdrevet oppdatering».
+        'besokende' => false,
+        // 'besokendeAvstand' => 60,    // sekunder fra forrige trinn (ping eller besøk) til et besøk kan gjøre et nytt
+        // 'besokendeIpAvstand' => 300, // sekunder: samme adresse (IPv6: /64) driver høyst ett trinn så ofte (0 = av)
+        // 'besokendeVentEtterFeil' => 21600, // sekunder: etter en feilet runde starter et besøk ny runde tidligst etter 6 t
     ],
 ];

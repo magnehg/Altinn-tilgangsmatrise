@@ -5,6 +5,8 @@ gang om repoets filer er endret på en måte testutgaven må følge opp. Repoets
 """
 
 INDEX = [
+    # Besøksdrevet oppdatering (POST /api/oppfrisk) finnes bare med PHP; testutgaven laster ikke skriptet.
+    ('<script defer src="assets/oppfrisk.js"></script>\n', ''),
     # Testutgavens stil og oppstartsskript (fetch for api/ må kobles om før app.js starter).
     ('<script type="module" src="assets/app.js"></script>',
      '<link rel="stylesheet" href="assets/testutgave.css">\n'

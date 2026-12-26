@@ -59,7 +59,8 @@ const UT_BRUK = 'Bruk: php utrull.php kjor [--tving] [--tillat-tilbakespoling] [
 const UT_KREVDE_FILER = [
     'navigator/index.html', 'navigator/.htaccess', 'navigator/router.php', 'navigator/nginx.conf.eksempel',
     'navigator/api/.htaccess', 'navigator/api/index.php', 'navigator/api/oppdater.php', 'navigator/api/roller.php',
-    'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/assets/app.js', 'navigator/assets/app.css',
+    'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/api/oppfrisk.php', 'navigator/assets/app.js',
+    'navigator/assets/app.css', 'navigator/assets/oppfrisk.js',
     'navigator/data/.htaccess', 'navigator/data/meta.json', 'navigator/konfig/.htaccess', 'navigator/verktoy/.htaccess',
     'navigator/verktoy/datamappe.php', 'navigator/verktoy/bygg-data-lib.php', 'navigator/verktoy/utrull.php',
     'navigator/verktoy/utrulling-felles.php',

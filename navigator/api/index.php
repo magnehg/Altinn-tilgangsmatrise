@@ -25,6 +25,8 @@
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET|POST /api/oppdater?nokkel=…   henter dataene på nytt i bakgrunnen (kalles av en ekstern tjeneste; se api/oppdater.php)
  *     med kode=1 i tillegg: be utrulleren se etter ny kode på GitHub (se api/github.php og verktoy/utrull.php)
+ *   POST /api/oppfrisk                besøksdrevet oppdatering (sendBeacon fra assets/oppfrisk.js): ett trinn i den
+ *     trinnvise runden når 'besokende' er på; ingen parametre, svarer 204 eller 202 {"status":"trinn"} (api/oppfrisk.php)
  *   POST /api/github                  webhooken fra GitHub (signert): legger et ønske om utrulling i køen (api/github.php)
  *   GET /api/utrulling?nokkel=…       status for den automatiske utrullingen fra GitHub (api/utrulling.php)
  *   GET /api/kart    plasseringene i Datakart-visningen (data/kart.json, laget av verktoy/bygg-data.php).
@@ -1202,6 +1204,11 @@ function kjor(): void
     if ($forste === 'oppdater' && rute() === 'oppdater') {
         require_once __DIR__ . '/oppdater.php'; // oppdatering av dataene, kalt av en ekstern tjeneste (se README)
         oppdater_kjor($metode);
+        return;
+    }
+    if ($forste === 'oppfrisk' && rute() === 'oppfrisk') {
+        require_once __DIR__ . '/oppfrisk.php'; // besøksdrevet oppdatering: ett trinn i den trinnvise runden (se README)
+        oppfrisk_kjor($metode);
         return;
     }
     if ($forste === 'github' && rute() === 'github') {

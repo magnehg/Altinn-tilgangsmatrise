@@ -1085,12 +1085,13 @@ async function innleggRute(D, api, rest, m, kropp) {
   if (m === 'DELETE') { for (const s of ['innlegg/', 'utkast/']) await skrivDok(s + gammel.id, { slettet: true }); return [200, { slettet: true }]; }
   if (!gammel && liste.length >= 500) throw new RFeil('Du kan ha høyst 500 innlegg.', 409, 'for-mange');
   const utkast = !om && b.utkast === true;
+  const skjult = om && b.skjult === true;
   const kategori = b.kategori ?? (gammel && gammel.kategori) ?? 'nyhet';
   if (!['nyhet', 'tips'].includes(kategori)) throw new RFeil('Ugyldig kategori.', 400, 'felt', { felt: 'kategori' });
   const x = {
-    id: rest[0] ?? tilfeldigHex(5), kategori, tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast, true),
+    id: rest[0] ?? tilfeldigHex(5), kategori, tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast && !skjult, true),
     forfatter: gammel ? gammel.forfatter : MERKE_BRUKER(t.id), tid: gammel && gammel.publisert ? gammel.tid : na(),
-    endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert),
+    endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert), ...(skjult && { skjult }),
   };
   await skrivDok((utkast ? 'utkast/' : 'innlegg/') + x.id, x);
   // Den andre utgaven skjules: et utkast av noe som er lagt ut, eller utkastet til det som nå legges ut.

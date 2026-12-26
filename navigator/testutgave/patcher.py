@@ -29,7 +29,7 @@ INDEX = [
 APP = [
     # Innleggene er brukertekst, ikke faste tekster: «Rediger tekster» lar dem stå.
     ('<article class="kort tips">', '<article class="kort tips" data-tu-ekstra>'),
-    ("      tittel.textContent = x.tittel;\n", "      tittel.textContent = x.tittel;\n      del.dataset.tuEkstra = '';\n"),
+    ("    if (x) tittel.textContent = x.tittel;\n", "    if (x) { tittel.textContent = x.tittel; del.dataset.tuEkstra = ''; }\n"),
     # Linjene i endringsloggen er data.
     ('return t && `<span class="endr-under">', 'return t && `<span class="endr-under" translate="no" data-tu-ekstra>'),
     # mailto virker ikke i claude.ai: adressen vises som tekst.
@@ -50,18 +50,14 @@ APP += [
      "    ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse, maskert'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n",
      "    ['navigator-tu-koder', 'Ditt arbeidsområde (testutgaven): delingskodene du har valgt å huske på denne enheten'],\n"
      "    ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"),
-    ("    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Ditt arbeidsområde: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],\n",
-     "    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Ditt arbeidsområde: arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport. I testutgaven svarer siden selv på disse kallene og lagrer i claude.ai (ingen server, ingen e-post).'],\n"),
-    ("kan eksporteres til PDF, Word, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>",
-     "kan kopieres som tabell, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>"),
-    ('<div><dt>Innlogging</dt><dd>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</dd></div>\n'
-     '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</dd></div>\n'
-     '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
-     '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</dd></div>\n',
-     '<div><dt>Innlogging</dt><dd>I testutgaven er det ingen e-post og ingen passord. Du bruker claude.ai-innloggingen din.</dd></div>\n'
-     '<div><dt>Deling</dt><dd>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</dd></div>\n'
-     '<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>\n'
-     '<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</dd></div>\n'),
+    ('<h3>Innlogging</h3>\n<p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n'
+     '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>\n'
+     '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
+     '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>',
+     '<h3>Innlogging</h3>\n<p>I testutgaven er det ingen e-post og ingen passord. Du bruker claude.ai-innloggingen din.</p>\n'
+     '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</p>\n'
+     '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
+     '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</p>'),
     ('Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer.',
      'Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: i testutgaven lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, lagret sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises. Favoritter og varsler lagres bare i nettleseren.'),
     # Favoritter og varsler ligger i nettleseren (roller-lokal.js), uten innlogging.

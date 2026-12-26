@@ -65,7 +65,10 @@ export function visSkriv(sted, x, ctx) {
   felt.querySelectorAll('a .skjult').forEach((e) => e.remove());
   if (om) {
     if (hentet) ctx.settInnFast(felt, x.fast);
-    felt.querySelectorAll('[data-fast]').forEach((e) => { e.contentEditable = 'false'; });
+    felt.querySelectorAll('[data-fast]').forEach((e) => {
+      e.contentEditable = 'false';
+      (e.querySelector('li:last-child') || e).append(h('button', { type: 'button', class: 'skriv-fjern', 'aria-label': 'Fjern feltet', title: 'Fjern feltet', onclick: () => { e.remove(); felt.focus(); husk(); } }, '×'));
+    });
     // Lenkene i den faste teksten har adresser; de gjøres om til objekter og sider.
     felt.querySelectorAll('a[href^="#/"]:not([data-obj])').forEach((a) => {
       if (a.closest('[data-fast]')) return;
@@ -207,6 +210,6 @@ export function visSkriv(sted, x, ctx) {
     h('div', { class: 'skriv-linje skriv-lagre' }, h('button', { type: 'submit', class: 'knapp' }, x && !x.utkast ? 'Lagre' : 'Legg ut'),
       om ? null : h('button', { type: 'button', class: 'knapp sekundar', onclick: () => send(true) }, x && !x.utkast ? 'Gjør om til utkast' : 'Lagre utkast'),
       h('a', { class: 'knapp sekundar', href: om ? location.hash : '#/tips', onclick: () => { ferdig = true; huskUtkast(id, null); if (om) ctx.ferdig(); } }, 'Avbryt'),
-      x && (!om || x.endret) ? h('button', { type: 'button', class: 'knapp sekundar', onclick: slett }, om ? 'Opprinnelig tekst' : 'Slett') : null));
-  sted.replaceChildren(h('div', { class: 'inn' }, h('h1', { class: 'h1', tabindex: '-1' }, om ? 'Rediger tekst' : x ? 'Rediger innlegg' : 'Nytt innlegg'), skjema));
+      x && (!om || (x.endret && !x.id.startsWith('om-ny-'))) ? h('button', { type: 'button', class: 'knapp sekundar', onclick: slett }, om ? 'Opprinnelig tekst' : 'Slett') : null));
+  sted.replaceChildren(h('div', { class: 'inn' }, h('h1', { class: 'h1', tabindex: '-1' }, om ? (x.tittel ? 'Rediger tekst' : 'Nytt kapittel') : x ? 'Rediger innlegg' : 'Nytt innlegg'), skjema));
 }

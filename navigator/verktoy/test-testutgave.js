@@ -778,7 +778,7 @@ let nettleser;
   sjekk('Rediger tekster: Altinn-navn som er lik en katalogtekst («Daglig leder»), kan ikke redigeres', !(await side.evaluate(() => [...document.querySelectorAll('[data-tu-tekst]')].some((e) => e.textContent.trim() === 'Daglig leder'))));
   await gaa(side, '#/om');
   await side.waitForTimeout(300);
-  sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Datakart», «Personvern»)', await side.evaluate(() => ['Datakart', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
+  sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Kjente mangler», «Personvern»)', await side.evaluate(() => ['Kjente mangler', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
   // forklaringen i «Om kartet» (boblen) kan redigeres, og merknaden «Tidlig versjon …» er borte
   await gaa(side, '#/datakart');
   await side.waitForSelector('.kart-om', { timeout: 10000 });
@@ -924,26 +924,26 @@ let nettleser;
   };
   // Et avsnitt på Om-siden med en lenke i (malen fra app.js): teksten kan endres, lenken beholdes.
   await gaa(side, '#/om');
-  await side.waitForSelector('#innhold p[data-tu-tekst] a[href="#/datakart"]', { timeout: 5000 }).catch(() => {});
-  const blandSel = await side.evaluate(() => { const a = [...document.querySelectorAll('#innhold p[data-tu-tekst] a[href="#/datakart"]')].find((x) => x.closest('p').dataset.tuTekst.includes('.mal.')); if (!a) return ''; const p = a.closest('p'); p.id = 'tu-test-bland'; return '#tu-test-bland'; });
+  await side.waitForSelector('#innhold p[data-tu-tekst] a[href="#/roller"]', { timeout: 5000 }).catch(() => {});
+  const blandSel = await side.evaluate(() => { const a = [...document.querySelectorAll('#innhold p[data-tu-tekst] a[href="#/roller"]')].find((x) => x.closest('p').dataset.tuTekst.includes('.mal.')); if (!a) return ''; const p = a.closest('p'); p.id = 'tu-test-bland'; return '#tu-test-bland'; });
   sjekk('Rediger tekster: avsnittet med lenke på Om-siden kan redigeres som én tekst (mal med lenke)', !!blandSel);
   const blandNokkel = blandSel ? await side.getAttribute(blandSel, 'data-tu-tekst') : '';
   if (blandSel && await apneRedigering(blandSel)) {
-    const iFelt = await side.evaluate(() => { const f = document.querySelector('#tu-tekstfelt'); const a = f.querySelector('a[href="#/datakart"]'); return [!!a, a && a.textContent, f.textContent.slice(0, 40)]; });
-    sjekk('Rediger tekster: lenken står som lenke i tekstfeltet', iFelt[0] && iFelt[1] === 'åpne Datakart', JSON.stringify(iFelt));
-    await side.evaluate(() => { const f = document.querySelector('#tu-tekstfelt'); const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) if (/\p{L}/u.test(t.nodeValue) && !t.parentElement.closest('.tu-plass, a')) { t.nodeValue = t.nodeValue.replace('Datakart', 'Kartet'); break; } });
+    const iFelt = await side.evaluate(() => { const f = document.querySelector('#tu-tekstfelt'); const a = f.querySelector('a[href="#/roller"]'); return [!!a, a && a.textContent, f.textContent.slice(0, 40)]; });
+    sjekk('Rediger tekster: lenken står som lenke i tekstfeltet', iFelt[0] && iFelt[1] === 'Ditt arbeidsområde', JSON.stringify(iFelt));
+    await side.evaluate(() => { const f = document.querySelector('#tu-tekstfelt'); const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) if (/\p{L}/u.test(t.nodeValue) && !t.parentElement.closest('.tu-plass, a')) { t.nodeValue = t.nodeValue.replace('lar en', 'hjelper en'); break; } });
     await side.click('#tu-lagre-tekst');
-    await side.waitForFunction(() => /^Kartet \(/.test(document.querySelector('#tu-test-bland, [data-tu-delt]') ? (document.querySelector('#tu-test-bland') || {}).textContent || '' : ''), null, { timeout: 5000 }).catch(() => {});
-    const etter = await side.evaluate(() => { const p = document.querySelector('#tu-test-bland'); const a = p && p.querySelector('a'); return p ? [p.textContent.slice(0, 30), a && a.getAttribute('href'), a && a.textContent, p.tagName] : null; });
-    sjekk('Rediger tekster: endret avsnitt med lenke vises med ny tekst og lenken er beholdt', !!etter && /^Kartet \(åpne Datakart\)/.test(etter[0]) && etter[1] === '#/datakart' && etter[2] === 'åpne Datakart', JSON.stringify(etter));
+    await side.waitForFunction(() => /^Ditt arbeidsområde hjelper en/.test(document.querySelector('#tu-test-bland, [data-tu-delt]') ? (document.querySelector('#tu-test-bland') || {}).textContent || '' : ''), null, { timeout: 5000 }).catch(() => {});
+    const etter = await side.evaluate(() => { const p = document.querySelector('#tu-test-bland'); const a = p && p.querySelector('a'); return p ? [p.textContent.slice(0, 40), a && a.getAttribute('href'), a && a.textContent, p.tagName] : null; });
+    sjekk('Rediger tekster: endret avsnitt med lenke vises med ny tekst og lenken er beholdt', !!etter && /^Ditt arbeidsområde hjelper en/.test(etter[0]) && etter[1] === '#/roller' && etter[2] === 'Ditt arbeidsområde', JSON.stringify(etter));
     const blandDok = lager.get('tekster/' + blandNokkel);
-    sjekk('Rediger tekster: avsnittet med lenke lagres som riktekst med originalen', !!blandDok && blandDok.format === 'html' && /<a href="#\/datakart">åpne Datakart<\/a>/.test(blandDok.tekst) && !!blandDok.original, JSON.stringify(blandDok).slice(0, 300));
+    sjekk('Rediger tekster: avsnittet med lenke lagres som riktekst med originalen', !!blandDok && blandDok.format === 'html' && /<a href="#\/roller">Ditt arbeidsområde<\/a>/.test(blandDok.tekst) && !!blandDok.original, JSON.stringify(blandDok).slice(0, 300));
     await gaa(les, '#/om');
-    await les.waitForFunction(() => [...document.querySelectorAll('#innhold p')].some((p) => /^Kartet \(åpne Datakart\)/.test(p.textContent)), null, { timeout: 5000 }).catch(() => {});
-    sjekk('Rediger tekster: andre ser avsnittet med lenken', await les.evaluate(() => [...document.querySelectorAll('#innhold p')].some((p) => /^Kartet \(åpne Datakart\)/.test(p.textContent) && p.querySelector('a[href="#/datakart"]'))));
+    await les.waitForFunction(() => [...document.querySelectorAll('#innhold p')].some((p) => /^Ditt arbeidsområde hjelper en/.test(p.textContent)), null, { timeout: 5000 }).catch(() => {});
+    sjekk('Rediger tekster: andre ser avsnittet med lenken', await les.evaluate(() => [...document.querySelectorAll('#innhold p')].some((p) => /^Ditt arbeidsområde hjelper en/.test(p.textContent) && p.querySelector('a[href="#/roller"]'))));
     await tilbakestillEn();
-    await side.waitForFunction(() => /^Datakart \(/.test((document.querySelector('#tu-test-bland') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
-    sjekk('Tilbakestill: avsnittet med lenke er som før', /^Datakart \(åpne Datakart\)/.test(await tekst(side, '#tu-test-bland')) && !lager.has('tekster/' + blandNokkel));
+    await side.waitForFunction(() => /^Ditt arbeidsområde lar en/.test((document.querySelector('#tu-test-bland') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    sjekk('Tilbakestill: avsnittet med lenke er som før', /^Ditt arbeidsområde lar en/.test(await tekst(side, '#tu-test-bland')) && !lager.has('tekster/' + blandNokkel));
   }
   // Korte ord i kjeden på Om-siden («Tilgang», «Tjenesteeier»)
   const kjedeEiere = await side.evaluate(() => { const k = document.querySelector('.kjede'); const ut = {}; if (!k) return ut; const w = document.createTreeWalker(k, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim()) ut[n.nodeValue.trim()] = window.__tuTekster.eier(n); return ut; });

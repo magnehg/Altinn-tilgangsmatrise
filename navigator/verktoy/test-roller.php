@@ -1242,6 +1242,11 @@ $x = hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'Hva dette er', 'tekst' => 
 $g = hent('GET', '/api/innlegg')['json'];
 sjekk('en tekst på Om-siden ligger i «tekster», ikke blant innleggene', $x['status'] === 201 && ($g['tekster']['om-hva']['tittel'] ?? '') === 'Hva dette er' && !in_array('om-hva', array_column($g['innlegg'], 'id'), true), vis($x));
 sjekk('Om-teksten: gammel utgave gir 409, ukjent innlegg 404', hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'x', 'tekst' => 'y', 'endret' => null], n($SKR))['status'] === 409 && hent('PUT', '/api/innlegg/finnes-ikke', $ny, n($SKR))['status'] === 404);
+$k = hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => '', 'skjult' => true, 'endret' => null], n($SKR));
+sjekk('et slettet kapittel på Om-siden trenger ingen tekst og er merket skjult; ellers kreves tekst', $k['status'] === 201 && $k['json']['skjult'] === true
+    && hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => '', 'endret' => $k['json']['endret']], n($SKR))['status'] === 400
+    && !isset(hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => 'x', 'endret' => $k['json']['endret']], n($SKR))['json']['skjult']), vis($k));
+hent('DELETE', '/api/innlegg/om-roller', ['endret' => hent('GET', '/api/innlegg')['json']['tekster']['om-roller']['endret']], n($SKR));
 $e = array_column(hent('GET', '/api/innlegg')['json']['innlegg'], 'endret', 'id')[$iid];
 sjekk('slett; med en gammel utgave 409', hent('DELETE', '/api/innlegg/om-hva', ['endret' => $x['json']['endret']], n($SKR))['status'] === 200 && hent('DELETE', "/api/innlegg/$iid", ['endret' => $forst], n($SKR))['status'] === 409
     && hent('DELETE', "/api/innlegg/$iid", ['endret' => $e], n($SKR))['status'] === 200

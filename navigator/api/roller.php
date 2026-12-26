@@ -2351,6 +2351,7 @@ function r_innlegg_rute(array $rest, string $m): array
         throw new RFeil('Du kan ha høyst ' . R_MAKS_INNLEGG . ' innlegg.', 409, 'for-mange');
     }
     $utkast = !$om && ($b['utkast'] ?? false) === true;
+    $skjult = $om && ($b['skjult'] ?? false) === true; // et slettet kapittel på Om-siden
     $kategori = $b['kategori'] ?? $gammel['kategori'] ?? R_INNLEGG_KATEGORIER[0];
     if (!in_array($kategori, R_INNLEGG_KATEGORIER, true)) {
         throw new RFeil('Ugyldig kategori.', 400, 'felt', ['felt' => 'kategori']);
@@ -2359,14 +2360,14 @@ function r_innlegg_rute(array $rest, string $m): array
         'id' => $rest[0] ?? bin2hex(random_bytes(5)),
         'kategori' => $kategori,
         'tittel' => r_tekst($b['tittel'] ?? '', 'tittel', 120, true),
-        'tekst' => r_tekst($b['tekst'] ?? '', 'tekst', R_INNLEGG_MAKS, !$utkast, true),
+        'tekst' => r_tekst($b['tekst'] ?? '', 'tekst', R_INNLEGG_MAKS, !$utkast && !$skjult, true),
         'forfatter' => $gammel['forfatter'] ?? $navn,
         // Datoen settes når innlegget publiseres første gang, og endres ikke av rettelser.
         'tid' => $gammel === null || !$gammel['publisert'] ? time() : $gammel['tid'],
         'endret' => $gammel === null ? time() : r_ny_endret($gammel),
         'utkast' => $utkast,
         'publisert' => !$utkast || ($gammel['publisert'] ?? false),
-    ];
+    ] + ($skjult ? ['skjult' => true] : []);
     $liste[$i ?? count($liste)] = $x;
     r_skriv($sti, ['innlegg' => $liste]);
     return [$gammel === null ? 201 : 200, r_innlegg_visning($x)];

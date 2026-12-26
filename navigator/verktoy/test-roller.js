@@ -309,7 +309,7 @@ let server;
     }
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
-    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 13 && !ulike.length, ulike.map((id) => {
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 8 && !ulike.length, ulike.map((id) => {
       const k = ['tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
@@ -324,6 +324,32 @@ let server;
     await p.click('button:has-text("Opprinnelig tekst")');
     await p.waitForFunction(() => /Hva tilganger.no er/.test((document.querySelector('#om-hva h2') || {}).textContent));
     sjekk('Om-siden: «Opprinnelig tekst» gir teksten fra koden tilbake', (await les())['om-hva'].tekst === for_['om-hva'].tekst);
+    // Felt fjernes, kapitler slettes, hentes tilbake og legges til.
+    await p.click('#om-hva .tips-valg button');
+    await p.click('#skriv-tekst .kjede .skriv-fjern');
+    await p.click('.skriv-lagre button[type="submit"]');
+    await p.waitForSelector('#om-hva .tips-valg button');
+    sjekk('Om-siden: et felt kan fjernes i editoren', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')) && !/×/.test(await p.textContent('#om-hva')));
+    for (const id of ['om-hva', 'om-lisenser']) { await p.click(`#${id} button:has-text("Slett")`); await p.waitForFunction((x) => !document.getElementById(x) && document.querySelector('.om-nytt'), id); }
+    const toc = () => p.$$eval('.om-toc li', (l) => l.map((x) => x.textContent).join('|'));
+    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Enkelttilganger\|2Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('1. '), await toc());
+    await p.click('button:has-text("Hent tilbake «Hva")');
+    await p.waitForSelector('#om-hva .tips-valg button');
+    sjekk('Om-siden: et slettet kapittel kan hentes tilbake med teksten det hadde', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')));
+    await p.click('button:has-text("Nytt kapittel")');
+    await p.fill('#skriv-tittel', 'Spørsmål og svar');
+    await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
+    await p.click('.skriv-lagre button[type="submit"]');
+    await p.waitForSelector('[id^=om-ny-] .tips-valg button');
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /7Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    await bilde(p, 'INN5-om-kapitler');
+    await p.click('[id^=om-ny-] button:has-text("Slett")');
+    await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));
+    sjekk('Om-siden: et nytt kapittel kan slettes', !/Spørsmål/.test(await toc()));
+    // En lagret tekst som bare er et felt som er fjernet fra koden, viser teksten fra koden.
+    await p.evaluate(async () => { await fetch('api/innlegg/om-mangler', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: JSON.stringify({ tittel: 'Mangler i datafilene', tekst: '[[fast:mangler]]', endret: ((await (await fetch('api/innlegg')).json()).tekster['om-mangler'] || {}).endret || null }) }); });
+    await p.goto(BASIS + '/#/tips'); await p.reload(); await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-mangler .tips-valg button');
+    sjekk('Om-siden: egen tittel beholdes når feltet i teksten ikke finnes lenger', /Mangler i datafilene/.test(await p.textContent('#om-mangler h2')) && await p.locator('#om-mangler li').count() > 2, await p.textContent('#om-mangler'));
     await kp.close();
   }
   sjekk('tomt arbeidsområde (RS08)', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));

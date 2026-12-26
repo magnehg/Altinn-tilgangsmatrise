@@ -1700,13 +1700,6 @@ const REST_KATEGORI = [
 const SENTRALE_FELT = new Set(['title', 'description', 'status', 'hasCompetentAuthority', 'availableForType', 'delegable']);
 let kortTeller = 0;
 
-/** Kildene til navnene og forklaringene av statusene (lenkene i «Om dataene», avsnittet Behandling). */
-const STATUSKILDER = {
-  studio: 'https://github.com/Altinn/altinn-studio/blob/c4e645bea2e35c81983f3b7a4443c1420b3f17b5/src/Designer/frontend/resourceadm/language/src/nb.json#L117',
-  cpsv: 'https://github.com/Informasjonsforvaltning/cpsv-ap-no/blob/d2c873467c2339bdf5356f7e5fe8429773f119e5/docs/KlassenOffentligTjeneste.adoc#L296-L321',
-  fdk: 'https://github.com/Informasjonsforvaltning/fdk-reference-data/blob/de29644d589b0a746d50250f713a14d468319359/src/main/resources/rdf/adms-status.ttl#L26-L30',
-  dok: 'https://github.com/Altinn/altinn-studio-docs/blob/db5ad13d9f4e42954e7a5ce7b62ed43b82bdc51d/content/api/resourceregistry/resource/_index.nb.md#L89',
-};
 /** Statusene som regnes som normale (grønn pille, ingen varsel): Fullført og Aktiv. Navn, forklaring og kilde for hver kode
  *  kommer fra API-et (feltet status i detaljene: verdi.tekst, verdi.forklaring og verdi.kilde; se verktoy/statuser.php). */
 const NORMAL_STATUS = new Set(['Completed', 'Active']);
@@ -3030,30 +3023,19 @@ async function visRoller(rute, nr) {
 }
 
 /* ---------- #/om: Om tjenesten ---------- */
-const KILDETITLER = [
-  [/accesspackages\/export/, 'Tilgangspakker og fullmaktsområder'],
-  [/accesspackages\/package\//, 'Tjenester per tilgangspakke'],
-  [/roles\/\{id\}\/packages/, 'Tilgangspakker per rolle'],
-  [/meta\/info\/roles$/, 'Roller'],
-  [/resourcelist/, 'Tjenesteregisterets ressursliste'],
-  [/policy\/rules/, 'Policy-regler per tjeneste'],
-];
-const OM_DELER = [
-  ['hva', 'Hva tilganger.no er'], ['enkelttilganger', 'Enkelttilganger'], ['roller', 'Roller og tilgangspakker'], ['kilder', 'Kilder'], ['behandling', 'Behandling'], ['datakart', 'Datakart'], ['mangler', 'Kjente mangler'],
-  ['egne-roller', 'Ditt arbeidsområde'], ['personvern', 'Personvern'], ['oppdatering', 'Oppdatering'], ['teknisk', 'Teknisk'], ['lisenser', 'Lisenser'],
-];
+const OM_DELER = {
+  hva: 'Hva tilganger.no er', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
+  'egne-roller': 'Ditt arbeidsområde', personvern: 'Personvern', lisenser: 'Lisenser',
+};
 async function visOm(rute, nr) {
   // Om-siden bruker tall for hele datasettet, uten filtre.
-  const [m, kartData, innlegg] = await Promise.all([
+  const [m, innlegg] = await Promise.all([
     api('meta', { filtre: false }),
-    api('kart', { filtre: false }).catch(() => null),
     Promise.race([hentInnlegg().catch(() => null), new Promise((r) => { setTimeout(r, 1500); })]), // siden venter ikke lenge på dem
   ]);
   if (nr !== tilstand.teller) return;
-  const kt = (kartData && kartData.tema) || {};
   const a = m.antall;
   const km = m.kjenteMangler || {};
-  const kilder = (m.kildebeskrivelser && m.kildebeskrivelser.length ? m.kildebeskrivelser : (m.kilder || []).map((url) => ({ url, beskrivelse: '' })));
   const ukjente = km.rollekoderUtenTreff || [];
   // Rollelisten delt opp etter hva «rollene» er (meta.rollegrupper), med navnene på det som ikke står i søket (meta.rolleoversikt).
   const rg = m.rollegrupper || {};
@@ -3063,9 +3045,12 @@ async function visOm(rute, nr) {
   const pakkekoder = km.pakkeIderSomRollekode || navnI('pakkekode').map((r) => r.id);
   const andreKoder = navnI('intern-kode', 'ukjent').map((r) => r.id);
   // rollenavnene fra dataene (som «Organisasjonsledd i offentlig sektor») står i et eget span, så testene kan skille dem fra teksten
-  const navneliste = (l) => `<span class="om-rollenavn">${l.map((r) => esc(r.navn)).join(', ')}</span>`;
+  // data-fast er felt som følger dataene. I redigeringen kan de fjernes, men ikke skrives i.
+  const felt = (id, html, klasse = '') => `<span${klasse && ` class="${klasse}"`} data-fast="${id}">${html}</span>`;
+  const antall = (id, n) => felt(id, fmt(n));
+  const navneliste = (g) => felt(`navn-${g}`, navnI(g).map((r) => esc(r.navn)).join(', '), 'om-rollenavn');
   const TEKNISK = {
-    hovedadministrator: 'Hovedadministrator (intern mal): Altinns liste over tilgangspakkene den som har tilgangspakken Hovedadministrator, kan gi videre. Den vises på <a href="#/pakke/hovedadministrator">tilgangspakken Hovedadministrator</a>.',
+    hovedadministrator: 'Hovedadministrator (intern mal): Altinns liste over tilgangspakkene den som har tilgangspakken Hovedadministrator, kan gi videre. Den vises på tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>.',
     rettighetshaver: 'Rettighetshaver: koblingen som lagres når noen får delegert tilgangspakker eller enkelttilganger.',
     'appstyrt-rettighetshaver': 'Appstyrt rettighetshaver: delegering som en app styrer, for eksempel for én instans.',
     agent: 'Agent: koblingen ved klientdelegering, når et regnskaps- eller revisorfirma gir en ansatt tilgang til en kunde.',
@@ -3076,14 +3061,14 @@ async function visOm(rute, nr) {
     ['Roller i Enhetsregisteret', rg.er, 'Personroller som daglig leder, styrets leder, innehaver, regnskapsfører og revisor. Den som er oppført med rollen, får tilgangspakkene som hører til, automatisk. Noen roller, som prokura og signatur, gir ingen tilganger i Altinn. Regnskapsfører- og revisorrollen ligger vanligvis på firmaet; de ansatte får tilgang gjennom klientdelegering.'],
     ['Privatperson', rg.folkeregisteret, 'Fra Folkeregisteret. Den som er registrert, får tilgangspakkene for privatpersoner automatisk.'],
     ['Konkursbo administrator', rg.konkursbo, 'Bostyreren gir rollen til en medhjelper, som da automatisk får tilgangspakkene Hovedadministrator, Konkursbo lesetilgang og Konkursbo skrivetilgang for hvert konkursbo.'],
-    ['Vergemålsområder', rg.vergemal, `Fra Vergemålsregisteret (Sivilrettsforvaltningen). Den som er oppnevnt som verge for et område, får tilgangspakken for området automatisk. ${fmt((rg.vergemal || 0) - vergeUten.length)} områder er det samme som en tilgangspakke og vises bare som tilgangspakken.${vergeUten.length ? ` ${fmt(vergeUten.length)} gir ingen tilganger i Altinn i dag: ${navneliste(vergeUten)}.` : ''}`],
-    ['Roller i Digitalt dødsbo', rg.dodsbo, `Fra domstolene: ${navneliste(navnI('dodsbo'))}. Tildeles av tingretten eller gis mellom arvinger.`],
+    ['Vergemålsområder', rg.vergemal, `Fra Vergemålsregisteret (Sivilrettsforvaltningen). Den som er oppnevnt som verge for et område, får tilgangspakken for området automatisk. ${fmt((rg.vergemal || 0) - vergeUten.length)} områder er det samme som en tilgangspakke og vises bare som tilgangspakken.${vergeUten.length ? ` ${fmt(vergeUten.length)} gir ingen tilganger i Altinn i dag: ${navneliste('vergemal')}.` : ''}`],
+    ['Roller i Digitalt dødsbo', rg.dodsbo, `Fra domstolene: ${navneliste('dodsbo')}. Tildeles av tingretten eller gis mellom arvinger.`],
     ['Brukertype', rg.brukertype, 'Selvregistrert bruker. Opprettes automatisk og kan ikke tildeles.'],
-    ['Andre registreringer i Enhetsregisteret (gir ingen tilganger)', rg['er-relasjon'], `Beskriver forholdet mellom to enheter, ikke noe en person har: ${navneliste(navnI('er-relasjon'))}.`],
+    ['Andre registreringer i Enhetsregisteret (gir ingen tilganger)', rg['er-relasjon'], `Beskriver forholdet mellom to enheter, ikke noe en person har: ${navneliste('er-relasjon')}.`],
     ['Tekniske koblinger i Altinn', rg.teknisk, `Står i rollelisten i Altinn, men er ikke noe man tildeles eller har. ${navnI('teknisk').map((r) => TEKNISK[r.id] || esc(r.navn)).join(' ')}`],
-    ['Koder i tjenestenes regler', (rg['intern-kode'] || 0) + (rg.ukjent || 0) + (rg.pakkekode || 0), `Koder som står i reglene til enkelte tjenester, men som ingen kan ha: ${[...andreKoder, ...pakkekoder].map(kode).join(', ')}. Id-ene for tilgangspakker brukt som rollekode er trolig feil i tjenestens regel.`],
+    ['Koder i tjenestenes regler', (rg['intern-kode'] || 0) + (rg.ukjent || 0) + (rg.pakkekode || 0), `Koder som står i reglene til enkelte tjenester, men som ingen kan ha: ${felt('koder', [...andreKoder, ...pakkekoder].map(kode).join(', '))}. Id-ene for tilgangspakker brukt som rollekode er trolig feil i tjenestens regel.`],
   ].filter(([, n]) => n);
-  const seksjon = (id, nr, tittel, innhold) => `<section id="om-${id}" class="om-seksjon" aria-labelledby="h-${id}"><h2 id="h-${id}" tabindex="-1"><span class="om-nr">${nr}. </span><span data-om-tittel>${tittel}</span></h2><div class="om-innhold">${innhold}</div></section>`;
+  const seksjon = (id, innhold) => `<section id="om-${id}" class="om-seksjon" aria-labelledby="h-${id}"><h2 id="h-${id}" tabindex="-1"><span class="om-nr"></span><span data-om-tittel>${OM_DELER[id]}</span></h2><div class="om-innhold">${innhold}</div></section>`;
   const kjede = ['Fullmaktsområde', 'Tilgangspakke', 'Tilgang', 'Tjeneste', 'Tjenesteeier'];
   // Ikonene i kjeden: rutenett = område, eske = tilgangspakke, nøkkel = tilgang, dokument = tjeneste, bygning = tjenesteeier.
   const KJEDE_IKON = {
@@ -3094,14 +3079,14 @@ async function visOm(rute, nr) {
     'Tjenesteeier': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 H21 M5 21 V10 M19 21 V10 M9 21 V10 M15 21 V10 M2.5 10 H21.5 L12 3.5 Z"/></svg>',
   };
   const mangler = [
-    km.tjenesterUtenRegler != null ? `${fmt(km.tjenesterUtenRegler)} av ${fmt(a.tjenester)} tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.` : null,
-    ukjente.length ? `${pl(ukjente.length, 'rollekode', 'rollekoder')} i tjenestenes regler finnes ikke i rollelisten i Altinn.${rg.dodsbo ? ` ${fmt(rg.dodsbo)} av dem er roller i Digitalt dødsbo og vises med lesbart navn.` : ''}`
-      + (pakkekoder.length ? ` ${fmt(pakkekoder.length)} er id-er for tilgangspakker brukt som rollekode (${pakkekoder.map(kode).join(', ')}), trolig feil i tjenestens regel.` : '')
-      + (andreKoder.length ? ` Resten er interne koder eller koder ingen kan ha (${andreKoder.map(kode).join(', ')}).` : '')
+    km.tjenesterUtenRegler != null ? `${antall('uten-regler', km.tjenesterUtenRegler)} av ${antall('antall-tjenester', a.tjenester)} tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.` : null,
+    ukjente.length ? `${felt('ukjente-koder', pl(ukjente.length, 'rollekode', 'rollekoder'))} i tjenestenes regler finnes ikke i rollelisten i Altinn.${rg.dodsbo ? ` ${fmt(rg.dodsbo)} av dem er roller i Digitalt dødsbo og vises med lesbart navn.` : ''}`
+      + (pakkekoder.length ? ` ${antall('pakkekoder', pakkekoder.length)} er id-er for tilgangspakker brukt som rollekode (${felt('liste-pakkekoder', pakkekoder.map(kode).join(', '))}), trolig feil i tjenestens regel.` : '')
+      + (andreKoder.length ? ` Resten er interne koder eller koder ingen kan ha (${felt('liste-koder', andreKoder.map(kode).join(', '))}).` : '')
       + ' Disse vises ikke som roller, bare under «Alle» i detaljkortet for tjenesten.' : null,
-    km.tjenesterUtenRegisterpost ? `${fmt(km.tjenesterUtenRegisterpost)} tjenester finnes bare i pakke-API-et og ikke i tjenesteregisterets ressursliste. For dem viser vi bare feltene pakke-API-et har.` : null,
-    km.ukjentePakkerIRegler && km.ukjentePakkerIRegler.length ? `${pl(km.ukjentePakkerIRegler.length, 'pakke', 'pakker')} i reglene finnes ikke i pakkeeksporten: ${km.ukjentePakkerIRegler.map((k) => `<code class="mono">${esc(k)}</code>`).join(', ')}.` : null,
-    km.tjenesterUtenEier ? `${fmt(km.tjenesterUtenEier)} tjenester mangler tjenesteeier.` : null,
+    km.tjenesterUtenRegisterpost ? `${antall('uten-registerpost', km.tjenesterUtenRegisterpost)} tjenester finnes bare i pakke-API-et og ikke i tjenesteregisterets ressursliste. For dem viser vi bare feltene pakke-API-et har.` : null,
+    km.ukjentePakkerIRegler && km.ukjentePakkerIRegler.length ? `${felt('ukjente-pakker', pl(km.ukjentePakkerIRegler.length, 'pakke', 'pakker'))} i reglene finnes ikke i pakkeeksporten: ${felt('liste-ukjente-pakker', km.ukjentePakkerIRegler.map(kode).join(', '))}.` : null,
+    km.tjenesterUtenEier ? `${antall('uten-eier', km.tjenesterUtenEier)} tjenester mangler tjenesteeier.` : null,
     'Tilgangspakker per rolle er hentet for én organisasjonsform (variant KOMM). For noen roller gir andre organisasjonsformer andre pakker; for eksempel står tilgangspakken Forretningsforer eiendom ikke på rollen Forretningsfører, og to tilgangspakker for norskregistrerte utenlandske foretak (NUF) står ikke på noen rolle.',
   ].filter(Boolean);
   const nokler = [
@@ -3116,123 +3101,120 @@ async function visOm(rute, nr) {
     [NOKLER.bredde, 'Full sidebredde'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'],
   ];
-  const ruter = [
-    ['/api/meta', 'Når dataene ble hentet, antall, kilder, kjente mangler, temaliste og tall for valgte filtre'],
-    ['/api/omrader', 'Fullmaktsområder med tilgangspakker'],
-    ['/api/pakke/{id}', 'Tilgangspakke med rollene den følger automatisk av, og tilganger'],
-    ['/api/tjeneste/{id}', 'Tjeneste med alle felt, eier og hvem som gir den (med ?alle=1 også hele posten og reglene)'],
-    ['/api/rolle/{id}', 'Rolle med pakker og direkte tilganger'],
-    ['/api/eier/{id}', 'Tjenesteeier med tjenester'],
-    ['/api/sok?q=…', 'Søk i pakker, tjenester, roller og eiere; med «Data for» bare treff som gjelder utvalget'],
-    ['/api/enkelttilganger', 'Tjenestene gruppert per tjenesteeier, med om de kan delegeres enkeltvis (?q=…, ?eier=…, ?enkeltvis=1|0|alle)'],
-    ['/api/tjenester', 'Tjenestene gruppert per tjenesteeier; med «Data for» bare tjenestene i pakkene som vises'],
-    ['/api/rolleliste', 'Rollene, med antall tilgangspakker'],
-    ['/api/kart', 'Plasseringer og koblinger for Datakart (tema, koordinater og temafelt, i kompakt koding)'],
-    ['/api/innlegg', 'Innleggene på Nyheter, tips og triks (også POST, PUT og DELETE for skribenter)'],
-    ['/api/konto, /api/arbeidsomrade/…, /api/delt', 'Ditt arbeidsområde: innlogging med e-post, arbeidsområder, roller, skreddersydde pakker, samlet tilgang og eksport (også POST, PUT og DELETE; se api/roller.php)'],
-    ['/api/konto/folger, /api/tilbakemelding', 'Favoritter og varsler (GET og PUT), og tilbakemeldinger (POST)'],
-  ];
-  const tittelFor = (url) => (KILDETITLER.find(([re]) => re.test(url)) || [null, 'Kilde'])[1];
-  const behandling = [
-    ['Sammenslåing', 'Pakkene kobles til fullmaktsområder, roller og tjenester. Handlingene per tjeneste (Les, Skriv, Signer …) kommer fra policy-reglene. Alle felt fra tjenesteregisteret tas med, med bokmålsverdien der feltet finnes på flere språk.'],
-    ['Enkelttilganger', 'En tjeneste kan delegeres enkeltvis når feltet delegable er sann i tjenesteregisteret. Feltet visible (synlig) tas med og vises når en delegerbar tjeneste er merket som ikke synlig.'],
-    ['Status', `Statusen vises med navnene fra ${nyttVinduLenke(STATUSKILDER.studio, 'Altinn Studio')}: Fullført, Under utvikling, Avviklet og Trukket tilbake. Forklaringen av Fullført er fra ${nyttVinduLenke(STATUSKILDER.cpsv, 'CPSV-AP-NO')}, og av Avviklet fra EU-vokabularet i ${nyttVinduLenke(STATUSKILDER.fdk, 'Felles datakatalog')} («Frarådet»). Aktiv og Nedlagt er ikke blant Altinns faste verdier, men brukes av noen tjenesteeiere; Aktiv står i eksempler i ${nyttVinduLenke(STATUSKILDER.dok, 'API-dokumentasjonen')}.`],
-    ['Rollekoder i regler', 'Rollekodene i policy-reglene kobles mot rollelisten på kode eller eldre kode, uten å skille mellom store og små bokstaver. Koder uten treff merkes etter hva de er (roller i Digitalt dødsbo, interne koder, id-er for tilgangspakker eller ukjente koder).'],
-    ['Rollelisten', 'Hver «rolle» merkes med hva den er: rolle i Enhetsregisteret, Privatperson, Konkursbo administrator, vergemålsområde, brukertype, rolle i Digitalt dødsbo, registrering mellom enheter, teknisk kobling eller kode i reglene. Vergemålsområdene som har en egen tilgangspakke, slås sammen med pakken. Den interne Hovedadministrator-rollen tas ut av pakkenes roller; listen over pakkene den som har tilgangspakken Hovedadministrator, kan gi videre, legges på den pakken.'],
-    ['Alle virksomheter', 'Alle tilgangspakker for virksomheter vises for alle virksomheter, slik Altinn gjør. Altinn skiller bare mellom pakker for privatpersoner og for virksomheter, ikke mellom typer virksomheter.'],
-    ['Data for', 'Valget står øverst i Innstillinger, ved siden av søkefeltet: Virksomheter, Privatperson eller Alle. Hva som gjelder, kommer fra gruppen fullmaktsområdet tilhører i kilden (Organisasjon eller Person; Person vises som Privatperson). For enkelttilganger brukes feltet availableForType i tjenesteregisteret. Tjenester der feltet ikke er oppgitt, vises for begge.'],
-  ];
   $('#innhold').innerHTML = `<div class="inn om">
 <nav class="om-toc" aria-label="Innhold på siden"><p class="etikett"><span>Innhold</span></p>
-<ol>${OM_DELER.map(([id, t], i) => `<li><a href="#/om/${id}"${rute.del === id ? ' aria-current="location"' : ''}><span class="nr">${i + 1}</span><span>${t}</span></a></li>`).join('')}</ol></nav>
+<ol></ol></nav>
 <article class="om-tekst">
 <p class="etikett"><span>Brukerveiledning</span></p>
 <section id="om-ingress"><h1 class="h1" tabindex="-1"><span data-om-tittel>Om tjenesten</span></h1>
 <p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
-<div class="om-innhold ingress"><p>tilganger.no viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p></div></section>
+<div class="om-innhold ingress"><p>tilganger.no viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hva de ulike tilgangene er, og hva dataene ikke dekker.</p></div></section>
 <p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^Data hentet /, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^Data hentet /, ''))}.</span></p>
-${seksjon('hva', 1, 'Hva tilganger.no er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
+${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
 <ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span class="kjede-boks">${KJEDE_IKON[k]}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
 <p>tilganger.no er et privat initiativ fra ${nyttVinduLenke('https://magnehg.no', 'Magne Haagen Grøtting')}.</p>
 <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
-${seksjon('enkelttilganger', 2, 'Enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
+${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). <span data-fast="antall-enkelt">${fmt(a.enkelttilganger)}</span> av <span data-fast="antall-tjenester">${fmt(a.tjenester)}</span> tjenester kan delegeres enkeltvis, og <span data-fast="antall-ikke-enkelt">${fmt(a.tjenester - a.enkelttilganger)}</span> kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> tilganger.no viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av rollene du har i Enhetsregisteret, tilgangspakkene og enkelttilgangene du har fått, og av reglene til tjenesteeieren.</p>`)}
-${seksjon('roller', 3, 'Roller og tilgangspakker', `<p>Det som kan deles ut i Altinn, er <strong>tilgangspakker</strong> og <strong>enkelttilganger</strong>. Noe kommer også automatisk, fordi du er oppført i et register. Den som er oppført som for eksempel daglig leder eller styreleder i Enhetsregisteret, får automatisk en rekke tilgangspakker, også tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>. Den som er oppført som revisor, får automatisk tilgangspakkene Ansvarlig revisor og Revisormedarbeider. På hver tilgangspakke står det hvilke roller den følger automatisk av.</p>
+${seksjon('roller', `<p>Det som kan deles ut i Altinn, er <strong>tilgangspakker</strong> og <strong>enkelttilganger</strong>. Noe kommer også automatisk, fordi du er oppført i et register. Den som er oppført som for eksempel daglig leder eller styreleder i Enhetsregisteret, får automatisk en rekke tilgangspakker, også tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>. Den som er oppført som revisor, får automatisk tilgangspakkene Ansvarlig revisor og Revisormedarbeider. På hver tilgangspakke står det hvilke roller den følger automatisk av.</p>
 <p>Tallet «Roller» (<span data-fast="antall-roller">${fmt(a.roller)}</span>) teller rollene i Enhetsregisteret, Privatperson og Konkursbo administrator. Rollelisten i Altinn inneholder mer enn roller; slik er den delt opp:</p>
-<dl class="om-dl" data-fast="rollelisten">${rolleRader.map(([t, n, x]) => `<div><dt>${t} (${fmt(n)})</dt><dd>${x}</dd></div>`).join('')}</dl>
+${rolleRader.map(([t, n, x], i) => `<p><strong>${t} (${antall(`gruppe-${i + 1}`, n)}).</strong> ${x}</p>`).join('\n')}
 <p>Tekniske koblinger og koder i reglene er ikke noe man tildeles eller har. De står ikke i søket, rollelistene eller tallene, bare under «Alle» i detaljkortet for tjenesten.</p>`)}
-${seksjon('kilder', 4, 'Kilder', `<p>Alt hentes fra Altinns åpne API-er under <code class="mono">https://platform.altinn.no</code>. Dataene ble hentet <span data-fast="hentet">${esc(norskDato(m.hentet))}</span>.</p>
-<div class="om-kilder" data-fast="kilder">${kilder.map((k) => `<div><div class="om-kilde-tittel">${esc(tittelFor(k.url))}</div><code class="mono om-url">${esc(k.url)}</code>${k.beskrivelse ? `<div class="om-kilde-tekst">${esc(k.beskrivelse)}</div>` : ''}</div>`).join('')}</div>`)}
-${seksjon('behandling', 5, 'Behandling', `<p>Skriptet <code class="mono kodeord">verktoy/bygg-data.php</code> slår sammen kildene til flate JSON-filer i <code class="mono kodeord">data/</code>.</p>
-<dl class="om-dl">${behandling.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('')}</dl>`)}
-${seksjon('datakart', 6, 'Datakart', `<p>Datakart (<a href="#/datakart">åpne Datakart</a>) viser de samme dataene som Utforsk, i to visninger: klyngeoversikten og «Hvem eier hva». Bryteren «Klyngeoversikt | Hvem eier hva» øverst i Datakart bytter mellom dem. Visningen står i adressen, så en lenke viser det samme for den du deler den med, og Tilbake i nettleseren går til forrige visning. Bryteren «Utforsk | Datakart | Ditt arbeidsområde» øverst på siden bytter mellom Utforsk og Datakart; begge beholder det du har valgt.</p>
-<dl class="om-dl">
-<div><dt>Klyngeoversikt</dt><dd>Ett fullmaktsområde som et tre: området øverst, gruppene side om side under, og tjenestene under gruppen sin, med en pil fra hver gruppe som gir tjenesten. En tjeneste i flere grupper står én gang. Velg området i listen over grafen, og del inn etter «Pakke (Altinn)» (Altinns egen inndeling), «Leverandør» (tjenesteeier) eller «Ressurstype». I store områder viser grafen et utvalg med noe fra hver gruppe. «+ N flere» folder ut kolonnen med tjenestene i gruppen, 50 om gangen, og «Vis færre» folder den sammen. Har gruppen flere enn 50, åpner «Vis alle N i listen» en liste med søk og sortering, og for en pakke eller tjenesteeier lenker listen videre til «Åpne pakken» eller «Åpne tjenesteeieren». «E» merker tjenestene som kan delegeres som enkelttilgang. Er treet bredere enn plassen, forminskes hele grafen så treet får plass i bredden, og har området svært mange grupper, brytes de i flere rader. Grafen har ingen egen rulling; siden ruller som vanlig.</dd></div>
-<div><dt>Markere og åpne</dt><dd>Pek på eller gå med Tab til en gruppe for å fremheve tjenestene og pilene dens. Klikk på en gruppe for å markere den (markeringen står i adressen), og på en tjeneste for å åpne den i Utforsk. «Vis i datakart» på en pakke, en tjeneste eller en tjenesteeier åpner området den hører til, med den markert. På en rolle (en rolle i Enhetsregisteret eller en av rollene i Ditt arbeidsområde) markeres alle tilgangspakkene som følger av rollen: området med flest av dem åpnes, og en linje over treet lenker til de andre områdene pakkene ligger i.</dd></div>
-<div><dt>Hvem eier hva</dt><dd>Et rutenett med fullmaktsområdene som rader (de 18 største, og resten samlet) og de 12 største tjenesteeierne pluss «andre» som kolonner. Hver celle er antall tjenester eieren har i området, og fargen blir mørkere jo flere. Bare tjenester som nås via minst én tilgangspakke, telles. Søylene til høyre viser antall tjenester per område; den oransje delen er tjenester som nås via flere pakker. Søylene under viser antall tjenester per eier. Et oransje hjørne i en celle betyr at minst halvparten av tjenestene der nås via flere pakker.</dd></div>
-<div><dt>Tjenestene i en celle</dt><dd>Klikk på en celle for å liste tjenestene under rutenettet, med lenker til tjenestene og til pakkene som gir dem. Radnavnene lenker til fullmaktsområdet og kolonnenavnene til tjenesteeieren.</dd></div>
-<div><dt>Tema</dt><dd>Tjenester uten pakke står i klyngeoversikten under «Uten pakke (tema fra tekst)» i området som er temaet deres. Tema er <strong>vår egen inndeling</strong>, ikke Altinns. En tjeneste får temaet til fullmaktsområdet der den har flest tilgangspakker. Områdene for regnskapsfører, revisor, forretningsfører og konkursbo speiler andre områder og teller bare når tjenesten ikke har andre pakker. Ved likt vinner området med den mest spesifikke pakken.<span data-fast="tematall">${kt.antall ? ` ${fmt(kt.pakke)} tjenester får tema fra pakkene sine. ${fmt(kt.tekst)} tjenester uten pakke får tema fra en enkel ordmatch av tittel, beskrivelse og nøkkelord mot områdenes navn og pakkenavn, og ${fmt(kt.uten)} står i «Uten tema».` : ''}</span></dd></div>
-<div><dt>Uten mus</dt><dd>Alle grupper, tjenester og celler kan nås med Tab og velges med Enter. Cellene har navn med område, eier og antall, så rutenettet kan leses med skjermleser, og listen under rutenettet viser det samme som tekst.</dd></div>
-<div><dt>Innstillinger</dt><dd>«Data for» i Innstillinger, ved siden av søkefeltet, gjelder også i Datakart: pakker som er filtrert bort, telles ikke og vises ikke. «Standard bredde | Hele bredden» velger hvor bred Datakart er.</dd></div>
-<div><dt>Nettverkskartet</dt><dd>Det tidligere nettverkskartet, med tjenestene på faste plasser etter tema og lenker til pakker, tjenesteeiere og roller, er skjult inntil videre.</dd></div>
-</dl>`)}
-${seksjon('mangler', 7, 'Kjente mangler', `<ul class="om-mangler" data-fast="mangler">${mangler.map((x) => `<li>${ikon.info}<span>${x}</span></li>`).join('')}</ul>`)}
-${seksjon('egne-roller', 8, 'Ditt arbeidsområde', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en virksomhet bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger (tjenester valgt enkeltvis). Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
-<p>Skreddersydde tilgangspakker finnes ikke i Altinn i dag. En skreddersydd pakke lages én gang for arbeidsområdet og kan søkes opp og legges til i alle roller; endres den, gjelder det alle roller som bruker den. Tilgangene i en skreddersydd pakke hentes fra Altinns tilgangspakker eller velges som enkelttilganger. Roller kan ikke velges som kilde: roller i Enhetsregisteret følger av registeret og kan ikke deles ut, og de delegerbare rollene fra Altinn 2 er erstattet av tilgangspakker. Eldre pakker med tilganger hentet fra roller vises merket «Fra rolle (eldre valg)», og tilgangene kan fjernes eller byttes ut. Eldre roller som hadde Hovedadministrator eller et vergemålsområde som rollevalg, er flyttet til tilgangspakken med samme navn, med en linje i endringsloggen. En skreddersydd pakke kan aldri gi mer enn kilden i Altinn den henter fra, og en enkelttilgang kan bare velges for tjenester som kan delegeres enkeltvis, med handlingene Altinn gir for tjenesten. Roller arver ikke fra hverandre. «Samlet tilgang» viser alt en rolle gir, med kilde og overlapp, og kan eksporteres til PDF, Word, CSV, JSON (for integrasjonsoppsett) og ArchiMate (for arkitekturverktøy).</p>
-<dl class="om-dl">
-<div><dt>Innlogging</dt><dd>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</dd></div>
-<div><dt>Deling</dt><dd>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</dd></div>
-<div><dt>Endringslogg</dt><dd>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</dd></div>
-<div><dt>Lagringstid</dt><dd>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</dd></div>
-</dl>`)}
-${seksjon('personvern', 9, 'Personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
-<table class="tabell om-tabell" data-fast="nokler"><caption class="skjult">Lagrede innstillinger</caption><thead><tr><th scope="col">Nøkkel</th><th scope="col">Innstilling</th></tr></thead>
-<tbody>${nokler.map(([k, x]) => `<tr><td class="mono">${k}</td><td>${x}</td></tr>`).join('')}</tbody></table>`)}
-${seksjon('oppdatering', 10, 'Oppdatering', `<p>Dataene hentes på nytt ved å kjøre byggeskriptet (PHP), som skriver nye filer til <code class="mono kodeord">data/</code>:</p>
-<pre class="kommando mono" data-fast="kommando">php verktoy/bygg-data.php</pre>
-<p>Fra lagrede filer i stedet for direkte fra kilden:</p>
-<pre class="kommando mono" data-fast="kommando-lagret">php verktoy/bygg-data.php --fra-mappe &lt;mappe&gt; --altinn-data &lt;fil&gt;</pre>
-<p>På serveren startes det samme bygget av en ekstern tjeneste som med jevne mellomrom kaller oppdateringssiden <code class="mono kodeord">/api/oppdater</code> (beskyttet med en hemmelig nøkkel). Nye filer skrives først når hele bygget er ferdig og kontrollert. De andre rutene i API-et henter aldri noe fra kilden selv; de leser bare de ferdige filene.</p>`)}
-${seksjon('teknisk', 11, 'Teknisk', `<p>Løsningen kjører på LAP (Linux, Apache og PHP) uten database: dataene ligger i flate JSON-filer, og et lite PHP-API svarer på disse rutene (GET, unntatt Ditt arbeidsområde):</p>
-<ul class="om-ruter" data-fast="ruter">${ruter.map(([p, x]) => `<li><code class="mono">${esc(p)}</code><span>${esc(x)}</span></li>`).join('')}</ul>
-<p>Alle ruter tar parameteren <code class="mono kodeord">for=person|virksomhet</code> (person er privatperson). Lister med tjenester tar også <code class="mono kodeord">enkeltvis=1</code> for bare tjenester som kan delegeres enkeltvis. Hver tjeneste har feltet <code class="mono kodeord">enkeltvis</code>.</p>`)}
-${seksjon('lisenser', 12, 'Lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
+${seksjon('mangler', `<ul>${mangler.map((x) => `<li>${x}</li>`).join('')}</ul>`)}
+${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en virksomhet bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger (tjenester valgt enkeltvis). Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
+<h3>Innlogging</h3>
+<p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>
+<h3>Deling</h3>
+<p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>
+<h3>Endringslogg</h3>
+<p>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
+<h3>Lagringstid</h3>
+<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
+${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
+${seksjon('lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten' }]);
+  tegnOmInnhold();
   if (innlegg) fyllOm(innlegg);
   else hentInnlegg().then((d) => { if (nr === tilstand.teller) fyllOm(d); }).catch(() => {});
 }
-/** Delene av Om-siden som er skrevet på nettstedet (tekster i api/innlegg, id «om-<del>»), i stedet for tekstene i visOm. */
+/** Innholdslisten og kapittelnumrene, etter kapitlene som står på siden. */
+function tegnOmInnhold() {
+  const { del } = lesRute();
+  $('.om-toc ol').innerHTML = [...document.querySelectorAll('#innhold .om-seksjon')].map((s, i) => {
+    $('.om-nr', s).textContent = `${i + 1}. `;
+    const id = s.id.slice(3);
+    return `<li><a href="#/om/${id}"${del === id ? ' aria-current="location"' : ''}><span class="nr">${i + 1}</span><span>${esc($('[data-om-tittel]', s).textContent)}</span></a></li>`;
+  }).join('');
+}
+/** Delene av Om-siden som er skrevet på nettstedet (tekster i api/innlegg, id «om-<del>»), i stedet for tekstene i visOm.
+ *  Nye kapitler har id «om-ny-<bokstaver>» og står sist. Et slettet kapittel fra visOm er en tekst med skjult: true. */
 function fyllOm(d) {
+  const tekster = d.tekster || {};
+  for (const x of Object.values(tekster).filter((t) => t.id.startsWith('om-ny-')).sort((a, b) => new Date(a.tid) - new Date(b.tid))) {
+    $('#innhold .om-tilbake').before(h('section', { id: x.id, class: 'om-seksjon', 'aria-labelledby': `h-${x.id.slice(3)}` },
+      h('h2', { id: `h-${x.id.slice(3)}`, tabindex: '-1' }, h('span', { class: 'om-nr' }), h('span', { 'data-om-tittel': '' })), h('div', { class: 'om-innhold' })));
+  }
+  const rediger = async (x, fra) => {
+    const nr = tilstand.teller;
+    innleggBuffer.lofte = null;
+    const [m, siste] = await Promise.all([import('./innlegg.js'), hentInnlegg().catch(() => null)]);
+    if (nr !== tilstand.teller) return;
+    if (siste && ((siste.tekster || {})[x.id] || {}).endret !== fra) { await vis(); meld('Teksten er endret et annet sted. Nå vises den siste.'); return; }
+    m.visSkriv($('#innhold'), x, { h, api, meld, lenke, innleggApi, innleggHtml, settInnFast, sider: SIDER, omrader: tilstand.omrader,
+      ferdig: async () => { await vis(); const s = document.getElementById(x.id); if (s) s.scrollIntoView(); } });
+    $('#innhold .h1').focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  };
+  const lagre = async (metode, id, kropp, melding) => {
+    try { await innleggApi(metode, id, kropp); meld(melding); } catch (f) { meld(f.message); }
+    innleggBuffer.lofte = null;
+    await vis();
+  };
+  const knapp = (tekst, om, onclick) => h('button', { type: 'button', class: 'knapp sekundar liten', onclick }, tekst, om ? h('span', { class: 'skjult' }, ' ' + om) : null);
+  const slettede = [];
   for (const del of document.querySelectorAll('#innhold .om section')) {
-    const x = (d.tekster || {})[del.id];
+    const x = tekster[del.id];
     const [tittel, innhold] = [del.querySelector('[data-om-tittel]'), del.querySelector('.om-innhold')];
     const fast = Object.fromEntries([...innhold.querySelectorAll('[data-fast]')].map((e) => [e.dataset.fast, e]));
-    if (x) {
-      tittel.textContent = x.tittel;
-      const lenkeI = $(`.om-toc a[href="#/${del.id.replace('-', '/')}"] span:last-child`);
-      if (lenkeI) lenkeI.textContent = x.tittel;
+    if (x) tittel.textContent = x.tittel;
+    if (x && x.skjult) { slettede.push(x); del.remove(); continue; }
+    // En lagret tekst som bare er et felt som ikke finnes lenger, gir teksten fra visOm.
+    const [, bare] = /^\[\[fast:([a-z-]+)\]\]$/.exec(x ? x.tekst : '') || [];
+    if (x && !(bare && !fast[bare])) {
       innhold.innerHTML = innleggHtml(x.tekst, x.objekter);
       settInnFast(innhold, fast);
     }
     if (!d.kanSkrive) continue;
-    del.append(h('p', { class: 'tips-valg' }, h('button', { type: 'button', class: 'knapp sekundar liten', onclick: async () => {
-      const nr = tilstand.teller;
-      innleggBuffer.lofte = null;
-      const [m, siste] = await Promise.all([import('./innlegg.js'), hentInnlegg().catch(() => null)]);
-      if (nr !== tilstand.teller) return;
-      if (siste && ((siste.tekster || {})[del.id] || {}).endret !== (x || {}).endret) { await vis(); meld('Teksten er endret et annet sted. Nå vises den siste.'); return; }
-      m.visSkriv($('#innhold'), { objekter: {}, ...x, id: del.id, tittel: tittel.textContent, html: innhold.innerHTML, fast },
-        { h, api, meld, lenke, innleggApi, innleggHtml, settInnFast, sider: SIDER, omrader: tilstand.omrader, ferdig: () => vis() });
-      $('#innhold .h1').focus({ preventScroll: true });
-      window.scrollTo({ top: 0 });
-    } }, 'Rediger', h('span', { class: 'skjult' }, ' ' + tittel.textContent))));
+    const { endret } = x || {};
+    const navn = tittel.textContent;
+    del.append(h('p', { class: 'tips-valg' },
+      knapp('Rediger', navn, () => rediger({ objekter: {}, ...x, id: del.id, tittel: navn, html: innhold.innerHTML, fast }, endret)),
+      del.id === 'om-ingress' ? null : knapp('Slett', navn, () => {
+        if (del.id.startsWith('om-ny-')) { if (confirm(`Slette kapittelet «${navn}»? Det kan ikke angres.`)) lagre('DELETE', del.id, { endret }, 'Kapittelet er slettet.'); return; }
+        if (confirm(`Slette kapittelet «${navn}»? Du kan hente det tilbake nederst på siden.`)) lagre('PUT', del.id, { tittel: navn, tekst: x ? x.tekst : '', skjult: true, endret }, 'Kapittelet er slettet.');
+      })));
   }
+  tegnOmInnhold();
+  if (!d.kanSkrive) return;
+  $('#innhold .om-tilbake').before(h('p', { class: 'tips-valg om-nytt' },
+    knapp('Nytt kapittel', '', () => {
+      // Et kapittel som er påbegynt, men ikke lagret, fortsetter der det var.
+      let utkast = {};
+      try { utkast = JSON.parse(localStorage.getItem('navigator-innlegg')) || {}; } catch { /* privat modus */ }
+      const id = Object.keys(utkast).find((k) => k.startsWith('om-ny-') && !tekster[k])
+        || 'om-ny-' + [...crypto.getRandomValues(new Uint8Array(10))].map((n) => String.fromCharCode(97 + (n % 26))).join('');
+      rediger({ objekter: {}, id, tittel: '', html: '', fast: {} });
+    }),
+    // Var kapittelet uendret da det ble slettet, er det ingen egen tekst å ta vare på.
+    ...slettede.map((x) => knapp(`Hent tilbake «${x.tittel}»`, '', () => (x.tekst ? lagre('PUT', x.id, { tittel: x.tittel, tekst: x.tekst, endret: x.endret }, 'Kapittelet er tilbake.')
+      : lagre('DELETE', x.id, { endret: x.endret }, 'Kapittelet er tilbake.'))))));
 }
 /** Bytter [[fast:<navn>]] i en tekst med tallet, tabellen eller figuren fra dataene. */
 function settInnFast(rot, fast) {

@@ -11,3 +11,5 @@ lagring/
 konfig/roller.php
 # Automatisk oppdatering fra GitHub: lokal konfig med hemmeligheter (se konfig/utrulling.php.eksempel)
 konfig/utrulling.php
+# Tekstkatalogen til «Rediger tekster» (verktoy/bygg-testutgave.py --tekster)
+assets/navigator-tekst*.js

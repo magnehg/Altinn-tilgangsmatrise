@@ -2578,9 +2578,9 @@ const osloDag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year
 const hentEndringer = (valg) => api('endringer', valg);
 /* Innleggene på Nyheter, tips og triks (api/innlegg). Skribenten sender nøkkelen fra Ditt arbeidsområde og får også utkastene. */
 const innloggingsnokkel = () => les('navigator-roller-nokkel', '');
-async function innleggApi(metode = 'GET', id = '', kropp = undefined) {
+async function innleggApi(metode = 'GET', id = '', kropp = undefined, rute = 'innlegg') {
   const n = innloggingsnokkel();
-  const svar = await fetch('api/innlegg' + (id ? '/' + encodeURIComponent(id) : ''), {
+  const svar = await fetch('api/' + rute + (id ? '/' + encodeURIComponent(id) : ''), {
     method: metode, headers: { Accept: 'application/json', ...(n ? { 'X-Nokkel': n } : {}), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp),
   });
   const d = await svar.json().catch(() => null);
@@ -2724,7 +2724,7 @@ function endrTekst(x) {
   return [html + esc(tekst.slice(pos)), rest.length ? `<details><summary>Vis ${pl(rest.length, 'til', 'til')}</summary><ul>${rest.map((r) => `<li>${objekt(r)}</li>`).join('')}</ul></details>` : ''];
 }
 /** Linjen under navnet. Delene er HTML. */
-const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under">${t}</span>`; };
+const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
 /** Forsiden: tips og siste endringer i hver sin boks. */
 function forsideNytt(logg) {
@@ -2900,7 +2900,7 @@ async function visTips(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
+<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
 ${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
 </div>`;
@@ -3132,7 +3132,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <h3>Endringslogg</h3>
 <p>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
-<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
+<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
 ${seksjon('lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
@@ -3183,7 +3183,7 @@ function fyllOm(d) {
     const x = tekster[del.id];
     const [tittel, innhold] = [del.querySelector('[data-om-tittel]'), del.querySelector('.om-innhold')];
     const fast = Object.fromEntries([...innhold.querySelectorAll('[data-fast]')].map((e) => [e.dataset.fast, e]));
-    if (x) tittel.textContent = x.tittel;
+    if (x) { tittel.textContent = x.tittel; del.dataset.tuEkstra = ''; }
     if (x && x.skjult) { slettede.push(x); del.remove(); continue; }
     // En lagret tekst som bare er et felt som ikke finnes lenger, gir teksten fra visOm.
     const [, bare] = /^\[\[fast:([a-z-]+)\]\]$/.exec(x ? x.tekst : '') || [];
@@ -3518,3 +3518,21 @@ $('.hopp').addEventListener('click', (e) => {
 // Navigasjon lukker menyen over fullmaktsområdene (fokus flyttes til den nye overskriften av vis()).
 window.addEventListener('hashchange', () => { lukkMM(false); ryddSektor(); vis(); });
 vis();
+
+/* «Rediger tekster» (tekster.js) lastes bare når en tekst er endret, eller for skribenter. Prøves igjen etter inn- og utlogging. */
+let teksterFor = null;
+async function visTekster() {
+  const n = innloggingsnokkel();
+  if (teksterFor === n) return;
+  const forste = teksterFor === null;
+  teksterFor = n;
+  try {
+    const d = await innleggApi('GET', '', undefined, 'tekster');
+    if (teksterFor !== n || (forste && !d.kanSkrive && !Object.keys(d.tekster).length)) return;
+    if (!$('#tu-stil')) document.head.append(h('link', { id: 'tu-stil', rel: 'stylesheet', href: 'assets/tekster.css' }));
+    const m = await import('./tekster.js');
+    await m.start({ kanSkrive: d.kanSkrive, lagre: (nokkel, dok) => innleggApi('PUT', '', { nokkel, ...(dok || { tekst: '' }) }, 'tekster'), lytt: (fn) => fn(d.tekster) });
+  } catch (e) { console.error('Rediger tekster:', e); }
+}
+visTekster();
+window.addEventListener('hashchange', visTekster);

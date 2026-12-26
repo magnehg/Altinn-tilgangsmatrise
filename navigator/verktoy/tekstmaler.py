@@ -1,7 +1,7 @@
 """Tekstmaler for «Rediger tekster» i testutgaven (brukes av bygg-testutgave.py).
 
 En mal er HTML-en i en streng eller malstreng i kildekoden (app.js, kart.js, roller.js, …), med ${…} som plassholdere.
-Testutgaven (tekster-lokal.js) kjenner igjen et element i siden når innholdet passer med malen, og kan da redigere
+Testutgaven (tekster.js) kjenner igjen et element i siden når innholdet passer med malen, og kan da redigere
 den faste teksten i elementet (med lenker og utheving) mens plassholderne (tall, navn fra Altinn, ikoner) står fast.
 
 Hver mal har en stabil nøkkel: filnavn + kort hash av malens kildetekst (for et element: tag, klasser, elementet rundt og
@@ -777,7 +777,7 @@ def kort_id(t: str) -> str:
 
 
 def maler(filer):
-    """filer: [(prefiks, filnavn, kildetekst)]. Gir listen over maler for tekster-lokal.js."""
+    """filer: [(prefiks, filnavn, kildetekst)]. Gir listen over maler for tekster.js."""
     ut = {}
 
     def legg(prefiks, fil, rot, toks, ph, kildetekst, rk=None, pr=None):

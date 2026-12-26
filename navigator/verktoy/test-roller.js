@@ -45,6 +45,7 @@ const NAV = path.dirname(__dirname);
 const BASIS = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'datanavigator-test-roller-js-'));
 const LAGRING = path.join(TMP, 'lagring');
+require('child_process').execFileSync('python3', [path.join(__dirname, 'bygg-testutgave.py'), '--tekster']); // tekstkatalogen til «Rediger tekster» er ikke i git
 fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'], 'skribenter' => ['per.eier@eksempel.kommune.no' => 'Per Eier'],
   'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 20, 'ipPerTime' => 200, 'invitasjonerPerTime' => 20]];\n`);
 /* Testen leser og endrer filene i lagringen direkte (JSON). */
@@ -238,6 +239,31 @@ let server;
     p.on('pageerror', (e) => konsoll.push('innlegg: ' + e.message));
     p.on('dialog', (d) => d.accept());
     const vent = () => p.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold[aria-busy]'));
+    // «Rediger tekster» på nettstedet
+    let gk = await nettleser.newContext({ viewport: { width: 390, height: 800 } }); let g = await gk.newPage();
+    g.on('pageerror', (e) => konsoll.push('tekster: ' + e.message));
+    const lastet = []; g.on('request', (r) => lastet.push(r.url()));
+    await g.goto(BASIS + '/#/'); await g.waitForSelector('#innhold .h1'); await g.waitForLoadState('networkidle');
+    sjekk('tekster: uten endrede tekster lastes ingenting ekstra for den som leser, og knappen vises ikke', !lastet.some((u) => /assets\/(navigator-tekst|tekster)/.test(u)) && !(await g.isVisible('#tu-rediger')));
+    await p.goto(BASIS + '/#/'); await vent(); await p.waitForSelector('#tu-rediger:visible');
+    await bilde(p, 'TEK1-knapp', false);
+    await p.click('#tu-rediger');
+    await p.click('#innhold .h1');
+    await p.waitForSelector('#tu-tekstfelt');
+    const gammelH1 = (await p.textContent('#tu-tekstfelt')).trim();
+    await p.keyboard.press('Control+A'); await p.keyboard.type('Hei på deg'); await bilde(p, 'TEK2-dialog', false);
+    await p.click('#tu-lagre-tekst'); await p.waitForSelector('.tu-dialog', { state: 'detached' });
+    await gk.close(); gk = await nettleser.newContext({ viewport: { width: 390, height: 800 } }); g = await gk.newPage(); // (svaret til den som leser, mellomlagres i ett minutt)
+    await g.goto(BASIS + '/#/'); await g.waitForFunction(() => document.querySelector('#innhold .h1')?.textContent.trim() === 'Hei på deg', null, { timeout: 10000 }).catch(() => {});
+    sjekk('tekster: skribenten endrer overskriften på forsiden, og alle ser den', (await g.textContent('#innhold .h1')).trim() === 'Hei på deg' && !(await g.isVisible('#tu-rediger')) && !(await g.isVisible('#tu-endrede')), await g.textContent('#innhold .h1'));
+    await p.click('#tu-endrede'); await p.click('.tu-endrede-liste button'); await p.waitForFunction(() => /Ingen tekster/.test(document.querySelector('.tu-endrede-liste').textContent));
+    await p.keyboard.press('Escape');
+    sjekk('tekster: «Tilbakestill» gir originalen', (await p.textContent('#innhold .h1')).trim() === gammelH1, gammelH1);
+    await p.evaluate(() => { localStorage.setItem('x', localStorage.getItem('navigator-roller-nokkel')); localStorage.removeItem('navigator-roller-nokkel'); location.hash = '#/om'; });
+    await p.waitForSelector('#tu-rediger', { state: 'hidden' });
+    sjekk('tekster: knappen forsvinner ved utlogging', !(await p.isVisible('#tu-endrede')));
+    await p.evaluate(() => { localStorage.setItem('navigator-roller-nokkel', localStorage.getItem('x')); localStorage.removeItem('x'); });
+    await gk.close();
     await p.goto(BASIS + '/#/tips'); await vent();
     await p.click('a[href="#/tips/ny"]');
     await p.selectOption('#skriv-kategori', 'tips');

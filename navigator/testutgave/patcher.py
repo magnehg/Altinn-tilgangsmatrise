@@ -9,6 +9,7 @@ INDEX = [
     ('<script defer src="assets/oppfrisk.js"></script>\n', ''),
     # Testutgavens stil og oppstartsskript (fetch for api/ må kobles om før app.js starter).
     ('<script type="module" src="assets/app.js"></script>',
+     '<link rel="stylesheet" href="assets/tekster.css">\n'
      '<link rel="stylesheet" href="assets/testutgave.css">\n'
      '<script src="assets/testutgave.js"></script>\n'
      '<script type="module" src="assets/app.js"></script>'),
@@ -19,19 +20,11 @@ INDEX = [
      '<strong>Tjenesten er under utvikling.</strong> Funksjoner endres fortløpende. '
      'Alle brukerdata slettes når løsningen flyttes til produksjonsserveren.</div>\n'
      '<header class="topp">\n'),
-    # «Rediger tekster» og «Endrede tekster» først i verktøyene i toppfeltet.
-    ('    <div class="verktoy">\n',
-     '    <div class="verktoy">\n'
-     '      <button type="button" class="tu-bryter tu-ui" id="tu-rediger" aria-pressed="false" hidden>Rediger tekster</button>\n'
-     '      <button type="button" class="tu-lenke tu-ui" id="tu-endrede" hidden>Endrede tekster (0)</button>\n'),
 ]
 
 APP = [
-    # Innleggene er brukertekst, ikke faste tekster: «Rediger tekster» lar dem stå.
-    ('<article class="kort tips">', '<article class="kort tips" data-tu-ekstra>'),
-    ("    if (x) tittel.textContent = x.tittel;\n", "    if (x) { tittel.textContent = x.tittel; del.dataset.tuEkstra = ''; }\n"),
-    # Linjene i endringsloggen er data.
-    ('return t && `<span class="endr-under">', 'return t && `<span class="endr-under" translate="no" data-tu-ekstra>'),
+    # «Rediger tekster» startes av testutgave.js, med lagring i claude.ai.
+    ("visTekster();\nwindow.addEventListener('hashchange', visTekster);\n", ''),
     # mailto virker ikke i claude.ai: adressen vises som tekst.
     ("    if (epost) linjer.push(['E-post', h('a', { href: 'mailto:' + epost }, epost)]);",
      "    if (epost) linjer.push(['E-post', h('span', { class: 'tu-epost' }, epost)]);"),
@@ -53,7 +46,7 @@ APP += [
     ('<h3>Innlogging</h3>\n<p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n'
      '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>\n'
      '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
-     '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>',
+     '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>',
      '<h3>Innlogging</h3>\n<p>I testutgaven er det ingen e-post og ingen passord. Du bruker claude.ai-innloggingen din.</p>\n'
      '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</p>\n'
      '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
@@ -92,7 +85,7 @@ ROLLER = [
      "import { T } from './roller-tekster.js';\n"
      "import * as TU from './roller-lokal.js';\n"
      "import { mittNavn as tuMittNavn, sokPersoner as tuSokPersoner, lastNedTekst as tuLastNedTekst } from './tilkobling.js';\n"
-     "import { kopierTekst as tuKopier } from './tekster-lokal.js';"),
+     "import { kopierTekst as tuKopier } from './tekster.js';"),
     # «Innlogget» betyr i testutgaven at minst én delingskode er åpnet i nettleseren.
     ("const nokkel = () => les(LS.nokkel) || '';",
      "const nokkel = () => (TU.harNokler() ? 'testutgave' : '');"),

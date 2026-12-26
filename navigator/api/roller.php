@@ -15,6 +15,7 @@
  *   nokler/<sha256>.json          innlogging i en nettleser (nøkkelen selv lagres ikke)
  *   lenker/<sha256>.json          engangslenker (innlogging 30 min, invitasjon 7 dager; slettes etter 24 t / ved utløp)
  *   grenser/<sha256>.json         rate-begrensning
+ *   tekster.json                  faste tekster endret med «Rediger tekster»: {tekster: {nøkkel: {…}}}
  *   innlegg.json                  innleggene på Nyheter, tips og triks; finnes den ikke, vises api/innlegg-start.json
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
  *   epost.logg                    bare i utvikling (epost.metode = logg)
@@ -60,6 +61,8 @@
  *   POST   /api/innlegg                            {kategori, tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
  *   PUT    /api/innlegg/{id}                       som over, med «endret» fra det klienten leste (409 når innlegget er endret siden)
  *   DELETE /api/innlegg/{id}
+ *   GET    /api/tekster                            tekster endret med «Rediger tekster»: {kanSkrive, tekster: {nøkkel: {…}}}. Krever ikke innlogging
+ *   PUT    /api/tekster                            {nokkel, tekst, format, original} (skribent); tom tekst gir originalen tilbake
  *          Id-ene om-<del> er tekstene på Om-siden: PUT lager dem, DELETE gir den opprinnelige teksten tilbake, og GET
  *          gir dem i «tekster» (id → tekst).
  * Skreddersydde pakker lages én gang per arbeidsområde og kan legges til alle roller i arbeidsområdet
@@ -90,7 +93,7 @@ const R_INVITASJON_BEHOLD = 30 * 86400;   // utløpte invitasjoner fjernes 30 da
 const R_NOKKEL_LEVETID = 365 * 86400;     // innlogging i nettleseren: 12 mnd uten bruk
 const R_LOGG_BEHOLD = 365 * 86400;        // endringslogg: 12 mnd
 const R_LOGG_MAKS = 5000;
-const R_INAKTIV = 730 * 86400;            // 24 mnd uten åpning → varsel
+const R_INAKTIV = 365 * 86400;            // 12 mnd uten åpning → varsel
 const R_INAKTIV_FRIST = 30 * 86400;       // … og sletting 30 dager etter varselet
 const R_MAKS_KROPP = 262144;              // 256 KB
 // Svar når e-posten ikke kunne sendes (SMTP-tjeneren svarer ikke, avviser innloggingen o.l.). Detaljene står i feilloggen.
@@ -734,7 +737,7 @@ function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $
 function r_epost_inaktiv(string $til, string $wsNavn): void
 {
     $wsNavn = r_epost_navn($wsNavn);
-    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» på tilganger.no er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» på tilganger.no er ikke åpnet på 12 måneder. Det slettes om 30 dager.\n\n"
         . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
         . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
     r_send_epost($til, 'Et arbeidsområde på tilganger.no slettes om 30 dager', $tekst);
@@ -2064,7 +2067,7 @@ function r_avslutt_svar(): void
 
 function r_er_rute(string $navn): bool
 {
-    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tilbakemelding'], true);
+    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tekster', 'tilbakemelding'], true);
 }
 
 function roller_kjor(array $deler, string $metode): void
@@ -2086,8 +2089,8 @@ function roller_kjor(array $deler, string $metode): void
                 throw new RFeil('Ukjent rute.', 404, 'rute');
             }
         }
-        // Innleggene vises for alle, også der innloggingen ikke er satt opp ennå.
-        if ($deler[0] !== 'innlegg' || !in_array($metode, ['GET', 'HEAD'], true) || r_hode('X-Nokkel') !== '') {
+        // Innleggene og de endrede tekstene vises for alle, også der innloggingen ikke er satt opp ennå.
+        if (!in_array($deler[0], ['innlegg', 'tekster'], true) || !in_array($metode, ['GET', 'HEAD'], true) || r_hode('X-Nokkel') !== '') {
             r_driftssjekk();
             r_klargjor();
         }
@@ -2174,6 +2177,13 @@ function r_rute(array $d, string $m, bool $hode): array
     }
     if ($d[0] === 'innlegg') {
         return r_innlegg_rute(array_slice($d, 1), $m);
+    }
+    if ($d[0] === 'tekster') {
+        if ($n !== 1) {
+            throw new RFeil('Ukjent rute.', 404, 'rute');
+        }
+        r_metode($m, ['GET', 'PUT']);
+        return r_tekster_rute($m);
     }
     if ($d[0] === 'tilbakemelding') {
         if ($n > 2 || ($n === 2 && $d[1] !== 'bekreft')) {
@@ -2303,6 +2313,51 @@ function r_innlegg_visning(array $x): array
     return ['tid' => r_iso($x['tid']), 'endret' => r_iso($x['endret']), 'objekter' => (object) $objekter] + $x + ['kategori' => R_INNLEGG_KATEGORIER[0]];
 }
 
+/** Svaret til den som ikke er logget inn, kan brukes om igjen i ett minutt. */
+function r_kort_buffer(): void
+{
+    if (!isset($_SERVER['HTTP_X_NOKKEL'])) {
+        header('Cache-Control: private, max-age=60');
+        header('Vary: X-Nokkel');
+    }
+}
+
+/**
+ * Tekstene i grensesnittet som er endret med «Rediger tekster» (assets/tekster.js, som renser riktekst med en hvitliste
+ * hver gang den vises). Nøkkelen kommer fra tekstkatalogen; en som ikke finnes i koden lenger, beholdes.
+ * @return array{0:int,1:array}
+ */
+function r_tekster_rute(string $m): array
+{
+    $navn = r_skribent(r_innlogget($m !== 'GET'));
+    $sti = rsti('tekster.json');
+    $tekster = (r_les_fil($sti) ?? [])['tekster'] ?? [];
+    if ($m === 'GET') {
+        r_kort_buffer();
+        return [200, ['kanSkrive' => $navn !== null, 'tekster' => (object) $tekster]];
+    }
+    if ($navn === null) {
+        throw new RFeil('Du har ikke tilgang til å endre tekster.', 403, 'ikke-skribent');
+    }
+    $b = r_kropp();
+    $nokkel = $b['nokkel'] ?? null;
+    if (!is_string($nokkel) || !preg_match('/^[a-z][\w.@~-]{2,999}\z/i', $nokkel)) {
+        throw new RFeil('Ugyldig nøkkel.', 400, 'felt', ['felt' => 'nokkel']);
+    }
+    $tekst = r_tekst($b['tekst'] ?? '', 'tekst', 8000, false, true);
+    unset($tekster[$nokkel]);
+    if ($tekst !== '') {
+        $tekster[$nokkel] = [
+            'tekst' => $tekst,
+            'format' => ($b['format'] ?? '') === 'html' ? 'html' : 'tekst',
+            'original' => r_tekst($b['original'] ?? '', 'original', 8000, false, true),
+            'endret' => r_iso(time()),
+        ];
+    }
+    r_skriv($sti, ['tekster' => $tekster]);
+    return [200, ['lagret' => true]];
+}
+
 /** @return array{0:int,1:array} */
 function r_innlegg_rute(array $rest, string $m): array
 {
@@ -2323,10 +2378,7 @@ function r_innlegg_rute(array $rest, string $m): array
                 $innlegg[] = r_innlegg_visning($x);
             }
         }
-        if (!isset($_SERVER['HTTP_X_NOKKEL'])) {
-            header('Cache-Control: private, max-age=60');
-            header('Vary: X-Nokkel');
-        }
+        r_kort_buffer();
         return [200, ['kanSkrive' => $navn !== null, 'innlegg' => $innlegg, 'tekster' => (object) $tekster]];
     }
     if ($navn === null) {

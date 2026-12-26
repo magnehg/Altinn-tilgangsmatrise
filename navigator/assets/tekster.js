@@ -1,4 +1,5 @@
-/* tilganger.no, testutgaven – merket «Beta», og «Rediger tekster».
+/* tilganger.no – «Rediger tekster»: de faste tekstene endres i siden. Lagres med PUT api/tekster (app.js) på nettstedet og i
+ * claude.ai-lagringen i testutgaven (testutgave.js); start() får lagringen utenfra.
  *
  * Tekstene som kan redigeres, er de faste tekstene i kildekoden: tekstfilene assets/roller-tekster.js (Egne roller) og
  * assets/navigator-tekster.js (resten av tilganger.no, laget av bygg-testutgave.py fra app.js, kart.js, index.html og
@@ -22,13 +23,12 @@
  * Hver tekst hører til én del: i Egne roller (#/roller, dialogene og kontofeltet) brukes bare nøklene som begynner med
  * «roller.»; ellers bare de andre.
  *
- * Riktekst: fet, kursiv, lenker (https:, mailto: og #/), avsnitt og punktlister. En endret tekst lagres i db som
- * tekster/<nøkkel> = { tekst, format?, original?, endret, av } – format 'html' for riktekst (bare taggene p, strong, em,
+ * Riktekst: fet, kursiv, lenker (https:, mailto: og #/), avsnitt og punktlister. En endret tekst lagres som
+ * <nøkkel> = { tekst, format?, original?, endret, av } – format 'html' for riktekst (bare taggene p, strong, em,
  * a, ul, ol, li og br, renset med en hvitliste både når teksten lagres og når den vises), ellers ren tekst med \n\n
  * mellom avsnitt. {{n}} i teksten er plassholder n. Endringen vises for alle; originalinnholdet tas vare på og settes
- * tilbake ved «Tilbakestill». «Rediger tekster» vises for eieren av nettstedet (reglene: tekster kan leses av alle og
- * skrives bare av eieren). Hovedsesjonen henter tekstene med db_list (eller «Kopier alle (JSON)») og legger dem inn i koden. */
-import { kobleTil } from './tilkobling.js';
+ * tilbake ved «Tilbakestill». «Rediger tekster» vises bare for den som kan skrive (kanSkrive). «Kopier alle (JSON)» gir
+ * tekstene samlet, for den som vil legge dem inn i koden. */
 
 const S = {
   katalog: new Map(),   // nøkkel → { fil, tekst, del, mal?, data? }  (del: 'roller' eller 'nav'; mal: nøkkelen er en mal;
@@ -43,8 +43,7 @@ const S = {
   maler: { roller: new Map(), nav: new Map() },     // ord → [mal] (oppslag: et ord i malen som må stå i innholdet)
   alt: [],
   rediger: false,
-  db: null,
-  id: null,
+  lagring: null,        // { kanSkrive, lagre(nøkkel, dokument eller null), lytt(fn) }
 };
 const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
 /** Som norm, men en tom linje (dobbelt linjeskift) beholdes som avsnittsskille. */
@@ -1022,20 +1021,12 @@ globalThis.__tuTekster = { eier, rens, nokler: () => [...S.katalog.keys()], iKat
 
 /* ---------- lagring ---------- */
 async function lagre(nokkel, data) {
-  if (!S.db) throw new Error('Lagring er ikke tilgjengelig her.');
-  const doc = { ...data, endret: new Date().toISOString(), av: S.id || null };
-  try {
-    await S.db.doc('tekster/' + nokkel).set(doc);
-  } catch (e) {
-    throw new Error(e && e.code === 'invalid_argument' ? 'Bare eieren av nettstedet kan lagre tekster.' : 'Kunne ikke lagre teksten. Prøv igjen.');
-  }
+  const doc = { ...data, endret: new Date().toISOString() };
+  await S.lagring.lagre(nokkel, doc);
   settEndret(nokkel, tolkDok(doc));
 }
 async function tilbakestill(nokkel) {
-  if (!S.db) throw new Error('Lagring er ikke tilgjengelig her.');
-  try { await S.db.doc('tekster/' + nokkel).delete(); } catch (e) {
-    throw new Error(e && e.code === 'invalid_argument' ? 'Bare eieren av nettstedet kan tilbakestille tekster.' : 'Kunne ikke tilbakestille teksten.');
-  }
+  await S.lagring.lagre(nokkel, null);
   settEndret(nokkel, null);
 }
 /** Et lagret dokument som endring: riktekst renses (hvitlisten), ren tekst normaliseres. Ugyldige dokumenter gir null. */
@@ -1044,27 +1035,22 @@ function tolkDok(x) {
   const html = x.format === 'html';
   const tekst = html ? rens(x.tekst.slice(0, 8000)).html : normAvsnitt(x.tekst).slice(0, 4000);
   if (!tekst) return null;
-  return { tekst, format: html ? 'html' : 'tekst', original: typeof x.original === 'string' ? rens(x.original.slice(0, 8000)).html : '', endret: String(x.endret || ''), av: String(x.av || '') };
+  return { tekst, format: html ? 'html' : 'tekst', original: typeof x.original === 'string' ? rens(x.original.slice(0, 8000)).html : '', endret: String(x.endret || '') };
 }
-function lytt(db) {
-  try {
-    db.collection('tekster').onSnapshot((s) => {
-      const ny = new Map();
-      const ukjent = new Map();
-      for (const d of s.docs) {
-        const e = tolkDok(d.data() || {});
-        if (!e) continue;
-        // En nøkkel som ikke finnes i koden lenger (teksten eller malen er endret siden): vises ikke i siden, men står i
-        // «Endrede tekster» og i eksporten, så teksten ikke blir borte.
-        if (S.katalog.has(grunnNokkel(d.id))) ny.set(d.id, e); else ukjent.set(d.id, e);
-      }
-      S.endret = ny;
-      S.ukjent = ukjent;
-      oppdaterGrunn();
-      tegnPaaNytt();
-      tegnBryter();
-    }, () => { /* ikke tilgjengelig: originaltekstene står */ });
-  } catch { /* */ }
+/** Alle de lagrede tekstene ({ nøkkel: dokument }) tas i bruk. */
+function settAlle(docs) {
+  S.endret = new Map();
+  S.ukjent = new Map();
+  for (const [k, x] of Object.entries(docs)) {
+    const e = tolkDok(x);
+    if (!e) continue;
+    // En nøkkel som ikke finnes i koden lenger (teksten eller malen er endret siden): vises ikke i siden, men står i
+    // «Endrede tekster» og i eksporten, så teksten ikke blir borte.
+    (S.katalog.has(grunnNokkel(k)) ? S.endret : S.ukjent).set(k, e);
+  }
+  oppdaterGrunn();
+  tegnPaaNytt();
+  tegnBryter();
 }
 
 /* ---------- grensesnittet ---------- */
@@ -1073,7 +1059,8 @@ function tegnBryter() {
   const l = document.getElementById('tu-endrede');
   if (b) b.setAttribute('aria-pressed', String(S.rediger));
   const n = S.endret.size + S.ukjent.size;
-  if (l) { l.hidden = !S.rediger && !n; l.textContent = `Endrede tekster (${n})`; }
+  if (b) b.hidden = !S.lagring.kanSkrive;
+  if (l) { l.hidden = !S.lagring.kanSkrive || (!S.rediger && !n); l.textContent = `Endrede tekster (${n})`; }
 }
 function settRediger(paa) {
   S.rediger = paa;
@@ -1220,7 +1207,7 @@ async function endredeDialog() {
   };
   tegn();
   dialog('Endrede tekster',
-    h('p', { class: 'tu-liten' }, 'Endringene vises for alle som åpner testutgaven. De legges inn i tekstfilene i koden senere. I JSON-en er riktekst (format «html») HTML med bare p, strong, em, a, ul, ol, li og br, {{n}} er plassholder n i malen («mal»), og «original» er teksten slik den var da den ble endret.'),
+    h('p', { class: 'tu-liten' }, 'Endringene vises for alle. I JSON-en er riktekst (format «html») HTML med bare p, strong, em, a, ul, ol, li og br, {{n}} er plassholder n i malen («mal»), og «original» er teksten slik den var da den ble endret.'),
     liste,
     h('div', { class: 'tu-knapper' }, h('button', { type: 'button', class: 'knapp primar', id: 'tu-kopier-tekster', onclick: async () => {
       meld(await kopierTekst(JSON.stringify(alle(), null, 2)) ? 'Alle endrede tekster er kopiert som JSON.' : 'Kunne ikke kopiere. Marker teksten og kopier selv.');
@@ -1237,24 +1224,19 @@ function klikk(e) {
   redigerDialog(enhet);
 }
 
-export async function start() {
-  if (start.kjort) return;
-  start.kjort = true;
-  document.addEventListener('click', klikk, true);
-  observer();
-  const katalog = byggKatalog().catch((f) => console.error('tilganger.no (testutgaven): tekstkatalogen', f));
-  const t = await kobleTil();
-  await katalog;
-  S.db = t.db;
-  S.id = t.id;
-  const b = document.getElementById('tu-rediger');
-  const l = document.getElementById('tu-endrede');
-  // Bare eieren av artefakten ser bryteren (andre kan heller ikke lagre: regelen for «tekster» er write: owner).
-  if (b && t.db && t.eier === true) {
-    b.hidden = false;
-    b.addEventListener('click', () => settRediger(!S.rediger));
+/** lagring: { kanSkrive, lagre, lytt } eller et løfte om det. Kalles igjen når noen logger inn eller ut. */
+export async function start(lagring) {
+  if (!start.katalog) {
+    document.addEventListener('click', klikk, true);
+    observer();
+    start.katalog = byggKatalog();
+    document.getElementById('tu-rediger').addEventListener('click', () => settRediger(!S.rediger));
+    document.getElementById('tu-endrede').addEventListener('click', endredeDialog);
   }
-  if (l) l.addEventListener('click', endredeDialog);
-  if (t.db) lytt(t.db);
+  const l = await lagring;
+  await start.katalog;
+  S.lagring = l;
+  if (S.rediger && !l.kanSkrive) settRediger(false);
+  l.lytt(settAlle);
   tegnBryter();
 }

@@ -2,8 +2,7 @@
  *
  * Kobler om fetch for stier som begynner på api/ (relativt til siden): lese-API-et svares av api-lokal.js
  * (porten av api/index.php) og Egne roller av roller-lokal.js (lagring i claude.ai). Alt annet går
- * uendret til nettet. Starter deretter testutgavens tillegg i grensesnittet (tekster-lokal.js: merket «Beta»,
- * «Rediger tekster» og Om testutgaven). */
+ * uendret til nettet. Starter deretter «Rediger tekster» (assets/tekster.js) med lagring i claude.ai. */
 (function () {
   'use strict';
   var skript = document.currentScript;
@@ -55,6 +54,29 @@
     });
   };
 
-  function start() { modul('tekster-lokal.js').then(function (m) { m.start(); }).catch(function (e) { console.error('tilganger.no (testutgaven):', e); }); }
+  // Bare eieren av artefakten kan skrive (regelen for «tekster» er write: owner).
+  function lagring(t) {
+    return {
+      kanSkrive: !!t.db && t.eier === true,
+      lagre: function (nokkel, doc) {
+        var d = t.db.doc('tekster/' + nokkel);
+        return (doc ? d.set(Object.assign({ av: t.id || null }, doc)) : d.delete()).catch(function (e) {
+          throw new Error(e && e.code === 'invalid_argument' ? 'Bare eieren av nettstedet kan endre tekster.' : 'Kunne ikke lagre. Prøv igjen.');
+        });
+      },
+      lytt: function (fn) {
+        if (!t.db) return;
+        try {
+          t.db.collection('tekster').onSnapshot(function (s) {
+            fn(Object.fromEntries(s.docs.map(function (d) { return [d.id, d.data()]; })));
+          }, function () { /* ikke tilgjengelig: originaltekstene står */ });
+        } catch (e) { /* */ }
+      },
+    };
+  }
+  function start() {
+    Promise.all([modul('tekster.js'), modul('tilkobling.js')]).then(function (m) { return m[0].start(m[1].kobleTil().then(lagring)); })
+      .catch(function (e) { console.error('tilganger.no (testutgaven):', e); });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

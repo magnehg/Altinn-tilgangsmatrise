@@ -2,6 +2,10 @@
 """Bygger testutgaven av tilganger.no: et statisk nettsted uten PHP for en claude.ai-artifact.
 
     python3 navigator/verktoy/bygg-testutgave.py UTMAPPE
+    python3 navigator/verktoy/bygg-testutgave.py --tekster
+
+--tekster lager bare tekstkatalogen til «Rediger tekster» på nettstedet: assets/navigator-tekster.js og
+assets/navigator-tekstkilder.js (ikke i git; pakk-utgave.php lager dem og tar dem med til webhotellet).
 
 Lager UTMAPPE med index.html i rota, assets/ (appens filer + testutgavens egne fra navigator/testutgave/) og data/
 (datafilene, med tjenester-detaljer.json delt i 64 filer under data/detaljer/, og malsystemer.json: svaret på
@@ -35,9 +39,9 @@ MERKE = '.navigator-testutgave'
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
 DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede', 'endringer']
 # Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
-APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'innlegg.js', 'favicon.svg']
+APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'innlegg.js', 'tekster.js', 'tekster.css', 'favicon.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).
-EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tekster-lokal.js', 'tilkobling.js']
+EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tilkobling.js']
 
 
 def detaljdel(tid: str) -> str:
@@ -149,7 +153,7 @@ def tekstkatalog_fil(prefiks: str, fil: str, kilde: str) -> dict:
 
 
 def pakk_maler(mallist):
-    """Malene i en kompakt form for tekster-lokal.js: alternativene samlet i én liste (ALT), kildeteksten for seg."""
+    """Malene i en kompakt form for tekster.js: alternativene samlet i én liste (ALT), kildeteksten for seg."""
     alternativer = []
     alt_nr = {}
     kilder = {}
@@ -250,7 +254,7 @@ def altinntekster(katalogtekster: set) -> list:
 
 def altinnnavn() -> set:
     """Navnene på områder, pakker, roller, tjenesteeiere og tjenester (normalisert). En tekst i grensesnittet som er lik et
-    slikt navn, kjennes bare igjen når en mal viser at den står fast i koden (se tekster-lokal.js)."""
+    slikt navn, kjennes bare igjen når en mal viser at den står fast i koden (se tekster.js)."""
     ut = set()
 
     def les(f):
@@ -272,7 +276,7 @@ def altinnnavn() -> set:
 
 
 def fnv_utf16(t: str) -> int:
-    """FNV-1a (32 bit) over UTF-16-kodeenhetene; samme som fnv() i tekster-lokal.js."""
+    """FNV-1a (32 bit) over UTF-16-kodeenhetene; samme som fnv() i tekster.js."""
     h = 0x811c9dc5
     b = t.encode('utf-16-le')
     for i in range(0, len(b), 2):
@@ -283,7 +287,7 @@ def fnv_utf16(t: str) -> int:
 
 def datahasher() -> str:
     """Hash (FNV-1a, base 36, skilt med komma) av alle tekstene fra Altinn i datafilene som kan stå i siden (navn, titler,
-    beskrivelser, id-er og detaljene om tjenestene). tekster-lokal.js bruker dem til å se at en tekstnode er data fra
+    beskrivelser, id-er og detaljene om tjenestene). tekster.js bruker dem til å se at en tekstnode er data fra
     Altinn: en slik tekstnode deles aldri i fast tekst og plassholder (en mal kan ikke gjøre deler av den redigerbar)."""
     sett = set()
 
@@ -317,7 +321,7 @@ def datahasher() -> str:
 
 
 def rollertekster(kilde: str) -> set:
-    """Strengene i roller-tekster.js (omtrent: alle '…'- og `…`-bitene), normalisert som i tekster-lokal.js."""
+    """Strengene i roller-tekster.js (omtrent: alle '…'- og `…`-bitene), normalisert som i tekster.js."""
     ut = set()
     for m in re.finditer(r"'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`", kilde):
         s = m.group(1) if m.group(1) is not None else m.group(2)
@@ -326,6 +330,50 @@ def rollertekster(kilde: str) -> set:
             if len(n) >= 3:
                 ut.add(n)
     return ut
+
+
+def les(*deler) -> str:
+    with open(os.path.join(*deler), encoding='utf-8') as f:
+        return f.read()
+
+
+def lag_tekstfiler(ut: str, app_js: str, indeks: str, indeks_t: str, roller_js: str, roller_lokal: str = '') -> None:
+    """navigator-tekster.js og navigator-tekstkilder.js i mappa ut, fra kildetekstene (indeks_t: med testutgavens bytter)."""
+    katalog = tekstkatalog(app_js, indeks, les(NAV, 'assets', 'kart.js'))
+    utelatt = altinntekster({x['tekst'] for x in katalog.values()} | rollertekster(les(NAV, 'assets', 'roller-tekster.js')))
+    # Tekster som også står i dataene, tas med, men merkes (tekster.js bruker dem bare der de ikke kan være data).
+    # Faste tekster i Egne roller som ikke står i roller-tekster.js (roller.js og testutgavens egne roller-filer).
+    for prefiks, fil, kilde in (('roller.rjs', 'assets/roller.js', roller_js), ('roller.rl', 'testutgave/roller-lokal.js', roller_lokal)):
+        for k, x in tekstkatalog_fil(prefiks, fil, kilde).items():
+            katalog.setdefault(k, x)
+    katalog = dict(sorted(katalog.items()))
+    # Maler for tekster med markup eller plassholdere (se tekstmaler.py): avsnitt med lenker, tekster med tall og navn.
+    kropp = re.sub(r'<script.*?</script>', '', indeks_t.split('<body>', 1)[-1].split('</body>')[0], flags=re.S)
+    mallist = tekstmaler.maler([
+        ('app', 'assets/app.js', app_js), ('kart', 'assets/kart.js', les(NAV, 'assets', 'kart.js')),
+        ('index', 'index.html', '`' + kropp.replace('\\', '\\\\').replace('`', '\\`').replace('${', '\\${') + '`'),
+        ('roller.rjs', 'assets/roller.js', roller_js), ('roller.rt', 'assets/roller-tekster.js', les(NAV, 'assets', 'roller-tekster.js')),
+        ('roller.rl', 'testutgave/roller-lokal.js', roller_lokal),
+    ])
+    # Datoen (datoTekst i app.js) er data: én endret dato ville gitt samme tekst for alle datoer i måneden.
+    mallist = [m for m in mallist if '${MANEDER[' not in m['kilde']]
+    maler_ut, alternativer, kilder = pakk_maler(mallist)
+    skriv(os.path.join(ut, 'navigator-tekster.js'),
+          '/* tilganger.no – samlet tekstfil for resten av tilganger.no (alt utenom roller-tekster.js).\n'
+          ' * Laget av verktoy/bygg-testutgave.py fra app.js, kart.js og index.html. Brukes av «Rediger tekster».\n'
+          ' * UTELATT: tekster som også står i dataene fra Altinn (NAVN: de av dem som er navn på områder, pakker, roller, eiere\n'
+          ' * eller tjenester); se tekster.js for når de kan redigeres. DATA: hash av alle tekstene fra Altinn i dataene.\n'
+          ' * MALER: tekster med markup og plassholdere (se verktoy/tekstmaler.py); ALT: alternativene i plassholderne. */\n'
+          'export const TEKSTER = ' + json.dumps(katalog, ensure_ascii=False, indent=1) + ';\n'
+          'export const UTELATT = ' + json.dumps(utelatt, ensure_ascii=False, indent=1) + ';\n'
+          'export const NAVN = ' + json.dumps(sorted(set(utelatt) & altinnnavn()), ensure_ascii=False, indent=1) + ';\n'
+          'export const DATA = ' + json.dumps(datahasher()) + ';\n'
+          'export const MALER = ' + json_tekst(maler_ut) + ';\n'
+          'export const ALT = ' + json_tekst(alternativer) + ';\n')
+    # Kildeteksten til malene (vises i «Endrede tekster» og i eksporten), lastes bare når den trengs.
+    skriv(os.path.join(ut, 'navigator-tekstkilder.js'),
+          '/* tilganger.no – kildeteksten til malene i navigator-tekster.js (nøkkel → kildetekst). Laget av verktoy/bygg-testutgave.py. */\n'
+          'export const KILDER = ' + json.dumps(kilder, ensure_ascii=False, indent=0) + ';\n')
 
 
 def bygg(ut: str) -> None:
@@ -340,10 +388,6 @@ def bygg(ut: str) -> None:
     spec = importlib.util.spec_from_file_location('testutgave_patcher', os.path.join(KILDE, 'patcher.py'))
     patcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(patcher)
-
-    def les(*deler):
-        with open(os.path.join(*deler), encoding='utf-8') as f:
-            return f.read()
 
     # index.html
     indeks = les(NAV, 'index.html')
@@ -361,45 +405,9 @@ def bygg(ut: str) -> None:
         skriv(os.path.join(ut, 'assets', f), tekst)
     for f in EGNE:
         skriv(os.path.join(ut, 'assets', f), les(KILDE, f))
-    # Katalogen lages fra app.js slik den er i testutgaven (med byttene), så de byttede Om-tekstene også kan redigeres.
-    katalog = tekstkatalog(patch(les(NAV, 'assets', 'app.js'), patcher.APP, 'app.js'), indeks, les(NAV, 'assets', 'kart.js'))
-    utelatt = altinntekster({x['tekst'] for x in katalog.values()} | rollertekster(les(NAV, 'assets', 'roller-tekster.js')))
-    # Tekster som også står i dataene, tas med, men merkes (tekster-lokal.js bruker dem bare der de ikke kan være data).
-    # Faste tekster i Egne roller som ikke står i roller-tekster.js (roller.js og testutgavens egne roller-filer).
-    roller_js = patch(les(NAV, 'assets', 'roller.js'), patcher.ROLLER, 'roller.js') + '\n' + les(KILDE, 'roller-tillegg.js')
-    for prefiks, fil, kilde in (('roller.rjs', 'assets/roller.js', roller_js), ('roller.rl', 'testutgave/roller-lokal.js', les(KILDE, 'roller-lokal.js'))):
-        for k, x in tekstkatalog_fil(prefiks, fil, kilde).items():
-            katalog.setdefault(k, x)
-    katalog = dict(sorted(katalog.items()))
-    # Maler for tekster med markup eller plassholdere (se tekstmaler.py): avsnitt med lenker, tekster med tall og navn.
-    app_t = patch(les(NAV, 'assets', 'app.js'), patcher.APP, 'app.js')
-    indeks_t = patch(indeks, patcher.INDEX, 'index.html')
-    kropp = re.sub(r'<script.*?</script>', '', indeks_t.split('<body>', 1)[-1].split('</body>')[0], flags=re.S)
-    mallist = tekstmaler.maler([
-        ('app', 'assets/app.js', app_t), ('kart', 'assets/kart.js', les(NAV, 'assets', 'kart.js')),
-        ('index', 'index.html', '`' + kropp.replace('\\', '\\\\').replace('`', '\\`').replace('${', '\\${') + '`'),
-        ('roller.rjs', 'assets/roller.js', roller_js), ('roller.rt', 'assets/roller-tekster.js', les(NAV, 'assets', 'roller-tekster.js')),
-        ('roller.rl', 'testutgave/roller-lokal.js', les(KILDE, 'roller-lokal.js')),
-    ])
-    # Datoen (datoTekst i app.js) er data: én endret dato ville gitt samme tekst for alle datoer i måneden.
-    mallist = [m for m in mallist if '${MANEDER[' not in m['kilde']]
-    maler_ut, alternativer, kilder = pakk_maler(mallist)
-    skriv(os.path.join(ut, 'assets', 'navigator-tekster.js'),
-          '/* tilganger.no – samlet tekstfil for resten av tilganger.no (alt utenom roller-tekster.js).\n'
-          ' * Laget av verktoy/bygg-testutgave.py fra app.js, kart.js og index.html. Brukes av «Rediger tekster» i testutgaven.\n'
-          ' * UTELATT: tekster som også står i dataene fra Altinn (NAVN: de av dem som er navn på områder, pakker, roller, eiere\n'
-          ' * eller tjenester); se tekster-lokal.js for når de kan redigeres. DATA: hash av alle tekstene fra Altinn i dataene.\n'
-          ' * MALER: tekster med markup og plassholdere (se verktoy/tekstmaler.py); ALT: alternativene i plassholderne. */\n'
-          'export const TEKSTER = ' + json.dumps(katalog, ensure_ascii=False, indent=1) + ';\n'
-          'export const UTELATT = ' + json.dumps(utelatt, ensure_ascii=False, indent=1) + ';\n'
-          'export const NAVN = ' + json.dumps(sorted(set(utelatt) & altinnnavn()), ensure_ascii=False, indent=1) + ';\n'
-          'export const DATA = ' + json.dumps(datahasher()) + ';\n'
-          'export const MALER = ' + json_tekst(maler_ut) + ';\n'
-          'export const ALT = ' + json_tekst(alternativer) + ';\n')
-    # Kildeteksten til malene (vises i «Endrede tekster» og i eksporten), lastes bare når den trengs.
-    skriv(os.path.join(ut, 'assets', 'navigator-tekstkilder.js'),
-          '/* tilganger.no – kildeteksten til malene i navigator-tekster.js (nøkkel → kildetekst). Laget av verktoy/bygg-testutgave.py. */\n'
-          'export const KILDER = ' + json.dumps(kilder, ensure_ascii=False, indent=0) + ';\n')
+    # Katalogen lages fra filene slik de er i testutgaven (med byttene), så de byttede Om-tekstene også kan redigeres.
+    lag_tekstfiler(os.path.join(ut, 'assets'), patch(les(NAV, 'assets', 'app.js'), patcher.APP, 'app.js'), indeks, patch(indeks, patcher.INDEX, 'index.html'),
+                   patch(les(NAV, 'assets', 'roller.js'), patcher.ROLLER, 'roller.js') + '\n' + les(KILDE, 'roller-tillegg.js'), les(KILDE, 'roller-lokal.js'))
 
     # data
     os.makedirs(os.path.join(ut, 'data'), exist_ok=True)
@@ -435,4 +443,8 @@ def bygg(ut: str) -> None:
 if __name__ == '__main__':
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    bygg(sys.argv[1])
+    if sys.argv[1] == '--tekster':
+        side = les(NAV, 'index.html')
+        lag_tekstfiler(os.path.join(NAV, 'assets'), les(NAV, 'assets', 'app.js'), side, side, les(NAV, 'assets', 'roller.js'))
+    else:
+        bygg(sys.argv[1])

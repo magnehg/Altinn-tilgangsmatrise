@@ -164,7 +164,16 @@ async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = fals
     if (svar.status === 401 && !deling) glemLokalt();
     throw f;
   }
+  huskBrukertekster(d);
   return d;
+}
+/** Navn og tekster brukerne har skrevet: «Rediger tekster» (tekster.js) bytter dem aldri, også når de er like en fast tekst. */
+const brukertekster = (globalThis.__tuBrukertekster ||= new Set());
+function huskBrukertekster(d) {
+  const legg = (...t) => t.filter((x) => typeof x === 'string').flatMap((x) => [x, ...x.split('\n')]).forEach((x) => brukertekster.add(x.replace(/\s+/g, ' ').trim()));
+  for (const a of [d && d.arbeidsomrade, ...((d && d.arbeidsomrader) || [])]) legg(a && a.navn);
+  for (const r of (d && d.roller) || []) legg(r.navn, r.behov, r.ansvarlig);
+  for (const p of (d && d.pakker) || []) legg(p.navn, p.beskrivelse);
 }
 function glemLokalt() { fjernLs(LS.nokkel); fjernLs(LS.maskert); }
 /** Feilmelding i et skjema (role=alert), eller fjern den. felt: feltet feilen gjelder; det merkes med aria-invalid, peker på

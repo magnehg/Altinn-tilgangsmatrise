@@ -479,7 +479,7 @@ function sett_inaktiv(string $aid): void
     global $LAGRING;
     $fil = "$LAGRING/arbeidsomrader/$aid.json";
     $ws = json_decode((string) file_get_contents($fil), true);
-    $ws['sistApnet'] = time() - 731 * 86400;
+    $ws['sistApnet'] = time() - 366 * 86400;
     $ws['varslet'] = null;
     file_put_contents($fil, json_encode($ws, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     chmod($fil, 0600);
@@ -508,7 +508,7 @@ sjekk('varsel før sletting: sendt til eieren (ikke til den som bare er invitert
 $p = $post[0] ?? $p;
 sjekk_form('varsel før sletting', $p, $KARI, 'Et arbeidsområde på tilganger.no slettes om 30 dager');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
-$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no er ikke åpnet på 12 måneder. Det slettes om 30 dager.\n\n"
     . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
     . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";

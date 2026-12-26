@@ -580,3 +580,9 @@ Alt som må flyttes, er **lagringsmappa** og **`hemmelighet`** i `konfig/roller.
 **Må du tilbake:** endre DNS-postene tilbake og gi `roller-flyttet.php` det gamle navnet. Endringer gjort på serveren i mellomtiden må i så fall kopieres tilbake: steng der først, og kopier lagringsmappa motsatt vei.
 
 **Etter en uke:** slett lagringsmappa, `roller-flyttet.php` og de nedlastede kopiene. De har e-postadresser og hemmeligheter.
+
+Tekstene du har endret med «Rediger tekster», ligger i `lagring/tekster.json` og følger med. Tekstkatalogen de bruker, er ikke i git, så lag den etter hver ny utgave på egen server (`utrull.php` gjør det ikke):
+
+```bash
+python3 navigator/verktoy/bygg-testutgave.py --tekster
+```

@@ -95,6 +95,7 @@ const ikon = {
   last: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V15 M7 10 L12 15 L17 10 M5 20 H19"></path></svg>',
   info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5 V13 M12 16.5 V16.6"></path></svg>',
   omkart: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
+  arbeidsomrade: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>',
   kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
   skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
@@ -447,7 +448,8 @@ function tegnInnstillinger() {
   if (bg) bg.hidden = !tema.startsWith('petrol');
   const b = $('#tilgjengelig-bryter');
   if (b) b.checked = tilstand.tilgjengelig;
-  document.querySelectorAll('#detaljert-bryter, #detaljert-topp').forEach((x) => { x.checked = tilstand.detaljert; });
+  const db = $('#detaljert-bryter');
+  if (db) db.checked = tilstand.detaljert;
   const fb = $('#bredde-bryter');
   if (fb) fb.checked = document.documentElement.classList.contains('full-bredde');
 }
@@ -473,7 +475,7 @@ function endreFilter(nokkel, verdi) {
   if (nokkel === 'for') meld(verdi === 'alle' ? 'Viser alt innhold.' : `Viser bare innhold for ${UTVALG_FLERTALL[verdi]}.`);
   return ferdig;
 }
-/** «Detaljert visning» av og på: bryteren i filterraden og den i Innstillinger er alltid like. Siden tegnes ikke på nytt
+/** «Detaljert visning» av og på (bryteren i Innstillinger). Siden tegnes ikke på nytt
  *  (visningen styres av html.kompakt), så fokus og rulling blir stående. */
 function settDetaljert(paa) {
   tilstand.detaljert = paa;
@@ -537,32 +539,6 @@ function initInnstillinger() {
   innstPanel.addEventListener('focusout', (e) => {
     if (e.relatedTarget && !e.relatedTarget.closest('.innst')) lukkInnstillinger(false);
   });
-}
-
-/* ---------- filtre ---------- */
-/** Brikken «Data for: Virksomheter ×» i filterraden når «Data for» ikke er Alle. Tannhjulet får en prikk, og brikken er
- *  beskrivelsen av knappen. */
-function tegnFiltre() {
-  const aktiv = tilstand.for !== 'alle';
-  const u = $('#utvalg');
-  const navn = GJELDER[tilstand.for];
-  u.hidden = !aktiv;
-  if (u.dataset.for !== tilstand.for) {
-    u.dataset.for = tilstand.for;
-    const fjern = esc(`Fjern utvalget ${navn} og vis alle`);
-    u.innerHTML = !aktiv ? '' : `<span class="utvalg-ik">${GF_SVG[tilstand.for]}</span><span id="utvalg-tekst">Data for: <strong>${esc(navn)}</strong></span><button type="button" class="utvalg-fjern" id="utvalg-fjern" aria-label="${fjern}" data-boble="${fjern}" data-boble-knapp><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button>`;
-  }
-  $('#innst-prikk').hidden = !aktiv;
-  if (aktiv) innstKnapp.setAttribute('aria-describedby', 'utvalg-tekst'); else innstKnapp.removeAttribute('aria-describedby');
-  tegnInnstillinger();
-}
-function initFiltre() {
-  $('#utvalg').addEventListener('click', (e) => {
-    if (!e.target.closest('#utvalg-fjern')) return;
-    innstKnapp.focus(); lukkBoble(); // brikken forsvinner; fokus går dit utvalget kan endres igjen
-    endreFilter('for', 'alle');
-  });
-  $('#detaljert-topp').addEventListener('change', (e) => settDetaljert(e.target.checked));
 }
 
 /* ---------- fullmaktsområdene: megamenyen (skissen F6 «Megameny for områdene») ----------
@@ -1187,8 +1163,8 @@ function tilgangsfigur(u) {
   // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
   const forPerson = tilstand.for === 'person';
   const giver = forPerson
-    ? `<p class="tf-tekst">i Folkeregisteret</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
-    : `<p class="tf-tekst">i Enhetsregisteret</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
+    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
+    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
   const styrer = forPerson
     ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>`
     : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`;
@@ -1198,9 +1174,9 @@ function tilgangsfigur(u) {
   return `<figure class="tilgangsfigur">
 <div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${person(rolleMerke)}<p class="tf-navn">Rolle</p>${giver}
+<div class="tf-giver tf-rolle">${person(rolleMerke)}${giver}
 <ul class="tf-flyt"><li class="tf-a">Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn">${styrer}</p><p class="tf-liten">Gir manuelt</p>
+<div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn">${styrer}</p>${forPerson ? '<p class="tf-liten">Manuell tildeling av tilganger til privatperson</p>' : '<p class="tf-liten">Manuell tildeling av tilganger til virksomhet</p>'}
 <ul class="tf-flyt"><li class="tf-a">Gir en hel tilgangspakke</li><li class="tf-k">Gir én enkelttilgang direkte</li></ul></div>
 ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-opp', '<i class="tf-bue"></i>')}${pil('tf-p-midt', '<i></i>')}${pil('tf-p-ned', '<i></i>')}${pil('tf-p-enk tf-pk', '<i class="tf-strek"></i>')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
@@ -1216,7 +1192,8 @@ ${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="t
 <div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én tjeneste</p></div>
 <div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Bestemt av tjenesteeieren</p></div>
 </div></div>
-<figcaption>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer …) en enkelttilgang gir i tjenesten. Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</figcaption>
+<figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
+<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
 </figure>`;
 }
 
@@ -1239,12 +1216,12 @@ function hentetTekst(v) {
 const FORSIDE_ETIKETT = {
   virksomhet: 'Løsningen viser data for virksomheter',
   person: 'Løsningen viser data for privatpersoner',
-  alle: 'Løsningen viser data for virksomheter og privatpersoner',
+  alle: 'Velkommen',
 };
 const forsideTekst = () => (tilstand.for === 'person'
   ? `<p class="slagord">Navigatøren skaper oversikt over Altinn-tilganger for privatpersoner</p>
 <p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Her ser du hvilke tilgangspakker en privatperson får automatisk, hvilke som kan gis videre til andre, og hvilke som gjelder vergemål. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart.</p>`
-  : `<p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
+  : `<p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
 <p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</p>`);
 const eksempel = (type, id, navn, hvor) => `<li><a class="ogsa-lenke" href="${lenke(type, id)}"><span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
 const forsideEksempler = () => (tilstand.for === 'person' ? [
@@ -1277,19 +1254,20 @@ async function visStart() {
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
 ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
-<h1 class="h1" tabindex="-1">Velkommen!</h1>
+<h1 class="h1" tabindex="-1">Skap oversikt over tilgangsstyringen!</h1>
 ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${ikon.omrader}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
 <a class="snarvei" href="#/datakart">${ikon.kart}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
 <a class="snarvei" href="#/enkelttilganger"><span class="snarvei-e" aria-hidden="true" translate="no">E</span><span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
+<a class="snarvei" href="#/roller">${ikon.arbeidsomrade}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="skjult">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur(u)}</div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
   $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-labelledby="velg-t"><h2 id="velg-t">Velg hva du vil se</h2>
-<p class="velg-tekst">Velg om du vil se tilganger for virksomheter, privatpersoner eller begge.</p>
+<p class="velg-tekst">Velg om du vil se tilganger for virksomheter, privatpersoner eller begge. Dette kan endres på forsiden og i løsningens innstillinger.</p>
 ${velgFor()}
 <div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
@@ -1382,7 +1360,8 @@ ${giVidere}</div>`;
     const utenfor = pos >= 0 ? null : (pk.tjenester || []).includes(tjId)
       ? `Tjenesten er med i ${pk.navn}, men er skjult med innstillingene du har valgt.`
       : `Tjenesten er ikke med i tilgangspakken ${pk.navn}.`;
-    $('#hoyre').replaceChildren(tjenestePanel(t, { pakke: pk, omrade: d.omrade.id, handlinger: pos >= 0 ? d.tilganger[pos].handlinger : null, pos, antall: d.tilganger.length, utenfor }));
+    $('#hoyre').replaceChildren(tjenestePanel(t, { pakke: pk, omrade: d.omrade.id, handlinger: pos >= 0 ? d.tilganger[pos].handlinger : null, pos, antall: d.tilganger.length, utenfor,
+      forrige: pos > 0 ? d.tilganger[pos - 1].tjeneste : null, neste: pos >= 0 && pos < d.tilganger.length - 1 ? d.tilganger[pos + 1].tjeneste : null }));
   } catch (f) {
     if (nr === tilstand.teller) $('#hoyre').innerHTML = feilBoks(f);
   }
@@ -1693,7 +1672,7 @@ const REST_KATEGORI = [
   [['selfIdentifiedUserEnabled', 'enterpriseUserEnabled'], 'brukertyper'], [['regler'], 'regler'], [['identifier'], 'id'],
   [['rightDescription'], 'hva tilgangen gir'], [['resourceType'], 'type'],
 ];
-// Feltene som «Sentrale» viser selv (status som pille, Gjelder for og enkeltvis som ikoner, synlig og tilgangsliste som varsel).
+// Feltene som «Sentrale» viser selv (status som pille, Gjelder for og enkeltvis som ikoner). Avviksvarselet vises bare i «Alle data».
 const SENTRALE_FELT = new Set(['title', 'description', 'status', 'hasCompetentAuthority', 'availableForType', 'delegable']);
 let kortTeller = 0;
 
@@ -1800,7 +1779,15 @@ function tjenestePanel(d, ktx) {
     h('ul', { 'aria-labelledby': 'k-slik-' + nr }, typer.map((k) => { const ikke = !aktive.has(k);
       return h('li', { class: ikke ? 'k-tr-ikke' : null }, h('span', { class: `k-ik k-${k}${ikke ? ' k-ikke' : ''}`, 'aria-hidden': 'true', html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', {}, (ikke ? GIS_IKKE : GIS_FORKLARING)[k])); })));
 
-  const pos = ktx.pakke && ktx.pos >= 0 ? h('span', { class: 'tall' }, `Tjeneste ${fmt(ktx.pos + 1)} av ${fmt(ktx.antall)}`) : null;
+  // «‹ Tjeneste 1 av 61 ›»: pilene går til forrige og neste tjeneste i pakken. Ved endene er pilen grå og ikke en lenke.
+  const bla = (retning, tj) => {
+    const navn = retning === 'forrige' ? 'Forrige tjeneste' : 'Neste tjeneste';
+    return tj
+      ? h('a', { class: `k-bla k-bla-${retning}`, href: lenke('pakke', ktx.pakke.id, tj.id), 'aria-label': `${navn}: ${tj.tittel}`, 'data-boble': `${navn}.`, 'data-boble-knapp': '', 'data-bla': retning, html: ikon.pil, onclick: () => { tilstand.bla = retning; } })
+      : h('span', { class: `k-bla k-bla-${retning}`, 'aria-hidden': 'true', html: ikon.pil });
+  };
+  const posTekst = ktx.pakke && ktx.pos >= 0 ? h('span', { class: 'tall' }, `Tjeneste ${fmt(ktx.pos + 1)} av ${fmt(ktx.antall)}`) : null;
+  const pos = posTekst && ktx.antall > 1 ? h('span', { class: 'k-blaing' }, bla('forrige', ktx.forrige), posTekst, bla('neste', ktx.neste)) : posTekst;
   const kilde = d.detaljkilde === 'pakke-API'
     ? h('p', { class: 'kilde-merknad' }, 'Tjenesten finnes ikke i tjenesteregisterets ressursliste. Feltene under kommer fra pakke-API-et.')
     : d.detaljkilde === 'ingen' ? h('p', { class: 'kilde-merknad' }, 'Ingen detaljer i kildene for denne tjenesten.') : null;
@@ -1859,7 +1846,7 @@ function tjenestePanel(d, ktx) {
     slikEl,
     eierEl,
     gir,
-    avvik.length ? h('div', { class: 'varsel k-avvik' }, ikonEl('info'), h('span', {}, avvik.join(' '))) : null,
+    alle && avvik.length ? h('div', { class: 'varsel k-avvik' }, ikonEl('info'), h('span', {}, avvik.join(' '))) : null,
     kartEl,
     ktx.pakke && ktx.utenfor ? h('p', { class: 'varsel' }, ikonEl('info'), h('span', {}, ktx.utenfor)) : null,
     alle ? enkeltvisEl(t) : null,
@@ -1946,7 +1933,7 @@ function tjenestePanel(d, ktx) {
     if (tegnPaNytt(ny, ny.raaFeil ? '.alle-data .ad-prov' : '.alle-data .ad-knapper button')) meld(ny.raaFeil ? 'Hele posten kunne fortsatt ikke hentes.' : 'Hentet hele posten.');
   };
   const bryter = h('span', { class: 'segment k-bryter', role: 'group', 'aria-label': 'Opplysninger om tjenesten' },
-    [['sentrale', 'Sentrale'], ['alle', 'Alle']].map(([v, navn]) => h('button', { type: 'button', 'data-kort': v, 'aria-pressed': String(tilstand.kort === v), onclick: () => bytt(v) }, navn)));
+    [['sentrale', 'Sentrale data'], ['alle', 'Alle data']].map(([v, navn]) => h('button', { type: 'button', 'data-kort': v, 'aria-pressed': String(tilstand.kort === v), onclick: () => bytt(v) }, navn)));
   if (rest) rest.querySelector('button').addEventListener('click', () => bytt('alle', 'alle'));
   rot.append(...[
     h('div', { class: 'etikett k-etikett' }, h('span', { class: 'k-etikett-t' }, h('span', { html: etikettLedd([['tjeneste', 'Tjeneste']]) }), pos), bryter),
@@ -2772,7 +2759,7 @@ async function visOm(rute) {
 <article class="om-tekst">
 <p class="etikett"><span>Brukerveiledning</span></p>
 <h1 class="h1" tabindex="-1">Om tjenesten</h1>
-<p class="slagord">Navigatøren skaper oversikt over virksomhetens Altinn-tilganger</p>
+<p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
 <p class="ingress">Navigatøren viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hvor dataene kommer fra, hva vi gjør med dem, og hva de ikke dekker.</p>
 <p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^Data hentet /, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^Data hentet /, ''))}.</span></p>
 ${seksjon('hva', 1, 'Hva Navigatøren er', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. Navigatøren følger denne kjeden:</p>
@@ -2848,7 +2835,7 @@ async function vis({ filterEndring = false } = {}) {
   settPlassholder(rute.type === 'datakart' && !iNettverk(rute) ? 'oversikt' : rute.type);
   if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
   oppdaterBryter();
-  tegnFiltre();
+  tegnInnstillinger();
   const midt = $('#innhold');
   try {
     const [meta, omr] = await Promise.all([api('meta'), api('omrader')]);
@@ -2894,6 +2881,8 @@ async function vis({ filterEndring = false } = {}) {
   if (nr !== tilstand.teller) return;
   midt.removeAttribute('aria-busy');
   document.title = (($('#innhold .h1, #innhold .feil h1') || {}).textContent || 'Oversikt').trim() + ' – Navigatøren';
+  const bla = tilstand.bla;
+  tilstand.bla = null;
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).
   const smal = matchMedia('(max-width: 900px)').matches;
   if (rute.type === 'om' && rute.del) {
@@ -2902,8 +2891,14 @@ async function vis({ filterEndring = false } = {}) {
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');
-      if (pt) pt.focus({ preventScroll: !smal });
-      if (pt && smal) pt.scrollIntoView({ block: 'start' });
+      // Pilknappene: fokus blir på samme pil (eller på den andre ved enden), så det går an å bla videre.
+      const pil = bla && ($(`#hoyre [data-bla="${bla}"]`) || $('#hoyre [data-bla]'));
+      if (pil) {
+        pil.focus({ preventScroll: true });
+        lukkBoble();
+        meld(`${$('#hoyre .k-blaing .tall').textContent}: ${pt.textContent}`);
+      } else if (pt) pt.focus({ preventScroll: !smal });
+      if (pt && smal && !pil) pt.scrollIntoView({ block: 'start' });
     } else {
       const hd = $('#innhold .h1, #innhold .feil-tittel');
       if (hd) { hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
@@ -3097,7 +3092,6 @@ function initSok() {
 document.body.append(h('div', { id: 'melding', class: 'skjult', role: 'status', 'aria-live': 'polite' }));
 initVindusbredde();
 initInnstillinger();
-initFiltre();
 initOmrader();
 initSok();
 initHandlinger();

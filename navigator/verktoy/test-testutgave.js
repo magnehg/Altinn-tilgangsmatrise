@@ -755,7 +755,7 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger', 'Velg hva du vil se', 'Velg om du vil se tilganger for virksomheter, privatpersoner eller begge.', 'Løsningen viser data for virksomheter og privatpersoner'];
+  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten', 'Velg hva du vil se', 'Velg om du vil se tilganger for virksomheter, privatpersoner eller begge. Dette kan endres på forsiden og i løsningens innstillinger.', 'Velkommen', 'Bygg egne tilgangsprofiler for virksomheten.'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
@@ -764,7 +764,7 @@ let nettleser;
     && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
-  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'i Enhetsregisteret', 'Tilgangspakke', 'Enkelttilgang', 'Gir manuelt', 'Automatisk', '– eller –',
+  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Enkelttilgang', 'Manuell tildeling av tilganger til virksomhet', 'Automatisk', '– eller –',
     'Tilgangspakker følger automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Én tjeneste per enkelttilgang', 'Én tjeneste', 'Bestemt av tjenesteeieren'];
   sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));

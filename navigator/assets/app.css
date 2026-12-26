@@ -476,7 +476,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .tre-bool, .tre-tall { font-family: 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--accentInk); }
 
 /* ---------- #/om ---------- */
-.om-modus .omradevelger, .om-modus .hoyre, .om-modus .utvalg { display: none; }
+.om-modus .omradevelger, .om-modus .hoyre { display: none; }
 .om-modus .midt { flex-basis: 100%; }
 .om { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 56px; max-width: 1180px; margin: 0 auto; }
 .om-toc { flex: 0 1 220px; min-width: 0; position: sticky; top: 16px; }
@@ -729,6 +729,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
   .tf-pil { color: CanvasText; }
 }
 .tilgangsfigur figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.tilgangsfigur figcaption p { margin: 0 0 6px; }
 
 /* «E»: enkelttilgang. Rett på bakgrunnen i ikonfargen, med grå ramme, etter navnet på tjenesten. */
 .e-ramme { stroke: var(--l3); }
@@ -762,26 +763,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .topp-indre > .verktoy { margin-left: auto; }
 @media (min-width: 901px) { .topp-indre > .roller-konto:not([hidden]) + .verktoy { margin-left: 0; } }
 
-/* ---------- «Data for» og visningen i filterraden ---------- */
-/* Prikken på tannhjulet: «Data for» er ikke Alle (brikken i filterraden sier hva). */
-.innst-prikk { position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
-.innst-prikk[hidden] { display: none; }
-/* Brikken «Data for: Virksomheter ×» */
-.utvalg { display: inline-flex; align-items: center; gap: 8px; flex: none; max-width: 100%; min-height: 40px; padding: 2px 4px 2px 12px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; }
-.utvalg[hidden] { display: none; }
-.utvalg-ik { display: inline-flex; }
-.utvalg-fjern { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-.utvalg-fjern:hover { background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
-@media (pointer: coarse), (max-width: 520px) { .utvalg { min-height: 46px; padding-right: 0; } .utvalg-fjern { width: 44px; height: 44px; } }
-/* «Detaljert visning» rett til venstre for visningsvalgene. På smal skjerm står bryteren bare i Innstillinger. */
-.filter-hoyre { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; margin-left: auto; min-width: 0; }
-.detalj-valg { align-items: center; gap: 10px; min-height: 40px; font-size: 14px; color: var(--text2); white-space: nowrap; }
-.detalj-valg .bryter-spor { margin-top: 0; }
-@media (max-width: 1200px) { .detalj-tekst-2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .detalj-valg { position: relative; } .filter-hoyre { gap: 12px 10px; } }
-@media (max-width: 700px) { .detalj-valg { display: none; } .filter-hoyre { flex: 1 1 auto; } }
-/* Ditt arbeidsområde bruker ikke «Data for» */
-.roller-modus .utvalg, .roller-modus .innst-prikk { display: none; }
-@media (forced-colors: active) { .innst-prikk { background: Highlight; forced-color-adjust: none; } .utvalg { border-color: CanvasText; } }
+.filter-hoyre { display: flex; justify-content: flex-end; margin-left: auto; min-width: 0; }
+@media (max-width: 700px) { .filter-hoyre { flex: 1 1 auto; } }
 
 /* «Data for» i Innstillinger: ett kort per valg, med ikon, navn og forklaring */
 .data-rad { display: grid; gap: 6px; clear: both; }
@@ -871,15 +854,18 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Det er ingen venstremeny; midtkolonnen og høyremenyen («Kom i gang») deler bredden. Toppfeltet
    og filterraden er de samme som på de andre sidene. */
 .forside { max-width: 1000px; margin: 0 auto; }
-/* Snarveiene: én samlet stripe med tre felt. Ikon, navn og pil på første linje, forklaringen under navnet. */
-.forside-snarveier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 24px 0 4px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+/* Snarveiene: én samlet boks med fire felt, to i bredden (ett i bredden på telefon). Ikon, navn og pil på første linje, forklaringen under navnet. */
+.forside-snarveier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 24px 0 4px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .snarvei {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; column-gap: 12px; row-gap: 4px; align-items: center; align-content: start;
   min-height: 56px; padding: 14px 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
 }
-.snarvei:first-child { border-radius: 9px 0 0 9px; }
-.snarvei:last-child { border-radius: 0 9px 9px 0; }
-.snarvei + .snarvei { border-left: 1px solid var(--l3); }
+.snarvei:nth-child(1) { border-radius: 9px 0 0 0; }
+.snarvei:nth-child(2) { border-radius: 0 9px 0 0; }
+.snarvei:nth-child(3) { border-radius: 0 0 0 9px; }
+.snarvei:nth-child(4) { border-radius: 0 0 9px 0; }
+.snarvei:nth-child(even) { border-left: 1px solid var(--l3); }
+.snarvei:nth-child(n + 3) { border-top: 1px solid var(--l3); }
 .snarvei svg { stroke: var(--accent); }
 .snarvei > svg:first-child { width: 22px; height: 22px; }
 .snarvei-navn { font-size: 16px; font-weight: 600; }
@@ -890,11 +876,10 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .forside-eksempler { margin-top: 32px; }
 .forside-eksempler h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .forside-eksempler ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 24px; }
-/* Trangere felt, så «Fullmaktsområder» ikke deles rett over 1060 og 700 px. */
-@media (max-width: 1120px) { .snarvei { padding-inline: 12px; column-gap: 8px; } }
 @media (max-width: 700px) {
   .forside-snarveier { grid-template-columns: minmax(0, 1fr); }
-  .snarvei + .snarvei { border-left: 0; border-top: 1px solid var(--l3); }
+  .snarvei:nth-child(n) { border-left: 0; border-radius: 0; }
+  .snarvei:nth-child(n + 2) { border-top: 1px solid var(--l3); }
   .snarvei:first-child { border-radius: 9px 9px 0 0; }
   .snarvei:last-child { border-radius: 0 0 9px 9px; }
 }
@@ -902,7 +887,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
    Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
 @media (pointer: coarse) {
-  .knapp, .segment button, .visning-valg, .kart-lenke, .innst-knapp, .detalj-valg, .flere-knapp, .mm-knapp,
+  .knapp, .segment button, .visning-valg, .kart-lenke, .innst-knapp, .flere-knapp, .mm-knapp,
   .bredde-valg button { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
@@ -1158,9 +1143,17 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
    Tekstene ved ikonene er skjult (men lest av skjermlesere) til «Ekstra tilgjengelig visning» er på
    (html.ekstra-tilgj), som også gir «?»-knappen. */
 .k-etikett { align-items: center; flex-wrap: wrap; }
-.k-etikett-t { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.k-etikett-t { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .k-bryter { margin-left: auto; text-transform: none; letter-spacing: normal; padding: 2px; }
 .k-bryter button { min-height: 30px; height: auto; padding: 0 12px; font-size: 13px; }
+.k-blaing { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.k-bla { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 6px; color: var(--accentInk); }
+.k-bla svg { width: 18px; height: 18px; stroke: currentColor; }
+.k-bla-forrige svg { transform: rotate(180deg); }
+a.k-bla:focus-visible { outline-offset: -2px; }
+a.k-bla:hover { background: var(--accentSoft); }
+span.k-bla { color: var(--l6); }
+@media (pointer: coarse) { .k-bla { width: 44px; height: 44px; } }
 .k-topp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .k-status { display: inline-flex; align-items: center; padding: 0; border: 0; border-radius: 999px; background: none; text-align: left; cursor: help; }
 .k-status-pille { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--l5); border-radius: 999px; background: var(--l1); color: var(--text2); font-size: 12.5px; line-height: 1.5; }

@@ -1292,6 +1292,7 @@ let server;
   await k2.close();
 
   // ---------- tema ----------
+  sjekk('WCAG 1.3.1: typen på merkelappene står som skjult tekst', await side.$$eval('.r-rollekort .r-chip:is(.r-pakke, .r-skr)', (l) => l.length > 0 && l.every((x) => /: $/.test(x.querySelector('.skjult')?.textContent))));
   for (const tema of ['lune', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);

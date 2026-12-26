@@ -106,8 +106,10 @@ const punkter = (liste, klasse = 'r-punkter') => h('ul', { class: klasse }, list
 /** Etikettlinjen over en tittel, ev. med typeikonet foran (pynt; teksten sier det samme). */
 const overlinje = (tekst, klasse = '', type = null) => h('div', { class: 'r-overlinje ' + klasse },
   type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: TYPEIKON[type] }), h('span', {}, tekst)) : tekst);
+/** Typen står som skjult tekst: ellers skiller bare kanten en tilgangspakke fra en skreddersydd pakke (WCAG 1.3.1). */
 function chip(type, tekst, ekstra = {}) {
-  return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null }, tekst,
+  return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null },
+    type === 'enkelt' ? null : h('span', { class: 'skjult' }, TYPETEKST()[type === 'arolle' ? 'rolle' : type] + ': '), tekst,
     ekstra.finnesIkke ? h('span', { class: 'r-chip-note' }, ` (${T.finnesIkke})`) : null);
 }
 function felt({ id, etikett, verdi = '', hjelp = '', plass = '', type = 'text', flerlinje = false, maks = 80, oninput = null, autocomplete = 'off' }) {
@@ -1802,7 +1804,7 @@ async function visPakke(ws, pid, rid) {
           } }));
         })) : h('div', {}, h('p', { class: 'r-tom-tittel' }, T.ingenTilgangerValgt), avsnitt(T.ingenTilgangerHjelp, 'r-liten r-dempet'))),
       lagret ? h('div', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.brukesIRoller(lagret.brukesI.length)),
-        lagret.brukesI.length ? h('div', { class: 'r-chips' }, ...lagret.brukesI.map((id) => chip('skr', rolleNavn[id] || id))) : avsnitt(T.ingenRollerBruker, 'r-liten r-dempet'),
+        lagret.brukesI.length ? h('div', { class: 'r-chips' }, ...lagret.brukesI.map((id) => h('span', { class: 'r-chip r-skr' }, rolleNavn[id] || id))) : avsnitt(T.ingenRollerBruker, 'r-liten r-dempet'),
         avsnitt(lagret.lagetFor && rolleNavn[lagret.lagetFor] ? T.lagetFor(rolleNavn[lagret.lagetFor]) : T.lagetFelles, 'r-liten'))
         : h('div', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.naarDuLagrer), punkter(rolle ? T.naarDuLagrerPunkter(rolle.navn) : T.naarDuLagrerFelles, 'r-punkter r-liten')));
   };

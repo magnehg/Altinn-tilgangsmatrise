@@ -12,6 +12,8 @@
  *   200 {"status":"ikke nødvendig ennå"}   ingenting står for tur i tidsplanen
  *                                          (eller forrige forsøk feilet for mindre enn ventEtterFeil siden)
  *   403 {"feil":"Ingen tilgang."}          nøkkel mangler, er feil, eller ingen nøkkel er satt i konfig
+ * I trinnvis modus trenger lenken ingen nøkkel: https://<vert>/api/oppdater gjør ett trinn når noe står for tur (202
+ * {"status":"trinn"}), og ellers ingenting (204). Bare valgene status, tving og kode krever nøkkelen da.
  * ?status=1 (med nøkkel) viser siste kjøring: start, slutt, varighet, om den lyktes, antall og neste tidligste start.
  * ?tving=1 (med nøkkel) starter en full henting nå, og ?tving=endring en endringssjekk (men aldri to kjøringer samtidig).
  *
@@ -638,7 +640,10 @@ function oppdater_kjor(string $metode): void
     $riktig = is_string($k['nokkel']) ? $k['nokkel'] : '';
     $gitt = oppd_nokkel_fra_foresporsel();
     // Uten nøkkel i konfig (eller for kort nøkkel) er siden stengt. Samme svar uansett hva som er galt.
-    if (strlen($riktig) < 32 || $gitt === '' || !hash_equals($riktig, $gitt)) {
+    // Unntaket er lenken uten nøkkel og uten valg i trinnvis modus (webhotell): den gjør bare det tidsplanen alt sier, ett
+    // trinn om gangen, og svarer som et besøk, uten detaljer. tving, status og kode krever nøkkelen.
+    $apen = $k['modus'] === 'trinnvis' && $gitt === '' && !array_intersect_key($_GET, ['nokkel' => 1, 'tving' => 1, 'status' => 1, 'kode' => 1]);
+    if (!$apen && (strlen($riktig) < 32 || $gitt === '' || !hash_equals($riktig, $gitt))) {
         oppd_svar(403, ['feil' => 'Ingen tilgang.', 'status' => 403]);
         return;
     }
@@ -724,7 +729,7 @@ function oppdater_kjor(string $metode): void
         return;
     }
     if ($k['modus'] === 'trinnvis') {
-        oppd_trinnvis($k, $metode, $neste, $las, !empty($_GET['tving']));
+        oppd_trinnvis($k, $metode, $neste, $las, !empty($_GET['tving']), $apen);
         return;
     }
     if ($metode === 'HEAD' || (time() < $neste && empty($_GET['tving']))) {

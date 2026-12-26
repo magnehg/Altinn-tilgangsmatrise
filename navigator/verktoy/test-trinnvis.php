@@ -285,12 +285,20 @@ do {
 $runde1 = $r['json']['runde'];
 sjekk('etter første ping: grunnlaget er hentet, runden står på et senere trinn', ($st['runde']['id'] ?? '') === $runde1
     && ($st['runde']['trinn'] ?? 'grunnlag') !== 'grunnlag' && ($st['runde']['ping'] ?? 0) === 1, json_encode($st['runde'] ?? null));
+// lenken uten nøkkel: ett trinn i runden, uten detaljer i svaret
+$r = kall('/api/oppdater');
+sjekk('uten nøkkel: 202 {"status":"trinn"} uten detaljer', $r['status'] === 202 && $r['json'] === ['status' => 'trinn'], $r['kropp']);
+do {
+    usleep(50000);
+    $st = status();
+} while ($st['kjorer'] ?? true);
+sjekk('uten nøkkel: runden er den samme og ett ping lenger', ($st['runde']['id'] ?? '') === $runde1 && ($st['runde']['ping'] ?? 0) === 2, json_encode($st['runde'] ?? null));
 sjekk('arbeidsmappa er 0700 og filene 0600', (fileperms($A) & 0777) === 0700 && array_reduce(glob("$A/*") ?: [], static fn($c, $f) => $c && (fileperms($f) & 0777) === 0600, true)
     && count(glob("$A/*") ?: []) > 3, sprintf('%o', fileperms($A) & 0777));
 sjekk('mens runden pågår, er de gamle dataene urørt', !is_file("$KOPI/data/.aktiv"));
 $sett_trinn = [];
 $fremdrift_ok = true;
-$n = 1;
+$n = 2;
 $fra = 0;
 do {
     [$r, $st, $sek] = ping();
@@ -326,6 +334,10 @@ $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: ' . $NOKKEL], 'HEAD');
 sjekk('HEAD starter ingen runde', $r['status'] === 200 && !file_exists($A));
 $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: feil']);
 sjekk('feil nøkkel: 403', $r['status'] === 403);
+sjekk('uten nøkkel når ingenting står for tur: 204', kall('/api/oppdater')['status'] === 204 && !file_exists($A));
+foreach (['tving=1', 'status=1', 'kode=1', 'nokkel='] as $q) {
+    sjekk("uten nøkkel med $q: 403", kall("/api/oppdater?$q")['status'] === 403 && !file_exists($A));
+}
 
 /* ---------- drept ping ---------- */
 echo "\nEt ping som drepes midt i et trinn\n";

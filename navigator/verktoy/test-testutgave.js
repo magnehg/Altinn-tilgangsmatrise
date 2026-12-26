@@ -809,7 +809,7 @@ let nettleser;
   await side.waitForSelector('.ov-rutenett', { timeout: 10000 });
   await side.waitForTimeout(500);
   const ikkeEi = await kanRedigeres(['Hvem eier hva i tilgangspakkene?', 'Antall tjenester per fullmaktsområde og tjenesteeier', 'Tjenester i området', 'Tjenester per eier', 'Tjenester i cellen',
-    'Minst halvparten nås via flere pakker', 'Via én pakke', 'Via flere pakker', 'Klikk på en celle for å se tjenestene og pakkene som gir dem. Med tastaturet går du med Tab til rutenettet og med piltastene mellom cellene.',
+    'Minst halvparten nås via flere pakker', 'Via én pakke', 'Via flere pakker (tallet i parentes)', 'Klikk på en celle for å se tjenestene og pakkene som gir dem. Med tastaturet går du med Tab til rutenettet og med piltastene mellom cellene.',
     'Rutenettet er bredere enn skjermen. Rull sideveis for å se alle kolonnene.']);
   sjekk('Rediger tekster: tekstene i «Hvem eier hva» kan redigeres', ikkeEi.length === 0, ikkeEi.join(', '));
   // rapporten fra «Hvem eier hva» og klyngeoversikten: knappen og tekstene i rapporten (fra kart.js) kan redigeres.

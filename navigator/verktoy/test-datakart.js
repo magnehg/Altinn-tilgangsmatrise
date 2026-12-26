@@ -784,10 +784,6 @@ const grafen = (side) => side.evaluate(() => {
     const b = {};
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
-    await f2.setViewportSize({ width: 390, height: 844 }); await f2.waitForTimeout(150);
-    const mob = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility()).length; return [getComputedStyle(f.querySelector('.tf-rute')).display, syn('.tf-pil'), syn('.tf-tekst, .tf-liten, figcaption'), syn('.tf-navn')]; });
-    sjekk('figuren på mobil: samme tegning med alle pilene og navnene, uten forklarende tekst, og ingenting går utenfor', mob.join() === 'grid,7,0,4' && await utenfor() === 0, mob.join());
-    await f2.setViewportSize({ width: 1100, height: 900 });
     await dataFor(f2, 'person');
     await f2.waitForSelector('#forside-figur a[href="#/rolle/privatperson"]');
     const fpg = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
@@ -895,7 +891,7 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const fp = await side.evaluate(() => ({ fokus: document.activeElement.dataset.velgFor, trykket: document.querySelector('[data-velg-for][aria-pressed="true"]').dataset.velgFor, innst: document.querySelector('#innst-panel input[name="for"]:checked').value, lagret: localStorage.getItem('navigator-for'),
     etikett: document.querySelector('#innhold .etikett').textContent, tekst: document.querySelector('#innhold .slagord').textContent + document.querySelector('#innhold .ingress').textContent,
-    figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => a.getAttribute('href')), eks: [...document.querySelectorAll('#hoyre .ogsa-lenke')].map((a) => a.getAttribute('href')) }));
+    figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => a.getAttribute('href')), eks: [...document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke')].map((a) => a.getAttribute('href')) }));
   sjekk('forsiden: velgeren Privatperson setter «Data for», beholder fokus og bytter etikett og tekst', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.etikett === 'Løsningen viser data for privatpersoner' && !/virksomhet/i.test(fp.tekst) && /vergemål/.test(fp.tekst), JSON.stringify(fp));
   sjekk('forsiden for privatperson: figuren og eksemplene viser bare til innhold for privatperson', fp.figur.includes('#/rolle/privatperson') && fp.figur.includes('#/pakke/innbygger-helsetjenester') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)) && fp.eks.length === 7 && !fp.eks.some((h) => /daglig-leder|virksomheten/.test(h)), JSON.stringify([fp.figur, fp.eks]));
   for (const h of [...new Set([...fp.figur, ...fp.eks])].filter((x) => /^#\/(pakke|tjeneste|rolle|eier)\//.test(x))) {
@@ -4241,13 +4237,13 @@ const grafen = (side) => side.evaluate(() => {
       await ms.waitForSelector('#forside-figur .tf-rute');
       const st = await ms.evaluate(() => {
         const f = document.querySelector('#forside-figur'), r = (s) => f.querySelector(s).getBoundingClientRect();
-        const deler = ['.tf-sp1', '.tf-rolle', '.tf-styrer', '.tf-sp2', '.tf-hva-p', '.tf-eller', '.tf-hva-e', '.tf-sp3', '.tf-res-p', '.tf-res-e', '.tf-handl'].map((s) => Math.round(r(s).top));
-        return { deler, venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: [...f.querySelectorAll('.tf-pil')].filter((e) => e.checkVisibility()).length,
-          flyt: [...f.querySelectorAll('.tf-flyt li')].every((l) => l.checkVisibility() && l.getBoundingClientRect().width > 50), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        const syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
+        return { venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: syn('.tf-pil'), tekst: syn('.tf-tekst, .tf-liten, figcaption'), navn: syn('.tf-navn'),
+          rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           bryter: !!f.querySelector('#figur-bredde'), tema: document.documentElement.dataset.tema };
       });
-      sjekk(`figuren [${tema}, 390 px]: kolonnene stables loddrett (spørsmål, givere, pakke, eller, enkelttilgang, tjenester, handlinger), pilene er skjult og teksten deres vises`,
-        st.tema === tema && st.deler.every((y, i) => i === 0 || y > st.deler[i - 1]) && new Set(st.venstre).size === 1 && st.piler === 0 && st.flyt && st.rull <= 0 && !st.bryter, JSON.stringify(st));
+      sjekk(`figuren [${tema}, 390 px]: samme tegning som på bred skjerm (spørsmålene side om side, sju piler), uten forklarende tekst`,
+        st.tema === tema && st.venstre[0] < st.venstre[1] && st.venstre[1] < st.venstre[2] && st.piler === 7 && st.tekst === 0 && st.navn === 4 && st.rull <= 0 && !st.bryter, JSON.stringify(st));
       if (BILDER) { await ms.waitForTimeout(450); await (await ms.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-390.png`) }); }
     }
     const tilgj = await tilgjengelighet(ms);

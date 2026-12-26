@@ -1308,7 +1308,7 @@ function kjor(): void
             rute_kart($etag, $hode); // leser bare kartfila, ikke de andre datafilene
             return;
         }
-        $D = $navn === 'endringer' ? [] : data();
+        $D = data();
         $svar = match ($navn) {
             'meta' => rute_meta($D),
             'omrader' => rute_omrader($D),

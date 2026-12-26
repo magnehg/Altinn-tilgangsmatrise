@@ -957,6 +957,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .om-innhold.ingress > p { margin: 0; }
 .om-innhold.ingress > p + p { margin-top: 12px; }
 .skriv-tekst [data-fast] { outline: 1px dashed var(--l6); outline-offset: 2px; cursor: default; }
+.tips h2 { display: flex; gap: 10px; }
+.tips h2 .rad-ik { height: 1.3em; }
 .tips h3, .skriv-tekst h3 { margin: 18px 0 0; font-size: 17px; font-weight: 700; }
 .tips ul, .skriv-tekst ul { margin: 10px 0 0; padding-left: 22px; }
 .tips-valg { margin: 16px 0 0; }

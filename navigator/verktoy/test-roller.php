@@ -1223,7 +1223,7 @@ sjekk('POST uten innlogging gir 401, og som en annen enn skribenten 403', hent('
 $x = hent('POST', '/api/innlegg', $ny, n($SKR));
 $iid = $x['json']['id'] ?? '';
 sjekk('skribenten lagrer et utkast; navnene kommer fra dataene, og et objekt som ikke finnes, er null', $x['status'] === 201 && ($x['json']['forfatter'] ?? '') === 'Kari Skribent'
-    && $x['json']['objekter'] === ['pakke:hovedadministrator' => 'Hovedadministrator', 'eier:finnes-ikke' => null], vis($x));
+    && $x['json']['kategori'] === 'nyhet' && $x['json']['objekter'] === ['pakke:hovedadministrator' => 'Hovedadministrator', 'eier:finnes-ikke' => null], vis($x));
 sjekk('utkastet vises bare for skribenten', !in_array($iid, array_column(hent('GET', '/api/innlegg')['json']['innlegg'], 'id'), true)
     && !in_array($iid, array_column(hent('GET', '/api/innlegg', null, n($NE))['json']['innlegg'], 'id'), true) && in_array($iid, array_column(hent('GET', '/api/innlegg', null, n($SKR))['json']['innlegg'], 'id'), true));
 $forst = $x['json']['endret'];
@@ -1233,8 +1233,10 @@ $tid = $x['json']['tid'];
 sjekk('lagring på en gammel utgave gir 409, og uten rettigheter 403', hent('PUT', "/api/innlegg/$iid", ['endret' => $forst] + $ny, n($SKR))['status'] === 409
     && hent('PUT', "/api/innlegg/$iid", ['endret' => $x['json']['endret']] + $ny, n($NE))['status'] === 403 && hent('DELETE', "/api/innlegg/$iid", null, n($NE))['status'] === 403);
 sleep(1);
-$x = hent('PUT', "/api/innlegg/$iid", ['tittel' => 'Rettet', 'utkast' => false, 'endret' => $x['json']['endret']] + $ny, n($SKR));
+$x = hent('PUT', "/api/innlegg/$iid", ['kategori' => 'tips', 'tittel' => 'Rettet', 'utkast' => false, 'endret' => $x['json']['endret']] + $ny, n($SKR));
 sjekk('en rettelse endrer ikke datoen', $x['status'] === 200 && $x['json']['tid'] === $tid && $x['json']['tittel'] === 'Rettet', vis($x));
+$x = hent('PUT', "/api/innlegg/$iid", ['utkast' => false, 'endret' => $x['json']['endret']] + $ny, n($SKR));
+sjekk('kategorien beholdes når den ikke sendes, og en ukjent avvises', $x['status'] === 200 && $x['json']['kategori'] === 'tips' && hent('POST', '/api/innlegg', ['kategori' => 'annet'] + $ny, n($SKR))['status'] === 400, vis($x));
 sjekk('tom tittel og tom tekst avvises', hent('POST', '/api/innlegg', ['tittel' => ' ', 'tekst' => 'x'], n($SKR))['status'] === 400 && hent('POST', '/api/innlegg', ['tittel' => 'x', 'tekst' => ''], n($SKR))['status'] === 400);
 $x = hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'Hva dette er', 'tekst' => 'Min tekst.', 'endret' => null], n($SKR));
 $g = hent('GET', '/api/innlegg')['json'];

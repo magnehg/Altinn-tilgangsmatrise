@@ -57,6 +57,8 @@ export function visSkriv(sted, x, ctx) {
   let ferdig = false;
 
   const tittel = h('input', { id: 'skriv-tittel', class: 'felt skriv-tittel', type: 'text', maxlength: '120', value: start.tittel, autocomplete: 'off' });
+  const kategori = om ? null : h('select', { id: 'skriv-kategori', class: 'felt' }, ...Object.entries(ctx.kategorier).map(([v, navn]) => h('option', { value: v }, navn)));
+  if (kategori && start.kategori) kategori.value = start.kategori;
   const felt = h('div', { id: 'skriv-tekst', class: 'felt skriv-tekst', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'skriv-tekst-t', translate: 'no',
     html: (om && !hentet ? x.html : innleggHtml(start.tekst, { ...(x && x.objekter), ...(hentet && hentet.objekter) })) || '<p><br></p>' });
   // «(åpnes i nytt vindu)» i lenkene er til skjermlesere og skal ikke lagres som lenketekst.
@@ -79,9 +81,10 @@ export function visSkriv(sted, x, ctx) {
   /* Navnene på objektene følger med det som huskes, så lenkene ser like ut når innlegget åpnes igjen. */
   const husk = () => {
     if (ferdig) return;
-    huskUtkast(id, { endret, tittel: tittel.value, tekst: tilTekst(felt), objekter: Object.fromEntries([...felt.querySelectorAll('[data-obj]')].map((a) => [a.dataset.obj, a.dataset.navn])) });
+    huskUtkast(id, { endret, kategori: kategori?.value, tittel: tittel.value, tekst: tilTekst(felt), objekter: Object.fromEntries([...felt.querySelectorAll('[data-obj]')].map((a) => [a.dataset.obj, a.dataset.navn])) });
   };
   tittel.addEventListener('input', husk);
+  kategori?.addEventListener('change', husk);
   tittel.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); felt.focus(); } }); // Enter skal ikke legge ut
   felt.addEventListener('input', husk);
   felt.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
@@ -176,7 +179,7 @@ export function visSkriv(sted, x, ctx) {
     feil.textContent = '';
     opptatt(true);
     try {
-      const svar = await innleggApi(x ? 'PUT' : 'POST', x ? x.id : '', { tittel: tittel.value, tekst: tilTekst(felt), utkast, endret });
+      const svar = await innleggApi(x ? 'PUT' : 'POST', x ? x.id : '', { kategori: kategori?.value, tittel: tittel.value, tekst: tilTekst(felt), utkast, endret });
       lagret(om ? 'Teksten er lagret.' : utkast ? 'Utkastet er lagret.' : 'Innlegget er lagt ut.', ctx.lenke('tips', svar.id));
     } catch (f) { feil.textContent = f.message; opptatt(false); }
   }
@@ -192,6 +195,7 @@ export function visSkriv(sted, x, ctx) {
   const skjema = h('form', { class: 'skriv', onsubmit: (e) => { e.preventDefault(); send(false); } },
     hentet ? h('p', { class: 'mer', role: 'status' }, endret !== ((x && x.endret) || null) ? 'Teksten er endret et annet sted siden du skrev dette. Forkast din for å hente den nye. ' : 'Du fortsetter på tekst som ikke er lagret. ',
       h('button', { type: 'button', class: 'tf-lenkeknapp', onclick: () => { huskUtkast(id, null); visSkriv(sted, x, ctx); } }, 'Forkast den')) : null,
+    kategori ? h('div', {}, h('label', { for: 'skriv-kategori' }, 'Kategori'), kategori) : null,
     h('div', {}, h('label', { for: 'skriv-tittel' }, 'Tittel'), tittel),
     h('div', {}, h('span', { class: 'skriv-etikett', id: 'skriv-tekst-t' }, 'Tekst'),
       h('div', { class: 'skriv-linje', role: 'group', 'aria-label': 'Formatering' },

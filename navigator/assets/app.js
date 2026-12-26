@@ -1238,7 +1238,8 @@ const forsideTekst = () => (tilstand.for === 'person'
 <li>Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakartet.</li>
 <li>Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</li>
 </ul>`);
-const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}">${radIkon(type === 'rolle' ? (id === 'privatperson' ? id : 'er') : type, true)}<span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
+const objektIkon = (type, id) => radIkon(type === 'rolle' ? (id === 'privatperson' ? id : 'er') : type, true);
+const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}">${objektIkon(type, id)}<span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
 const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('pakke', 'innbygger-helsetjenester', 'Helsetjenester', 'Tilgangspakke'),
   eksempel('pakke', 'innbygger-skatteforhold-privatpersoner', 'Skatteforhold for privatpersoner', 'Tilgangspakke'),
@@ -1510,6 +1511,8 @@ const TYPE_IKON = {
   pakke: GIS_SVG('<path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/>'),
   tjeneste: GIS_SVG('<path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/>'),
   omrade: GIS_SVG('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),
+  nyhet: GIS_SVG('<path d="M1.7 3h9.6v8.7a1.5 1.5 0 0 0 3 0V6h-3M12.8 13.2H3.2a1.5 1.5 0 0 1-1.5-1.5V3M4.2 5.8h4.6M4.2 8.2h4.6M4.2 10.6h4.6"/>'),
+  tips: GIS_SVG('<path d="M5.7 11.6v-1.2a4.4 4.4 0 1 1 4.6 0v1.2zM6.4 14.2h3.2"/>'),
   eier: GIS_SVG('<path d="M2 6.2L8 2l6 4.2zM3.8 6.2v6M6.6 6.2v6M9.4 6.2v6M12.2 6.2v6M1.8 14.2h12.4"/>'),
 };
 // Hvordan tilgangen gis: ID-kort = rolle i Enhetsregisteret (også rollene for NUF), person = rollen Privatperson
@@ -2588,6 +2591,8 @@ async function innleggApi(metode = 'GET', id = '', kropp = undefined) {
   if (metode !== 'GET') innleggBuffer.lofte = null;
   return d;
 }
+/** Kategoriene for innlegg (R_INNLEGG_KATEGORIER i roller.php). Ikonene står i TYPE_IKON. */
+const KATEGORIER = { nyhet: 'Nyhet', tips: 'Tips og triks' };
 const innleggBuffer = { lofte: null, nokkel: null };
 function hentInnlegg() {
   const n = innloggingsnokkel();
@@ -2676,18 +2681,20 @@ const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); 
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
 /** Forsiden: tips og siste endringer i hver sin boks. */
 function forsideNytt(logg) {
-  const rad = (href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}"><span class="navn"><span>${esc(tittel)}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
+  const TYPE = { pakke: 'Tilgangspakke', tjeneste: 'Tjeneste', rolle: 'Rolle', eier: 'Tjenesteeier', omrade: 'Fullmaktsområde' };
+  const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const poster = samleEndringer(logg.filter((x) => ENDR_STANDARD.includes(x.kat))).slice(0, 4);
-  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(lenke('tips', t.id), t.tittel, '', t.tid)), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
   return '<div id="forside-tips"></div>'
     + boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
       const x = p.linjer[0];
-      return rad(p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), postTittel(p), p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat], p.dag);
+      return rad(objektIkon(x.type, x.id), p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), esc(postTittel(p)),
+        [TYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
     }), '#/endringer', 'Alle endringer');
 }
 function endringslisteHtml(logg, valgt) {
@@ -2774,15 +2781,15 @@ async function visTips(rute, nr) {
     if (!d.kanSkrive || (!x && rute.skriv !== 'ny')) throw Object.assign(new Error(d.kanSkrive ? 'Innlegget finnes ikke.' : 'Du må være logget inn som skribent for å skrive innlegg.'), { status: 404 });
     const m = await import('./innlegg.js');
     if (nr !== tilstand.teller) return;
-    m.visSkriv($('#innhold'), x, { h, api, meld, lenke, innleggApi, innleggHtml, sider: SIDER, omrader: tilstand.omrader });
+    m.visSkriv($('#innhold'), x, { h, api, meld, lenke, innleggApi, innleggHtml, sider: SIDER, omrader: tilstand.omrader, kategorier: KATEGORIER });
     tegnSmuler([...smuler, { tekst: x ? 'Rediger innlegg' : 'Nytt innlegg' }]);
     return;
   }
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-${d.innlegg.map((t) => `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
-<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}<time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
+${d.innlegg.map((t) => `<article class="kort tips"><h2 id="h-${esc(t.id)}" tabindex="-1">${radIkon(t.kategori, true)}<span>${esc(t.tittel)}</span></h2>
+<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
 ${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}
 </div>`;
   tegnSmuler(smuler);

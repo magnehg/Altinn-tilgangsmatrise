@@ -1,4 +1,4 @@
-/* tilganger.no, testutgaven – merket «Testutgave», og «Rediger tekster».
+/* tilganger.no, testutgaven – merket «Beta», og «Rediger tekster».
  *
  * Tekstene som kan redigeres, er de faste tekstene i kildekoden: tekstfilene assets/roller-tekster.js (Egne roller) og
  * assets/navigator-tekster.js (resten av tilganger.no, laget av bygg-testutgave.py fra app.js, kart.js, index.html og

@@ -2908,7 +2908,15 @@ const grafen = (side) => side.evaluate(() => {
     const p14 = await ms.evaluate(() => { const b = document.querySelector('#mm-panel').getBoundingClientRect(), l = document.querySelector('.filterlinje').getBoundingClientRect(); return { w: Math.round(b.width), lw: Math.round(l.width), bunn: b.bottom <= innerHeight, rull: document.querySelector('#mm-panel .mm-kolonner').scrollHeight <= document.querySelector('#mm-panel .mm-kolonner').clientHeight + 1 }; });
     await ms.keyboard.press('Escape');
     const andel = o14.midt.w / (o14.midt.w + o14.hoyre.w);
-    sjekk('megameny 1440: midt og detalj deler bredden ca. 60/40, og panelet er like bredt som innholdet (1 360 px) med alle områdene uten rulling', andel > 0.55 && andel < 0.65 && Math.abs(o14.midt.t - o14.hoyre.t) <= 4 && p14.w === 1360 && p14.w === p14.lw && p14.bunn && p14.rull, JSON.stringify([andel, p14]));
+    sjekk('megameny 1440: midt og detalj deler bredden ca. 60/40, og panelet er like bredt som innholdet (1 360 px) med alle områdene uten rulling', andel > 0.55 && andel < 0.65 && Math.abs(o14.midt.t - o14.hoyre.t) <= 4 && p14.w === 1360 && p14.w === p14.lw && p14.bunn && p14.rull, JSON.stringify([andel, p14, { midtTopp: o14.midt.t, hoyreTopp: o14.hoyre.t }]));
+    // En ny side starter øverst, også når forrige side bare var rullet litt (overskriften fortsatt synlig)
+    const rulletFra = await ms.evaluate(async () => { location.hash = '#/'; await new Promise((r) => setTimeout(r, 600)); window.scrollTo(0, 120); return scrollY; });
+    await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });
+    await ventSide('#/pakke/a-ordning/ske-arbeidsgiverkontroll');
+    await ms.waitForSelector('#hoyre .panel-tittel');
+    await rolig(ms);
+    const rulletTil = await ms.evaluate(() => scrollY);
+    sjekk('ny side starter øverst når forsiden var rullet litt ned', rulletFra === 120 && rulletTil === 0, JSON.stringify([rulletFra, rulletTil]));
     await ms.setViewportSize({ width: 1024, height: 800 });
     await ms.waitForTimeout(200);
     const o10 = await oppsett();

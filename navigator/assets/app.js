@@ -2764,7 +2764,7 @@ async function vis({ filterEndring = false } = {}) {
       if (pt && smal) pt.scrollIntoView({ block: 'start' });
     } else {
       const hd = $('#innhold .h1, #innhold .feil-tittel');
-      if (hd) { hd.focus({ preventScroll: true }); if (hd.getBoundingClientRect().top < 0 || smal || rute.type === 'om') window.scrollTo({ top: 0 }); }
+      if (hd) { hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
     }
   }
   tilstand.forsteVisning = false;

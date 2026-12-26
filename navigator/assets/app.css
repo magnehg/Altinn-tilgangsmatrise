@@ -847,7 +847,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .bredde-valg button, .forside-sokknapp { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
-  .segment button { height: 44px; }
+  .segment button { height: 44px; min-width: 44px; }
   .brikke { min-height: 44px; }
   .lukk, .ikonknapp { width: 44px; height: 44px; }
   .radio { min-height: 44px; }

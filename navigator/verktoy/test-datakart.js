@@ -698,7 +698,7 @@ const grafen = (side) => side.evaluate(() => {
     return {
       venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), velger: [...document.querySelectorAll('.sok + .topp-velg [data-velg-for]')].map((k) => `${k.textContent}:${k.getAttribute('aria-pressed')}`).join(','), velgIkon: document.querySelectorAll('.topp-velg button > svg').length, velgForside: !!document.querySelector('.side [data-velg-for]'), toBredde: (() => { const r = [...document.querySelectorAll('#hoyre .boks')].map((x) => x.getBoundingClientRect()); return r.length === 2 && Math.abs(r[0].top - r[1].top) < 1 && r[1].left > r[0].right; })(), utenTall: !document.querySelector('#nokkeltall, .nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
       sokITopp: !!sok && sok.parentNode === document.querySelector('.topp-indre') && document.querySelectorAll('#sok-felt').length === 1,
-      hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0]).join(','),
+      hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0] || x.id).join(','),
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
       snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.querySelector('.snarvei-navn').textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
@@ -711,7 +711,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('toppfeltet: velgeren Virksomheter | Privatperson | Alle med ikoner etter søkefeltet, ikke på forsiden, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatperson:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,ogsa,ogsa,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,forside-tips,ogsa,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));
@@ -726,7 +726,8 @@ const grafen = (side) => side.evaluate(() => {
         await lp.goto(BASIS + '/' + h);
         await lp.waitForSelector(h === '#/' ? '#hoyre .boks' : '#liste-innhold .rad', { state: 'attached' });
         await rolig(lp);
-        maal[h] = await lp.evaluate(() => JSON.stringify(['.topp', '.merke', '.sok', '.verktoy', '.filterlinje', '#mm-knapp', '.visning'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.top, b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); }).concat([document.querySelector('#sok-felt').placeholder])));
+        // Smal skjerm har ingen brødsmuler på forsiden, så filterraden er lavere der.
+        maal[h] = await lp.evaluate((smal) => JSON.stringify(['.topp', '.merke', '.sok', '.verktoy', '#mm-knapp', ...(smal ? [] : ['.topp-velg', '.filterlinje', '.visning'])].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.top, b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); }).concat([document.querySelector('#sok-felt').placeholder])), w === 390);
       }
       if (maal['#/'] !== maal['#/tjenester']) avvik.push(w + ' ' + maal['#/'] + ' / ' + maal['#/tjenester']);
     }

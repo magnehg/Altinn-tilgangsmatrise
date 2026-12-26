@@ -36,7 +36,7 @@ function sjekkISiden(opt) {
     return d.join(' > ');
   };
   const vises = (e) => {
-    if (!e.getClientRects().length) return false;
+    if (!e.getClientRects().length || !e.checkVisibility()) return false; // checkVisibility: innholdet i en lukket <details>
     for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.visibility === 'hidden' || cs.display === 'none') return false; }
     return true;
   };

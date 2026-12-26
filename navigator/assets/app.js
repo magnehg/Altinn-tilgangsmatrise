@@ -1238,7 +1238,7 @@ const forsideTekst = () => (tilstand.for === 'person'
 <li>Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakartet.</li>
 <li>Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</li>
 </ul>`);
-const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}"><span class="rad-ik liten" aria-hidden="true">${ETIKETT_IKON()[id === 'privatperson' ? id : type]}</span><span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
+const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}">${radIkon(type === 'rolle' ? (id === 'privatperson' ? id : 'er') : type, true)}<span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
 const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('pakke', 'innbygger-helsetjenester', 'Helsetjenester', 'Tilgangspakke'),
   eksempel('pakke', 'innbygger-skatteforhold-privatpersoner', 'Skatteforhold for privatpersoner', 'Tilgangspakke'),

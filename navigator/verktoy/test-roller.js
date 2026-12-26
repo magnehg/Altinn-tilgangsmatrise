@@ -45,6 +45,7 @@ const NAV = path.dirname(__dirname);
 const BASIS = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'datanavigator-test-roller-js-'));
 const LAGRING = path.join(TMP, 'lagring');
+require('child_process').execFileSync('python3', [path.join(__dirname, 'bygg-testutgave.py'), '--tekster']); // tekstkatalogen til «Rediger tekster» er ikke i git
 fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'], 'skribenter' => ['per.eier@eksempel.kommune.no' => 'Per Eier'],
   'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 20, 'ipPerTime' => 200, 'invitasjonerPerTime' => 20]];\n`);
 /* Testen leser og endrer filene i lagringen direkte (JSON). */
@@ -239,7 +240,6 @@ let server;
     p.on('dialog', (d) => d.accept());
     const vent = () => p.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold[aria-busy]'));
     // «Rediger tekster» på nettstedet
-    require('child_process').execFileSync('python3', [path.join(__dirname, 'bygg-testutgave.py'), '--tekster']);
     let gk = await nettleser.newContext({ viewport: { width: 390, height: 800 } }); let g = await gk.newPage();
     g.on('pageerror', (e) => konsoll.push('tekster: ' + e.message));
     const lastet = []; g.on('request', (r) => lastet.push(r.url()));

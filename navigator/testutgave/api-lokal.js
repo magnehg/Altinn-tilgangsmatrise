@@ -285,7 +285,7 @@ export function lagApi({ hent }) {
       pakker += n;
       omrader += n > 0 ? 1 : 0;
     }
-    const tjenester = D.tjenester.size, roller = antallRoller(D);
+    const tjenester = D.tjenester.size, roller = antallRoller(D, f.gruppe);
     let enkelt = 0;
     for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
     return {
@@ -337,7 +337,7 @@ export function lagApi({ hent }) {
     if (typeof pid !== 'string' || !D.pakker.has(pid) || !['teknisk', 'vergemal'].includes(r.gruppe || '')) return null;
     return { type: 'pakke', id: pid };
   }
-  function antallRoller(D) { let n = 0; for (const r of D.roller.values()) n += rolleTelles(r) ? 1 : 0; return n; }
+  function antallRoller(D, gruppe) { let n = 0; for (const r of D.roller.values()) n += rolleTelles(r) && rolleGjelder(r, gruppe) ? 1 : 0; return n; }
   function rutePakke(D, P, id) {
     const p0 = D.pakker.get(sjekkId(id).toLowerCase());
     if (!p0) throw new ApiFeil('Fant ikke tilgangspakken.', 404);
@@ -444,14 +444,14 @@ export function lagApi({ hent }) {
     }
     const direkte = [];
     for (const [tid, h] of D.perRolle.get(r.id) || []) {
-      if (D.tjenester.has(tid) && enkeltvisPasser(D.tjenester.get(tid), f.enkeltvis)) {
-        const t = D.tjenester.get(tid);
+      const t = D.tjenester.get(tid);
+      if (t && enkeltvisPasser(t, f.enkeltvis) && tjenesteGjelder(t, f.gruppe)) {
         direkte.push({ tjeneste: { id: tid, tittel: t.tittel, eier: t.eier, enkeltvis: sann(t.enkeltvis) }, handlinger: h });
       }
     }
     direkte.sort((a, b) => sammenlignNorsk(a.tjeneste.tittel, b.tjeneste.tittel));
     return {
-      rolle: r, omdiriger: rolleOmdiriger(D, r), pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
+      rolle: r, omdiriger: rolleOmdiriger(D, r), synligMedFiltre: rolleGjelder(r, f.gruppe), pakker, direkteTilganger: direkte.slice(0, ROLLE_TILGANG_GRENSE),
       antall: { pakker: pakker.length, direkteTilganger: direkte.length, vist: Math.min(direkte.length, ROLLE_TILGANG_GRENSE) },
     };
   }
@@ -463,7 +463,7 @@ export function lagApi({ hent }) {
     for (const tid of e.tjenester) {
       const n = antallPakker(D, tid);
       const t = D.tjenester.get(tid);
-      if (!enkeltvisPasser(t, f.enkeltvis)) continue;
+      if (!enkeltvisPasser(t, f.enkeltvis) || !tjenesteGjelder(t, f.gruppe)) continue;
       tjenester.push({ id: tid, tittel: t.tittel, enkeltvis: sann(t.enkeltvis), antallPakker: n });
     }
     tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
@@ -510,7 +510,7 @@ export function lagApi({ hent }) {
     if (type === 'alle' || type === 'rolle') {
       for (const r of D.roller.values()) {
         if (rolleSkjult(r) || !rolleGjelder(r, f.gruppe)) continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
-        legg('rolle', r.id, r.navn, sann(r.visningskilde) ? r.visningskilde : sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
+        legg('rolle', r.id, r.navn, sann(r.visningskilde) ? r.visningskilde : sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id), { gruppe: r.gruppe ?? null });
       }
     }
     if (type === 'alle' || type === 'eier') {
@@ -610,7 +610,7 @@ export function lagApi({ hent }) {
     const f = P.filtre();
     const ut = [];
     for (const r of D.roller.values()) {
-      if (!rolleTelles(r)) continue;
+      if (!rolleTelles(r) || !rolleGjelder(r, f.gruppe)) continue;
       let n = 0;
       for (const pid of r.pakker || []) n += D.pakker.has(pid) && pakkeSynlig(D, D.pakker.get(pid), f) ? 1 : 0;
       ut.push({

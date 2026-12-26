@@ -15,7 +15,8 @@
  *     trykkflate. Unntatt: lenker i løpende tekst og i tabellceller (WCAG 2.5.8 gjør unntak for disse), punktene i kartet
  *     (tjenester, perler, noder, «+ flere», nettsidelenker), som har en usynlig trykkflate rundt seg (::after), og boksene
  *     i klyngegrafen, som er plassert av utregningen i kart.js. For nøkkeltallene i toppfeltet måles hele ruten, som er lenkens
- *     trykkflate.
+ *     trykkflate. Ikoner med forklaringsboble som kan få fokus (tabindex="0"), er også med: der er trykkflaten en usynlig
+ *     ::after rundt ikonet.
  */
 'use strict';
 const { devices } = require('playwright');
@@ -84,7 +85,7 @@ function sjekkISiden(opt) {
 
   // trykkflate med grov peker
   if (matchMedia('(pointer: coarse)').matches) {
-    const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="option"]';
+    const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="option"], [tabindex="0"][data-boble], [tabindex="0"][data-boble-rekke]';
     const unntak = '.kart-s, .kart-n, .kart-pluss, .kart-ext:not(.kart-ext-liten), .kart-g-boks, .r-chip-x' + (opt.trykkUnntak ? ', ' + opt.trykkUnntak : '');
     for (const e of document.querySelectorAll(sel)) {
       if (e.closest('[hidden], [inert], .skjult, svg') || e.matches('.hopp, .skjult') || !vises(e)) continue;
@@ -94,7 +95,10 @@ function sjekkISiden(opt) {
       if (e.matches('a') && cs.display === 'inline' && !e.closest('nav')) continue; // lenke i løpende tekst
       if (e.matches('a') && e.closest('td, th')) continue; // lenke i en tabellcelle
       // Nøkkeltallene i toppfeltet: hele ruten (tall og etikett) er trykkflaten (::after over ruten), så det er ruten som måles.
-      const r = (e.matches('.nokkeltall dd a') ? e.closest('.nokkeltall > div') : e).getBoundingClientRect();
+      let r = (e.matches('.nokkeltall dd a') ? e.closest('.nokkeltall > div') : e).getBoundingClientRect();
+      // Ikonene med boble er små; trykkflaten er en usynlig ::after rundt dem.
+      const etter = e.matches('[data-boble], [data-boble-rekke]') && getComputedStyle(e, '::after');
+      if (etter && etter.content !== 'none' && etter.position === 'absolute' && parseFloat(etter.width) > r.width) r = { width: parseFloat(etter.width), height: parseFloat(etter.height) };
       if (r.width < 1 || r.height < 1) continue;
       if (r.width < 43.5 || r.height < 43.5) ut.push({ regel: 'trykk', mal: beskriv(e), tekst: `trykkflaten er ${Math.round(r.width)} × ${Math.round(r.height)} px «${(e.getAttribute('aria-label') || e.textContent || e.value || '').trim().slice(0, 30)}»` });
     }

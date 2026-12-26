@@ -508,9 +508,10 @@ function rolle_omdiriger(array $D, array $r): ?array
     return ['type' => 'pakke', 'id' => $pid];
 }
 
-function antall_roller(array $D): int
+/** Rollene i nøkkeltallet Roller: de som telles, og som gjelder for valgt gruppe (for=). */
+function antall_roller(array $D, ?string $gruppe): int
 {
-    return count(array_filter($D['roller'], 'rolle_telles'));
+    return count(array_filter($D['roller'], fn($r) => rolle_telles($r) && rolle_gjelder($r, $gruppe)));
 }
 
 function tjeneste_kort(array $D, string $tid): array
@@ -596,7 +597,7 @@ function utvalg(array $D, array $f): array
     return [
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
-        'pakketilganger' => $tilganger, 'roller' => antall_roller($D), 'enkelttilganger' => $enkelt,
+        'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt,
     ];
 }
 
@@ -763,8 +764,8 @@ function rute_rolle(array $D, string $id): array
     }
     $direkte = [];
     foreach ($D['perRolle'][$r['id']] ?? [] as $tid => $h) {
-        if (isset($D['tjenester'][$tid]) && enkeltvis_passer($D['tjenester'][$tid], $f['enkeltvis'])) {
-            $t = $D['tjenester'][$tid];
+        $t = $D['tjenester'][$tid] ?? null;
+        if ($t !== null && enkeltvis_passer($t, $f['enkeltvis']) && tjeneste_gjelder($t, $f['gruppe'])) {
             $direkte[] = ['tjeneste' => ['id' => (string) $tid, 'tittel' => $t['tittel'], 'eier' => $t['eier'],
                 'enkeltvis' => !empty($t['enkeltvis'])], 'handlinger' => $h];
         }
@@ -775,6 +776,8 @@ function rute_rolle(array $D, string $id): array
         'rolle' => $r,
         // {type: 'pakke', id} når rollen egentlig er en tilgangspakke (siden sendes dit), ellers null
         'omdiriger' => rolle_omdiriger($D, $r),
+        // false når for= skjuler rollen i søket og rollelisten; siden kan likevel åpnes direkte
+        'synligMedFiltre' => rolle_gjelder($r, $f['gruppe']),
         'pakker' => $pakker,
         'direkteTilganger' => array_slice($direkte, 0, ROLLE_TILGANG_GRENSE),
         'antall' => ['pakker' => count($pakker), 'direkteTilganger' => $totalt, 'vist' => min($totalt, ROLLE_TILGANG_GRENSE)],
@@ -792,7 +795,7 @@ function rute_eier(array $D, string $id): array
             $n += str_starts_with($k, 'pakke:') ? 1 : 0;
         }
         $t = $D['tjenester'][$tid];
-        if (!enkeltvis_passer($t, $f['enkeltvis'])) {
+        if (!enkeltvis_passer($t, $f['enkeltvis']) || !tjeneste_gjelder($t, $f['gruppe'])) {
             continue;
         }
         $tjenester[] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => !empty($t['enkeltvis']),
@@ -865,7 +868,8 @@ function rute_sok(array $D): array
             if (rolle_skjult($r) || !rolle_gjelder($r, $f['gruppe'])) {
                 continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
             }
-            $legg('rolle', $r['id'], $r['navn'], ($r['visningskilde'] ?? '') ?: ($r['kilde'] ?: 'Rolle'), $rang($r['navn'], $r['id']));
+            $legg('rolle', $r['id'], $r['navn'], ($r['visningskilde'] ?? '') ?: ($r['kilde'] ?: 'Rolle'), $rang($r['navn'], $r['id']),
+                ['gruppe' => $r['gruppe'] ?? null]); // hva slags rolle det er, til ikonet i trefflisten
         }
     }
     if ($type === 'alle' || $type === 'eier') {
@@ -1019,7 +1023,8 @@ function rute_tjenester(array $D): array
 const ROLLELISTE_ORDEN = ['er' => 0, 'folkeregisteret' => 1, 'konkursbo' => 2];
 
 /**
- * GET /api/rolleliste: rollene som telles i nøkkeltallet Roller (telles i roller.json), sortert etter gruppe og navn.
+ * GET /api/rolleliste: rollene som telles i nøkkeltallet Roller (telles i roller.json) og gjelder for valgt gruppe (for=),
+ * sortert etter gruppe og navn.
  * antallPakker teller tilgangspakkene som følger av rollen og vises med for=. antallPerKonkursbo er pakkene en
  * konkursbo-administrator får for hvert konkursbo (uten filter, som på rollesiden).
  */
@@ -1028,7 +1033,7 @@ function rute_rolleliste(array $D): array
     $f = filtre();
     $ut = [];
     foreach ($D['roller'] as $r) {
-        if (!rolle_telles($r)) {
+        if (!rolle_telles($r) || !rolle_gjelder($r, $f['gruppe'])) {
             continue;
         }
         $n = 0;
@@ -1281,7 +1286,8 @@ function kjor(): void
         if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
         }
-        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
+        $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|'
+            . (@filemtime(__DIR__ . '/../verktoy/statuser.php') ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
             . ($navn === 'kart' ? '|' . kartversjon() : '')) . '"';
         if (etag_treffer($etag, (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) {
             http_response_code(304);

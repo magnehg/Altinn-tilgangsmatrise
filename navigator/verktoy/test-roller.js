@@ -709,6 +709,13 @@ let server;
   sjekk('samlet: enkelttilgangen med kilde «Enkelttilgang» og uten Skriv', /Enkelttilgang/.test(rad) && !/Skriv/.test(rad) && /Les/.test(rad), rad);
   sjekk('samlet: overlapp er markert (pakke + skreddersydd gir samme tjeneste)', (await side.$$eval('tr.r-overlapp', (l) => l.length)) >= 1 && String(await side.$$eval('tr.r-overlapp', (l) => l.length)) === (await tekst(side, '[data-tall="overlapp"] dd')).trim());
   sjekk('samlet: tall for tjenester og kilder', /^\d+$/.test((await tekst(side, '[data-tall="tjenester"] dd')).replace(/\s/g, '')) && (await tekst(side, '[data-tall="kilder"] dd')).trim() === '3', await tekst(side, '.r-stat'));
+  const ikSamlet = await side.evaluate(() => {
+    const form = (s) => s && [...s.querySelectorAll('path, circle')].map((e) => (e.getAttribute('d') || e.getAttribute('r')).replace(/\s+(?=M)/g, '')).join('|');
+    const rader = [...document.querySelectorAll('#r-samlet-tabell tbody th.r-kol-tj')];
+    return { fane: form(document.querySelector('#vb-roller svg')), over: form(document.querySelector('#innhold .r-overlinje svg')), n: rader.length,
+      dok: rader.every((c) => { const i = c.querySelector('.rad-ik[aria-hidden="true"] svg'), a = c.querySelector('a'); return i && a && i.getBoundingClientRect().right <= a.getBoundingClientRect().left; }) };
+  });
+  sjekk('samlet: «Egen rolle» har samme ikon som fanen Ditt arbeidsområde, og hver tjeneste har dokumentikonet foran navnet', !!ikSamlet.over && ikSamlet.over === ikSamlet.fane && ikSamlet.n > 0 && ikSamlet.dok, JSON.stringify(ikSamlet));
   sjekk('samlet: bred tjenestekolonne', await side.evaluate(() => document.querySelector('th.r-kol-tj').getBoundingClientRect().width >= 300));
   const kartHref = await side.getAttribute('#r-vis-kart', 'href');
   sjekk('«Vis i datakart» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);

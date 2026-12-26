@@ -94,6 +94,7 @@ const ikon = {
   kopier: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8 V5.5 A1.5 1.5 0 0 0 14.5 4 H5.5 A1.5 1.5 0 0 0 4 5.5 V14.5 A1.5 1.5 0 0 0 5.5 16 H8"></path></svg>',
   last: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V15 M7 10 L12 15 L17 10 M5 20 H19"></path></svg>',
   info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5 V13 M12 16.5 V16.6"></path></svg>',
+  omkart: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
   kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
   skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
@@ -408,12 +409,12 @@ function radioer(navn, valg, hjelp = {}) {
 // Valgene i «Data for», med ikon og én kort forklaring. Rekkefølgen er den samme overalt.
 const DATA_FOR = [
   ['virksomhet', 'Pakker for å handle på vegne av en virksomhet.'],
-  ['person', 'Pakker for å handle på vegne av en annen privatperson, også som verge.'],
+  ['person', 'Pakker for å handle på vegne av en privatperson.'],
   ['alle', 'Viser både virksomheter og privatperson.'],
 ];
-const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data-valg"><input type="radio" name="for" value="${v}" aria-describedby="ig-for-${v}"><span class="data-ik">${GF_SVG[v]}</span><span class="radio-tekst"><span class="radio-tittel">${GJELDER[v]}${v === 'alle' ? ' <span class="std">standard</span>' : ''}</span><span class="radio-hjelp" id="ig-for-${v}">${esc(hjelp)}</span></span></label>`).join('');
-const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
-<span class="radio-tekst"><span class="radio-tittel">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
+const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data-valg"><input type="radio" name="for" value="${v}" aria-labelledby="ig-for-${v}-t" aria-describedby="ig-for-${v}"><span class="data-ik">${GF_SVG[v]}</span><span class="radio-tekst"><span class="radio-tittel" id="ig-for-${v}-t">${GJELDER[v]}${v === 'alle' ? ' <span class="std">standard</span>' : ''}</span><span class="radio-hjelp" id="ig-for-${v}">${esc(hjelp)}</span></span></label>`).join('');
+const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
+<span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 function byggInnstillinger() {
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
@@ -498,6 +499,7 @@ function nullstill() {
   meld('Innstillingene er nullstilt.');
 }
 function initInnstillinger() {
+  innstKnapp.dataset.boble = 'Innstillinger for data, visning og fargetema.';
   byggInnstillinger();
   settTema(startTema(), false);
   innstKnapp.addEventListener('click', () => (innstPanel.hidden ? apneInnstillinger() : lukkInnstillinger()));
@@ -574,7 +576,7 @@ function tegnNokkeltall() {
   // står i hver rute; på smal plass og i kompakt visning vises bare ikon og tall, og boblen har hele etiketten.
   const tall = [['Områder', u.omrader, 'fullmaktsområder med tilgangspakker', '#/omrader', TYPE_IKON.omrade], ['Pakker', u.pakker, 'tilgangspakker', '#/pakker', TYPE_IKON.pakke],
     iPakker ? ['Tjenester i pakkene', u.tjenesterIPakker, 'tjenester i pakkene som vises', '#/tjenester', TYPE_IKON.tjeneste] : ['Tjenester', u.tjenester, 'tjenester', '#/tjenester', TYPE_IKON.tjeneste],
-    ['Roller', u.roller, 'roller, de fleste i Enhetsregisteret', '#/rolleliste', GIS_IKON.er],
+    ['Roller', u.roller, tilstand.for === 'person' ? 'rolle, fra Folkeregisteret' : 'roller, de fleste i Enhetsregisteret', '#/rolleliste', GIS_IKON.er],
     ['Enkelttilganger', u.enkelttilganger, 'tjenester som kan delegeres enkeltvis', '#/enkelttilganger', GIS_IKON.enkelt]];
   $('#nokkeltall').innerHTML = tall.map(([l, v, forkl, href, ik]) => `<div><dt>${l}</dt><dd><a href="${href}" data-boble="${esc(fmt(v) + ' ' + forkl)}.">${`<span class="nk-ik">${ik}</span>`}${fmt(v)}<span class="skjult"> ${esc(l.toLowerCase())}: vis listen</span></a></dd></div>`).join('');
 }
@@ -734,7 +736,7 @@ function tegnForh(nokkel, tvang = false) {
     apne = `<a class="mm-apne" href="${lenke('omrade', o.id)}"><span>Åpne området<span class="skjult"> ${esc(o.navn)}</span> <span aria-hidden="true">→</span></span></a>`;
     liste = o.pakker.map((p) => {
       const her = p.id === g.pakke;
-      return `<li><a class="mm-pakke${p.antallTjenester ? '' : ' tom'}${her ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${her ? ' aria-current="page"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
+      return `<li><a class="mm-pakke${p.antallTjenester ? '' : ' tom'}${her ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${her ? ' aria-current="page"' : ''}>${radIkon('pakke', true)}<span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
     }).join('');
   }
   const forste = !('nokkel' in f.dataset);
@@ -815,7 +817,7 @@ function byggDialog() {
     const sok = mmFold([o.navn, ...o.pakker.map((p) => p.navn)].join(' '));
     const pakker = o.pakker.map((p) => {
       const ph = p.id === g.pakke;
-      return `<li data-sok="${esc(mmFold(p.navn))}"><a class="mm-d-pakke${p.antallTjenester ? '' : ' tom'}${ph ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${ph ? ' aria-current="page"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
+      return `<li data-sok="${esc(mmFold(p.navn))}"><a class="mm-d-pakke${p.antallTjenester ? '' : ' tom'}${ph ? ' mm-her' : ''}" href="${lenke('pakke', p.id)}"${ph ? ' aria-current="page"' : ''}>${radIkon('pakke', true)}<span class="navn">${esc(p.navn)}</span>${mmTall(p.antallTjenester, 'tjeneste', 'tjenester')}</a></li>`;
     }).join('');
     return `<li class="mm-d-omr" data-omrade="${esc(o.id)}" data-navn="${esc(mmFold(o.navn))}" data-sok="${esc(sok)}">
 <button type="button" class="mm-d-knapp${her ? ' mm-her' : ''}" aria-expanded="${apen}" aria-controls="mm-dp-${i}"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}${mmPilNed}</button>
@@ -1153,8 +1155,10 @@ function radIkon(type, liten = false) {
 }
 /** Innholdet i en listerad: ikonet i egen kolonne, teksten og det til høyre i den andre. */
 const radInn = (type, innhold, liten = false) => `${radIkon(type, liten)}<span class="rad-hoved">${innhold}</span>`;
-/** Som radInn, men uten ikon for typer som ikke har eget ikon (roller og tjenesteeiere). */
-const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] ? radInn(type, innhold, liten) : innhold);
+/** Som radInn, men uten ikon når typen er ukjent (null), f.eks. en rolle som ikke er av en av typene med ikon. */
+const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] || GIS_IKON[type] ? radInn(type, innhold, liten) : innhold);
+/** Ikonet for et søketreff: rollene etter hva de er (API-et gir gruppen), ellers etter typen. */
+const treffType = (t) => (t.type === 'rolle' ? rolleType(t) : t.type);
 /** Navnet på en tjeneste (med «E» etter når den kan gis enkeltvis) og tjenesteeieren under. */
 const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
 function begrens(liste) {
@@ -1352,7 +1356,7 @@ async function visPakke(rute, nr) {
   const tjId = rute.tj || (d.tilganger[0] && d.tilganger[0].tjeneste.id) || null;
   const { rader, rest } = begrens(d.tilganger);
   // Rollene som gir pakken automatisk (API-et sender aldri tekniske koblinger eller den interne Hovedadministrator-rollen her).
-  const roller = d.roller.map((r) => `<li><a class="brikke" href="${lenke('rolle', r.id)}" title="${esc(rolleEtikett(r))}">${ikon.person}${esc(r.navn)}</a></li>`).join('');
+  const roller = d.roller.map((r) => `<li><a class="brikke" href="${lenke('rolle', r.id)}" title="${esc(rolleEtikett(r))}">${rolleIkon(r)}${esc(r.navn)}</a></li>`).join('');
   const egenskaper = [pk.kanDelegeres ? 'Kan delegeres' : 'Kan ikke delegeres', pk.kanTildeles ? 'kan tildeles' : 'kan ikke tildeles'].join(' · ');
   const vo = d.vergemalsomrade;
   const hadm = hovedadminTekst(pk, d);
@@ -1558,8 +1562,8 @@ const GIS_IKKE = {
 const medStrek = (svg) => svg.replace('</svg>', '<path class="k-strek-halo" d="M2.2 2.2l11.6 11.6" stroke-width="3.8" stroke-linecap="round"/><path class="k-strek" d="M2.2 2.2l11.6 11.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
 /** Typen for en pakke ut fra via fra API-et ('er', 'privatperson', 'vergemal' eller tom = må delegeres); null når API-et
  *  ikke sier det. En pakke uten noen av disse som heller ikke kan delegeres (tekniske pakker som Eksplisitt
- *  tjenestedelegering), får ikke noe ikon. */
-const pakkeType = (p) => (!Array.isArray(p.via) ? null : ['er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
+ *  tjenestedelegering), får ikke noe ikon. 'nuf' i eldre svar er roller i Enhetsregisteret. */
+const pakkeType = (p) => (!Array.isArray(p.via) ? null : p.via.includes('nuf') ? 'er' : ['er', 'privatperson', 'vergemal'].find((k) => p.via.includes(k))
   || (p.kanDelegeres === false ? null : 'delegeres'));
 /** Typen for en rolle med direkte tilgang, etter gruppen fra API-et: roller i Enhetsregisteret, Privatperson
  *  (Folkeregisteret) eller vergemålsområder. Andre grupper (dødsbo, brukertype, tekniske koblinger og koder) har ingen type.
@@ -1728,7 +1732,7 @@ function statusPille(verdi, nr) {
   const id = 'k-status-' + nr;
   return [h('button', { type: 'button', class: 'k-status' + (NORMAL_STATUS.has(verdi.kode) ? '' : ' avvik'), 'aria-describedby': id, 'data-boble-fra': id },
     h('span', { class: 'skjult' }, 'Status: '), h('span', { class: 'k-status-pille' }, verdi.tekst)),
-  h('span', { id, hidden: true }, [verdi.forklaring, `Kode i Altinn: ${verdi.kode}`, `Kilde: ${verdi.kilde}`].map((l) => h('span', { class: 'boble-linje' }, l + ' ')))];
+  h('span', { id, hidden: true }, [verdi.forklaring, `Kode i Altinn: ${verdi.kode}`, verdi.kilde && `Kilde: ${verdi.kilde}`].filter(Boolean).map((l) => h('span', { class: 'boble-linje' }, l + ' ')))];
 }
 /** Avvik som vises som varsel: status som ikke er Fullført eller Aktiv, ikke synlig i Altinn, tilgangsliste på. */
 function kortAvvik(t, finn) {
@@ -1802,16 +1806,17 @@ function tjenestePanel(d, ktx) {
   const st = finn('status');
   const avvik = kortAvvik(t, finn);
   const tipsId = 'k-tips-' + nr;
+  const hjelpKnapp = () => h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr ikonene?', 'aria-describedby': tipsId, 'data-boble-fra': tipsId }, '?');
   const topplinje = h('div', { class: 'k-topp' },
     st && st.verdi && st.verdi.kode ? statusPille(st.verdi, nr) : null,
     h('span', { class: 'k-gis' },
       h('span', { class: 'k-gis-rekke', role: 'group', tabindex: '0', 'aria-label': 'Slik gis tilgangen', 'aria-describedby': tipsId, 'data-boble-rekke': tipsId }, typer.map((k) => gisMerke(k, !aktive.has(k)))),
-      h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr ikonene?', 'aria-describedby': tipsId, 'data-boble-fra': tipsId }, '?'),
+      hjelpKnapp(),
       ikonForklaring(tipsId, typer, aktive, alleHl)));
 
-  // «Detaljert visning»: de samme forklaringene som en liste med tekst i stedet for ikonrekken (html.kompakt og «Ekstra
-  // tilgjengelig visning» viser ikonrekken).
-  const slikEl = h('div', { class: 'k-slik' }, h('h3', { class: 'k-lbl', id: 'k-slik-' + nr }, 'Slik gis tilgangen'),
+  // «Detaljert visning»: de samme forklaringene som en liste med tekst i stedet for ikonrekken (html.kompakt viser
+  // ikonrekken). «?» står ved overskriften i «Ekstra tilgjengelig visning».
+  const slikEl = h('div', { class: 'k-slik' }, h('div', { class: 'k-slik-hode' }, h('h3', { class: 'k-lbl', id: 'k-slik-' + nr }, 'Slik gis tilgangen'), hjelpKnapp()),
     h('ul', { 'aria-labelledby': 'k-slik-' + nr }, typer.map((k) => { const ikke = !aktive.has(k);
       return h('li', { class: ikke ? 'k-tr-ikke' : null }, h('span', { class: `k-ik k-${k}${ikke ? ' k-ikke' : ''}`, 'aria-hidden': 'true', html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', {}, (ikke ? GIS_IKKE : GIS_FORKLARING)[k])); })));
 
@@ -2174,6 +2179,8 @@ ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort
   tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel }]);
 }
 
+/** Ikonet i en rollebrikke: ID-kort, person eller skjold etter hva rollen er (ingen for andre roller). */
+const rolleIkon = (r) => GIS_IKON[rolleType(r)] || '';
 const ETIKETT_ROLLE = { er: 'rolle', privatperson: 'privatperson', vergemal: 'vergemal' };
 async function visRolle(rute, nr) {
   const d = await api('rolle/' + encodeURIComponent(rute.id));
@@ -2192,6 +2199,8 @@ async function visRolle(rute, nr) {
   if (nr !== tilstand.teller) return;
   const pakkeLenker = (l) => l.map((p) => `<a href="${lenke('pakke', p.id)}">${esc(p.navn)}</a>`);
   const liste = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} og ${l[l.length - 1]}`);
+  const skjult = d.synligMedFiltre === false && !r.skjult
+    ? `<p class="varsel">${ikon.info}<span>Rollen er skjult med innstillingene dine (${esc(filterTekst())}), men vises fordi du åpnet den direkte. <button type="button" class="tf-lenkeknapp" data-for-alle>Vis alt innhold</button></span></p>` : '';
   // Hva rollen betyr i Altinn, med ordlyden «Den som er oppført som …, får automatisk …».
   let hva = '';
   if (r.teknisk || (r.skjult && !hvem)) {
@@ -2212,6 +2221,7 @@ async function visRolle(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 ${etikettLinje([ETIKETT_ROLLE[rolleType(r)] || null, etikett])}
 <h1 class="h1" tabindex="-1">${esc(r.navn)}</h1>
+${skjult}
 <p class="ingress">${esc(r.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
 ${hva ? `<p class="varsel">${ikon.info}<span>${hva}</span></p>` : ''}
 ${r.skjult ? '' : `<p class="til-kart">${d.pakker.length || d.antall.direkteTilganger || tilstand.for !== 'alle' ? kartLenke('rolle', r.id) : ''}${rapportKnapp('rolle', r.id)}</p>`}
@@ -2266,7 +2276,7 @@ async function visSok(rute, nr) {
 <p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord.'}</p>
 ${sokUtvalgHtml()}
 ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${type}"><div class="kort-hode"><h2 id="s-${type}">${TYPENAVN[type]}</h2><span class="sum">${tallmerker(fmt(liste.length))}</span></div>
-<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(type, `<span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
+<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(treffType(x), `<span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
 </div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Søk' }, { tekst: q }]);
@@ -2430,7 +2440,7 @@ function listeRoller(d, f) {
     .map(([g, navn]) => ({ g, navn, r: d.roller.filter((r) => (g === 'annen' ? !kjente.has(r.gruppe) : r.gruppe === g) && passer(r)) })).filter((x) => x.r.length);
   const n = grupper.reduce((s, g) => s + g.r.length, 0);
   const html = grupper.map((g) => kortGruppe(esc(g.navn), pl(g.r.length, 'rolle', 'roller'), g.r.map((r) => radHtml(lenke('rolle', r.id),
-    sok ? uthev(r.navn, f.q.trim()) : esc(r.navn), g.g === 'er' || !r.visningskilde ? [] : [esc(r.visningskilde)], `<span class="liste-tall">${esc(rollePakkeTekst(r))}</span>`)).join(''), 'lr-' + g.g)).join('');
+    sok ? uthev(r.navn, f.q.trim()) : esc(r.navn), g.g === 'er' || !r.visningskilde ? [] : [esc(r.visningskilde)], `<span class="liste-tall">${esc(rollePakkeTekst(r))}</span>`, rolleType(r))).join(''), 'lr-' + g.g)).join('');
   return { html: html || ingenTreff('roller'), n, status: n ? pl(n, 'rolle', 'roller') : 'Ingen roller passer med filteret.' };
 }
 
@@ -2489,11 +2499,14 @@ ${alle ? '' : '<p>Tjenestene har ingen gruppe i kildene. Med «Data for» viser 
       };
     }
     default: {
-      const g = (k) => d.roller.filter((r) => r.gruppe === k).length;
+      // Med «Data for» viser listen bare rollene som gjelder; tekstene nevner bare dem.
+      const er = d.roller.filter((r) => r.gruppe === 'er').length;
       return {
         etikett: 'Roller', h1: 'Roller', smule: 'Roller', sokNavn: 'Søk i rollene',
-        ingress: 'Roller i Enhetsregisteret, Privatperson fra Folkeregisteret og Konkursbo administrator. Den som har en rolle, får tilgangspakkene som følger av den automatisk.',
-        fakta: [[d.antall.roller, 'Roller'], [g('er'), 'Roller i Enhetsregisteret'], [d.roller.filter((r) => r.antallPakker || r.antallPerKonkursbo).length, 'Gir tilgangspakker']],
+        ingress: tilstand.for === 'person' ? 'Privatperson fra Folkeregisteret. Den som har rollen, får tilgangspakkene som følger av den automatisk.'
+          : alle ? 'Roller i Enhetsregisteret, Privatperson fra Folkeregisteret og Konkursbo administrator. Den som har en rolle, får tilgangspakkene som følger av den automatisk.'
+            : 'Roller i Enhetsregisteret og Konkursbo administrator. Den som har en rolle, får tilgangspakkene som følger av den automatisk.',
+        fakta: [[d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller'], ...(er ? [[er, 'Roller i Enhetsregisteret']] : []), [d.roller.filter((r) => r.antallPakker || r.antallPerKonkursbo).length, 'Gir tilgangspakker']],
         felt: [sokFeltHtml('liste-q', 'Søk i rollene', 'Navn på rollen', f.q)],
         tegn: () => listeRoller(d, f),
         om: ['Om rollene', 'Hva er en rolle?', `<p>En rolle i Enhetsregisteret følger av registeret. Den som er oppført med rollen, får tilgangspakkene automatisk.</p>
@@ -2571,7 +2584,7 @@ function lastKart() {
 function kartHode(om, ...ekstra) {
   return h('div', { class: 'kart-hode' },
     h('h1', { class: 'h1 kart-h1', tabindex: '-1' }, 'Datakart'),
-    h('button', { type: 'button', class: 'kart-knapp liten kart-om', 'data-boble-fra': 'kart-om-t', 'aria-describedby': 'kart-om-t' }, ikonEl('info'), h('span', {}, 'Om kartet')),
+    h('button', { type: 'button', class: 'kart-knapp liten kart-om', 'data-boble-fra': 'kart-om-t', 'aria-describedby': 'kart-om-t' }, ikonEl('omkart'), h('span', {}, 'Om kartet')),
     ...ekstra,
     h('span', { id: 'kart-om-t', hidden: true }, om));
 }
@@ -2591,7 +2604,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) },
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -2982,11 +2995,15 @@ function settAktiv(i) {
     valg[aktiv].setAttribute('aria-selected', 'true');
     sokFelt.setAttribute('aria-activedescendant', valg[aktiv].id);
     valg[aktiv].scrollIntoView({ block: 'nearest' });
+    // «E» i treffet: fokus blir i søkefeltet, så boblen vises for treffet som er valgt med piltastene
+    const e = valg[aktiv].querySelector('[data-boble]');
+    if (e) visBoble(e, 'fokus', valg[aktiv]); else lukkBoble();
   } else {
     sokFelt.removeAttribute('aria-activedescendant');
   }
 }
 function lukkSok() {
+  if (boble.mal && sokPanel.contains(boble.mal)) lukkBoble();
   sokPanel.hidden = true;
   sokFelt.setAttribute('aria-expanded', 'false');
   sokFelt.removeAttribute('aria-activedescendant');
@@ -3017,8 +3034,9 @@ async function kjorSok() {
   const html = grupperTreff(treff).map(([type, liste]) => {
     const utvalg = liste.slice(0, 6);
     return `<div role="group" aria-labelledby="sg-${type}"><div class="sok-gruppe-tittel" id="sg-${type}" role="presentation">${TYPENAVN[type]}</div>${utvalg.map((t) =>
-      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(type, `<span class="rad-tekst"><span class="sok-navn">${uthev(t.navn, q)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
+      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(treffType(t), `<span class="rad-tekst"><span class="sok-navn">${uthev(t.navn, q)}${enkMerke(t.enkeltvis)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
   }).join('');
+  if (boble.mal && sokListe.contains(boble.mal)) lukkBoble();
   sokListe.innerHTML = (html || '<div class="sok-tom">Ingen treff.</div>')
     + `<div role="group" aria-label="Alle treff"><div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(lenke('sok', q))}"><span class="sok-navn">Vis alle treff for «${esc(q)}»</span></div></div>`;
   $('#sok-utvalg').innerHTML = sokUtvalgHtml();

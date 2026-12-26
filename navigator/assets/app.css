@@ -87,7 +87,7 @@ svg { flex: none; }
 .sok-tom { padding: 14px 12px; color: var(--muted); font-size: 14px; }
 .sok-utvalg { margin: 0; padding: 6px 12px; font-size: 14px; color: var(--text2); } /* «Viser bare treff for virksomheter · Vis alle» */
 .sok-utvalg .tf-lenkeknapp { min-height: 24px; }
-#innhold .sok-utvalg { padding: 0; margin: -12px 0 20px; }
+#innhold .sok-utvalg { padding: 0; margin: 2px 0 20px; }
 
 .nokkeltall { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 14px 0; }
 .nokkeltall > div { padding: 0 10px; border-left: 1px solid var(--l3); display: flex; flex-direction: column-reverse; }
@@ -97,7 +97,7 @@ svg { flex: none; }
 /* ---------- side og filterlinje ---------- */
 .side { max-width: 1440px; margin: 0 auto; padding: 24px 40px 56px; }
 .filterlinje {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
   padding-bottom: 20px; border-bottom: 1px solid var(--l3);
 }
 .smuler { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; min-height: 24px; min-width: 0; }
@@ -384,6 +384,14 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* Valgt-markeringene over bruker aksentfargen (≥ 3:1 mot bakgrunnen), og knotten i en avslått bryter skiller seg fra sporet med minst 3:1 (WCAG 1.4.11).
    Knotten bruker --muted; tema med mørkt spor (Raster) setter --bryter-knott i temaer.css. */
 .bryter input:focus-visible + .bryter-spor { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Fargene fjernes med forced-colors: knotten tegnes i tekstfargen, og sporet fylles når bryteren er på. */
+@media (forced-colors: active) {
+  .bryter-spor { border-color: CanvasText; }
+  .bryter-spor span { background: CanvasText; forced-color-adjust: none; }
+  .bryter input:checked + .bryter-spor { background: Highlight; forced-color-adjust: none; }
+  .bryter input:checked + .bryter-spor span { background: HighlightText; }
+  .bryter input:focus-visible + .bryter-spor { outline-color: CanvasText; }
+}
 .innst-fot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--l2); }
 .innst-fot a { font-weight: 600; }
 
@@ -733,10 +741,12 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* «E»: enkelttilgang. Rett på bakgrunnen i ikonfargen, med grå ramme, etter navnet på tjenesten. */
 .e-ramme { stroke: var(--l3); }
 /* «E» følger det siste ordet i navnet til ny linje og står aldri alene */
-.enk-fest { white-space: nowrap; }
-.enk-ikon { display: inline-flex; vertical-align: -3px; margin-left: 5px; border-radius: 4px; color: var(--accentInk); }
+/* Det harde mellomrommet holder «E» sammen med ordet, men har ingen bredde (font-size: 0), så understrekingen av en lenke slutter
+   ved navnet; avstanden er margen på ikonet. */
+.enk-fest { white-space: nowrap; font-size: 0; }
+.enk-ikon { display: inline-flex; vertical-align: -3px; margin-left: 9px; border-radius: 4px; color: var(--accentInk); }
 .enk-ikon svg { display: block; width: 18px; height: 18px; }
-.h1 .enk-ikon { vertical-align: 0.02em; margin-left: 10px; border-radius: 6px; }
+.h1 .enk-ikon { vertical-align: 1px; margin-left: 20px; border-radius: 6px; }
 .h1 .enk-ikon svg { width: 30px; height: 30px; }
 @media (forced-colors: active) {
   .e-ramme { stroke: CanvasText; }
@@ -758,7 +768,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* Toppfeltet: navnet, søkefeltet og Innstillinger på én linje (Ditt arbeidsområde har ikke søkefeltet, så der står
    Innstillinger ved høyre marg). */
 .topp-indre > .verktoy { margin-left: auto; }
-.topp-indre > .roller-konto:not([hidden]) + .verktoy { margin-left: 0; }
+@media (min-width: 901px) { .topp-indre > .roller-konto:not([hidden]) + .verktoy { margin-left: 0; } }
 
 /* ---------- «Data for» og visningen i filterraden ---------- */
 /* Prikken på tannhjulet: «Data for» er ikke Alle (brikken i filterraden sier hva). */
@@ -826,7 +836,8 @@ html.kompakt .innst-tekst { position: absolute; width: 1px; height: 1px; overflo
   html.kompakt .flere-knapp[aria-expanded="false"] + .flere-innhold { display: none; }
 }
 
-/* Nøkkeltallene: etikett og tall, eller bare ikon og tall i én ramme på smal plass og i kompakt visning (B3). */
+/* Nøkkeltallene: etikett og tall, eller bare ikon og tall i én ramme på smal plass og i kompakt visning (B3).
+   Luften er liten nok til at alle fem får plass på én linje i høyremenyen (320 px). */
 .nk-ik { display: none; color: var(--accentInk); }
 .nk-ik svg { display: block; width: 17px; height: 17px; }
 html.kompakt .nokkeltall { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 0; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); }
@@ -834,7 +845,7 @@ html.kompakt .nokkeltall > div { flex: 0 0 auto; padding: 0; border-left: 0; box
 html.kompakt .nokkeltall > div:last-child { box-shadow: none; }
 html.kompakt .nokkeltall dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html.kompakt .nokkeltall dd { font-family: inherit; font-size: 15px; font-weight: 600; }
-html.kompakt .nokkeltall dd a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; color: var(--ink); text-decoration: none; }
+html.kompakt .nokkeltall dd a { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 8px; color: var(--ink); text-decoration: none; }
 html.kompakt .nokkeltall dd a:hover { text-decoration: underline; }
 html.kompakt .nk-ik { display: inline-flex; }
 @media (max-width: 1100px) {
@@ -843,10 +854,11 @@ html.kompakt .nk-ik { display: inline-flex; }
   .nokkeltall > div:last-child { box-shadow: none; }
   .nokkeltall dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nokkeltall dd { font-family: inherit; font-size: 15px; font-weight: 600; }
-  .nokkeltall dd a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; color: var(--ink); text-decoration: none; }
+  .nokkeltall dd a { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 8px; color: var(--ink); text-decoration: none; }
   .nokkeltall dd a:hover { text-decoration: underline; }
   .nk-ik { display: inline-flex; }
 }
+@media (max-width: 340px) { .nokkeltall dd a, html.kompakt .nokkeltall dd a { gap: 4px; padding: 0 5px; } }
 /* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
 @media (max-width: 520px) {
   .filter-hoyre { flex-basis: 100%; }
@@ -854,9 +866,10 @@ html.kompakt .nk-ik { display: inline-flex; }
   .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
 }
 @media (max-width: 400px) { .visning-valg svg { display: none; } }
-/* smal skjerm: kontolinjen i Egne roller («Ikke innlogget» / «Logg inn», arbeidsområdet) får en egen rad under
-   visningsvalgene, så den aldri ligger oppå navnet og undertittelen. */
-@media (max-width: 520px) { .topp-indre > .roller-konto { order: 4; flex-basis: 100%; margin-left: 0; } }
+/* smal skjerm: kontolinjen i Ditt arbeidsområde («Ikke innlogget» / «Logg inn», arbeidsområdet) deler raden under navnet
+   med tannhjulet, som står til høyre. Rekkefølgen er den samme som i HTML, så fokus følger det man ser. */
+@media (max-width: 900px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 260px; min-width: 0; justify-content: flex-end; } }
+@media (max-width: 520px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 0; margin-left: 0; justify-content: flex-start; } }
 /* Segmentene får plass på 320 px (WCAG 1.4.10): knappene brytes til ny linje i stedet for å gå ut av skjermen. */
 @media (max-width: 400px) { .segment { flex-wrap: wrap; max-width: 100%; } .segment button { padding: 0 10px; } }
 
@@ -987,7 +1000,6 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .mm-knapp-pil { color: var(--text2); transition: transform .15s ease; }
 .mm-knapp[aria-expanded="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .mm-knapp[aria-expanded="true"] .mm-knapp-ikon, .mm-knapp[aria-expanded="true"] .mm-knapp-pil { color: var(--surface); }
-.mm-knapp[aria-expanded="true"] .mm-antall { background: color-mix(in srgb, var(--surface) 22%, transparent); border-color: transparent; color: var(--surface); }
 .mm-knapp[aria-expanded="true"] .mm-knapp-pil { transform: rotate(180deg); }
 .mm-knapp:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -1050,6 +1062,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 }
 .mm-pakke:hover { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ab2); }
 .mm-pakke .prikk, .mm-d-pakke .prikk { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--i2); }
+.mm-pakke .rad-ik, .mm-d-pakke .rad-ik { width: 18px; height: 18px; }
+.mm-pakke .rad-ik svg, .mm-d-pakke .rad-ik svg { width: 17px; height: 17px; }
 .mm-pakke.tom .navn { color: var(--text2); }
 .mm-pakke.mm-her, .mm-d-pakke.mm-her { font-weight: 700; background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
 .mm-pakke.mm-her .prikk, .mm-d-pakke.mm-her .prikk { background: var(--accent); border-color: var(--accent); }
@@ -1179,7 +1193,7 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
 .k-etikett { align-items: center; flex-wrap: wrap; }
 .k-etikett-t { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .k-bryter { margin-left: auto; text-transform: none; letter-spacing: normal; padding: 2px; }
-.k-bryter button { height: 30px; padding: 0 12px; font-size: 13px; }
+.k-bryter button { min-height: 30px; height: auto; padding: 0 12px; font-size: 13px; }
 .k-topp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .k-status { display: inline-flex; align-items: center; padding: 0; border: 0; border-radius: 999px; background: none; text-align: left; cursor: help; }
 .k-status-pille { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--l5); border-radius: 999px; background: var(--l1); color: var(--text2); font-size: 12.5px; line-height: 1.5; }
@@ -1190,10 +1204,12 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
 .k-gis-rekke { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; border-radius: 5px; }
 html.ekstra-tilgj .k-gis { margin-left: 0; }
 /* «Detaljert visning»: forklaringene som liste («Slik gis tilgangen») i stedet for ikonrekken */
-html:not(.kompakt, .ekstra-tilgj) .k-gis { display: none; }
-html:is(.kompakt, .ekstra-tilgj) .k-slik { display: none; }
+html:not(.kompakt) .k-gis { display: none; }
+html.kompakt .k-slik { display: none; }
 .k-slik { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--l4); }
-.k-slik h3 { margin: 0 0 4px; font-weight: 400; }
+.k-slik h3 { margin: 0; font-weight: 400; }
+.k-slik-hode { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.k-slik-hode .k-sp { align-self: center; }
 .k-slik ul { list-style: none; margin: 0; padding: 0; }
 .k-slik li { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 15px; }
 .k-slik .k-ik:not(.k-ikke) { color: var(--accentInk); }
@@ -1202,7 +1218,7 @@ html.ekstra-tilgj .k-gis-rekke { justify-content: flex-start; gap: 4px 12px; }
 .k-ik { display: inline-flex; flex: none; }
 .k-ik svg { display: block; }
 .k-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.k-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 24px; height: 24px; border-radius: 5px; color: var(--accentInk); }
+.k-merke { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 24px; min-height: 24px; border-radius: 5px; color: var(--accentInk); }
 .k-merke svg { width: 18px; height: 18px; }
 /* gjelder ikke for tjenesten: grått (minst 3:1 mot flaten) med skråstrek; streken har en kant i flatefargen */
 .k-ikke { color: var(--i2); }
@@ -1231,7 +1247,7 @@ html.ekstra-tilgj .k-sp { display: inline-block; }
 .k-eier-t a { font-weight: 600; overflow-wrap: break-word; }
 .k-lbl { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .k-gf { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
-.k-gf-en { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; border: 1px solid var(--l6); border-radius: 6px; color: var(--ink); background: var(--surface); }
+.k-gf-en { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; min-height: 28px; border: 1px solid var(--l6); border-radius: 6px; color: var(--ink); background: var(--surface); }
 html.ekstra-tilgj .k-gf-en { padding: 0 8px 0 6px; font-size: 12.5px; }
 .k-hl { display: inline-flex; align-items: center; flex: 0 1 auto; flex-wrap: wrap; gap: 4px; border-radius: 4px; color: var(--accentInk); }
 .k-hl-en { display: inline-flex; align-items: center; gap: 3px; }
@@ -1280,7 +1296,7 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .k-gir .k-hl { margin-top: 3px; }
 }
 @media (pointer: coarse) {
-  .k-bryter button { height: 44px; }
+  .k-bryter button { min-height: 44px; }
   .k-mer { min-height: 44px; min-width: 44px; }
   .k-eier-t a { display: inline-flex; align-items: center; min-height: 44px; }
   .k-inn .ad-knapper .lenkeknapp, .k-inn .tre-knapp, .k-inn .ad-prov { min-height: 44px; } /* «Alle data» i «Alle» */
@@ -1288,6 +1304,10 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .k-status { min-height: 44px; min-width: 44px; }
   .k-gis-rekke { min-height: 44px; }
   .k-gir .k-hl { min-height: 44px; min-width: 44px; }
+  .k-gf { align-items: center; min-height: 44px; min-width: 44px; }
+  /* «E» alene i figuren og i sidetittelen: trykkflaten er større enn tegningen, uten å flytte noe */
+  .tf-rute-k, .h1 .enk-ikon { position: relative; }
+  .tf-rute-k::after, .h1 .enk-ikon::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
   .k-ogsa .k-rad { min-height: 44px; }
 }
 @media (forced-colors: active) {
@@ -1312,4 +1332,13 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .k-ogsa .k-rad { flex: 1 1 240px; flex-wrap: wrap; }
   .k-ogsa .k-rad .k-navn, .k-ogsa .k-rad .hvor { white-space: normal; overflow: visible; text-overflow: clip; }
   .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align: left; }
+}
+
+/* ---------- forced-colors: ikonene som ellers har temafarge i streken ---------- */
+@media (forced-colors: active) {
+  /* strekene med temafarge: samme farge som teksten i knappen eller lenken de står i */
+  .sok-ikon { stroke: CanvasText; }
+  .mm-knapp-ikon, .mm-knapp-pil { color: inherit; }
+  .mm-knapp svg, .innst-knapp svg, .lukk svg, .ikonknapp svg, .snarvei svg, .brikke svg, .ogsa-lenke svg, .smuler li svg, .kjede svg, .kjede .kjede-boks svg,
+  .om-mangler svg, .tre-pil svg, .eier-verdi .med-ikon svg, .egenskaper dd.med-ikon svg, .mm-d-knapp .mm-d-pil, .mm-d-knapp[aria-expanded="true"] .mm-d-pil { stroke: currentColor; }
 }

@@ -120,6 +120,12 @@ function forskjell(a, b, sti = '') {
   for (const r of hvert(roller, 15)) legg('rolle/' + encodeURIComponent(r.id), 'versjon=2&for=person');
   for (const e of eiere) legg('eier/' + e.id, kall.length % 2 ? '' : 'versjon=begge');
   for (const e of hvert(eiere, 12)) legg('eier/' + e.id, 'versjon=2&enkeltvis=1');
+  // «Data for» gjelder også tjenestene til eieren og de direkte tilgangene til rollen
+  for (const g of ['person', 'virksomhet']) {
+    for (const e of hvert(eiere, 20)) legg('eier/' + e.id, 'for=' + g);
+    for (const r of hvert(roller, 20)) legg('rolle/' + encodeURIComponent(r.id), 'for=' + g);
+    legg('rolle/daglig-leder', 'for=' + g); legg('rolle/privatperson', 'for=' + g);
+  }
   const ord = ['skatt', 'a-melding', 'Arbeidsgiver', 'lønn', 'Daglig leder', 'regnskap', 'nav', 'Skatteetaten', 'tolletaten', 'brønnøysund', 'ff', 'helse', 'kommune', 'bygg', 'barnehage', 'mva', 'rapportering', 'reelle', 'sjø', 'politi', '974760673'];
   for (const q of ord) legg('sok', 'q=' + encodeURIComponent(q));
   for (const q of ord.slice(0, 8)) for (const extra of ['type=tjeneste&grense=10', 'type=pakke', 'type=rolle&versjon=begge', 'type=eier&versjon=2', 'enkeltvis=1&for=person', 'for=person&grense=200', 'for=virksomhet&grense=200', 'grense=200&a2=1']) legg('sok', 'q=' + encodeURIComponent(q) + '&' + extra);

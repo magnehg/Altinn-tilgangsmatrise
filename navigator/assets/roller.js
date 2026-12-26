@@ -660,7 +660,7 @@ function visRolle(ws, rid) {
   };
   const hode = h('section', { class: 'r-kort r-redhode' },
     h('div', { class: 'r-redhode-topp' },
-      h('div', {}, overlinje(T.tfEgen, '', 'rolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, lagret ? lagret.navn : T.nyRolleTittel), obs()), statusEl),
+      h('div', {}, overlinje(T.tfEgen, '', 'egenrolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, lagret ? lagret.navn : T.nyRolleTittel), obs()), statusEl),
       h('div', { class: 'r-knapperad r-hoyrestilt' },
         lagret ? knapp(T.slettRolle, { klasse: 'fare', ikon: 'soppel', id: 'r-slett-rolle', onclick: slett }) : null,
         lagret ? lenkeKnapp(T.samletTilgang, rlenke(aid, 'rolle', lagret.id, 'samlet'), { ikon: 'liste', onclick: (e) => forlat(e, rlenke(aid, 'rolle', lagret.id, 'samlet')) }) : null,
@@ -1005,7 +1005,8 @@ const TYPEIKON = {
   tjeneste: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/></svg>',
   skr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3.2 2.6"/><path d="M8.5 12h7M12 8.5v7"/></svg>',
   enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
-  rolle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4.2-6 7.5-6s6.5 2 7.5 6"/></svg>',
+  rolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/></svg>',
+  egenrolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"/><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"/><path d="M11 7.5h3.5M11 10h3.5M12 5h2.5"/></svg>',
 };
 const TYPETEKST = () => ({ pakke: T.typePakke, skr: T.typeSkr, enkelt: T.typeEnkelt, rolle: T.typeRolle });
 /** Typeetiketten på hver rad: ikon og tekst («Offisiell pakke», «Skreddersydd pakke», «Enkelttilgang», «Rolle (eldre valg)»). */
@@ -1497,7 +1498,7 @@ async function visPakke(ws, pid, rid) {
 
   const kopiMerknad = h('p', { class: 'r-hjelp r-utfases-merknad', id: 'r-kopi-merknad', role: 'status', hidden: true });
   const hode = h('section', { class: 'r-kort r-redhode' },
-    rolle && !lagret ? overlinje(T.forRollen(rolle.navn), '', 'rolle') : null,
+    rolle && !lagret ? overlinje(T.forRollen(rolle.navn), '', 'egenrolle') : null,
     h('div', { class: 'r-redhode-topp' },
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1', tabindex: '-1' }, tittel), h('span', { class: 'r-obs' }, T.skreddersyddMerke)),
       h('div', { class: 'r-knapperad r-hoyrestilt' },
@@ -1875,7 +1876,7 @@ async function visSamlet(ws, rid, deling) {
           if (gir.length === 1) bare.push(T.bareFraNote(hl(x), gir[0].type === 'enkelttilgang' ? T.enkelttilgangNavn : gir[0].navn));
         }
         return h('tr', { class: t.overlapp ? 'r-overlapp' : null, 'data-tjeneste': t.tjeneste.id, 'data-boble-rad': '' },
-          h('th', { scope: 'row', class: 'r-kol-tj' }, h('a', { href: '#/tjeneste/' + enc(t.tjeneste.id), class: 'r-tjnavn' }, t.tjeneste.tittel), t.tjeneste.enkeltvis ? enkIkon() : null,
+          h('th', { scope: 'row', class: 'r-kol-tj' }, h('span', { class: 'rad-ik liten r-ik', 'aria-hidden': 'true', html: TYPEIKON.tjeneste }), h('a', { href: '#/tjeneste/' + enc(t.tjeneste.id), class: 'r-tjnavn' }, t.tjeneste.tittel), t.tjeneste.enkeltvis ? enkIkon() : null,
             h('code', { class: 'r-tjid' }, t.tjeneste.id)),
           h('td', {}, hlRekke(t.handlinger)),
           h('td', {}, h('div', { class: 'r-chips' }, ...t.kilder.map(kildeChip))),
@@ -1885,7 +1886,7 @@ async function visSamlet(ws, rid, deling) {
   const sm = [{ tekst: T.smuleRoller, href: rlenke(...basis) }, { tekst: r.navn, href: deling ? rlenke('delt', deling, 'rolle', rid) : rlenke(aid, 'rolle', rid) }, { tekst: T.samletTilgang }];
   sett(wsLinje(ws, 'roller', !!deling), smuler(sm),
     h('div', { class: 'r-samlet-hode' },
-      h('div', {}, overlinje(T.tfEgen, '', 'rolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', tabindex: '-1' }, T.samletTittel(r.navn)), obs())),
+      h('div', {}, overlinje(T.tfEgen, '', 'egenrolle'), h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', tabindex: '-1' }, T.samletTittel(r.navn)), obs())),
       h('div', { class: 'r-knapperad r-hoyrestilt' }, rapportKnappR('rolle', ws, { rid, deling }), eksportKnapper(ws, rid, deling),
         h('a', { class: 'knapp r-knapp primar liten', href: kartForRolle(r, ws), id: 'r-vis-kart', title: T.datakartTittel }, ik('kart'), h('span', {}, T.visIDatakart)))),
     h('p', { class: 'r-mini r-formater' }, ...T.formatForklaring.flatMap(([b, t]) => [h('strong', {}, b), ' ' + t + '  '])),
@@ -1934,7 +1935,7 @@ async function visDelt(token, rid, samlet) {
     alle = alleSeksjon({ hent: () => hentSamlet(ws, r.id, token), ws, rolle: r, kort: false });
     lesListe = listeEl;
     detalj = h('article', { class: 'r-kort r-lesdetalj', 'aria-labelledby': 'r-les-h1' },
-      overlinje(T.tfEgen, '', 'rolle'),
+      overlinje(T.tfEgen, '', 'egenrolle'),
       h('div', { class: 'r-kort-tittel' }, h('h1', { class: 'h1 h1-mellom', id: 'r-les-h1', tabindex: '-1' }, r.navn), obs()),
       r.behov ? avsnitt(r.behov, 'r-tekst') : null, r.ansvarlig ? avsnitt(T.ansvarlig(r.ansvarlig), 'r-liten r-dempet') : null,
       h('section', { class: 'r-lesseksjon r-tilganger r-tilganger-les', id: 'r-tilganger', 'aria-labelledby': 'r-tilganger-t' },

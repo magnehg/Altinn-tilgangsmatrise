@@ -135,6 +135,7 @@ $e = $r['hoder']['etag'] ?? '"x"';
 sjekk('304 ved svak ETag (W/)', hent('GET', '/api/meta', ['If-None-Match: W/' . $e])['status'] === 304);
 sjekk('304 ved ETag med -gzip-hale', hent('GET', '/api/meta', ['If-None-Match: ' . substr($e, 0, -1) . '-gzip"'])['status'] === 304);
 sjekk('304 ved If-None-Match: *', hent('GET', '/api/meta', ['If-None-Match: *'])['status'] === 304);
+sjekk('ETag tar med statusnavnene (verktoy/statuser.php), så nettleseren ikke beholder gamle navn', str_contains((string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__) . '/api/index.php')), "filemtime(__DIR__ . '/../verktoy/statuser.php')"));
 sjekk('200 ved annen ETag', hent('GET', '/api/meta', ['If-None-Match: "annen"'])['status'] === 200);
 $h = hent('HEAD', '/api/meta');
 sjekk('HEAD gir 200 uten kropp', $h['status'] === 200 && ($h['kropp'] === '' || $h['kropp'] === false));
@@ -320,6 +321,28 @@ sjekk('ingen tellere av skjulte tjenester', !isset($e['antall']['skjulte']) && !
 sjekk('Skatteetaten har org.nr.', ($e['eier']['orgnr'] ?? '') === '974761076', (string) ($e['eier']['orgnr'] ?? ''));
 sjekk('A-melding i eierlisten med 7 pakker og enkeltvis', in_array(['id' => 'ske-innrapportering-amelding', 'tittel' => 'Innrapportering A-melding', 'enkeltvis' => true, 'antallPakker' => 7], $e['tjenester'], true));
 sjekk('ukjent eier gir 404', hent('GET', '/api/eier/ingen-slik-eier')['status'] === 404);
+// «Data for» gjelder også tjenestene på siden til tjenesteeieren og de direkte tilgangene på rollesiden
+foreach (['person', 'virksomhet'] as $g) {
+    $x = hent('GET', '/api/eier/skatteetaten?for=' . $g)['json'];
+    $treff = array_values(array_filter(hent('GET', '/api/enkelttilganger?enkeltvis=alle&eier=skatteetaten&for=' . $g)['json']['eiere'] ?? [], fn($e) => $e['id'] === 'skatteetaten'));
+    $a = array_column($x['tjenester'] ?? [], 'id');
+    $b = array_column($treff[0]['tjenester'] ?? [], 'id');
+    sort($a);
+    sort($b);
+    sjekk("eier (for=$g): bare tjenestene som gjelder, de samme som i /api/enkelttilganger", $a !== [] && $a === $b && count($a) < $x['eier']['antallTjenester']
+        && $x['antall']['tjenester'] === count($a), json_encode([count($a), count($b), $x['eier']['antallTjenester'] ?? null]));
+}
+$gfT = json_decode((string) file_get_contents(__DIR__ . '/../data' . '/tjenester.json'), true);
+$bareVirk = fn($id) => ($gfT[$id]['gjelderFor'] ?? []) !== [] && array_intersect($gfT[$id]['gjelderFor'], ['PrivatePerson', 'SelfRegisteredUser']) === [];
+$dA = hent('GET', '/api/rolle/daglig-leder')['json'];
+$dP = hent('GET', '/api/rolle/daglig-leder?for=person')['json'];
+$dV = hent('GET', '/api/rolle/daglig-leder?for=virksomhet')['json'];
+sjekk('rolle (for=person): ingen direkte tilganger som bare gjelder virksomheter', $dP['antall']['direkteTilganger'] < $dA['antall']['direkteTilganger']
+    && array_filter(array_column(array_column($dP['direkteTilganger'], 'tjeneste'), 'id'), $bareVirk) === [], json_encode([$dA['antall'], $dP['antall']]));
+sjekk('rolle: synligMedFiltre er false når «Data for» skjuler rollen', $dA['synligMedFiltre'] === true && $dV['synligMedFiltre'] === true && $dP['synligMedFiltre'] === false
+    && hent('GET', '/api/rolle/privatperson?for=virksomhet')['json']['synligMedFiltre'] === false && hent('GET', '/api/rolle/privatperson?for=person')['json']['synligMedFiltre'] === true);
+sjekk('søk: rolletreff har gruppen, som gir ikonet', (hent('GET', '/api/sok?q=daglig+leder&type=rolle')['json'][0]['gruppe'] ?? '') === 'er'
+    && (hent('GET', '/api/sok?q=privatperson&type=rolle')['json'][0]['gruppe'] ?? '') === 'folkeregisteret');
 
 echo "sok\n";
 $r = hent('GET', '/api/sok?q=a-meld');
@@ -542,9 +565,12 @@ foreach (['' => 'alle', '?for=person' => 'person', '?for=virksomhet' => 'virksom
     $r = hent('GET', '/api/rolleliste' . $qq);
     $rl = $r['json'];
     $grupper = array_count_values(array_map(fn($x) => (string) $x['gruppe'], $rl['roller'] ?? []));
-    sjekk("rolleliste ($gf): status 200, 41 roller som nøkkeltallet, 39 i Enhetsregisteret, Privatperson og Konkursbo administrator", $r['status'] === 200
-        && ($rl['antall']['roller'] ?? -1) === ($u['roller'] ?? -2) && count($rl['roller'] ?? []) === 41
-        && $grupper === ['er' => 39, 'folkeregisteret' => 1, 'konkursbo' => 1] && har_nokler($rl['roller'][0] ?? null, ['id', 'navn', 'beskrivelse', 'gruppe', 'visningskilde', 'antallPakker', 'antallPerKonkursbo']),
+    // «Data for» gjelder også rollene: Privatperson bare for privatpersoner, Enhetsregisteret og konkursbo bare for virksomheter
+    $rolleGrupper = ['alle' => ['er' => 39, 'folkeregisteret' => 1, 'konkursbo' => 1], 'person' => ['folkeregisteret' => 1], 'virksomhet' => ['er' => 39, 'konkursbo' => 1]][$gf];
+    $antR = array_sum($rolleGrupper);
+    sjekk("rolleliste ($gf): status 200 og $antR roller som nøkkeltallet, bare de som gjelder", $r['status'] === 200
+        && ($rl['antall']['roller'] ?? -1) === ($u['roller'] ?? -2) && count($rl['roller'] ?? []) === $antR
+        && $grupper === $rolleGrupper && har_nokler($rl['roller'][0] ?? null, ['id', 'navn', 'beskrivelse', 'gruppe', 'visningskilde', 'antallPakker', 'antallPerKonkursbo']),
         json_encode([$rl['antall'] ?? null, $grupper]));
 }
 $tjA = hent('GET', '/api/tjenester')['json'];
@@ -558,8 +584,8 @@ sjekk('rolleliste: Enhetsregisteret først, så Privatperson og Konkursbo admini
     ($rlA[0]['gruppe'] ?? '') === 'er' && ($rlA[39]['id'] ?? '') === 'privatperson' && ($rlA[40]['id'] ?? '') === 'innbygger-konkursbo-administrator'
     && ($perId['daglig-leder']['antallPakker'] ?? 0) === 134 && ($perId['innbygger-konkursbo-administrator']['antallPerKonkursbo'] ?? 0) === 3,
     json_encode([$perId['daglig-leder'] ?? null, $perId['innbygger-konkursbo-administrator'] ?? null], JSON_UNESCAPED_UNICODE));
-sjekk('rolleliste for=virksomhet: Privatperson gir ingen pakker, daglig leder fortsatt 134',
-    (function () { $l = array_column(hent('GET', '/api/rolleliste?for=virksomhet')['json']['roller'] ?? [], null, 'id'); return ($l['privatperson']['antallPakker'] ?? -1) === 0 && ($l['daglig-leder']['antallPakker'] ?? 0) === 134; })());
+sjekk('rolleliste for=virksomhet: uten Privatperson, daglig leder gir fortsatt 134 pakker',
+    (function () { $l = array_column(hent('GET', '/api/rolleliste?for=virksomhet')['json']['roller'] ?? [], null, 'id'); return !isset($l['privatperson']) && ($l['daglig-leder']['antallPakker'] ?? 0) === 134; })());
 foreach (['/api/tjenester?for=xx' => 400, '/api/rolleliste?for=xx' => 400, '/api/tjenester/x' => 404, '/api/rolleliste/x' => 404, '/api/tjenester?for%5B%5D=person' => 400] as $sti => $kode) {
     sjekk("$sti gir $kode", hent('GET', $sti)['status'] === $kode);
 }

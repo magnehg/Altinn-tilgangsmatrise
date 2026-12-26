@@ -535,6 +535,9 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-liste-sum { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
 .ov-tj-liste { margin: 0; padding: 0; list-style: none; columns: 2 420px; column-gap: 28px; }
 .ov-tj-liste li { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--l2); break-inside: avoid; }
+/* dokumentikonet foran navnet, som i radene; lange navn brytes under seg selv */
+.ov-tj-liste li:has(> .ov-tj-navn > .rad-ik) { position: relative; padding-left: 30px; }
+.ov-tj-navn > .rad-ik { position: absolute; left: 0; top: 8px; }
 .ov-tj { font-weight: 600; }
 .ov-tj-eier, .ov-tj-pakker { font-size: 13px; color: var(--text2); }
 .ov-tj-gis { color: var(--muted); }
@@ -638,6 +641,10 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
   .ov-ikonknapp { width: 44px; min-height: 44px; }
 }
 @media (forced-colors: active) {
+  .kart-g-pil { stroke: CanvasText; stroke-opacity: 1; }
+  .kart-g-pil.dim { stroke: GrayText; stroke-opacity: 1; }
+  .kart-g-hode { fill: CanvasText; }
+  .ov-chip-type { color: CanvasText; }
   .am-rull { background: Canvas; }
   .am-svg .am-lag { fill: Canvas; }
   .am-svg .am-lagkant { stroke: CanvasText; }
@@ -657,3 +664,5 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .am-rull-hint { display: none; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 1060px) { .am-rull-hint { display: block; } }
 @media print { .am-rull-hint { display: none; } }
+/* på papir står gruppens boks på sin egen plass i treet, ikke der den var klistret på skjermen */
+@media print { .ov-graf .kart-g-gruppe.klistret { transform: none !important; box-shadow: none; } }

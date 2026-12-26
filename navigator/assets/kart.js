@@ -2102,6 +2102,8 @@ export class Oversikt {
       if (over(n)) sett(n, n.dataset.trang);
       const u = n.parentElement, full = u.dataset.full;
       if (n.textContent !== full || over(n)) u.dataset.boble = full; else delete u.dataset.boble;
+      // «Andre» er ikke en lenke: uten eget tabulatorstopp ville boblen bare vært for mus
+      if (u.matches('.ov-kol-boks')) { if (u.dataset.boble) { u.tabIndex = 0; u.setAttribute('role', 'img'); u.setAttribute('aria-label', full); } else ['tabindex', 'role', 'aria-label'].forEach((a) => u.removeAttribute(a)); }
     }
   }
   /** Rutenettet bredere enn plassen: skygge i kanten der det er mer å se, og en linje om å rulle sideveis. */
@@ -2167,7 +2169,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       .sort((a, b) => (s === 'eier' ? nb(eier(a), eier(b)) : 0) || (s === 'navn-ned' ? -1 : 1) * nb(K.SF[a], K.SF[b]));
     this.glN = sv.length;
     return `<p class="ov-liste-sum">${esc(ord.length ? K.fmt(sv.length) + ' av ' + K.tj(g.sv.length) + ' passer med søket.' : K.tj(g.sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">${sv.map((si) =>
-      `<li data-boble-rad><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
+      `<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
   }
   /** Søket eller sorteringen i listen er endret: bare treffene tegnes på nytt, og antallet leses opp når skrivingen stopper. */
   glisteEndret() {
@@ -2433,7 +2435,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     for (const si of sv) {
       const pk = R.pk[si].slice().sort((a, b) => (v.rad.omr.indexOf(D.p[b][6]) >= 0) - (v.rad.omr.indexOf(D.p[a][6]) >= 0) || K.pn[a].localeCompare(K.pn[b], 'nb'));
       const e = D.s.e[si];
-      ut.push(`<li data-boble-rad><span class="ov-tj-navn"><a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
+      ut.push(`<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
     }
     ut.push('</ul></div>');
     return ut.join('');

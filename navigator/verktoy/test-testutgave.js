@@ -1144,6 +1144,33 @@ let nettleser;
   sjekk('Endrede tekster: en tekst med ukjent nøkkel står i listen og i JSON-en (merket ukjent)', /Foreldreløs tekst/.test(ukjentListe) && /Finnes ikke lenger i koden/.test(ukjentListe) && !!ukjentJson['app.mal.0000000000'] && ukjentJson['app.mal.0000000000'].ukjent === true, ukjentListe.slice(0, 200));
   await side.keyboard.press('Escape');
   await side.evaluate(async () => { const db = await window.claude.use('db'); await db.doc('tekster/app.mal.0000000000').delete(); });
+  {
+    // Etikettlinjen over sidetitlene er en egen variant: en endring av ordet «Virksomhet» et annet sted endrer den ikke.
+    const settTekst = (k, tekst) => side.evaluate(async ([k, tekst]) => { const db = await window.claude.use('db'); const d = db.doc('tekster/' + k); if (tekst === null) await d.delete(); else await d.set({ tekst, endret: new Date().toISOString(), av: 'x' }); }, [k, tekst]);
+    const nokkelTil = (tekst) => Object.entries(nokler).filter(([, v]) => v.tekst === tekst && !/^roller/.test(v.fil || '')).map(([k]) => k);
+    const nokler = await side.evaluate(async () => { const m = await import('./assets/navigator-tekster.js'); return m.TEKSTER; });
+    const nVirk = nokkelTil('Virksomhet')[0], nEnk = nokkelTil('Enkelttilgang: kan delegeres som enkelttilgang.')[0];
+    await gaa(side, '#/pakke/a-ordning');
+    const etikett = () => side.evaluate(() => document.querySelector('#innhold .etikett').textContent);
+    const etNokkel = await side.evaluate(() => [...document.querySelectorAll('#innhold .etikett [data-tu-tekst]')].map((e) => [e.textContent.trim(), e.dataset.tuTekst]).find((x) => x[0] === 'Virksomhet'));
+    const et0 = await etikett();
+    await settTekst(nVirk, 'Bedrift'); await side.waitForTimeout(500);
+    const et1 = await etikett();
+    await settTekst(nVirk, null);
+    await settTekst(nVirk + '@etikett', 'Foretak'); await side.waitForTimeout(500);
+    const et2 = await etikett();
+    await settTekst(nVirk + '@etikett', null); await side.waitForTimeout(500);
+    const et3 = await etikett();
+    sjekk('Rediger tekster: etikettlinjen er en egen tekst (nøkkel@etikett) og endres ikke av det samme ordet andre steder', !!nVirk && !!etNokkel && etNokkel[1] === nVirk + '@etikett' && et0 === 'Tilgangspakke · Virksomhet' && et1 === et0 && et2 === 'Tilgangspakke · Foretak' && et3 === et0, JSON.stringify([nVirk, etNokkel, et0, et1, et2, et3]));
+    // Et ikon med forklaringsboble: endres forklaringen, får også navnet for skjermlesere den nye teksten.
+    const enkNavn = () => side.evaluate(() => [...new Set([...document.querySelectorAll('#innhold .enk-ikon')].map((e) => e.getAttribute('aria-label')))].join('|'));
+    const en0 = await enkNavn();
+    await settTekst(nEnk, 'Kan gis som enkelttilgang.'); await side.waitForTimeout(500);
+    const en1 = await enkNavn();
+    await settTekst(nEnk, null); await side.waitForTimeout(500);
+    const en2 = await enkNavn();
+    sjekk('Rediger tekster: endret forklaring i boblen gir også nytt navn på ikonet for skjermlesere, og tilbakestilling gir det gamle', en0 === 'Enkelttilgang: kan delegeres som enkelttilgang.' && en1 === 'Kan gis som enkelttilgang.' && en2 === en0, JSON.stringify([nEnk, en0, en1, en2]));
+  }
   // Nøkkelen til en mal for et element endres ikke når noe annet i samme streng endres
   const nokler = JSON.parse(execFileSync('python3', ['-c', `
 import sys, json

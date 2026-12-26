@@ -625,6 +625,13 @@ function chipTekst(enhet, n) {
 
 /** Enheten (det som redigeres) for en tekstnode, eller null. */
 function finnEnhet(T) {
+  const e = enhetFraKatalog(T);
+  // Etikettlinjen over sidetitlene («Tilgangspakke · Virksomhet»): en tekst der er en egen variant (nøkkel@etikett), så en
+  // endring av det samme ordet et annet sted (f.eks. et valg i Innstillinger) ikke endrer etikettene.
+  if (e && e.type === 'tekst' && e.fra === undefined && e.P.closest('.et-ledd')) e.key += '@etikett';
+  return e;
+}
+function enhetFraKatalog(T) {
   const P = T.parentElement;
   const n = norm(T.nodeValue);
   if (!n || !harBokstav.test(n) || brukertekst(n)) return null;
@@ -909,6 +916,20 @@ function gjennomga(rot) {
   };
   for (const T of tekster) en(T);
   while (ko.length) en(ko.shift());
+  navngi(rot);
+}
+/** Et ikon med forklaringsboble har boblens tekst også som navn for skjermlesere (aria-label). Er teksten endret, får navnet
+ *  den nye teksten, så det skjermlesere sier, er det samme som boblen viser. */
+function navngi(rot) {
+  if (!S.endret.size || !rot.querySelectorAll) return;
+  for (const el of [rot, ...rot.querySelectorAll('[data-boble][aria-label]')]) {
+    const navn = el.dataset && el.dataset.boble && el.getAttribute('aria-label');
+    if (!navn || norm(navn) !== norm(el.dataset.boble)) continue;
+    const e = S.endret.get(S.vedTekst[delFor(el)].get(norm(navn)));
+    if (!e) continue;
+    el.setAttribute('aria-label', norm(somTekst(e)));
+    brukt.push({ vist: { angre() { el.setAttribute('aria-label', navn); } } });
+  }
 }
 /** Setter alt tilbake til originalen (fjerner merking og viste endringer). */
 function angreAlt() {
@@ -1095,7 +1116,7 @@ function fraFelt(felt) {
 /** Originalteksten for en enhet som riktekst (html med {{n}}). */
 function originalFor(enhet) {
   if (enhet.type === 'mal') { const b = inert.createElement('div'); const p = enhet.rik.cloneNode(true); vernKrøll(p); for (const s of p.querySelectorAll('[data-plass]')) s.replaceWith(inert.createTextNode(`{{${s.dataset.plass}}}`)); b.append(p); return rens(b.innerHTML).html; }
-  const k = S.katalog.get(enhet.key);
+  const k = S.katalog.get(grunnNokkel(enhet.key));
   const b = inert.createElement('p'); b.textContent = k ? k.tekst : norm(enhet.T.nodeValue); return b.outerHTML;
 }
 function redigerDialog(enhet) {

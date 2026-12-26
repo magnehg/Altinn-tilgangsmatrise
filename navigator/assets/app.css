@@ -269,6 +269,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .ogsa-lenke .hvor { font-size: 12px; font-weight: 400; color: var(--ok); text-align: right; max-width: 45%; }
 .ogsa-lenke svg { stroke: var(--accent); }
 .ogsa-lenke .rad-ik svg { stroke: currentColor; }
+.forside-eksempler .rad-ik-e { color: var(--kobberInk); } /* som snarveien og figuren på forsiden */
 .ogsa p { margin: 10px 0 6px; font-size: 14px; color: var(--muted); }
 
 /* skjelett og feil */

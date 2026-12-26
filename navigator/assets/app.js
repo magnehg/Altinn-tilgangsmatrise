@@ -287,6 +287,10 @@ function hlNavn(hl) {
 const hlBrikker = (liste, setning = null) => hlRekke(liste, { setning, klasse: 'handlinger' });
 /* Tegnforklaringen (Les, Skriv, Øvrige) i korthodene er fjernet etter ønske. */
 const forklaring = '';
+/** Linjen i søket når «Data for» er på: «Viser bare treff for virksomheter · Vis alle». Tom når alt vises. */
+const UTVALG_FLERTALL = { person: 'privatpersoner', virksomhet: 'virksomheter' };
+const sokUtvalgHtml = () => (tilstand.for === 'alle' ? ''
+  : `<p class="sok-utvalg">Viser bare treff for ${UTVALG_FLERTALL[tilstand.for]} · <button type="button" class="tf-lenkeknapp" data-for-alle>Vis alle</button></p>`);
 const tipsFiltre = () => 'Endre «Data for» under Innstillinger for å se flere.';
 /** Tipset om «Data for» ved null treff i et filter, bare når «Data for» faktisk skjuler noe. */
 const tipsGjelderFor = () => (tilstand.for === 'alle' ? '' : ' ' + esc(tipsFiltre()));
@@ -1335,11 +1339,7 @@ ${giVidere}</div>`;
     if (nr === tilstand.teller) $('#hoyre').innerHTML = feilBoks(f);
   }
 }
-async function hentTjeneste(id) {
-  const d = await api('tjeneste/' + encodeURIComponent(id), tilstand.kort === 'alle' ? { ekstra: { alle: '1' } } : undefined);
-  // Statusen får navn, forklaring og kilde her, så kortet, «Alle» og rapporten sier det samme.
-  return !d.detaljer ? d : { ...d, detaljer: d.detaljer.map((x) => { const v = x.felt === 'status' ? medStatus(x.verdi) : null; return v ? { ...x, verdi: v, tekst: v.tekst } : x; }) };
-}
+const hentTjeneste = (id) => api('tjeneste/' + encodeURIComponent(id), tilstand.kort === 'alle' ? { ekstra: { alle: '1' } } : undefined);
 
 /* ---------- høyre: tjenestepanelet ---------- */
 async function kopier(tekst, knapp, ferdig = 'Kopiert') {
@@ -1361,6 +1361,8 @@ const kopierKnapp = (tekst, etikett) => h('button', {
   type: 'button', class: 'ikonknapp', 'aria-label': etikett, title: etikett, html: ikon.kopier,
   onclick: (e) => kopier(tekst, e.currentTarget, 'Kopiert til utklippstavlen'),
 });
+/** Lenke som åpnes i nytt vindu, som HTML (url og tekst er faste strenger i koden). */
+const nyttVinduLenke = (url, tekst) => `<a class="ekstern" href="${url}" target="_blank" rel="noopener">${tekst}<span class="ikon-boks" aria-hidden="true">${ikon.ut}</span><span class="skjult"> (åpnes i nytt vindu)</span></a>`;
 const eksternLenke = (url, tekst) => h('a', { class: 'ekstern', href: url, target: '_blank', rel: 'noopener noreferrer' },
   tekst || url, h('span', { html: ikon.ut, 'aria-hidden': 'true', class: 'ikon-boks' }), h('span', { class: 'skjult' }, ' (åpnes i ny fane)'));
 const trygtUrl = (u) => /^https?:\/\//i.test(String(u || ''));
@@ -1644,24 +1646,16 @@ const REST_KATEGORI = [
 const SENTRALE_FELT = new Set(['title', 'description', 'status', 'hasCompetentAuthority', 'availableForType', 'delegable']);
 let kortTeller = 0;
 
-/** Statusene som regnes som normale (grønn pille, ingen varsel): Fullført og Aktiv. */
-const NORMAL_STATUS = new Set(['Completed', 'Active']);
-/** Navn, forklaring og kilde for statuskodene. Brukes når API-et ikke sender forklaringen selv (verdi.forklaring og
- *  verdi.kilde). Lenkene til kildene står på Om-siden (Kilder). */
-const STATUSER = {
-  Completed: ['Fullført', 'Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'Navn fra Altinn Studio; forklaring fra CPSV-AP-NO.'],
-  UnderDevelopment: ['Under utvikling', 'Tjenesteeier har oppgitt at tjenesten er under utvikling.', 'Altinn Studio.'],
-  Deprecated: ['Avviklet', 'Tjenesteeier fraråder bruk av tjenesten.', 'Altinn Studio; forklaring fra EU-vokabularet (Felles datakatalog: «Frarådet»).'],
-  Withdrawn: ['Trukket tilbake', 'Tjenesteeier har trukket tjenesten tilbake.', 'Altinn Studio.'],
-  Active: ['Aktiv', 'Tjenesteeier har oppgitt at tjenesten er aktiv.', 'Ikke en av Altinns faste verdier.'],
-  Discontinued: ['Nedlagt', 'Tjenesteeier har oppgitt at tjenesten er nedlagt.', 'Ikke en av Altinns faste verdier.'],
+/** Kildene til navnene og forklaringene av statusene (lenkene i «Om dataene», avsnittet Behandling). */
+const STATUSKILDER = {
+  studio: 'https://github.com/Altinn/altinn-studio/blob/c4e645bea2e35c81983f3b7a4443c1420b3f17b5/src/Designer/frontend/resourceadm/language/src/nb.json#L117',
+  cpsv: 'https://github.com/Informasjonsforvaltning/cpsv-ap-no/blob/d2c873467c2339bdf5356f7e5fe8429773f119e5/docs/KlassenOffentligTjeneste.adoc#L296-L321',
+  fdk: 'https://github.com/Informasjonsforvaltning/fdk-reference-data/blob/de29644d589b0a746d50250f713a14d468319359/src/main/resources/rdf/adms-status.ttl#L26-L30',
+  dok: 'https://github.com/Altinn/altinn-studio-docs/blob/db5ad13d9f4e42954e7a5ce7b62ed43b82bdc51d/content/api/resourceregistry/resource/_index.nb.md#L89',
 };
-function medStatus(verdi) {
-  if (!verdi || !verdi.kode || (verdi.forklaring && verdi.kilde)) return verdi;
-  const [tekst, forklaring, kilde] = Object.hasOwn(STATUSER, verdi.kode) ? STATUSER[verdi.kode]
-    : [`Ukjent status (${verdi.kode})`, 'Ukjent status.', 'Ikke en av Altinns faste verdier.'];
-  return { ...verdi, tekst, forklaring, kilde };
-}
+/** Statusene som regnes som normale (grønn pille, ingen varsel): Fullført og Aktiv. Navn, forklaring og kilde for hver kode
+ *  kommer fra API-et (feltet status i detaljene: verdi.tekst, verdi.forklaring og verdi.kilde; se verktoy/statuser.php). */
+const NORMAL_STATUS = new Set(['Completed', 'Active']);
 /** Statuspillen: knapp med boble (forklaringen, koden i Altinn og kilden). */
 function statusPille(verdi, nr) {
   const id = 'k-status-' + nr;
@@ -2194,7 +2188,8 @@ async function visSok(rute, nr) {
   const grupper = grupperTreff(treff);
   $('#innhold').innerHTML = `<div class="inn"><p class="etikett"><span>Søk · ${esc(filterTekst())}</span></p>
 <h1 class="h1" tabindex="-1">«${esc(q)}»</h1>
-<p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord. ' + esc(tipsFiltre())}</p>
+<p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord.'}</p>
+${sokUtvalgHtml()}
 ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${type}"><div class="kort-hode"><h2 id="s-${type}">${TYPENAVN[type]}</h2><span class="sum">${fmt(liste.length)}</span></div>
 <ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(type, `<span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
 </div>`;
@@ -2551,7 +2546,7 @@ async function visNettverk(rute, nr) {
       rot);
     midt.replaceChildren(kart.seksjon);
     kart.inst = new mod.Datakart(rot, structuredClone(data), {
-      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), apneSok, lukkSok, meld, endret: oppdaterBryter, flagg: 'nettverk=1',
+      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), sokUtvalg: sokUtvalgHtml, apneSok, lukkSok, meld, endret: oppdaterBryter, flagg: 'nettverk=1',
     });
     kart.filtre = tilstand.for;
     if (navigator.webdriver) window.__datakart = kart.inst; // bare for røyktesten (verktoy/test-datakart.js, Playwright)
@@ -2685,7 +2680,7 @@ async function visOm(rute) {
     ['/api/tjeneste/{id}', 'Tjeneste med alle felt, eier og hvem som gir den (med ?alle=1 også hele posten og reglene)'],
     ['/api/rolle/{id}', 'Rolle med pakker og direkte tilganger'],
     ['/api/eier/{id}', 'Tjenesteeier med tjenester'],
-    ['/api/sok?q=…', 'Søk i pakker, tjenester, roller og eiere'],
+    ['/api/sok?q=…', 'Søk i pakker, tjenester, roller og eiere; med «Data for» bare treff som gjelder utvalget'],
     ['/api/enkelttilganger', 'Tjenestene gruppert per tjenesteeier, med om de kan delegeres enkeltvis (?q=…, ?eier=…, ?enkeltvis=1|0|alle)'],
     ['/api/tjenester', 'Tjenestene gruppert per tjenesteeier; med «Data for» bare tjenestene i pakkene som vises'],
     ['/api/rolleliste', 'Rollene som telles i nøkkeltallet Roller, med antall tilgangspakker'],
@@ -2696,6 +2691,7 @@ async function visOm(rute) {
   const behandling = [
     ['Sammenslåing', 'Pakkene kobles til fullmaktsområder, roller og tjenester. Handlingene per tjeneste (Les, Skriv, Signer …) kommer fra policy-reglene. Alle felt fra tjenesteregisteret tas med, med bokmålsverdien der feltet finnes på flere språk.'],
     ['Enkelttilganger', 'En tjeneste kan delegeres enkeltvis når feltet delegable er sann i tjenesteregisteret. Feltet visible (synlig) tas med og vises når en delegerbar tjeneste er merket som ikke synlig.'],
+    ['Status', `Statusen vises med navnene fra ${nyttVinduLenke(STATUSKILDER.studio, 'Altinn Studio')}: Fullført, Under utvikling, Avviklet og Trukket tilbake. Forklaringen av Fullført er fra ${nyttVinduLenke(STATUSKILDER.cpsv, 'CPSV-AP-NO')}, og av Avviklet fra EU-vokabularet i ${nyttVinduLenke(STATUSKILDER.fdk, 'Felles datakatalog')} («Frarådet»). Aktiv og Nedlagt er ikke blant Altinns faste verdier, men brukes av noen tjenesteeiere; Aktiv står i eksempler i ${nyttVinduLenke(STATUSKILDER.dok, 'API-dokumentasjonen')}.`],
     ['Rollekoder i regler', 'Rollekodene i policy-reglene kobles mot rollelisten på kode eller eldre kode, uten å skille mellom store og små bokstaver. Koder uten treff merkes etter hva de er (roller i Digitalt dødsbo, interne koder, id-er for tilgangspakker eller ukjente koder).'],
     ['Rollelisten', 'Hver «rolle» merkes med hva den er: rolle i Enhetsregisteret, Privatperson, Konkursbo administrator, vergemålsområde, brukertype, rolle i Digitalt dødsbo, registrering mellom enheter, teknisk kobling eller kode i reglene. Vergemålsområdene som har en egen tilgangspakke, slås sammen med pakken. Den interne Hovedadministrator-rollen tas ut av pakkenes roller; listen over pakkene den som har tilgangspakken Hovedadministrator, kan gi videre, legges på den pakken.'],
     ['Alle virksomheter', 'Alle tilgangspakker for virksomheter vises for alle virksomheter, slik Altinn gjør. Altinn skiller bare mellom pakker for privatpersoner og for virksomheter, ikke mellom typer virksomheter.'],
@@ -2714,7 +2710,8 @@ ${seksjon('hva', 1, 'Hva Navigatøren er', `<p>Tilganger deles inn i tilgangspak
 <ol class="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span class="kjede-boks">${KJEDE_IKON[k]}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
-<p>Navigatøren bruker åpne data fra Altinn, men er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
+<p>Navigatøren er et privat initiativ fra ${nyttVinduLenke('https://magnehg.no', 'Magne Haagen Grøtting')}.</p>
+<p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
 ${seksjon('enkelttilganger', 2, 'Enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). ${fmt(a.enkelttilganger)} av ${fmt(a.tjenester)} tjenester kan delegeres enkeltvis, og ${fmt(a.tjenester - a.enkelttilganger)} kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> Navigatøren viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av rollene du har i Enhetsregisteret, tilgangspakkene og enkelttilgangene du har fått, og av reglene til tjenesteeieren.</p>`)}
@@ -2852,7 +2849,12 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
-    if (e.target.closest('[data-for-alle]')) { endreFilter('for', 'alle'); meld('«Data for» er satt til alle. Alt innhold vises.'); }
+    if (e.target.closest('[data-for-alle]')) {
+      const iSoket = !!e.target.closest('#sok-panel');
+      endreFilter('for', 'alle');
+      meld('«Data for» er satt til alle. Alt innhold vises.');
+      if (iSoket) sokIgjen(); // søkelisten blir stående, med alle treffene
+    }
     const rk = e.target.closest('button[data-rapport]');
     if (rk) apneRapportFor(rk);
     const fb = e.target.closest('#figur-bredde [data-bredde]');
@@ -2873,6 +2875,7 @@ const sokPanel = $('#sok-panel');
 const sokListe = $('#sok-liste');
 let sokTimer = 0;
 let sokNr = 0;
+let sokFor = 'alle'; // «Data for» i det siste søket
 let aktiv = -1;
 
 function grupperTreff(treff) {
@@ -2918,12 +2921,14 @@ async function kjorSok() {
   const q = sokFelt.value.trim();
   const nr = ++sokNr;
   if (q.length < 2) { lukkSok(); return; }
+  sokFor = tilstand.for;
   let treff;
   try {
     treff = await api('sok', { ekstra: { q, grense: '40' } });
   } catch (f) {
     if (nr !== sokNr) return;
     sokListe.innerHTML = `<div class="sok-tom">Søket feilet. ${esc(f.message)}</div>`;
+    $('#sok-utvalg').innerHTML = '';
     $('#sok-fot').textContent = '';
     apneSok();
     return;
@@ -2935,13 +2940,22 @@ async function kjorSok() {
     return `<div role="group" aria-labelledby="sg-${type}"><div class="sok-gruppe-tittel" id="sg-${type}" role="presentation">${TYPENAVN[type]}</div>${utvalg.map((t) =>
       `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(type, `<span class="rad-tekst"><span class="sok-navn">${uthev(t.navn, q)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
   }).join('');
-  sokListe.innerHTML = (html || '<div class="sok-tom">Ingen treff med innstillingene du har valgt.</div>')
+  sokListe.innerHTML = (html || '<div class="sok-tom">Ingen treff.</div>')
     + `<div role="group" aria-label="Alle treff"><div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(lenke('sok', q))}"><span class="sok-navn">Vis alle treff for «${esc(q)}»</span></div></div>`;
+  $('#sok-utvalg').innerHTML = sokUtvalgHtml();
   $('#sok-fot').textContent = 'Piltaster for å velge, Enter for å åpne, Esc for å lukke.';
-  $('#sok-status').textContent = treff.length ? `${pl(treff.length >= 40 ? 40 : treff.length, 'treff', 'treff')}${treff.length >= 40 ? ' eller flere' : ''}.` : 'Ingen treff.';
+  $('#sok-status').textContent = (treff.length ? `${pl(treff.length >= 40 ? 40 : treff.length, 'treff', 'treff')}${treff.length >= 40 ? ' eller flere' : ''}.` : 'Ingen treff.')
+    + (tilstand.for === 'alle' ? '' : ` Viser bare treff for ${UTVALG_FLERTALL[tilstand.for]}.`);
   apneSok();
   aktiv = -1;
   sokFelt.removeAttribute('aria-activedescendant');
+}
+/** Søker på nytt med det som står i feltet, og gir feltet fokus (etter «Vis alle» i søkelisten). */
+function sokIgjen() {
+  sokFelt.focus();
+  if (kartAktiv()) { kart.inst.settFiltre({ for: tilstand.for }); kart.inst.sok(sokFelt.value); return; }
+  clearTimeout(sokTimer);
+  kjorSok();
 }
 function gaTil(href) {
   lukkSok();
@@ -2983,12 +2997,14 @@ function initSok() {
   });
   sokFelt.addEventListener('focus', () => {
     if (kartAktiv()) { if (sokFelt.value.trim().length >= 2) kart.inst.sok(sokFelt.value); return; }
-    if (sokFelt.value.trim().length >= 2 && sokListe.innerHTML) apneSok();
+    // «Data for» kan være endret siden forrige søk: da søkes det på nytt, så listen og linjen om utvalget stemmer
+    if (sokFelt.value.trim().length >= 2 && sokListe.innerHTML) { if (sokFor !== tilstand.for) kjorSok(); else apneSok(); }
   });
   // I listen blir fokus alltid i feltet (valgene nås med piltaster), så panelet lukkes når feltet mister fokus.
   // I datakartet er treffene knapper som kan få fokus; da lukkes panelet når fokus forlater søket.
   sokFelt.addEventListener('blur', () => setTimeout(() => { if (!$('.sok').contains(document.activeElement)) lukkSok(); }, 120));
-  $('#kart-sok').addEventListener('focusout', () => setTimeout(() => { if (!$('.sok').contains(document.activeElement)) lukkSok(); }, 120));
+  for (const id of ['#kart-sok', '#sok-utvalg']) $(id).addEventListener('focusout', () => setTimeout(() => { if (!$('.sok').contains(document.activeElement)) lukkSok(); }, 120));
+  $('#sok-utvalg').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); sokFelt.focus(); lukkSok(); } });
   // Panelet kan rulles; uten tabindex=-1 gjør Chromium det til et eget tabulatorstopp uten navn.
   sokPanel.tabIndex = -1;
   sokPanel.addEventListener('mousedown', (e) => e.preventDefault());

@@ -74,7 +74,7 @@ function forskjell(a, b, sti = '') {
     try { await fetch(`http://127.0.0.1:${PORT}/api/meta`); break; } catch { await vent(200); }
   }
 
-  const { lagApi } = await import(pathToFileURL(path.join(UT, 'assets', 'api-lokal.js')).href);
+  const { lagApi, medStatus } = await import(pathToFileURL(path.join(UT, 'assets', 'api-lokal.js')).href);
   const api = lagApi({
     hent: async (navn, tekst = false) => {
       const t = fs.readFileSync(path.join(UT, 'data', navn + '.json'), 'utf8');
@@ -107,7 +107,7 @@ function forskjell(a, b, sti = '') {
   // tjenester med pakke-id som rollekode og med dødsbo-koder (merkingen i gisAv.roller), og søk som ikke gir skjulte roller.
   for (const p of ['hovedadministrator', 'vergemal-nav-pensjon', 'a-ordning', 'konkursbo-lesetilgang', 'konkursbo-skrivetilgang', 'eksplisitt', 'maskinporten-scopes-nuf', 'forretningsforer-eiendom']) for (const v of ['', 'for=person']) legg('pakke/' + p, v);
   for (const t of ['app_krt_krt-1015a-1', 'app_digdir_oed-declaration', 'app_dsb_uhell-med-fyrverkeri', 'app_nb_utbetaling-forsikringsoppgjor']) legg('tjeneste/' + t, 'alle=1');
-  for (const q of ['hovedadm', 'selvregistrert', 'konsern', 'agent', 'skifteattest', 'nav - pensjon', 'dsb', 'privatperson']) for (const extra of ['', '&type=rolle']) legg('sok', 'q=' + encodeURIComponent(q) + extra);
+  for (const q of ['hovedadm', 'selvregistrert', 'konsern', 'agent', 'skifteattest', 'nav - pensjon', 'dsb', 'privatperson']) for (const extra of ['', '&type=rolle', '&for=person', '&for=virksomhet']) legg('sok', 'q=' + encodeURIComponent(q) + extra);
   for (const t of [...hvert(aktive, 40), ...hvert(utfasede, 12)]) for (const v of ['', 'versjon=begge&alle=1']) legg('tjeneste/' + encodeURIComponent(t), v);
   for (const t of hvert(aktive, 10)) legg('tjeneste/' + encodeURIComponent(t), 'alle=1&for=person');
   // Tjenester med personlige e-postadresser i kontaktpunktene (maskeres i testutgaven).
@@ -122,7 +122,7 @@ function forskjell(a, b, sti = '') {
   for (const e of hvert(eiere, 12)) legg('eier/' + e.id, 'versjon=2&enkeltvis=1');
   const ord = ['skatt', 'a-melding', 'Arbeidsgiver', 'lønn', 'Daglig leder', 'regnskap', 'nav', 'Skatteetaten', 'tolletaten', 'brønnøysund', 'ff', 'helse', 'kommune', 'bygg', 'barnehage', 'mva', 'rapportering', 'reelle', 'sjø', 'politi', '974760673'];
   for (const q of ord) legg('sok', 'q=' + encodeURIComponent(q));
-  for (const q of ord.slice(0, 8)) for (const extra of ['type=tjeneste&grense=10', 'type=pakke', 'type=rolle&versjon=begge', 'type=eier&versjon=2', 'enkeltvis=1&for=person', 'grense=200&a2=1']) legg('sok', 'q=' + encodeURIComponent(q) + '&' + extra);
+  for (const q of ord.slice(0, 8)) for (const extra of ['type=tjeneste&grense=10', 'type=pakke', 'type=rolle&versjon=begge', 'type=eier&versjon=2', 'enkeltvis=1&for=person', 'for=person&grense=200', 'for=virksomhet&grense=200', 'grense=200&a2=1']) legg('sok', 'q=' + encodeURIComponent(q) + '&' + extra);
   legg('sok', 'q=%20%20skatt%20%20'); legg('sok', 'q=a+melding'); legg('sok', 'q=L%C3%98NN&grense=+5'); legg('sok', 'q=skatt&grense=5%0A');
   for (const v of ['', 'enkeltvis=alle', 'enkeltvis=0', 'q=skatt', 'q=a-melding&enkeltvis=alle', 'eier=skatteetaten', 'eier=SKATTEETATEN&versjon=begge', 'for=person', 'for=virksomhet&versjon=2', 'versjon=begge&enkeltvis=nei'])
     legg('enkelttilganger', v);
@@ -168,6 +168,13 @@ function forskjell(a, b, sti = '') {
   const igjen = (iDeler.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).filter(personligEpost);
   console.log(`Personlige e-postadresser i testutgavens detaljfiler: ${igjen.length} (tjenester med slike i kildedataene: ${medPersonlig.length}).`);
   if (igjen.length || !medPersonlig.length) feil.push('personlige e-postadresser: ' + igjen.slice(0, 3).join(', '));
+  // statusene: gamle data (uten forklaring og kilde) og ukjente koder gir det samme som tjenestestatus() i statuser.php
+  const koder = ['Completed', 'UnderDevelopment', 'Deprecated', 'Withdrawn', 'Active', 'Discontinued', 'Nytt'];
+  const fraPhp = JSON.parse(execFileSync('php', ['-r', 'require $argv[1]; echo json_encode(array_map("tjenestestatus", array_slice($argv, 2)));', path.join(__dirname, 'statuser.php'), ...koder], { encoding: 'utf8' }));
+  medStatus(koder.map((kode) => ({ felt: 'status', tekst: 'gammelt', verdi: { kode, tekst: 'gammelt' } }))).forEach((f, i) => {
+    const p = fraPhp[i];
+    if (f.tekst !== p.navn || f.verdi.tekst !== p.navn || f.verdi.forklaring !== p.forklaring || f.verdi.kilde !== p.kilde) feil.push(`status ${koder[i]}: ${JSON.stringify(f)} ≠ ${JSON.stringify(p)}`);
+  });
   for (const f of feil.slice(0, 40)) console.log('  ULIK ' + f);
   if (phpFeil.match(/Fatal|Warning|Deprecated/)) console.log('PHP-meldinger:\n' + phpFeil.split('\n').filter((l) => /Fatal|Warning|Deprecated/.test(l)).slice(0, 10).join('\n'));
   stopp();

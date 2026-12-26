@@ -41,6 +41,7 @@
 const { chromium } = require('playwright');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
 const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -80,7 +81,7 @@ const allTekst = (side) => side.evaluate(() => {
   return deler.join('\n') + '\n' + location.href;
 });
 /** Navn, logo («Grønn rute»: bunn, startstrek og startpunkt, rute, mål og målpunkt), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'; // forsiden og Om-siden
 // Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
@@ -92,7 +93,11 @@ const merkevare = (side) => side.evaluate((bunn) => {
   if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][type="image/svg+xml"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
-  if (!b || b.textContent.trim() !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
+  // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
+  const bLenke = b && b.querySelector('a');
+  const bTekst = b ? [...b.querySelectorAll('p')].map((p) => { const k = p.cloneNode(true); k.querySelectorAll('.skjult').forEach((x) => x.remove()); return k.textContent.trim(); }).join(' ') : '';
+  if (!bLenke || bLenke.href !== 'https://magnehg.no/' || bLenke.target !== '_blank' || bLenke.rel !== 'noopener' || bLenke.textContent !== 'Magne Haagen Grøtting (åpnes i nytt vindu)') avvik.push('lenken i bunnteksten');
+  if (!b || bTekst !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
   if (!/ – Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
   const sett = [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')]
     .flatMap((e) => ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) || ''))].join('\n');
@@ -797,6 +802,79 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/sok/lønn' && document.querySelector('#innhold .h1') && !document.querySelector('#innhold .forside') && !document.querySelector('#innhold[aria-busy]'));
   const etterSok = await side.evaluate(() => ({ topp: !!document.querySelector('.topp-indre > .sok #sok-felt'), venstre: document.querySelector('#mm-knapp').checkVisibility(), tall: !document.querySelector('#nokkeltall'), modus: document.body.classList.contains('forside-modus') }));
   sjekk('forsiden: Enter i søkefeltet viser alle treff, og nøkkeltallene er borte (de vises bare på forsiden)', etterSok.topp && etterSok.venstre && etterSok.tall && !etterSok.modus, JSON.stringify(etterSok));
+  // «Data for» gjelder også søket: linjen «Viser bare treff for virksomheter · Vis alle» over treffene i søkelisten og på #/sok
+  for (const [bredde, enhet] of [[1440, {}], [320, { hasTouch: true, isMobile: true }]]) {
+    const uk = await nettleser.newContext({ viewport: { width: bredde, height: 800 }, ...enhet });
+    const u = await uk.newPage();
+    u.on('pageerror', (e) => konsoll.push('pageerror (søk med utvalg): ' + e.message));
+    const kall = [];
+    u.on('request', (r) => { if (/\/api\/sok\?/.test(r.url())) kall.push(new URL(r.url()).searchParams.get('for')); });
+    const liste = () => u.evaluate(() => ({ apen: !document.querySelector('#sok-panel').hidden, linje: document.querySelector('#sok-utvalg').textContent, status: document.querySelector('#sok-status').textContent,
+      navn: [...document.querySelectorAll('#sok-liste [role=option]')].map((x) => x.textContent), fokus: document.activeElement.id || document.activeElement.textContent }));
+    // svaret kan ligge i nettleserens hurtiglager, så det ventes på statusmeldingen, ikke på nettet
+    const sok = async (q) => { await u.fill('#sok-felt', ''); await u.evaluate(() => { document.querySelector('#sok-status').textContent = ''; }); await u.fill('#sok-felt', q); await u.waitForFunction(() => document.querySelector('#sok-status').textContent && !document.querySelector('#sok-panel').hidden); return liste(); };
+    await u.goto(BASIS + '/#/');
+    await u.evaluate(() => { localStorage.setItem('navigator-for', 'virksomhet'); });
+    await u.reload();
+    await u.waitForSelector('#innhold .h1');
+    const v = await sok('privatperson');
+    sjekk(`søk med utvalg (${bredde} px): søket sender for=virksomhet, og linjen står i listen og i statusmeldingen`, kall.at(-1) === 'virksomhet' && v.linje === 'Viser bare treff for virksomheter · Vis alle' && / Viser bare treff for virksomheter\.$/.test(v.status), JSON.stringify([kall, v.linje, v.status]));
+    const maal = await u.evaluate(() => { const b = document.querySelector('#sok-utvalg [data-for-alle]').getBoundingClientRect(); return { b: b.width, h: b.height, vannrett: document.documentElement.scrollWidth > innerWidth }; });
+    sjekk(`søk med utvalg (${bredde} px): «Vis alle» er stor nok å treffe, og siden ruller ikke vannrett`, maal.h >= (enhet.hasTouch ? 44 : 24) && maal.b >= (enhet.hasTouch ? 44 : 24) && !maal.vannrett, JSON.stringify(maal));
+    const brudd = await tilgjengelighet(u);
+    sjekk(`søk med utvalg (${bredde} px): tilgjengelighet i søkelisten`, brudd.length === 0, beskrivBrudd(brudd));
+    if (BILDER) await u.screenshot({ path: path.join(BILDER, `22-sok-utvalg-${bredde}.png`) });
+    await u.focus('#sok-felt');
+    await u.keyboard.press('Tab');
+    const tab = await liste();
+    await u.keyboard.press('Escape');
+    const esc = await liste();
+    sjekk(`søk med utvalg (${bredde} px): Tab fra feltet går til «Vis alle» mens listen er åpen, og Escape lukker og gir fokus til feltet`, tab.apen && tab.fokus === 'Vis alle' && !esc.apen && esc.fokus === 'sok-felt', JSON.stringify([tab.fokus, tab.apen, esc.fokus, esc.apen]));
+    await sok('privatperson');
+    await u.focus('#sok-utvalg [data-for-alle]');
+    const s2 = u.waitForResponse((r) => /\/api\/sok\?/.test(r.url()));
+    await u.keyboard.press('Enter');
+    await s2;
+    await u.waitForFunction(() => !document.querySelector('#sok-utvalg').textContent && !document.querySelector('#sok-panel').hidden);
+    const alle = await liste();
+    sjekk(`søk med utvalg (${bredde} px): «Vis alle» søker på nytt uten utvalg, linjen er borte, listen er åpen og feltet har fokus`, kall.at(-1) === null && alle.fokus === 'sok-felt' && alle.navn.length > v.navn.length && !/Viser bare/.test(alle.status), JSON.stringify([kall.at(-1), alle.fokus, v.navn.length, alle.navn.length]));
+    await u.evaluate(() => document.querySelector('#gjelder-for button[data-for="person"]').click());
+    const p = await sok('daglig leder');
+    sjekk(`søk med utvalg (${bredde} px): Privatperson gir «privatpersoner», uten rollen Daglig leder`, p.linje === 'Viser bare treff for privatpersoner · Vis alle' && !p.navn.some((n) => /^Daglig leder/.test(n.trim())), JSON.stringify(p));
+    await u.evaluate(() => { location.hash = '#/sok/skatt'; });
+    await u.waitForSelector('#innhold .sok-utvalg');
+    const side1 = await u.textContent('#innhold .sok-utvalg');
+    if (BILDER) await u.screenshot({ path: path.join(BILDER, `23-sokeside-utvalg-${bredde}.png`) });
+    await u.click('#innhold .sok-utvalg [data-for-alle]');
+    await u.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold .sok-utvalg'));
+    sjekk(`søk med utvalg (${bredde} px): alle treff (#/sok) har samme linje, og «Vis alle» tar den bort`, side1 === 'Viser bare treff for privatpersoner · Vis alle');
+    // søket i nettverkskartet (skjult bak nettverk=1) følger det samme utvalget
+    await u.evaluate(() => { location.hash = '#/datakart?nettverk=1'; });
+    await u.waitForSelector('#kart-rot svg');
+    await u.fill('#sok-felt', 'daglig leder');
+    await u.waitForSelector('#kart-sok .kart-treff-b');
+    const kAlle = await u.evaluate(() => [...document.querySelectorAll('#kart-sok button')].map((x) => x.textContent));
+    await u.evaluate(() => document.querySelector('#gjelder-for button[data-for="person"]').click());
+    await u.fill('#sok-felt', 'privatperson');
+    await u.waitForSelector('#kart-sok .sok-utvalg');
+    const kPerson = await u.evaluate(() => document.querySelector('#kart-sok .sok-utvalg').textContent);
+    await u.fill('#sok-felt', 'daglig leder');
+    await u.waitForTimeout(400);
+    const kLeder = await u.evaluate(() => [...document.querySelectorAll('#kart-sok .kart-treff-b')].map((x) => x.textContent));
+    sjekk(`søk med utvalg (${bredde} px): nettverkskartets søk har linjen og tar ut roller utenfor utvalget`, kAlle.some((n) => /Daglig leder/.test(n)) && kPerson === 'Viser bare treff for privatpersoner · Vis alle' && !kLeder.some((n) => /^Daglig leder/.test(n.trim())), JSON.stringify([kAlle.slice(0, 3), kPerson, kLeder.slice(0, 3)]));
+    await uk.close();
+  }
+  // Om dataene: statusnavnene med lenker til kildene
+  {
+    const ok2 = await nettleser.newContext({ viewport: { width: 1280, height: 900 } });
+    const o = await ok2.newPage();
+    await o.goto(BASIS + '/#/om');
+    await o.waitForSelector('#innhold .om-dl');
+    const st = await o.evaluate(() => { const d = [...document.querySelectorAll('#innhold .om-dl dt')].find((x) => x.textContent === 'Status'); return d ? { tekst: d.nextElementSibling.textContent, lenker: [...d.nextElementSibling.querySelectorAll('a')].map((a) => [a.href.split('/').slice(3, 5).join('/'), a.target, a.rel, /\(åpnes i nytt vindu\)$/.test(a.textContent)].join(' ')) } : null; });
+    sjekk('Om dataene: statusnavnene og fire kildelenker i nytt vindu', !!st && ['Fullført', 'Under utvikling', 'Avviklet', 'Trukket tilbake', 'Aktiv', 'Nedlagt'].every((n) => st.tekst.includes(n))
+      && st.lenker.length === 4 && st.lenker.every((l) => / _blank noopener true$/.test(l)), JSON.stringify(st));
+    await ok2.close();
+  }
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside');
@@ -1051,7 +1129,8 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => document.querySelector('#innhold .om-tekst'));
   sjekk('Om-siden har slagordet, «Navigatøren» i ingressen og avsnittet om privat initiativ', await side.evaluate((s) => (document.querySelector('#innhold .slagord') || {}).textContent === s
     && /^Navigatøren viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva Navigatøren er/.test(document.querySelector('#innhold').innerText)
-    && /privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet/.test(document.querySelector('#innhold .om-tekst').innerText), SLAGORD_APP));
+    && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
+    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText), SLAGORD_APP));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen «Grønn rute» i SVG (grønn rute, kobberfarget mål)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && /M18 17L46 47/.test(fav.tekst) && /#5fb0a3/.test(fav.tekst) && /#c9822f/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
@@ -1061,7 +1140,7 @@ const grafen = (side) => side.evaluate(() => {
   await gammel.waitForSelector('.merke-navn');
   const go = await gammel.evaluate((bunn) => ({ navn: document.querySelector('.merke-navn').textContent, slagord: (document.querySelector('.merke-slagord') || {}).textContent,
     logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['bunn', 'start', 'startpunkt', 'rute', 'mal', 'malpunkt'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav'),
-    bunn: (document.querySelector('footer.bunn') || {}).textContent === bunn, fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
+    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M18 17L46 47'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
   sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)
@@ -3953,19 +4032,23 @@ const grafen = (side) => side.evaluate(() => {
     await ls.hover('.tf-rute-k'); await ls.waitForSelector('#boble:not([hidden])');
     const fb = await ls.evaluate(() => { const e = document.querySelector('.tf-rute-k'); return [document.querySelector('#boble').textContent, e.getAttribute('aria-label'), e.tabIndex, !!e.closest('a, button')]; });
     sjekk('figuren: «E» kan nås med Tab og viser «Enkelttilgang: kan delegeres som enkelttilgang.»', fb[0] === 'Enkelttilgang: kan delegeres som enkelttilgang.' && fb[1] === fb[0] && fb[2] === 0 && !fb[3], JSON.stringify(fb));
-    // Statuspillen for hver kode fra tjenesteregisteret, en ukjent kode, og et svar der API-et selv sender forklaringen og kilden
+    // Statuspillen for hver kode fra tjenesteregisteret og en ukjent kode, med navn, forklaring og kilde fra tabellen API-et bruker
+    // (statuser.php), og et svar med annen tekst: grensesnittet har ingen egen tabell
+    const apiStatus = (kode) => { const x = JSON.parse(execFileSync('php', ['-r', 'require $argv[1]; echo json_encode(tjenestestatus($argv[2]));', path.join(__dirname, 'statuser.php'), kode], { encoding: 'utf8' }));
+      return { tekst: x.navn, forklaring: x.forklaring, kilde: x.kilde }; };
     await ls.evaluate(() => localStorage.setItem('navigator-kort', 'sentrale'));
     for (const [kode, navn, avvik, forklaring, fraApi] of [['Completed', 'Fullført', false, 'ferdig utviklet'], ['Active', 'Aktiv', false, 'aktiv'], ['UnderDevelopment', 'Under utvikling', true, 'under utvikling'], ['Deprecated', 'Avviklet', true, 'fraråder'],
       ['Withdrawn', 'Trukket tilbake', true, 'trukket'], ['Discontinued', 'Nedlagt', true, 'nedlagt'], ['Xyz', 'Ukjent status (Xyz)', true, 'Ukjent status.'],
       ['Deprecated', 'Avviklet', true, 'Forklaring fra API-et.', { tekst: 'Avviklet', forklaring: 'Forklaring fra API-et.', kilde: 'Kilden fra API-et.' }]]) {
+      const status = fraApi ? null : apiStatus(kode);
       const mock = async (rt) => { const sv = await rt.fetch(), j = await sv.json(); if (!Array.isArray(j.detaljer)) return rt.fulfill({ response: sv });
-        j.detaljer = j.detaljer.map((x) => (x.felt === 'status' ? { ...x, verdi: { kode, tekst: 'gammelt navn', ...fraApi } } : x)); return rt.fulfill({ response: sv, json: j }); };
+        j.detaljer = j.detaljer.map((x) => (x.felt === 'status' ? { ...x, verdi: { kode, ...(fraApi || status) } } : x)); return rt.fulfill({ response: sv, json: j }); };
       await ls.route('**/api/tjeneste/**', mock);
       await ls.goto(BASIS + '/#/pakke/a-ordning/ske-arbeidsgiverkontroll'); await ls.reload(); await ls.waitForSelector('#hoyre .k-status');
       await ls.focus('#hoyre .k-bryter button[data-kort="alle"]'); await ls.keyboard.press('Tab');
       const m = await ls.evaluate(() => ({ pille: document.querySelector('#hoyre .k-status-pille').textContent, avvik: document.querySelector('#hoyre .k-status').classList.contains('avvik'), varsel: (document.querySelector('#hoyre .k-avvik') || { textContent: '' }).textContent,
         b: [...document.querySelectorAll('#boble:not([hidden]) .boble-linje')].map((x) => x.textContent.trim()), lenke: !!document.querySelector('#boble a') }));
-      sjekk(`statuspillen: ${kode}${fraApi ? ' med forklaring fra API-et' : ''} heter «${navn}», med forklaring, kode og kilde i boblen${avvik ? ', og varsel med samme navn' : ', uten varsel'}`, m.pille === navn && m.avvik === avvik && m.varsel.includes(`«${navn}»`) === avvik
+      sjekk(`statuspillen: ${kode}${fraApi ? ' med annen forklaring fra API-et' : ''} heter «${navn}», med forklaring, kode og kilde i boblen${avvik ? ', og varsel med samme navn' : ', uten varsel'}`, m.pille === navn && m.avvik === avvik && m.varsel.includes(`«${navn}»`) === avvik
         && m.b.length === 3 && m.b[0].includes(forklaring) && m.b[1] === 'Kode i Altinn: ' + kode && m.b[2].startsWith('Kilde: ') && (!fraApi || m.b[2] === 'Kilde: Kilden fra API-et.') && !m.lenke, JSON.stringify(m));
       await ls.unroute('**/api/tjeneste/**', mock);
     }

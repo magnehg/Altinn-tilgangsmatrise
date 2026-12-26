@@ -19,6 +19,23 @@ const TEMAER = [
   ['avis', 'Avis'], ['raster', 'Raster'], ['terminal', 'Terminal'], ['lune', 'Lune'], ['bento', 'Bento'], ['kartotek', 'Kartotek'],
 ].map(([id, navn]) => ({ id, navn }));
 const ROLLE_TILGANG_GRENSE = 500;
+/** Statusene i tjenesteregisteret: samme tabell som verktoy/statuser.php. */
+const TJENESTESTATUSER = {
+  Completed: ['Fullført', 'Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'Navn fra Altinn Studio; forklaring fra CPSV-AP-NO.'],
+  UnderDevelopment: ['Under utvikling', 'Tjenesteeier har oppgitt at tjenesten er under utvikling.', 'Altinn Studio.'],
+  Deprecated: ['Avviklet', 'Tjenesteeier fraråder bruk av tjenesten.', 'Altinn Studio; forklaring fra EU-vokabularet (Felles datakatalog: «Frarådet»).'],
+  Withdrawn: ['Trukket tilbake', 'Tjenesteeier har trukket tjenesten tilbake.', 'Altinn Studio.'],
+  Active: ['Aktiv', 'Tjenesteeier har oppgitt at tjenesten er aktiv.', 'Ikke en av Altinns faste verdier.'],
+  Discontinued: ['Nedlagt', 'Tjenesteeier har oppgitt at tjenesten er nedlagt.', 'Ikke en av Altinns faste verdier.'],
+};
+/** Detaljene med navn, forklaring og kilde for statusen (med_status i index.php). */
+export const medStatus = (detaljer) => detaljer.map((f) => {
+  const kode = f.felt === 'status' && f.verdi ? f.verdi.kode : null;
+  if (typeof kode !== 'string' || kode === '') return f;
+  const [tekst, forklaring, kilde] = Object.hasOwn(TJENESTESTATUSER, kode) ? TJENESTESTATUSER[kode]
+    : [`Ukjent status (${kode})`, 'Ukjent status.', 'Ikke en av Altinns faste verdier.'];
+  return { ...f, verdi: { kode, tekst, forklaring, kilde }, tekst };
+});
 export const HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 
 export class ApiFeil extends Error {
@@ -219,6 +236,12 @@ export function lagApi({ hent }) {
     const pers = ['PrivatePerson', 'SelfRegisteredUser'];
     return gruppe === 'Person' ? g.some((x) => pers.includes(x)) : g.some((x) => !pers.includes(x));
   }
+  /** rolle_gjelder i index.php: om rollen hører til valgt gruppe (for=). */
+  const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
+  function rolleGjelder(r, gruppe) {
+    const person = r.gruppe !== undefined && r.gruppe !== null ? PERSONROLLER.includes(r.gruppe) : r.id === 'privatperson' || r.kilde === 'Sivilrettsforvaltningen';
+    return gruppe === null || person === (gruppe === 'Person');
+  }
   function sjekkId(id) {
     if (!ID_RE.test(id)) throw new ApiFeil('Ugyldig id.', 400);
     return id;
@@ -402,7 +425,7 @@ export function lagApi({ hent }) {
     const ut = {
       tjeneste: { id, ...t }, eier, gisAv: { pakker, roller },
       enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id) : [],
-      detaljer: (det && det.detaljer) ?? [],
+      detaljer: medStatus((det && det.detaljer) ?? []),
       detaljkilde: (det && det.kilde) ?? 'ingen',
     };
     if (alle) {
@@ -486,19 +509,21 @@ export function lagApi({ hent }) {
     }
     if (type === 'alle' || type === 'rolle') {
       for (const r of D.roller.values()) {
-        if (rolleSkjult(r)) continue; // tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+        if (rolleSkjult(r) || !rolleGjelder(r, f.gruppe)) continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
         legg('rolle', r.id, r.navn, sann(r.visningskilde) ? r.visningskilde : sann(r.kilde) ? r.kilde : 'Rolle', rang(r.navn, r.id));
       }
     }
     if (type === 'alle' || type === 'eier') {
       for (const e of D.eiere.values()) {
-        const egne = e.tjenester;
-        legg('eier', e.id, e.navn, egne.length + ' tjenester' + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
+        // med for= teller bare tjenestene i utvalget, og eiere uten slike vises ikke
+        const n = f.gruppe === null ? e.tjenester.length : e.tjenester.filter((tid) => tjenesteGjelder(D.tjenester.get(String(tid)) || {}, f.gruppe)).length;
+        if (n === 0 && f.gruppe !== null) continue;
+        legg('eier', e.id, e.navn, n + (n === 1 ? ' tjeneste' : ' tjenester') + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
       }
     }
     if (type === 'alle' || type === 'tjeneste') {
       for (const [tid, t] of D.tjenester) {
-        if (enkeltvisPasser(t, f.enkeltvis)) {
+        if (enkeltvisPasser(t, f.enkeltvis) && tjenesteGjelder(t, f.gruppe)) {
           legg('tjeneste', tid, t.tittel, (sann(t.eier) ? t.eier : 'Ukjent eier') + ' · ' + tid, rang(t.tittel, tid), { enkeltvis: sann(t.enkeltvis) });
         }
       }

@@ -1816,7 +1816,7 @@ code{font-family:'Source Code Pro',Consolas,monospace;font-size:8.5pt;color:#4a6
 <dl>${r.behov ? `<dt>${e(T.dokFelt.behov)}</dt><dd>${e(r.behov)}</dd>` : ''}${r.ansvarlig ? `<dt>${e(T.dokFelt.ansvarlig)}</dt><dd>${e(r.ansvarlig)}</dd>` : ''}<dt>${e(T.dokFelt.kilder)}</dt><dd>${sam.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join(', ') || '–'}</dd></dl>
 <p>${fmt(a.tjenester)} ${e(T.tall.tjenester)} · ${fmt(a.tilganger)} ${e(T.tall.tilganger)} · ${fmt(a.tjenesteeiere)} ${e(T.tall.tjenesteeiere)} · ${fmt(a.kilder)} ${e(T.tall.kilder)} · ${fmt(a.overlapp)} ${e(T.tall.overlapp)}</p>
 <table><thead><tr><th>${e(T.kol.tjeneste)}</th><th>Tjenesteeier</th><th>${e(T.kol.handlinger)}</th><th>${e(T.kol.kilde)}</th><th>${e(T.kol.overlapp)}</th></tr></thead><tbody>${rader}</tbody></table>
-<p class="liten">${e(T.dokGenerert(dato(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()), ws.arbeidsomrade.navn))} ${e(T.dokKilde)}</p><p class="liten">${e(T.bunntekst)}</p></body></html>`;
+<p class="liten">${e(T.dokGenerert(dato(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()), ws.arbeidsomrade.navn))} ${e(T.dokKilde)}</p><p class="liten">${R.bunntekstLenke(e(T.bunntekst))}</p></body></html>`;
 }
 async function eksporter(format, ws, rid, deling) {
   const aid = ws.arbeidsomrade.id;

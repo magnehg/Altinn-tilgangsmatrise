@@ -17,6 +17,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+require_once __DIR__ . '/statuser.php';
+
 $BASIS = rtrim($argv[1] ?? 'http://127.0.0.1:8765', '/');
 $ok = 0;
 $feil = 0;
@@ -243,7 +245,7 @@ $tvg = hent('GET', '/api/tjeneste/app_nb_utbetaling-forsikringsoppgjor')['json']
 $vv = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler']) . '|' . json_encode($p['kanDelegeres'] ?? null)], $tvg['gisAv']['pakker'] ?? []), 'via', 'id');
 sjekk('via: vergemålspakkene (Bank - Representasjon dagligbank, Forsikringsselskap) har via vergemal og kan ikke delegeres', ($vv['vergemal-bank-representasjon-dagligbank'] ?? '') === 'vergemal|false'
     && ($vv['vergemal-forsikringsselskap-forvalte-forsikringsavtaler'] ?? '') === 'vergemal|false', json_encode($vv));
-sjekk('via: Tjenester NUF har via er (gis av Kontaktperson NUF og Norsk representant i Enhetsregisteret)', ($vv['tjenester-nuf'] ?? '') === 'er|true', json_encode($vv));
+sjekk('via: Tjenester NUF har via er, én gang (gis av Kontaktperson NUF og Norsk representant i Enhetsregisteret)', ($vv['tjenester-nuf'] ?? '') === 'er|true', json_encode($vv));
 $p = array_values(array_filter(hent('GET', '/api/tjeneste/svv-maskinportenschemaid-81')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'maskinporten-scopes-nuf'))[0] ?? null;
 sjekk('via: Delegerbare Maskinporten scopes - NUF (ingen roller i Altinns metadata, kan ikke delegeres) har via er', $p !== null && $p['via'] === ['er'] && ($p['kanDelegeres'] ?? null) === false, json_encode($p));
 $p = array_values(array_filter(hent('GET', '/api/tjeneste/altinn_access_management_consent')['json']['gisAv']['pakker'] ?? [], fn($p) => $p['id'] === 'ffor-tilgangsstyrer-nuf'))[0] ?? null;
@@ -361,6 +363,18 @@ sjekk('søket finner Selvregistrert bruker (brukertype), Privatperson (Folkeregi
     && ($s3['urn:domstolene:digitaltdodsbo:skifteattest']['undertekst'] ?? '') === 'Domstolene / Digitalt dødsbo', json_encode([$s, $s2, $s3], JSON_UNESCAPED_UNICODE));
 $s = hent('GET', '/api/sok?q=skatt&grense=3')['json'];
 sjekk('grense virker', count($s) === 3);
+// «Data for» (for=) gjelder også søket: tjenester, pakker, roller og tjenesteeiere som ikke hører til utvalget, er ikke med.
+$sokIder = fn(string $q) => array_map(fn($x) => $x['type'] . ':' . $x['id'], hent('GET', '/api/sok?grense=200&q=' . $q)['json'] ?? []);
+sjekk('sok for=virksomhet: Daglig leder er med, Privatperson (Folkeregisteret) er ikke med', in_array('rolle:daglig-leder', $sokIder('daglig%20leder&for=virksomhet'), true)
+    && in_array('rolle:privatperson', $sokIder('privatperson'), true) && !in_array('rolle:privatperson', $sokIder('privatperson&for=virksomhet'), true));
+sjekk('sok for=person: Privatperson er med, Daglig leder er ikke med', in_array('rolle:privatperson', $sokIder('privatperson&for=person'), true)
+    && in_array('rolle:daglig-leder', $sokIder('daglig%20leder'), true) && !in_array('rolle:daglig-leder', $sokIder('daglig%20leder&for=person'), true));
+sjekk('sok for=person: tjenesteeier uten tjenester i utvalget (Statens pensjonskasse) er ikke med, men er med for virksomheter',
+    preg_grep('/^eier:/', $sokIder('statens%20pensjonskasse&for=person')) === [] && count(preg_grep('/^eier:/', $sokIder('statens%20pensjonskasse&for=virksomhet'))) === 1);
+$a = $sokIder('skatt&type=tjeneste'); $v = $sokIder('skatt&type=tjeneste&for=virksomhet'); $p = $sokIder('skatt&type=tjeneste&for=person');
+sjekk('sok for=: tjenestene er delmengder av alle treffene, og hvert treff gjelder minst ett av utvalgene', count($a) < 200 && $v !== [] && $p !== []
+    && array_diff($v, $a) === [] && array_diff($p, $a) === [] && array_diff($a, $v, $p) === [], count($a) . ' / ' . count($v) . ' / ' . count($p));
+sjekk('sok uten for= og med for=alle er likt', $a === $sokIder('skatt&type=tjeneste&for=alle'));
 sjekk('for kort søk gir 400', hent('GET', '/api/sok?q=a')['status'] === 400);
 sjekk('ugyldig grense gir 400', hent('GET', '/api/sok?q=skatt&grense=abc')['status'] === 400);
 sjekk('id med linjeskift på slutten gir 400', hent('GET', '/api/pakke/a-ordning%0A')['status'] === 400);
@@ -434,7 +448,22 @@ sjekk('rekkefølge: tittel, id, beskrivelse, hva tilgangen gir, eier, type, stat
 $fd = array_column($d, null, 'felt');
 sjekk('etiketter på norsk', ($fd['rightDescription']['etikett'] ?? '') === 'Hva tilgangen gir' && ($fd['delegable']['etikett'] ?? '') === 'Kan delegeres enkeltvis');
 sjekk('type på norsk', ($fd['resourceType']['tekst'] ?? '') === 'Generisk tilgangsressurs' && ($fd['resourceType']['verdi']['kode'] ?? '') === 'GenericAccessResource');
-sjekk('status på norsk', ($fd['status']['tekst'] ?? '') === 'Ferdig');
+sjekk('status på norsk', ($fd['status']['tekst'] ?? '') === 'Fullført');
+sjekk('statusen har kode, forklaring og kilde', ($fd['status']['verdi'] ?? null) === ['kode' => 'Completed', 'tekst' => 'Fullført',
+    'forklaring' => 'Tjenesteeier har oppgitt at tjenesten er ferdig utviklet.', 'kilde' => tjenestestatus('Completed')['kilde']], json_encode($fd['status'] ?? null, JSON_UNESCAPED_UNICODE));
+$navn = array_map(fn($k) => tjenestestatus($k)['navn'], ['Completed', 'UnderDevelopment', 'Deprecated', 'Withdrawn', 'Active', 'Discontinued']);
+sjekk('statusnavnene er Altinn Studios, med Aktiv og Nedlagt i tillegg', $navn === ['Fullført', 'Under utvikling', 'Avviklet', 'Trukket tilbake', 'Aktiv', 'Nedlagt'], implode(', ', $navn));
+sjekk('ukjent statuskode får navn med koden og en nøktern forklaring', tjenestestatus('Nytt') === ['navn' => 'Ukjent status (Nytt)', 'forklaring' => 'Ukjent status.', 'kilde' => 'Ikke en av Altinns faste verdier.']);
+// data bygget med de gamle navnene (uten forklaring og kilde) gir likevel de nye: med_status() i api/index.php slår opp koden
+preg_match('/^function med_status\(.*?^}/ms', (string) file_get_contents(dirname(__DIR__) . '/api/index.php'), $mf);
+eval($mf[0] ?? 'function med_status(array $d): array { return $d; }');
+$gml = med_status([['felt' => 'status', 'tekst' => 'Utfaset', 'verdi' => ['kode' => 'Deprecated', 'tekst' => 'Utfaset']], ['felt' => 'type', 'tekst' => 'Utfaset']]);
+sjekk('gamle data på serveren: «Utfaset» (Deprecated) blir «Avviklet» med forklaring og kilde, og andre felt er urørt', $gml[0]['tekst'] === 'Avviklet' && $gml[0]['verdi']['tekst'] === 'Avviklet'
+    && ($gml[0]['verdi']['forklaring'] ?? '') === tjenestestatus('Deprecated')['forklaring'] && ($gml[0]['verdi']['kilde'] ?? '') !== '' && $gml[1] === ['felt' => 'type', 'tekst' => 'Utfaset'], json_encode($gml, JSON_UNESCAPED_UNICODE));
+$alle = json_decode((string) file_get_contents(dirname(__DIR__) . '/data/tjenester-detaljer.json'), true);
+$statuser = [];
+array_walk_recursive($alle, function ($v, $k) use (&$statuser) { if ($k === 'tekst' && in_array($v, ['Ferdig', 'Utfaset'], true)) { $statuser[] = $v; } });
+sjekk('datafilen har ingen av de gamle statusnavnene (Ferdig, Utfaset)', $statuser === [], implode(', ', array_unique($statuser)));
 sjekk('gjelder for på norsk (Privatperson)', ($fd['availableForType']['tekst'] ?? '') === 'Privatperson, Virksomhet, Konkursbo');
 sjekk('eier med navn, orgnr, kode og id', ($fd['hasCompetentAuthority']['verdi'] ?? null) === ['navn' => 'Skatteetaten', 'orgnr' => '974761076', 'kode' => 'skd', 'id' => 'skatteetaten']);
 sjekk('ja/nei-felt', ($fd['delegable']['verdi'] ?? null) === true && ($fd['delegable']['tekst'] ?? '') === 'Ja' && ($fd['isOneTimeConsent']['tekst'] ?? '') === 'Nei');
@@ -825,7 +854,8 @@ sjekk('data/ er stengt', hent('GET', '/data/meta.json')['status'] === 403);
 sjekk('data/ er stengt også med //', hent('GET', '//data/meta.json')['status'] === 403);
 
 echo "navn, logo, slagord og bunntekst (index.html, favicon, tekstfiler)\n";
-$BUNN = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$BUNN = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$BUNN_HTML = '#privat initiativ fra <a (class="ekstern" )?href="https://magnehg\.no" target="_blank" rel="noopener">Magne Haagen Grøtting<.*</a>\.</p>\s*<p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\.</p>#u';
 $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
@@ -833,7 +863,7 @@ sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta na
 sjekk('index.html: logoen «Grønn rute» (aria-hidden, alle seks deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
     && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>'));
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
-sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', str_contains($html, ">$BUNN</p>"));
+sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
 $f = hent('GET', '/assets/favicon.svg');
 sjekk('favicon.svg: 200, SVG med logoen «Grønn rute» (grønn rute, kobberfarget mål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
@@ -854,7 +884,7 @@ sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: '
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && har_logo($gammel)
     && str_contains($gammel, "M18 17L46 47' stroke='%235fb0a3'")
-    && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && str_contains($gammel, ">$BUNN</p>"));
+    && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && (bool) preg_match($BUNN_HTML, $gammel));
 
 echo "sikkerhetshoder (CSP m.fl. i .htaccess, nginx.conf.eksempel og router.php)\n";
 // Fasiten er navigator/.htaccess. nginx-eksemplet og utviklingsserveren skal ha de samme hodene med samme verdi.

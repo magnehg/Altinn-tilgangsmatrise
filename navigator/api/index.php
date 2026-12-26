@@ -10,7 +10,9 @@
  *   GET /api/tjeneste/{id}
  *   GET /api/rolle/{id}
  *   GET /api/eier/{id}
- *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50
+ *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50&for=…
+ *     Med for= bare treff som gjelder gruppen: pakker etter gruppetype, tjenester etter availableForType, roller etter
+ *     gruppen i roller.json og eiere som har tjenester i utvalget (antallet teller bare dem).
  *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle
  *     Tjenestene gruppert per tjenesteeier, med feltet enkeltvis. Standard enkeltvis=1: bare tjenester som kan
  *     delegeres enkeltvis (delegable i tjenesteregisteret). q søker i tittel og id, eier= er en eier-id.
@@ -35,10 +37,11 @@
  *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
  *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
  * Felles parametre:
- *   for=person|virksomhet  filtrerer områder/pakker på gruppetype.
+ *   for=person|virksomhet  filtrerer områder/pakker på gruppetype, og søket (se /api/sok).
  *   sektor=, versjon= og a2= ignoreres (bakoverkompatibilitet: eldre delte lenker virker fortsatt). Skillet
  *     offentlig/privat er fjernet, og utfasede tjenester og roller er tatt ut av dataene (se verktoy/bygg-data-lib.php).
- * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter);
+ * /api/tjeneste/{id} gir også «detaljer» (alle felt fra tjenesteregisteret med norske etiketter; feltet status har
+ * navnet, forklaringen og kilden for koden, se verktoy/statuser.php);
  * med alle=1 i tillegg «raa» (hele rådataposten og alle regler).
  */
 declare(strict_types=1);
@@ -50,6 +53,7 @@ if ((string) ini_get('serialize_precision') !== '-1' && function_exists('ini_set
 
 const DATAMAPPE = __DIR__ . '/../data';
 require_once __DIR__ . '/../verktoy/datamappe.php';
+require_once __DIR__ . '/../verktoy/statuser.php';
 
 /**
  * Mappen datafilene leses fra i denne forespørselen: data/ eller versjonsmappen som data/.aktiv peker på (se
@@ -363,6 +367,21 @@ function tjeneste_gjelder(array $t, ?string $gruppe): bool
     return $gruppe === 'Person' ? $person : $org;
 }
 
+/** Gruppene i roller.json som hører til privatpersoner; alle andre roller hører til virksomheter. */
+const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
+
+/**
+ * Om rollen gjelder for valgt gruppe (for=): Privatperson, vergemålsområdene, selvregistrert bruker og rollene i Digitalt
+ * dødsbo er for privatpersoner, rollene i Enhetsregisteret og Konkursbo administrator for virksomheter. Data bygget før
+ * rollene ble merket med gruppe, har bare kilden.
+ */
+function rolle_gjelder(array $r, ?string $gruppe): bool
+{
+    $person = isset($r['gruppe']) ? in_array($r['gruppe'], PERSONROLLER, true)
+        : $r['id'] === 'privatperson' || ($r['kilde'] ?? '') === 'Sivilrettsforvaltningen';
+    return $gruppe === null || $person === ($gruppe === 'Person');
+}
+
 /** for=person|virksomhet → gruppetype, eller null for alle. */
 function gruppefilter(): ?string
 {
@@ -404,10 +423,11 @@ function pakke_tilganger(array $D, array $p): array
 
 /**
  * Hvordan en pakke gis, til typeikonet i detaljkortet for tjenesten: 'er' når en rolle i Enhetsregisteret gir pakken,
- * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, og 'vergemal' når en vergemålsrolle fra
+ * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, 'vergemal' når en vergemålsrolle fra
  * Sivilrettsforvaltningen (urn:altinn:external-role:cra:*) gjør det. Pakkene for norskregistrerte utenlandske foretak (id som
  * slutter på -nuf) får alltid 'er': de følger av roller i Enhetsregisteret, men to av dem (Delegerbare Maskinporten scopes -
- * NUF og Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata. Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
+ * NUF og Forretningsfører-tilgangsstyrer NUF) har ingen roller i Altinns metadata.
+ * Tom liste: pakken må delegeres, eller gis på annen måte når kanDelegeres (sendes ved siden av) er false.
  * Vergemålspakkene har feltet vergemalsomrade (vergemålsområdet er slått sammen med pakken og står ikke i roller).
  * Interne Altinn 3-roller (Hovedadministrator, Agent o.l.) teller ikke, og står heller ikke i roller på pakkene. Rekkefølgen er fast: er, privatperson, vergemal.
  */
@@ -432,6 +452,24 @@ function pakke_via(array $D, array $p): array
         $via['er'] = true;
     }
     return array_values(array_filter(['er', 'privatperson', 'vergemal'], fn($k) => !empty($via[$k])));
+}
+
+/**
+ * Detaljene med navn, forklaring og kilde for statusen (verktoy/statuser.php). Legges på her, så de er riktige også når
+ * datafilene er bygget med eldre navn på statusene.
+ */
+function med_status(array $detaljer): array
+{
+    foreach ($detaljer as &$f) {
+        $kode = ($f['felt'] ?? '') === 'status' ? ($f['verdi']['kode'] ?? null) : null;
+        if (is_string($kode) && $kode !== '') {
+            $s = tjenestestatus($kode);
+            $f['verdi'] = ['kode' => $kode, 'tekst' => $s['navn'], 'forklaring' => $s['forklaring'], 'kilde' => $s['kilde']];
+            $f['tekst'] = $s['navn'];
+        }
+    }
+    unset($f);
+    return $detaljer;
 }
 
 /*
@@ -703,7 +741,7 @@ function rute_tjeneste(array $D, string $id): array
         'tjeneste' => ['id' => $id] + $t, 'eier' => $eier, 'gisAv' => ['pakker' => $pakker, 'roller' => $roller],
         // Handlingene tjenesten kan velges med som enkelttilgang i Egne roller (alle handlinger pakkene og rollene gir).
         'enkeltHandlinger' => empty($t['enkeltvis']) ? [] : r_enkelt_handlinger($D, $id),
-        'detaljer' => $det['detaljer'] ?? [],
+        'detaljer' => med_status($det['detaljer'] ?? []),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
     if ($alle) {
@@ -824,21 +862,26 @@ function rute_sok(array $D): array
     }
     if ($type === 'alle' || $type === 'rolle') {
         foreach ($D['roller'] as $r) {
-            if (rolle_skjult($r)) {
-                continue; // tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
+            if (rolle_skjult($r) || !rolle_gjelder($r, $f['gruppe'])) {
+                continue; // skjult: tekniske koblinger, koder i reglene, ER-relasjoner og vergemålsområder som er pakker
             }
             $legg('rolle', $r['id'], $r['navn'], ($r['visningskilde'] ?? '') ?: ($r['kilde'] ?: 'Rolle'), $rang($r['navn'], $r['id']));
         }
     }
     if ($type === 'alle' || $type === 'eier') {
         foreach ($D['eiere'] as $e) {
-            $egne = $e['tjenester'];
-            $legg('eier', $e['id'], $e['navn'], count($egne) . ' tjenester' . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
+            // Med for= teller bare tjenestene i utvalget, og eiere uten slike vises ikke.
+            $n = $f['gruppe'] === null ? count($e['tjenester'])
+                : count(array_filter($e['tjenester'], fn($tid) => tjeneste_gjelder($D['tjenester'][$tid] ?? [], $f['gruppe'])));
+            if ($n === 0 && $f['gruppe'] !== null) {
+                continue;
+            }
+            $legg('eier', $e['id'], $e['navn'], $n . ($n === 1 ? ' tjeneste' : ' tjenester') . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
         }
     }
     if ($type === 'alle' || $type === 'tjeneste') {
         foreach ($D['tjenester'] as $tid => $t) {
-            if (enkeltvis_passer($t, $f['enkeltvis'])) {
+            if (enkeltvis_passer($t, $f['enkeltvis']) && tjeneste_gjelder($t, $f['gruppe'])) {
                 $legg('tjeneste', (string) $tid, $t['tittel'], ($t['eier'] ?: 'Ukjent eier') . ' · ' . $tid, $rang($t['tittel'], (string) $tid),
                     ['enkeltvis' => !empty($t['enkeltvis'])]);
             }

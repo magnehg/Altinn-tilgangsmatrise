@@ -15,7 +15,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 
-const BUNNTEKST = 'Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const FORMATER = ['pdf', 'docx', 'odt', 'html', 'md', 'csv', 'ods'];
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -99,7 +99,7 @@ function sjekkFil(format, buf, forvent = {}) {
       if (!/\.(xml|rels)$/.test(n)) continue;
       const x = d.toString('utf8');
       if (!/^<\?xml version="1.0" encoding="UTF-8"/.test(x)) avvik.push('XML-hode mangler i ' + n);
-      tekst += '\n' + x.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      tekst += '\n' + x.replace(/<\/?(w:hyperlink|w:r|w:t|text:a)( [^>]*)?>|<w:rPr>.*?<\/w:rPr>/g, '').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
     }
   };
   switch (format) {
@@ -122,12 +122,12 @@ function sjekkFil(format, buf, forvent = {}) {
     case 'html':
       tekst = buf.toString('utf8');
       if (!/^<!doctype html>/i.test(tekst) || !/<meta charset="utf-8">/.test(tekst) || !/<\/html>\s*$/.test(tekst)) avvik.push('ikke et helt HTML-dokument');
-      tekst = tekst.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      tekst = tekst.replace(/<\/?a\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
       break;
     case 'md':
       tekst = buf.toString('utf8');
       if (!/^\*.+\*\n\n# /.test(tekst)) avvik.push('ikke Markdown med overskrift');
-      tekst = tekst.replace(/\\([\\`*_[\]#<>|])/g, '$1');
+      tekst = tekst.replace(/(?<!\\)\[([^\]\\]+)\]\(https:[^)]+\)/g, '$1').replace(/\\([\\`*_[\]#<>|])/g, '$1');
       break;
     case 'png':
       if (buf.slice(0, 8).toString('hex') !== '89504e470d0a1a0a') avvik.push('ikke PNG-signatur');
@@ -139,6 +139,16 @@ function sjekkFil(format, buf, forvent = {}) {
       break;
     default: avvik.push('ukjent format ' + format);
   }
+  // navnet i bunnteksten er en lenke der formatet kan ha det (CSV og ODS har ren tekst)
+  const del = (navn) => { const d = lesZip(buf).filer[navn]; return d ? d.toString('utf8') : ''; };
+  const lenke = {
+    pdf: () => { const r = buf.toString('latin1'); return /\/Subtype \/Link .*\/URI \(https:\/\/magnehg\.no\)/.test(r) && (r.match(/\/Type \/Page /g) || []).length === (r.match(/\/Annots \[/g) || []).length; },
+    docx: () => /<w:hyperlink r:id="rIdLenke">.*?Magne Haagen Grøtting.*?<\/w:hyperlink>/.test(del('word/footer1.xml')) && /Id="rIdLenke"[^>]*Target="https:\/\/magnehg\.no" TargetMode="External"/.test(del('word/_rels/footer1.xml.rels')),
+    odt: () => /<text:a xlink:type="simple" xlink:href="https:\/\/magnehg\.no">Magne Haagen Grøtting<\/text:a>/.test(del('styles.xml')),
+    html: () => /<a href="https:\/\/magnehg\.no" target="_blank" rel="noopener"[^>]*>Magne Haagen Grøtting<\/a>/.test(buf.toString('utf8')),
+    md: () => buf.toString('utf8').includes('[Magne Haagen Grøtting](https://magnehg.no)'),
+  }[format];
+  if (lenke && !lenke()) avvik.push('lenken i bunnteksten mangler');
   const n = normaliser(tekst);
   if (forvent.navn && !n.includes(normaliser(forvent.navn))) avvik.push(`navnet «${forvent.navn}» står ikke i filen`);
   if (forvent.aeoa && !n.includes(normaliser(forvent.aeoa))) avvik.push(`«${forvent.aeoa}» står ikke riktig i filen`);
@@ -186,7 +196,8 @@ async function utskrift(side) {
     for (const s of m.seksjoner) if (!titler.includes(s.tittel)) a.push('mangler seksjonen ' + s.tittel);
     const dok = document.querySelector('#rapport-dok');
     if ((dok.querySelector('h1') || {}).textContent !== m.tittel) a.push('tittel');
-    if (!dok.textContent.includes('Navigatøren er et privat initiativ uten tilknytning til Altinn eller Digitaliseringsdirektoratet.')) a.push('bunntekst');
+    if (!dok.textContent.includes('Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.')) a.push('bunntekst');
+    if (!dok.querySelector('.rp-bunntekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]')) a.push('lenken i bunnteksten');
     if (!/Data hentet|Data fra Altinns/.test(dok.textContent)) a.push('Data hentet');
     const rader = m.seksjoner.reduce((s, x) => s + (x.rader ? x.rader.length : 0), 0);
     if (dok.querySelectorAll('tbody tr').length !== rader) a.push(`tabellrader ${dok.querySelectorAll('tbody tr').length} ≠ ${rader}`);

@@ -62,7 +62,7 @@ const UT_KREVDE_FILER = [
     'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/api/oppfrisk.php', 'navigator/assets/app.js',
     'navigator/assets/app.css', 'navigator/assets/oppfrisk.js',
     'navigator/data/.htaccess', 'navigator/data/meta.json', 'navigator/konfig/.htaccess', 'navigator/verktoy/.htaccess',
-    'navigator/verktoy/datamappe.php', 'navigator/verktoy/bygg-data-lib.php', 'navigator/verktoy/utrull.php',
+    'navigator/verktoy/datamappe.php', 'navigator/verktoy/statuser.php', 'navigator/verktoy/bygg-data-lib.php', 'navigator/verktoy/utrull.php',
     'navigator/verktoy/utrulling-felles.php',
 ];
 

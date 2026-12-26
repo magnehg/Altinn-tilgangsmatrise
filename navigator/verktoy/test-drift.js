@@ -231,7 +231,7 @@ function cspFraHtaccess() {
       try { await side.waitForSelector(vent, { timeout: 20000 }); } catch { funnet = false; }
       const t = funnet ? await side.textContent(vent).catch(() => '') : '';
       sjekk(`${navn}: vises (${vent})`, funnet && (vent.startsWith('#r-') || tekst.test(t || '')), t);
-      sjekk(`${navn}: bunnteksten står`, /privat initiativ uten tilknytning til Altinn/.test(await side.textContent('body')));
+      sjekk(`${navn}: bunnteksten står`, /privat initiativ fra Magne Haagen Grøtting/.test(await side.textContent('body')));
       if (BILDER) { await side.waitForTimeout(600); /* innfadingen er ferdig */ await side.screenshot({ path: path.join(BILDER, 'drift-' + navn.replace(/[^a-zæøå]+/gi, '-').toLowerCase() + '.png') }); }
       sjekk(`${navn}: ingen konsollfeil`, konsoll.length === forFeil, konsoll.slice(forFeil).join(' | '));
     }

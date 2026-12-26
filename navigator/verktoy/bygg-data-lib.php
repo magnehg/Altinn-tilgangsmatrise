@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – kjernen i datahentingen: henter fra Altinns åpne API-er (eller leser lagrede rådata), sammenstiller,
+ * tilganger.no – kjernen i datahentingen: henter fra Altinns åpne API-er (eller leser lagrede rådata), sammenstiller,
  * tar ut utfasede tjenester og roller, lager tjenestedetaljene og Datakart, validerer og skriver data/*.json.
  * Brukes av kommandolinjen (verktoy/bygg-data.php) og av oppdateringssiden (api/oppdater.php).
  *
@@ -2211,9 +2211,27 @@ function navneliste(array $navn): string
 }
 
 /**
+ * Teksten i en linje i endringsloggen («Lagt til: A, B. Tatt ut: C») og objektene den nevner, så navnene kan bli lenker.
+ * $deler: ledetekst → [[type, id, navn], …]. Objektene som ikke får plass i teksten («og 3 til»), kommer sist.
+ * @return array{0:string,1:array}
+ */
+function endringstekst(array $deler): array
+{
+    $tekst = $vist = $rest = [];
+    foreach (array_filter($deler) as $hva => $l) {
+        $tekst[] = $hva . ' ' . navneliste(array_column($l, 2));
+        $n = count($l) - 5 > 1 ? 5 : count($l); // som navneliste()
+        array_push($vist, ...array_slice($l, 0, $n));
+        array_push($rest, ...array_slice($l, $n));
+    }
+    return [implode('. ', $tekst), array_merge($vist, $rest)];
+}
+
+/**
  * Endringsloggen (data/endringer.json): sammenligner de nye dataene med de forrige og legger linjene øverst i loggen.
  *   status  statuskoden per tjeneste, så neste sammenligning slipper å lese detaljfila (12 MB)
- *   logg    [{tid, kat, type, id, navn, eier, tekst}], nyeste først; id er null når siden ikke finnes lenger
+ *   logg    [{tid, kat, type, id, navn, eier, tekst, ref}], nyeste først; id er null når siden ikke finnes lenger.
+ *           ref: [[type, id, navn], …], objektene teksten nevner (mangler i linjer fra før 0.11.0)
  * $gammel er de forrige datafilene (navn → innhold). Mangler de, beholdes loggen uten nye linjer, så første bygg ikke
  * melder alt som nytt.
  */
@@ -2235,12 +2253,12 @@ function endringslogg(array $ny, array $gammel): array
         }
     }
     $nye = [];
-    $legg = static function (string $kat, string $type, int|string|null $id, string $navn, ?string $eier, string $tekst) use (&$nye, $ny): void {
+    $legg = static function (string $kat, string $type, int|string|null $id, string $navn, ?string $eier, string $tekst, array $ref = []) use (&$nye, $ny): void {
         $nye[] = ['tid' => $ny['meta']['hentet'], 'kat' => $kat, 'type' => $type, 'id' => $id === null ? null : (string) $id,
-            'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst];
+            'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst, 'ref' => $ref];
     };
     $per_id = static fn(array $l): array => array_column($l, null, 'id');
-    // Tekniske roller vises ikke i Navigatøren og logges ikke.
+    // Tekniske roller vises ikke på tilganger.no og logges ikke.
     $roller = static fn(array $l): array => $per_id(array_filter($l, static fn($r) => empty($r['skjult'])));
     [$tj, $gtj] = [(array) $ny['tjenester'], $gammel['tjenester']];
     [$pak, $gpak] = [$per_id($ny['pakker']), $per_id($gammel['pakker'])];
@@ -2277,16 +2295,21 @@ function endringslogg(array $ny, array $gammel): array
             if ($x === null || ($hva === 'Endrede handlinger for' ? !array_diff($na[$n], $da[$n]) && !array_diff($da[$n], $na[$n]) : $type !== 'rolle')) {
                 continue;
             }
-            $deler[$hva][] = $x['navn'];
+            $deler[$hva][] = [$type, $kilde, $x['navn']];
         }
-        $deler = array_filter($deler);
-        if ($deler) {
-            $legg('tilgang', 'tjeneste', $id, $t['tittel'], $t['eier'],
-                implode('. ', array_map(static fn($k, $v) => $k . ' ' . navneliste($v), array_keys($deler), $deler)));
+        if (array_filter($deler)) {
+            $legg('tilgang', 'tjeneste', $id, $t['tittel'], $t['eier'], ...endringstekst($deler));
         }
     }
-    foreach (array_diff_key($gtj, $tj) as $t) {
-        $legg('borte', 'tjeneste', null, $t['tittel'], $t['eier'], '');
+    foreach (array_diff_key($gtj, $tj) as $id => $t) {
+        $var = [];
+        foreach ($gtil[$id] ?? [] as $n => $_) {
+            [$type, $kilde] = explode(':', (string) $n, 2);
+            if (($x = ($type === 'rolle' ? $grol : $gpak)[$kilde] ?? null) !== null) {
+                $var[] = [$type, $kilde, $x['navn']];
+            }
+        }
+        $legg('borte', 'tjeneste', null, $t['tittel'], $t['eier'], ...endringstekst(['Ble gitt av' => $var]));
     }
     foreach (['pakke' => [$pak, $gpak, 'pakker', 'Ny tilgangspakke', 'Tilgangspakken er fjernet'],
         'rolle' => [$rol, $grol, 'roller', 'Ny rolle', 'Rollen er fjernet'],
@@ -2299,12 +2322,12 @@ function endringslogg(array $ny, array $gammel): array
             }
             // Innholdet: tjenestene i pakken og pakkene rollen gir. Nye og fjernede tjenester og pakker har egne linjer.
             [$felt, $n, $f] = $type === 'pakke' ? ['tjenester', $tj, $gtj] : ['pakker', $pak, $gpak];
-            $navn = static fn(array $ider): string => navneliste(array_map(static fn($i) => $n[$i]['tittel'] ?? $n[$i]['navn'], $ider));
+            $objekter = static fn(array $ider): array => array_map(static fn($i) => [$type === 'pakke' ? 'tjeneste' : 'pakke', (string) $i, $n[$i]['tittel'] ?? $n[$i]['navn']], $ider);
             $begge = static fn($i): bool => isset($n[$i], $f[$i]);
             $inn = $type === 'eier' ? [] : array_values(array_filter(array_diff($x[$felt], $g[$felt]), $begge));
             $ut = $type === 'eier' ? [] : array_values(array_filter(array_diff($g[$felt], $x[$felt]), $begge));
             if ($inn || $ut) {
-                $legg($kat, $type, $id, $x['navn'], null, implode('. ', array_filter([$inn ? 'Lagt til: ' . $navn($inn) : '', $ut ? 'Tatt ut: ' . $navn($ut) : ''])));
+                $legg($kat, $type, $id, $x['navn'], null, ...endringstekst(['Lagt til:' => $objekter($inn), 'Tatt ut:' => $objekter($ut)]));
             }
         }
         foreach (array_diff_key($da, $na) as $x) {

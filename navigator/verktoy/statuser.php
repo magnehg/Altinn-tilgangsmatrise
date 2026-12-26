@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – statusene en tjeneste kan ha i tjenesteregisteret: navn, forklaring og kilde per kode. Brukes av bygget
+ * tilganger.no – statusene en tjeneste kan ha i tjenesteregisteret: navn, forklaring og kilde per kode. Brukes av bygget
  * (bygg-data-lib.php, navnet i detaljene) og av API-et (api/index.php), som legger på navnet, forklaringen og kilden når
  * svaret lages. Slik er de riktige også når datafilene på serveren er bygget med eldre navn.
  *

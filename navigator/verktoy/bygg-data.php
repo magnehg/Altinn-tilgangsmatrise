@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – bygger datafilene (navigator/data/*.json). Kommandolinje; selve arbeidet gjøres i bygg-data-lib.php.
+ * tilganger.no – bygger datafilene (navigator/data/*.json). Kommandolinje; selve arbeidet gjøres i bygg-data-lib.php.
  *
  * Bruk:
  *   php verktoy/bygg-data.php

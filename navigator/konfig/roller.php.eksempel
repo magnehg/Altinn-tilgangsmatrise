@@ -1,6 +1,6 @@
 <?php
 /**
- * Konfig for Navigatøren: Egne roller og oppdateringssiden for dataene (seksjonen 'oppdatering' nederst).
+ * Konfig for tilganger.no: Egne roller og oppdateringssiden for dataene (seksjonen 'oppdatering' nederst).
  * Kopier til konfig/roller.php (ligger i .gitignore) og tilpass. Uten konfig virker Egne roller bare i utvikling
  * (php -S): da ligger lagringen i navigator/lagring og e-post går i logg-modus (lenkene skrives til lagring/epost.logg).
  * I drift svarer API-et 503 hvis fila mangler, hvis e-post er i logg-modus, hvis basisUrl ikke er https://, hvis
@@ -19,7 +19,7 @@ return [
     // 'lagring' => dirname(__DIR__) . '/lagring/<16 tilfeldige tegn>',
     // 'lagringIWebroten' => true,
 
-    // Adressen til Navigatøren slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
+    // Adressen til tilganger.no slik brukerne ser den, med https://. Påkrevd for mail og smtp (lenkene i e-postene
     // peker hit; den utledes aldri fra Host-hodet i produksjon).
     'basisUrl' => 'https://navigator.eksempel.no/',
 
@@ -29,10 +29,16 @@ return [
     // innholdet hit og slett fila (verdien må være den samme, ellers slutter innlogging og delingslenker å virke).
     'hemmelighet' => '',
 
+    // Hvem som kan skrive innlegg på «Tips og nytt»: e-postadresse → navnet innleggene får. Skribenten logger inn i Ditt
+    // arbeidsområde med den samme adressen. Flere skribenter: én linje til hver.
+    'skribenter' => [
+        // 'navn@eksempel.no' => 'Fornavn Etternavn',
+    ],
+
     'epost' => [
         'metode' => 'smtp', // mail (PHPs mail()) | smtp  (logg er bare for utvikling og avvises i drift)
         'fra' => 'ikke-svar@navigator.eksempel.no',
-        'fraNavn' => 'Navigatøren',
+        'fraNavn' => 'tilganger.no',
         'smtp' => [
             'vert' => 'smtp.eksempel.no',
             'port' => 587,

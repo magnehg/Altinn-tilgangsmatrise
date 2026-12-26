@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bygger testutgaven av Navigatøren: et statisk nettsted uten PHP for en claude.ai-artifact.
+"""Bygger testutgaven av tilganger.no: et statisk nettsted uten PHP for en claude.ai-artifact.
 
     python3 navigator/verktoy/bygg-testutgave.py UTMAPPE
 
@@ -35,7 +35,7 @@ MERKE = '.navigator-testutgave'
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
 DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede', 'endringer']
 # Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
-APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'favicon.svg']
+APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'innlegg.js', 'favicon.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).
 EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tekster-lokal.js', 'tilkobling.js']
 
@@ -97,7 +97,7 @@ def patch(tekst: str, bytter, navn: str) -> str:
 
 
 def tekstkatalog(appjs: str, indeks: str, kartjs: str) -> dict:
-    """Samlet tekstfil for resten av Navigatøren (alt utenom roller-tekster.js): faste brukertekster hentet fra
+    """Samlet tekstfil for resten av tilganger.no (alt utenom roller-tekster.js): faste brukertekster hentet fra
     app.js, kart.js og index.html. Nøkkelen er fil + kort hash av teksten, så den er stabil så lenge teksten er lik."""
     funnet = {}
 
@@ -383,7 +383,7 @@ def bygg(ut: str) -> None:
     ])
     maler_ut, alternativer, kilder = pakk_maler(mallist)
     skriv(os.path.join(ut, 'assets', 'navigator-tekster.js'),
-          '/* Navigatøren – samlet tekstfil for resten av Navigatøren (alt utenom roller-tekster.js).\n'
+          '/* tilganger.no – samlet tekstfil for resten av tilganger.no (alt utenom roller-tekster.js).\n'
           ' * Laget av verktoy/bygg-testutgave.py fra app.js, kart.js og index.html. Brukes av «Rediger tekster» i testutgaven.\n'
           ' * UTELATT: tekster som også står i dataene fra Altinn (NAVN: de av dem som er navn på områder, pakker, roller, eiere\n'
           ' * eller tjenester); se tekster-lokal.js for når de kan redigeres. DATA: hash av alle tekstene fra Altinn i dataene.\n'
@@ -396,13 +396,14 @@ def bygg(ut: str) -> None:
           'export const ALT = ' + json_tekst(alternativer) + ';\n')
     # Kildeteksten til malene (vises i «Endrede tekster» og i eksporten), lastes bare når den trengs.
     skriv(os.path.join(ut, 'assets', 'navigator-tekstkilder.js'),
-          '/* Navigatøren – kildeteksten til malene i navigator-tekster.js (nøkkel → kildetekst). Laget av verktoy/bygg-testutgave.py. */\n'
+          '/* tilganger.no – kildeteksten til malene i navigator-tekster.js (nøkkel → kildetekst). Laget av verktoy/bygg-testutgave.py. */\n'
           'export const KILDER = ' + json.dumps(kilder, ensure_ascii=False, indent=0) + ';\n')
 
     # data
     os.makedirs(os.path.join(ut, 'data'), exist_ok=True)
     for f in DATAFILER:
         shutil.copyfile(os.path.join(DATA, f + '.json'), os.path.join(ut, 'data', f + '.json'))
+    shutil.copyfile(os.path.join(NAV, 'api', 'innlegg-start.json'), os.path.join(ut, 'data', 'innlegg-start.json'))
     with open(os.path.join(DATA, 'tjenester-detaljer.json'), encoding='utf-8') as f:
         detaljer = json.load(f)
     deler = {}

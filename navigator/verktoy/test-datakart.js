@@ -14,7 +14,7 @@
  * uten venstremeny, søkefeltet i innholdet, snarveier, figuren, velgeren «Velg hva du vil se», egne tekster for privatperson, eksempler og «Data for» med én boks i full bredde), figuren
  * «Slik fungerer tilgangsstyringen i Altinn» etter skissen F-3 «Tre spørsmål» (tre kolonner, faktaene og lenkene, pilene som
  * tekst for skjermlesere, den direkte enkelttilgangen i kobber, kontrast i alle temaene, stablet på 390 px, større med «Hele bredden»),
- * navn «Navigatøren», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
+ * navn «tilganger.no», logo, favicon, sidetittel og bunntekst på alle ruter (også «Fant ikke» og Egne roller), slagordet på
  * oversikten og Om-siden og i meta description, den gamle oversikten (index.html i roten, åpnet som fil),
  * temaøyene (klikk på et tema i tomt kart åpner temaet; pekeren, dra, øy uten tjenester, valg står, smal skjerm),
  * rapporter («Skriv ut og last ned» for tilgangspakke, tjeneste/enkelttilgang, tjenesteeier og Altinn-rolle, og i Datakart med
@@ -81,15 +81,15 @@ const allTekst = (side) => side.evaluate(() => {
   return deler.join('\n') + '\n' + location.href;
 });
 /** Navn, logo («Ring gjennom»: bunn, ring, nål, blad og hale), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden og Om-siden
 // Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
-const FORSIDE_INGRESS = 'Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn.';
+const FORSIDE_INGRESS = 'tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
-  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
-  if (!/^Navigatøren/.test((document.querySelector('.topp .merke') || { getAttribute: () => '' }).getAttribute('aria-label') || '')) avvik.push('aria-label på merket');
+  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'tilganger.no') avvik.push('navn');
+  if (!/^tilganger.no/.test((document.querySelector('.topp .merke') || { getAttribute: () => '' }).getAttribute('aria-label') || '')) avvik.push('aria-label på merket');
   if (!document.querySelector('.topp .merke svg[aria-hidden="true"]') || ['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][type="image/svg+xml"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
@@ -98,7 +98,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   const bTekst = b ? [...b.querySelectorAll('p')].map((p) => { const k = p.cloneNode(true); k.querySelectorAll('.skjult').forEach((x) => x.remove()); return k.textContent.trim(); }).join(' ') : '';
   if (!bLenke || bLenke.href !== 'https://magnehg.no/' || bLenke.target !== '_blank' || bLenke.rel !== 'noopener' || bLenke.textContent !== 'Magne Haagen Grøtting (åpnes i nytt vindu)') avvik.push('lenken i bunnteksten');
   if (!b || bTekst !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
-  if (!/ – Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
+  if (!/ – tilganger.no$/.test(document.title)) avvik.push('tittel: ' + document.title);
   const sett = [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')]
     .flatMap((e) => ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) || ''))].join('\n');
   if (/datanavigator/i.test(sett)) avvik.push('«Datanavigator» i teksten');
@@ -959,7 +959,7 @@ const grafen = (side) => side.evaluate(() => {
           tittel: document.title }));
         sjekk(`#/${rute} (${gf}): listen viser ${t.v} som /api/meta`, l.h1 === h1 && forsteTall(l.status) === t.v && l.rader === t.v,
           JSON.stringify({ tall: t.v, ...l }));
-        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomheter' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – Navigatøren', JSON.stringify(l));
+        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomheter' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – tilganger.no', JSON.stringify(l));
       }
     }
     await dataFor(side, 'alle');
@@ -1131,17 +1131,17 @@ const grafen = (side) => side.evaluate(() => {
     // «Fant ikke»-rutene gir 404 fra API-et med vilje; nettleseren logger det som en ressursfeil.
     if (/^Fant ikke/.test(navn)) for (let i = konsoll.length - 1; i >= forKonsoll; i--) if (/status of 404/.test(konsoll[i])) konsoll.splice(i, 1);
     const avvik = await merkevare(side);
-    sjekk(`${navn}: navn «Navigatøren», logo, favicon, sidetittel og bunntekst`, avvik.length === 0, avvik.join(', '));
+    sjekk(`${navn}: navn «tilganger.no», logo, favicon, sidetittel og bunntekst`, avvik.length === 0, avvik.join(', '));
   }
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && /Skap oversikt over tilgangsstyringen!/.test(document.querySelector('#innhold .h1').textContent));
   sjekk('oversikten har slagordet under overskriften', await side.evaluate((s) => { const h = document.querySelector('#innhold .h1'); const n = h.nextElementSibling; return !!n && n.classList.contains('slagord') && n.textContent === s; }, SLAGORD_APP));
-  sjekk('meta description begynner med slagordet og nevner Navigatøren', await side.evaluate((s) => { const c = document.querySelector('meta[name="description"]').content; return c.startsWith(s) && c.includes('Navigatøren'); }, SLAGORD));
+  sjekk('meta description begynner med slagordet og nevner tilganger.no', await side.evaluate((s) => { const c = document.querySelector('meta[name="description"]').content; return c.startsWith(s) && c.includes('tilganger.no'); }, SLAGORD));
   await bilde(side, '20-oversikt-merkevare');
   await side.evaluate(() => { location.hash = '#/om'; });
   await side.waitForFunction(() => document.querySelector('#innhold .om-tekst'));
-  sjekk('Om-siden har slagordet, «Navigatøren» i ingressen og avsnittet om privat initiativ', await side.evaluate((s) => (document.querySelector('#innhold .slagord') || {}).textContent === s
-    && /^Navigatøren viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva Navigatøren er/.test(document.querySelector('#innhold').innerText)
+  sjekk('Om-siden har slagordet, «tilganger.no» i ingressen og avsnittet om privat initiativ', await side.evaluate((s) => (document.querySelector('#innhold .slagord') || {}).textContent === s
+    && /^tilganger.no viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva tilganger.no er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
     && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText), SLAGORD_APP));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
@@ -1156,7 +1156,7 @@ const grafen = (side) => side.evaluate(() => {
     bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M40.74 12.36A21.5'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
-  sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'Navigatøren' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /Navigatøren$/.test(go.tittel)
+  sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'tilganger.no' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /tilganger.no$/.test(go.tittel)
     && go.desc.startsWith(SLAGORD) && !go.gammelt, JSON.stringify(go));
   if (BILDER) await gammel.screenshot({ path: path.join(BILDER, '21-gammel-oversikt.png') });
   await gammel.close();
@@ -2382,7 +2382,7 @@ const grafen = (side) => side.evaluate(() => {
           kobRef: kob.every((c) => sett.has(c.getAttribute('source')) && sett.has(c.getAttribute('target'))), navn: (d.getElementsByTagNameNS(NS, 'name')[0] || {}).textContent, lang: (d.getElementsByTagNameNS(NS, 'name')[0] || { getAttribute: () => '' }).getAttribute('xml:lang') };
       }, xml);
       sjekk('Open Exchange: gyldig XML i ArchiMate 3-navnerommet, unike id-er, og alle referanser (source, target, elementRef, relationshipRef, propertyDefinitionRef) peker på noe som finnes', xv.feil === 0 && xv.rot === 'model' && xv.ns === 'http://www.opengroup.org/xsd/archimate/3.0/' && xv.unike && xv.ref === 0 && xv.ider > 20, JSON.stringify({ f: xv.feil, u: xv.unike, r: xv.ref, n: xv.ider }));
-      sjekk('Open Exchange: elementene (Business Role, Contract, Grouping, Application Service, Business Actor, Application Component, Node) og egenskapene (handlinger, URN)', xv.typer === 'ApplicationComponent,ApplicationService,BusinessActor,BusinessRole,Contract,Grouping,Node' && xv.handlinger && xv.urn && xv.lang === 'nb' && /^Navigatøren: Pakke: A-ordningen/.test(xv.navn), xv.typer + ' / ' + xv.navn);
+      sjekk('Open Exchange: elementene (Business Role, Contract, Grouping, Application Service, Business Actor, Application Component, Node) og egenskapene (handlinger, URN)', xv.typer === 'ApplicationComponent,ApplicationService,BusinessActor,BusinessRole,Contract,Grouping,Node' && xv.handlinger && xv.urn && xv.lang === 'nb' && /^tilganger.no: Pakke: A-ordningen/.test(xv.navn), xv.typer + ' / ' + xv.navn);
       sjekk('Open Exchange: alle relasjonene er lovlige i ArchiMate 3.1 (pakke–tjeneste som assosiasjon)', xv.rel > 10 && xv.ulovlig.length === 0, xv.ulovlig.join(' | '));
       sjekk('Open Exchange: diagrammet har noder med koordinater og koblinger', xv.noder > 20 && xv.koord && xv.kob > 10 && xv.kobRef, JSON.stringify({ n: xv.noder, k: xv.kob }));
       {
@@ -3280,6 +3280,13 @@ const grafen = (side) => side.evaluate(() => {
     const k = await ms.evaluate(() => { const k = document.querySelector('#mm-knapp').getBoundingClientRect(), l = document.querySelector('.filterlinje').getBoundingClientRect(), s = document.querySelector('#smuler').getBoundingClientRect(), b = document.querySelector('#mm-knapp');
       return { w: Math.round(k.width), lw: Math.round(l.width), over: k.bottom <= s.top, h: Math.round(k.height), popup: b.getAttribute('aria-haspopup'), styrer: b.getAttribute('aria-controls') }; });
     sjekk('megameny mobil: knappen er full bredde over brødsmulene, 44 px høy, og styrer dialogen (aria-haspopup=dialog)', k.w === k.lw && k.over && k.h >= 44 && k.popup === 'dialog' && k.styrer === 'mm-dialog', JSON.stringify(k));
+    const smulenavn = () => ms.evaluate(() => [...document.querySelectorAll('#smuler li')].filter((e) => e.offsetWidth).length);
+    const [kort, hoyde] = [await smulenavn(), await ms.evaluate(() => document.querySelector('#smuler').offsetHeight)];
+    await ms.tap('.smule-mer button');
+    sjekk('brødsmuler mobil: hjem › … › siden på én linje, og «…» viser hele stien', kort === 2 && hoyde <= 48 && await smulenavn() > 2 && await ms.evaluate(() => document.activeElement.closest('.smule-midt') !== null), `${kort} ${hoyde}`);
+    await ms.goto(BASIS + '/#/'); await ms.waitForSelector('.forside-modus #innhold:not([aria-busy]) .h1');
+    sjekk('brødsmuler mobil: ingen på forsiden', await ms.isHidden('#smuler'));
+    await ms.goto(BASIS + '/#/pakke/a-ordning'); await ms.waitForSelector('body:not(.forside-modus) #innhold:not([aria-busy]) .h1');
     await ms.tap('#mm-knapp');
     await ms.waitForSelector('#mm-dialog:not([hidden])');
     await rolig(ms);

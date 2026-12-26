@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – test av trinnvis datahenting (oppdatering.modus = 'trinnvis', api/oppdater.php og verktoy/trinnvis.php).
+ * tilganger.no – test av trinnvis datahenting (oppdatering.modus = 'trinnvis', api/oppdater.php og verktoy/trinnvis.php).
  *
  * Bruk:
  *   php navigator/verktoy/test-trinnvis.php <rådatamappe> [altinn-data.js] [port] [--maaling]
@@ -8,7 +8,7 @@
  * Rådatamappa er den samme som test-bygg-data.php bruker (rules.json, extra.json, tjenesteregisteret og
  * tilgangspakke-eksporten og rollene slik Altinn ga dem). Ingen kall går til Altinn: testen lager en falsk
  * Altinn-tjener (test-falsk-altinn.php) på port+1 som serverer rådataene på de samme stiene, og peker henteren dit med
- * miljøvariabelen NAVIGATOREN_TEST_ALTINN. Navigatøren (en kopi i en midlertidig mappe) kjører på port (standard 8880).
+ * miljøvariabelen NAVIGATOREN_TEST_ALTINN. tilganger.no (en kopi i en midlertidig mappe) kjører på port (standard 8880).
  *
  * Sjekker:
  *   - samlet henting mot den falske tjeneren gir de samme datafilene som bygg-data.php --fra-mappe (fasit)
@@ -498,7 +498,7 @@ sjekk('… og ingen halvferdige mapper i data/', !glob("$KOPI/data/.ny-*") && !f
 /* ---------- besøksdrevet oppdatering (POST /api/oppfrisk) ---------- */
 echo "\nBesøksdrevet oppdatering (POST /api/oppfrisk)\n";
 
-/** Hodene fra siden selv (som sendBeacon fra Navigatøren sender dem). */
+/** Hodene fra siden selv (som sendBeacon fra tilganger.no sender dem). */
 function egne_hoder(): array
 {
     global $PORT;

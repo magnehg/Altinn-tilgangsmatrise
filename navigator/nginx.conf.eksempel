@@ -1,4 +1,4 @@
-# Eksempel på serverblokk for Navigatøren med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
+# Eksempel på serverblokk for tilganger.no med nginx og PHP-FPM (PHP 8.1+). Se også navigator/INSTALL.md.
 # Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
 # symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
 # Uten automatisk oppdatering (en vanlig git-utsjekk): root /var/www/altinn-tilgangsmatrise/navigator.

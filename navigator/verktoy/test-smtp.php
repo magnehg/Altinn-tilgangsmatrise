@@ -3,7 +3,7 @@
  * Tester e-postutsendingen i Ditt arbeidsområde (api/roller.php) med SMTP ende til ende, uten nett: skriptet starter selv en
  * liten SMTP-tjener for test (STARTTLS med et sertifikat fra en CA som lages for testen, AUTH PLAIN og LOGIN), og en
  * utviklingsserver med testkonfig der e-posten går dit. Så sjekkes:
- *   - innloggingslenken, invitasjonen og varselet før sletting: konvolutt, hoder (avsender «Navigatøren», emne, dato,
+ *   - innloggingslenken, invitasjonen og varselet før sletting: konvolutt, hoder (avsender «tilganger.no», emne, dato,
  *     MIME, quoted-printable), at alt er 7-biters med CRLF og korte linjer, at teksten er riktig norsk ord for ord,
  *     at lenken virker, at bunnteksten er de to siste linjene, og at invitasjonen ikke har navnet på arbeidsområdet i emnet
  *     eller lenker fra navnet;
@@ -124,7 +124,7 @@ function smtp_samtale($c, string $mappe): void
     if ($modus === 'steng') {
         return; // lukker uten hilsen
     }
-    $si('220 localhost ESMTP Navigatøren-test');
+    $si('220 localhost ESMTP tilganger.no-test');
     $tls = false;
     $innlogget = false;
     $fra = null;
@@ -294,7 +294,7 @@ function skriv_konfig(array $smtp): void
         'lagring' => $LAGRING,
         'basisUrl' => 'https://navigator.eksempel.no/',
         'hemmelighet' => str_repeat('h', 64),
-        'epost' => ['metode' => 'smtp', 'fra' => $FRA, 'fraNavn' => 'Navigatøren', 'smtp' => $smtp],
+        'epost' => ['metode' => 'smtp', 'fra' => $FRA, 'fraNavn' => 'tilganger.no', 'smtp' => $smtp],
         'grenser' => ['epostMellomrom' => 0, 'epostPerTime' => 100, 'ipPerTime' => 200, 'invitasjonerPerTime' => 100,
             'invitasjonerPerKontoPerTime' => 100],
     ];
@@ -383,14 +383,14 @@ function serverlogg(): string
     return (string) @file_get_contents("$TMP/server.log");
 }
 
-/** Felles sjekker av formen på en e-post fra Navigatøren. */
+/** Felles sjekker av formen på en e-post fra tilganger.no. */
 function sjekk_form(string $hva, array $p, string $til, string $emne): void
 {
     global $FRA;
     $h = $p['hoder'];
     sjekk("$hva: konvolutt fra $FRA til mottakeren", $p['fra'] === $FRA && $p['til'] === [$til], json_encode([$p['fra'], $p['til']]));
     sjekk("$hva: sendt over TLS", $p['tls'] === true);
-    sjekk("$hva: avsender «Navigatøren <$FRA>»", $p['avsender'] === "Navigatøren <$FRA>", $p['avsender']);
+    sjekk("$hva: avsender «tilganger.no <$FRA>»", $p['avsender'] === "tilganger.no <$FRA>", $p['avsender']);
     sjekk("$hva: To-hodet er mottakeren", ($h['to'] ?? '') === "<$til>", $h['to'] ?? '');
     sjekk("$hva: emnet «{$emne}»", $p['emne'] === $emne, $p['emne']);
     sjekk("$hva: Date kan leses og er nå", isset($h['date']) && abs(strtotime($h['date']) - time()) < 120, $h['date'] ?? '');
@@ -404,7 +404,7 @@ function sjekk_form(string $hva, array $p, string $til, string $emne): void
     sjekk("$hva: ingen linje i kroppen er lengre enn 76 tegn", $lange === [], (string) reset($lange));
     sjekk("$hva: teksten er gyldig UTF-8", mb_check_encoding($p['tekst'], 'UTF-8'));
     $linjer = explode("\r\n", rtrim($p['tekst'], "\r\n"));
-    sjekk("$hva: bunnteksten er de to siste linjene", implode("\n", array_slice($linjer, -2)) === "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.", (string) end($linjer));
+    sjekk("$hva: bunnteksten er de to siste linjene", implode("\n", array_slice($linjer, -2)) === "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.", (string) end($linjer));
     sjekk("$hva: ingen andre e-postadresser i teksten enn mottakerens", !preg_match_all('/[\w.+-]+@[\w-]+(\.[\w-]+)+/', str_replace($til, '', $p['tekst'])));
 }
 
@@ -418,7 +418,7 @@ sjekk('innloggingslenke: 202', $r['status'] === 202, $r['status'] . ' ' . substr
 $post = ny_post($KARI);
 sjekk('innloggingslenke: én e-post tatt imot', count($post) === 1, (string) count($post));
 $p = $post[0] ?? ['hoder' => [], 'data' => '', 'raa' => '', 'tekst' => '', 'emne' => '', 'avsender' => '', 'fra' => '', 'til' => [], 'tls' => false];
-sjekk_form('innloggingslenke', $p, $KARI, 'Innloggingslenke til Ditt arbeidsområde i Navigatøren');
+sjekk_form('innloggingslenke', $p, $KARI, 'Innloggingslenke til Ditt arbeidsområde på tilganger.no');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $token = $m[1] ?? '';
@@ -428,8 +428,8 @@ $forventet = "Hei!\n\nDet finnes ikke noe arbeidsområde registrert til denne ad
     . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
     . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
     . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
-    . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
-    . "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
+    . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('innloggingslenke: teksten er nøyaktig som ventet (norsk, æøå, tankestrek)', $tekst === $forventet, "\n" . $tekst);
 $hend = array_map(fn($l) => json_decode($l, true), file("$POST/hendelser.jsonl", FILE_IGNORE_NEW_LINES) ?: []);
 $auth = array_values(array_filter($hend, fn($h) => isset($h['auth'])));
@@ -447,7 +447,7 @@ $r = hent('POST', '/api/konto/lenke', ['epost' => $KARI]);
 $p = ny_post($KARI)[0] ?? ['tekst' => ''];
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 sjekk('innloggingslenke for eksisterende konto: 202 og egen tekst', $r['status'] === 202
-    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde i Navigatøren med denne e-postadressen.\n\nLogg inn på Ditt arbeidsområde:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
+    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde på tilganger.no med denne e-postadressen.\n\nLogg inn på Ditt arbeidsområde:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
 
 /* --- invitasjon --- */
 $r = hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Personal og lønn (se www.svindel.no eller https://svindel.no/x)'], $NOKKEL);
@@ -458,18 +458,18 @@ $MID = (string) ($r['json']['medlem']['id'] ?? '');
 $post = ny_post($OLA);
 sjekk('invitasjon: én e-post tatt imot', count($post) === 1, (string) count($post));
 $p = $post[0] ?? $p;
-sjekk_form('invitasjon', $p, $OLA, 'Du er invitert som redaktør av et arbeidsområde i Navigatøren');
+sjekk_form('invitasjon', $p, $OLA, 'Du er invitert som redaktør av et arbeidsområde på tilganger.no');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $invToken = $m[1] ?? '';
-$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren. Invitasjonen er sendt av k***@k***.no.\n\n"
+$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no. Invitasjonen er sendt av k***@k***.no.\n\n"
     . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
     . "Godta og logg inn:\nhttps://navigator.eksempel.no/#/roller/inn/$invToken\n\n"
     . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
     . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
     . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
-    . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
-    . "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
+    . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('invitasjon: teksten er nøyaktig som ventet, uten lenker fra navnet og med maskert avsender (også domenet)', $tekst === $forventet, "\n" . $tekst);
 sjekk('invitasjon: inviterende adresse står ikke i e-posten', !str_contains($p['data'], 'kari'));
 
@@ -506,12 +506,12 @@ hent('GET', '/api/konto'); // svaret kommer før ryddingen: tjeneren (én arbeid
 $post = ny_post($KARI);
 sjekk('varsel før sletting: sendt til eieren (ikke til den som bare er invitert)', count($post) === 1 && ny_post($OLA) === [], (string) count($post));
 $p = $post[0] ?? $p;
-sjekk_form('varsel før sletting', $p, $KARI, 'Et arbeidsområde i Navigatøren slettes om 30 dager');
+sjekk_form('varsel før sletting', $p, $KARI, 'Et arbeidsområde på tilganger.no slettes om 30 dager');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
-$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» i Navigatøren er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+$forventet = "Hei!\n\nArbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
     . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
-    . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n"
-    . "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n"
+    . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('varsel før sletting: teksten er nøyaktig som ventet', $tekst === $forventet, "\n" . $tekst);
 sjekk('varsel før sletting: arbeidsområdet er merket som varslet', is_int(varslet($AID)));
 
@@ -594,7 +594,7 @@ sjekk('invitasjonslenken fra e-posten virker', $godta['status'] === 200, $godta[
 /* --- r_smtp() direkte: punktum først på linjen, lange linjer, æøå og linjeskift av alle slag --- */
 $vanskelig = "Første linje med æøå ÆØÅ – og «sitat».\r\n.\n.punktum først\r..to punktum\n"
     . str_repeat('Lang linje med blåbærsyltetøy og ', 12) . "slutt.\n\n=?UTF-8?Q?ikke-et-hode?= = likhetstegn\n  innrykk og tabulator\t\nSiste linje 😀";
-file_put_contents("$TMP/direkte.json", json_encode(['smtp' => $SMTP, 'fra' => $FRA, 'fraNavn' => 'Navigatøren', 'til' => $PER,
+file_put_contents("$TMP/direkte.json", json_encode(['smtp' => $SMTP, 'fra' => $FRA, 'fraNavn' => 'tilganger.no', 'til' => $PER,
     'emne' => 'Ærlig talt – en «lang» emnelinje med æøå som må brytes over flere linjer fordi den er lengre enn sytti tegn', 'tekst' => $vanskelig], JSON_UNESCAPED_UNICODE));
 $ut = shell_exec('DATANAVIGATOR_KONFIG=' . escapeshellarg("$TMP/konfig.php") . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' direkte ' . escapeshellarg("$TMP/direkte.json") . ' 2>&1');
 sjekk('r_smtp direkte: sendt', trim((string) $ut) === 'sendt', (string) $ut);

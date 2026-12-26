@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – webhooken fra GitHub (POST /api/github). Lastes av api/index.php og kan ikke kjøres direkte
+ * tilganger.no – webhooken fra GitHub (POST /api/github). Lastes av api/index.php og kan ikke kjøres direkte
  * (api/.htaccess, nginx-oppsettet og router.php sperrer alle .php-filer unntatt index.php).
  *
  * Webhooken kjører som webserverbrukeren og gjør bare dette: sjekker signaturen (X-Hub-Signature-256, HMAC-SHA256 av

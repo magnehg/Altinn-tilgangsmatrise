@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Test av testutgaven av Navigatøren (statisk side for claude.ai) i en ekte nettleser (Playwright + Chromium).
+/* Test av testutgaven av tilganger.no (statisk side for claude.ai) i en ekte nettleser (Playwright + Chromium).
  *
  *   node navigator/verktoy/test-testutgave.js [port] [testutgave-mappe] [mappe-for-skjermbilder]
  *
@@ -11,7 +11,7 @@
  * samme reglene som deklareres for nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
- * Dekker: hele Navigatøren (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Testutgave»,
+ * Dekker: hele tilganger.no (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Testutgave»,
  * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang via «Legg til»-menyen, én samlet liste
  * (offisielle pakker → skreddersydde → enkelttilganger), «Alle enkelttilganger rollen gir» tematisk, skreddersydd pakke for rollen og
  * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til» → «Skreddersydd», samlet
@@ -100,10 +100,10 @@ async function leggTil(side, type) {
   await side.click('#r-lt-' + type);
   await side.waitForSelector('#r-velger.r-velger-' + type);
 }
-const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
-  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
+  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'tilganger.no') avvik.push('navn');
   if (['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   const b = document.querySelector('#bunn-privat');
   // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
@@ -111,8 +111,8 @@ const merkevare = (side) => side.evaluate((bunn) => {
   const bTekst = b ? [...b.querySelectorAll('p')].map((p) => { const k = p.cloneNode(true); k.querySelectorAll('.skjult').forEach((x) => x.remove()); return k.textContent.trim(); }).join(' ') : '';
   if (!bLenke || bLenke.href !== 'https://magnehg.no/' || bLenke.target !== '_blank' || bLenke.rel !== 'noopener' || bLenke.textContent !== 'Magne Haagen Grøtting (åpnes i nytt vindu)') avvik.push('lenken i bunnteksten');
   if (!b || bTekst !== bunn) avvik.push('bunntekst');
-  if (!/Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
-  if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/Navigatøren/g, ''))) avvik.push('feil navn i teksten');
+  if (!/tilganger.no$/.test(document.title)) avvik.push('tittel: ' + document.title);
+  if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/tilganger.no/g, ''))) avvik.push('feil navn i teksten');
   if (!document.querySelector('.tu-merke') || document.querySelector('.tu-merke').textContent !== 'Testutgave') avvik.push('merket «Testutgave»');
   return avvik;
 }, BUNNTEKST);
@@ -161,7 +161,7 @@ let nettleser;
   const side = lytt(await kA.newPage(), 'eier');
 
   // ---------- Utforsk, API uten PHP ----------
-  console.log('Navigatøren: Utforsk, Datakart og Om');
+  console.log('tilganger.no: Utforsk, Datakart og Om');
   await side.goto(BASIS + '/');
   await side.waitForSelector('#mm-antall:not([hidden])', { timeout: 20000 });
   await klar(side);
@@ -760,7 +760,7 @@ let nettleser;
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
   const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside ul.ingress li:last-child'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
-  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', harTekst('Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn.')
+  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', harTekst('tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn.')
     && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
@@ -1299,7 +1299,7 @@ print(json.dumps([a, b]))
   await uten.waitForSelector('#mm-antall:not([hidden])', { timeout: 20000 });
   await uten.click('#mm-knapp');
   await uten.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
-  sjekk('uten lagring: resten av Navigatøren virker (megamenyen med områdene)', (await uten.$$eval('#mm-panel .mm-omr', (l) => l.length)) > 10);
+  sjekk('uten lagring: resten av tilganger.no virker (megamenyen med områdene)', (await uten.$$eval('#mm-panel .mm-omr', (l) => l.length)) > 10);
   await uten.keyboard.press('Escape');
   await kU.close();
 
@@ -1382,8 +1382,8 @@ print(json.dumps([a, b]))
   sjekk('eksempel: eldre rolle med Hovedadministrator og et vergemålsområde: begge er flyttet til tilgangspakker (som i roller.php), den tekniske koden er borte',
     hadmV[0] === 200 && JSON.stringify(hadmR.altinnRoller) === '[]' && JSON.stringify(hadmR.pakker) === JSON.stringify(['skoleleder', 'hovedadministrator', 'vergemal-nav-pensjon']),
     JSON.stringify({ a: hadmR.altinnRoller, p: hadmR.pakker }));
-  const hadmLinjer = ((await ex.evaluate(async () => (await (await fetch('api/arbeidsomrade/eksempel/logg')).json()))).logg || []).filter((l) => l.av === 'Navigatøren');
-  sjekk('eksempel: flyttingen står én gang i endringsloggen, av Navigatøren', hadmLinjer.length === 1 && hadmLinjer[0].type === 'rolle.endret' && hadmLinjer[0].objekt === 'Rektorer'
+  const hadmLinjer = ((await ex.evaluate(async () => (await (await fetch('api/arbeidsomrade/eksempel/logg')).json()))).logg || []).filter((l) => l.av === 'tilganger.no');
+  sjekk('eksempel: flyttingen står én gang i endringsloggen, av tilganger.no', hadmLinjer.length === 1 && hadmLinjer[0].type === 'rolle.endret' && hadmLinjer[0].objekt === 'Rektorer'
     && hadmLinjer[0].detaljer === '«Hovedadministrator» og «Nav - Pensjon» er tilgangspakker i Altinn 3 og er flyttet fra roller til tilgangspakker. Samlet tilgang er regnet ut på nytt.',
     JSON.stringify(hadmLinjer));
   const hadmSam = await ex.evaluate(async () => (await (await fetch('api/arbeidsomrade/eksempel/roller/rrektorer/samlet')).json()));
@@ -1567,7 +1567,7 @@ print(json.dumps([a, b]))
 
   // ---------- eksemplet først: varsel ved lesetilgang (user.can('data.write') / isOwner()) ----------
   console.log('Eksemplet først og varsel ved lesetilgang');
-  const LES_FORKLARING = 'Du kan se Navigatøren og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
+  const LES_FORKLARING = 'Du kan se tilganger.no og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
   const lagerForLes = JSON.stringify([...lager]);
   const kL = await nyKontekst({ id: LESER, eier: false, kanSkrive: false });
   const lv = lytt(await kL.newPage(), 'leser-uten-skriving');

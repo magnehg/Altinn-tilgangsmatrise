@@ -479,7 +479,7 @@ $antall = count(scandir("$ROT/releases"));
 $s = status();
 sjekk('avvist (kode 1) med php -l i grunnen', $k === 1 && ($s['sisteForsok']['resultat'] ?? '') === 'avvist' && ($s['avvist']['sha'] ?? '') === $shaSyntaks
     && str_contains($s['avvist']['grunn'] ?? '', 'php -l navigator/verktoy/datamappe.php'), json_encode($s['avvist'] ?? null, JSON_UNESCAPED_UNICODE));
-sjekk('--stille: én linje om avvisningen', substr_count(trim($u), "\n") === 0 && str_contains($u, 'Navigatøren-utrulling: avvist'), $u);
+sjekk('--stille: én linje om avvisningen', substr_count(trim($u), "\n") === 0 && str_contains($u, 'tilganger.no-utrulling: avvist'), $u);
 sjekk('current er uendret, og den avviste utgaven er slettet', basename((string) readlink("$ROT/current")) === $utg1 && count(scandir("$ROT/releases")) === $antall && kjorende() === $sha1);
 webhook('push', push($shaSyntaks), $HEMMELIGHET);
 [$k, $u] = utrull('kjor', '--stille');

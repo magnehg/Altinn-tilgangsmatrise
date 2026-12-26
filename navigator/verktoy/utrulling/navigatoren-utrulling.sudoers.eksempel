@@ -1,4 +1,4 @@
-# Navigatøren: lar driftsbrukeren deploy tømme OPcache etter et bytte av utgave (etterBytte i konfig/utrulling.php),
+# tilganger.no: lar driftsbrukeren deploy tømme OPcache etter et bytte av utgave (etterBytte i konfig/utrulling.php),
 # og ingenting annet. Ta bare med linja for oppsettet du har. Installer med
 #   sudo install -m 0440 navigatoren-utrulling.sudoers.eksempel /etc/sudoers.d/navigatoren-utrulling
 #   sudo visudo -cf /etc/sudoers.d/navigatoren-utrulling

@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – trinnvis datahenting: samme henting som hent_alt() i bygg-data-lib.php, men delt over mange korte
+ * tilganger.no – trinnvis datahenting: samme henting som hent_alt() i bygg-data-lib.php, men delt over mange korte
  * kall til oppdateringssiden (ping), så den passer på et webhotell der PHP-kall stoppes etter 30–120 sekunder.
  * Brukes av api/oppdater.php når oppdatering.modus er 'trinnvis'. Kan ikke kalles direkte (verktoy/ er sperret).
  *

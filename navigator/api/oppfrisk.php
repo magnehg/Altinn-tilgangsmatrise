@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – besøksdrevet oppdatering (POST /api/oppfrisk). Lastes av api/index.php og kan ikke kjøres direkte.
+ * tilganger.no – besøksdrevet oppdatering (POST /api/oppfrisk). Lastes av api/index.php og kan ikke kjøres direkte.
  *
  * På et webhotell uten cron (trinnvis modus, se api/oppdater.php og verktoy/trinnvis.php) kan de besøkende holde
  * dataene oppdatert: siden (assets/oppfrisk.js) sender én navigator.sendBeacon('api/oppfrisk') per økt når dataene er
@@ -14,7 +14,7 @@
  * Adressen tar ingen parametre: spørrestreng og innhold leses ikke (heller ikke tving=1). Et besøk gjør et trinn bare
  * når alt dette gjelder:
  *   - metoden er POST (GET, HEAD og andre gir 405 og gjør ingenting)
- *   - forespørselen kommer fra Navigatørens egen side: Sec-Fetch-Site er «same-origin» og Origin er samme vert som
+ *   - forespørselen kommer fra nettstedets egen side: Sec-Fetch-Site er «same-origin» og Origin er samme vert som
  *     Host, når hodene er med (ellers 403). Hindrer at andre nettsteder får sine besøkende til å drive hentingen.
  *     Uten hodene (eldre nettlesere, curl) slipper kallet gjennom; de andre grensene gjelder da.
  *   - 'besokende' er på og modus er 'trinnvis' (ellers 204)
@@ -28,7 +28,7 @@
  * Cache-Control: no-store og X-Robots-Tag: noindex.
  *
  * Grensen per adresse lagres i lagringsmappa (oppfrisk-adresser.json, 0600) som en avkortet HMAC av adressen (IPv6:
- * de første 64 bitene) med Navigatørens hemmelighet og dagens dato som nøkkel, aldri selve adressen. Utgåtte
+ * de første 64 bitene) med nettstedets hemmelighet og dagens dato som nøkkel, aldri selve adressen. Utgåtte
  * oppføringer (eldre enn besokendeIpAvstand) slettes ved neste besøk som kommer forbi de billige sjekkene, og hele
  * fila slettes når runden er ferdig eller feilet (oppd_trinn_avslutt). Datoen i nøkkelen gjør at oppføringer fra
  * ulike døgn ikke kan kobles. Adressen er REMOTE_ADDR (X-Forwarded-For kan forfalskes og brukes ikke).
@@ -58,7 +58,7 @@ function oppfrisk_avvis(int $status, string $metode): void
 }
 
 /**
- * Kommer forespørselen fra Navigatørens egen side? Sec-Fetch-Site må være «same-origin», og Origin må ha samme vert
+ * Kommer forespørselen fra nettstedets egen side? Sec-Fetch-Site må være «same-origin», og Origin må ha samme vert
  * og port som Host, når nettleseren sender hodene. Origin «null» (sandkasse, data:-adresse) avvises.
  */
 function oppfrisk_samme_opphav(): bool

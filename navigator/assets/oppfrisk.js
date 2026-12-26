@@ -1,4 +1,4 @@
-/* Navigatøren – besøksdrevet oppdatering, klientdelen (serveren: api/oppfrisk.php; se README, «Besøksdrevet
+/* tilganger.no – besøksdrevet oppdatering, klientdelen (serveren: api/oppfrisk.php; se README, «Besøksdrevet
  * oppdatering»).
  *
  * Når siden er lastet og i ro, ser skriptet hvor gamle dataene er (meta.generert fra /api/meta, med samme adresse som

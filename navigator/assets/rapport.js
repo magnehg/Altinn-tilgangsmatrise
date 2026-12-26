@@ -1,4 +1,4 @@
-/* Navigatøren – rapporter for utskrift og nedlasting.
+/* tilganger.no – rapporter for utskrift og nedlasting.
  *
  * Én felles rapportmodell for alle visninger (tilgangspakke, tjeneste/enkelttilgang, tjenesteeier, rolle, egne
  * roller, skreddersydde pakker, hele arbeidsområdet og Datakart: nettverkskartet, klyngeoversikten og «Hvem eier hva»), og skrivere for alle formatene, generert i nettleseren
@@ -20,7 +20,7 @@ const TESTUTGAVE_NEDLASTER = null;
 const NEDLASTING_MERKNAD = null;
 
 /** Bunnteksten: navnet er en lenke i PDF, Word, ODT, HTML og Markdown. CSV, ODS og SVG har ren tekst. */
-const BUNN = { foran: 'Navigatøren er et privat initiativ fra ', navn: 'Magne Haagen Grøtting', url: 'https://magnehg.no',
+const BUNN = { foran: 'tilganger.no er et privat initiativ fra ', navn: 'Magne Haagen Grøtting', url: 'https://magnehg.no',
   etter: '. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.' };
 export const BUNNTEKST = BUNN.foran + BUNN.navn + BUNN.etter;
 /** Gjør navnet i en ferdig escapet bunntekst om til en lenke (som åpnes i nytt vindu). */
@@ -130,7 +130,7 @@ function pakkeTom(pk, d) {
   if (d.vergemalsomrade) return `Tilgangspakken gis til den som er oppnevnt som verge for vergemålsområdet «${d.vergemalsomrade.navn}». Den kan ikke deles ut.`;
   const hadm = pk.delegerbarAvHovedadministrator ?? d.delegerbarAvHovedadministrator;
   const ingen = 'Tilgangspakken følger ikke automatisk av noen oppføring i Enhetsregisteret eller Folkeregisteret';
-  const mangler = ' Dataene kan være ufullstendige her (se Kjente mangler på Om-siden i Navigatøren).';
+  const mangler = ' Dataene kan være ufullstendige her (se Kjente mangler på Om-siden på tilganger.no).';
   if (pk.kanTildeles === false) return ingen + ', og den kan ikke tildeles.' + (hadm ? ' Den som har tilgangspakken Hovedadministrator, kan gi tjenestene i den som enkelttilganger.' : mangler);
   if (hadm) return ingen + '. Den må deles ut, for eksempel av den som har tilgangspakken Hovedadministrator.';
   return ingen + ', og den står ikke blant tilgangspakkene den som har Hovedadministrator, kan gi videre.' + mangler;
@@ -404,11 +404,11 @@ export function htmlArtikkel(m) {
     } else if (s.kolonner) d.push(`<p class="rp-tom">${escHtml(s.tom || 'Ingen.')}</p>`);
     d.push('</section>');
   });
-  d.push(`<footer><p class="rp-bunntekst">${bunntekstLenke(escHtml(BUNNTEKST))}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · Navigatøren</p></footer>`);
+  d.push(`<footer><p class="rp-bunntekst">${bunntekstLenke(escHtml(BUNNTEKST))}</p><p>${escHtml(m.hentet)} · ${escHtml(lagetTekst(m))} · tilganger.no</p></footer>`);
   return d.join('\n');
 }
 export function tilHtml(m) {
-  return `<!doctype html>\n<html lang="nb">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escHtml(overlinje(m))} – Navigatøren</title>\n`
+  return `<!doctype html>\n<html lang="nb">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escHtml(overlinje(m))} – tilganger.no</title>\n`
     + `<style>body{margin:24px auto;max-width:60em;padding:0 16px;background:#fff}${RAPPORT_CSS}@media print{body{margin:0;max-width:none;padding:0}}</style>\n</head>\n<body>\n<article class="rapport-dok">\n${htmlArtikkel(m)}\n</article>\n</body>\n</html>\n`;
 }
 
@@ -684,7 +684,7 @@ export function tilPdf(m) {
   const lenkeB = tekstBredde(BUNN.navn, false, 7.5);
   sider.forEach((o, i) => {
     const t = [];
-    t.push(`BT /F2 8 Tf ${FARGE.aksent} rg ${tall(venstre)} ${tall(PDF.h - 30)} Td ${pdfStreng('Navigatøren')} Tj ET`);
+    t.push(`BT /F2 8 Tf ${FARGE.aksent} rg ${tall(venstre)} ${tall(PDF.h - 30)} Td ${pdfStreng('tilganger.no')} Tj ET`);
     let tt = topp;
     while (tekstBredde(tt, false, 8) > bredde - 80 && tt.length > 4) tt = tt.slice(0, -2);
     if (tt !== topp) tt = tt.replace(/\s*\S?$/, '') + ' …';
@@ -706,7 +706,7 @@ export function tilPdf(m) {
   legg('PAGES');
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('Navigatøren')} /Creator ${utf16Hex('Navigatøren')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
+  legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('tilganger.no')} /Creator ${utf16Hex('tilganger.no')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
   // lenken på navnet i bunnteksten (samme plass på alle sider)
   const lenke = legg(`<< /Type /Annot /Subtype /Link /Rect [${tall(lenkeX)} 32.5 ${tall(lenkeX + lenkeB)} 42] /Border [0 0 0] /Contents ${utf16Hex(BUNN.navn)} /A << /Type /Action /S /URI /URI (${BUNN.url}) >> >>`);
   const kids = [];
@@ -770,10 +770,10 @@ export function tilDocx(m) {
   }
   const sekt = '<w:sectPr><w:headerReference w:type="default" r:id="rIdTopp"/><w:footerReference w:type="default" r:id="rIdBunn"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1134" w:bottom="1300" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
   const dok = `${XML}<w:document ${W_NS}><w:body>${k.join('')}${sekt}</w:body></w:document>`;
-  const topp = `${XML}<w:hdr ${W_NS}>${wP('Navigatøren · ' + overlinje(m), 'Liten')}</w:hdr>`;
+  const topp = `${XML}<w:hdr ${W_NS}>${wP('tilganger.no · ' + overlinje(m), 'Liten')}</w:hdr>`;
   const sidetall = '<w:r><w:rPr><w:color w:val="4A605D"/><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve"> · Side </w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';
   const bunn = `${XML}<w:ftr ${W_NS}><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(BUNN.foran)}<w:hyperlink r:id="rIdLenke"><w:r><w:rPr><w:color w:val="1F5F5B"/><w:u w:val="single"/></w:rPr><w:t>${escXml(BUNN.navn)}</w:t></w:r></w:hyperlink>${wRun(BUNN.etter)}</w:p><w:p><w:pPr><w:pStyle w:val="Liten"/></w:pPr>${wRun(`${m.hentet} · ${lagetTekst(m)}`, { farge: '4A605D', str: 16 })}${sidetall}</w:p></w:ftr>`;
-  const kjerne = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escXml(overlinje(m))}</dc:title><dc:creator>Navigatøren</dc:creator><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${escXml(new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>`;
+  const kjerne = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escXml(overlinje(m))}</dc:title><dc:creator>tilganger.no</dc:creator><dc:language>nb-NO</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${escXml(new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'))}</dcterms:created></cp:coreProperties>`;
   return zip([
     ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ['_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
@@ -790,7 +790,7 @@ export function tilDocx(m) {
 /* ---------- OpenDocument (.odt og .ods) ---------- */
 const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
 const odfManifest = (mime) => `<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${mime}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
-const odfMeta = (m) => `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${ODF_NS} office:version="1.3"><office:meta><dc:title>${escXml(overlinje(m))}</dc:title><meta:generator>Navigatøren</meta:generator><dc:language>nb-NO</dc:language><meta:creation-date>${new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, '')}</meta:creation-date></office:meta></office:document-meta>`;
+const odfMeta = (m) => `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${ODF_NS} office:version="1.3"><office:meta><dc:title>${escXml(overlinje(m))}</dc:title><meta:generator>tilganger.no</meta:generator><dc:language>nb-NO</dc:language><meta:creation-date>${new Date(m.laget || Date.now()).toISOString().replace(/\.\d+Z$/, '')}</meta:creation-date></office:meta></office:document-meta>`;
 const odfTekst = (s) => tekst(s).split(/\r?\n/).map(escXml).join('<text:line-break/>');
 const odP = (s, stil = 'Standard') => `<text:p text:style-name="${stil}">${odfTekst(s)}</text:p>`;
 const ODT_MIME = 'application/vnd.oasis.opendocument.text';
@@ -838,7 +838,7 @@ export function tilOdt(m) {
     + pstil('TabellFet', 'fo:font-size="8.5pt" fo:font-weight="bold"', 'fo:margin-bottom="0cm"')
     + '</office:styles><office:automatic-styles><style:page-layout style:name="Side"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1.4cm" fo:margin-bottom="1.4cm" fo:margin-left="2cm" fo:margin-right="2cm"/>'
     + '<style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.3cm"/></style:header-style><style:footer-style><style:header-footer-properties fo:min-height="0cm" fo:margin-top="0.3cm"/></style:footer-style></style:page-layout></office:automatic-styles>'
-    + `<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Side"><style:header>${odP('Navigatøren · ' + overlinje(m), 'Liten')}</style:header>`
+    + `<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Side"><style:header>${odP('tilganger.no · ' + overlinje(m), 'Liten')}</style:header>`
     + `<style:footer><text:p text:style-name="Liten">${odfTekst(BUNN.foran)}<text:a xlink:type="simple" xlink:href="${BUNN.url}">${odfTekst(BUNN.navn)}</text:a>${odfTekst(BUNN.etter)}</text:p><text:p text:style-name="Liten">${odfTekst(`${m.hentet} · ${lagetTekst(m)} · Side `)}<text:page-number text:select-page="current">1</text:page-number></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>`;
   return zip([['mimetype', ODT_MIME], ['META-INF/manifest.xml', odfManifest(ODT_MIME)], ['content.xml', innhold], ['styles.xml', stiler], ['meta.xml', odfMeta(m)]], new Date(m.laget || Date.now()));
 }
@@ -1025,7 +1025,7 @@ export function svgFraElement(rot, { utelat = '', tittel = '', pseudo = '' } = {
   };
   gaa(rot);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`
-    + `<title>${escXml(tittel || 'Navigatøren')}</title><desc>${escXml(BUNNTEKST)}</desc><defs><clipPath id="ramme"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ramme)">${ut.join('')}</g></svg>\n`;
+    + `<title>${escXml(tittel || 'tilganger.no')}</title><desc>${escXml(BUNNTEKST)}</desc><defs><clipPath id="ramme"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ramme)">${ut.join('')}</g></svg>\n`;
 }
 /** PNG (bytes) av et SVG-bilde, tegnet på et lerret med dobbel oppløsning. */
 export async function pngFraSvg(svg, skala = 2) {

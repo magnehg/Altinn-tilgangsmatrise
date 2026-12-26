@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – plasseringene i Datakart-visningen (data/kart.json). Brukes av bygg-data.php.
+ * tilganger.no – plasseringene i Datakart-visningen (data/kart.json). Brukes av bygg-data.php.
  * Ren PHP (ingen utvidelser utover mbstring), deterministisk.
  *
  * Dette er en port av den tidligere Python-utgaven (kartlayout.py, nå fjernet), som igjen var en port av forslag 6 («fortløpende nettverkskart»,
@@ -1506,7 +1506,7 @@ function lag_data(array $L): array
     }
     $DATA['acts'] = $ACTS;
 
-    // ---- tillegg for Navigatøren (ikke i N6) ----
+    // ---- tillegg for tilganger.no (ikke i N6) ----
     $gtype = [];
     foreach ($om as $o) {
         $gtype[$o['id']] = (string) eller($o['gruppetype'] ?? null, '');

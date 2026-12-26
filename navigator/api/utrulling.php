@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – status for den automatiske utrullingen (GET /api/utrulling). Lastes av api/index.php og kan ikke
+ * tilganger.no – status for den automatiske utrullingen (GET /api/utrulling). Lastes av api/index.php og kan ikke
  * kjøres direkte.
  *
  * Krever en nøkkel, som oppdateringssiden: oppdatering.nokkel i konfig/roller.php (så den eksterne overvåkingen kan

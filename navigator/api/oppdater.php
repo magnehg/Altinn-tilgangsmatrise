@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – oppdateringssiden for dataene (GET/POST /api/oppdater). Lastes av api/index.php og kan ikke kjøres
+ * tilganger.no – oppdateringssiden for dataene (GET/POST /api/oppdater). Lastes av api/index.php og kan ikke kjøres
  * direkte (api/.htaccess og router.php sperrer alle .php-filer unntatt index.php).
  *
  * Serveren har ikke egen cron. En ekstern tjeneste kaller denne adressen med jevne mellomrom:
@@ -391,7 +391,7 @@ function oppd_jobb(array $k, string $type): void
     $ferdig = true;
     oppd_logg($k, ($lyktes ? 'Slutt. ' : 'FEIL. ') . $melding . sprintf(' Varighet %.1f s.', microtime(true) - $t0));
     if (!$lyktes) {
-        error_log('Navigatøren-oppdatering: ' . $melding);
+        error_log('tilganger.no-oppdatering: ' . $melding);
     }
 }
 
@@ -548,7 +548,7 @@ function oppd_trinn_ping(array $k, string $A, array $r, bool $besok = false): vo
         oppd_trinn_avslutt($k, $r, false, $melding, null);
         \Navigatoren\Bygg\trinn_forkast($A);
         oppd_logg($k, sprintf('FEIL. Runde %s feilet: %s Ingenting er skrevet; de gamle dataene gjelder fortsatt.', $r['id'], $melding));
-        error_log('Navigatøren-oppdatering: runde ' . $r['id'] . ' feilet: ' . $melding);
+        error_log('tilganger.no-oppdatering: runde ' . $r['id'] . ' feilet: ' . $melding);
     }
     $ferdig = true;
 }

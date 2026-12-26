@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – lese-API-et uten PHP.
+/* tilganger.no, testutgaven – lese-API-et uten PHP.
  * En ren JS-port av navigator/api/index.php (alle GET-rutene appen bruker): meta, omrader, pakke/{id}, tjeneste/{id},
  * rolle/{id}, eier/{id}, sok, enkelttilganger, tjenester, rolleliste, kart og malsystemer, med filtrene (for, enkeltvis; versjon, a2 og sektor ignoreres)
  * og de samme feilmeldingene (400/404/405). Svarene skal være lik JSON som PHP-API-et gir; det sjekkes av
@@ -607,18 +607,35 @@ export function lagApi({ hent }) {
   /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
   function ruteEndringer(D, P, logg) {
     const g = P.filtre().gruppe;
-    if (g === null) return logg;
+    if (g === null) return endringerMedLenker(D, logg);
     const grupper = { pakke: new Map(), tjeneste: new Map() };
     const legg = (type, id, gruppe) => grupper[type].set(id, (grupper[type].get(id) || new Set()).add(gruppe));
     for (const o of D.omradeliste) for (const pid of o.pakker) {
       legg('pakke', pid, o.gruppetype);
       for (const tid of D.pakker.get(pid).tjenester) legg('tjeneste', String(tid), o.gruppetype);
     }
-    return logg.filter((x) => {
+    return endringerMedLenker(D, logg.filter((x) => {
       if (x.type === 'rolle') { const r = D.roller.get(x.id); return !r || rolleGjelder(r, g); }
       const i = (grupper[x.type] && grupper[x.type].get(x.id)) || new Set();
       const t = (x.type === 'tjeneste' && D.tjenester.get(x.id)) || {};
       return i.has(g) || (t.gjelderFor && t.gjelderFor.length ? tjenesteGjelder(t, g) : !i.size);
+    }));
+  }
+  /** Som objektnavn() i index.php. */
+  function objektnavn(D, type, id) {
+    const x = { pakke: D.pakker, tjeneste: D.tjenester, rolle: D.roller, eier: D.eiere, omrade: D.omrader }[type]?.get(id);
+    return x?.tittel ?? x?.navn ?? null;
+  }
+  /** Som endringer_med_lenker() i index.php. */
+  function endringerMedLenker(D, logg) {
+    const eiere = new Map([...D.eiere.values()].map((e) => [e.navn, e.id]));
+    const finnes = (type, id) => (id !== null && objektnavn(D, type, id) !== null ? id : null);
+    return logg.map((x) => {
+      const id = finnes(x.type, x.id);
+      const ref = x.kat !== 'ny' ? (x.ref ?? []).map(([t, i, n]) => [t, finnes(t, i), n])
+        : (D.tilganger.get(id) ?? []).map(([n]) => { const i = n.indexOf(':'); return [n.slice(0, i), n.slice(i + 1)]; })
+          .filter(([t, i]) => objektnavn(D, t, i) !== null && (t !== 'rolle' || !rolleSkjult(D.roller.get(i)))).map(([t, i]) => [t, i, objektnavn(D, t, i)]);
+      return { ...x, id, eierId: eiere.get(x.eier) ?? null, ref };
     });
   }
   const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };
@@ -696,7 +713,7 @@ export function lagApi({ hent }) {
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };
     } catch (f) {
       if (f instanceof ApiFeil) return { status: f.status, json: JSON.stringify({ feil: f.message, status: f.status }) };
-      console.error('Navigatøren-API (testutgaven):', f);
+      console.error('tilganger.no-API (testutgaven):', f);
       return { status: 500, json: JSON.stringify({ feil: 'Intern feil.', status: 500 }) };
     }
   }
@@ -704,7 +721,7 @@ export function lagApi({ hent }) {
   return {
     svar, data, tjenestedetaljer,
     // Til Egne roller (roller-lokal.js): samme oppslag som roller.php bruker fra index.php.
-    hjelp: { pakkeTilganger, pakkeSynlig, enkeltHandlinger, sann, ID_RE },
+    hjelp: { objektnavn, pakkeTilganger, pakkeSynlig, enkeltHandlinger, sann, ID_RE },
     lagParam,
   };
 }

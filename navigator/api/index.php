@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
+ * tilganger.no – lese-API over flate JSON-filer i ../data (og Egne roller, se api/roller.php).
  * PHP 8.1+, ingen rammeverk, ingen database.
  *
  * Ruter (PATH_INFO eller ?r=):
@@ -1183,7 +1183,7 @@ function rute_endringer(array $D): array
     $d = json_decode((string) @file_get_contents(datamappe() . '/endringer.json'), true);
     $logg = is_array($d['logg'] ?? null) ? $d['logg'] : [];
     if ($g === null) {
-        return $logg;
+        return endringer_med_lenker($D, $logg);
     }
     $pakker = $tjenester = [];
     foreach ($D['omradeliste'] as $o) {
@@ -1194,7 +1194,7 @@ function rute_endringer(array $D): array
             }
         }
     }
-    return array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
+    return endringer_med_lenker($D, array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
         $id = $x['id'] ?? '';
         if ($x['type'] === 'rolle') {
             return !isset($D['roller'][$id]) || rolle_gjelder($D['roller'][$id], $g);
@@ -1202,7 +1202,40 @@ function rute_endringer(array $D): array
         $i = ($x['type'] === 'pakke' ? $pakker : ($x['type'] === 'tjeneste' ? $tjenester : []))[$id] ?? [];
         $t = $x['type'] === 'tjeneste' ? $D['tjenester'][$id] ?? [] : [];
         return isset($i[$g]) || (empty($t['gjelderFor']) ? $i === [] : tjeneste_gjelder($t, $g));
-    }));
+    })));
+}
+
+/** Navnet på et objekt i dataene (type: pakke, tjeneste, rolle, eier eller omrade), eller null når det ikke finnes. */
+function objektnavn(array $D, string $type, string $id): ?string
+{
+    $x = $D[['pakke' => 'pakker', 'tjeneste' => 'tjenester', 'rolle' => 'roller', 'eier' => 'eiere', 'omrade' => 'omrader'][$type] ?? ''][$id] ?? null;
+    return $x['tittel'] ?? $x['navn'] ?? null;
+}
+
+/**
+ * Det som kan bli lenker i loggen, sjekket mot dataene nå: id (også i ref) er null når objektet ikke finnes lenger,
+ * eierId er tjenesteeieren, og ref for en ny tjeneste er pakkene og rollene som gir den.
+ */
+function endringer_med_lenker(array $D, array $logg): array
+{
+    $eiere = array_column($D['eiere'], 'id', 'navn');
+    return array_map(static function (array $x) use ($D, $eiere): array {
+        $finnes = static fn(string $type, ?string $id): ?string => $id !== null && objektnavn($D, $type, $id) !== null ? $id : null;
+        $x['id'] = $finnes($x['type'], $x['id']);
+        $x['eierId'] = $eiere[$x['eier'] ?? ''] ?? null;
+        if ($x['kat'] === 'ny') {
+            $x['ref'] = [];
+            foreach ($D['tilganger'][$x['id'] ?? ''] ?? [] as $n => $_) {
+                [$type, $id] = explode(':', (string) $n, 2);
+                if (($navn = objektnavn($D, $type, $id)) !== null && ($type !== 'rolle' || !rolle_skjult($D['roller'][$id]))) {
+                    $x['ref'][] = [$type, $id, $navn];
+                }
+            }
+        } else {
+            $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2]], $x['ref'] ?? []);
+        }
+        return $x;
+    }, $logg);
 }
 
 /* ---------- utsending ---------- */
@@ -1354,7 +1387,7 @@ function kjor(): void
     } catch (ApiFeil $e) {
         send_json($e->getCode(), ['feil' => $e->getMessage(), 'status' => $e->getCode()], $hode);
     } catch (Throwable $e) {
-        error_log('Navigatøren-API: ' . $e);
+        error_log('tilganger.no-API: ' . $e);
         send_json(500, ['feil' => 'Intern feil.', 'status' => 500], $hode);
     }
 }

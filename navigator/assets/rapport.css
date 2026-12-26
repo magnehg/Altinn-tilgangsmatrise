@@ -1,4 +1,4 @@
-/* Navigatøren – utskriftsvisning og knappen «Skriv ut og last ned» (rapport.js).
+/* tilganger.no – utskriftsvisning og knappen «Skriv ut og last ned» (rapport.js).
  * Rapporten (.rapport-dok) har faste farger, ikke tema, så utskriften blir lik uansett tema. Stilen for selve rapporten
  * står også i RAPPORT_CSS i rapport.js (den følger med i HTML-filen som lastes ned); hold dem i takt. */
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – hjelpefunksjoner som gjør at PHP-utgaven av datahentingen (bygg-data.php og kartlayout.php)
+ * tilganger.no – hjelpefunksjoner som gjør at PHP-utgaven av datahentingen (bygg-data.php og kartlayout.php)
  * gir nøyaktig de samme filene som den tidligere Python-utgaven, byte for byte.
  *
  * Det som må etterlignes:

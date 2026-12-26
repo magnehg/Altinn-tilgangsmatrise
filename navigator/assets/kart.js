@@ -1,4 +1,4 @@
-/* Datakart i Navigatøren (#/datakart). Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
+/* Datakart på tilganger.no (#/datakart). Lastes dynamisk av app.js første gang visningen åpnes. Vanilla ES-modul uten avhengigheter.
  *
  * #/datakart viser to visninger (Oversikt nederst i fila): klyngeoversikten (et fullmaktsområde som et tre: området øverst,
  * pakkene, leverandørene eller ressurstypene under, og tjenestene under gruppen sin) og «Hvem eier hva» (rutenett
@@ -7,7 +7,7 @@
  *
  * Dataene kommer fra GET /api/kart (data/kart.json). Plasseringene (tema, koordinater, temafelt) regnes ut i verktoy/kartlayout.php.
  * Kart-klassen under er logikken fra designforslag 6 («Fortløpende nettverk»): den regner ut hva som skal
- * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er Navigatørens CSS-variabler,
+ * tegnes (renderVals), og Datakart nederst gjør det om til DOM. Alle farger er nettstedets CSS-variabler,
  * så kartet følger fargetemaet.
  *
  * Nøkler i tilstanden (state): sel = valgt ('p:3' pakke, 's:12' tjeneste, 'e:' leverandør, 'r:' rolle,
@@ -96,7 +96,7 @@ export class Kart {
     this.IX = {}; ['s', 'p', 'e', 'r', 'th'].forEach(t => { const m = new Map(); D.id[t].forEach((x, i) => m.set(String(x), i)); this.IX[t] = m; });
     this.sP0 = this.sP; this.aP0 = this.aP; this.rP0 = this.rP;
   }
-  // «Data for» fra Navigatørens innstillinger: pakker som er filtrert bort, finnes ikke i kartet
+  // «Data for» fra nettstedets innstillinger: pakker som er filtrert bort, finnes ikke i kartet
   settFiltre(f, stille) {
     const D = this.D;
     this.filtre = Object.assign({ for: 'alle' }, this.filtre || {}, f || {});
@@ -1115,10 +1115,10 @@ function oppdater(g, n) {
   morfBarn(g, n);
 }
 
-/* ---------- Datakart: kobler Kart-klassen til Navigatøren ---------- */
+/* ---------- Datakart: kobler Kart-klassen til tilganger.no ---------- */
 export class Datakart {
   /**
-   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i Navigatørens søkepanel).
+   * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i nettstedets søkepanel).
    * opt: { for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
    */
   constructor(rot, data, opt) {
@@ -1174,7 +1174,7 @@ export class Datakart {
     const f = this.opt.sokFelt; if (f) { f.value = q; f.focus(); }
     this.sok(q);
   }
-  /** Taster i Navigatørens søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
+  /** Taster i nettstedets søkefelt når Datakart er åpent. Gir true når tasten er brukt. */
   sokTast(e) {
     const q = String(this.K.state.q || '').trim();
     if (e.key === 'ArrowDown') { const b = this.sokBoks && (this.sokBoks.querySelector('.kart-treff-b') || this.sokBoks.querySelector('button')); if (b) { e.preventDefault(); b.focus(); } else if (q.length >= 2) this.sok(q); return true; }
@@ -1357,7 +1357,7 @@ export class Datakart {
   }
   handler(a) { a = String(a || ''); return a[0] === 'd' ? this.HD[Number(a.slice(1))] : this.H[Number(a)]; }
 
-  // ---------- søketreff (i Navigatørens søkepanel) ----------
+  // ---------- søketreff (i nettstedets søkepanel) ----------
   treffHtml(v) {
     if (!v.hasResults && !v.noResults) return '';
     const utvalg = this.opt.sokUtvalg ? this.opt.sokUtvalg() : '';   // «Viser bare treff for virksomheter · Vis alle»
@@ -2851,7 +2851,7 @@ const AM_METODER = {
     const nyEl = (k, type, navn, eg = {}, dok = '') => { if (!el.has(k)) el.set(k, { k, type, navn, eg, dok }); return k; };
     const nyRel = (type, fra, til, navn = '', eg = {}, rettet = false) => { const k = type + ':' + fra + '>' + til; if (!sett.has(k)) { sett.add(k); rel.push({ k, type, fra, til, navn, eg, rettet }); } };
     for (const ti of M.omrader) nyEl('t:' + ti, 'omrade', D.th[ti][0], { kilde: 'Fullmaktsområde i Altinn', id: D.id.th[ti] });
-    for (const r of M.roller) nyEl(r.k, r.egen ? 'egen' : 'rolle', r.navn, r.egen ? { kilde: 'Egen rolle i Navigatøren' } : { kilde: rolleKildeTekst(r.kilde), id: r.vergemal ? 'urn:altinn:external-role:cra:' + r.id : r.id });
+    for (const r of M.roller) nyEl(r.k, r.egen ? 'egen' : 'rolle', r.navn, r.egen ? { kilde: 'Egen rolle på tilganger.no' } : { kilde: rolleKildeTekst(r.kilde), id: r.vergemal ? 'urn:altinn:external-role:cra:' + r.id : r.id });
     for (const p of M.pakker) {
       nyEl('p:' + p.pi, 'pakke', p.navn, { kilde: 'Tilgangspakke i Altinn', urn: 'urn:altinn:accesspackage:' + p.id, id: p.id, tjenester: String(p.tj.length) });
       nyRel('Aggregation', 't:' + p.ti, 'p:' + p.pi);
@@ -3444,7 +3444,7 @@ const AM_METODER = {
   /** Open Exchange Format (ArchiMate 3.1): elementene og relasjonene i utsnittet, egenskapene og diagrammet som vises. */
   amOef(M, L, fane, tittel) {
     const K = this.K, ut = [], nb = (t, tag = 'name') => `<${tag} xml:lang="nb">${amXml(t)}</${tag}>`;
-    const defs = [['kilde', 'Kilde'], ['id', 'Id i Altinn'], ['urn', 'URN'], ['tjenester', 'Tjenester'], ['malsystem', 'Målsystem'], ['referanse', 'Referanse i tjenesteregisteret'], ['handlinger', 'Handlinger'], ['utsnitt', 'Utsnitt i Navigatøren'], ['generert', 'Laget']];
+    const defs = [['kilde', 'Kilde'], ['id', 'Id i Altinn'], ['urn', 'URN'], ['tjenester', 'Tjenester'], ['malsystem', 'Målsystem'], ['referanse', 'Referanse i tjenesteregisteret'], ['handlinger', 'Handlinger'], ['utsnitt', 'Utsnitt på tilganger.no'], ['generert', 'Laget']];
     const eg = (o, inn) => {
       const x = Object.entries(o || {}).filter(([, v]) => v !== '' && v != null);
       if (!x.length) return '';
@@ -3454,8 +3454,8 @@ const AM_METODER = {
     const rel = M.rel.filter((r) => M.el.has(r.fra) && M.el.has(r.til));
     ut.push('<?xml version="1.0" encoding="UTF-8"?>\n');
     ut.push('<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="' + amXmlId('modell.' + M.ut) + '">\n');
-    ut.push('  ' + nb('Navigatøren: ' + tittel) + '\n');
-    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart i Navigatøren, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
+    ut.push('  ' + nb('tilganger.no: ' + tittel) + '\n');
+    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart på tilganger.no, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
     ut.push(eg({ utsnitt: AM_TYPE[M.type] + ': ' + M.navn, generert: new Date().toISOString().slice(0, 19) + 'Z' }, '  '));
     ut.push('  <elements>\n');
     for (const x of M.el.values()) ut.push(`    <element identifier="${amXmlId(x.k)}" xsi:type="${AM_XT[x.type]}">\n      ${nb(x.navn)}\n${x.dok ? '      ' + nb(x.dok, 'documentation') + '\n' : ''}${eg(x.eg, '      ')}    </element>\n`);
@@ -3490,7 +3490,7 @@ const AM_METODER = {
       }
     };
     for (const x of barn(null)) skriv(x, '        ');
-    // koblingene: de relasjonene diagrammet tegner som linjer (så Archi viser det samme som Navigatøren), der begge elementene
+    // koblingene: de relasjonene diagrammet tegner som linjer (så Archi viser det samme som tilganger.no), der begge elementene
     // har en node (første forekomst). «Bokser» har ingen linjer: der viser rammene sammenhengen
     const tegnet = new Set(L.linjer.flatMap((l) => l.rel || []));
     const forsteNode = new Map();
@@ -3709,7 +3709,7 @@ const OV_UI = {
         const v = this.amVisning(); if (!v.M.ok) return;
         const base = R.filnavnFor({ type: 'archimate', id: v.M.type + '-' + R.slug(v.M.navn, 60) + (S.fane !== 'lagdelt' ? '-' + S.fane : '') }, '').slice(0, -1);
         if (hva === 'xml') { navn = base + '.xml'; data = this.amOef(v.M, v.L, S.fane, v.tittel); mime = 'application/xml'; }
-        else { const svg = this.amSvg(v.L, 'Navigatøren · ArchiMate · ' + v.tittel, false); navn = base + '.' + hva; data = hva === 'svg' ? svg : await R.pngFraSvg(svg); mime = hva === 'svg' ? 'image/svg+xml' : 'image/png'; }
+        else { const svg = this.amSvg(v.L, 'tilganger.no · ArchiMate · ' + v.tittel, false); navn = base + '.' + hva; data = hva === 'svg' ? svg : await R.pngFraSvg(svg); mime = hva === 'svg' ? 'image/svg+xml' : 'image/png'; }
       } else {
         const r = this.rapport(); if (!r) { this.meld('Det er ingenting å laste ned med innstillingene dine.'); return; }
         const angre = r.oppsett ? r.oppsett() : null; let svg;

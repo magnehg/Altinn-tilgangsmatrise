@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – Egne roller uten PHP, lagret i claude.ai-lagringen.
+/* tilganger.no, testutgaven – Egne roller uten PHP, lagret i claude.ai-lagringen.
  *
  * Svarer på de samme kallene som api/roller.php (arbeidsomrade…, delt, konto) slik at roller.js virker nesten uendret,
  * men lagrer i claude.ai-lagringen (capability db) og bruker claude-bruker-id (capability user) i stedet for e-post.
@@ -1023,7 +1023,7 @@ export async function sikkerhetskopi(aid) {
 export async function gjenopprett(tekst) {
   let k;
   try { k = JSON.parse(String(tekst)); } catch { throw new RFeil('Sikkerhetskopien er ikke gyldig JSON. Lim inn hele teksten.', 400, 'ugyldig'); }
-  if (!k || k.format !== 'navigator.testutgave.sikkerhetskopi.v1' || typeof k.delingskode !== 'string' || !k.arbeidsomrade) throw new RFeil('Dette er ikke en sikkerhetskopi fra Navigatøren.', 400, 'ugyldig');
+  if (!k || k.format !== 'navigator.testutgave.sikkerhetskopi.v1' || typeof k.delingskode !== 'string' || !k.arbeidsomrade) throw new RFeil('Dette er ikke en sikkerhetskopi fra tilganger.no.', 400, 'ugyldig');
   const m = KODE_RE.exec(k.delingskode);
   if (!m) throw new RFeil('Delingskoden i sikkerhetskopien er ugyldig.', 400, 'ugyldig');
   const n = await lagNokkel(m[1], fraB64url(m[2]));
@@ -1042,6 +1042,49 @@ export async function gjenopprett(tekst) {
     await logg(ws, MERKE_BRUKER(id), 'arbeidsomrade.gjenopprettet', ws.navn, 'Fra sikkerhetskopi laget ' + String(k.laget || '').slice(0, 10) + '.');
     return { aid: n.aid, navn: ws.navn };
   });
+}
+
+/* ---------- innlegg (Tips og nytt), som r_innlegg_rute i roller.php ----------
+ * Hvert innlegg er dokumentet innlegg/<id>. De faste innleggene ligger i data/innlegg-start.json; et dokument med samme id
+ * erstatter dem, og {slettet: true} skjuler dem. Bare eieren av siden kan skrive (reglene i claude.ai-lagringen). */
+let startinnlegg = null;
+async function innleggRute(D, api, rest, m, kropp) {
+  if (rest.length > 1) throw new RFeil('Ukjent rute.', 404, 'rute');
+  metode(m, rest.length ? ['PUT', 'DELETE'] : ['GET', 'POST']);
+  const t = await kobleTil(12000);
+  startinnlegg ||= (await globalThis.__navigatorFetch('data/innlegg-start.json').then((s) => s.json())).innlegg;
+  const alle = new Map(startinnlegg.map((x) => [x.id, x]));
+  // Uten lagring vises de faste innleggene, som når innloggingen ikke er satt opp i roller.php.
+  if (t.db) { try { for (const d of (await t.db.collection('innlegg').get()).docs) alle.set(d.id, d.data()); } catch (e) { if (m !== 'GET') throw e; } }
+  const liste = [...alle.values()].filter((x) => !x.slettet);
+  const kanSkrive = t.eier === true;
+  const visning = (x) => {
+    huskBrukertekster({ navn: x.tittel, roller: [], pakker: [] });
+    const objekter = {};
+    for (const [, type, id] of x.tekst.matchAll(/\[\[(pakke|tjeneste|rolle|eier|omrade):([^\]|]+)/g)) objekter[`${type}:${id}`] = api.hjelp.objektnavn(D, type, id);
+    return { ...x, tid: iso(x.tid), endret: iso(x.endret), objekter };
+  };
+  if (m === 'GET') {
+    const erOm = (x) => x.id.startsWith('om-');
+    return [200, { kanSkrive, innlegg: liste.filter((x) => !erOm(x) && (kanSkrive || !x.utkast)).sort((a, b) => b.tid - a.tid).map(visning),
+      tekster: Object.fromEntries(liste.filter(erOm).map((x) => [x.id, visning(x)])) }];
+  }
+  if (!kanSkrive) throw new RFeil('Du har ikke tilgang til å skrive innlegg.', 403, 'ikke-skribent');
+  const om = /^om-[a-z-]{2,30}$/.test(rest[0] || '');
+  const gammel = rest.length ? liste.find((x) => x.id === rest[0]) : null;
+  if (rest.length && !gammel && !(om && m === 'PUT')) throw new RFeil('Innlegget finnes ikke.', 404, 'innlegg');
+  const b = kroppen(kropp);
+  if (rest.length && (b.endret ?? null) !== iso(gammel ? gammel.endret : null)) throw new RFeil('Innlegget er endret et annet sted etter at du åpnet det. Endringen din er ikke lagret. Kopier teksten din, last siden på nytt og gjør den igjen.', 409, 'endret-annet-sted');
+  if (m === 'DELETE') { await skrivDok('innlegg/' + gammel.id, { slettet: true }); return [200, { slettet: true }]; }
+  if (!gammel && liste.length >= 500) throw new RFeil('Du kan ha høyst 500 innlegg.', 409, 'for-mange');
+  const utkast = !om && b.utkast === true;
+  const x = {
+    id: rest[0] ?? tilfeldigHex(5), tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast, true),
+    forfatter: gammel ? gammel.forfatter : (await navnFor([t.id]))[t.id], tid: gammel && gammel.publisert ? gammel.tid : na(),
+    endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert),
+  };
+  await skrivDok('innlegg/' + x.id, x);
+  return [gammel ? 200 : 201, visning(x)];
 }
 
 /** Status for skjermen: om lagring og innlogging finnes. */
@@ -1105,6 +1148,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
       if (n === 2 && d[1] === 'ut') { metode(m, ['POST']); await glemAlle(); return ok(200, { utlogget: true }); }
       throw new RFeil('Ukjent rute.', 404, 'rute');
     }
+    if (d[0] === 'innlegg') return ok(...(await innleggRute(D, api, d.slice(1), m, kropp)));
     if (d[0] === 'delt') {
       if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
       metode(m, ['GET']);
@@ -1278,8 +1322,8 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
   }
 }
 
-/** Avsenderen i endringsloggen for endringer Navigatøren gjør selv (R_SYSTEM_AV i roller.php). */
-const R_SYSTEM_AV = 'Navigatøren';
+/** Avsenderen i endringsloggen for endringer tilganger.no gjør selv (R_SYSTEM_AV i roller.php). */
+const R_SYSTEM_AV = 'tilganger.no';
 /** Lagrer flyttingen i flyttTilPakker (Hovedadministrator og vergemålsområder til tilgangspakker) med én linje per rolle
  *  i endringsloggen, første gang en redaktør åpner eller endrer arbeidsområdet (r_flytt_og_lagre). Kjøres i køen. */
 async function flyttOgLagre(L, ws) {

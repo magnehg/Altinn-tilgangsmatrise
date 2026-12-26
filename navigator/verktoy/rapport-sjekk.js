@@ -15,7 +15,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 
-const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const FORMATER = ['pdf', 'docx', 'odt', 'html', 'md', 'csv', 'ods'];
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -196,7 +196,7 @@ async function utskrift(side) {
     for (const s of m.seksjoner) if (!titler.includes(s.tittel)) a.push('mangler seksjonen ' + s.tittel);
     const dok = document.querySelector('#rapport-dok');
     if ((dok.querySelector('h1') || {}).textContent !== m.tittel) a.push('tittel');
-    if (!dok.textContent.includes('Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.')) a.push('bunntekst');
+    if (!dok.textContent.includes('tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.')) a.push('bunntekst');
     if (!dok.querySelector('.rp-bunntekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]')) a.push('lenken i bunnteksten');
     if (!/Data hentet|Data fra Altinns/.test(dok.textContent)) a.push('Data hentet');
     const rader = m.seksjoner.reduce((s, x) => s + (x.rader ? x.rader.length : 0), 0);

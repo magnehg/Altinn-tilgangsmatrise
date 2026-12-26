@@ -1,4 +1,4 @@
-# Navigatøren: automatisk oppdatering fra GitHub med cron (i stedet for systemd-filene ved siden av).
+# tilganger.no: automatisk oppdatering fra GitHub med cron (i stedet for systemd-filene ved siden av).
 # Kopier til /etc/cron.d/navigatoren-utrulling (eid av root, 0644, filnavnet uten punktum). Se INSTALL.md, avsnitt 12.
 #
 # Utrulleren kjøres hvert minutt som driftsbrukeren deploy. Den gjør ingenting når køen fra webhooken er tom og det er

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Navigatøren – automatisk test av installasjonsskriptet (navigator/verktoy/installer-server.sh).
+# tilganger.no – automatisk test av installasjonsskriptet (navigator/verktoy/installer-server.sh).
 #
 # BARE PÅ EN TESTMASKIN ELLER I EN CONTAINER, IKKE I CI OG ALDRI PÅ EN SERVER I DRIFT: testen kjører som root, sletter
 # /var/www/navigator, /var/lib/navigator-utrulling, /var/lib/datanavigator, driftsbrukeren deploy, vhosten
-# datanavigator.conf, sudoers-regelen og cron-fila for Navigatøren, bytter Apache til mod_php, og installerer pakker
+# datanavigator.conf, sudoers-regelen og cron-fila for tilganger.no, bytter Apache til mod_php, og installerer pakker
 # med apt (installasjonsskriptet gjør det). Krever Ubuntu/Debian med apache2 og libapache2-mod-php.
 #
 #   sudo bash navigator/verktoy/test-installer.sh --ja-slett-testoppsettet [--raadata <mappe>] [--gren main] [--uten-nettleser]
@@ -69,7 +69,7 @@ if [ -n "${CI:-}${GITHUB_ACTIONS:-}" ]; then
 fi
 [ "$(id -u)" -eq 0 ] || { echo "Kjør som root (sudo)." >&2; exit 1; }
 if [ "$JA" != 1 ] && [ "$BARE_RYDD" != 1 ]; then
-    echo "Testen sletter oppsettet til Navigatøren på denne maskinen. Bare på en testmaskin/container:" >&2
+    echo "Testen sletter oppsettet til tilganger.no på denne maskinen. Bare på en testmaskin/container:" >&2
     echo "  sudo bash $0 --ja-slett-testoppsettet" >&2
     exit 2
 fi
@@ -128,7 +128,7 @@ a2dismod -q -f ssl 2>/dev/null || true # skriptet skal slå den på (og først s
 sed -i -E 's/^ServerTokens .*/ServerTokens OS/' /etc/apache2/conf-available/security.conf
 printf '127.0.0.1 %s\n127.0.0.1 %s\n127.0.0.1 %s\n' "$DOMENE" "$DOMENE2" "$ANNET" >>/etc/hosts
 
-# Et annet nettsted med PHP: PHP-innstillingene for Navigatøren skal ikke gjelde her.
+# Et annet nettsted med PHP: PHP-innstillingene for tilganger.no skal ikke gjelde her.
 install -d -m 0755 /var/www/annet-test
 cat >/var/www/annet-test/index.php <<'PHP'
 <?php echo 'memory_limit=', ini_get('memory_limit'), ' serialize_precision=', ini_get('serialize_precision'), "\n";
@@ -143,7 +143,7 @@ a2ensite -q annet-test >/dev/null
 
 # Test-CA og sertifikat for navigator.eksempel.no
 install -d -m 0755 "$SSL"
-openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=Navigatøren test-CA' -keyout "$SSL/ca.key" -out "$SSL/ca.pem" 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=tilganger.no test-CA' -keyout "$SSL/ca.key" -out "$SSL/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=$DOMENE" -keyout "$SSL/server.key" -out "$SSL/server.csr" 2>/dev/null
 printf 'subjectAltName=DNS:%s,DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$DOMENE" "$DOMENE2" >"$SSL/ext.cnf"
 openssl x509 -req -in "$SSL/server.csr" -CA "$SSL/ca.pem" -CAkey "$SSL/ca.key" -CAcreateserial -days 30 -extfile "$SSL/ext.cnf" -out "$SSL/server.pem" 2>/dev/null
@@ -441,7 +441,7 @@ install -m 0600 "$SSL/server.key" "/etc/letsencrypt/live/\$domene/privkey.pem"
 echo "Successfully received certificate."
 EOF
 chmod 0755 "$TEST/bin/certbot"
-# Som en server uten vhost for Navigatøren: certbot feiler først (den midlertidige vhosten skal fjernes igjen), så virker den.
+# Som en server uten vhost for tilganger.no: certbot feiler først (den midlertidige vhosten skal fjernes igjen), så virker den.
 a2dissite -q datanavigator
 rm -f /etc/apache2/sites-available/datanavigator.conf
 apache2ctl graceful
@@ -474,7 +474,7 @@ printf '\n\n\n\n\n\n\n\n\n\n' >"$TEST/svar-enter"
 if (export "${TEST_MILJO[@]}"; script -qec "bash $INSTALLER" /dev/null <"$TEST/svar-enter" >"$TEST/kjoring7a.txt" 2>&1); then kode=0; else kode=$?; fi
 tr -d '\r' <"$TEST/kjoring7a.txt" | sed -n '/2. Spørsmål/,/3. Driftsbrukeren/p' | sed 's/^/    | /'
 sjekk "med spørsmål: kode 0 og ingen ✘" bash -c '[ "$1" = 0 ] && grep -q "Ferdig: [0-9]* ✔, 0 ✘" "$2"' _ "$kode" "$TEST/kjoring7a.txt"
-sjekk "med spørsmål: spurte om domenet med standardverdien fra konfigen" grep -q "Domenenavn for Navigatøren (f.eks. navigator.kommune.no) \[$DOMENE\]" "$TEST/kjoring7a.txt"
+sjekk "med spørsmål: spurte om domenet med standardverdien fra konfigen" grep -q "Domenenavn for tilganger.no (f.eks. navigator.kommune.no) \[$DOMENE\]" "$TEST/kjoring7a.txt"
 sjekk "med spørsmål: brukte det egne sertifikatet fra vhosten uten å spørre" bash -c 'grep -q "Bruker sertifikatet som står i vhosten fra før: $1" "$2" && ! grep -q "Har du allerede et sertifikat" "$2"' _ "$SSL/fullchain.pem" "$TEST/kjoring7a.txt"
 sjekk "med spørsmål: spurte om SMTP, gren, repo og cron-e-post med verdiene fra forrige gang" bash -c 'grep -q "SMTP er satt opp fra før (localhost). Vil du endre det?" "$1" && grep -q "Grenen serveren følger \[$2\]" "$1" && grep -q "GitHub-repoet (eier/navn) \[magnehg/Altinn-tilgangsmatrise\]" "$1" && grep -q "\[drift@eksempel.no\]" "$1"' _ "$TEST/kjoring7a.txt" "$GREN"
 fingeravtrykk >"$TEST/etter7.txt"

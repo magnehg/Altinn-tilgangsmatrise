@@ -1,4 +1,4 @@
-/* Navigatøren, testutgaven – merket, «Rediger tekster», dialoger og kodefelt. Bruker temaets fargevariabler. */
+/* tilganger.no, testutgaven – merket, «Rediger tekster», dialoger og kodefelt. Bruker temaets fargevariabler. */
 .tu-navnlinje { display: flex; align-items: center; gap: 10px; }
 .tu-merke {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;

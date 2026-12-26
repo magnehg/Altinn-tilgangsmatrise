@@ -14,10 +14,10 @@ INDEX = [
      '<script type="module" src="assets/app.js"></script>'),
     # Merket «Testutgave» ved navnet (navnet selv er uendret).
     # Det synlige slagordet står først i navnet, i samme rekkefølge som på skjermen (WCAG 2.5.3).
-    ('<a class="merke" href="#/" aria-label="Navigatøren – Skaper oversikt over dine Altinn-tilganger. Til forsiden">',
-     '<a class="merke" href="#/" aria-label="Navigatøren Testutgave – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
-    ('        <span class="merke-navn">Navigatøren</span>\n',
-     '        <span class="tu-navnlinje"><span class="merke-navn">Navigatøren</span> <span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
+    ('<a class="merke" href="#/" aria-label="tilganger.no – Skaper oversikt over dine Altinn-tilganger. Til forsiden">',
+     '<a class="merke" href="#/" aria-label="tilganger.no Testutgave – Skaper oversikt over dine Altinn-tilganger. Til forsiden">'),
+    ('        <span class="merke-navn">tilganger.no</span>\n',
+     '        <span class="tu-navnlinje"><span class="merke-navn">tilganger.no</span> <span class="tu-merke tu-ui" aria-hidden="true">Testutgave</span></span>\n'),
     # Banner øverst: dette er en testversjon, og alle data slettes ved flytting til produksjonsserveren.
     ('<header class="topp">\n',
      '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
@@ -32,6 +32,11 @@ INDEX = [
 ]
 
 APP = [
+    # Innleggene er brukertekst, ikke faste tekster: «Rediger tekster» lar dem stå.
+    ('<article class="kort tips">', '<article class="kort tips" data-tu-ekstra>'),
+    ("      tittel.textContent = x.tittel;\n", "      tittel.textContent = x.tittel;\n      del.dataset.tuEkstra = '';\n"),
+    # Linjene i endringsloggen er data.
+    ('return t && `<span class="endr-under">', 'return t && `<span class="endr-under" translate="no" data-tu-ekstra>'),
     # mailto virker ikke i claude.ai: adressen vises som tekst.
     ("    if (epost) linjer.push(['E-post', h('a', { href: 'mailto:' + epost }, epost)]);",
      "    if (epost) linjer.push(['E-post', h('span', { class: 'tu-epost' }, epost)]);"),
@@ -139,7 +144,7 @@ RAPPORT = [
      "import { lastNedFil as TESTUTGAVE_NEDLASTER } from './tilkobling.js';"),
     # ODT og ODS står ikke på listen over filendelser claude.ai tar imot; da brukes en nedlastingslenke som kan være blokkert.
     ("const NEDLASTING_MERKNAD = null;",
-     "const NEDLASTING_MERKNAD = 'I testutgaven kan ODT og ODS ikke lastes ned gjennom claude.ai. Navigatøren prøver da en vanlig nedlastingslenke, som kan være blokkert her. Velg PDF, Word eller CSV hvis ingen fil kommer.';"),
+     "const NEDLASTING_MERKNAD = 'I testutgaven kan ODT og ODS ikke lastes ned gjennom claude.ai. tilganger.no prøver da en vanlig nedlastingslenke, som kan være blokkert her. Velg PDF, Word eller CSV hvis ingen fil kommer.';"),
     ("tittel: 'OpenDocument-tekst (.odt), for LibreOffice og andre' }",
      "tittel: 'OpenDocument-tekst (.odt), for LibreOffice og andre. I testutgaven kan nedlastingen være blokkert' }"),
     ("tittel: 'OpenDocument-regneark (.ods), ett ark per tabell' }",

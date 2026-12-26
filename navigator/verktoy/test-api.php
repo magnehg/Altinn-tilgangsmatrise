@@ -1,13 +1,13 @@
 <?php
 /**
- * Tester Navigatøren-API-et over HTTP.
+ * Tester tilganger.no-API-et over HTTP.
  * Start først utviklingsserveren fra repoet:
  *   php -S 127.0.0.1:8765 -t navigator navigator/router.php
  * og kjør så:
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
  * Utfasede roller og tjenester (data/fjernede.json) er tatt ut av dataene: ingen svar har dem eller spor av dem, og søk på titlene
  * deres gir ingen treff. Gamle parametre fra eldre lenker (versjon=, a2=, sektor=) ignoreres.
- * Dekker også navn («Navigatøren»), logoen «Ring gjennom», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
+ * Dekker også navn («tilganger.no»), logoen «Ring gjennom», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -78,6 +78,10 @@ $linjer = array_map(static fn($x) => $x['kat'] . '|' . ($x['id'] ?? '-') . '|' .
 sjekk('hver kategori får sin linje; tekniske roller logges ikke, og en ny tjeneste gir ikke linje på pakken', $linjer === ['status|a|A|Ny status: Fullført', 'enkelt|a|A|Kan nå gis som enkelttilgang',
     'tilgang|a|A|Endrede handlinger for Daglig leder', 'tilgang|b|Bedre B|Gis nå av Daglig leder', 'ny|d|D|Under utvikling', 'borte|-|C|', 'pakker|p1|Lønn|Lagt til: Bedre B',
     'tekst|b|Bedre B|Nytt navn, het før «B»'], implode("\n", $linjer));
+sjekk('linjene sier hvilke objekter de nevner', array_column($el, 'ref') === [[], [], [['rolle', 'dagl', 'Daglig leder']], [['rolle', 'dagl', 'Daglig leder']], [], [], [['tjeneste', 'b', 'Bedre B']], []],
+    json_encode(array_column($el, 'ref')));
+[$tk, $rf] = Navigatoren\Bygg\endringstekst(['Lagt til:' => array_map(static fn($i) => ['pakke', "p$i", "P$i"], range(1, 8)), 'Tatt ut:' => [['pakke', 'x', 'X']]]);
+sjekk('objektene som ikke får plass i teksten, står sist', $tk === 'Lagt til: P1, P2, P3, P4, P5 og 3 til. Tatt ut: X' && array_column($rf, 1) === ['p1', 'p2', 'p3', 'p4', 'p5', 'x', 'p6', 'p7', 'p8'], $tk . json_encode($rf));
 $etter['endringer'] = ['status' => [], 'logg' => array_fill(0, 1000, $el[0])];
 sjekk('loggen har høyst 1000 linjer', count(Navigatoren\Bygg\endringslogg($for, $etter)['logg']) === 1000);
 
@@ -943,6 +947,11 @@ $x = hent('GET', '/api/endringer');
 $kat = array_unique(array_column($x['json'] ?? [], 'kat'));
 sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst']) === []
     && array_column($x['json'], 'tid') === (static function (array $t) { rsort($t); return $t; })(array_column($x['json'], 'tid')), json_encode($kat));
+$eierIder = array_merge(...array_map(static fn($e) => [$e['navn'] => $e['id']], hent('GET', '/api/tjenester')['json']['eiere']));
+$nyMedPakke = array_values(array_filter($x['json'], static fn($e) => $e['kat'] === 'ny' && $e['ref'] !== []));
+$gir = hent('GET', '/api/' . ($nyMedPakke[0]['ref'][0][0] ?? 'x') . '/' . rawurlencode($nyMedPakke[0]['ref'][0][1] ?? 'x'));
+sjekk('/api/endringer: eieren har id, og en ny tjeneste har pakkene og rollene som gir den', $nyMedPakke !== [] && $gir['status'] === 200
+    && array_filter($x['json'], static fn($e) => $e['eierId'] !== null && ($eierIder[$e['eier']] ?? null) !== $e['eierId']) === [], json_encode($nyMedPakke[0] ?? null));
 $alleE = array_column($x['json'], 'id');
 $persE = array_column(hent('GET', '/api/endringer?for=person')['json'], 'id');
 $virkE = array_column(hent('GET', '/api/endringer?for=virksomhet')['json'], 'id');
@@ -993,14 +1002,14 @@ sjekk('data/ er stengt', hent('GET', '/data/meta.json')['status'] === 403);
 sjekk('data/ er stengt også med //', hent('GET', '//data/meta.json')['status'] === 403);
 
 echo "navn, logo, slagord og bunntekst (index.html, favicon, tekstfiler)\n";
-$BUNN = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+$BUNN = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 $BUNN_HTML = '#privat initiativ fra <a (class="ekstern" )?href="https://magnehg\.no" target="_blank" rel="noopener">Magne Haagen Grøtting<.*</a>\.</p>\s*<p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\.</p>#u';
 $r = hent('GET', '/');
 $html = $r['kropp'];
-sjekk('index.html: <title> med «Navigatøren»', $r['status'] === 200 && (bool) preg_match('#<title>Navigatøren – [^<]+</title>#u', $html));
-sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. Navigatøren #u', $html));
+sjekk('index.html: <title> med «tilganger.no»', $r['status'] === 200 && (bool) preg_match('#<title>tilganger.no – [^<]+</title>#u', $html));
+sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no #u', $html));
 sjekk('index.html: logoen «Ring gjennom» (aria-hidden, alle fem deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
-    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">Navigatøren</span>'));
+    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">tilganger.no</span>'));
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
@@ -1019,9 +1028,9 @@ foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-
 }
 sjekk('ingen «Datanavigator» eller «navigatoren» i tekstene (app, kart, roller, e-post)', $synlig === '', $synlig);
 $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
-sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'Navigatøren'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
+sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'tilganger.no'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
-sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">Navigatøren</span>') && har_logo($gammel)
+sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">tilganger.no</span>') && har_logo($gammel)
     && str_contains($gammel, "M40.74 12.36A21.5")
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && (bool) preg_match($BUNN_HTML, $gammel));
 

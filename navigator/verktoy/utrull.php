@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – utrulleren: henter ny kode fra GitHub og bytter utgave. Kommandolinje, kjøres av driftsbrukeren
+ * tilganger.no – utrulleren: henter ny kode fra GitHub og bytter utgave. Kommandolinje, kjøres av driftsbrukeren
  * (for eksempel «deploy»), aldri av webserveren. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
  *
  *   php utrull.php kjor [--tving] [--tillat-tilbakespoling] [--stille]
@@ -1047,7 +1047,7 @@ function ut_kjor(array $k, array $flagg): int
         $s['sisteForsok']['slutt'] = time();
         // Med --stille: skriv bare når noe nytt har skjedd (cron sender da e-post).
         $resultat = (string) ($s['sisteForsok']['resultat'] ?? '');
-        $linje = 'Navigatøren-utrulling: ' . $resultat . ($s['sisteForsok']['sha'] ?? null ? ' ' . substr((string) $s['sisteForsok']['sha'], 0, 12) : '')
+        $linje = 'tilganger.no-utrulling: ' . $resultat . ($s['sisteForsok']['sha'] ?? null ? ' ' . substr((string) $s['sisteForsok']['sha'], 0, 12) : '')
             . ' – ' . ($s['sisteForsok']['melding'] ?? '');
         if (ut_stille() && ($resultat === 'utrullet' || (in_array($resultat, ['avvist', 'tilbakerullet', 'feilet'], true)
             && ($s['sisteVarsel'] ?? null) !== $linje && empty($s['sisteForsok']['gjentatt'])))) {
@@ -1533,7 +1533,7 @@ function ut_installer(array $valg): int
             . "        // driftsbrukeren med 0600. Ikke tokenet selv her: denne fila kan leses av webserveren.\n"
             . "        'tokenFil' => '',\n"
             . "    ],\n"
-            . "    // Adressen til Navigatøren. Røyktesten etter byttet går hit.\n"
+            . "    // Adressen til tilganger.no. Røyktesten etter byttet går hit.\n"
             . '    \'adresse\' => ' . $v((string) ($valg['adresse'] ?? '')) . ",\n"
             . "    // Nøkkelen røyktesten bruker mot /api/utrulling.\n"
             . '    \'statusNokkel\' => ' . $v(bin2hex(random_bytes(32))) . ",\n"
@@ -1562,7 +1562,7 @@ function ut_installer(array $valg): int
         }
         $kode = proc_close($p);
         if ($kode !== 0) {
-            fwrite(STDERR, "Navigatøren-utrulling: installer stoppet i del 2 (som $bruker). Mappene og konfigen er laget; rett feilen og kjør installeren på nytt.\n");
+            fwrite(STDERR, "tilganger.no-utrulling: installer stoppet i del 2 (som $bruker). Mappene og konfigen er laget; rett feilen og kjør installeren på nytt.\n");
         }
         return $kode;
     }
@@ -1720,7 +1720,7 @@ function ut_main(array $argv): int
         fwrite(STDERR, $e->getMessage() . "\n" . UT_BRUK . "\n");
         return 2;
     } catch (UtFeil $e) {
-        fwrite(STDERR, 'Navigatøren-utrulling: ' . $e->getMessage() . "\n");
+        fwrite(STDERR, 'tilganger.no-utrulling: ' . $e->getMessage() . "\n");
         if ((ut_k()['tilstand'] ?? '') !== '' && is_dir(ut_k()['tilstand'])) {
             ut_stille(true);
             ut_logg('FEIL. ' . $e->getMessage());

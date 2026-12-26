@@ -67,7 +67,7 @@ return [
     // Antall utgaver i releases/ som beholdes (gjeldende og forrige beholdes alltid).
     'behold' => 5,
 
-    // Adressen til Navigatøren. Etter byttet kjører utrulleren røyktesten hit og ruller tilbake hvis den feiler.
+    // Adressen til tilganger.no. Etter byttet kjører utrulleren røyktesten hit og ruller tilbake hvis den feiler.
     'adresse' => 'https://navigator.eksempel.no/',
 
     // Nøkkelen røyktesten bruker mot /api/utrulling for å se at serveren faktisk kjører den nye utgaven, minst 32 tegn:

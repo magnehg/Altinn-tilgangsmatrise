@@ -13,9 +13,9 @@ const liste = (navn) => (navn.length <= 1 ? navn.join('') : `${navn.slice(0, -1)
 
 export const T = {
   /* ---------- felles ---------- */
-  app: 'Navigatøren',
+  app: 'tilganger.no',
   slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger',
-  bunntekst: 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.',
+  bunntekst: 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.',
   egneRoller: 'Ditt arbeidsområde',
   obs: 'obs: Ikke en funksjon i Altinn',
   skreddersyddMerke: 'Skreddersydd pakke – finnes ikke i Altinn i dag',
@@ -93,7 +93,7 @@ export const T = {
   slikFungererDet: 'Slik fungerer det',
   steg: [
     ['Logg inn med e-post', 'Skriv e-postadressen din og få en engangslenke. Ingen passord.'],
-    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. Navigatøren varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
+    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. tilganger.no varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
     ['Se samlet tilgang', 'Alle tjenester og handlinger rollen gir, med hvor hver tilgang kommer fra og hva som overlapper.'],
     ['Del og eksporter', 'Kolleger kan lese via en delingslenke. Eksporter til PDF, Word, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
@@ -124,7 +124,7 @@ export const T = {
   brukAnnenEpost: 'Bruk en annen e-post',
   ikkeFaattTittel: 'Ikke fått e-posten?',
   ikkeFaattPunkter: [
-    'Sjekk søppelpost og karantene. Avsender er Navigatøren.',
+    'Sjekk søppelpost og karantene. Avsender er tilganger.no.',
     'Sjekk at adressen er skrevet riktig.',
     'Du kan be om en ny lenke etter 60 sekunder, høyst fem ganger i timen.',
   ],
@@ -437,7 +437,7 @@ export const T = {
   eksportLastet: (f) => `Lastet ned ${f}.`,
   utskriftTips: 'Velg «Lagre som PDF» i utskriftsdialogen.',
   dokTittel: (r) => `Samlet tilgang – ${r}`,
-  dokGenerert: (dato, ws) => `Generert ${dato} fra arbeidsområdet «${ws}» i Navigatøren.`,
+  dokGenerert: (dato, ws) => `Generert ${dato} fra arbeidsområdet «${ws}» på tilganger.no.`,
   dokKilde: 'Kilde: Altinns åpne API-er. Den egne rollen gir ingen tilganger i Altinn.',
   dokFelt: { behov: 'Tjenestelig behov', ansvarlig: 'Ansvarlig', kilder: 'Kilder' },
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installere Navigatøren</title>
-<meta name="claude:search" content="Veiledning steg for steg for å installere Navigatøren på en egen Ubuntu- eller Debian-server med installasjonsskriptet. Du skriver inn domenet øverst, kopierer ferdig utfylte kommandoer, krysser av stegene og ser fremdriften. Rolig petrol-grønn stil med terminalutdrag, sjekklister og en sammenleggbar feilsøkingsliste, som en installasjonsguide eller runbook.">
+<title>Installere tilganger.no</title>
+<meta name="claude:search" content="Veiledning steg for steg for å installere tilganger.no på en egen Ubuntu- eller Debian-server med installasjonsskriptet. Du skriver inn domenet øverst, kopierer ferdig utfylte kommandoer, krysser av stegene og ser fremdriften. Rolig petrol-grønn stil med terminalutdrag, sjekklister og en sammenleggbar feilsøkingsliste, som en installasjonsguide eller runbook.">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#eef6f2,#0b1513);--flate:light-dark(#ffffff,#12201d);--ink:light-dark(#0d2b27,#e3efeb);--dempet:light-dark(#4a605d,#a9bdb7);
@@ -169,14 +169,14 @@ footer{padding-block:28px;color:var(--dempet);font-size:15px}
 <header class="band">
  <div class="indre topp">
   <div>
-   <p class="merke"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 5l4 9-4 9-4-9z" fill="currentColor"/></svg>Navigatøren · flytting til egen server</p>
-   <h1>Installere Navigatøren på egen server</h1>
-   <p class="ingress">Ett skript gjør jobben: <code>installer-server.sh</code> setter opp Navigatøren med HTTPS og automatisk oppdatering fra GitHub. Du svarer på noen spørsmål, gjør to ting i GitHub når skriptet ber om det, og krysser av her underveis.</p>
+   <p class="merke"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 5l4 9-4 9-4-9z" fill="currentColor"/></svg>tilganger.no · flytting til egen server</p>
+   <h1>Installere tilganger.no på egen server</h1>
+   <p class="ingress">Ett skript gjør jobben: <code>installer-server.sh</code> setter opp tilganger.no med HTTPS og automatisk oppdatering fra GitHub. Du svarer på noen spørsmål, gjør to ting i GitHub når skriptet ber om det, og krysser av her underveis.</p>
   </div>
   <form class="oppsett" id="oppsett" aria-labelledby="oppsett-tittel">
    <h2 id="oppsett-tittel">Fyll inn, så blir kommandoene dine</h2>
    <p class="jsmerk" id="utenjs">Skriptet på siden kjører ikke her (nettstedet eller nettleseren sperrer det). Kommandoene viser eksempeldomenet navigator.eksempel.no og grenen main; bytt dem ut selv. Kopiering og lagring av avkrysninger virker ikke. Åpne veiledningen i claude.ai for å bruke dem.</p>
-   <label class="felt" for="domene">Domene for Navigatøren</label>
+   <label class="felt" for="domene">Domene for tilganger.no</label>
    <input type="text" id="domene" name="domene" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="navigator.eksempel.no" aria-describedby="domene-hjelp domene-feil">
    <p class="hjelp" id="domene-hjelp">Bare vertsnavnet, for eksempel navigator.eksempel.no. Kommandoene på siden oppdateres mens du skriver.</p>
    <p class="feilmld" id="domene-feil" hidden>Skriv et vertsnavn som navigator.eksempel.no (bokstaver, tall, bindestrek og punktum).</p>
@@ -222,7 +222,7 @@ footer{padding-block:28px;color:var(--dempet);font-size:15px}
  <div class="indre">
   <h2 id="far-t">Dette får du når skriptet er ferdig</h2>
   <div class="to">
-   <div class="kort"><h3>Eget domene med HTTPS</h3><p>Navigatøren på <strong>https://<span data-v="d">navigator.eksempel.no</span>/</strong>, med sertifikat fra Let's Encrypt som fornyes selv (eller et sertifikat du har). Vanlig http sender videre til https.</p></div>
+   <div class="kort"><h3>Eget domene med HTTPS</h3><p>tilganger.no på <strong>https://<span data-v="d">navigator.eksempel.no</span>/</strong>, med sertifikat fra Let's Encrypt som fornyes selv (eller et sertifikat du har). Vanlig http sender videre til https.</p></div>
    <div class="kort"><h3>Automatisk oppdatering fra GitHub</h3><p>Når noe flettes inn i grenen serveren følger, kommer det ut innen et minutt. Hver ny utgave sjekkes før byttet, og rulles tilbake hvis noe feiler.</p></div>
    <div class="kort"><h3>Ferske data fra Altinn</h3><p>Første henting gjøres under installasjonen. Etterpå sjekker en ping hver time om noe er endret (kl. 06–02), og alt hentes på nytt kl. 04. Pingen setter du opp etterpå.</p></div>
    <div class="kort"><h3>Ditt arbeidsområde</h3><p>Innlogging med lenke på e-post (SMTP). Arbeidsområdene lagres i <code>/var/lib/datanavigator</code>, utenfor webroten. Skriptet kaller det noen steder fortsatt «Egne roller».</p></div>
@@ -315,7 +315,7 @@ less installer-server.sh</code></pre></div>
    <div class="tab"><table class="stack">
     <thead><tr><th scope="col">Skriptet spør</th><th scope="col">Du svarer</th></tr></thead>
     <tbody>
-     <tr><td>Domenenavn for Navigatøren</td><td>Spørres ikke: gitt med <code>--domene <span data-v="d">navigator.eksempel.no</span></code>.</td></tr>
+     <tr><td>Domenenavn for tilganger.no</td><td>Spørres ikke: gitt med <code>--domene <span data-v="d">navigator.eksempel.no</span></code>.</td></tr>
      <tr><td>Har du allerede et sertifikat for <span data-v="d">navigator.eksempel.no</span> (ellers hentes et fra Let's Encrypt med certbot)? [j/N]</td><td>Enter (nei) for Let's Encrypt. Svarer du j, spør det om sertifikatfil (fullchain, PEM) og privatnøkkel med full sti.</td></tr>
      <tr><td>E-post til Let's Encrypt (varsler om sertifikatet)</td><td>En adresse som leses, for varsler om fornyelse. Så sjekker skriptet DNS.</td></tr>
      <tr><td>Sette opp SMTP nå (e-post med innloggingslenker; kan fylles inn senere)? [J/n]</td><td>Enter hvis du har SMTP-kontoen klar. Da kommer: SMTP-vert, SMTP-port [587], Kryptering [tls] (ssl for 465), SMTP-bruker og SMTP-passord.</td></tr>
@@ -371,7 +371,7 @@ less installer-server.sh</code></pre></div>
 
   <article class="steg" id="s-7">
    <div class="steghode"><h3><span class="nr">7.</span> Første datahenting</h3><label class="gjortvalg"><input type="checkbox" id="s-7-c"> Gjort<span class="skjult">: steg 7</span></label></div>
-   <p>Skriptet henter data fra Altinn og viser fremdriften. Det tar vanligvis 1–2 minutter. Lykkes det ikke, bruker Navigatøren datafilene fra git til en henting lykkes, og årsaken står i <code>/var/lib/datanavigator/logg/oppdatering.logg</code>.</p>
+   <p>Skriptet henter data fra Altinn og viser fremdriften. Det tar vanligvis 1–2 minutter. Lykkes det ikke, bruker tilganger.no datafilene fra git til en henting lykkes, og årsaken står i <code>/var/lib/datanavigator/logg/oppdatering.logg</code>.</p>
    <div class="ut"><p>Slik ser det ut når det gikk bra (utdrag)</p><pre tabindex="0"><code>  Hentingen er startet. Den tar vanligvis 1–2 minutter …
   ✔ Dataene er hentet (…), og data/.aktiv peker på den nye versjonen</code></pre></div>
   </article>
@@ -410,7 +410,7 @@ less installer-server.sh</code></pre></div>
    <div class="steghode"><h3><span class="nr">11.</span> Sammendrag med hemmelighetene</h3><label class="gjortvalg"><input type="checkbox" id="s-11-c"> Gjort<span class="skjult">: steg 11</span></label></div>
    <p>Hemmelighetene og innstillingene lagres i <code>/root/navigatoren-oppsett.txt</code> (bare root kan lese den). Neste del sier hva du gjør med den.</p>
    <div class="ut"><p>Slik ser det ut når alt gikk bra</p><pre tabindex="0"><code>  ✔ Hemmelighetene og innstillingene står i /root/navigatoren-oppsett.txt (0600, bare root).
-━━━ Ferdig: 44 ✔, 0 ✘. Navigatøren kjører på https://<span data-v="d">navigator.eksempel.no</span>/ ━━━</code></pre></div>
+━━━ Ferdig: 44 ✔, 0 ✘. tilganger.no kjører på https://<span data-v="d">navigator.eksempel.no</span>/ ━━━</code></pre></div>
    <p>Antallet ✔ varierer. Står det «Ferdig med … ✘. Dette må rettes», er hver feil listet. Rett dem og kjør skriptet på nytt.</p>
   </article>
  </div>
@@ -436,17 +436,17 @@ less installer-server.sh</code></pre></div>
 
   <article class="steg" id="e-ping">
    <div class="steghode"><h3>Ping og overvåking</h3><label class="gjortvalg"><input type="checkbox" id="e-ping-c"> Gjort<span class="skjult">: ping og overvåking</span></label></div>
-   <p>Dette gjør ikke skriptet. Utrulleren har sin egen cron, men pingen som ber om ny datahenting, og overvåkingen, settes opp på en <strong>annen server</strong> (INSTALL.md, avsnitt 7). Da varsler overvåkingen også når Navigatøren-serveren er nede. Lag en egen bruker og legg oppdateringsnøkkelen i en fil bare den kan lese; lim inn nøkkelen fra passordhvelvet når kommandoen spør (den vises ikke).</p>
+   <p>Dette gjør ikke skriptet. Utrulleren har sin egen cron, men pingen som ber om ny datahenting, og overvåkingen, settes opp på en <strong>annen server</strong> (INSTALL.md, avsnitt 7). Da varsler overvåkingen også når tilganger.no-serveren er nede. Lag en egen bruker og legg oppdateringsnøkkelen i en fil bare den kan lese; lim inn nøkkelen fra passordhvelvet når kommandoen spør (den vises ikke).</p>
    <div class="kodeblokk"><div class="kodehode"><span>På den andre serveren</span><button type="button" class="knapp kopier" aria-label="Kopier: På den andre serveren (Ping og overvåking)">Kopier</button></div><pre tabindex="0"><code>sudo adduser --disabled-password --gecos '' navigator-ping
 sudo -u navigator-ping bash -c 'umask 077; read -rs -p "Oppdateringsnøkkel: " n; echo; printf "X-Oppdater-Nokkel: %s\n" "$n" &gt; ~/.navigator-nokkel'
 sudo crontab -u navigator-ping -e</code></pre></div>
    <p>Lim inn disse linjene (de samme som skriptet skrev ut i steg 9). Cron sender utskriften på e-post når noe ikke er i orden. Det forutsetter at den andre serveren kan sende e-post, og at <code>MAILTO</code> i crontaben (eller brukerens lokale e-post) når fram til deg.</p>
-   <div class="kodeblokk"><div class="kodehode"><span>Crontab for navigator-ping</span><button type="button" class="knapp kopier" aria-label="Kopier: Crontab for navigator-ping (Ping og overvåking)">Kopier</button></div><pre tabindex="0"><code><span class="k"># Navigatøren: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.</span>
+   <div class="kodeblokk"><div class="kodehode"><span>Crontab for navigator-ping</span><button type="button" class="knapp kopier" aria-label="Kopier: Crontab for navigator-ping (Ping og overvåking)">Kopier</button></div><pre tabindex="0"><code><span class="k"># tilganger.no: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.</span>
 17 * * * * curl -fsS --max-time 30 --retry 2 --retry-delay 60 -H @"$HOME/.navigator-nokkel" https://<span data-v="d">navigator.eksempel.no</span>/api/oppdater &gt;/dev/null
 <span class="k"># Overvåking hver morgen: varsle (cron sender utskriften på e-post) hvis siste henting feilet, henger eller er eldre enn et døgn.</span>
-40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://<span data-v="d">navigator.eksempel.no</span>/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
+40 6 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://<span data-v="d">navigator.eksempel.no</span>/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "tilganger.no: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og /var/lib/datanavigator/logg/oppdatering.logg"
 <span class="k"># Overvåking av utrullingen fra GitHub hver time.</span>
-45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://<span data-v="d">navigator.eksempel.no</span>/api/utrulling | grep -q '"iOrden": true' || echo "Navigatøren: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"</code></pre></div>
+45 * * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://<span data-v="d">navigator.eksempel.no</span>/api/utrulling | grep -q '"iOrden": true' || echo "tilganger.no: utrullingen fra GitHub er ikke i orden – se /api/utrulling og /var/lib/navigator-utrulling/logg/utrulling.logg"</code></pre></div>
    <p>Har du ingen annen server, sier README at pingen også kan kjøres på selve serveren, men da varsler ingen når serveren er nede. En overvåkingstjeneste som kan sende egne hoder, går også an.</p>
   </article>
 
@@ -495,7 +495,7 @@ sudo bash installer-server.sh --smtp-vert <span class="k">smtp.eksempel.no</span
    <li><label><input type="checkbox" id="f-ws"><span>Arbeidsområder i testutgaven følger ikke med<small>De slettes med testutgaven. Skal noe tas vare på, må det lages på nytt i Ditt arbeidsområde på den nye serveren.</small></span></label></li>
    <li><label><input type="checkbox" id="f-kontoer"><span>Ekte kontoer i Ditt arbeidsområde på webhotellet er flyttet, eller det finnes ingen<small>Skriptet lager en ny <code>hemmelighet</code>, og uten den gamle finnes ikke kontoene og delingslenkene. Skal de være med: kopier lagringsmappa fra webhotellet til <code>/var/lib/datanavigator</code> (eier www-data, 0700), og legg den gamle <code>hemmelighet</code> inn i <code>/var/www/navigator/delt/konfig/roller.php</code> med sudoedit (skriptet beholder den ved nye kjøringer). Fremgangsmåten står i INSTALL.md, avsnitt 10.</small></span></label></li>
    <li><label><input type="checkbox" id="f-tekster"><span>Tekster endret med «Rediger tekster» i testutgaven er lagt inn i koden<small>De lagres ikke på serveren. Legg dem inn i repoet (på grenen serveren følger) før eller etter flyttingen; da kommer de ut med den automatiske oppdateringen.</small></span></label></li>
-   <li><label><input type="checkbox" id="f-dns"><span>DNS er flyttet til den nye serveren før skriptet kjøres<small>Let's Encrypt trenger at domenet peker på den nye serveren. Senk gjerne TTL på DNS-posten et døgn før, så byttet slår raskt gjennom. Fra byttet og til skriptet er ferdig med steg 5, svarer den nye serveren med Apaches standardside, så Navigatøren er nede en stund. Vil du unngå det, kan du prøve installasjonen på et nytt underdomene først og så kjøre skriptet på nytt med det endelige domenet og <code>--bytt-domene</code> (og rette Payload URL i webhooken i GitHub).</small></span></label></li>
+   <li><label><input type="checkbox" id="f-dns"><span>DNS er flyttet til den nye serveren før skriptet kjøres<small>Let's Encrypt trenger at domenet peker på den nye serveren. Senk gjerne TTL på DNS-posten et døgn før, så byttet slår raskt gjennom. Fra byttet og til skriptet er ferdig med steg 5, svarer den nye serveren med Apaches standardside, så tilganger.no er nede en stund. Vil du unngå det, kan du prøve installasjonen på et nytt underdomene først og så kjøre skriptet på nytt med det endelige domenet og <code>--bytt-domene</code> (og rette Payload URL i webhooken i GitHub).</small></span></label></li>
    <li><label><input type="checkbox" id="f-av"><span>Webhotellet slås av først når den nye serveren er i orden<small>Vent til sluttsjekken har 0 ✘, ping og overvåking er satt opp, og du har logget inn i Ditt arbeidsområde. La webhotellet stå noen dager som reserve mens gamle DNS-svar går ut, og stopp pingen dit.</small></span></label></li>
   </ul>
   <p>Webhotellet bruker trinnvis henting (og eventuelt besøksdrevet oppdatering). På egen server trengs ikke det: skriptet setter opp samlet henting med ping hver time.</p>
@@ -518,7 +518,7 @@ sudo bash installer-server.sh --smtp-vert <span class="k">smtp.eksempel.no</span
   <details><summary>«Grenen … finnes ikke» eller curl gir 404 i steg C</summary><div><p>Grennavnet er feil, eller skriptet finnes ikke på grenen ennå (se <a href="#gren">Velg gren</a>).</p></div></details>
   <details><summary>Webhooken: 401 «Ugyldig signatur», 415, eller ingen levering</summary><div><p>401: Secret i GitHub er ikke lik den skriptet viste. 415: Content type må være <code>application/json</code>. Ingen levering: feil Payload URL, eller brannmuren slipper ikke GitHub inn på 443. Rett, og trykk Redeliver.</p></div></details>
   <details><summary>Ditt arbeidsområde gir 503 «… ikke ferdig satt opp (…)»</summary><div><p>Årsaken står i parentesen: konfig mangler, e-post i logg-modus, <code>basisUrl</code> ikke <code>https://</code>, lagringen i webroten, konfigfila i lagringsmappa, eller SMTP uten TLS.</p></div></details>
-  <details><summary>E-post: 503 med kode epost, eller SMTP ✘ i sluttsjekken</summary><div><p>Feilloggen har linja <code>Navigatøren-roller: e-post feilet: SMTP: …</code>. «får ikke kontakt»: vert, port eller brannmur. «STARTTLS feilet»: sertifikatet passer ikke til verten, eller <code>cafil</code> mangler for en intern CA. «tjeneren tilbyr ikke STARTTLS»: bruk 587 med tls eller 465 med ssl. «535»: feil bruker eller passord. «550»: avsenderen eller mottakeren avvises. Kommer e-posten ikke fram uten feil: sjekk søppelpost og SPF, DKIM og DMARC.</p></div></details>
+  <details><summary>E-post: 503 med kode epost, eller SMTP ✘ i sluttsjekken</summary><div><p>Feilloggen har linja <code>tilganger.no-roller: e-post feilet: SMTP: …</code>. «får ikke kontakt»: vert, port eller brannmur. «STARTTLS feilet»: sertifikatet passer ikke til verten, eller <code>cafil</code> mangler for en intern CA. «tjeneren tilbyr ikke STARTTLS»: bruk 587 med tls eller 465 med ssl. «535»: feil bruker eller passord. «550»: avsenderen eller mottakeren avvises. Kommer e-posten ikke fram uten feil: sjekk søppelpost og SPF, DKIM og DMARC.</p></div></details>
   <details><summary><code>/api/…</code> gir 404 fra Apache (HTML, ikke JSON)</summary><div><p><code>mod_rewrite</code> er ikke på, eller <code>AllowOverride</code> er ikke <code>All</code>.</p></div></details>
   <details><summary>Siden er blank: «Refused to execute inline script»</summary><div><p>CSP-hashen stemmer ikke med skriptet i <code>index.html</code>. <code>php navigator/verktoy/test-api.php https://<span data-v="d">navigator.eksempel.no</span></code> skriver ut den riktige.</p></div></details>
   <details><summary>Datahentingen feiler: «Fant ikke ikon …», nettfeil eller «serialize_precision må være -1»</summary><div><p>Serveren når ikke platform.altinn.no eller altinncdn.no (brannmur eller mellomtjener). De gamle dataene gjelder til en henting lykkes. For <code>serialize_precision</code>: sett <code>-1</code> i <code>php.ini</code> og start PHP på nytt. Loggen er <code>/var/lib/datanavigator/logg/oppdatering.logg</code>.</p></div></details>

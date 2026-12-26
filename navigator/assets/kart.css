@@ -1,5 +1,5 @@
 /* Datakart (#/datakart): stil for kart.js. Lastes først når kartet åpnes.
- * Alle farger er Navigatørens variabler fra temaer.css, så kartet følger fargetemaet.
+ * Alle farger er nettstedets variabler fra temaer.css, så kartet følger fargetemaet.
  * Plassering og størrelse på noder, navn og merkelapper regnes ut i kart.js og står som style-attributter. */
 
 .kart-side { max-width: 100%; }
@@ -315,7 +315,7 @@
 .kart-ft-hl { padding: 0 4px; border: 1px solid var(--ab2); border-radius: 8px; background: var(--accentSoft); font-size: 11px; line-height: 16px; color: var(--accentInk); }
 .kart-ft-tema { max-width: 900px; margin: 14px 0 0; font-size: 14px; color: var(--text2); }
 
-/* søketreff i Navigatørens søkepanel */
+/* søketreff i nettstedets søkepanel */
 .kart-treff { padding: 2px 0 6px; }
 .kart-treff-gruppe { margin: 8px 8px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .kart-treff-liste { list-style: none; margin: 0; padding: 0; }

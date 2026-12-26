@@ -32,6 +32,7 @@ $KONFIG = [
     'lagring' => $LAGRING,
     'hemmelighet' => $HEMMELIGHET,
     'epost' => ['metode' => 'logg'],
+    'skribenter' => ['Skribent@eksempel.kommune.no' => 'Kari Skribent'],
     'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 5, 'ipPerTime' => 60, 'invitasjonerPerTime' => 20],
 ];
 file_put_contents("$TMP/konfig.php", "<?php return " . var_export($KONFIG, true) . ";\n");
@@ -211,7 +212,7 @@ function les_fil(string $fil): ?array
     return is_array($v) ? $v : null;
 }
 
-/** Lagrer en fil direkte på disken (med rettighet 0600, som Navigatøren). */
+/** Lagrer en fil direkte på disken (med rettighet 0600, som tilganger.no). */
 function skriv_fil(string $fil, array $d): void
 {
     file_put_contents($fil, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -471,7 +472,7 @@ sjekk('når en redaktør åpner arbeidsområdet, lagres flyttingen (agent fjerne
     && ($rr['pakker'] ?? null) === ['lonn', 'hovedadministrator', 'vergemal-nav-pensjon'] && ($rr['altinnRoller'] ?? null) === ['kontaktperson-kommune']
     && ($hadmLagret()['pakker'] ?? null) === ['lonn', 'hovedadministrator', 'vergemal-nav-pensjon']
     && ($hadmLagret()['altinnRoller'] ?? null) === ['kontaktperson-kommune', 'agent'], json_encode([$rr, $hadmLagret()]));
-sjekk('… med én linje i endringsloggen fra Navigatøren', count($lg) === $antLogg + 1 && ($lg[0]['av'] ?? '') === 'Navigatøren' && ($lg[0]['type'] ?? '') === 'rolle.endret'
+sjekk('… med én linje i endringsloggen fra tilganger.no', count($lg) === $antLogg + 1 && ($lg[0]['av'] ?? '') === 'tilganger.no' && ($lg[0]['type'] ?? '') === 'rolle.endret'
     && ($lg[0]['objekt'] ?? '') === 'Gammel hovedadministrator'
     && ($lg[0]['detaljer'] ?? '') === '«Hovedadministrator» og «Nav - Pensjon» er tilgangspakker i Altinn 3 og er flyttet fra roller til tilgangspakker. Samlet tilgang er regnet ut på nytt.',
     json_encode($lg[0] ?? null, JSON_UNESCAPED_UNICODE));
@@ -905,7 +906,7 @@ sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem'][
 $MID = $x['json']['medlem']['id'] ?? '';
 sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'Invitasjonen er sendt av p***@e***.no.')
     && !str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
-sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_contains(siste_epost($RED), "Emne: Du er invitert som redaktør av et arbeidsområde i Navigatøren\n")
+sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_contains(siste_epost($RED), "Emne: Du er invitert som redaktør av et arbeidsområde på tilganger.no\n")
     && !preg_match('/^Emne:.*Eksempel kommune/m', siste_epost($RED)) && str_contains(siste_epost($RED), '«Eksempel kommune – oppvekst»'), siste_epost($RED));
 sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
 $ti = lenke_til($RED);
@@ -1213,6 +1214,38 @@ touch($fremmed, time() - 9 * 86400);
 $x = $rydd();
 sjekk('… og den ukjente lenkefila slettes når den er eldre enn en lenke kan leve (8 dager)', $x['status'] === 200 && !is_file($fremmed), vis($x));
 
+echo "innlegg (Tips og nytt og tekstene på Om-siden)\n";
+$SKR = logg_inn('skribent@eksempel.kommune.no')['nokkel'];
+$x = hent('GET', '/api/innlegg');
+sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'enkelttilganger'], vis($x));
+$ny = ['tittel' => 'Nytt om pakker', 'tekst' => 'Se [[pakke:hovedadministrator]] og [[eier:finnes-ikke|den gamle]].', 'utkast' => true];
+sjekk('POST uten innlogging gir 401, og som en annen enn skribenten 403', hent('POST', '/api/innlegg', $ny)['status'] === 401 && hent('POST', '/api/innlegg', $ny, n($NE))['status'] === 403);
+$x = hent('POST', '/api/innlegg', $ny, n($SKR));
+$iid = $x['json']['id'] ?? '';
+sjekk('skribenten lagrer et utkast; navnene kommer fra dataene, og et objekt som ikke finnes, er null', $x['status'] === 201 && ($x['json']['forfatter'] ?? '') === 'Kari Skribent'
+    && $x['json']['objekter'] === ['pakke:hovedadministrator' => 'Hovedadministrator', 'eier:finnes-ikke' => null], vis($x));
+sjekk('utkastet vises bare for skribenten', !in_array($iid, array_column(hent('GET', '/api/innlegg')['json']['innlegg'], 'id'), true)
+    && !in_array($iid, array_column(hent('GET', '/api/innlegg', null, n($NE))['json']['innlegg'], 'id'), true) && in_array($iid, array_column(hent('GET', '/api/innlegg', null, n($SKR))['json']['innlegg'], 'id'), true));
+$forst = $x['json']['endret'];
+$x = hent('PUT', "/api/innlegg/$iid", ['utkast' => false, 'endret' => $forst] + $ny, n($SKR));
+sjekk('lagt ut: alle ser det, øverst', $x['status'] === 200 && (hent('GET', '/api/innlegg')['json']['innlegg'][0]['id'] ?? '') === $iid, vis($x));
+$tid = $x['json']['tid'];
+sjekk('lagring på en gammel utgave gir 409, og uten rettigheter 403', hent('PUT', "/api/innlegg/$iid", ['endret' => $forst] + $ny, n($SKR))['status'] === 409
+    && hent('PUT', "/api/innlegg/$iid", ['endret' => $x['json']['endret']] + $ny, n($NE))['status'] === 403 && hent('DELETE', "/api/innlegg/$iid", null, n($NE))['status'] === 403);
+sleep(1);
+$x = hent('PUT', "/api/innlegg/$iid", ['tittel' => 'Rettet', 'utkast' => false, 'endret' => $x['json']['endret']] + $ny, n($SKR));
+sjekk('en rettelse endrer ikke datoen', $x['status'] === 200 && $x['json']['tid'] === $tid && $x['json']['tittel'] === 'Rettet', vis($x));
+sjekk('tom tittel og tom tekst avvises', hent('POST', '/api/innlegg', ['tittel' => ' ', 'tekst' => 'x'], n($SKR))['status'] === 400 && hent('POST', '/api/innlegg', ['tittel' => 'x', 'tekst' => ''], n($SKR))['status'] === 400);
+$x = hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'Hva dette er', 'tekst' => 'Min tekst.', 'endret' => null], n($SKR));
+$g = hent('GET', '/api/innlegg')['json'];
+sjekk('en tekst på Om-siden ligger i «tekster», ikke blant innleggene', $x['status'] === 201 && ($g['tekster']['om-hva']['tittel'] ?? '') === 'Hva dette er' && !in_array('om-hva', array_column($g['innlegg'], 'id'), true), vis($x));
+sjekk('Om-teksten: gammel utgave gir 409, ukjent innlegg 404', hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'x', 'tekst' => 'y', 'endret' => null], n($SKR))['status'] === 409 && hent('PUT', '/api/innlegg/finnes-ikke', $ny, n($SKR))['status'] === 404);
+$e = array_column(hent('GET', '/api/innlegg')['json']['innlegg'], 'endret', 'id')[$iid];
+sjekk('slett; med en gammel utgave 409', hent('DELETE', '/api/innlegg/om-hva', ['endret' => $x['json']['endret']], n($SKR))['status'] === 200 && hent('DELETE', "/api/innlegg/$iid", ['endret' => $forst], n($SKR))['status'] === 409
+    && hent('DELETE', "/api/innlegg/$iid", ['endret' => $e], n($SKR))['status'] === 200
+    && hent('GET', '/api/innlegg')['json']['tekster'] === [] && count(hent('GET', '/api/innlegg')['json']['innlegg']) === 2);
+hent('DELETE', '/api/konto', null, n($SKR));
+
 echo "logg ut, fjern e-post, slett arbeidsområdet\n";
 $x = hent('DELETE', '/api/konto', null, n($NE));
 sjekk('eier kan ikke fjerne e-postadressen (409, må overføre eller slette først)', $x['status'] === 409 && ($x['json']['kode'] ?? '') === 'eier', vis($x));
@@ -1321,13 +1354,13 @@ $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller w
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
 echo "e-postene: navn og bunntekst\n";
-$BUNN = "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
+$BUNN = "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 $eposter = array_values(array_filter(preg_split('/^---- /m', (string) @file_get_contents("$LAGRING/epost.logg")), fn($d) => str_contains($d, 'Emne:')));
 $utenBunn = array_filter($eposter, fn($d) => !str_ends_with(rtrim($d), $BUNN));
 sjekk('alle ' . count($eposter) . ' e-poster har bunnteksten som de to siste linjene', count($eposter) > 3 && $utenBunn === [], substr((string) reset($utenBunn), -300));
-sjekk('e-postene heter «Navigatøren» (emne og hilsen) og nevner aldri «Datanavigator»', $eposter !== []
+sjekk('e-postene heter «tilganger.no» (emne og hilsen) og nevner aldri «Datanavigator»', $eposter !== []
     && array_filter($eposter, fn($d) => stripos($d, 'datanavigator') !== false || stripos($d, 'navigatoren') !== false) === []
-    && array_filter($eposter, fn($d) => !str_contains($d, "Hilsen\nNavigatøren\n") || !preg_match('/^Emne: .*Navigatøren/m', $d)) === []);
+    && array_filter($eposter, fn($d) => !str_contains($d, "Hilsen\ntilganger.no\n") || !preg_match('/^Emne: .*tilganger.no/m', $d)) === []);
 
 echo "ingen e-postadresse i noe svar\n";
 $lekk = [];

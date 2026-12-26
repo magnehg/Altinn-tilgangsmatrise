@@ -1,4 +1,4 @@
-# Testene for Navigatøren. Kjøres for hver push og hver pull request.
+# Testene for tilganger.no. Kjøres for hver push og hver pull request.
 #
 # Når konfig/utrulling.php på serveren har github.krevGronneSjekker => true, rulles en commit på main bare ut når alle
 # sjekkene her (check runs) er grønne. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
@@ -59,7 +59,7 @@ jobs:
 
       - name: Automatisk oppdatering (test-utrulling.php)
         run: |
-          git config --global user.name "Navigatøren CI"
+          git config --global user.name "tilganger.no CI"
           git config --global user.email "ci@example.invalid"
           php navigator/verktoy/test-utrulling.php 8801
 

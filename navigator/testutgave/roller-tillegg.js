@@ -1,5 +1,5 @@
 /* ==========================================================================================================
- * Navigatøren, testutgaven – tillegg til roller.js (limes inn på slutten av roller.js av bygg-testutgave.py).
+ * tilganger.no, testutgaven – tillegg til roller.js (limes inn på slutten av roller.js av bygg-testutgave.py).
  * Koden kjører i samme modul som roller.js og bruker hjelperne der (h, knapp, felt, dialog, rapi, sett …).
  * Funksjonene under erstatter dem med samme navn i roller.js (de opprinnelige er omdøpt i patcher.py):
  * innlogging med e-post → delingskode og claude-bruker-id; nedlasting → «Kopier»; delingslenke → delingskode.
@@ -18,7 +18,7 @@ const TU_TEKSTER = {
   ],
   steg: [
     ['Opprett eller åpne', 'Opprett et arbeidsområde, eller åpne et med delingskoden. Du bruker claude.ai-innloggingen din; ingen passord.'],
-    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. Navigatøren varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
+    ['Bygg en rolle', 'Legg til Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger i én liste. tilganger.no varsler når enkelttilgangene dekker det meste av en offisiell pakke.'],
     ['Se samlet tilgang', 'Alle tjenester og handlinger rollen gir, med hvor hver tilgang kommer fra og hva som overlapper.'],
     ['Del og kopier', 'Kolleger kan lese med delingskoden. Kopier samlet tilgang som tabell, CSV, JSON for integrasjonsoppsett eller ArchiMate for arkitekturverktøy.'],
   ],
@@ -167,7 +167,7 @@ function wsLinje(ws, aktiv, lesemodus = false) {
 }
 
 /* ---------- hvem kan lagre (capability user: isOwner() og can('data.write'); se tilkobling.js) ---------- */
-const TU_LES_FORKLARING = 'Du kan se Navigatøren og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
+const TU_LES_FORKLARING = 'Du kan se tilganger.no og prøve eksemplet, men ikke opprette arbeidsområder i testutgaven. Det krever at eieren gir deg tilgang som redaktør.';
 const TU_AVVIST_FORKLARING = 'Lagringen i claude.ai avviste skrivingen, så feltene er skrivebeskyttet resten av besøket. Du kan fortsatt lese, åpne med delingskode og prøve eksemplet. For å lagre må eieren gi deg tilgang som redaktør.';
 /** 'ja' (eier eller kan lagre), 'nei' (kan ikke lagre, ikke innlogget, eller en lagring er avvist i besøket) eller
  *  'ukjent' (claude.ai svarte ikke på can(): som før, til en lagring eventuelt avvises). */
@@ -289,7 +289,7 @@ function visIngenLagring(venter) {
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-ingen-lagring' },
     overlinje(T.forsideOverlinje),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
-    avsnitt('Ditt arbeidsområde lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av Navigatøren – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
+    avsnitt('Ditt arbeidsområde lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av tilganger.no – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,
     h('div', { class: 'r-knapperad' }, knapp('Prøv igjen', { klasse: 'primar', id: 'r-prov-igjen', onclick: () => C.vis() }), lenkeKnapp('Til Utforsk', '#/'))),
     eksKort('r-prov-eksempel-uten')));
@@ -427,7 +427,7 @@ function visNokkel(ws) {
   tatt.addEventListener('change', () => { videre.disabled = !tatt.checked; });
   // Last ned delingskoden som en tekstfil (brukeren bekrefter nedlastingen i claude.ai).
   const filnavn = `delingskode-${String(ws.arbeidsomrade.navn).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arbeidsomrade'}.txt`;
-  const filtekst = `Navigatøren (testutgaven) – delingskode\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nDelingskode: ${kode}\r\n\r\nDen som har delingskoden, kan lese arbeidsområdet.\r\nUten koden kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
+  const filtekst = `tilganger.no (testutgaven) – delingskode\r\n\r\nArbeidsområde: ${ws.arbeidsomrade.navn}\r\nDelingskode: ${kode}\r\n\r\nDen som har delingskoden, kan lese arbeidsområdet.\r\nUten koden kan dataene ikke hentes fram igjen. Oppbevar filen trygt, og del den bare med dem som skal se rollene.\r\n`;
   const lastNed = knapp('Last ned koden som tekstfil', { klasse: 'sekundar', id: 'r-last-ned-nokkel', onclick: async () => {
     lastNed.disabled = true;
     const r = await tuLastNedTekst(filnavn, filtekst);

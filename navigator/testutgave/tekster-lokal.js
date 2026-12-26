@@ -1,7 +1,7 @@
-/* Navigatøren, testutgaven – merket «Testutgave», og «Rediger tekster».
+/* tilganger.no, testutgaven – merket «Testutgave», og «Rediger tekster».
  *
  * Tekstene som kan redigeres, er de faste tekstene i kildekoden: tekstfilene assets/roller-tekster.js (Egne roller) og
- * assets/navigator-tekster.js (resten av Navigatøren, laget av bygg-testutgave.py fra app.js, kart.js, index.html og
+ * assets/navigator-tekster.js (resten av tilganger.no, laget av bygg-testutgave.py fra app.js, kart.js, index.html og
  * Egne roller-filene). Data fra Altinn (navn, titler, beskrivelser, tall) og tekst brukerne har skrevet, kan ikke redigeres.
  *
  * To slags tekster:
@@ -1145,7 +1145,7 @@ function redigerDialog(enhet) {
   const kommando = (k, v) => { gjenopprett(); document.execCommand('styleWithCSS', false, false); document.execCommand(k, false, v); husk(); };
   const adresse = h('input', { id: 'tu-lenke-adresse', class: 'felt tu-lenkefelt', type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://… eller #/om' });
   const lenkerad = h('div', { class: 'tu-lenkerad', hidden: true },
-    h('label', { for: 'tu-lenke-adresse', class: 'tu-etikett' }, 'Lenkeadresse (https:, mailto: eller en side i Navigatøren som #/om)'), adresse,
+    h('label', { for: 'tu-lenke-adresse', class: 'tu-etikett' }, 'Lenkeadresse (https:, mailto: eller en side på tilganger.no som #/om)'), adresse,
     h('div', { class: 'tu-knapper' },
       h('button', { type: 'button', class: 'knapp primar liten', id: 'tu-sett-lenke', onclick: () => {
         const href = tryggHref(adresse.value);
@@ -1242,7 +1242,7 @@ export async function start() {
   start.kjort = true;
   document.addEventListener('click', klikk, true);
   observer();
-  const katalog = byggKatalog().catch((f) => console.error('Navigatøren (testutgaven): tekstkatalogen', f));
+  const katalog = byggKatalog().catch((f) => console.error('tilganger.no (testutgaven): tekstkatalogen', f));
   const t = await kobleTil();
   await katalog;
   S.db = t.db;

@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – Egne roller og skreddersydde tilgangspakker (lagring og API).
+ * tilganger.no – Egne roller og skreddersydde tilgangspakker (lagring og API).
  * Lastes av api/index.php og kan ikke kjøres direkte.
  *
  * Rollene finnes ikke i Altinn, men er lister for den enkelte bruker, som f.eks. kan brukes ved oppsett av
@@ -14,6 +14,7 @@
  *   nokler/<sha256>.json          innlogging i en nettleser (nøkkelen selv lagres ikke)
  *   lenker/<sha256>.json          engangslenker (innlogging 30 min, invitasjon 7 dager; slettes etter 24 t / ved utløp)
  *   grenser/<sha256>.json         rate-begrensning
+ *   innlegg.json                  innleggene på Tips og nytt; finnes den ikke, vises api/innlegg-start.json
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
  *   epost.logg                    bare i utvikling (epost.metode = logg)
  * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp med rettighet 0600, fsync, rename).
@@ -48,6 +49,12 @@
  *                                                  lenger: nye avvises med 400, men de som alt står i en lagret pakke beholdes.
  *                                                  forRolle er valgfri: uten den lages pakken felles for arbeidsområdet
  *                                                  (lagetFor = null, brukesI = []); med den legges pakken også til rollen.
+ *   GET    /api/innlegg                            Tips og nytt: {kanSkrive, innlegg}. Krever ikke innlogging; en skribent får også utkastene
+ *   POST   /api/innlegg                            {tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
+ *   PUT    /api/innlegg/{id}                       som over, med «endret» fra det klienten leste (409 når innlegget er endret siden)
+ *   DELETE /api/innlegg/{id}
+ *          Id-ene om-<del> er tekstene på Om-siden: PUT lager dem, DELETE gir den opprinnelige teksten tilbake, og GET
+ *          gir dem i «tekster» (id → tekst).
  * Skreddersydde pakker lages én gang per arbeidsområde og kan legges til alle roller i arbeidsområdet
  * (rolle.skreddersydde = [pakke-id]). brukesI i oppslaget viser hvilke roller som bruker pakken.
  * Enkelttilganger: en rolle (enkelttilganger:[{tjeneste, handlinger}]) og en skreddersydd pakke (kilde «enkelttilgang»)
@@ -96,9 +103,11 @@ const R_MAKS_ARBEIDSOMRADER = 20;
 const R_MAKS_NOKLER = 20;
 const R_NAVN_MAKS = 80;
 const R_TEKST_MAKS = 1000;
+const R_MAKS_INNLEGG = 500;
+const R_INNLEGG_MAKS = 20000;             // tegn i teksten i ett innlegg
 const R_HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
 const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
-const R_BUNNTEKST = "Navigatøren er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
+const R_BUNNTEKST = "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 
 final class RFeil extends ApiFeil
 {
@@ -127,10 +136,11 @@ function rk(): array
         'basisUrl' => '',
         'utvikling' => false,
         'hemmelighet' => '',
+        'skribenter' => [],
         'epost' => [
             'metode' => 'logg', // logg | mail | smtp
             'fra' => 'ikke-svar@localhost',
-            'fraNavn' => 'Navigatøren',
+            'fraNavn' => 'tilganger.no',
             'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 5],
         ],
         'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
@@ -216,7 +226,7 @@ function r_smtp_sjekk(array $s): void
 /** Skriver til serverens feillogg uten e-postadresser (SMTP-svar inneholder ofte mottakeradressen). */
 function r_feillogg(string $melding): void
 {
-    error_log('Navigatøren-roller: ' . preg_replace('/[^\s<>"\'(),;:\[\]]+@[^\s<>"\'(),;:\[\]]+/u', '[e-post]', $melding));
+    error_log('tilganger.no-roller: ' . preg_replace('/[^\s<>"\'(),;:\[\]]+@[^\s<>"\'(),;:\[\]]+/u', '[e-post]', $melding));
 }
 
 /**
@@ -392,7 +402,7 @@ function r_filnavn_logg(string $sti): string
 function r_skadet(string $sti, string $hvorfor): never
 {
     r_feillogg('avviste ' . r_filnavn_logg($sti) . ": $hvorfor");
-    throw new RFeil('En lagret fil er skadet eller har et format denne utgaven av Navigatøren ikke kan lese, og ble ikke brukt. Ingenting er endret eller slettet. Kontakt driftsansvarlig.', 500, 'skadet');
+    throw new RFeil('En lagret fil er skadet eller har et format denne utgaven av tilganger.no ikke kan lese, og ble ikke brukt. Ingenting er endret eller slettet. Kontakt driftsansvarlig.', 500, 'skadet');
 }
 
 /**
@@ -676,14 +686,14 @@ function r_epost_innlogging(string $til, string $lenke, bool $ny): void
 {
     $avsnitt = $ny
         ? "Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av."
-        : "Noen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde i Navigatøren med denne e-postadressen.";
+        : "Noen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde på tilganger.no med denne e-postadressen.";
     $knapp = $ny ? 'Opprett arbeidsområde' : 'Logg inn på Ditt arbeidsområde';
     $tekst = "Hei!\n\n$avsnitt\n\n$knapp:\n$lenke\n\n"
         . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
         . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
         . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
-        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Innloggingslenke til Ditt arbeidsområde i Navigatøren', $tekst);
+        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
+    r_send_epost($til, 'Innloggingslenke til Ditt arbeidsområde på tilganger.no', $tekst);
 }
 
 function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $avMaskert): void
@@ -691,24 +701,24 @@ function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $
     $wsNavn = r_epost_navn($wsNavn);
     // Domenet i avsenderens adresse er også fritekst (et eget domene kan se ut som en lenke): maskert som k***@o***.no.
     $avMaskert = r_masker_domene($avMaskert);
-    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» i Navigatøren. Invitasjonen er sendt av {$avMaskert}.\n\n"
+    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» på tilganger.no. Invitasjonen er sendt av {$avMaskert}.\n\n"
         . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
         . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
         . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
         . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
-        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
+        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n" . R_BUNNTEKST . "\n";
     // Emnet har ikke navnet på arbeidsområdet: det er fritekst fra den som inviterer.
-    r_send_epost($til, 'Du er invitert som redaktør av et arbeidsområde i Navigatøren', $tekst);
+    r_send_epost($til, 'Du er invitert som redaktør av et arbeidsområde på tilganger.no', $tekst);
 }
 
 function r_epost_inaktiv(string $til, string $wsNavn): void
 {
     $wsNavn = r_epost_navn($wsNavn);
-    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» i Navigatøren er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
+    $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» på tilganger.no er ikke åpnet på 24 måneder. Det slettes om 30 dager.\n\n"
         . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
-        . "Hilsen\nNavigatøren\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Et arbeidsområde i Navigatøren slettes om 30 dager', $tekst);
+        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
+    r_send_epost($til, 'Et arbeidsområde på tilganger.no slettes om 30 dager', $tekst);
 }
 
 /** Sender uten å la feil i utsendingen endre svaret (feilen logges på serveren). */
@@ -1139,8 +1149,8 @@ function r_teknisk_rolle(string $rid): bool
     return !empty(data()['roller'][strtolower($rid)]['teknisk']);
 }
 
-/** Avsenderen i endringsloggen for endringer Navigatøren gjør selv (ikke en redaktør). */
-const R_SYSTEM_AV = 'Navigatøren';
+/** Avsenderen i endringsloggen for endringer tilganger.no gjør selv (ikke en redaktør). */
+const R_SYSTEM_AV = 'tilganger.no';
 
 /**
  * Lagrede rollevalg som egentlig er tilgangspakker, flyttes til tilgangspakkene: den interne Hovedadministrator-rollen
@@ -2035,7 +2045,7 @@ function r_avslutt_svar(): void
 
 function r_er_rute(string $navn): bool
 {
-    return in_array($navn, ['konto', 'arbeidsomrade', 'delt'], true);
+    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg'], true);
 }
 
 function roller_kjor(array $deler, string $metode): void
@@ -2057,8 +2067,11 @@ function roller_kjor(array $deler, string $metode): void
                 throw new RFeil('Ukjent rute.', 404, 'rute');
             }
         }
-        r_driftssjekk();
-        r_klargjor();
+        // Innleggene vises for alle, også der innloggingen ikke er satt opp ennå.
+        if ($deler[0] !== 'innlegg' || !in_array($metode, ['GET', 'HEAD'], true) || r_hode('X-Nokkel') !== '') {
+            r_driftssjekk();
+            r_klargjor();
+        }
         if ($metode !== 'GET' && $metode !== 'HEAD') {
             r_laas();
         }
@@ -2131,6 +2144,9 @@ function r_rute(array $d, string $m, bool $hode): array
             return r_logg_ut();
         }
         throw new RFeil('Ukjent rute.', 404, 'rute');
+    }
+    if ($d[0] === 'innlegg') {
+        return r_innlegg_rute(array_slice($d, 1), $m);
     }
     if ($d[0] === 'delt') {
         if ($n !== 1) {
@@ -2223,6 +2239,94 @@ function r_rute(array $d, string $m, bool $hode): array
         return r_pakker_rute($aid, array_slice($d, 3), $m);
     }
     throw new RFeil('Ukjent rute.', 404, 'rute');
+}
+
+/* ---------- innlegg (Tips og nytt) ---------- */
+
+/** Navnet skribenten vises med, eller null når kontoen ikke står i 'skribenter' i konfig (e-post → navn, eller bare e-post). */
+function r_skribent(?array $konto): ?string
+{
+    foreach ($konto === null ? [] : (array) rk()['skribenter'] as $epost => $navn) {
+        [$epost, $navn] = is_int($epost) ? [$navn, 'tilganger.no'] : [$epost, $navn];
+        if (strtolower(trim((string) $epost)) === $konto['epost']) {
+            return (string) $navn;
+        }
+    }
+    return null;
+}
+
+/**
+ * Innlegget slik det sendes. Lenkene i teksten står som [[type:id]] eller [[type:id|tekst]], aldri som adresser, så de
+ * tåler at sidene flyttes. objekter gir navnet objektet har nå, eller null når det ikke finnes lenger.
+ */
+function r_innlegg_visning(array $x): array
+{
+    $objekter = [];
+    preg_match_all('/\[\[(pakke|tjeneste|rolle|eier|omrade):([^\]|]+)/u', $x['tekst'], $treff, PREG_SET_ORDER);
+    foreach ($treff as [, $type, $id]) {
+        $objekter["$type:$id"] = objektnavn(data(), $type, $id);
+    }
+    return ['tid' => r_iso($x['tid']), 'endret' => r_iso($x['endret']), 'objekter' => (object) $objekter] + $x;
+}
+
+/** @return array{0:int,1:array} */
+function r_innlegg_rute(array $rest, string $m): array
+{
+    if (count($rest) > 1) {
+        throw new RFeil('Ukjent rute.', 404, 'rute');
+    }
+    r_metode($m, $rest === [] ? ['GET', 'POST'] : ['PUT', 'DELETE']);
+    $navn = r_skribent(r_innlogget($m !== 'GET'));
+    $sti = rsti('innlegg.json');
+    $liste = (r_les_fil($sti) ?? r_les_fil(__DIR__ . '/innlegg-start.json') ?? [])['innlegg'] ?? [];
+    if ($m === 'GET') {
+        usort($liste, static fn($a, $b) => $b['tid'] <=> $a['tid']);
+        $innlegg = $tekster = [];
+        foreach ($liste as $x) {
+            if (str_starts_with($x['id'], 'om-')) {
+                $tekster[$x['id']] = r_innlegg_visning($x);
+            } elseif ($navn !== null || !$x['utkast']) {
+                $innlegg[] = r_innlegg_visning($x);
+            }
+        }
+        return [200, ['kanSkrive' => $navn !== null, 'innlegg' => $innlegg, 'tekster' => (object) $tekster]];
+    }
+    if ($navn === null) {
+        throw new RFeil('Du har ikke tilgang til å skrive innlegg.', 403, 'ikke-skribent');
+    }
+    $om = preg_match('/^om-[a-z-]{2,30}\z/', $rest[0] ?? '') === 1;
+    $i = $rest === [] ? null : r_finn($liste, $rest[0]);
+    if ($i === null && $rest !== [] && !($om && $m === 'PUT')) {
+        throw new RFeil('Innlegget finnes ikke.', 404, 'innlegg');
+    }
+    $b = r_kropp();
+    $gammel = $i === null ? null : $liste[$i];
+    if ($rest !== [] && ($b['endret'] ?? null) !== r_iso($gammel['endret'] ?? null)) {
+        throw new RFeil('Innlegget er endret et annet sted etter at du åpnet det. Endringen din er ikke lagret. Kopier teksten din, last siden på nytt og gjør den igjen.', 409, 'endret-annet-sted');
+    }
+    if ($m === 'DELETE') {
+        array_splice($liste, $i, 1);
+        r_skriv($sti, ['innlegg' => $liste]);
+        return [200, ['slettet' => true]];
+    }
+    if ($gammel === null && count($liste) >= R_MAKS_INNLEGG) {
+        throw new RFeil('Du kan ha høyst ' . R_MAKS_INNLEGG . ' innlegg.', 409, 'for-mange');
+    }
+    $utkast = !$om && ($b['utkast'] ?? false) === true;
+    $x = [
+        'id' => $rest[0] ?? bin2hex(random_bytes(5)),
+        'tittel' => r_tekst($b['tittel'] ?? '', 'tittel', 120, true),
+        'tekst' => r_tekst($b['tekst'] ?? '', 'tekst', R_INNLEGG_MAKS, !$utkast, true),
+        'forfatter' => $gammel['forfatter'] ?? $navn,
+        // Datoen settes når innlegget publiseres første gang, og endres ikke av rettelser.
+        'tid' => $gammel === null || !$gammel['publisert'] ? time() : $gammel['tid'],
+        'endret' => $gammel === null ? time() : r_ny_endret($gammel),
+        'utkast' => $utkast,
+        'publisert' => !$utkast || ($gammel['publisert'] ?? false),
+    ];
+    $liste[$i ?? count($liste)] = $x;
+    r_skriv($sti, ['innlegg' => $liste]);
+    return [$gammel === null ? 201 : 200, r_innlegg_visning($x)];
 }
 
 function r_konto_vis(): array

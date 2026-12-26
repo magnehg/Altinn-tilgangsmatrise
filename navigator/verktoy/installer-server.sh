@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # PHP-koden i enkle anførselstegn skal ikke utvides av bash
-# Navigatøren – installasjonsskript for en server som allerede har LAMP (Ubuntu eller Debian, Apache med mod_php).
+# tilganger.no – installasjonsskript for en server som allerede har LAMP (Ubuntu eller Debian, Apache med mod_php).
 #
-# Setter opp Navigatøren med automatisk oppdatering fra GitHub slik navigator/INSTALL.md beskriver (avsnitt 1–12):
+# Setter opp tilganger.no med automatisk oppdatering fra GitHub slik navigator/INSTALL.md beskriver (avsnitt 1–12):
 # pakker og Apache-moduler, driftsbrukeren deploy med deploy key, første utgave i /var/www/navigator (releases/,
 # current, delt/), konfig med nye hemmeligheter, Apache-vhost med HTTPS (Let's Encrypt eller et sertifikat du har),
 # sudoers-regelen og cron for utrulleren, første datahenting, webhooken i GitHub og en sluttsjekk.
@@ -72,7 +72,7 @@ unset NAVIGATOREN_SMTP_PASSORD
 
 bruk() {
     cat <<'TEKST'
-Navigatøren – installasjonsskript for en server med LAMP (Ubuntu/Debian, Apache med mod_php).
+tilganger.no – installasjonsskript for en server med LAMP (Ubuntu/Debian, Apache med mod_php).
 
 Bruk:  sudo bash installer-server.sh [valg]
 
@@ -80,7 +80,7 @@ Uten valg spør skriptet om det som trengs, med standardverdier, og stopper der 
 (deploy key og webhook). Alle svar kan også gis som valg eller miljøvariabler (i parentes), for eksempel for en
 kjøring uten spørsmål med --ikke-interaktiv.
 
-  --domene <vert>             vertsnavnet Navigatøren skal ha, f.eks. navigator.kommune.no   (NAVIGATOREN_DOMENE)
+  --domene <vert>             vertsnavnet tilganger.no skal ha, f.eks. navigator.kommune.no   (NAVIGATOREN_DOMENE)
   --epost <adresse>           e-post til Let's Encrypt (varsler om fornyelse)                 (NAVIGATOREN_LE_EPOST)
   --sertifikat <fil>          bruk et sertifikat du har (fullchain), i stedet for certbot     (NAVIGATOREN_SERTIFIKAT)
   --sertifikatnokkel <fil>    privatnøkkelen til sertifikatet                                 (NAVIGATOREN_SERTIFIKATNOKKEL)
@@ -98,7 +98,7 @@ kjøring uten spørsmål med --ikke-interaktiv.
   --ikke-interaktiv           ingen spørsmål og pauser: bruk valgene og standardverdiene     (NAVIGATOREN_IKKE_INTERAKTIV=1)
   --vent-pa-nokkel <sek>      uten spørsmål: vent så lenge på at deploy key virker i GitHub   (NAVIGATOREN_VENT_PA_NOKKEL)
   --hopp-over-webhook         ikke vent på pingen fra webhooken i GitHub                      (NAVIGATOREN_HOPP_OVER_WEBHOOK=1)
-  --bytt-domene               bytt til --domene når Navigatøren er satt opp for et annet domene (NAVIGATOREN_BYTT_DOMENE=1)
+  --bytt-domene               bytt til --domene når tilganger.no er satt opp for et annet domene (NAVIGATOREN_BYTT_DOMENE=1)
                               (for eksempel etter en skrivefeil i domenet; med spørsmål spør skriptet i stedet)
   --hjelp                     denne teksten
 
@@ -273,7 +273,7 @@ apache_last_pa_nytt() {
     if har_systemd; then kjor systemctl reload apache2; else kjor apache2ctl graceful; fi
 }
 
-steg "Navigatøren – installasjon på $(hostname -f 2>/dev/null || hostname)"
+steg "tilganger.no – installasjon på $(hostname -f 2>/dev/null || hostname)"
 logg "Logg: $LOGG (uten hemmeligheter)"
 if [ -n "$T_KILDE$T_KEYSCAN$T_RAADATA$T_CA" ] || [ "$T_PING" = 1 ]; then
     logg ""
@@ -301,7 +301,7 @@ fi
 PHP_MAJ=${PHPV%%.*}
 PHP_MIN=${PHPV#*.}
 if [ "$PHP_MAJ" -lt 8 ] || { [ "$PHP_MAJ" -eq 8 ] && [ "$PHP_MIN" -lt 1 ]; }; then
-    stopp "Apache bruker PHP $PHPV. Navigatøren krever PHP 8.1 eller nyere (INSTALL.md, avsnitt 1)."
+    stopp "Apache bruker PHP $PHPV. tilganger.no krever PHP 8.1 eller nyere (INSTALL.md, avsnitt 1)."
 fi
 ok "Apache med mod_php (PHP $PHPV)"
 
@@ -329,7 +329,7 @@ fi
 PHP=/usr/bin/php$PHPV
 [ -x "$PHP" ] || stopp "Finner ikke $PHP (php$PHPV-cli)."
 
-# PHP-utvidelsene Navigatøren bruker (INSTALL.md, avsnitt 1), både for Apache og på kommandolinjen.
+# PHP-utvidelsene tilganger.no bruker (INSTALL.md, avsnitt 1), både for Apache og på kommandolinjen.
 UTVIDELSER=(curl json mbstring simplexml openssl posix iconv ctype)
 php_moduler_apache() { PHP_INI_SCAN_DIR=/etc/php/$PHPV/apache2/conf.d "$PHP" -c "/etc/php/$PHPV/apache2/php.ini" -m 2>/dev/null; }
 for sapi in apache2 cli; do
@@ -355,13 +355,13 @@ if ! a2query -q -m ssl 2>/dev/null; then
     if command -v ss >/dev/null; then
         lyttere=$(ss -Hltnp 'sport = :443' 2>/dev/null || true)
         if [ -n "$lyttere" ] && ! grep -q '"apache2"' <<<"$lyttere"; then
-            stopp "En annen tjener enn Apache lytter allerede på port 443: $(grep -o 'users:(("[^"]*"' <<<"$lyttere" | head -n 1 | cut -d'"' -f2). mod_ssl ville gitt Apache «Listen 443», og da kunne Apache med alle nettstedene stoppe. Ingenting er endret i Apache. Flytt den andre tjeneren, eller sett opp Navigatøren for hånd (INSTALL.md, avsnitt 3)."
+            stopp "En annen tjener enn Apache lytter allerede på port 443: $(grep -o 'users:(("[^"]*"' <<<"$lyttere" | head -n 1 | cut -d'"' -f2). mod_ssl ville gitt Apache «Listen 443», og da kunne Apache med alle nettstedene stoppe. Ingenting er endret i Apache. Flytt den andre tjeneren, eller sett opp tilganger.no for hånd (INSTALL.md, avsnitt 3)."
         fi
     else
         merk "Kan ikke sjekke om noe annet lytter på port 443 (ss mangler)."
     fi
 fi
-# Modulene Navigatøren krever (INSTALL.md, avsnitt 3). De gjelder hele Apache, men endrer ikke andre nettsteder før de
+# Modulene tilganger.no krever (INSTALL.md, avsnitt 3). De gjelder hele Apache, men endrer ikke andre nettsteder før de
 # selv bruker dem. alias trengs for Let's Encrypt-utfordringen i vhosten.
 for m in rewrite headers ssl alias; do
     if ! a2query -q -m "$m" 2>/dev/null; then
@@ -486,16 +486,16 @@ fi
 }
 sert_passer() { openssl x509 -in "$1" -noout -checkhost "$DOMENE" 2>/dev/null | grep -q 'does match'; }
 
-sporsmal DOMENE "Domenenavn for Navigatøren (f.eks. navigator.kommune.no)" "$TIDLIGERE_DOMENE" gyldig_domene \
+sporsmal DOMENE "Domenenavn for tilganger.no (f.eks. navigator.kommune.no)" "$TIDLIGERE_DOMENE" gyldig_domene \
     "Ugyldig domenenavn (skriv bare vertsnavnet, f.eks. navigator.kommune.no; --domene)"
 DOMENE=$(normaliser_domene "$DOMENE")
 DOMENE_BYTTES=0
 if [ -n "$TIDLIGERE_DOMENE" ] && [ "$TIDLIGERE_DOMENE" != "$DOMENE" ]; then
-    if [ "$BYTT_DOMENE" = 1 ] || { tty_ok && ja_nei "Navigatøren er satt opp for $TIDLIGERE_DOMENE. Bytte til $DOMENE (adresse i utrulling.php, basisUrl i roller.php og vhosten skrives om)?" n; }; then
+    if [ "$BYTT_DOMENE" = 1 ] || { tty_ok && ja_nei "tilganger.no er satt opp for $TIDLIGERE_DOMENE. Bytte til $DOMENE (adresse i utrulling.php, basisUrl i roller.php og vhosten skrives om)?" n; }; then
         DOMENE_BYTTES=1
         merk "Domenet byttes fra $TIDLIGERE_DOMENE til $DOMENE."
     else
-        stopp "Navigatøren er satt opp for $TIDLIGERE_DOMENE fra før ($UTRULLING). Skal den ha domenet $DOMENE (for eksempel etter en skrivefeil), kjør skriptet på nytt med --bytt-domene, eller svar ja på spørsmålet om å bytte."
+        stopp "tilganger.no er satt opp for $TIDLIGERE_DOMENE fra før ($UTRULLING). Skal den ha domenet $DOMENE (for eksempel etter en skrivefeil), kjør skriptet på nytt med --bytt-domene, eller svar ja på spørsmålet om å bytte."
     fi
 fi
 
@@ -579,7 +579,7 @@ if [ -n "$TIDLIGERE_GREN" ] && [ "$TIDLIGERE_GREN" != "$GREN" ]; then
 fi
 sporsmal REPO "GitHub-repoet (eier/navn)" "${TIDLIGERE_REPO:-magnehg/Altinn-tilgangsmatrise}" gyldig_repo "Ugyldig repo (eier/navn; --repo)"
 if [ -n "$TIDLIGERE_REPO" ] && [ "$TIDLIGERE_REPO" != "$REPO" ]; then
-    stopp "Navigatøren følger $TIDLIGERE_REPO. Bytte av repo gjøres for hånd, fordi deploy key og webhook må lages i det nye repoet: kilde og github.repo i $UTRULLING (sudoedit), deploy key og webhook i GitHub, og så «sudo -u $BRUKER $PHP $ROT/current/navigator/verktoy/utrull.php kjor --tving»."
+    stopp "tilganger.no følger $TIDLIGERE_REPO. Bytte av repo gjøres for hånd, fordi deploy key og webhook må lages i det nye repoet: kilde og github.repo i $UTRULLING (sudoedit), deploy key og webhook i GitHub, og så «sudo -u $BRUKER $PHP $ROT/current/navigator/verktoy/utrull.php kjor --tving»."
 fi
 sporsmal MAILTO "E-post fra cron når utrulleren har noe å si (Enter: ${TIDLIGERE_MAILTO:+beholde den, «-»: }ingen)" "$TIDLIGERE_MAILTO" gyldig_mailto "Ugyldig e-postadresse (--mailto)"
 [ "$MAILTO" = - ] && MAILTO=""
@@ -627,7 +627,7 @@ else
     if [ ${#problemer[@]} -gt 0 ]; then
         tekst=""
         for p in "${problemer[@]}"; do tekst+="${tekst:+, }$p"; done
-        stopp "Brukeren $BRUKER finnes fra før og ser ut til å brukes til noe annet: den $tekst. Driftsbrukeren kjører kode fra GitHub hvert minutt og skal ikke kunne mer enn det. Ingenting er endret for brukeren. Skal kontoen bare brukes til Navigatøren, rett det (skallet /usr/sbin/nologin, ingen andre grupper, ingen sudo-regler) og kjør skriptet på nytt; ellers bruk en server uten en slik konto."
+        stopp "Brukeren $BRUKER finnes fra før og ser ut til å brukes til noe annet: den $tekst. Driftsbrukeren kjører kode fra GitHub hvert minutt og skal ikke kunne mer enn det. Ingenting er endret for brukeren. Skal kontoen bare brukes til tilganger.no, rett det (skallet /usr/sbin/nologin, ingen andre grupper, ingen sudo-regler) og kjør skriptet på nytt; ellers bruk en server uten en slik konto."
     fi
     ok "Driftsbrukeren $BRUKER finnes (nologin, ingen andre grupper, ingen andre sudo-regler)"
 fi
@@ -811,7 +811,7 @@ done
 roller_last
 cat >"$ARBEID/roller.php.php" <<'PHP'
 <?php
-// Lager konfig/roller.php for Navigatøren (fra installer-server.sh). Verdiene kommer fra miljøet; ingenting skrives ut
+// Lager konfig/roller.php for tilganger.no (fra installer-server.sh). Verdiene kommer fra miljøet; ingenting skrives ut
 // annet enn den nye fila (til stdout, som skriptet legger på plass).
 $gammel = json_decode((string) file_get_contents($argv[1]), true);
 $gammel = is_array($gammel) ? $gammel : [];
@@ -823,7 +823,7 @@ $k = array_replace_recursive([
     'epost' => [
         'metode' => 'smtp',
         'fra' => '',
-        'fraNavn' => 'Navigatøren',
+        'fraNavn' => 'tilganger.no',
         'smtp' => ['vert' => '', 'port' => 587, 'kryptering' => 'tls', 'bruker' => '', 'passord' => '', 'tidsavbrudd' => 5],
     ],
     'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
@@ -870,7 +870,7 @@ function eksport(mixed $v, int $nivaa): string
     return $ut . str_repeat('    ', $nivaa) . ']';
 }
 echo "<?php\n"
-    . "// Konfig for Navigatøren (Egne roller og oppdateringssiden), laget av navigator/verktoy/installer-server.sh.\n"
+    . "// Konfig for tilganger.no (Egne roller og oppdateringssiden), laget av navigator/verktoy/installer-server.sh.\n"
     . "// Alle valgene er forklart i navigator/konfig/roller.php.eksempel og INSTALL.md, avsnitt 5.\n"
     . "// Fila har hemmeligheter: root:www-data 0640. Endre den med sudoedit; skriptet beholder endringene dine.\n"
     . "// hemmelighet: må aldri byttes (konto-id-ene og delingslenkene bygger på den). Legg den i passordhvelvet.\n"
@@ -1027,14 +1027,14 @@ $bytt("    Redirect permanent / https://navigator.eksempel.no/\n",
     . "    RewriteRule ^ https://navigator.eksempel.no%{REQUEST_URI} [R=301,L]\n");
 $bytt("    LimitRequestBody 1048576\n",
     "    LimitRequestBody 1048576\n\n"
-    . "    # PHP-innstillingene Navigatøren trenger (INSTALL.md, avsnitt 1), bare for dette nettstedet: datahentingen bruker\n"
+    . "    # PHP-innstillingene tilganger.no trenger (INSTALL.md, avsnitt 1), bare for dette nettstedet: datahentingen bruker\n"
     . "    # opptil rundt 160 MB, og flyttallene i datafilene krever serialize_precision -1. Andre nettsteder påvirkes ikke.\n"
     . "    <IfModule php_module>\n"
     . "        php_admin_value memory_limit 512M\n"
     . "        php_admin_value serialize_precision -1\n"
     . "    </IfModule>\n");
 $v = str_replace('navigator.eksempel.no', $domene, $v);
-$hode = "# Navigatøren: laget av navigator/verktoy/installer-server.sh fra navigator/apache-vhost.conf.eksempel.\n"
+$hode = "# tilganger.no: laget av navigator/verktoy/installer-server.sh fra navigator/apache-vhost.conf.eksempel.\n"
     . "# Kjøres skriptet på nytt, skrives fila om (med en kopi av den gamle i /var/backups/navigatoren).\n";
 if ($fase === 'http') {
     // Før sertifikatet finnes: bare port 80, så certbot kan hente utfordringen.
@@ -1137,7 +1137,7 @@ fi
 steg "6. Sudoers-regelen og cron for utrulleren"
 # =====================================================================================================================
 cat >"$ARBEID/sudoers" <<EOF
-# Navigatøren: lar driftsbrukeren $BRUKER laste Apache på nytt etter et bytte av utgave (etterBytte i
+# tilganger.no: lar driftsbrukeren $BRUKER laste Apache på nytt etter et bytte av utgave (etterBytte i
 # $UTRULLING), og ingenting annet. Laget av installer-server.sh fra
 # navigator/verktoy/utrulling/navigatoren-utrulling.sudoers.eksempel (bare linja for Apache med mod_php).
 $BRUKER ALL=(root) NOPASSWD: $SUDO_KOMMANDO
@@ -1212,7 +1212,7 @@ else
         ok "Dataene er hentet ($(json_felt melding <<<"$status")), og data/.aktiv peker på den nye versjonen"
     else
         som "$WEBBRUKER" tail -n 8 "$OPPD_LOGG" 2>/dev/null | sed 's/^/    /' || true
-        merk "Hentingen lyktes ikke ennå (se $OPPD_LOGG). Navigatøren bruker datafilene fra git til en henting lykkes."
+        merk "Hentingen lyktes ikke ennå (se $OPPD_LOGG). tilganger.no bruker datafilene fra git til en henting lykkes."
     fi
 fi
 
@@ -1309,12 +1309,12 @@ fi
 steg "9. Crontab for den eksterne serveren"
 # =====================================================================================================================
 EKSTERN_CRON=$(cat <<EOF
-# Navigatøren: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.
+# tilganger.no: be om ny henting hver time (17 over, ikke på hel time). Svaret kommer på under ett sekund.
 17 * * * * curl -fsS --max-time 30 --retry 2 --retry-delay 60 -H @"\$HOME/.navigator-nokkel" https://$DOMENE/api/oppdater >/dev/null
 # Overvåking hver morgen: varsle (cron sender utskriften på e-post) hvis siste henting feilet, henger eller er eldre enn et døgn.
-40 6 * * * curl -fsS --max-time 30 -H @"\$HOME/.navigator-nokkel" "https://$DOMENE/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og $LAGRING/logg/oppdatering.logg"
+40 6 * * * curl -fsS --max-time 30 -H @"\$HOME/.navigator-nokkel" "https://$DOMENE/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "tilganger.no: datahentingen er ikke i orden (feilet, henger eller er eldre enn et døgn) – se ?status=1 og $LAGRING/logg/oppdatering.logg"
 # Overvåking av utrullingen fra GitHub hver time.
-45 * * * * curl -fsS --max-time 30 -H @"\$HOME/.navigator-nokkel" https://$DOMENE/api/utrulling | grep -q '"iOrden": true' || echo "Navigatøren: utrullingen fra GitHub er ikke i orden – se /api/utrulling og $TILSTAND/logg/utrulling.logg"
+45 * * * * curl -fsS --max-time 30 -H @"\$HOME/.navigator-nokkel" https://$DOMENE/api/utrulling | grep -q '"iOrden": true' || echo "tilganger.no: utrullingen fra GitHub er ikke i orden – se /api/utrulling og $TILSTAND/logg/utrulling.logg"
 EOF
 )
 logg "  På den EKSTERNE serveren (INSTALL.md, avsnitt 7): lag brukeren og nøkkelfila (kommandoene med nøkkelen står i"
@@ -1355,7 +1355,7 @@ for s in $ANDRE_SIDER; do [ -e "/etc/apache2/sites-enabled/$s" ] || manglende_si
 sjekk "$([ -z "$manglende_sider" ] && echo 0 || echo 1)" "Andre nettsteder er fortsatt på (${ANDRE_SIDER//$'\n'/ })" "slå på igjen: a2ensite $manglende_sider"
 
 kode=$(hent /)
-sjekk "$([ "$kode" = 200 ] && grep -q 'Navigatøren' "$ARBEID/k" && echo 0 || echo 1)" "Forsiden over HTTPS: $kode" "se /var/log/apache2/datanavigator-error.log"
+sjekk "$([ "$kode" = 200 ] && grep -q 'tilganger.no' "$ARBEID/k" && echo 0 || echo 1)" "Forsiden over HTTPS: $kode" "se /var/log/apache2/datanavigator-error.log"
 cp "$ARBEID/h" "$ARBEID/forside-hoder"
 for hode in content-security-policy strict-transport-security x-content-type-options x-frame-options referrer-policy permissions-policy cross-origin-opener-policy; do
     n=$(grep -ci "^$hode:" "$ARBEID/forside-hoder" || true)
@@ -1395,7 +1395,7 @@ sjekk "$([ -f "$CRONFIL" ] && echo "$cron_kjorer" || echo 1)" "Cron kjører utru
 sjekk "$([ "$(stat -c '%U:%G %a' "$LAGRING")" = "$WEBGRUPPE:$WEBGRUPPE 700" ] && echo 0 || echo 1)" "Lagringsmappa $LAGRING er $WEBGRUPPE 0700" "chown $WEBGRUPPE:$WEBGRUPPE $LAGRING && chmod 0700 $LAGRING"
 SMTP_NA=$(les_roller epost.smtp.vert)
 SMTP_PORT_NA=$(les_roller epost.smtp.port)
-# SMTP prøves slik Navigatøren bruker det (som webserverbrukeren, med konfigen): TLS med sjekk av sertifikatet, innlogging
+# SMTP prøves slik tilganger.no bruker det (som webserverbrukeren, med konfigen): TLS med sjekk av sertifikatet, innlogging
 # og avsenderadressen (MAIL FROM), men ingen e-post sendes (RSET og QUIT).
 SMTP_SJEKK=$(cat <<'PHP'
 $k = include $argv[1];
@@ -1488,7 +1488,7 @@ if [ -n "$ip" ]; then
     CURL_DNS=(curl -sS --noproxy "$DOMENE" --max-time 20 -o /dev/null -w '%{http_code}')
     if [ -n "$T_CA" ]; then CURL_DNS+=(--cacert "$T_CA"); fi # BARE FOR TESTING
     kode=$("${CURL_DNS[@]}" "https://$DOMENE/" 2>/dev/null || true)
-    sjekk "$([ "$kode" = 200 ] && echo 0 || echo 1)" "Navigatøren svarer via DNS og gyldig sertifikat (https://$DOMENE/: $kode)" "sjekk DNS, brannmuren (443 inn) og sertifikatet"
+    sjekk "$([ "$kode" = 200 ] && echo 0 || echo 1)" "tilganger.no svarer via DNS og gyldig sertifikat (https://$DOMENE/: $kode)" "sjekk DNS, brannmuren (443 inn) og sertifikatet"
 fi
 case "$WEBHOOK_OK" in
     ja) sjekk 0 "Webhooken i GitHub leverer (pingen kom fram)" ;;
@@ -1514,7 +1514,7 @@ SMTP_PASSORD_NA=$(les_roller epost.smtp.passord)
 (
     umask 077
     cat >"$SAMMENDRAG.ny" <<EOF
-Navigatøren på $DOMENE – oppsett $(date '+%F %T')
+tilganger.no på $DOMENE – oppsett $(date '+%F %T')
 =====================================================================================================
 LEGG INNHOLDET I PASSORDHVELVET, OG SLETT SÅ FILA:  sudo shred -u $SAMMENDRAG
 
@@ -1576,7 +1576,7 @@ fi
 
 logg ""
 if [ ${#RETT[@]} -eq 0 ]; then
-    logg "━━━ Ferdig: $ANTALL_OK ✔, 0 ✘. Navigatøren kjører på https://$DOMENE/ ━━━"
+    logg "━━━ Ferdig: $ANTALL_OK ✔, 0 ✘. tilganger.no kjører på https://$DOMENE/ ━━━"
     exit 0
 fi
 logg "━━━ Ferdig med $ANTALL_OK ✔ og ${#RETT[@]} ✘. Dette må rettes: ━━━"

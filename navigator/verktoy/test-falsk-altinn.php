@@ -1,6 +1,6 @@
 <?php
 /**
- * Navigatøren – falsk Altinn-tjener for testene av datahentingen (test-trinnvis.php og test-api.php). Ingen ekte kall mot Altinn.
+ * tilganger.no – falsk Altinn-tjener for testene av datahentingen (test-trinnvis.php og test-api.php). Ingen ekte kall mot Altinn.
  *
  * 1. Lag svarene fra lagrede rådata (samme filer som bygg-data.php --fra-mappe bruker):
  *      php verktoy/test-falsk-altinn.php --lag <rådatamappe> <altinn-data.js> <svarmappe>

@@ -1,4 +1,4 @@
-# Eksempel på virtuell vert for Navigatøren (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM). Se også navigator/INSTALL.md.
+# Eksempel på virtuell vert for tilganger.no (Apache 2.4 + PHP 8.1+ via mod_php eller PHP-FPM). Se også navigator/INSTALL.md.
 # Med automatisk oppdatering fra GitHub (INSTALL.md, avsnitt 12) ligger utgavene i /var/www/navigator/releases/, og
 # symlenken /var/www/navigator/current peker på den som gjelder. Webroten er mappa navigator/ i den.
 # Uten automatisk oppdatering (en vanlig git-utsjekk): bytt /var/www/navigator/current med /var/www/altinn-tilgangsmatrise

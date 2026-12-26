@@ -22,7 +22,7 @@
  * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
  * pakker (fjernes stille: vises ikke i noen form, gir ingen feil og er borte etter neste lagring; søkene i oversikten, skreddersydde
  * pakker i «Legg til», rollesøket i data-API-et, enkelttilganger og pakkens tjenester treffer dem ikke), Altinn-roller lagret fra
- * før (vises sist som «Altinn-roller (utfases)», kan fjernes, kan ikke legges til), navn «Navigatøren», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
+ * før (vises sist som «Altinn-roller (utfases)», kan fjernes, kan ikke legges til), navn «tilganger.no», logo, sidetittel og bunntekst på alle rolle-ruter (også lesevisning og feilside), bekreftelser (fokus på Avbryt,
  * Escape), fornyet delingslenke, fargetema, tastatur (Tab, mellomrom, piltaster, Escape), toppfeltet
  * Utforsk / Datakart / Roller, tilgjengelighet (axe-core når AXE_CORE er satt, og egne sjekker) på hvert skjermbildepunkt,
  * mobil og nettbrett (iPhone 13, iPad Mini og 360 px i lyst og mørkt tema: ingen vannrett rulling, ingen tekst oppå annen tekst,
@@ -45,7 +45,7 @@ const NAV = path.dirname(__dirname);
 const BASIS = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'datanavigator-test-roller-js-'));
 const LAGRING = path.join(TMP, 'lagring');
-fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'],
+fs.writeFileSync(path.join(TMP, 'konfig.php'), `<?php return ['lagring' => ${JSON.stringify(LAGRING)}, 'epost' => ['metode' => 'logg'], 'skribenter' => ['per.eier@eksempel.kommune.no' => 'Per Eier'],
   'grenser' => ['epostMellomrom' => 1, 'epostPerTime' => 20, 'ipPerTime' => 200, 'invitasjonerPerTime' => 20]];\n`);
 /* Testen leser og endrer filene i lagringen direkte (JSON). */
 const lesFil = (fil) => JSON.parse(fs.readFileSync(fil, 'utf8'));
@@ -136,10 +136,10 @@ const etikettIkon = (side, boks, navn = '') => side.evaluate(([b, n]) => {
 }, [boks, navn]);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
 /** Navn, logo («Ring gjennom»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
-const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
+const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
-  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
+  if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'tilganger.no') avvik.push('navn');
   if (['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][href$="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
@@ -148,7 +148,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   const bTekst = b ? [...b.querySelectorAll('p')].map((p) => { const k = p.cloneNode(true); k.querySelectorAll('.skjult').forEach((x) => x.remove()); return k.textContent.trim(); }).join(' ') : '';
   if (!bLenke || bLenke.href !== 'https://magnehg.no/' || bLenke.target !== '_blank' || bLenke.rel !== 'noopener' || bLenke.textContent !== 'Magne Haagen Grøtting (åpnes i nytt vindu)') avvik.push('lenken i bunnteksten');
   if (!b || bTekst !== bunn || !b.checkVisibility()) avvik.push('bunntekst');
-  if (!/ – Navigatøren$/.test(document.title)) avvik.push('tittel: ' + document.title);
+  if (!/ – tilganger.no$/.test(document.title)) avvik.push('tittel: ' + document.title);
   const sett = [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')]
     .flatMap((e) => ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) || ''))].join('\n');
   if (/datanavigator/i.test(sett)) avvik.push('«Datanavigator» i teksten');
@@ -191,7 +191,7 @@ let server;
   await klar(side);
   sjekk('forsiden har tittel og «Logg inn med e-post»', /Ditt arbeidsområde/.test(await tekst(side, '#innhold .h1')) && await finnes(side, '#r-til-logg-inn'));
   sjekk('forsiden har «obs: Ikke en funksjon i Altinn»', /Ikke en funksjon i Altinn/i.test(await tekst(side, '#innhold')));
-  // Slagordet i Egne roller kommer fra roller-tekster.js (redigeres for seg); forsiden i Utforsk har «Navigatøren skaper …».
+  // Slagordet i Egne roller kommer fra roller-tekster.js (redigeres for seg); forsiden i Utforsk har «tilganger.no skaper …».
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden har ingen lenke til claude.ai', await side.evaluate(() => ![...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/'))));
@@ -228,6 +228,75 @@ let server;
   await klar(side);
   const aid = (await side.evaluate(() => location.hash)).split('/')[2];
   sjekk('lenken logger inn og åpner arbeidsområdet (lenken er fjernet fra adressen)', !!aid && !(await side.evaluate(() => location.href)).includes(t1));
+
+  // ---------- innlegg (Tips og nytt) og tekstene på Om-siden: skribenten er logget inn ----------
+  {
+    const kp = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await kp.addInitScript((n) => localStorage.setItem('navigator-roller-nokkel', n), await side.evaluate(() => localStorage.getItem('navigator-roller-nokkel')));
+    const p = await kp.newPage();
+    p.on('console', (m) => { if (m.type() === 'error') konsoll.push('innlegg: ' + m.text()); });
+    p.on('pageerror', (e) => konsoll.push('innlegg: ' + e.message));
+    p.on('dialog', (d) => d.accept());
+    const vent = () => p.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold[aria-busy]'));
+    await p.goto(BASIS + '/#/tips'); await vent();
+    await p.click('a[href="#/tips/ny"]');
+    await p.fill('#skriv-tittel', 'Se på hovedadministrator');
+    await p.click('#skriv-tekst');
+    await p.keyboard.type('Les om ');
+    await p.click('.skriv-linje button:has-text("Lenke")');
+    await p.fill('#skriv-sok', 'hovedadmin');
+    await p.click('.skriv-treff:has-text("Hovedadministrator")');
+    await p.keyboard.type('og ');
+    await p.click('.skriv-linje button:has-text("Fet")');
+    await p.keyboard.type('mer');
+    await p.click('.skriv-linje button:has-text("Fet")');
+    await p.keyboard.press('Enter');
+    await p.click('.skriv-linje button:has-text("Punktliste")');
+    await p.keyboard.type('<b>en</b>'); await p.keyboard.press('Enter'); await p.keyboard.type('to_a*b*[[c]]');
+    await bilde(p, 'INN1-skriv', false);
+    await p.goto(BASIS + '/#/tips/rediger/endringer'); await p.waitForFunction(() => document.querySelector('#skriv-tittel')?.value.startsWith('Følg'));
+    await p.click('.skriv-lagre a:has-text("Avbryt")'); // skal ikke ta med seg det andre innlegget
+    await p.goto(BASIS + '/#/tips/ny'); await p.waitForFunction(() => document.querySelector('#skriv-tittel')?.value.startsWith('Se')); await p.reload(); await vent();
+    sjekk('innlegg: teksten er der etter omlasting', /fortsetter på tekst/.test(await p.textContent('.skriv')) && /Les om Hovedadministrator og mer/.test((await p.textContent('#skriv-tekst')).replace(/\s+/g, ' ')));
+    await p.click('button:has-text("Legg ut")');
+    await p.waitForFunction(() => document.querySelectorAll('#innhold article.tips').length === 3); await vent();
+    const ut = await p.evaluate(() => document.querySelector('article.tips').innerHTML);
+    sjekk('innlegg: lagt ut med lenke til pakken, fet skrift og punktliste, og HTML som tekst', /<a href="#\/pakke\/hovedadministrator"[^>]*>Hovedadministrator<\/a> og <strong>mer<\/strong>/.test(ut) && /<ul><li>&lt;b&gt;en&lt;\/b&gt;<\/li><li>to_a\*b\*\[\[c\]\]<\/li><\/ul>/.test(ut) && /Per Eier/.test(ut), ut);
+    sjekk('innlegg: lagret som type og id, ikke som adresse', /\[\[pakke:hovedadministrator\]\] og \*\*mer\*\*\\n\\n- <b>en/.test(fs.readFileSync(path.join(LAGRING, 'innlegg.json'), 'utf8')), fs.readFileSync(path.join(LAGRING, 'innlegg.json'), 'utf8'));
+    await bilde(p, 'INN2-tips', false);
+    await p.goto(BASIS + '/#/pakke/hovedadministrator'); await p.waitForSelector('#nytt li');
+    sjekk('innlegg: siden til pakken viser innlegget som lenker til den', /Se på hovedadministrator/.test(await p.textContent('#nytt')));
+    await bilde(p, 'INN3-pakke', false);
+    // Om-siden: lagre hver del uten endringer. Teksten, tallene og tabellene skal være de samme etterpå.
+    await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-hva .tips-valg button');
+    const les = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#innhold .om section')].map((s) => [s.id, {
+      tekst: s.textContent.replace(/\s+/g, ''), faste: [...s.querySelectorAll('[data-fast]')].map((e) => e.outerHTML), lenker: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')) }])));
+    const for_ = await les();
+    for (const id of Object.keys(for_)) {
+      await p.click(`#${id} .tips-valg button`);
+      if (id === 'om-hva') await bilde(p, 'INN4-om', false);
+      await p.click('.skriv-lagre button[type="submit"]');
+      await p.waitForSelector(`#${id} .tips-valg button`);
+    }
+    const etter = await les();
+    const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 13 && !ulike.length, ulike.map((id) => {
+      const k = ['tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
+      const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
+    await p.click('#om-hva .tips-valg button');
+    await p.fill('#skriv-tittel', 'Hva dette er');
+    await p.click('.skriv-lagre button[type="submit"]');
+    await p.waitForSelector('#om-hva .tips-valg button');
+    const u = await (await nettleser.newContext()).newPage();
+    await u.goto(BASIS + '/#/om'); await u.waitForSelector('#om-hva');
+    sjekk('Om-siden: andre ser den nye overskriften, også i innholdslisten, uten «Rediger»', /Hva dette er/.test(await u.textContent('#om-hva h2')) && /Hva dette er/.test(await u.textContent('.om-toc')) && !(await u.$('.tips-valg')));
+    await u.context().close();
+    await p.click('#om-hva .tips-valg button');
+    await p.click('button:has-text("Opprinnelig tekst")');
+    await p.waitForFunction(() => /Hva tilganger.no er/.test((document.querySelector('#om-hva h2') || {}).textContent));
+    sjekk('Om-siden: «Opprinnelig tekst» gir teksten fra koden tilbake', (await les())['om-hva'].tekst === for_['om-hva'].tekst);
+    await kp.close();
+  }
   sjekk('tomt arbeidsområde (RS08)', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
   sjekk('toppfeltet viser maskert adresse og Eier', /p\*\*\*@eksempel\.kommune\.no/.test(await tekst(side, '#roller-konto')) && /Eier/.test(await tekst(side, '#roller-konto')), await tekst(side, '#roller-konto'));
   sjekk('nøkkelen lagres i localStorage, ikke adressen', await side.evaluate((e) => !!localStorage.getItem('navigator-roller-nokkel') && !JSON.stringify(localStorage).includes(e), EIER));

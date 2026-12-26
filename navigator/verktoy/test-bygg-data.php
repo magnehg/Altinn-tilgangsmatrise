@@ -232,7 +232,7 @@ foreach ($kd['p'] as $pi => $p) {
     $utenRegel += count(array_keys(kart_dec($p[5]), $ur, true));
 }
 sjekk('kart.json: alle 174 pakker har de samme tjenestene som i pakker.json', count($kd['p']) === 174 && !$ulike, implode(', ', array_slice($ulike, 0, 5)));
-sjekk('kart.json: 9 koblinger «Uten regel» (listet i pakken, ingen regel), og ikke lenger noe eget felt pl', $ur !== false && $utenRegel === 9 && !array_key_exists('pl', $kd),
+sjekk('kart.json: ingen koblinger «Uten regel» (listet i pakken, ingen regel), og ikke lenger noe eget felt pl', $ur === false && !array_key_exists('pl', $kd),
     "$utenRegel");
 $si = array_search('app_krt_krt-1178a-1', $kd['id']['s'], true);
 $tema = $kd['th'][kart_dec($kd['s']['t'])[$si]][0] ?? '';
@@ -381,7 +381,7 @@ sjekk('ingen halvferdige mapper eller .tmp-filer i data/', !glob("$KOPI/data/.ny
 sjekk('versjonsmappa har nøyaktig datafilene', sortert(array_map('basename', glob("$AKTIV/*"))) === sortert(array_map(static fn($f) => "$f.json", $FILER)));
 sjekk('hurtigbufferen (data/.cache) er tømt', !is_file("$KOPI/data/.cache/data-gammel.ser"));
 $logg = (string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg");
-sjekk('loggen har start og slutt', str_contains($logg, 'Start (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);
+sjekk('loggen har start og slutt', str_contains($logg, 'Start: full henting (testmodus') && str_contains($logg, 'Slutt. Ferdig'), $logg);
 $m = kall('/api/meta');
 sjekk('API-et svarer med de nye dataene', $m['status'] === 200 && !str_contains($m['kropp'], '2000-01-01'), $m['status'] . ' ' . substr($m['kropp'], 0, 200));
 $k = kall('/api/kart');

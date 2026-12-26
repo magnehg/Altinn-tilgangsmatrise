@@ -310,7 +310,7 @@ ANDRE_SIDER=$(find /etc/apache2/sites-enabled -maxdepth 1 \( -type l -o -type f 
 
 MODULER_ENDRET=0 # 1: Apache må lastes på nytt (nye moduler, PHP-utvidelser eller ServerTokens)
 pakke_mangler() { ! dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
-PAKKER=("php$PHPV-cli" "php$PHPV-curl" "php$PHPV-mbstring" git openssh-client certbot python3-certbot-apache curl ca-certificates
+PAKKER=("php$PHPV-cli" "php$PHPV-curl" "php$PHPV-mbstring" "php$PHPV-xml" git openssh-client certbot python3-certbot-apache curl ca-certificates
     openssl sudo cron tar iproute2)
 MANGLER=()
 for p in "${PAKKER[@]}"; do
@@ -330,7 +330,7 @@ PHP=/usr/bin/php$PHPV
 [ -x "$PHP" ] || stopp "Finner ikke $PHP (php$PHPV-cli)."
 
 # PHP-utvidelsene Navigatøren bruker (INSTALL.md, avsnitt 1), både for Apache og på kommandolinjen.
-UTVIDELSER=(curl json mbstring openssl posix iconv ctype)
+UTVIDELSER=(curl json mbstring simplexml openssl posix iconv ctype)
 php_moduler_apache() { PHP_INI_SCAN_DIR=/etc/php/$PHPV/apache2/conf.d "$PHP" -c "/etc/php/$PHPV/apache2/php.ini" -m 2>/dev/null; }
 for sapi in apache2 cli; do
     if [ "$sapi" = apache2 ]; then moduler=$(php_moduler_apache); else moduler=$("$PHP" -m 2>/dev/null); fi
@@ -828,7 +828,7 @@ $k = array_replace_recursive([
     ],
     'grenser' => ['epostMellomrom' => 60, 'epostPerTime' => 5, 'ipPerTime' => 20, 'invitasjonerPerTime' => 20,
         'invitasjonerPerKontoPerTime' => 30],
-    'oppdatering' => ['nokkel' => '', 'minsteAvstand' => 21600, 'ventEtterFeil' => 1800, 'maksFall' => 0.3,
+    'oppdatering' => ['nokkel' => '', 'ventEtterFeil' => 1800, 'maksFall' => 0.3,
         'hengerEtter' => 3600, 'maksAlder' => 86400],
 ], $gammel);
 $k['lagring'] = $e('NAV_LAGRING');

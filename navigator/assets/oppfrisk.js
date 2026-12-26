@@ -14,10 +14,9 @@
 (function () {
   'use strict';
   var NOKKEL = 'navigator-oppfrisk';
-  // ms: yngre data gir ingen beacon. Et billig forfilter (en beacon kan ikke lese svaret): med minsteAvstand 20 t i
-  // trinnvis modus ville nesten hver økt ellers sendt en beacon som bare får 204. Når en runde pågår, er dataene
+  // ms: yngre data gir ingen beacon. Et billig forfilter (en beacon kan ikke lese svaret). Pingen holder
+  // dataene oppdatert hver time; besøkene er reserven når den har stoppet. Når en runde pågår, er dataene
   // fortsatt de gamle (byttet skjer først når runden er ferdig), så øktene fortsetter å sende til runden er ferdig.
-  // Har serveren minsteAvstand under 12 t, starter besøkende en ny runde først når dataene er 12 t gamle.
   var MIN_ALDER = 12 * 3600 * 1000;
 
   function kanSende() {

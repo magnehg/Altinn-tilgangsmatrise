@@ -58,6 +58,39 @@ function sjekk(string $navn, bool $vilkar, string $detalj = ''): void
     }
 }
 
+echo "Tidsplanen for datahentingen og policyfilen (uten server)\n";
+define('DATANAVIGATOR_API', true);
+require_once __DIR__ . '/../api/oppdater.php';
+require_once __DIR__ . '/bygg-data-lib.php';
+$oslo = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Europe/Oslo')))->getTimestamp();
+$plan = ['minsteAvstand' => null, 'ventEtterFeil' => 1800];
+foreach ([['01:10', '02:00'], ['02:01', '04:00'], ['04:12', '06:00'], ['06:00', '07:00'], ['23:59', '24:00'], ['03:30', '04:00']] as [$fra, $til]) {
+    foreach (['2026-12-26', '2026-07-01'] as $dag) {
+        sjekk("tidsplanen $dag: etter $fra kommer $til", oppd_neste(['sisteVellykkede' => $oslo("$dag $fra")], $plan)
+            === ($til === '24:00' ? $oslo("$dag 00:00 +1 day") : $oslo("$dag $til")));
+    }
+}
+foreach ([['2026-12-26 02:00', 'endring'], ['2026-12-26 04:00', 'full'], ['2026-12-26 09:00', 'full']] as [$na, $type]) {
+    sjekk("siste fulle henting 25.12. kl. 04.10, nå $na: $type", oppd_type(['sisteFulle' => $oslo('2026-12-25 04:10')], $plan, $oslo($na)) === $type);
+}
+sjekk('etter dagens fulle henting er resten av døgnet endringssjekker', oppd_type(['sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-27 02:59')) === 'endring');
+sjekk('uten tidligere kjøring: full henting med en gang', oppd_type([], $plan, time()) === 'full' && oppd_neste([], $plan) === 0);
+sjekk('minsteAvstand i konfig gjelder foran planen', oppd_neste(['sisteVellykkede' => 1000], ['minsteAvstand' => 50] + $plan) === 1050
+    && oppd_type(['sisteFulle' => time()], ['minsteAvstand' => 50] + $plan, time()) === 'full');
+$m = static fn(string $kat, string $id, string $v): string => "<a:Match><a:AttributeValue>$v</a:AttributeValue><a:AttributeDesignator AttributeId=\"$id\" Category=\"$kat\"/></a:Match>";
+$rolle = static fn(string $v): string => $m('urn:x:access-subject', 'urn:altinn:rolecode', $v);
+$gjor = static fn(string $v): string => $m('urn:x:action', 'action-id', $v);
+$en = static fn(string ...$x): string => '<a:AnyOf>' . implode('', array_map(static fn($y) => "<a:AllOf>$y</a:AllOf>", $x)) . '</a:AnyOf>';
+$pol = static fn(string $r): string => '<a:Policy xmlns:a="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17"><a:Target/>' . $r . '</a:Policy>';
+$les = static fn(string $x): ?array => ($l = Navigatoren\Bygg\regler_fra_xacml($x)) === null ? null : Navigatoren\Bygg\regler_fra_policy($l);
+sjekk('policyfil: flere roller og handlinger', $les($pol('<a:Rule Effect="Permit"><a:Target>' . $en($rolle('DAGL'), $rolle('LEDE')) . $en($gjor('read'), $gjor('write'))
+    . '</a:Target></a:Rule>')) === ['rolecode:DAGL' => ['read', 'write'], 'rolecode:LEDE' => ['read', 'write']]);
+sjekk('policyfil: med flere grupper roller gjelder den siste, som i policy/rules', $les($pol('<a:Rule Effect="Permit"><a:Target>' . $en($rolle('LEDE')) . $en($rolle('DAGL'))
+    . $en($gjor('read')) . '</a:Target></a:Rule>')) === ['rolecode:DAGL' => ['read']]);
+sjekk('policyfil: Deny og regler uten mottaker gir ingen tilgang', $les($pol('<a:Rule Effect="Deny"><a:Target>' . $en($rolle('LEDE')) . $en($gjor('read'))
+    . '</a:Target></a:Rule><a:Rule Effect="Permit"/><a:Rule Effect="Permit"><a:Target>' . $en($gjor('read')) . '</a:Target></a:Rule>')) === []);
+sjekk('policyfil: ugyldig XML og andre dokumenter gir null', $les('tull') === null && $les('') === null && $les('<html/>') === null);
+
 /** Logoen «Grønn rute»: alle seks delene (bunn, startstrek, startpunkt, rute, mål, målpunkt) og ingen klasser fra kompass- eller fjell-logoen. */
 function har_logo(string $html): bool
 {
@@ -102,24 +135,24 @@ sjekk('ETag finnes', isset($r['hoder']['etag']));
 $m = $r['json'];
 sjekk('form', har_nokler($m, ['hentet', 'generert', 'kilder', 'antall', 'handlinger', 'temaer']));
 // «Roller» teller bare ekte roller: 39 personroller i Enhetsregisteret, Privatperson og Konkursbo administrator (41). Alle
-// 128 «rollene» i roller.json står fordelt på gruppe i rollegrupper (tidligere telte roller alle 128).
-sjekk('46 områder, 223 pakker, 1 986 tjenester, 41 roller, 82 tjenesteeiere, 6 836 tilganger', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223
+// 129 «rollene» i roller.json står fordelt på gruppe i rollegrupper (tidligere telte roller alle 129).
+sjekk('46 områder, 223 pakker, 1 986 tjenester, 41 roller, 82 tjenesteeiere, 7 338 tilganger', ($m['antall']['omrader'] ?? 0) === 46 && ($m['antall']['pakker'] ?? 0) === 223
     && ($m['antall']['tjenester'] ?? 0) === 1986 && ($m['antall']['roller'] ?? 0) === 41 && ($m['antall']['eiere'] ?? 0) === 82
-    && ($m['antall']['tilganger'] ?? 0) === 6836, json_encode($m['antall'] ?? null));
-sjekk('rollegrupper: alle 128 «roller» fordelt (39 ER, 22 ER-relasjoner, 45 vergemål, 5 tekniske, 2 pakkekoder …)', ($m['rollegrupper'] ?? null) === ['er' => 39,
+    && ($m['antall']['tilganger'] ?? 0) === 7338, json_encode($m['antall'] ?? null));
+sjekk('rollegrupper: alle 129 «roller» fordelt (39 ER, 22 ER-relasjoner, 45 vergemål, 5 tekniske, 2 pakkekoder …)', ($m['rollegrupper'] ?? null) === ['er' => 39,
     'folkeregisteret' => 1, 'konkursbo' => 1, 'vergemal' => 45, 'brukertype' => 1, 'dodsbo' => 4, 'er-relasjon' => 22, 'teknisk' => 5, 'intern-kode' => 3,
-    'ukjent' => 5, 'pakkekode' => 2] && array_sum($m['rollegrupper']) === 128, json_encode($m['rollegrupper'] ?? null));
+    'ukjent' => 6, 'pakkekode' => 2] && array_sum($m['rollegrupper']) === 129, json_encode($m['rollegrupper'] ?? null));
 sjekk('kjente mangler: pakke-id-er brukt som rollekode', ($m['kjenteMangler']['pakkeIderSomRollekode'] ?? null) === ['rapportering-statistikk', 'regnskap-okonomi-rapport'],
     json_encode($m['kjenteMangler']['pakkeIderSomRollekode'] ?? null));
 sjekk('meta har bare de vanlige tellerne', array_keys($m['antall']) === ['omrader', 'pakker', 'roller', 'tilganger', 'tjenester', 'eiere', 'enkelttilganger'], implode(',', array_keys($m['antall'])));
-sjekk('1 699 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger'] ?? 0) === 1699 && ($m['utvalg']['enkelttilganger'] ?? 0) === 1699,
+sjekk('1 700 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger'] ?? 0) === 1700 && ($m['utvalg']['enkelttilganger'] ?? 0) === 1700,
     json_encode([$m['antall']['enkelttilganger'] ?? null, $m['utvalg']['enkelttilganger'] ?? null]));
 sjekk('11 temaer med petrol først', count($m['temaer'] ?? []) === 11 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
     && ($m['temaer'][1]['id'] ?? '') === 'petrol-graa' && in_array('skog', array_column($m['temaer'], 'id'), true)
     && in_array('fjord', array_column($m['temaer'], 'id'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
-sjekk('kjente mangler: 126 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 126 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
+sjekk('kjente mangler: 26 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 26 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
 sjekk('kjente mangler: ingen tjenester bare i pakke-API-et eller uten registerpost', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0
     && ($m['kjenteMangler']['tjenesterUtenRegisterpost'] ?? -1) === 0);
 sjekk('utvalg (alle pakker, uten versjon og sektor)', !isset($m['utvalg']['sektor']) && !isset($m['utvalg']['versjon']) && har_nokler($m['utvalg'] ?? null, ['for', 'omrader', 'pakker', 'tjenester', 'tjenesterIPakker', 'pakketilganger', 'roller'])
@@ -377,7 +410,7 @@ foreach (array_unique($sokeord) as $q) {
         }
     }
 }
-sjekk("søket gir ingen av de $antSkjulte skjulte (tekniske koblinger, koder i reglene, ER-relasjoner, vergemålsområder som er pakker)", $antSkjulte === 78 && $skjulteTreff === [], implode('; ', array_slice($skjulteTreff, 0, 8)));
+sjekk("søket gir ingen av de $antSkjulte skjulte (tekniske koblinger, koder i reglene, ER-relasjoner, vergemålsområder som er pakker)", $antSkjulte === 79 && $skjulteTreff === [], implode('; ', array_slice($skjulteTreff, 0, 8)));
 $s = array_column(hent('GET', '/api/sok?type=rolle&q=selvregistrert')['json'], null, 'id');
 $s2 = array_column(hent('GET', '/api/sok?type=rolle&q=privatperson')['json'], null, 'id');
 $s3 = array_column(hent('GET', '/api/sok?type=rolle&q=skifteattest')['json'], null, 'id');
@@ -514,20 +547,20 @@ $tjE = json_decode((string) file_get_contents("$DATA/tjenester.json"), true);
 $a3 = $tjE;
 sjekk('alle tjenester har feltet enkeltvis (bool), ingen har feltet altinn2', count(array_filter($tjE, fn($t) => !is_bool($t['enkeltvis'] ?? null))) === 0
     && count(array_filter($tjE, fn($t) => array_key_exists('altinn2', $t))) === 0);
-sjekk('datafila: 1 699 av 1 986 tjenester kan delegeres enkeltvis, 1 643 også synlige', count($a3) === 1986 &&
-    count(array_filter($a3, fn($t) => $t['enkeltvis'])) === 1699 && count(array_filter($a3, fn($t) => $t['enkeltvis'] && $t['synlig'] === true)) === 1643);
+sjekk('datafila: 1 700 av 1 986 tjenester kan delegeres enkeltvis, 1 644 også synlige', count($a3) === 1986 &&
+    count(array_filter($a3, fn($t) => $t['enkeltvis'])) === 1700 && count(array_filter($a3, fn($t) => $t['enkeltvis'] && $t['synlig'] === true)) === 1644);
 $x = hent('GET', '/api/enkelttilganger');
 $et = $x['json'];
 sjekk('status 200 og form', $x['status'] === 200 && har_nokler($et, ['filter', 'antall', 'eiere']) && har_nokler($et['eiere'][0] ?? null, ['id', 'navn', 'tjenester'])
     && har_nokler($et['eiere'][0]['tjenester'][0] ?? null, ['id', 'tittel', 'type', 'enkeltvis', 'synlig', 'gjelderFor', 'antallPakker']));
 $alleT = array_merge(...array_map(fn($g) => $g['tjenester'], $et['eiere'] ?? [['tjenester' => []]]));
-sjekk('standard enkeltvis=1: 1 699 tjenester, alle enkeltvis, 287 ikke', ($et['antall']['tjenester'] ?? 0) === 1699 && count($alleT) === 1699
-    && count(array_filter($alleT, fn($t) => $t['enkeltvis'] !== true)) === 0 && ($et['antall']['ikkeEnkeltvis'] ?? 0) === 287, json_encode($et['antall'] ?? null));
+sjekk('standard enkeltvis=1: 1 700 tjenester, alle enkeltvis, 286 ikke', ($et['antall']['tjenester'] ?? 0) === 1700 && count($alleT) === 1700
+    && count(array_filter($alleT, fn($t) => $t['enkeltvis'] !== true)) === 0 && ($et['antall']['ikkeEnkeltvis'] ?? 0) === 286, json_encode($et['antall'] ?? null));
 $navn = array_column($et['eiere'] ?? [], 'navn');
 $sortert = $navn;
 usort($sortert, fn($a, $b) => strcmp(strtr(mb_strtolower($a), ['æ' => '{', 'ø' => '|', 'å' => '}']), strtr(mb_strtolower($b), ['æ' => '{', 'ø' => '|', 'å' => '}'])));
 sjekk('gruppert per tjenesteeier i alfabetisk rekkefølge, hver eier én gang', $navn === $sortert && count($navn) === count(array_unique($navn)) && count($navn) === ($et['antall']['eiere'] ?? -1));
-sjekk('enkeltvis=0 gir de 287 som ikke kan delegeres enkeltvis', (hent('GET', '/api/enkelttilganger?enkeltvis=0')['json']['antall']['tjenester'] ?? 0) === 287);
+sjekk('enkeltvis=0 gir de 286 som ikke kan delegeres enkeltvis', (hent('GET', '/api/enkelttilganger?enkeltvis=0')['json']['antall']['tjenester'] ?? 0) === 286);
 sjekk('enkeltvis=alle gir alle 1 986', (hent('GET', '/api/enkelttilganger?enkeltvis=alle')['json']['antall']['tjenester'] ?? 0) === 1986);
 $ske = hent('GET', '/api/enkelttilganger?eier=skatteetaten')['json'];
 sjekk('eier=skatteetaten: bare Skatteetaten', count($ske['eiere'] ?? []) === 1 && ($ske['eiere'][0]['id'] ?? '') === 'skatteetaten'
@@ -543,7 +576,7 @@ sjekk('/api/enkelttilganger/x gir 404', hent('GET', '/api/enkelttilganger/x')['s
 $vp = hent('GET', '/api/enkelttilganger?for=person')['json']['antall']['tjenester'] ?? 0;
 $vv = hent('GET', '/api/enkelttilganger?for=virksomhet')['json']['antall']['tjenester'] ?? 0;
 $uten = count(array_filter($a3, fn($t) => $t['enkeltvis'] && ($t['gjelderFor'] ?? []) === []));
-sjekk('for=person/virksomhet følger availableForType; tjenester uten den er med i begge', $vp < 1699 && $vv < 1699 && $vp >= $uten && $vv >= $uten && $vp + $vv >= 1699,
+sjekk('for=person/virksomhet følger availableForType; tjenester uten den er med i begge', $vp < 1700 && $vv < 1700 && $vp >= $uten && $vv >= $uten && $vp + $vv >= 1700,
     "$vp / $vv / uten $uten");
 sjekk('meta utvalg følger for= (som /api/enkelttilganger)', (hent('GET', '/api/meta?for=person')['json']['utvalg']['enkelttilganger'] ?? -1) === $vp);
 
@@ -577,7 +610,7 @@ $tjA = hent('GET', '/api/tjenester')['json'];
 $navnT = array_column($tjA['eiere'] ?? [], 'navn');
 $sortT = $navnT;
 usort($sortT, fn($a, $b) => strcmp(strtr(mb_strtolower($a), ['æ' => '{', 'ø' => '|', 'å' => '}']), strtr(mb_strtolower($b), ['æ' => '{', 'ø' => '|', 'å' => '}'])));
-sjekk('tjenester: gruppert per tjenesteeier i alfabetisk rekkefølge, 1 699 kan delegeres enkeltvis', $navnT === $sortT && ($tjA['antall']['enkeltvis'] ?? 0) === 1699);
+sjekk('tjenester: gruppert per tjenesteeier i alfabetisk rekkefølge, 1 700 kan delegeres enkeltvis', $navnT === $sortT && ($tjA['antall']['enkeltvis'] ?? 0) === 1700);
 $rlA = hent('GET', '/api/rolleliste')['json']['roller'] ?? [];
 $perId = array_column($rlA, null, 'id');
 sjekk('rolleliste: Enhetsregisteret først, så Privatperson og Konkursbo administrator; daglig leder gir 134 pakker, konkursbo 3 per bo',
@@ -712,7 +745,7 @@ $skitne = [];
 foreach ($ro as $x) {
     $sjekkRen('/api/rolle/' . rawurlencode($x['id']));
 }
-sjekk('alle ' . count($ro) . ' roller', count($ro) === 128 && $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
+sjekk('alle ' . count($ro) . ' roller', count($ro) === 129 && $skitne === [], implode('; ', array_slice($skitne, 0, 5)));
 sjekk('meta: rolletallet er antall roller som telles (telles = true)', (hent('GET', '/api/meta')['json']['antall']['roller'] ?? -1) === count(array_filter($ro, fn($x) => ($x['telles'] ?? null) === true)));
 $skitne = [];
 foreach ($ei as $x) {

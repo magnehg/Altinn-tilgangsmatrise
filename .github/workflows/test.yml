@@ -31,7 +31,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, openssl, curl
+          extensions: mbstring, openssl, curl, simplexml
           ini-values: memory_limit=512M
           coverage: none
 
@@ -80,7 +80,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, openssl, curl
+          extensions: mbstring, openssl, curl, simplexml
           ini-values: memory_limit=512M
           coverage: none
 

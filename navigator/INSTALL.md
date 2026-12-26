@@ -48,7 +48,7 @@ Kort om hvordan Navigatøren kjører:
 |---|---|
 | Webserver | Apache 2.4.13 eller nyere med `mod_rewrite`, `mod_headers` og `mod_ssl` (og helst `mod_deflate`), med mod_php eller PHP-FPM. Eller nginx (prøvd med 1.24) med PHP-FPM. |
 | PHP | 8.1 eller nyere (prøvd med 8.3). Støttet versjon med sikkerhetsoppdateringer. |
-| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
+| PHP-utvidelser | `curl` (datahentingen), `json` (innebygd), `mbstring`, `xml` (policyfilene), `openssl` (TLS mot SMTP-tjeneren). Valgfritt: `apcu` (raskere oppslag), `posix`. På Ubuntu/Debian: `apt install php8.3-cli php8.3-curl php8.3-mbstring php8.3-xml` (json og openssl følger med `php8.3-common`), og `libapache2-mod-php8.3` eller `php8.3-fpm`. |
 | `memory_limit` | Minst **256M** for datahentingen (bruker opptil rundt 160 MB). Skriptet hever selv til 512M hvis `ini_set` er tillatt. Er grensen låst (`php_admin_value`), sett den til 512M. |
 | `serialize_precision` | Må være **-1**, som er standard i PHP. Gamle `php.ini` kan ha 17. Da stopper datahentingen med en melding, fordi flyttallene i datafilene ellers blir feil. Sjekk med `php -i \| grep serialize_precision`, og for webserveren på status-siden til oppdateringen (feilen står i loggen). |
 | Tidsavbrudd | Med PHP-FPM: `request_terminate_timeout` i poolen `0` eller minst `600`. Med mod_fcgid: `FcgidIOTimeout` og `FcgidBusyTimeout` minst 600. `max_execution_time` overstyres av skriptet. |
@@ -86,7 +86,7 @@ sudo install -d -o www-data -g www-data -m 0700 /var/lib/datanavigator
 
 ## 3. Apache
 
-1. Installer: `sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring` (eller `php8.3-fpm` i stedet for mod_php, se kommentaren i eksempelfila).
+1. Installer: `sudo apt install apache2 libapache2-mod-php8.3 php8.3-curl php8.3-mbstring php8.3-xml` (eller `php8.3-fpm` i stedet for mod_php, se kommentaren i eksempelfila).
 2. Slå på modulene: `sudo a2enmod rewrite headers ssl` (mod_deflate er vanligvis på).
 3. Kopier `navigator/apache-vhost.conf.eksempel` til `/etc/apache2/sites-available/datanavigator.conf`, og bytt ut vertsnavnet, stiene og sertifikatet. Eksempelfila peker på `/var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12). For en vanlig git-utsjekk bytter du `/var/www/navigator/current` med `/var/www/altinn-tilgangsmatrise` og fjerner blokken `<Directory /var/www/navigator>`, som kommentaren øverst i fila sier.
 4. Skjul versjonen: sett `ServerTokens Prod` i `/etc/apache2/conf-available/security.conf`.
@@ -102,7 +102,7 @@ Dette står i eksempelfila og i `.htaccess`-filene, og må være med:
 
 ## 4. nginx og PHP-FPM
 
-1. Installer: `sudo apt install nginx php8.3-fpm php8.3-curl php8.3-mbstring`.
+1. Installer: `sudo apt install nginx php8.3-fpm php8.3-curl php8.3-mbstring php8.3-xml`.
 2. Kopier `navigator/nginx.conf.eksempel` til `/etc/nginx/sites-available/datanavigator`, og bytt ut vertsnavnet, stiene, sertifikatet og PHP-versjonen i `fastcgi_pass`. Har serveren ikke IPv6, fjerner du linjene `listen [::]…`. Eksempelet har `root /var/www/navigator/current/navigator` (automatisk oppdatering, avsnitt 12); for en vanlig git-utsjekk er det `root /var/www/altinn-tilgangsmatrise/navigator`.
 3. `sudo rm /etc/nginx/sites-enabled/default; sudo ln -s ../sites-available/datanavigator /etc/nginx/sites-enabled/`, så `sudo nginx -t && sudo systemctl reload nginx`.
 4. Poolen (`/etc/php/8.3/fpm/pool.d/www.conf`), og deretter `sudo systemctl restart php8.3-fpm`:
@@ -163,7 +163,7 @@ sudo -u www-data php navigator/verktoy/bygg-data.php --versjonert --maks-fall 0.
 
 ## 7. Ekstern ping
 
-En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden henter bare når forrige vellykkede henting er eldre enn `minsteAvstand` (standard 6 timer), og venter `ventEtterFeil` (30 minutter) etter en feil. Kall hver time er derfor nok, og hyppigere kall gjør ingenting.
+En annen server (eller en overvåkingstjeneste som kan sende egne hoder) kaller oppdateringssiden jevnlig. Siden følger en fast tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time fra kl. 06 til og med kl. 02. Etter en feil venter den `ventEtterFeil` (30 minutter). Ett kall i timen er derfor nok, og hyppigere kall gjør ingenting. Står `minsteAvstand` i `konfig/roller.php` fra en eldre installasjon, gjelder den i stedet for planen; slett linjen. Planen er forklart i README, «Drift: automatisk oppdatering uten cron».
 
 På den eksterne serveren lager du en egen bruker og legger nøkkelen i en fil som bare den brukeren kan lese. Da står den verken i crontab, i prosesslista (`ps`) eller i tilgangsloggen på Navigatøren-serveren. Lim inn nøkkelen når kommandoen spør (den vises ikke, og havner ikke i historikken):
 
@@ -198,27 +198,27 @@ På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter
        'tidPerKall' => 40,       // et ping varer høyst tidPerKall + kallTidsavbrudd = 70 s
        'kallTidsavbrudd' => 30,
        'maksFall' => 0.3,
-       // minsteAvstand (20 timer) og maksAlder (30 timer) har egne standardverdier i trinnvis modus; la dem stå ute
+       // la minsteAvstand og maksAlder stå ute: da gjelder tidsplanen, og 30 timer som grense for «iOrden»
    ],
    ```
 
-   I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//`, overstyrer de standardverdiene for trinnvis modus). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
+   I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//` foran `minsteAvstand`, gjelder ikke tidsplanen). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
    Har webhotellet `serialize_precision` satt til noe annet enn -1 (one.com har 100), setter Navigatøren riktig verdi selv med `ini_set`; du trenger ikke endre noe.
 2. `memory_limit` må fortsatt være minst 256M: pingene som henter, bruker under 100 MB, men pinget som bygger dataene, bruker rundt 150 MB.
-3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt i et tidsvindu, for eksempel 04:00–04:14 (rundt 15 ping; en runde trenger vanligvis langt færre):
+3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt de første 15 minuttene av hver time. Én linje er nok; siden avgjør selv hva som skal gjøres:
 
    ```cron
-   # Navigatøren, trinnvis: ett ping i minuttet 04:00–04:14 (bruk «* 4 * * *» for hele timen; ekstra ping gjør ingenting).
-   0-14 4 * * * curl -fsS --max-time 90 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
+   # Navigatøren, trinnvis: ett ping i minuttet, minutt 0–14 hver time (ekstra ping gjør ingenting).
+   0-14 * * * * curl -fsS --max-time 90 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
    # Overvåking etter vinduet: varsle hvis runden feilet, et ping henger, eller dataene er eldre enn 30 timer.
    30 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden – se ?status=1 og logg/oppdatering.logg i lagringsmappa"
    ```
 
 4. Første runde: kall `…/api/oppdater?tving=1` én gang og så `…/api/oppdater` en gang i minuttet (eller vent til vinduet), og følg med på `…/api/oppdater?status=1`. `"runde"` viser trinnet (`grunnlag`, `pakker`, `roller`, `ikoner`, `regler`, `bygg`), `"fremdrift"` og antall ping. Når runden er ferdig, er `"runde": null`, `"sisteFullforteRunde"` har `"lyktes": true`, og `"iOrden": true`.
 
-Blir ikke runden ferdig i vinduet, fortsetter den ved første ping neste dag, og de gamle dataene gjelder så lenge. En runde som er eldre enn 36 timer (`maksRundealder`), startes på nytt. Feiler kall i 5 ping (`maksFeiledePing`), eller blir ping drept av webhotellet, gis runden opp; da står årsaken i loggen, og ny runde starter etter `ventEtterFeil` (30 minutter, i praksis neste morgens vindu). Ser du i loggen at ping blir avbrutt («Forrige ping … ble avbrutt før det ble ferdig»), er `tidPerKall + kallTidsavbrudd` høyere enn webhotellets grense, eller `memory_limit` for lav i byggepinget.
+Blir ikke runden ferdig, fortsetter den ved første ping neste time, og de gamle dataene gjelder så lenge. En runde som er eldre enn 36 timer (`maksRundealder`), startes på nytt. Feiler kall i 5 ping (`maksFeiledePing`), eller blir ping drept av webhotellet, gis runden opp; da står årsaken i loggen, og ny runde starter etter `ventEtterFeil` (30 minutter, i praksis neste time). Ser du i loggen at ping blir avbrutt («Forrige ping … ble avbrutt før det ble ferdig»), er `tidPerKall + kallTidsavbrudd` høyere enn webhotellets grense, eller `memory_limit` for lav i byggepinget.
 
-Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Fortsetter runden neste dag, er resten av dataene hentet senere; loggen sier fra ved bygget.
+Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Går runden over flere timer, er resten av dataene hentet senere; loggen sier fra ved bygget.
 
 #### Besøksdrevet oppdatering (anbefalt på webhotell)
 
@@ -235,7 +235,7 @@ Har webhotellet ingen cron, kan de besøkende drive runden i bakgrunnen mens de 
    ```
 
 2. Sjekk med `…/api/oppdater?status=1` (med nøkkel) at `"besokende": "på"`. Trinn fra besøk står i `logg/oppdatering.logg` med «(besøk)».
-3. La gjerne pingen 04:00–04:14 stå som reserve, så runden blir ferdig også på dager med få besøk. Pinger og besøk deler låsen, så de går aldri samtidig.
+3. La gjerne pingen stå som reserve, så runden blir ferdig også på dager med få besøk. Pinger og besøk deler låsen, så de går aldri samtidig.
 4. Sjekk etter et døgn eller to i `?status=1` at `runde.avbrutteBesok` ikke stiger jevnt. Gjør den det, dreper webhotellet PHP-prosessen når en besøkende lukker fanen før trinnet er ferdig (CGI uten `fastcgi_finish_request` svarer først når trinnet er ferdig). Det skader ikke (trinnet telles ikke som feil, det som var lagret, beholdes, og neste trinn fortsetter), men da er det pingen som fullfører rundene. Du kan prøve det selv: `curl -X POST --max-time 1 https://<vert>/api/oppfrisk` med gamle data, og se i loggen om neste trinn melder «avbrutt utenfra».
 
 `/api/oppfrisk` tar ingen parametre, svarer `204` når ingenting skal gjøres og `202 {"status":"trinn"}` når et trinn starter, avviser andre nettsteder (`403`) og `GET`/`HEAD` (`405`), og har en grense per adresse (`429`). Adressene lagres aldri, bare en avkortet HMAC med dagens dato i nøkkelen, i `oppfrisk-adresser.json` i lagringsmappa. Utgåtte oppføringer slettes ved neste besøk som driver runden, og hele fila slettes når runden er ferdig. Detaljene står i README, «Besøksdrevet oppdatering (webhotell)». En egen server med cron eller ping hver time trenger ikke dette; la `besokende` stå av der.

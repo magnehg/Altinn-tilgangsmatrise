@@ -18,7 +18,7 @@
  *     Host, når hodene er med (ellers 403). Hindrer at andre nettsteder får sine besøkende til å drive hentingen.
  *     Uten hodene (eldre nettlesere, curl) slipper kallet gjennom; de andre grensene gjelder da.
  *   - 'besokende' er på og modus er 'trinnvis' (ellers 204)
- *   - dataene er eldre enn minsteAvstand, eller en runde pågår (ellers 204); etter en feilet runde starter et besøk
+ *   - en runde pågår eller står for tur i tidsplanen (ellers 204); etter en feilet runde starter et besøk
  *     ny runde tidligst etter besokendeVentEtterFeil (standard 6 timer; pingen etter ventEtterFeil som før)
  *   - forrige trinn, fra ping eller besøk, sluttet for minst besokendeAvstand sekunder siden (standard 60; ellers 204)
  *   - samme adresse har ikke drevet et trinn de siste besokendeIpAvstand sekundene (standard 300; ellers 429)
@@ -141,7 +141,7 @@ function oppfrisk_adresse_fri(array $k, bool $merk): bool
 }
 
 /**
- * Tidligste tidspunkt et besøk kan starte en ny runde: som pingen (oppd_neste: minsteAvstand, og ventEtterFeil etter
+ * Tidligste tidspunkt et besøk kan starte en ny runde: som pingen (oppd_neste: tidsplanen, og ventEtterFeil etter
  * en feilet runde), men etter en feilet runde minst besokendeVentEtterFeil (standard 6 timer). Uten den ville
  * besøkende startet en ny hel runde hvert ventEtterFeil (30 min) hele døgnet når runden feiler hver gang (maksFall,
  * lang nedetid hos Altinn); pingvinduet begrenset det før til ett forsøk i døgnet.
@@ -156,7 +156,7 @@ function oppfrisk_neste(array $s, array $k): int
 }
 
 /**
- * Skal et besøk gjøre et trinn nå? Ja når en runde pågår eller dataene er eldre enn minsteAvstand (oppfrisk_neste,
+ * Skal et besøk gjøre et trinn nå? Ja når en runde pågår eller står for tur (oppfrisk_neste,
  * som også tar med ventetiden etter en feilet runde), og forrige trinn sluttet for minst besokendeAvstand sekunder
  * siden. Leser bare statusfila og runde.json, så svaret er billig når ingenting skal gjøres.
  */

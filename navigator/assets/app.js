@@ -1222,7 +1222,12 @@ const forsideTekst = () => (tilstand.for === 'person'
   ? `<p class="slagord">Navigatøren skaper oversikt over Altinn-tilganger for privatpersoner</p>
 <p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Her ser du hvilke tilgangspakker en privatperson får automatisk, hvilke som kan gis videre til andre, og hvilke som gjelder vergemål. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart.</p>`
   : `<p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
-<p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</p>`);
+<p class="ingress">Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn.</p>
+<ul class="ingress">
+<li>Full oversikt over alle tjenester. Løsningen oppdateres med ferske data fra Altinn hver time.</li>
+<li>Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakartet.</li>
+<li>Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</li>
+</ul>`);
 const eksempel = (type, id, navn, hvor) => `<li><a class="ogsa-lenke" href="${lenke(type, id)}"><span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
 const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('pakke', 'innbygger-helsetjenester', 'Helsetjenester', 'Tilgangspakke'),

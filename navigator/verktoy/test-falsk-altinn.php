@@ -16,6 +16,8 @@
  *      {"feil": {"/policy/rules": 3}}           de 3 første kallene med denne teksten i stien gir 500
  *      {"kutt": true}                           tjenesteregisteret med bare hver fjerde tjeneste og ingen tjenester i
  *                                               pakke-API-et (stort fall, for maksFall)
+ *      {"regelfeil": ["<id>", …]}               policy/rules for disse gir alltid 500, men policyfilen (/policy) finnes
+ *      {"endret": ["<id>", …]}                  tjenestene i listen over endringer (resource/updated); ellers er den tom
  * Alle kall skrives i <svarmappe>/kall.logg.
  */
 declare(strict_types=1);
@@ -115,6 +117,28 @@ foreach ((array) ($styring['feil'] ?? []) as $tekst => $antall) {
     }
 }
 $fil = "$mappe/" . sha1($sti);
+if (str_contains($sti, '/resource/updated?')) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['links' => ['next' => null], 'data' => array_map(static fn($id) => ['subjectUrn' => 'urn:altinn:rolecode:dagl',
+        'resourceUrn' => 'urn:altinn:resource:' . $id, 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endret'] ?? [])]);
+    return true;
+}
+if (preg_match('~/resource/([^/]+)/policy(/rules)?\z~', $sti, $m) && in_array(rawurldecode($m[1]), $styring['regelfeil'] ?? [], true)) {
+    if (isset($m[2])) {
+        http_response_code(500);
+        return true;
+    }
+    // Policyfilen, laget av de samme reglene: én Rule per regel, med subjektet og handlingen i hver sin AnyOf.
+    $treff = static fn(string $kat, string $id, string $v): string => '<x:AnyOf><x:AllOf><x:Match><x:AttributeValue>' . htmlspecialchars($v, ENT_XML1)
+        . '</x:AttributeValue><x:AttributeDesignator AttributeId="' . $id . '" Category="' . $kat . '"/></x:Match></x:AllOf></x:AnyOf>';
+    echo '<?xml version="1.0"?><x:Policy xmlns:x="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17">';
+    foreach (json_decode((string) file_get_contents("$mappe/" . sha1($sti . '/rules')), true) as $r) {
+        echo '<x:Rule Effect="Permit"><x:Target>', $treff('urn:oasis:names:tc:xacml:1.0:subject-category:access-subject', $r['subject'][0]['type'], $r['subject'][0]['value']),
+            $treff('urn:oasis:names:tc:xacml:3.0:attribute-category:action', 'urn:oasis:names:tc:xacml:1.0:action:action-id', $r['action']['value']), '</x:Target></x:Rule>';
+    }
+    echo '</x:Policy>';
+    return true;
+}
 if (!empty($styring['kutt']) && str_ends_with($sti, '/resource/resourcelist')) {
     $fil = "$mappe/kutt-resourcelist";
 }

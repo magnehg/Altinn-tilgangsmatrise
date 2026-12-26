@@ -85,7 +85,7 @@ const BUNNTEKST = 'Navigatøren er et privat initiativ fra Magne Haagen Grøttin
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden og Om-siden
 // Introteksten på forsiden, ordrett slik brukeren skrev den (med «visualiseres» rettet).
-const FORSIDE_INGRESS = 'Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Datakart. Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.';
+const FORSIDE_INGRESS = 'Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'Navigatøren') avvik.push('navn');
@@ -350,19 +350,19 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('.kart-til-liste');
   await side.waitForFunction(() => location.hash === '#/pakke/a-ordning');
   sjekk('«Åpne i liste» fra skuffen', true);
-  // nettverkskartet: en tjeneste som pakken bare lister (uten regel), ligger i pakkens tema og har en linje til pakken, uten perle
+  // nettverkskartet: KRT-1178 (reglene leses fra policyfilen) ligger i pakkens tema og er koblet til pakken med handlingene sine
   await side.evaluate(() => { location.hash = '#/datakart?valgt=tjeneste:app_krt_krt-1178a-1&nettverk=1'; });
   await side.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'app_krt_krt-1178a-1' && document.querySelector('.kart-skuff h2'));
   await rolig(side);
   const krt = await side.evaluate(() => { const sk = document.querySelector('.kart-skuff').innerText;
-    return { tema: /Forhold ved virksomheten/.test(sk) && !/fra tekst/.test(sk), pakke: [...document.querySelectorAll('.kart-skuff .kart-rad')].some((r) => r.textContent.trim() === 'Tilgangspakke: Dokumentbasert tilsyn · Uten regel'), perler: [...document.querySelectorAll('[aria-label^="Tilgang: "]')].length, lenker: document.querySelectorAll('.kart-flate path').length }; });
-  sjekk('nettverkskartet: KRT-1178 ligger i Forhold ved virksomheten og er koblet til Dokumentbasert tilsyn («Uten regel», ingen perle)', krt.tema && krt.pakke && krt.perler === 0, JSON.stringify(krt));
+    return { tema: /Forhold ved virksomheten/.test(sk) && !/fra tekst/.test(sk), pakke: [...document.querySelectorAll('.kart-skuff .kart-rad')].some((r) => /^Tilgangspakke: Dokumentbasert tilsyn · .*Skriv/.test(r.textContent.trim())), perler: [...document.querySelectorAll('[aria-label^="Tilgang: "]')].length, lenker: document.querySelectorAll('.kart-flate path').length }; });
+  sjekk('nettverkskartet: KRT-1178 ligger i Forhold ved virksomheten og er koblet til Dokumentbasert tilsyn med handlinger', krt.tema && krt.pakke, JSON.stringify(krt));
   await bilde(side, '07b-nettverk-krt-1178');
-  // pakkeskuffen: gruppen heter «Tjenester i pakken» (den har også tjenester uten regel, ikke bare tjenester med tilganger)
+  // pakkeskuffen: gruppen heter «Tjenester i pakken»
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:dokumentbasert-tilsyn&nettverk=1'; });
   await side.waitForFunction(() => window.__datakart && window.__datakart.valgt() && window.__datakart.valgt().id === 'dokumentbasert-tilsyn' && /Tjenester i pakken|Tjenester med tilganger/.test(document.querySelector('.kart-skuff').textContent));
   const pskuff = await side.evaluate(() => document.querySelector('.kart-skuff').textContent);
-  sjekk('nettverkskartet: pakkeskuffen har gruppen «Tjenester i pakken» med KRT-1178 («Uten regel»)', /Tjenester i pakken/.test(pskuff) && !/Tjenester med tilganger/.test(pskuff) && /Uten regel/.test(pskuff), pskuff.slice(0, 300));
+  sjekk('nettverkskartet: pakkeskuffen har gruppen «Tjenester i pakken» med KRT-1178', /Tjenester i pakken/.test(pskuff) && !/Tjenester med tilganger/.test(pskuff) && /KRT-1178/.test(pskuff), pskuff.slice(0, 300));
   await side.evaluate(() => { location.hash = '#/omrade/personale'; });
   await side.waitForFunction(() => document.querySelector('#innhold .h1') && document.querySelector('#innhold .h1').textContent.trim() === 'Personale');
   await side.click('#innhold .kart-lenke');
@@ -676,7 +676,7 @@ const grafen = (side) => side.evaluate(() => {
   const m = /Enkelttilganger: (\d+) av (\d+) tegnede tjenester/.exec(ek.note) || [];
   sjekk('Vis: Enkelttilganger på gir ring rundt tjenester som kan delegeres enkeltvis, og antall i skuffen', (await ekB()) === 'true' && /vis=stp[a-z]*i/.test(ek.hash)
     && nRing > 0 && Number(m[1]) === nRing && Number(m[2]) === ek.tegnet && nRing <= ek.tegnet, `${nRing} ringer av ${ek.tegnet} tegnet; ${m[0] || ek.note.slice(0, 80)}`);
-  sjekk('kartdata: 1 699 tjenester merket som enkelttilganger (s.i)', ek.enk === 1699, String(ek.enk));
+  sjekk('kartdata: 1 700 tjenester merket som enkelttilganger (s.i)', ek.enk === 1700, String(ek.enk));
   sjekk('tegnforklaringen har enkelttilgang', /Enkelttilgang: tjenesten kan delegeres enkeltvis/.test(await side.textContent('.kart-forklaring')));
   await bilde(side, '14-enkelttilganger-kart');
   await side.evaluate(() => { location.hash = '#/datakart?valgt=tjeneste:ske-innrapportering-amelding&vis=stpei&nettverk=1'; });
@@ -711,7 +711,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: «Velg hva du vil se» med tekst, velgeren Virksomheter | Privatperson | Alle og de to boksene i bredden', fs.velgT === 'Velg hva du vil se' && fs.velgTekst && fs.velger === 'Virksomheter:false,Privatperson:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgT, fs.velgTekst, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));
@@ -758,9 +758,9 @@ const grafen = (side) => side.evaluate(() => {
   const fg = await figurSjekk(side);
   sjekk('figuren: tre spørsmål som overskrifter i én rad, venstre mot høyre (Hvem gir? Hva gis? Hva gir det?)', fg.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && fg.sp.every((x) => x.tag === 'H3' && x.y === fg.sp[0].y) && fg.sp[0].x < fg.sp[1].x && fg.sp[1].x < fg.sp[2].x, JSON.stringify(fg.sp));
   sjekk('figuren: rolle → pakke → tjenester på samme rad, tilgangsstyrer → enkelttilgang → tjeneste på raden under', fg.rader[0][0] < fg.rader[1][0] && fg.rader[1][0] < fg.rader[2][0] && fg.rader[3][1] > fg.rader[0][1] + 80 && fg.rader[4][1] > fg.rader[1][1] + 80 && fg.rader[3][0] < fg.rader[4][0] && fg.rader[4][0] < fg.rader[5][0], JSON.stringify(fg.rader));
-  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder som åpner megamenyen, 1 699 enkelttilganger)',
+  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder som åpner megamenyen, 1 700 enkelttilganger)',
     fg.lenker.some(([t, h]) => t === 'daglig leder' && h === '#/rolle/daglig-leder') && fg.lenker.some(([t, h]) => t === 'Tilgangsstyrer' && h === '#/pakke/tilgangsstyrer') && fg.lenker.some(([t, h]) => t === 'Ansettelsesforhold' && h === '#/pakke/ansettelsesforhold')
-    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && h === 'meny:mm-panel:false') && fg.lenker.some(([t, h]) => /^1.699 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
+    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && h === 'meny:mm-panel:false') && fg.lenker.some(([t, h]) => /^1.700 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
     && fg.figcaption === 'Se tjenestene som kan gis som enkelttilgang', JSON.stringify(fg.lenker));
   sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
     fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Én tjeneste per enkelttilgang/.test(fg.tekst) && /Bestemt av tjenesteeieren/.test(fg.tekst) && /Enhetsregisteret ?Rolle knyttet til en virksomhet/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
@@ -908,8 +908,8 @@ const grafen = (side) => side.evaluate(() => {
     grupper: document.querySelectorAll('#enk-liste .enk-gruppe').length, rader: document.querySelectorAll('#enk-liste .rad').length,
     ikke: document.querySelectorAll('#enk-liste .merkelapp.ikke-enkeltvis').length, foran: document.querySelectorAll('#enk-liste .rad > .rad-ik-e:first-child').length, etter: document.querySelectorAll('#enk-liste .enk-ikon').length, altinn: /bestemmer hva den enkelte faktisk får se/.test(document.querySelector('#innhold').textContent),
     smule: document.querySelector('#smuler').textContent }));
-  sjekk('#/enkelttilganger: 1 699 tjenester gruppert per tjenesteeier, bare enkeltvis, med «E» foran navnet', el.h1 === 'Enkelttilganger' && el.rader === 1699 && el.ikke === 0 && el.foran === 1699 && el.etter === 0 && el.grupper > 50
-    && el.status === '1\u00a0699 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
+  sjekk('#/enkelttilganger: 1 700 tjenester gruppert per tjenesteeier, bare enkeltvis, med «E» foran navnet', el.h1 === 'Enkelttilganger' && el.rader === 1700 && el.ikke === 0 && el.foran === 1700 && el.etter === 0 && el.grupper > 50
+    && el.status === '1\u00a0700 tjenester hos ' + el.grupper + ' tjenesteeiere', JSON.stringify(el));
   sjekk('#/enkelttilganger: forklarer at Altinn bestemmer hva den enkelte får', el.altinn && /Enkelttilganger/.test(el.smule));
   await bilde(side, '15-enkelttilganger-liste');
   await side.fill('#enk-q', 'a-melding');
@@ -920,7 +920,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.selectOption('#enk-vis', '0');
   await side.waitForFunction(() => location.hash === '#/enkelttilganger?vis=0');
   const n0 = await side.evaluate(() => [document.querySelectorAll('#enk-liste .rad').length, document.querySelectorAll('#enk-liste .e-svg').length]);
-  sjekk('#/enkelttilganger: filteret «Kan ikke delegeres enkeltvis» gir 287', n0[0] === 287 && n0[1] === 0, n0.join('/'));
+  sjekk('#/enkelttilganger: filteret «Kan ikke delegeres enkeltvis» gir 286', n0[0] === 286 && n0[1] === 0, n0.join('/'));
   await side.selectOption('#enk-vis', '1');
   await side.selectOption('#enk-eier', 'skatteetaten');
   await side.waitForFunction(() => location.hash === '#/enkelttilganger?eier=skatteetaten');
@@ -1009,7 +1009,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('[data-liste="tjenester"] #liste-innhold .rad', { state: 'attached' });
     await bilde(side, '15d-liste-tjenester');
     const tm = await side.evaluate(() => [document.querySelectorAll('#liste-innhold .rad-tittel > .enk-fest:last-child > .enk-ikon').length, document.querySelectorAll('#liste-innhold .merkelapp.ikke-enkeltvis').length, document.querySelectorAll('#liste-innhold .rad > .rad-ik:not(.rad-ik-e):first-child').length]);
-    sjekk('#/tjenester: enkelttilgangene er merket med «E» etter navnet (1 699 enkeltvis, 287 ikke), og alle radene har dokumentet foran', tm[0] === 1699 && tm[1] === 287 && tm[2] === 1986, tm.join('/'));
+    sjekk('#/tjenester: enkelttilgangene er merket med «E» etter navnet (1 700 enkeltvis, 286 ikke), og alle radene har dokumentet foran', tm[0] === 1700 && tm[1] === 286 && tm[2] === 1986, tm.join('/'));
     await side.selectOption('#liste-eier', 'skatteetaten');
     await side.waitForFunction(() => location.hash === '#/tjenester?eier=skatteetaten');
     const te = await side.evaluate(() => ({ g: [...document.querySelectorAll('#liste-innhold .enk-gruppe h2')].map((h) => h.textContent), apen: [...document.querySelectorAll('#liste-innhold details')].every((d) => d.open) }));
@@ -1074,7 +1074,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/om/enkelttilganger'; });
   await side.waitForSelector('#om-enkelttilganger');
   const omE = await side.evaluate(() => ({ t: document.querySelector('#om-enkelttilganger').textContent }));
-  sjekk('Om-siden: avsnittet Enkelttilganger (hva det er, at Altinn bestemmer, tallet)', /enkelttilgang/i.test(omE.t) && /Altinn bestemmer hva den enkelte faktisk får/.test(omE.t) && /1\u00a0699 av 1\u00a0986/.test(omE.t), omE.t.slice(0, 200));
+  sjekk('Om-siden: avsnittet Enkelttilganger (hva det er, at Altinn bestemmer, tallet)', /enkelttilgang/i.test(omE.t) && /Altinn bestemmer hva den enkelte faktisk får/.test(omE.t) && /1\u00a0700 av 1\u00a0986/.test(omE.t), omE.t.slice(0, 200));
   await side.goto(BASIS + '/#/datakart?nettverk=1');
   await side.waitForSelector('.kart-flate', { timeout: 15000 });
   await rolig(side);
@@ -1755,9 +1755,9 @@ const grafen = (side) => side.evaluate(() => {
       sjekk('oversikt: alle 174 pakker har de samme tjenestene som pakke-API-et (pakkesiden), også dem uten regel', pAlle.length === 174 && ulikeP.length === 0, ulikeP.slice(0, 5).join(', '));
       const kd = await ov.evaluate(() => { const D = window.__oversikt.K.D, si = window.__oversikt.K.IX.s.get('app_krt_krt-1178a-1'), u = D.acts.findIndex((a) => a[0] === 'Uten regel');
         const ur = D.p.reduce((n, p) => n + p[5].filter((c) => c === u).length, 0);
-        return { pl: 'pl' in D, tema: D.th[D.s.t[si]][0], kilde: D.s.src[si], u, n0: D.acts[u] ? D.acts[u][1] : -1, ur, nUten: window.__oversikt.K.cA[u].length }; });
+        return { pl: 'pl' in D, tema: D.th[D.s.t[si]][0], kilde: D.s.src[si], u, ur }; });
       sjekk('kartdata: KRT-1178 har tema Forhold ved virksomheten fra pakken (ikke fra tekst), og det trengs ikke lenger noe eget felt pl', kd.tema === 'Forhold ved virksomheten' && kd.kilde === 0 && !kd.pl, JSON.stringify(kd));
-      sjekk('kartdata: de 9 tjenestene pakkene lister uten regel, er koblet til pakken som «Uten regel» (0 handlinger)', kd.u >= 0 && kd.n0 === 0 && kd.ur === 9 && kd.nUten === 0, JSON.stringify(kd));
+      sjekk('kartdata: ingen tjenester i pakkene står «Uten regel» (reglene leses fra policyfilen når policy/rules svarer med feil)', kd.u === -1 && kd.ur === 0, JSON.stringify(kd));
       await til('#/datakart?omrade=forhold-ved-virksomheten');
       const dok = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, t = K.IX.th.get('forhold-ved-virksomheten'), R = o.rutenett(), si = K.IX.s.get('app_krt_krt-1178a-1');
         const b = [...document.querySelectorAll('.kart-g-gruppe')].find((e) => /^Dokumentbasert tilsyn/.test(e.textContent));

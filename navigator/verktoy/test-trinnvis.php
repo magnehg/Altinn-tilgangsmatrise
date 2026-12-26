@@ -19,6 +19,8 @@
  *   - et ping som drepes midt i et trinn: neste ping fortsetter der det slapp, og dataene blir like
  *   - en arbeidsmappe eldre enn maksRundealder forkastes; ?tving=1 starter ny runde
  *   - kall som feiler, prøves igjen i et senere ping; for mange ping med feil gir en feilet runde uten nye data
+ *   - policyfilen (XACML) leses når policy/rules gir 500, og en endringssjekk (?tving=endring) henter bare reglene som
+ *     er endret, i begge modusene, og gir de samme dataene som en full henting
  *   - maksFall avviser nye data med stort fall
  *   - et nytt forsøk som starter like før fristen, kuttes ved tidPerKall + kallTidsavbrudd (hent_mange med 'slutt'),
  *     og HEAD forkaster ikke en gammel runde
@@ -248,7 +250,8 @@ $konfig = static function (array $oppdatering) use ($TMP): void {
         sleep(3); // OPcache i serveren leser fila på nytt
     }
 };
-$standard = ['nokkel' => $NOKKEL, 'modus' => 'trinnvis', 'tidPerKall' => 1, 'kallTidsavbrudd' => 5, 'maksFeiledePing' => 5];
+// minsteAvstand i stedet for tidsplanen, så testen ikke avhenger av klokka (planen testes i test-api.php).
+$standard = ['nokkel' => $NOKKEL, 'modus' => 'trinnvis', 'minsteAvstand' => 72000, 'tidPerKall' => 1, 'kallTidsavbrudd' => 5, 'maksFeiledePing' => 5];
 $konfig($standard);
 $miljo = ['DATANAVIGATOR_KONFIG' => "$TMP/konfig.php", 'PHP_CLI_SERVER_WORKERS' => '4', 'NAVIGATOREN_TEST_ALTINN' => $TEST_ALTINN];
 $nav = [PHP_BINARY, '-S', "127.0.0.1:$PORT", '-t', $KOPI, "$KOPI/router.php"];
@@ -317,7 +320,7 @@ sjekk('arbeidsmappa er ryddet bort', !file_exists($A));
 sjekk('loggen har start, trinn, ping og slutt', str_contains(loggtekst(), 'Start: ny trinnvis runde') && str_contains(loggtekst(), 'Trinnet regler er ferdig')
     && str_contains(loggtekst(), 'Ping ferdig: trinn') && str_contains(loggtekst(), 'Slutt. Runde ' . $runde1));
 $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: ' . $NOKKEL]);
-sjekk('neste ping: «ikke nødvendig ennå» (minsteAvstand 20 timer i trinnvis modus)', $r['status'] === 200 && ($r['json']['status'] ?? '') === 'ikke nødvendig ennå'
+sjekk('neste ping: «ikke nødvendig ennå» (minsteAvstand)', $r['status'] === 200 && ($r['json']['status'] ?? '') === 'ikke nødvendig ennå'
     && ($st['minsteAvstandSek'] ?? 0) === 72000, $r['kropp']);
 $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: ' . $NOKKEL], 'HEAD');
 sjekk('HEAD starter ingen runde', $r['status'] === 200 && !file_exists($A));
@@ -413,6 +416,73 @@ sjekk('… de gamle dataene gjelder, arbeidsmappa er ryddet, og feilen står i l
     && str_contains(substr(loggtekst(), $fra), 'FEIL. Runde ' . $runde6 . ' feilet: 3 ping med feil'));
 $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: ' . $NOKKEL]);
 sjekk('etter en feilet runde ventes det (ventEtterFeil)', ($r['json']['status'] ?? '') === 'ikke nødvendig ennå', $r['kropp']);
+
+/* ---------- feil 500 på policy/rules og endringssjekk ---------- */
+echo "\nPolicyfilen som reserve, og endringssjekk\n";
+$konfig($standard);
+$regelkall = static fn(): int => count(preg_grep('~/policy/rules$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES)));
+$lagret = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-regler.json"), true);
+sjekk('reglene fra siste vellykkede runde er lagret (0600)', count($lagret['regler'] ?? []) > 1500 && (fileperms("$TMP/lagring/oppdatering-regler.json") & 0777) === 0600);
+$ider = array_values(array_filter(array_map('strval', array_keys($lagret['regler'])), static fn($i) => $lagret['regler'][$i]));
+$feilende = array_slice($ider, 0, 40);
+styr(['regelfeil' => $feilende]);
+$fra = strlen(loggtekst());
+ping('?tving=1');
+[, $st] = ping_til_ferdig();
+$avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER);
+sjekk('40 tjenester der policy/rules alltid gir 500: runden lykkes med byte-like data fra policyfilene', ($st['lyktes'] ?? null) === true && !$avvik
+    && ($st['sisteFullforteRunde']['feiledePing'] ?? null) === 0 && str_contains(substr(loggtekst(), $fra), 'er lest fra policyfilen'), implode(', ', $avvik) . json_encode($st));
+$for = $regelkall();
+styr([]);
+[$r] = ping('?tving=endring');
+[, $st] = ping_til_ferdig();
+$uten = count(preg_grep('~/policy/rules$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES))) - $for;
+sjekk('endringssjekk uten endringer: bare tjenestene uten regler hentes på nytt, og dataene er byte-like', ($st['lyktes'] ?? null) === true && $uten < 1800
+    && $uten < $for / 5 && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), "$uten kall " . json_encode($st));
+// Én tjeneste får nye regler og står i endringslisten; en annen får ny tittel i tjenesteregisteret.
+$svarfil = static fn(string $url): string => "$TMP/svar/" . sha1(substr($url, strlen('https:/')));
+$rfil = $svarfil(regel_url($ider[50]));
+$lfil = $svarfil(RR . 'resourcelist');
+$gammel = [file_get_contents($rfil), file_get_contents($lfil)];
+file_put_contents($rfil, '[{"action":{"value":"read"},"subject":[{"type":"urn:altinn:rolecode","value":"DAGL"}]}]');
+$liste = json_decode($gammel[1]);
+$tittelId = null;
+foreach ($liste as $x) {
+    if (in_array($x->identifier, $ider, true) && $x->identifier !== $ider[50]) {
+        $x->title->nb = 'Ny tittel fra testen';
+        $tittelId = $x->identifier;
+        break;
+    }
+}
+file_put_contents($lfil, json_encode($liste, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis' => $standard] as $modus => $cfg) {
+    copy("$TMP/lagring/oppdatering-regler.json", "$TMP/regler-for.json");
+    $konfig($cfg);
+    styr(['endret' => [$ider[50]]]);
+    $for = $regelkall();
+    ping('?tving=endring');
+    $modus === 'trinnvis' && ping_til_ferdig();
+    $n = $regelkall() - $for;
+    exec('rm -rf ' . escapeshellarg("$TMP/fasit-ny") . '; env NAVIGATOREN_TEST_ALTINN=' . escapeshellarg($TEST_ALTINN) . ' ' . implode(' ', array_map('escapeshellarg',
+        [PHP_BINARY, __DIR__ . '/bygg-data.php', '--ut', "$TMP/fasit-ny"])) . ' >/dev/null 2>&1');
+    $avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-ny", $FILER);
+    $ny = json_decode((string) file_get_contents(aktiv_datamappe("$KOPI/data") . '/tjenester.json'), true);
+    sjekk("endringssjekk ($modus): nye regler og ny tittel kommer med, bare to regelkall mer, og dataene er som en full henting", !$avvik
+        && $n === $uten + 2 && ($ny[$tittelId]['tittel'] ?? '') === 'Ny tittel fra testen', "$n kall, uten endringer $uten; " . implode(', ', $avvik));
+    copy("$TMP/regler-for.json", "$TMP/lagring/oppdatering-regler.json"); // så begge modusene starter fra det samme
+}
+sjekk('status: en endringssjekk endrer ikke tidspunktet for siste fulle henting', is_string(status()['sisteFulle'] ?? null)
+    && strtotime(status()['sisteFulle']) < strtotime(status()['sisteVellykkede']), json_encode(status()));
+unlink("$TMP/lagring/oppdatering-regler.json");
+$for = $regelkall();
+ping('?tving=endring');
+ping_til_ferdig();
+sjekk('endringssjekk uten lagrede regler henter alle', $regelkall() - $for > 1800 && is_file("$TMP/lagring/oppdatering-regler.json"));
+[file_put_contents($rfil, $gammel[0]), file_put_contents($lfil, $gammel[1])];
+styr([]);
+ping('?tving=1');
+ping_til_ferdig();
+$AKTIV = aktiv_datamappe("$KOPI/data");
 
 /* ---------- maksFall ---------- */
 echo "\nmaksFall\n";
@@ -771,7 +841,7 @@ sjekk('… og alle har Cache-Control: no-store', !array_filter($BESOKSVAR, stati
 echo "\nSamlet modus (uendret)\n";
 mkdir($A, 0700);
 file_put_contents("$A/runde.json", '{}');
-$konfig(['nokkel' => $NOKKEL]);
+$konfig(['nokkel' => $NOKKEL, 'minsteAvstand' => 21600]);
 styr([]);
 $r = kall('/api/oppdater?tving=1', ['X-Oppdater-Nokkel: ' . $NOKKEL]);
 sjekk('modus samlet: 202 «startet» som før', $r['status'] === 202 && ($r['json']['status'] ?? '') === 'startet', $r['kropp']);
@@ -782,7 +852,7 @@ do {
 sjekk('samlet henting mot den falske tjeneren lyktes, uten trinnvis-felt i status', ($st['lyktes'] ?? null) === true && !array_key_exists('runde', $st)
     && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), json_encode($st));
 sjekk('… og en halv trinnvis runde fra før er ryddet bort', !file_exists($A));
-$konfig(['nokkel' => $NOKKEL, 'besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0]);
+$konfig(['nokkel' => $NOKKEL, 'minsteAvstand' => 21600, 'besokende' => true, 'besokendeAvstand' => 0, 'besokendeIpAvstand' => 0]);
 gamle_data();
 $fra = strlen(loggtekst());
 $r = besok();

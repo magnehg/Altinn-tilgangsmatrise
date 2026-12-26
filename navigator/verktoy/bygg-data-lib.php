@@ -401,6 +401,8 @@ function altinn_url(string $url): string
  * 'raa' => true (svaret gis som tekst, '' for tom kropp, etter at JSON-en er sjekket; null som ellers for 400–404).
  * Med $valg['frist'] (microtime) startes ingen kall etter fristen, og heller ingen nye forsøk; jobbene som da ikke er
  * ferdige, står i $utsatt (indeksene) og har null i svaret. Kall som allerede går, får gå ferdig (høyst totaltid).
+ * Med 'reserve' (policy-reglene) hentes policyfilen (XACML) derfra når kallet gir 5xx: Altinns policy/rules svarer fast
+ * med feil 500 for rundt 100 tjenester der policyfilen er i orden. Svarer heller ikke den, gjelder feilen som ellers.
  * Med $valg['slutt'] (microtime) i tillegg: ingen kall får vare forbi dette tidspunktet, heller ikke et nytt forsøk som
  * startet før fristen. Et kall som blir kuttet av slutt (eller ikke rekker å starte), står i $utsatt, ikke i $harde.
  */
@@ -422,8 +424,10 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     }
     $aktive = []; // (int) handle-id → [handle, indeks, forsøk-nr, kuttet av slutt]
     $ferdige = 0;
+    $reserve = []; // indeks → true mens reserven prøves, false når den er prøvd uten hell
+    $viaReserve = 0;
     $venteTid = []; // (int) handle-id → Retry-After i sekunder
-    $start = static function (int $i, int $n) use ($jobber, $mh, $slutt, &$aktive, &$venteTid, &$utsatt): void {
+    $start = static function (int $i, int $n) use ($jobber, $mh, $slutt, &$reserve, &$aktive, &$venteTid, &$utsatt): void {
         $j = $jobber[$i];
         // Øvre grense for hele kallet i millisekunder; med 'slutt' aldri forbi det tidspunktet.
         $grense = (int) (($j['totaltid'] ?? TOTALTID) * 1000);
@@ -438,7 +442,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 [$grense, $kuttet] = [$igjen, true];
             }
         }
-        $ch = curl_init(altinn_url($j['url']));
+        $ch = curl_init(altinn_url(empty($reserve[$i]) ? $j['url'] : $j['reserve']));
         $id = spl_object_id($ch);
         unset($venteTid[$id]);
         curl_setopt_array($ch, [
@@ -535,7 +539,20 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 continue;
             }
             $ok = false;
-            if ($feil === '' && $kode >= 200 && $kode < 300) {
+            if (!empty($reserve[$i])) {
+                $svar[$i] = $feil === '' && $kode === 200 ? regler_fra_xacml((string) $kropp) : null;
+                if ($svar[$i] !== null) {
+                    $viaReserve++;
+                    $fremdrift && $fremdrift(++$ferdige);
+                    continue;
+                }
+                $reserve[$i] = false;
+                $feil = 'HTTP Error 5xx, og policyfilen kunne ikke leses';
+            } elseif ($feil === '' && $kode >= 500 && isset($j['reserve']) && !isset($reserve[$i])) {
+                $reserve[$i] = true;
+                $ko[] = [$i, 0.0, $n];
+                continue;
+            } elseif ($feil === '' && $kode >= 200 && $kode < 300) {
                 if (trim((string) $kropp, " \t\n\r\x0b\x0c") === '') {
                     $svar[$i] = $raa ? '' : [];
                     $ok = true;
@@ -581,6 +598,9 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
         }
     }
     curl_multi_close($mh);
+    if ($viaReserve) {
+        logg($valg, sprintf('Reglene for %d tjenester er lest fra policyfilen (policy/rules svarte med feil).', $viaReserve));
+    }
     sort($utsatt);
     return $svar;
 }
@@ -606,6 +626,56 @@ function krev_alle(array $harde, string $hva): void
         $eks = array_map(static fn($x) => $x[0] . ' (' . $x[1] . ')', array_slice($harde, 0, 3));
         throw new ByggFeil(sprintf('%d kall for %s feilet (f.eks. %s). Ingenting er skrevet.', count($harde), $hva, implode('; ', $eks)));
     }
+}
+
+/**
+ * Policyfilen (XACML) på samme form som svaret fra policy/rules, eller null når den ikke kan leses.
+ * Gir en regel flere grupper (AnyOf) med subjekter, tas bare den siste med, som i policy/rules.
+ */
+function regler_fra_xacml(string $xml): ?array
+{
+    if (!function_exists('simplexml_load_string')) {
+        return null; // PHP uten utvidelsen xml: feilen fra policy/rules gjelder
+    }
+    $dok = @simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET, 'urn:oasis:names:tc:xacml:3.0:core:schema:wd-17');
+    if ($dok === false || $dok->getName() !== 'Policy') {
+        return null;
+    }
+    $ut = [];
+    foreach ($dok->Rule as $regel) {
+        if ((string) $regel->attributes()['Effect'] !== 'Permit') {
+            continue;
+        }
+        $subjekter = [];
+        $handlinger = [];
+        foreach ($regel->Target->AnyOf ?? [] as $gruppe) {
+            $s = [];
+            $h = [];
+            foreach ($gruppe->AllOf as $alle) {
+                $sammen = [];
+                foreach ($alle->Match as $m) {
+                    $a = $m->AttributeDesignator->attributes();
+                    $verdi = trim((string) $m->AttributeValue);
+                    if (str_ends_with((string) $a['Category'], ':access-subject')) {
+                        $sammen[] = ['type' => (string) $a['AttributeId'], 'value' => $verdi];
+                    } elseif (str_ends_with((string) $a['Category'], ':action')) {
+                        $h[] = $verdi;
+                    }
+                }
+                if ($sammen) {
+                    $s[] = $sammen;
+                }
+            }
+            $subjekter = $s ?: $subjekter;
+            $handlinger = $h ?: $handlinger;
+        }
+        foreach ($subjekter as $s) {
+            foreach ($handlinger as $h) {
+                $ut[] = ['action' => ['value' => $h], 'subject' => $s];
+            }
+        }
+    }
+    return $ut;
 }
 
 /** Gjør policy/rules-svaret om til {"<type>:<verdi>": [handlinger]}. */
@@ -658,6 +728,77 @@ function rolle_url(array $r): string
 function regel_url(int|string $id): string
 {
     return RR . rawurlencode((string) $id) . '/policy/rules';
+}
+
+/** Skriver JSON (eller tekst) atomisk med rettighet 0600. */
+function trinn_skriv(string $fil, string $innhold): void
+{
+    $tmp = $fil . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $innhold) === false) {
+        @unlink($tmp);
+        throw new ByggFeil('Kan ikke skrive ' . basename($fil) . ' (full disk eller manglende rettigheter?)');
+    }
+    @chmod($tmp, 0600);
+    if (!@rename($tmp, $fil)) {
+        @unlink($tmp);
+        throw new ByggFeil('Kan ikke flytte ' . basename($fil) . ' på plass.');
+    }
+}
+
+/** Avtrykk av hver post i tjenesteregisteret: endres posten, hentes reglene for tjenesten på nytt. */
+function avtrykk(array $rlist): array
+{
+    $ut = [];
+    foreach ($rlist as $r) {
+        $ut[(string) $r['identifier']] = md5((string) json_encode($r));
+    }
+    return $ut;
+}
+
+/** Lagrer reglene fra en vellykket kjøring, så neste endringssjekk bare trenger å hente det som er endret. */
+function lagre_regellager(string $fil, array $altinn, array $rules, array $rlist): void
+{
+    trinn_skriv($fil, json_encode(['hentet' => $altinn['fetched'], 'avtrykk' => (object) avtrykk($rlist), 'regler' => (object) $rules],
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+}
+
+/**
+ * Endringssjekk: reglene fra forrige kjøring for tjenestene i $ids som ikke er endret siden, {id: regler}.
+ * En tjeneste er endret når posten i tjenesteregisteret er en annen, eller når den står i Altinns liste over endrede
+ * koblinger (resource/updated). Endres bare handlingene i en policy, fanger den fulle hentingen kl. 04 det opp.
+ * Mangler lageret eller endringslisten, er svaret tomt, og da hentes alle reglene.
+ */
+function uendrede_regler(string $fil, array $ids, array $rlist, array $valg): array
+{
+    $l = json_decode((string) @file_get_contents($fil), true);
+    $siden = is_array($l) ? strtotime((string) ($l['hentet'] ?? '')) : false;
+    if ($siden === false || !is_array($l['regler'] ?? null) || !is_array($l['avtrykk'] ?? null)) {
+        logg($valg, 'Endringssjekk: ingen lagrede regler; henter alle.');
+        return [];
+    }
+    $endret = [];
+    // En time ekstra bakover: Altinns svar kan være mellomlagret.
+    $url = RR . 'updated?limit=1000&since=' . gmdate('Y-m-d\TH:i:s\Z', $siden - 3600);
+    for ($side = 0; $url !== null; $side++) {
+        $svar = $side < 50 && str_starts_with($url, RR) ? get($url, $valg) : null;
+        if (!er_liste(g($svar, 'data'))) {
+            logg($valg, 'Endringssjekk: listen over endringer kunne ikke hentes; henter alle reglene.');
+            return [];
+        }
+        foreach (g($svar, 'data') as $x) {
+            $endret[substr((string) g($x, 'resourceUrn'), strlen('urn:altinn:resource:'))] = true;
+        }
+        $url = g(g($svar, 'links'), 'next');
+    }
+    $na = avtrykk($rlist);
+    $ut = [];
+    foreach ($ids as $id) {
+        if (isset($l['regler'][$id]) && !isset($endret[$id]) && ($l['avtrykk'][$id] ?? '') === ($na[$id] ?? '')) {
+            $ut[$id] = $l['regler'][$id];
+        }
+    }
+    logg($valg, sprintf('Endringssjekk: henter reglene for %d av %d tjenester på nytt.', count($ids) - count($ut), count($ids)));
+    return $ut;
 }
 
 /** Fullmaktsområdene i første rekkefølge (uten ikon). */
@@ -819,18 +960,25 @@ function hent_alt(?string $lagre, array $valg): array
     $outroles = sett_sammen_roller($roles, $rpk);
     $altinn = ['fetched' => gmdate('Y-m-d\TH:i:sP'), 'areas' => $areas, 'packages' => $packages,
         'roles' => $outroles, 'resources' => dikt($R)];
-    logg($valg, sprintf('Henter policy-regler for %d tjenester (%d samtidige kall) …', count($R), SAMTIDIGE));
     $ids = sorterte_nokler($R);
-    $svarliste = hent_mange(array_map(static fn($i) => ['url' => regel_url($i), 'type' => 'json',
-        'forsok' => 3, 'tidsavbrudd' => 60], $ids), $valg, SAMTIDIGE, static function (int $n) use ($valg, $ids): void {
+    $kjente = empty($valg['bare_endringer']) ? [] : uendrede_regler($valg['regellager'], $ids, $rlist, $valg);
+    $hentes = array_values(array_filter($ids, static fn($i) => !isset($kjente[$i])));
+    logg($valg, sprintf('Henter policy-regler for %d tjenester (%d samtidige kall) …', count($hentes), SAMTIDIGE));
+    $svarliste = hent_mange(array_map(static fn($i) => ['url' => regel_url($i), 'reserve' => dirname(regel_url($i)), 'type' => 'json',
+        'forsok' => 3, 'tidsavbrudd' => 60], $hentes), $valg, SAMTIDIGE, static function (int $n) use ($valg, $hentes): void {
             if ($n % 500 === 0) {
-                logg($valg, sprintf('  %d/%d', $n, count($ids)));
+                logg($valg, sprintf('  %d/%d', $n, count($hentes)));
             }
         }, $harde);
     $rules = [];
     $mangler = 0;
-    foreach ($ids as $n => $i) {
-        $svar = $svarliste[$n];
+    $n = 0;
+    foreach ($ids as $i) {
+        if (isset($kjente[$i])) {
+            $rules[$i] = dikt($kjente[$i]);
+            continue;
+        }
+        $svar = $svarliste[$n++];
         if ($svar === null) {
             $mangler++;
         } else {
@@ -2168,6 +2316,13 @@ function bygg_kjor(array $valg): array
         }
         $mappe = publiser($data, $ut, !empty($valg['versjonert']));
         $t2 = microtime(true);
+        if (isset($valg['regellager'])) {
+            try {
+                lagre_regellager($valg['regellager'], $kilder[0], $kilder[1], $kilder[2]);
+            } catch (ByggFeil $e) {
+                logg_feil($valg, 'Merk: ' . $e->getMessage() . ' Neste endringssjekk henter mer enn nødvendig.');
+            }
+        }
         logg($valg, sprintf('Skrev %s: %s', $ut, json_skriv_luftig($data['meta']['antall'])));
         return ['ut' => $ut, 'mappe' => $mappe, 'antall' => $data['meta']['antall'], 'advarsler' => $advarsler,
             'tid_henting' => $t1 - $t0, 'tid_bygg' => $t2 - $t1];

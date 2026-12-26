@@ -289,9 +289,9 @@ let nettleser;
   await side.click('#r-pakketreff button[aria-label="Legg til SFO-leder"]');
   await side.waitForSelector('#r-gr-pakker [data-pakke="sfo-leder"]');
   await leggTil(side, 'enkelt');
-  await side.fill('#r-enkeltsok', 'MinID-i-skolen');
+  await side.fill('#r-enkeltsok', 'bestill_tilsyn');
   await side.waitForTimeout(400);
-  sjekk('enkelttilganger: tjeneste som ikke kan delegeres enkeltvis kan ikke velges', !(await tekst(side, '#r-enkelttreff')).includes('MinID-i-skolen'));
+  sjekk('enkelttilganger: tjeneste som ikke kan delegeres enkeltvis kan ikke velges', !(await tekst(side, '#r-enkelttreff')).includes('bestill_tilsyn'));
   await side.fill('#r-enkeltsok', 'sykefraværsoppfølging til arbeidsgiver');
   await side.waitForSelector('#r-enkelttreff button');
   await side.click('#r-enkelttreff button[aria-label^="Legg til Meldinger om sykefraværsoppfølging"]');
@@ -759,8 +759,8 @@ let nettleser;
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
-  const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside .ingress'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
-  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', /^Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn\./.test(forsideIngress[0])
+  const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside ul.ingress li:last-child'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
+  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', harTekst('Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn.')
     && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.

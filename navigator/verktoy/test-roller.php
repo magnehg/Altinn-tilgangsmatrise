@@ -711,9 +711,9 @@ sjekk('samlet tilgang: versjon= og a2= ignoreres', $xa['status'] === 200 && $xb[
 echo "enkelttilganger (tjenester valgt enkeltvis)\n";
 $x = hent('GET', '/api/tjeneste/nav_syfo_dialog');
 sjekk('/api/tjeneste gir enkeltHandlinger (alle handlinger pakkene og rollene gir)', ($x['json']['enkeltHandlinger'] ?? null) === ['read', 'write', 'subscribe', 'access'], vis($x));
-sjekk('tjeneste som ikke kan delegeres enkeltvis har ingen enkeltHandlinger', (hent('GET', '/api/tjeneste/minid-i-skolen')['json']['enkeltHandlinger'] ?? null) === []);
+sjekk('tjeneste som ikke kan delegeres enkeltvis har ingen enkeltHandlinger', (hent('GET', '/api/tjeneste/avfallsdeklarering')['json']['enkeltHandlinger'] ?? null) === []);
 $e = fn(string $tid, array $h) => ['tjeneste' => $tid, 'handlinger' => $h];
-$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('minid-i-skolen', ['scopeaccess'])]], n($NE));
+$x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('avfallsdeklarering', ['read'])]], n($NE));
 sjekk('tjeneste som ikke kan delegeres enkeltvis gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'enkeltvis'), vis($x));
 $x = hent('POST', "/api/arbeidsomrade/$AID/roller", ['navn' => 'X', 'enkelttilganger' => [$e('nav_syfo_dialog', ['delete'])]], n($NE));
 sjekk('handling som Altinn ikke gir for tjenesten gir 400', $x['status'] === 400 && str_contains($x['json']['feil'] ?? '', 'mer enn'), vis($x));
@@ -782,7 +782,7 @@ sjekk('endringsloggen nevner enkelttilgangene og handlingene, ikke den utfasede 
     && str_contains($l['detaljer'], 'enkelttilgangene') && str_contains($l['detaljer'], 'Endret handlinger for'))
     && !str_contains(json_encode($lg, JSON_UNESCAPED_UNICODE), 'acn-migratedcorrespondence'), json_encode(array_slice($lg, 0, 3), JSON_UNESCAPED_UNICODE));
 sjekk('opprettelsen i loggen nevner enkelttilgangene', (bool) array_filter($lg, fn($l) => $l['type'] === 'rolle.opprettet' && $l['objekt'] === 'Sykefraværskontakt' && str_contains($l['detaljer'], 'enkelttilgangene')));
-$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'minid-i-skolen', 'handlinger' => ['scopeaccess'], 'kilde' => 'enkelttilgang']]], n($NE));
+$x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'avfallsdeklarering', 'handlinger' => ['read'], 'kilde' => 'enkelttilgang']]], n($NE));
 sjekk('skreddersydd pakke: enkelttilgang til tjeneste som ikke kan delegeres enkeltvis gir 400', $x['status'] === 400, vis($x));
 $x = hent('POST', "/api/arbeidsomrade/$AID/pakker", ['navn' => 'Enkelt-pakke', 'forRolle' => $R_ENK, 'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access', 'read'], 'kilde' => 'enkelttilgang']]], n($NE));
 sjekk('skreddersydd pakke: enkelttilgang med handling Altinn ikke gir, gir 400', $x['status'] === 400, vis($x));

@@ -309,7 +309,7 @@ let server;
     }
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
-    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 13 && !ulike.length, ulike.map((id) => {
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 8 && !ulike.length, ulike.map((id) => {
       const k = ['tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
@@ -324,6 +324,32 @@ let server;
     await p.click('button:has-text("Opprinnelig tekst")');
     await p.waitForFunction(() => /Hva tilganger.no er/.test((document.querySelector('#om-hva h2') || {}).textContent));
     sjekk('Om-siden: «Opprinnelig tekst» gir teksten fra koden tilbake', (await les())['om-hva'].tekst === for_['om-hva'].tekst);
+    // Felt fjernes, kapitler slettes, hentes tilbake og legges til.
+    await p.click('#om-hva .tips-valg button');
+    await p.click('#skriv-tekst .kjede .skriv-fjern');
+    await p.click('.skriv-lagre button[type="submit"]');
+    await p.waitForSelector('#om-hva .tips-valg button');
+    sjekk('Om-siden: et felt kan fjernes i editoren', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')) && !/×/.test(await p.textContent('#om-hva')));
+    for (const id of ['om-hva', 'om-lisenser']) { await p.click(`#${id} button:has-text("Slett")`); await p.waitForFunction((x) => !document.getElementById(x) && document.querySelector('.om-nytt'), id); }
+    const toc = () => p.$$eval('.om-toc li', (l) => l.map((x) => x.textContent).join('|'));
+    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Enkelttilganger\|2Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('1. '), await toc());
+    await p.click('button:has-text("Hent tilbake «Hva")');
+    await p.waitForSelector('#om-hva .tips-valg button');
+    sjekk('Om-siden: et slettet kapittel kan hentes tilbake med teksten det hadde', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')));
+    await p.click('button:has-text("Nytt kapittel")');
+    await p.fill('#skriv-tittel', 'Spørsmål og svar');
+    await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
+    await p.click('.skriv-lagre button[type="submit"]');
+    await p.waitForSelector('[id^=om-ny-] .tips-valg button');
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /7Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    await bilde(p, 'INN5-om-kapitler');
+    await p.click('[id^=om-ny-] button:has-text("Slett")');
+    await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));
+    sjekk('Om-siden: et nytt kapittel kan slettes', !/Spørsmål/.test(await toc()));
+    // En lagret tekst som bare er et felt som er fjernet fra koden, viser teksten fra koden.
+    await p.evaluate(async () => { await fetch('api/innlegg/om-mangler', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: JSON.stringify({ tittel: 'Mangler i datafilene', tekst: '[[fast:mangler]]', endret: ((await (await fetch('api/innlegg')).json()).tekster['om-mangler'] || {}).endret || null }) }); });
+    await p.goto(BASIS + '/#/tips'); await p.reload(); await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-mangler .tips-valg button');
+    sjekk('Om-siden: egen tittel beholdes når feltet i teksten ikke finnes lenger', /Mangler i datafilene/.test(await p.textContent('#om-mangler h2')) && await p.locator('#om-mangler li').count() > 2, await p.textContent('#om-mangler'));
     await kp.close();
   }
   sjekk('tomt arbeidsområde (RS08)', /Ingen roller ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
@@ -1465,6 +1491,77 @@ let server;
   await klar(side);
   sjekk('logg ut glemmer nettleseren og viser forsiden', /Ikke innlogget/.test(await tekst(side, '#roller-konto')) && /Ditt arbeidsområde/.test(await tekst(side, '#innhold .h1')));
   await k4.close();
+
+  // ---------- favoritter, varsler og tilbakemelding ----------
+  const FOLGER = 'folger@eksempel.kommune.no';
+  const k5 = await nettleser.newContext({ viewport: { width: 1300, height: 900 } });
+  const f5 = await k5.newPage();
+  f5.on('pageerror', (e) => konsoll.push('favoritter: ' + e.message));
+  await f5.goto(side.url().split('#')[0] + '#/pakke/lonn');
+  await klar(f5);
+  await f5.click('[data-folg=varsel]');
+  await f5.waitForSelector('#r-epost');
+  sjekk('bjellen uten innlogging fører til innlogging, med en forklaring', /lagrer vi valget/.test(await tekst(f5, '#r-logginn')));
+  await f5.fill('#r-epost', FOLGER);
+  await f5.click('#r-send-lenke');
+  await f5.waitForSelector('#r-sendt');
+  await gaa(f5, '#/roller/inn/' + lenkeTil(FOLGER)).catch(() => {});
+  await f5.waitForSelector('#r-folger .r-folg');
+  await f5.waitForSelector('#r-folger [data-folg=varsel][aria-pressed=true]');
+  sjekk('valget lagres etter innloggingen og vises i «Favoritter og varsler»', /Lønn/.test(await tekst(f5, '#r-folger')) && await f5.locator('#r-folger [data-folg=favoritt][aria-pressed=false]').count() === 1);
+  await bilde(f5, 'FOLG-side', false);
+  await f5.click('input[value=ukentlig]');
+  await gaa(f5, '#/pakke/lonn');
+  await f5.waitForSelector('[data-folg=varsel][aria-pressed=true]');
+  await f5.click('[data-folg=favoritt]');
+  await f5.waitForSelector('[data-folg=favoritt][aria-pressed=true]');
+  await bilde(f5, 'FOLG-pakke', false);
+  await f5.reload();
+  await f5.waitForSelector('[data-folg=favoritt][aria-pressed=true]');
+  await gaa(f5, '#/roller/favoritter');
+  sjekk('stjernen og «hver mandag» er lagret', await f5.isChecked('input[value=ukentlig]') && await f5.locator('#r-folger [aria-pressed=true]').count() === 2);
+  await gaa(f5, '#/tilbakemelding');
+  sjekk('tilbakemelding: innlogget trenger ikke skrive adressen, og «Ditt arbeidsområde» er ikke markert', await f5.locator('#r-epost').count() === 0 && await f5.getAttribute('#vb-roller', 'aria-current') === null);
+  await k5.close();
+  const k6 = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
+  const g6 = await k6.newPage();
+  g6.on('pageerror', (e) => konsoll.push('tilbakemelding: ' + e.message));
+  await g6.goto(side.url().split('#')[0] + '#/');
+  await klar(g6);
+  await g6.click('#bunn-data a[href="#/tilbakemelding"]');
+  await g6.waitForSelector('#r-tm');
+  await g6.click('#r-tm-send');
+  sjekk('tilbakemelding: tomt skjema gir en feilmelding ved feltet', await g6.getAttribute('#r-tm-tekst', 'aria-invalid') === 'true');
+  await g6.fill('#r-tm-tekst', 'Fin side!');
+  await g6.fill('#r-epost', 'gjest@eksempel.kommune.no');
+  await bilde(g6, 'TM-skjema', false);
+  await g6.click('#r-tm-send');
+  await g6.waitForSelector('#r-kvittering');
+  const tm = /#\/tilbakemelding\/[A-Za-z0-9_-]{43}/.exec(fs.readFileSync(path.join(LAGRING, 'epost.logg'), 'utf8').split('Til: gjest@').pop())[0];
+  await gaa(g6, tm);
+  await g6.waitForSelector('#r-kvittering');
+  sjekk('tilbakemelding: sendes når adressen er bekreftet', /Takk/.test(await tekst(g6, '#r-kvittering')) && /Fin side!/.test(fs.readFileSync(path.join(LAGRING, 'epost.logg'), 'utf8')));
+  await k6.close();
+
+  // ---------- grafen på Endringer: klikk går til dagen i listen ----------
+  const k7 = await nettleser.newContext({ viewport: { width: 1300, height: 900 } });
+  const e7 = await k7.newPage();
+  e7.on('pageerror', (e) => konsoll.push('endringer: ' + e.message));
+  await e7.goto(BASIS + '/#/endringer');
+  await e7.waitForSelector('#endr-dag');
+  const flate = await e7.locator('.graf-flate').boundingBox();
+  await e7.mouse.click(flate.x + flate.width * 0.5, flate.y + 50);
+  const maal = await e7.evaluate(() => {
+    const el = document.activeElement, dager = [...document.querySelectorAll('.tl h2.tl-dato')].map((x) => Date.parse(x.id.slice(2)));
+    const siste = Math.max(...dager), forste = Math.min(...dager), midt = (siste + forste) / 2, valgt = Date.parse(el.id.slice(2));
+    return { id: el.id, rull: window.scrollY, synlig: el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight, naermest: Math.abs(valgt - midt) <= Math.min(...dager.map((d) => Math.abs(d - midt))) + 864e5 };
+  });
+  sjekk('endringer: klikk i grafen går til dagen i listen (eller den nærmeste)', /^d-\d{4}/.test(maal.id) && maal.rull > 0 && maal.synlig && maal.naermest, JSON.stringify(maal));
+  await e7.focus('#endr-dag');
+  await e7.keyboard.press('End');
+  await e7.keyboard.press('Enter');
+  sjekk('endringer: Enter i grafen går til dagen i listen', await e7.evaluate(() => document.activeElement === document.querySelector('.tl h2.tl-dato')));
+  await k7.close();
 
   sjekk('ingen konsollfeil', konsoll.length === 0, konsoll.join(' | '));
   console.log(`  (tilgjengelighet sjekket på ${tilgjSjekket} skjermer, ${axeKilde() ? 'med axe-core' : 'uten axe-core (sett AXE_CORE for full sjekk); bare de egne sjekkene'})`);

@@ -31,6 +31,7 @@ return [
 
     // Hvem som kan skrive innlegg på «Nyheter, tips og triks»: e-postadresse → navnet innleggene får. Skribenten logger inn i Ditt
     // arbeidsområde med den samme adressen. Flere skribenter: én linje til hver.
+    // Den første får også tilbakemeldingene fra #/tilbakemelding.
     'skribenter' => [
         // 'navn@eksempel.no' => 'Fornavn Etternavn',
     ],

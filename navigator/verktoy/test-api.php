@@ -76,7 +76,7 @@ $etter = $grunn(['a' => $tj1('A', true), 'b' => $tj1('Bedre B'), 'd' => $tj1('D'
 $el = Navigatoren\Bygg\endringslogg($etter, $for)['logg'];
 $linjer = array_map(static fn($x) => $x['kat'] . '|' . ($x['id'] ?? '-') . '|' . $x['navn'] . '|' . $x['tekst'], $el);
 sjekk('hver kategori får sin linje; tekniske roller logges ikke, og en ny tjeneste gir ikke linje på pakken', $linjer === ['status|a|A|Ny status: Fullført', 'enkelt|a|A|Kan nå gis som enkelttilgang',
-    'tilgang|a|A|Endrede handlinger for Daglig leder', 'tilgang|b|Bedre B|Gis nå av Daglig leder', 'ny|d|D|Under utvikling', 'borte|-|C|', 'pakker|p1|Lønn|Lagt til: Bedre B',
+    'tilgang|a|A|Endrede handlinger for Daglig leder', 'tilgang|b|Bedre B|Gis nå av Daglig leder', 'ny|d|D|Under utvikling', 'borte|c|C|', 'pakker|p1|Lønn|Lagt til: Bedre B',
     'tekst|b|Bedre B|Nytt navn, het før «B»'], implode("\n", $linjer));
 sjekk('linjene sier hvilke objekter de nevner', array_column($el, 'ref') === [[], [], [['rolle', 'dagl', 'Daglig leder']], [['rolle', 'dagl', 'Daglig leder']], [], [], [['tjeneste', 'b', 'Bedre B']], []],
     json_encode(array_column($el, 'ref')));

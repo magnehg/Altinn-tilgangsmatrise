@@ -46,6 +46,12 @@ svg { flex: none; }
 .merke-blad { fill: #eef5f3; stroke: #eef5f3; }
 .merke-hale { fill: #5fb0a3; stroke: #5fb0a3; }
 .merke-navn { display: block; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
+.merke-navnlinje { display: flex; align-items: center; gap: 10px; }
+.merke-beta {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
+  border: 1px dashed var(--l5); color: var(--text2); background: var(--surface);
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+}
 .merke-under { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
 
 .sok { flex: 1 1 180px; min-width: 0; } /* fyller plassen mellom navnet og Innstillinger */
@@ -313,6 +319,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 @media (max-width: 520px) {
   .merke-navn { font-size: 24px; }
+  .merke-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
+  .merke-beta { height: 20px; padding: 0 6px; font-size: 11px; }
   .enk-status { align-items: flex-start; flex-direction: row; }
   .fakta > div { flex-basis: 90px; }
   .ogsa-lenke { flex-wrap: wrap; gap: 0 10px; padding: 6px; }
@@ -497,33 +505,10 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .kjede svg { stroke: var(--i2); flex: none; }
 .kjede .kjede-boks svg { stroke: var(--accentInk); }
 .kjede .kjede-boks { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--l5); border-radius: 8px; background: var(--surface); font-size: 15px; font-weight: 600; }
-.om-kilder { margin-top: 18px; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; overflow: hidden; }
-.om-kilder > div { padding: 16px 20px; border-bottom: 1px solid var(--l2); }
-.om-kilder > div:last-child { border-bottom: 0; }
-.om-kilde-tittel { font-weight: 600; }
-.om-url { display: block; margin-top: 6px; padding: 8px 10px; background: var(--bg); border-radius: 6px; font-size: 13px; line-height: 1.45; color: var(--ink); overflow-wrap: break-word; }
-.om-kilde-tekst { margin-top: 6px; font-size: 15px; color: var(--text2); }
 .kodeord { font-size: 15px; background: var(--l1); padding: 1px 6px; border-radius: 4px; }
-.om-dl { margin: 20px 0 0; }
-.om-dl > div { padding: 16px 0; border-top: 1px solid var(--l3); }
-.om-dl dt { font-weight: 600; }
-.om-dl dd { margin: 4px 0 0; color: var(--text2); }
-.om-mangler { margin: 16px 0 0; padding: 0; list-style: none; background: var(--l1); border: 1px solid var(--l4); border-radius: 8px; }
-.om-mangler li { display: flex; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--l4); }
-.om-mangler li:last-child { border-bottom: 0; }
-.om-mangler svg { stroke: var(--accent); flex: none; margin-top: 4px; }
-.om-mangler li > span { min-width: 0; }
-.om-mangler code { font-size: 13px; overflow-wrap: anywhere; }
-.om-tabell { margin-top: 16px; font-size: 15px; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
-.om-tabell th, .om-tabell td { padding: 10px 18px; }
-.om-tabell td.mono { font-size: 14px; }
-.om-tabell tr:last-child td { border-bottom: 0; }
-.kommando { margin: 14px 0 0; padding: 14px 18px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }
-.om-ruter { list-style: none; margin: 16px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; }
-.om-ruter li { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 18px; border-bottom: 1px solid var(--l2); font-size: 15px; }
-.om-ruter li:last-child { border-bottom: 0; }
-.om-ruter code { flex: 0 1 220px; font-size: 14px; color: var(--ink); }
-.om-ruter span { flex: 1 1 260px; color: var(--text2); }
+.om-tekst ul { margin: 14px 0 0; padding-left: 22px; }
+.om-tekst li + li { margin-top: 8px; }
+.om-tekst code { overflow-wrap: anywhere; }
 .om-tilbake { margin-top: 48px; }
 .om-tilbake a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .om-tilbake svg { stroke: currentColor; }
@@ -561,6 +546,8 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 }
 .kart-lenke svg { stroke: currentColor; }
 .kart-lenke:hover { background: var(--accentSoft); color: var(--accentInk); }
+.folg-knapp[aria-pressed="true"] { background: var(--accentSoft); border-color: var(--accent); }
+.folg-knapp[aria-pressed="true"] svg { fill: currentColor; }
 .panel .til-kart { margin: 10px 0 4px; }
 
 /* Datakart: hele bredden; venstre og høyre kolonne og filterraden skjules (kartet har egne paneler).
@@ -960,6 +947,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .om-innhold h3 { margin: 20px 0 0; font-size: 17px; font-weight: 700; }
 .om-innhold.ingress > p { margin: 0; }
 .om-innhold.ingress > p + p { margin-top: 12px; }
+.tips-valg > .knapp + .knapp { margin-left: 8px; }
+.skriv-fjern { margin-left: 4px; padding: 0 6px; border: 1px solid var(--l5); border-radius: 6px; background: var(--surface); color: var(--ink); font: 600 14px/20px 'Source Sans 3', system-ui, sans-serif; cursor: pointer; }
 .skriv-tekst [data-fast] { outline: 1px dashed var(--l6); outline-offset: 2px; cursor: default; }
 .tips h3, .skriv-tekst h3 { margin: 18px 0 0; font-size: 17px; font-weight: 700; }
 .tips ul, .skriv-tekst ul { margin: 10px 0 0; padding-left: 22px; }
@@ -985,7 +974,8 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tl-post { position: relative; display: grid; grid-template-columns: 76px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
 .tl-post::before { content: ''; position: absolute; left: 111px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
-.tl .tl-dato { margin: 0; padding-top: 4px; font: 400 14px/1.25 'Source Sans 3', system-ui, sans-serif; text-align: right; color: var(--muted); }
+.tl .tl-dato { margin: 0; scroll-margin-top: 20px; padding-top: 4px; font: 400 14px/1.25 'Source Sans 3', system-ui, sans-serif; text-align: right; color: var(--muted); }
+.tl-dato:focus, .tl-dato:focus b { color: var(--accent); outline-offset: 4px; }
 .tl-dato b { display: block; font: 300 34px/1 Fraunces, Georgia, serif; color: var(--ink); }
 .tl-punkt { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--surface); font-weight: 700; }
 .tl-punkt svg { width: 24px; height: 24px; stroke-width: 1.2; }
@@ -1013,7 +1003,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .graf-sikte, .graf-prikk { position: absolute; left: var(--x); pointer-events: none; }
 .graf-sikte { top: 0; bottom: 0; border-left: 1px solid var(--l6); }
 .graf-prikk { top: var(--y); width: 10px; height: 10px; margin: -7px 0 0 -7px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
-.graf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: crosshair; touch-action: pan-y; }
+.graf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; }
 .graf-flate:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 4px; }
 @media (forced-colors: active) { .tl-punkt, .endr-pille { border: 1px solid; } }
 @media (max-width: 640px) {
@@ -1412,5 +1402,5 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .sok-ikon { stroke: CanvasText; }
   .mm-knapp-ikon, .mm-knapp-pil { color: inherit; }
   .mm-knapp svg, .innst-knapp svg, .lukk svg, .ikonknapp svg, .snarvei svg, .brikke svg, .ogsa-lenke svg, .smuler li svg, .kjede svg, .kjede .kjede-boks svg,
-  .om-mangler svg, .tre-pil svg, .eier-verdi .med-ikon svg, .egenskaper dd.med-ikon svg, .mm-d-knapp .mm-d-pil, .mm-d-knapp[aria-expanded="true"] .mm-d-pil { stroke: currentColor; }
+  .tre-pil svg, .eier-verdi .med-ikon svg, .egenskaper dd.med-ikon svg, .mm-d-knapp .mm-d-pil, .mm-d-knapp[aria-expanded="true"] .mm-d-pil { stroke: currentColor; }
 }

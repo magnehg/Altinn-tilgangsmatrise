@@ -1242,6 +1242,11 @@ $x = hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'Hva dette er', 'tekst' => 
 $g = hent('GET', '/api/innlegg')['json'];
 sjekk('en tekst på Om-siden ligger i «tekster», ikke blant innleggene', $x['status'] === 201 && ($g['tekster']['om-hva']['tittel'] ?? '') === 'Hva dette er' && !in_array('om-hva', array_column($g['innlegg'], 'id'), true), vis($x));
 sjekk('Om-teksten: gammel utgave gir 409, ukjent innlegg 404', hent('PUT', '/api/innlegg/om-hva', ['tittel' => 'x', 'tekst' => 'y', 'endret' => null], n($SKR))['status'] === 409 && hent('PUT', '/api/innlegg/finnes-ikke', $ny, n($SKR))['status'] === 404);
+$k = hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => '', 'skjult' => true, 'endret' => null], n($SKR));
+sjekk('et slettet kapittel på Om-siden trenger ingen tekst og er merket skjult; ellers kreves tekst', $k['status'] === 201 && $k['json']['skjult'] === true
+    && hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => '', 'endret' => $k['json']['endret']], n($SKR))['status'] === 400
+    && !isset(hent('PUT', '/api/innlegg/om-roller', ['tittel' => 'Roller', 'tekst' => 'x', 'endret' => $k['json']['endret']], n($SKR))['json']['skjult']), vis($k));
+hent('DELETE', '/api/innlegg/om-roller', ['endret' => hent('GET', '/api/innlegg')['json']['tekster']['om-roller']['endret']], n($SKR));
 $e = array_column(hent('GET', '/api/innlegg')['json']['innlegg'], 'endret', 'id')[$iid];
 sjekk('slett; med en gammel utgave 409', hent('DELETE', '/api/innlegg/om-hva', ['endret' => $x['json']['endret']], n($SKR))['status'] === 200 && hent('DELETE', "/api/innlegg/$iid", ['endret' => $forst], n($SKR))['status'] === 409
     && hent('DELETE', "/api/innlegg/$iid", ['endret' => $e], n($SKR))['status'] === 200
@@ -1358,6 +1363,74 @@ sjekk('drift: stakksporet i feilloggen får ikke med SMTP-passord eller token so
     && !str_contains($ut, 'hemmelig-smtp') && !str_contains($ut, 'hemmelig-innlogg'), "$utUten / $ut");
 $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller www.evil.no og evil.example.com/logg-inn – Oppvekst v2.0");');
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
+
+echo "favoritter og varsler\n";
+array_map('unlink', glob("$LAGRING/grenser/*.json"));
+$FOLG = 'folger@eksempel.kommune.no';
+$EPOSTER[] = $FOLG;
+sjekk('favoritter krever innlogging', hent('GET', '/api/konto/folger')['status'] === 401 && hent('PUT', '/api/konto/folger', ['hyppighet' => 'daglig'])['status'] === 401);
+$F = logg_inn($FOLG)['nokkel'];
+$x = hent('PUT', '/api/konto/folger', ['type' => 'pakke', 'id' => 'lonn', 'favoritt' => true, 'varsel' => true], n($F));
+$x = hent('PUT', '/api/konto/folger', ['type' => 'eier', 'id' => 'skatteetaten', 'varsel' => true], n($F));
+$x = hent('PUT', '/api/konto/folger', ['type' => 'pakke', 'id' => 'lonn', 'favoritt' => false], n($F));
+$p = array_column($x['json']['punkter'] ?? [], null, 'id');
+sjekk('stjernen og bjellen virker hver for seg', $x['status'] === 200 && ($p['lonn']['favoritt'] ?? null) === false && ($p['lonn']['varsel'] ?? null) === true && ($p['lonn']['navn'] ?? '') !== '' && $x['json']['hyppighet'] === 'daglig', vis($x));
+sjekk('ukjent objekt gir 404, ugyldig type, verdi og hyppighet 400', array_map(fn($b) => hent('PUT', '/api/konto/folger', $b, n($F))['status'], [['type' => 'pakke', 'id' => 'finnes-ikke', 'varsel' => true],
+    ['type' => 'annet', 'id' => 'lonn', 'varsel' => true], ['type' => 'pakke', 'id' => 'lonn', 'varsel' => 'ja'], ['hyppighet' => 'aldri']]) === [404, 400, 400, 400]);
+// En egen datamappe med en nyere endringslogg: én linje for hver måte noe kan gjelde det som følges.
+$DM = "$TMP/varseldata";
+mkdir($DM);
+$nyTid = date(DATE_ATOM, time() + 3600);
+$l = fn(string $kat, string $type, ?string $id, string $navn, string $tekst, array $ref = [], ?string $eier = null, ?string $tid = null): array =>
+    ['tid' => $tid ?? $nyTid, 'kat' => $kat, 'type' => $type, 'id' => $id, 'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst, 'ref' => $ref];
+foreach (['meta' => ['hentet' => $nyTid], 'pakker' => [['id' => 'lonn', 'omrade' => 'personale']], 'eiere' => [['id' => 'skatteetaten', 'navn' => 'Skatteetaten']],
+    'tjenester' => ['t-skd' => ['eier' => 'Skatteetaten'], 't1' => ['eier' => 'NAV']], 'tilganger' => ['t1' => ['pakke:lonn' => ['read']]],
+    'endringer' => ['logg' => [$l('pakker', 'pakke', 'lonn', 'Lønn', 'Lagt til: Abc'), $l('ny', 'tjeneste', 't1', 'Ny i lønn', ''), $l('borte', 'tjeneste', 'x', 'Borte fra lønn', 'Ble gitt av: Lønn', [['pakke', 'lonn', 'Lønn']]),
+        $l('pakker', 'pakke', 'annen', 'Annen pakke', 'Lagt til: S', [['tjeneste', 't-skd', 'S']]), $l('status', 'tjeneste', 'y', 'Uvedkommende', 'Ny status', [], 'NAV'),
+        $l('pakker', 'pakke', 'lonn', 'Gammel linje', 'x', [], null, '2020-01-01T00:00:00+00:00')]]] as $navn => $d) {
+    file_put_contents("$DM/$navn.json", json_encode($d));
+}
+$VK = $KONFIG + ['basisUrl' => 'https://tilganger.eksempel.no/', 'utvikling' => true];
+$varsle = fn(int $na, array $k = []): string => $drift(array_replace_recursive($VK, $k), 'echo "sendt=", r_varsle(' . var_export($DM, true) . ", $na);");
+$i = new DateTimeImmutable('tomorrow 07:00', new DateTimeZone('Europe/Oslo'));
+$forN = substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $FOLG\n");
+$ut = [$varsle(time())];
+$ut[] = $varsle($i->getTimestamp() + 60, ['epost' => ['metode' => 'smtp', 'fra' => 'a@b.no', 'smtp' => ['vert' => '127.0.0.1', 'port' => 1, 'kryptering' => 'ingen']]]);
+$ut[] = $varsle($i->getTimestamp() + 120);
+$ut[] = $varsle($i->getTimestamp() + 86400 + 60);
+$ut[] = $varsle($i->getTimestamp() + 2 * 86400 + 60);
+sjekk('varselet sendes etter kl. 07, ikke to ganger, og en feilet sending tas med dagen etter', array_map(fn($u) => preg_match('/sendt=(?:\[.*\n)?(\d)/', $u, $m) ? $m[1] : $u, $ut) === ['0', '0', '0', '1', '0'], implode(' | ', $ut));
+$brev = siste_epost($FOLG);
+sjekk('e-posten har endringene i pakken, nye og fjernede tjenester i den, og alt hos eieren', substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $FOLG\n") === $forN + 1
+    && str_contains($brev, 'Emne: 4 endringer') && str_contains($brev, "Tilgangspakke: Lønn\n  Lagt til: Abc\n  https://tilganger.eksempel.no/#/pakke/lonn")
+    && str_contains($brev, 'Ny i lønn') && str_contains($brev, 'Borte fra lønn') && str_contains($brev, 'Annen pakke') && !str_contains($brev, 'Uvedkommende') && !str_contains($brev, 'Gammel linje'), $brev);
+$frist = fn(string $h, string $t): string => $drift($VK, 'echo date("Y-m-d H:i", r_varsel_frist("' . $h . '", (new DateTime("' . $t . '", new DateTimeZone("Europe/Oslo")))->getTimestamp()));', '', '-d date.timezone=Europe/Oslo');
+sjekk('fristen er kl. 07 hver dag eller mandag, også over sommertid', [$frist('daglig', '2026-12-30 06:59'), $frist('daglig', '2026-12-30 07:00'), $frist('ukentlig', '2026-12-28 06:59'), $frist('ukentlig', '2026-12-28 07:00'), $frist('ukentlig', '2027-03-28 12:00'), $frist('ukentlig', '2027-04-04 23:00')]
+    === ['2026-12-29 07:00', '2026-12-30 07:00', '2026-12-21 07:00', '2026-12-28 07:00', '2027-03-22 07:00', '2027-03-29 07:00']);
+$fkonto = hent('GET', '/api/konto', null, n($F))['json']['arbeidsomrader'][0];
+$x = hent('DELETE', '/api/arbeidsomrade/' . $fkonto['id'], ['bekreft' => $fkonto['navn']], n($F));
+sjekk('med varsler på beholdes kontoen når det siste arbeidsområdet slettes', ($x['json']['kontoSlettet'] ?? null) === false, vis($x));
+preg_match('~#/roller/varsler-av/(\S+)~', $brev, $m);
+sjekk('avmelding: feil lenke gir 404; lenken i e-posten virker uten innlogging, og kontoen uten arbeidsområde slettes', hent('POST', '/api/konto/varsler-av', ['token' => substr($m[1] ?? '', 0, -1) . 'x'])['status'] === 404
+    && hent('POST', '/api/konto/varsler-av', ['token' => $m[1] ?? ''])['status'] === 200 && hent('GET', '/api/konto', null, n($F))['status'] === 401);
+
+echo "tilbakemelding\n";
+array_map('unlink', glob("$LAGRING/grenser/*.json"));
+$TM = 'gjest@eksempel.kommune.no';
+$EPOSTER[] = $TM;
+$EIERPOST = 'Skribent@eksempel.kommune.no';
+sjekk('tom tekst og manglende adresse avvises', hent('POST', '/api/tilbakemelding', ['tekst' => ' ', 'epost' => $TM])['status'] === 400 && hent('POST', '/api/tilbakemelding', ['tekst' => 'Hei'])['status'] === 400);
+$x = hent('POST', '/api/tilbakemelding', ['tekst' => "Fant en feil.\nLinje to", 'epost' => $TM]);
+$brev = siste_epost($TM);
+sjekk('uten innlogging: først en bekreftelse, uten teksten i e-posten, og ingenting til mottakeren', $x['status'] === 202 && str_contains($brev, '#/tilbakemelding/') && !str_contains($brev, 'Fant en feil') && !str_contains(siste_epost($EIERPOST), 'Fant en feil'), vis($x));
+preg_match('~#/tilbakemelding/([A-Za-z0-9_-]{43})~', $brev, $m);
+$x = hent('POST', '/api/tilbakemelding/bekreft', ['token' => $m[1] ?? '']);
+sjekk('bekreftet: tilbakemeldingen sendes med adressen, og lenken virker én gang', $x['status'] === 200 && str_contains(siste_epost($EIERPOST), "Tilbakemelding fra $TM:\n\nFant en feil.\nLinje to\n")
+    && hent('POST', '/api/tilbakemelding/bekreft', ['token' => $m[1] ?? ''])['status'] === 404, vis($x));
+sjekk('teksten og adressen er borte fra lagringen etterpå', trim((string) shell_exec('grep -rlF ' . escapeshellarg($TM) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
+$F = logg_inn($FOLG)['nokkel'];
+$x = hent('POST', '/api/tilbakemelding', ['tekst' => 'Fra en innlogget'], n($F));
+sjekk('innlogget: sendes med en gang', $x['status'] === 200 && str_contains(siste_epost($EIERPOST), "Tilbakemelding fra $FOLG:\n\nFra en innlogget"), vis($x));
 
 echo "e-postene: navn og bunntekst\n";
 $BUNN = "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";

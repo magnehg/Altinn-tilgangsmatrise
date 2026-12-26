@@ -316,6 +316,19 @@ function oppd_rett_avbrutt(array $s, array $k): array
     return $s;
 }
 
+/** E-postvarslene til dem som følger noe som er endret (api/roller.php). En feil her skal ikke velte oppdateringen. */
+function oppd_varsle(array $k): void
+{
+    try {
+        $n = r_varsle(aktiv_datamappe(DATAMAPPE));
+        if ($n > 0) {
+            oppd_logg($k, "Varsler: $n e-post(er) sendt.");
+        }
+    } catch (Throwable $e) {
+        r_feillogg('varsler feilet: ' . $e->getMessage());
+    }
+}
+
 /** Selve jobben. Kjøres etter at svaret er sendt, med låsen holdt. */
 function oppd_jobb(array $k, string $type): void
 {
@@ -392,7 +405,9 @@ function oppd_jobb(array $k, string $type): void
     oppd_logg($k, ($lyktes ? 'Slutt. ' : 'FEIL. ') . $melding . sprintf(' Varighet %.1f s.', microtime(true) - $t0));
     if (!$lyktes) {
         error_log('tilganger.no-oppdatering: ' . $melding);
+        return;
     }
+    oppd_varsle($k);
 }
 
 /** Logglinjer fra trinnvis henting (med innrykk, som fremdriften i en samlet henting). */
@@ -544,6 +559,8 @@ function oppd_trinn_ping(array $k, string $A, array $r, bool $besok = false): vo
         oppd_trinn_avslutt($k, $r, true, $melding, $res);
         \Navigatoren\Bygg\trinn_forkast($A);
         oppd_logg($k, sprintf('Slutt. Runde %s: %s Siste ping %.1f s, minnetopp %d MB.', $r['id'], $melding, $sek, $mb));
+        $ferdig = true; // runden er over; stopper utsendingen, er ikke det et feilet trinn
+        oppd_varsle($k);
     } else {
         oppd_trinn_avslutt($k, $r, false, $melding, null);
         \Navigatoren\Bygg\trinn_forkast($A);

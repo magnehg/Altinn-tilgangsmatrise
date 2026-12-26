@@ -1085,17 +1085,38 @@ async function innleggRute(D, api, rest, m, kropp) {
   if (m === 'DELETE') { for (const s of ['innlegg/', 'utkast/']) await skrivDok(s + gammel.id, { slettet: true }); return [200, { slettet: true }]; }
   if (!gammel && liste.length >= 500) throw new RFeil('Du kan ha høyst 500 innlegg.', 409, 'for-mange');
   const utkast = !om && b.utkast === true;
+  const skjult = om && b.skjult === true;
   const kategori = b.kategori ?? (gammel && gammel.kategori) ?? 'nyhet';
   if (!['nyhet', 'tips'].includes(kategori)) throw new RFeil('Ugyldig kategori.', 400, 'felt', { felt: 'kategori' });
   const x = {
-    id: rest[0] ?? tilfeldigHex(5), kategori, tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast, true),
+    id: rest[0] ?? tilfeldigHex(5), kategori, tittel: rTekst(b.tittel ?? '', 'tittel', 120, true), tekst: rTekst(b.tekst ?? '', 'tekst', 20000, !utkast && !skjult, true),
     forfatter: gammel ? gammel.forfatter : MERKE_BRUKER(t.id), tid: gammel && gammel.publisert ? gammel.tid : na(),
-    endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert),
+    endret: gammel ? Math.max(na(), gammel.endret + 1) : na(), utkast, publisert: !utkast || !!(gammel && gammel.publisert), ...(skjult && { skjult }),
   };
   await skrivDok((utkast ? 'utkast/' : 'innlegg/') + x.id, x);
   // Den andre utgaven skjules: et utkast av noe som er lagt ut, eller utkastet til det som nå legges ut.
   if (!utkast || lagtUt.has(x.id) || startinnlegg.some((s) => s.id === x.id)) await skrivDok((utkast ? 'innlegg/' : 'utkast/') + x.id, { slettet: true });
   return [gammel ? 200 : 201, visning(x)];
+}
+
+/** Favoritter og varsler, som r_folger_vis og r_folger_endre i roller.php. Lagres i nettleseren; ingen e-post sendes. */
+const FOLGER = 'navigator-folger';
+function folger(D, api, m, kropp) {
+  let f = { hyppighet: 'daglig', punkter: [] };
+  try { f = { ...f, ...JSON.parse(localStorage.getItem(FOLGER)) }; } catch { /* ingen lagret, eller privat modus */ }
+  if (m === 'PUT') {
+    const { hyppighet, type, id, favoritt, varsel } = kroppen(kropp);
+    if (hyppighet) f.hyppighet = hyppighet;
+    if (type) {
+      const p = { favoritt: false, varsel: false, ...f.punkter.find((x) => x.type === type && x.id === id), type, id };
+      if (favoritt !== undefined) p.favoritt = favoritt;
+      if (varsel !== undefined) p.varsel = varsel;
+      f.punkter = [...f.punkter.filter((x) => x.type !== type || x.id !== id), ...(p.favoritt || p.varsel ? [p] : [])];
+    }
+    localStorage.setItem(FOLGER, JSON.stringify(f));
+  }
+  const punkter = f.punkter.map((p) => ({ ...p, navn: api.hjelp.objektnavn(D, p.type, p.id) }));
+  return { ...f, punkter: punkter.sort((a, b) => sammenlignNorsk(a.navn ?? a.id, b.navn ?? b.id)) };
 }
 
 /** Status for skjermen: om lagring og innlogging finnes. */
@@ -1156,10 +1177,12 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
         liste.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
         return ok(200, { maskert: t.id ? MERKE_BRUKER(t.id) : 'Ikke innlogget på claude.ai', arbeidsomrader: liste });
       }
+      if (n === 2 && d[1] === 'folger') { metode(m, ['GET', 'PUT']); return ok(200, folger(D, api, m, kropp)); }
       if (n === 2 && d[1] === 'ut') { metode(m, ['POST']); await glemAlle(); return ok(200, { utlogget: true }); }
       throw new RFeil('Ukjent rute.', 404, 'rute');
     }
     if (d[0] === 'innlegg') return ok(...(await innleggRute(D, api, d.slice(1), m, kropp)));
+    if (d[0] === 'tilbakemelding') { metode(m, ['POST']); throw new RFeil('Testutgaven sender ikke e-post. Skjemaet virker på tilganger.no.', 403, 'testutgave'); }
     if (d[0] === 'delt') {
       if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
       metode(m, ['GET']);

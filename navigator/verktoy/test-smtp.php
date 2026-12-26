@@ -428,7 +428,7 @@ $forventet = "Hei!\n\nDet finnes ikke noe arbeidsområde registrert til denne ad
     . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
     . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
     . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
-    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('innloggingslenke: teksten er nøyaktig som ventet (norsk, æøå, tankestrek)', $tekst === $forventet, "\n" . $tekst);
 $hend = array_map(fn($l) => json_decode($l, true), file("$POST/hendelser.jsonl", FILE_IGNORE_NEW_LINES) ?: []);
@@ -468,7 +468,7 @@ $forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Persona
     . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
     . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
     . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
-    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker og invitasjoner.\n"
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('invitasjon: teksten er nøyaktig som ventet, uten lenker fra navnet og med maskert avsender (også domenet)', $tekst === $forventet, "\n" . $tekst);
 sjekk('invitasjon: inviterende adresse står ikke i e-posten', !str_contains($p['data'], 'kari'));

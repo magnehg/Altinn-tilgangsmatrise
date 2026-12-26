@@ -585,15 +585,14 @@ const grafen = (side) => side.evaluate(() => {
   await bilde(side, '12-zoom-2-5');
 
   // ---------- Om-siden ----------
-  await side.evaluate(() => { location.hash = '#/om/datakart'; });
-  await side.waitForSelector('#om-datakart');
-  const om = await side.textContent('#om-datakart');
-  sjekk('Om-siden har avsnittet Datakart (klyngeoversikt, «Hvem eier hva», tema, nettverkskartet skjult)', /vår egen inndeling/.test(om) && /Klyngeoversikt/.test(om) && /Hvem eier hva/.test(om)
-    && /Tjenestene i en celle/.test(om) && /skjult inntil videre/.test(om) && !/Bobler|Perler|temafelt/.test(om), om.slice(0, 120));
+  await side.evaluate(() => { location.hash = '#/om/mangler'; });
+  await side.waitForSelector('#om-mangler');
+  sjekk('Om-siden: sju kapitler, uten tabeller, og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 7 && document.querySelectorAll('.om-seksjon').length === 7
+    && !document.querySelector('.om-tekst :is(table, dl)') && document.querySelectorAll('#om-mangler li').length > 2));
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
-  sjekk('Om-siden: ingen sektor, «Alle virksomheter» forklart', !/sektor|offentlig og privat|forslagsliste|navigator-sektor/i.test(omAlt) && /Alle virksomheter/.test(omAlt),
+  sjekk('Om-siden: ingen sektor', !/sektor|offentlig og privat|forslagsliste|navigator-sektor/i.test(omAlt),
     (omAlt.match(/.{0,40}(sektor|offentlig og privat|forslagsliste).{0,40}/i) || [''])[0]);
 
   // ---------- tilgangspakker og «roller»: hva som følger av hva, og hvem som kan dele ut ----------
@@ -866,17 +865,6 @@ const grafen = (side) => side.evaluate(() => {
     const kLeder = await u.evaluate(() => [...document.querySelectorAll('#kart-sok .kart-treff-b')].map((x) => x.textContent));
     sjekk(`søk med utvalg (${bredde} px): nettverkskartets søk har linjen og tar ut roller utenfor utvalget`, kAlle.some((n) => /Daglig leder/.test(n)) && kPerson === 'Viser bare treff for privatpersoner · Vis alle' && !kLeder.some((n) => /^Daglig leder/.test(n.trim())), JSON.stringify([kAlle.slice(0, 3), kPerson, kLeder.slice(0, 3)]));
     await uk.close();
-  }
-  // Om dataene: statusnavnene med lenker til kildene
-  {
-    const ok2 = await nettleser.newContext({ viewport: { width: 1280, height: 900 } });
-    const o = await ok2.newPage();
-    await o.goto(BASIS + '/#/om');
-    await o.waitForSelector('#innhold .om-dl');
-    const st = await o.evaluate(() => { const d = [...document.querySelectorAll('#innhold .om-dl dt')].find((x) => x.textContent === 'Status'); return d ? { tekst: d.nextElementSibling.textContent, lenker: [...d.nextElementSibling.querySelectorAll('a')].map((a) => [a.href.split('/').slice(3, 5).join('/'), a.target, a.rel, /\(åpnes i nytt vindu\)$/.test(a.textContent)].join(' ')) } : null; });
-    sjekk('Om dataene: statusnavnene og fire kildelenker i nytt vindu', !!st && ['Fullført', 'Under utvikling', 'Avviklet', 'Trukket tilbake', 'Aktiv', 'Nedlagt'].every((n) => st.tekst.includes(n))
-      && st.lenker.length === 4 && st.lenker.every((l) => / _blank noopener true$/.test(l)), JSON.stringify(st));
-    await ok2.close();
   }
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
@@ -1292,7 +1280,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('bredde: uavhengig av «Full sidebredde» (standard følger siden, hele bredden går 16 px fra kanten)', b4.fullSide && b4.trykket[0] === 'true' && b4.venstre > 16 && b5.venstre === 16 && b5.hoyre === b5.vb - 16 && b5.side === '1' && b5.lagret === '1', JSON.stringify([b4.venstre, b5.venstre, b5.hoyre, b5.vb]));
   // filterboksene på Endringer ligger i en nedtrekksmeny
   await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
-  sjekk('bunnteksten har lenker til Om tjenesten, Nyheter, tips og triks og Endringer', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => x.getAttribute('href')).join()) === '#/om,#/tips,#/endringer');
+  sjekk('bunnteksten har lenker til Om tjenesten, Nyheter, tips og triks, Endringer og Gi tilbakemelding', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => x.getAttribute('href')).join()) === '#/om,#/tips,#/endringer,#/tilbakemelding');
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());
@@ -1337,7 +1325,7 @@ const grafen = (side) => side.evaluate(() => {
   await br.click('#nullstill');
   await rolig(br);
   sjekk('bredde: «Nullstill innstillinger» fjerner det lagrede valget', await br.evaluate(() => localStorage.getItem('navigator-kart-bredde') === null));
-  sjekk('bredde: nøkkelen står i tabellen over lagrede innstillinger på Om-siden', await (async () => { await br.goto(BASIS + '/#/om/personvern'); await br.waitForSelector('.om-tabell'); return br.evaluate(() => /navigator-kart-bredde/.test(document.querySelector('.om-tabell').textContent) && !/figur-bredde/.test(document.querySelector('.om-tabell').textContent)); })());
+  sjekk('bredde: nøkkelen står blant de lagrede innstillingene på Om-siden', await (async () => { await br.goto(BASIS + '/#/om/personvern'); await br.waitForSelector('#om-personvern'); return br.evaluate(() => /navigator-kart-bredde/.test(document.querySelector('#om-personvern').textContent) && !/figur-bredde/.test(document.querySelector('#om-personvern').textContent)); })());
   // Innstillinger-panelet ligger helt innenfor vinduet på alle bredder, også på forsiden.
   // Fra 901 px står knappen til høyre i toppfeltet på forsiden som på de andre sidene.
   {
@@ -2736,7 +2724,6 @@ const grafen = (side) => side.evaluate(() => {
     }, href);
     const SIDER = [
       ['forsiden', '#/', '#innhold a[href="#/datakart"]'],
-      ['Om: Datakart', '#/om/datakart', '#innhold a[href="#/datakart"]'],
       ['tilgangspakke', '#/pakke/a-ordning', '#innhold a.kart-lenke'],
       ['tjeneste i pakken', '#/pakke/a-ordning/' + eks.tjAord, '#hoyre a.kart-lenke'],
       ['tjeneste', '#/tjeneste/ske-innrapportering-amelding', '#innhold a.kart-lenke'],

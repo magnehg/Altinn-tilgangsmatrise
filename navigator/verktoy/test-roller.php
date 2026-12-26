@@ -1181,7 +1181,7 @@ sjekk('mens innloggingslenke og invitasjon venter på SMTP-tjeneren, kan andre l
     && ($sv[1][1]['epostFeilet'] ?? false) === true && $sv[1][2] > 2 && $sv[2][0] === 200 && $sv[2][2] < 1.5, json_encode($sv));
 $sv = $samtidig([$lenke, ['POST', "/api/arbeidsomrade/$AID3/redaktorer/" . ($sv[1][1]['medlem']['id'] ?? '') . '/send', []]]);
 sjekk('e-post som ikke kom fram, bruker ikke av kvoten: nytt forsøk gir 503 og 200, ikke 429', array_column($sv, 0) === [503, 200], json_encode($sv));
-endre_lagret($AID3, fn(array $ws) => ['sistApnet' => time() - 731 * 86400] + $ws);
+endre_lagret($AID3, fn(array $ws) => ['sistApnet' => time() - 366 * 86400] + $ws);
 touch("$LAGRING/.rydd", time() - 7200);
 $loggFor = strlen((string) @file_get_contents("$TMP/server.log"));
 $sv = $samtidig([['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst']]], [['PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Eksempel kommune – oppvekst']]]);
@@ -1216,6 +1216,14 @@ sjekk('… og den ukjente lenkefila slettes når den er eldre enn en lenke kan l
 
 echo "innlegg (Nyheter, tips og triks og tekstene på Om-siden)\n";
 $SKR = logg_inn('skribent@eksempel.kommune.no')['nokkel'];
+$x = hent('GET', '/api/tekster');
+sjekk('tekster: uten innlogging vises de, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && $x['json']['tekster'] === [], vis($x));
+$ny = ['nokkel' => 'app.mal.abc@def', 'tekst' => '<p>Hei <strong>du</strong></p>', 'format' => 'html', 'original' => '<p>Hei</p>'];
+sjekk('tekster: PUT uten innlogging gir 401, som en annen enn skribenten 403, og en ugyldig nøkkel 400', hent('PUT', '/api/tekster', $ny)['status'] === 401
+    && hent('PUT', '/api/tekster', $ny, n($NE))['status'] === 403 && hent('PUT', '/api/tekster', ['nokkel' => '../x'] + $ny, n($SKR))['status'] === 400);
+$x = [hent('PUT', '/api/tekster', $ny, n($SKR)), hent('GET', '/api/tekster')];
+sjekk('tekster: skribenten lagrer, og alle ser endringen', $x[0]['status'] === 200 && ($x[1]['json']['tekster']['app.mal.abc@def']['tekst'] ?? '') === $ny['tekst'] && hent('GET', '/api/tekster', null, n($SKR))['json']['kanSkrive'] === true, vis($x[1]));
+sjekk('tekster: tom tekst gir originalen tilbake', hent('PUT', '/api/tekster', ['nokkel' => $ny['nokkel'], 'tekst' => ''], n($SKR))['status'] === 200 && hent('GET', '/api/tekster')['json']['tekster'] === []);
 $x = hent('GET', '/api/innlegg');
 sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'spk-min-virksomhet'], vis($x));
 $ny = ['tittel' => 'Nytt om pakker', 'tekst' => 'Se [[pakke:hovedadministrator]] og [[eier:finnes-ikke|den gamle]].', 'utkast' => true];

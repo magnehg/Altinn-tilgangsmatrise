@@ -100,7 +100,7 @@ const MELDING_FORNYET = 'Delingskoden virker ikke lenger. En redaktør har forny
 const MELDING_FEIL_KODE = 'Delingskoden passer ikke til arbeidsområdet. Sjekk at du har kopiert hele koden, uten tegn som mangler eller er byttet ut.';
 const MERKE_BRUKER = (id) => '⟦b:' + id + '⟧';
 
-/* ---------- tekst brukerne har skrevet (tekster-lokal.js bytter aldri slike tekster) ---------- */
+/* ---------- tekst brukerne har skrevet (tekster.js bytter aldri slike tekster) ---------- */
 const brukertekster = (globalThis.__tuBrukertekster ||= new Set());
 function huskBrukertekster(ws) {
   const legg = (t) => {

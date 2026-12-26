@@ -541,7 +541,7 @@ export const T = {
   epostFjernet: 'E-postadressen din er fjernet.',
   lagringstid: 'Lagringstid',
   lagringstidPunkter: [
-    'Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 24 måneder, får redaktørene varsel på e-post, og det slettes 30 dager etter.',
+    'Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, får redaktørene varsel på e-post, og det slettes 30 dager etter.',
     'Endringsloggen beholdes i 12 måneder.',
     'Innloggingslenker virker i 30 minutter og slettes etter 24 timer, brukt eller ikke. Invitasjoner virker i 7 dager.',
     'E-postadresser lagres bare så lenge personen er redaktør eller har varsler på, og ligger i en egen kontofil – ikke i arbeidsområdet.',

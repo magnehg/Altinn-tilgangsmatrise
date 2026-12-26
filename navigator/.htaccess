@@ -24,10 +24,10 @@ Options -Indexes
     SetEnvIf Request_URI "/api/(oppdater|oppfrisk)" no-gzip=1
 </IfModule>
 
-# Svarene fra API-et er JSON; endringsloggen er stor uten komprimering.
+# API-svarene, skriptene og stilen komprimeres; endringsloggen og tekstkatalogen er store uten.
 <IfModule mod_deflate.c>
     <IfModule mod_filter.c>
-        AddOutputFilterByType DEFLATE application/json
+        AddOutputFilterByType DEFLATE application/json application/javascript text/javascript text/css image/svg+xml
     </IfModule>
 </IfModule>
 
@@ -59,6 +59,8 @@ Options -Indexes
     <FilesMatch "\.(html|js|css|svg)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
+    # Komprimerte filer får «-gzip» i ETag-en; uten dette svarer Apache aldri 304 på dem.
+    RequestHeader edit "If-None-Match" "^\"(.*)-gzip\"$" "\"$1\", \"$1-gzip\""
     # HSTS bare når forespørselen kom over HTTPS (Egne roller krever HTTPS i drift).
     Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on' || req('X-Forwarded-Proto') == 'https'"
 </IfModule>

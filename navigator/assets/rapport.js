@@ -386,21 +386,37 @@ export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Ari
 .rapport-dok footer p{margin:2px 0}.rapport-dok a{color:inherit;text-decoration:underline}
 @page{size:A4;margin:16mm 14mm 18mm}`;
 
+/** Nettadressene i en tekst: [{ fra, tekst, href }]. Maler som «…/roles/{id}/packages» kan ikke åpnes og blir ikke lenker. */
+export function nettadresser(v) {
+  return [...tekst(v).matchAll(/(?:https?:\/\/|www\.)[^\s<>"«»]*[^\s<>"«».,;:!?)\]]/gi)].flatMap((t) => {
+    const href = (/^www/i.test(t[0]) ? 'https://' : '') + t[0];
+    return t[0].includes('{') || !URL.canParse(href) ? [] : [{ fra: t.index, tekst: t[0], href: new URL(href).href }];
+  });
+}
+/** Escapet tekst der nettadressene er lenker. */
+function htmlMedLenker(v) {
+  let ut = ''; let n = 0;
+  for (const l of nettadresser(v)) {
+    ut += `${escHtml(tekst(v).slice(n, l.fra))}<a href="${escHtml(l.href)}" target="_blank" rel="noopener">${escHtml(l.tekst)}</a>`;
+    n = l.fra + l.tekst.length;
+  }
+  return ut + escHtml(tekst(v).slice(n));
+}
 /** Selve rapporten som HTML (innholdet i <article class="rapport-dok">). Alt er escapet. */
 export function htmlArtikkel(m) {
   const d = [];
   d.push(`<p class="rp-over">${escHtml(m.typeNavn)}</p><h1>${escHtml(m.tittel)}</h1>`);
-  if (m.ingress) d.push(`<p class="rp-ingress">${escHtml(m.ingress)}</p>`);
-  if (m.felt && m.felt.length) d.push(`<dl class="rp-felt">${m.felt.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}</dl>`);
+  if (m.ingress) d.push(`<p class="rp-ingress">${htmlMedLenker(m.ingress)}</p>`);
+  if (m.felt && m.felt.length) d.push(`<dl class="rp-felt">${m.felt.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${htmlMedLenker(v)}</dd>`).join('')}</dl>`);
   m.seksjoner.forEach((s, i) => {
     const n = s.niva === 3 ? 'h3' : 'h2';
     d.push(`<section class="rp-seksjon" data-seksjon="${i}"><${n}>${escHtml(s.tittel)}</${n}>`);
-    if (s.tekst) d.push(`<p>${escHtml(s.tekst)}</p>`);
+    if (s.tekst) d.push(`<p>${htmlMedLenker(s.tekst)}</p>`);
     if (s.merknad) d.push(`<p class="rp-merknad">${escHtml(s.merknad)}</p>`);
     if (s.kolonner && s.rader && s.rader.length) {
       // mange kolonner (rutenettet i «Hvem eier hva»): mindre tekst, og ord i overskriftene kan deles, så tabellen får plass på arket
       d.push(`<table${s.kolonner.length > 8 ? ' class="rp-bred"' : ''}><thead><tr>${s.kolonner.map((k) => `<th scope="col">${escHtml(k)}</th>`).join('')}</tr></thead><tbody>`
-        + s.rader.map((r) => `<tr>${r.map((c) => `<td>${escHtml(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>');
+        + s.rader.map((r) => `<tr>${r.map((c) => `<td>${htmlMedLenker(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>');
     } else if (s.kolonner) d.push(`<p class="rp-tom">${escHtml(s.tom || 'Ingen.')}</p>`);
     d.push('</section>');
   });
@@ -594,24 +610,54 @@ const pdfDato = (d) => { const p = (x) => String(x).padStart(2, '0'); return `D:
 const utf16Hex = (s) => '<FEFF' + [...tekst(s)].map((c) => { const k = c.codePointAt(0); if (k < 0x10000) return k.toString(16).padStart(4, '0'); const v = k - 0x10000; return ((0xd800 + (v >> 10)).toString(16) + (0xdc00 + (v & 0x3ff)).toString(16)); }).join('').toUpperCase() + '>';
 
 /** Ferdig PDF-fil (bytes): tekst og tabeller, sideskift, topptekst og bunntekst med «Side x av y». */
+/** Hvor nettadressene i en tekst havnet etter linjebrytingen: [{ linje, fra, til, href }]. En adresse kan gå over flere linjer. */
+function lenkerILinjer(v, linjer) {
+  const plass = linjer.flatMap((l, i) => [...l.matchAll(/\S/g)].map((t) => [i, t.index]));
+  const samlet = linjer.join('').replace(/\s/g, '');
+  const ut = []; let n = 0;
+  for (const l of nettadresser(v)) {
+    const start = samlet.indexOf(l.tekst, n);
+    if (start < 0) break; // raden er kortet av med «…»
+    n = start + l.tekst.length;
+    for (const [linje, j] of plass.slice(start, n)) {
+      const siste = ut.at(-1);
+      if (siste && siste.linje === linje && siste.til === j && siste.start === start) siste.til = j + 1;
+      else ut.push({ linje, fra: j, til: j + 1, href: l.href, start });
+    }
+  }
+  return ut;
+}
 export function tilPdf(m) {
   const sider = [];
   let ops = null;
   let y = 0;
   const venstre = PDF.marg;
   const bredde = PDF.b - 2 * PDF.marg;
-  const nySide = () => { ops = []; sider.push(ops); y = PDF.h - PDF.topp; };
+  const nySide = () => { ops = Object.assign([], { lenker: [] }); sider.push(ops); y = PDF.h - PDF.topp; };
   const plass = (h) => y - h >= PDF.bunn;
   const sikre = (h) => { if (!plass(h)) nySide(); };
   const skriv = (x, yy, s, { fet = false, str = 10, farge = FARGE.tekst } = {}) => {
     ops.push(`BT /${fet ? 'F2' : 'F1'} ${tall(str)} Tf ${farge} rg ${tall(x)} ${tall(yy)} Td ${pdfStreng(s)} Tj ET`);
   };
+  /** Understreking og klikkflate for lenkene på én skrevet linje. */
+  const lenkerPa = (lenker, i, l, x, yy, { fet = false, str = 10, farge = FARGE.tekst } = {}) => {
+    for (const k of lenker) {
+      if (k.linje !== i) continue;
+      const x1 = x + tekstBredde(l.slice(0, k.fra), fet, str);
+      const x2 = x1 + tekstBredde(l.slice(k.fra, k.til), fet, str);
+      ops.push(`${farge} RG 0.5 w ${tall(x1)} ${tall(yy - 1.4)} m ${tall(x2)} ${tall(yy - 1.4)} l S`);
+      ops.lenker.push({ rute: [x1, yy - 2.5, x2, yy + str * 0.85], href: k.href });
+    }
+  };
   const avsnitt = (s, { fet = false, str = 10, farge = FARGE.tekst, linjeh = str * 1.32, etter = 6, x = venstre, b = bredde } = {}) => {
-    for (const l of brytLinjer(s, b, fet, str)) {
+    const linjer = brytLinjer(s, b, fet, str);
+    const lenker = lenkerILinjer(s, linjer);
+    linjer.forEach((l, i) => {
       sikre(linjeh);
       y -= linjeh;
       skriv(x, y + linjeh * 0.24, l, { fet, str, farge });
-    }
+      lenkerPa(lenker, i, l, x, y + linjeh * 0.24, { fet, str, farge });
+    });
     y -= etter;
   };
   const rute = (x, yy, w, h, fyll, strek) => {
@@ -624,11 +670,17 @@ export function tilPdf(m) {
     const w = bredder || kolonnebredder(kolonner, rader, bredde, STR, 2 * POL);
     const celler = (rad, fet) => rad.map((c, i) => brytLinjer(c, w[i] - 2 * POL, fet || (fetForste && i === 0), STR));
     const radH = (cl) => Math.max(1, ...cl.map((l) => l.length)) * LH + 2 * POL - 2;
-    const tegnRad = (cl, h, hode) => {
+    const tegnRad = (cl, h, hode, rad) => {
       let x = venstre;
       cl.forEach((linjer, i) => {
         rute(x, y - h, w[i], h, hode ? FARGE.hode : null, FARGE.linje);
-        linjer.forEach((l, j) => skriv(x + POL, y - POL - (j + 1) * LH + 2.6, l, { fet: hode || (fetForste && i === 0), str: STR }));
+        const stil = { fet: hode || (fetForste && i === 0), str: STR };
+        const lenker = lenkerILinjer(rad[i], linjer);
+        linjer.forEach((l, j) => {
+          const yy = y - POL - (j + 1) * LH + 2.6;
+          skriv(x + POL, yy, l, stil);
+          lenkerPa(lenker, j, l, x + POL, yy, stil);
+        });
         x += w[i];
       });
       y -= h;
@@ -647,10 +699,10 @@ export function tilPdf(m) {
       }
       if (forste || !plass(h)) {
         if (!plass(h + hodeH)) nySide();
-        if (hodeCl) tegnRad(hodeCl, hodeH, true);
+        if (hodeCl) tegnRad(hodeCl, hodeH, true, kolonner);
         forste = false;
       }
-      tegnRad(cl, h, false);
+      tegnRad(cl, h, false, rad);
     }
     y -= 8;
   };
@@ -708,12 +760,14 @@ export function tilPdf(m) {
   legg('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   legg(`<< /Title ${utf16Hex(overlinje(m))} /Producer ${utf16Hex('tilganger.no')} /Creator ${utf16Hex('tilganger.no')} /CreationDate (${pdfDato(new Date(m.laget || Date.now()))}) >>`);
   // lenken på navnet i bunnteksten (samme plass på alle sider)
-  const lenke = legg(`<< /Type /Annot /Subtype /Link /Rect [${tall(lenkeX)} 32.5 ${tall(lenkeX + lenkeB)} 42] /Border [0 0 0] /Contents ${utf16Hex(BUNN.navn)} /A << /Type /Action /S /URI /URI (${BUNN.url}) >> >>`);
+  const lenkeObj = (rute, navn, href) => legg(`<< /Type /Annot /Subtype /Link /Rect [${rute.map(tall).join(' ')}] /Border [0 0 0] /Contents ${utf16Hex(navn)} /A << /Type /Action /S /URI /URI (${href.replace(/[\\()]/g, '\\$&')}) >> >>`);
+  const lenke = lenkeObj([lenkeX, 32.5, lenkeX + lenkeB, 42], BUNN.navn, BUNN.url);
   const kids = [];
   for (const o of sider) {
     const strom = o.join('\n');
     const c = legg(`<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`);
-    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R /Annots [${lenke} 0 R] >>`));
+    const lenker = [lenke, ...o.lenker.map((l) => lenkeObj(l.rute, l.href, l.href))];
+    kids.push(legg(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${PDF.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${c} 0 R /Annots [${lenker.map((n) => `${n} 0 R`).join(' ')}] >>`));
   }
   obj[1] = `<< /Type /Pages /Kids [${kids.map((k) => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let ut = '%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n';

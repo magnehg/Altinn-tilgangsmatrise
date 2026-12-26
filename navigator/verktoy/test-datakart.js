@@ -1312,6 +1312,16 @@ const grafen = (side) => side.evaluate(() => {
     await es.goto(BASIS + '/#/endringer'); await es.waitForSelector('#endr-liste section');
     const l = await es.evaluate(() => { const d = document.querySelector('#endr-liste details'); return { alle: [...document.querySelectorAll('#endr-liste a[href^="#/pakke/p"]')].map((a) => a.textContent).join(), sum: d && d.querySelector('summary').textContent, rest: d && d.querySelectorAll('li').length }; });
     sjekk('Endringer: objektene i en linje er lenker, resten står bak «Vis 2 til», og et objekt som ikke finnes, er uten lenke', l.alle === 'P0,P2,P3,P4,P5,P6' && l.sum === 'Vis 2 til' && l.rest === 2, JSON.stringify(l));
+    // to nye tjenester samme dag er én innførsel som åpnes, og grafen kan leses med piltastene
+    linjer.push({ ...linjer[1], id: 'prove-c', navn: 'Aprøve C' }, { ...linjer[1], id: 'prove-d', navn: 'Prøve D', tid: '2026-11-29T10:00:00+00:00' });
+    await es.reload(); await es.waitForSelector('.endr-fold');
+    const f0 = await es.isVisible('text=Aprøve C');
+    await es.click('.endr-fold > details > summary');
+    sjekk('Endringer: «2 nye tjenester» viser tjenestene når den åpnes', !f0 && await es.isVisible('text=Aprøve C') && /^Aprøve C/.test((await es.textContent('.endr-fold .endr-nye li')).trim()) && /2 nye tjenester/.test(await es.textContent('.endr-fold summary')));
+    const graf = [await es.textContent('.graf output')];
+    await es.focus('.graf input');
+    for (let i = 0; i < 2; i++) { await es.keyboard.press('ArrowLeft'); graf.push(await es.getAttribute('.graf input', 'aria-valuetext')); }
+    sjekk('Endringer: grafen har alle dagene, også de uten endringer', graf.join() === 'tirsdag 1. desember: 3 endringer,mandag 30. november: 0 endringer,søndag 29. november: 1 endring', graf.join());
     await es.goto(BASIS + '/#/pakke/regnskapsforer-lonn'); await es.waitForSelector('#nytt li');
     sjekk('Nytt og endringer: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));
     await es.close();
@@ -1524,6 +1534,9 @@ const grafen = (side) => side.evaluate(() => {
       const avvik = RS.sjekkFil(f.format, f.buf, { navn, aeoa });
       sjekk(`rapport ${type} ${f.format.toUpperCase()}: ${f.filnavn} har riktig signatur, navnet og æøå («${aeoa || 'Fullmaktsområde'}»)`, f.filnavn === `navigatoren-${type}-${id}.${f.format}` && avvik.length === 0, avvik.join('; ') || f.filnavn);
     }
+    const [pdf, html] = ['pdf', 'html'].map((f) => filer.find((x) => x.format === f).buf.toString('latin1'));
+    sjekk(`rapport ${type}: nettadressene kan klikkes i PDF og HTML, men ikke maler med {id}`, /\/URI \(https:[^)]*resourcelist\)/.test(pdf) && /<a href="https:[^"]*resourcelist" target="_blank"/.test(html)
+      && !/\/URI \([^)]*(\{|%7B)/.test(pdf) && !/<a href="[^"]*(\{|%7B)/.test(html));
     sjekk(`rapport ${type}: statuslinjen melder nedlastingen`, /er lastet ned/.test(await rs.textContent('#rapport-status')));
     await rs.keyboard.press('Escape');
     await rs.waitForSelector('#rapport-visning', { state: 'detached' });

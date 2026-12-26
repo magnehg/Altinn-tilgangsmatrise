@@ -41,8 +41,8 @@ $med = static fn(array $filer, int $nr = 5): array => ['nr' => $nr, 'filer' => a
 $app = "$nav/assets/app.js";
 $for = file_get_contents($app);
 
-$sjekk('pakken har koden, men ikke data, lagring, tester eller konfig med hemmeligheter', isset($u['filer']['index.html'], $u['filer']['.htaccess'], $u['filer']['api/utgave.php'], $u['filer']['verktoy/trinnvis.php'])
-    && !preg_grep('#^(data/|lagring/|testutgave/|konfig/[a-z]+\.php$|verktoy/test-)#', array_keys($u['filer'])), array_keys($u['filer']));
+$sjekk('pakken har koden, men ikke data, lagring, tester, konfig med hemmeligheter eller filer for egen server', isset($u['filer']['index.html'], $u['filer']['.htaccess'], $u['filer']['api/utgave.php'], $u['filer']['verktoy/trinnvis.php'], $u['filer']['verktoy/utrulling-felles.php'])
+    && !preg_grep('#^(data/|lagring/|testutgave/|konfig/[a-z]+\.php$|verktoy/(test-|utrull\.php|utrulling/|installer-)|konfig/utrulling|.*\.conf)#', array_keys($u['filer'])), array_keys($u['filer']));
 $r = $send($med(['assets/app.js' => 'x']), str_repeat('a', 64));
 $sjekk('feil signatur gir 401', $r[0] === 401 && file_get_contents($app) === $for, $r);
 foreach (['konfig/roller.php', 'data/meta.json', 'lagring/x', '../x.php', 'assets/../../x', '/etc/x', 'assets/..', "a\n"] as $sti) {

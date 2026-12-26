@@ -185,6 +185,40 @@ sudo crontab -u navigator-ping -e
 
 `-H @fil` krever curl 7.55 eller nyere. Kan tjenesten ikke sende egne hoder, går `?nokkel=<nøkkel>` også an, men da havner nøkkelen i tilgangsloggene. Svarene er beskrevet i README, «Drift: automatisk oppdatering uten cron».
 
+### Webhotell: trinnvis henting
+
+På et webhotell blir PHP-kall ofte stoppet etter 30–120 sekunder, også etter at svaret er sendt, og `request_terminate_timeout` eller `FcgidIOTimeout` kan ikke endres. Da blir en samlet henting (et par minutter) aldri ferdig. Bruk trinnvis modus: hvert ping arbeider i høyst `tidPerKall` sekunder, lagrer det som er hentet, og neste ping fortsetter. Bakgrunnen står i README, «Trinnvis modus (webhotell)».
+
+1. Sett i `oppdatering` i `konfig/roller.php`:
+
+   ```php
+   'oppdatering' => [
+       'nokkel' => '<64 tegn fra openssl rand -hex 32>',
+       'modus' => 'trinnvis',
+       'tidPerKall' => 40,       // et ping varer høyst tidPerKall + kallTidsavbrudd = 70 s
+       'kallTidsavbrudd' => 30,
+       'maksFall' => 0.3,
+       // minsteAvstand (20 timer) og maksAlder (30 timer) har egne standardverdier i trinnvis modus; la dem stå ute
+   ],
+   ```
+
+   I eksempelfila står `minsteAvstand` og `maksAlder` kommentert ut; la dem være det (tar du bort `//`, overstyrer de standardverdiene for trinnvis modus). Er webhotellets grense lavere enn 75 sekunder, senk `tidPerKall` og `kallTidsavbrudd` (for eksempel 25 og 20 ved en grense på 60 s). Lagringsmappa må ha plass til rundt 16 MB ekstra mens en runde pågår (`oppdatering-arbeid/`).
+2. `memory_limit` må fortsatt være minst 256M: pingene som henter, bruker under 100 MB, men pinget som bygger dataene, bruker rundt 150 MB.
+3. Sett opp pingen hos en ekstern tjeneste som kan kalle en adresse hvert minutt i et tidsvindu, for eksempel 04:00–04:14 (rundt 15 ping; en runde trenger vanligvis langt færre):
+
+   ```cron
+   # Navigatøren, trinnvis: ett ping i minuttet 04:00–04:14 (bruk «* 4 * * *» for hele timen; ekstra ping gjør ingenting).
+   0-14 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" https://navigator.eksempel.no/api/oppdater >/dev/null
+   # Overvåking etter vinduet: varsle hvis runden feilet, et ping henger, eller dataene er eldre enn 30 timer.
+   30 4 * * * curl -fsS --max-time 30 -H @"$HOME/.navigator-nokkel" "https://navigator.eksempel.no/api/oppdater?status=1" | grep -q '"iOrden": true' || echo "Navigatøren: datahentingen er ikke i orden – se ?status=1 og logg/oppdatering.logg i lagringsmappa"
+   ```
+
+4. Første runde: kall `…/api/oppdater?tving=1` én gang og så `…/api/oppdater` en gang i minuttet (eller vent til vinduet), og følg med på `…/api/oppdater?status=1`. `"runde"` viser trinnet (`grunnlag`, `pakker`, `roller`, `ikoner`, `regler`, `bygg`), `"fremdrift"` og antall ping. Når runden er ferdig, er `"runde": null`, `"sisteFullforteRunde"` har `"lyktes": true`, og `"iOrden": true`.
+
+Blir ikke runden ferdig i vinduet, fortsetter den ved første ping neste dag, og de gamle dataene gjelder så lenge. En runde som er eldre enn 36 timer (`maksRundealder`), startes på nytt. Feiler kall i 5 ping (`maksFeiledePing`), eller blir ping drept av webhotellet, gis runden opp; da står årsaken i loggen, og ny runde starter etter `ventEtterFeil` (30 minutter, i praksis neste morgens vindu). Ser du i loggen at ping blir avbrutt («Forrige ping … ble avbrutt før det ble ferdig»), er `tidPerKall + kallTidsavbrudd` høyere enn webhotellets grense, eller `memory_limit` for lav i byggepinget.
+
+Tidspunktet for datainnhentingen (`meta.hentet`) er når grunnlaget ble hentet i første ping. Fortsetter runden neste dag, er resten av dataene hentet senere; loggen sier fra ved bygget.
+
 ## 8. Sjekk etter hver utrulling
 
 Fra en maskin med Node.js og Playwright (for eksempel en utviklermaskin med repoet):

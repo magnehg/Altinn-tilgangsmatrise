@@ -60,11 +60,23 @@ return [
     'oppdatering' => [
         // Lag f.eks. med: php -r 'echo bin2hex(random_bytes(32)), "\n";'
         'nokkel' => '',
-        'minsteAvstand' => 21600, // sekunder mellom to vellykkede hentinger (6 timer); hyppigere kall gjør ingenting
+        // Standardverdiene for minsteAvstand og maksAlder avhenger av modus; ta bort // bare for å overstyre dem.
+        // 'minsteAvstand' => 21600, // sekunder mellom to vellykkede hentinger (standard 6 timer samlet, 20 timer trinnvis)
         'ventEtterFeil' => 1800,  // sekunder før et nytt forsøk etter en feilet henting
         'maksFall' => 0.3,        // avvis nye data hvis antall tjenester, tilganger o.l. faller mer enn 30 % (se README)
         'hengerEtter' => 3600,    // sekunder: en kjøring som har gått lenger, meldes som «henger» i ?status=1
-        'maksAlder' => 86400,     // sekunder: er siste vellykkede henting eldre, sier ?status=1 «iOrden»: false
+        // 'maksAlder' => 86400,   // sekunder: er siste vellykkede henting eldre, sier ?status=1 «iOrden»: false
+        //                        //   (standard 24 timer samlet, 30 timer trinnvis)
         // 'logg' => '/var/log/datanavigator/oppdatering.logg', // standard: <lagring>/logg/oppdatering.logg
+
+        // Webhotell der PHP-kall stoppes etter 30–120 s: 'trinnvis' deler hentingen over mange korte ping (for eksempel
+        // hvert minutt 04:00–04:14). Se README, «Trinnvis modus». 'samlet' (standard) henter alt i én bakgrunnsjobb.
+        // I trinnvis modus er standardverdiene for minsteAvstand 72000 (20 timer: én runde per døgn) og for
+        // maksAlder 108000 (30 timer). La linjene over stå kommentert ut, ellers overstyrer de standardverdiene.
+        // 'modus' => 'trinnvis',
+        // 'tidPerKall' => 40,         // sekunder arbeid per ping (et ping varer høyst tidPerKall + kallTidsavbrudd)
+        // 'kallTidsavbrudd' => 30,    // sekunder: øvre grense for ett kall mot Altinn i trinnvis modus
+        // 'maksFeiledePing' => 5,     // ping med feilede kall (eller drepte ping) før runden gis opp
+        // 'maksRundealder' => 129600, // sekunder: en runde som ikke er ferdig etter 36 timer, startes på nytt
     ],
 ];

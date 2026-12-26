@@ -3,7 +3,7 @@
 # Når konfig/utrulling.php på serveren har github.krevGronneSjekker => true, rulles en commit på main bare ut når alle
 # sjekkene her (check runs) er grønne. Se INSTALL.md, «Automatisk oppdatering fra GitHub».
 #
-# test-bygg-data.php trenger rådata fra Altinn og kjøres ikke her. test-drift.js kjøres mot en server i drift.
+# test-bygg-data.php og test-trinnvis.php trenger rådata fra Altinn og kjøres ikke her. test-drift.js kjøres mot en server i drift.
 # test-installer.sh trenger root og apt og sletter oppsettet på maskinen, så den kjøres i en container eller på en testmaskin.
 name: Tester
 

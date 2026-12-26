@@ -48,6 +48,11 @@ class ByggFeil extends \RuntimeException
 {
 }
 
+/** En annen kjøring holder byggelåsen på ut-mappen (forbigående: trinnvis oppdatering prøver igjen i neste ping). */
+class ByggOpptatt extends ByggFeil
+{
+}
+
 const AM = 'https://platform.altinn.no/accessmanagement/api/v1/meta/info/';
 const RR = 'https://platform.altinn.no/resourceregistry/api/v1/resource/';
 const VARIANT = 'KOMM'; // API-et krever en organisasjonsform, men svaret er det samme for alle
@@ -180,6 +185,7 @@ const USER_AGENT = 'datanavigator-bygg/1.0';
 const SAMTIDIGE = 10; // samtidige kall mot Altinn
 const MINSTE_MINNE = 256 * 1024 * 1024; // memory_limit bygget trenger (toppen er rundt 160 MB)
 const TOTALTID = 300; // sekunder: øvre grense for ett kall (tjenesteregisteret er rundt 10 MB)
+const TEST_ALTINN_MILJO = 'NAVIGATOREN_TEST_ALTINN'; // bare for test, se altinn_url()
 
 /* ---------- hjelpere ---------- */
 
@@ -367,6 +373,25 @@ function logg_feil(array $valg, string $tekst): void
 }
 
 /**
+ * Adressen et kall faktisk går til. I drift er det alltid adressen selv. Bare for testene: er miljøvariabelen
+ * NAVIGATOREN_TEST_ALTINN satt til en lokal adresse (http://127.0.0.1:<port> eller http://localhost:<port>), går alle
+ * https-kall dit i stedet, som http://127.0.0.1:<port>/<vert>/<sti> (en falsk Altinn-tjener, se test-trinnvis.php).
+ * Andre verdier overses, og miljøvariabelen kan ikke settes fra konfig eller over HTTP.
+ */
+function altinn_url(string $url): string
+{
+    static $base = null;
+    if ($base === null) {
+        $v = getenv(TEST_ALTINN_MILJO);
+        $base = is_string($v) && preg_match('~^http://(?:127\.0\.0\.1|localhost):[0-9]{2,5}\z~', $v) ? $v : '';
+    }
+    if ($base !== '' && preg_match('~^https://([A-Za-z0-9.-]+)(/.*)?\z~s', $url, $m)) {
+        return $base . '/' . $m[1] . ($m[2] ?? '/');
+    }
+    return $url;
+}
+
+/**
  * Henter mange adresser med curl_multi, høyst SAMTIDIGE om gangen, og gir svarene tilbake i samme rekkefølge.
  * Hver jobb: ['url' => …, 'type' => 'json'|'ikon', 'forsok' => n, 'tidsavbrudd' => sekunder].
  * JSON (som get() i Python-utgaven): 4 forsøk (policy-reglene 3) med 1,5·n sekunders pause, 400/401/403/404 gir null
@@ -375,10 +400,20 @@ function logg_feil(array $valg, string $tekst): void
  * $harde får [url, feil] for hvert kall som feilet for godt av andre grunner enn et legitimt «finnes ikke»
  * (nettfeil, tidsavbrudd, 5xx, 429, ugyldig JSON). hent_alt() avbryter bygget når noen slike finnes, så en delvis
  * henting aldri erstatter gode data.
+ * Valgfritt for trinnvis oppdatering: jobben kan ha 'totaltid' (øvre grense for hele kallet, ellers TOTALTID) og
+ * 'raa' => true (svaret gis som tekst, '' for tom kropp, etter at JSON-en er sjekket; null som ellers for 400–404).
+ * Med $valg['frist'] (microtime) startes ingen kall etter fristen, og heller ingen nye forsøk; jobbene som da ikke er
+ * ferdige, står i $utsatt (indeksene) og har null i svaret. Kall som allerede går, får gå ferdig (høyst totaltid).
+ * Med $valg['slutt'] (microtime) i tillegg: ingen kall får vare forbi dette tidspunktet, heller ikke et nytt forsøk som
+ * startet før fristen. Et kall som blir kuttet av slutt (eller ikke rekker å starte), står i $utsatt, ikke i $harde.
  */
-function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?callable $fremdrift = null, ?array &$harde = null): array
+function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?callable $fremdrift = null, ?array &$harde = null,
+    ?array &$utsatt = null): array
 {
     $harde = [];
+    $utsatt = [];
+    $frist = isset($valg['frist']) ? (float) $valg['frist'] : null;
+    $slutt = isset($valg['slutt']) ? (float) $valg['slutt'] : null;
     $svar = array_fill(0, count($jobber), null);
     if (!$jobber) {
         return $svar;
@@ -388,12 +423,25 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     foreach (array_keys($jobber) as $i) {
         $ko[] = [$i, 0.0, 0];
     }
-    $aktive = []; // (int) handle-id → [handle, indeks, forsøk-nr]
+    $aktive = []; // (int) handle-id → [handle, indeks, forsøk-nr, kuttet av slutt]
     $ferdige = 0;
     $venteTid = []; // (int) handle-id → Retry-After i sekunder
-    $start = static function (int $i, int $n) use ($jobber, $mh, &$aktive, &$venteTid): void {
+    $start = static function (int $i, int $n) use ($jobber, $mh, $slutt, &$aktive, &$venteTid, &$utsatt): void {
         $j = $jobber[$i];
-        $ch = curl_init($j['url']);
+        // Øvre grense for hele kallet i millisekunder; med 'slutt' aldri forbi det tidspunktet.
+        $grense = (int) (($j['totaltid'] ?? TOTALTID) * 1000);
+        $kuttet = false;
+        if ($slutt !== null) {
+            $igjen = (int) (($slutt - microtime(true)) * 1000);
+            if ($igjen < 1000) {
+                $utsatt[] = $i; // rekker ikke et kall før slutt: tas i neste ping
+                return;
+            }
+            if ($igjen < $grense) {
+                [$grense, $kuttet] = [$igjen, true];
+            }
+        }
+        $ch = curl_init(altinn_url($j['url']));
         $id = spl_object_id($ch);
         unset($venteTid[$id]);
         curl_setopt_array($ch, [
@@ -408,7 +456,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             CURLOPT_LOW_SPEED_LIMIT => 1,
             CURLOPT_LOW_SPEED_TIME => $j['tidsavbrudd'],
             // I tillegg en øvre grense for hele kallet, så et svar som drypper inn ikke kan holde jobben (og låsen) for alltid.
-            CURLOPT_TIMEOUT => TOTALTID,
+            CURLOPT_TIMEOUT_MS => $grense,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
             CURLOPT_HEADERFUNCTION => static function ($ch, string $linje) use (&$venteTid, $id): int {
                 if (preg_match('/^Retry-After:\s*([0-9]{1,6})\s*$/i', $linje, $m)) {
@@ -418,10 +466,20 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             },
         ]);
         curl_multi_add_handle($mh, $ch);
-        $aktive[spl_object_id($ch)] = [$ch, $i, $n];
+        $aktive[spl_object_id($ch)] = [$ch, $i, $n, $kuttet];
     };
     while ($ko || $aktive) {
         $na = microtime(true);
+        if ($frist !== null && $na >= $frist && $ko) {
+            // Fristen er nådd: ingen nye kall. Det som står i køen, tas i neste runde (neste ping).
+            foreach ($ko as [$i]) {
+                $utsatt[] = $i;
+            }
+            $ko = [];
+        }
+        if (!$ko && !$aktive) {
+            break;
+        }
         // start nye kall så lenge det er ledig kapasitet og jobber som har ventet lenge nok
         foreach ($ko as $p => [$i, $ikkeFor, $n]) {
             if (count($aktive) >= $samtidige) {
@@ -432,8 +490,14 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 $start($i, $n);
             }
         }
+        if (!$ko && !$aktive) {
+            break; // det som var igjen, rakk ikke å starte før slutt (står i $utsatt)
+        }
         if (!$aktive) {
             $neste = min(array_map(static fn($x) => $x[1], $ko));
+            if ($frist !== null) {
+                $neste = min($neste, $frist);
+            }
             usleep((int) max(10000, ($neste - microtime(true)) * 1e6));
             continue;
         }
@@ -443,16 +507,21 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
         while ($info = curl_multi_info_read($mh)) {
             $ch = $info['handle'];
             $id = spl_object_id($ch);
-            [, $i, $n] = $aktive[$id];
+            [, $i, $n, $kuttet] = $aktive[$id];
             unset($aktive[$id]);
             $retryAfter = $venteTid[$id] ?? null;
             unset($venteTid[$id]);
             $j = $jobber[$i];
+            $raa = !empty($j['raa']);
             $kode = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $kropp = curl_multi_getcontent($ch);
             $feil = $info['result'] !== CURLE_OK ? curl_error($ch) : '';
             curl_multi_remove_handle($mh, $ch);
             curl_close($ch);
+            if ($kuttet && $info['result'] === CURLE_OPERATION_TIMEDOUT) {
+                $utsatt[] = $i; // kuttet av slutt, ikke av Altinn: prøves igjen i neste ping uten å telle som feil
+                continue;
+            }
             if ($j['type'] === 'ikon') {
                 if ($feil === '' && $kode >= 200 && $kode < 300 && is_string($kropp)) {
                     $svar[$i] = (!str_contains(substr($kropp, 0, 400), '<svg') || strlen($kropp) > 20000)
@@ -471,11 +540,14 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             $ok = false;
             if ($feil === '' && $kode >= 200 && $kode < 300) {
                 if (trim((string) $kropp, " \t\n\r\x0b\x0c") === '') {
-                    $svar[$i] = [];
+                    $svar[$i] = $raa ? '' : [];
                     $ok = true;
                 } else {
                     try {
                         $svar[$i] = json_les((string) $kropp);
+                        if ($raa) {
+                            $svar[$i] = (string) $kropp; // sjekket; tolkes på nytt med dekod_svar() når det brukes
+                        }
                         $ok = true;
                     } catch (\JsonException $e) {
                         $feil = 'ugyldig JSON: ' . $e->getMessage();
@@ -496,7 +568,9 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 $pause = max($pause, min((float) ($retryAfter ?? 0), 60.0));
                 $samtidige = max(2, intdiv($samtidige, 2));
             }
-            if ($n + 1 < $j['forsok']) {
+            if ($n + 1 < $j['forsok'] && $frist !== null && microtime(true) + $pause >= $frist) {
+                $utsatt[] = $i; // nytt forsøk først i neste ping
+            } elseif ($n + 1 < $j['forsok']) {
                 $ko[] = [$i, microtime(true) + $pause, $n + 1];
             } else {
                 logg_feil($valg, 'Feil ved henting: ' . $j['url'] . ' ' . $feil);
@@ -510,7 +584,17 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
         }
     }
     curl_multi_close($mh);
+    sort($utsatt);
     return $svar;
+}
+
+/** Tolker et svar fra hent_mange med 'raa' => true slik hent_mange ellers ville gjort: null, '' (tom kropp) gir [], ellers JSON. */
+function dekod_svar(?string $raa): mixed
+{
+    if ($raa === null) {
+        return null;
+    }
+    return $raa === '' ? [] : json_les($raa);
 }
 
 function get(string $url, array $valg, int $forsok = 4, ?array &$harde = null): mixed
@@ -546,68 +630,58 @@ function regler_fra_policy(mixed $liste): array
     return $ut;
 }
 
-/** Henter alt fra Altinns åpne API-er. Gir [altinn, rules, rlist, extra]. */
-function hent_alt(?string $lagre, array $valg): array
+/* Sammenstillingen av rådataene er delt i små funksjoner, så samlet henting (hent_alt()) og trinnvis henting
+   (trinnvis.php) bruker nøyaktig den samme koden og gir byte-like datafiler. */
+
+/** Alle pakker i eksporten, i rekkefølge: [[gruppe, område, pakke], …]. */
+function pakkeliste(mixed $export): array
 {
-    logg($valg, 'Henter tilgangspakker …');
-    $export = get(AM . 'accesspackages/export', $valg);
-    logg($valg, 'Henter roller …');
-    $roles = get(AM . 'roles', $valg);
-    logg($valg, 'Henter tjenesteregisteret …');
-    $rlist = get(RR . 'resourcelist', $valg, 4, $harde);
-    if (!sann($export) || !sann($roles)) {
-        throw new ByggFeil('Fikk ikke hentet pakker eller roller. Ingenting er skrevet.');
-    }
-    krev_alle($harde, 'tjenesteregisteret');
-    if (!er_liste($rlist) || !$rlist) {
-        // Uten registeret ville alle tjenester mistet beskrivelse og felt; da beholdes heller de gamle dataene.
-        throw new ByggFeil('Tjenesteregisteret var tomt eller hadde uventet form. Ingenting er skrevet.');
-    }
     $pk = [];
-    foreach ($export as $g_) {
+    foreach (is_array($export) ? $export : [] as $g_) {
         foreach (eller(g($g_, 'areas'), []) as $a) {
             foreach (eller(g($a, 'packages'), []) as $p) {
                 $pk[] = [$g_, $a, $p];
             }
         }
     }
-    logg($valg, 'Henter tjenester per pakke …');
-    $pres = hent_mange(array_map(static fn($t) => ['url' => AM . 'accesspackages/package/' . $t[2]['id'] . '/resources',
-        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $pk), $valg, SAMTIDIGE, null, $harde);
-    krev_alle($harde, 'tjenester per pakke');
-    logg($valg, 'Henter pakker per rolle …');
-    $rpk = hent_mange(array_map(static fn($r) => ['url' => AM . 'roles/' . $r['id'] . '/packages?variant=' . VARIANT,
-        'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $roles), $valg, SAMTIDIGE, null, $harde);
-    krev_alle($harde, 'pakker per rolle');
-    $R = [];
+    return $pk;
+}
+
+/** Adressene for «tjenester per pakke» og «pakker per rolle». */
+function pakke_url(array $t): string
+{
+    return AM . 'accesspackages/package/' . $t[2]['id'] . '/resources';
+}
+
+function rolle_url(array $r): string
+{
+    return AM . 'roles/' . $r['id'] . '/packages?variant=' . VARIANT;
+}
+
+function regel_url(int|string $id): string
+{
+    return RR . rawurlencode((string) $id) . '/policy/rules';
+}
+
+/** Fullmaktsområdene i første rekkefølge (uten ikon). */
+function omrader_fra(array $pk): array
+{
     $areas = [];
-    $packages = [];
-    $extra = [];
-    foreach ($rlist as $r) {
-        $R[$r['identifier']] = [nb(g($r, 'title')), nb(g(eller(g($r, 'hasCompetentAuthority'), []), 'name')), eller(g($r, 'resourceType'), '')];
-    }
     $sett = [];
-    foreach ($pk as $n => [$g_, $a, $p]) {
-        $res = $pres[$n];
+    foreach ($pk as [$g_, $a]) {
         $key = $g_['name'] . '|' . $a['name'];
         if (!isset($sett[$key])) {
             $sett[$key] = true;
             $areas[] = ['k' => $key, 'group' => $g_['name'], 'gtype' => eller(g($g_, 'type'), ''), 'name' => $a['name'],
                 'desc' => eller(g($a, 'description'), ''), 'iconUrl' => eller(g($a, 'iconUrl'), '')];
         }
-        $ids = [];
-        foreach (sann($res) ? $res : [] as $s) {
-            $rid = eller(g($s, 'refId'), g($s, 'id'));
-            $ids[] = $rid;
-            if (!array_key_exists((string) $rid, $R)) {
-                $R[$rid] = [eller(g($s, 'name'), $rid), eller(g(eller(g($s, 'provider'), []), 'name'), ''), eller(g(eller(g($s, 'type'), []), 'name'), '')];
-            }
-        }
-        $extra[$p['id']] = sann($res) ? $res : [];
-        $packages[] = ['id' => $p['id'], 'urn' => $p['urn'], 'name' => $p['name'], 'desc' => eller(g($p, 'description'), ''), 'area' => $key,
-            'deleg' => sann(g($p, 'isDelegable')), 'assign' => sann(g($p, 'isAssignable')), 'res' => $ids];
     }
-    logg($valg, 'Henter ikoner …');
+    return $areas;
+}
+
+/** Ikonene som skal hentes: [jobber, plass (område-indeks → jobb-indeks)]. */
+function ikonjobber(array $areas): array
+{
     $jobber = [];
     $plass = [];
     foreach ($areas as $i => $ar) {
@@ -617,11 +691,76 @@ function hent_alt(?string $lagre, array $valg): array
             $jobber[] = ['url' => $u, 'type' => 'ikon', 'forsok' => 1, 'tidsavbrudd' => 30];
         }
     }
-    $ikoner = hent_mange($jobber, $valg, SAMTIDIGE, null, $harde);
-    krev_alle($harde, 'ikoner');
+    return [$jobber, $plass];
+}
+
+/** Tjeneste-id-ene i ressurslisten, i rekkefølge (lagres av trinnvis henting, så regel_ider() slipper hele lista). */
+function ressurs_ider(array $rlist): array
+{
+    return array_map(static fn($r) => $r['identifier'], $rlist);
+}
+
+/** Legger tjenestene fra pakke-API-et som ikke står i ressurslisten, til $R (samme regel i begge hentemåtene). */
+function legg_til_pakketjenester(array &$R, mixed $res, ?callable $verdi = null): array
+{
+    $ids = [];
+    foreach (sann($res) ? $res : [] as $s) {
+        $rid = eller(g($s, 'refId'), g($s, 'id'));
+        $ids[] = $rid;
+        if (!array_key_exists((string) $rid, $R)) {
+            $R[$rid] = $verdi ? $verdi($s, $rid) : true;
+        }
+    }
+    return $ids;
+}
+
+/** Tjenestene det hentes policy-regler for, sortert: ressurslisten og tjenestene fra pakke-API-et ($pres[n] for $pk[n]). */
+function regel_ider(array $rlist_ider, array $pres): array
+{
+    $R = [];
+    foreach ($rlist_ider as $id) {
+        $R[$id] = true;
+    }
+    foreach ($pres as $res) {
+        legg_til_pakketjenester($R, $res);
+    }
+    return sorterte_nokler($R);
+}
+
+/** Sammenstiller pakkene: [R (tjenester), areas, packages, extra]. $pres[n] er svaret for $pk[n]. */
+function sett_sammen_pakker(array $rlist, array $pk, array $pres): array
+{
+    $R = [];
+    foreach ($rlist as $r) {
+        $R[$r['identifier']] = [nb(g($r, 'title')), nb(g(eller(g($r, 'hasCompetentAuthority'), []), 'name')), eller(g($r, 'resourceType'), '')];
+    }
+    $areas = omrader_fra($pk);
+    $packages = [];
+    $extra = [];
+    foreach ($pk as $n => [$g_, $a, $p]) {
+        $res = $pres[$n];
+        $key = $g_['name'] . '|' . $a['name'];
+        $ids = legg_til_pakketjenester($R, $res, static fn($s, $rid) => [eller(g($s, 'name'), $rid),
+            eller(g(eller(g($s, 'provider'), []), 'name'), ''), eller(g(eller(g($s, 'type'), []), 'name'), '')]);
+        $extra[$p['id']] = sann($res) ? $res : [];
+        $packages[] = ['id' => $p['id'], 'urn' => $p['urn'], 'name' => $p['name'], 'desc' => eller(g($p, 'description'), ''), 'area' => $key,
+            'deleg' => sann(g($p, 'isDelegable')), 'assign' => sann(g($p, 'isAssignable')), 'res' => $ids];
+    }
+    return [$R, $areas, $packages, $extra];
+}
+
+/** Setter inn ikonene (svarene fra ikonjobber()) i områdene. */
+function sett_inn_ikoner(array $areas, array $plass, array $ikoner): array
+{
     foreach ($areas as $i => $ar) {
         $areas[$i]['icon'] = isset($plass[$i]) ? $ikoner[$plass[$i]] : '';
     }
+    return $areas;
+}
+
+/** Rollene med pakkene sine. $rpk[n] er svaret for $roles[n]. */
+function sett_sammen_roller(array $roles, array $rpk): array
+{
     $outroles = [];
     foreach ($roles as $n => $r) {
         $ps = $rpk[$n];
@@ -635,11 +774,57 @@ function hent_alt(?string $lagre, array $valg): array
             'desc' => eller(g($r, 'description'), ''), 'legacy' => eller(g($r, 'legacyRoleCode'), ''),
             'provider' => eller(g(eller(g($r, 'provider'), []), 'name'), ''), 'pk' => $pkurn];
     }
+    return $outroles;
+}
+
+/** Stopper hvis grunnlaget mangler (som før: pakker og roller må finnes, ressurslisten må være en ikke-tom liste). */
+function sjekk_grunnlag(mixed $export, mixed $roles, mixed $rlist): void
+{
+    if (!sann($export) || !sann($roles)) {
+        throw new ByggFeil('Fikk ikke hentet pakker eller roller. Ingenting er skrevet.');
+    }
+    if (!er_liste($rlist) || !$rlist) {
+        // Uten registeret ville alle tjenester mistet beskrivelse og felt; da beholdes heller de gamle dataene.
+        throw new ByggFeil('Tjenesteregisteret var tomt eller hadde uventet form. Ingenting er skrevet.');
+    }
+}
+
+/** Henter alt fra Altinns åpne API-er. Gir [altinn, rules, rlist, extra]. */
+function hent_alt(?string $lagre, array $valg): array
+{
+    logg($valg, 'Henter tilgangspakker …');
+    $export = get(AM . 'accesspackages/export', $valg);
+    logg($valg, 'Henter roller …');
+    $roles = get(AM . 'roles', $valg);
+    logg($valg, 'Henter tjenesteregisteret …');
+    $rlist = get(RR . 'resourcelist', $valg, 4, $harde);
+    // Samme rekkefølge som før: manglende pakker eller roller først, så feilede kall, så formen på registeret.
+    if (!sann($export) || !sann($roles)) {
+        sjekk_grunnlag($export, $roles, $rlist);
+    }
+    krev_alle($harde, 'tjenesteregisteret');
+    sjekk_grunnlag($export, $roles, $rlist);
+    $pk = pakkeliste($export);
+    logg($valg, 'Henter tjenester per pakke …');
+    $pres = hent_mange(array_map(static fn($t) => ['url' => pakke_url($t), 'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $pk),
+        $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'tjenester per pakke');
+    logg($valg, 'Henter pakker per rolle …');
+    $rpk = hent_mange(array_map(static fn($r) => ['url' => rolle_url($r), 'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $roles),
+        $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'pakker per rolle');
+    [$R, $areas, $packages, $extra] = sett_sammen_pakker($rlist, $pk, $pres);
+    logg($valg, 'Henter ikoner …');
+    [$jobber, $plass] = ikonjobber($areas);
+    $ikoner = hent_mange($jobber, $valg, SAMTIDIGE, null, $harde);
+    krev_alle($harde, 'ikoner');
+    $areas = sett_inn_ikoner($areas, $plass, $ikoner);
+    $outroles = sett_sammen_roller($roles, $rpk);
     $altinn = ['fetched' => gmdate('Y-m-d\TH:i:sP'), 'areas' => $areas, 'packages' => $packages,
         'roles' => $outroles, 'resources' => dikt($R)];
     logg($valg, sprintf('Henter policy-regler for %d tjenester (%d samtidige kall) …', count($R), SAMTIDIGE));
     $ids = sorterte_nokler($R);
-    $svarliste = hent_mange(array_map(static fn($i) => ['url' => RR . rawurlencode($i) . '/policy/rules', 'type' => 'json',
+    $svarliste = hent_mange(array_map(static fn($i) => ['url' => regel_url($i), 'type' => 'json',
         'forsok' => 3, 'tidsavbrudd' => 60], $ids), $valg, SAMTIDIGE, static function (int $n) use ($valg, $ids): void {
             if ($n % 500 === 0) {
                 logg($valg, sprintf('  %d/%d', $n, count($ids)));
@@ -1925,6 +2110,7 @@ function normpath(string $sti): string
  *   logg, logg_feil: funksjoner for fremdrift og feil (standard: stdout og stderr)
  *   versjonert: skriv som versjonsmappe med pekerfil (se publiser()); oppdateringssiden bruker dette
  *   maks_fall: avvis bygget hvis nøkkeltall faller mer enn denne andelen mot gjeldende data (se sjekk_mot_forrige())
+ *   kilder_fra: funksjon som gir [altinn, rules, rlist, extra] (trinnvis oppdatering: rådata hentet over flere ping)
  * Bare én kjøring kan skrive til samme ut-mappe om gangen (flock på mappen, holdt hele kjøringen).
  * Gir ['ut' => normalisert ut-mappe, 'mappe' => der filene ligger, 'antall' => meta.antall, 'advarsler' => [...],
  * 'tid_henting' => s, 'tid_bygg' => s]. Kaster ByggFeil ved feil (ingenting er da endret i ut-mappen).
@@ -1961,11 +2147,12 @@ function bygg_kjor(array $valg): array
     }
     try {
         if (!flock($las, LOCK_EX | LOCK_NB)) {
-            throw new ByggFeil('En annen kjøring bygger dataene i ' . $ut . ' nå. Prøv igjen når den er ferdig.');
+            throw new ByggOpptatt('En annen kjøring bygger dataene i ' . $ut . ' nå. Prøv igjen når den er ferdig.');
         }
         rydd_ut($ut, [aktiv_datamappe($ut)]); // halvferdige mapper fra avbrutte kjøringer
         $t0 = microtime(true);
-        $kilder = $fra !== '' ? les_filer($fra, (string) $valg['altinn_data']) : hent_alt($valg['lagre_kilder'] ?? null, $valg);
+        $kilder = isset($valg['kilder_fra']) ? ($valg['kilder_fra'])()
+            : ($fra !== '' ? les_filer($fra, (string) $valg['altinn_data']) : hent_alt($valg['lagre_kilder'] ?? null, $valg));
         $t1 = microtime(true);
         [$data, $advarsler] = bygg(...$kilder);
         $data['kart'] = lag_kart($data);

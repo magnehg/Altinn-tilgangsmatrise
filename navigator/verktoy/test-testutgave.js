@@ -182,10 +182,10 @@ let nettleser;
   await side.keyboard.press('Escape');
   sjekk('Utforsk: Esc lukker megamenyen og gir fokus til knappen', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp')));
   await gaa(side, '#/');
-  sjekk('Utforsk: nøkkeltall vises', /\d/.test(await tekst(side, '#nokkeltall')));
+  sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#hoyre .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
   sjekk('navn, logo, tittel, bunntekst og merket «Testutgave»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
-  sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
+  sjekk('banneret: under utvikling, data slettes ved flytting til produksjon (uten setningen om claude-bruker)', /^Tjenesten er under utvikling\. Funksjoner vil endres fortløpende\. Alle brukerdata slettes når løsningen flyttes til produksjonsserveren\.$/.test(await tekst(side, '#tu-banner')));
   await bilde(side, 'T01-utforsk');
   await side.fill('#sok-felt', 'sykefravær');
   await side.waitForSelector('#sok-liste [role=option]', { timeout: 10000 });
@@ -755,16 +755,16 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger'];
+  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Navigatøren skaper oversikt over virksomhetens Altinn-tilganger', 'Velg hva du vil se', 'Velg om du vil se tilganger for virksomheter, privatpersoner eller begge.', 'Løsningen viser data for virksomheter og privatpersoner'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
   // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
   const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside .ingress'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
   sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', /^Navigatøren er et verktøy for å visualisere tilgangsstyringen i Altinn\./.test(forsideIngress[0])
-    && /denne utviklingsversjonen\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
+    && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
-  const figurTekster = ['Slik fungerer tilgangsstyringen i Altinn', 'Hvem gir?', 'Hva gis?', 'Hva gir det?', 'i Enhetsregisteret', 'Tilgangspakke', 'Enkelttilgang', 'Gir manuelt', 'Automatisk', '– eller –',
+  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'i Enhetsregisteret', 'Tilgangspakke', 'Enkelttilgang', 'Gir manuelt', 'Automatisk', '– eller –',
     'Tilgangspakker følger automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Én tjeneste per enkelttilgang', 'Én tjeneste', 'Bestemt av tjenesteeieren'];
   sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));

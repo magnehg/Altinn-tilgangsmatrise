@@ -22,7 +22,7 @@ INDEX = [
     ('<header class="topp">\n',
      '<div class="tu-banner" role="region" aria-label="Varsel om testutgaven" id="tu-banner">'
      '<strong>Tjenesten er under utvikling.</strong> Funksjoner vil endres fortløpende. '
-     'Alle data, også arbeidsområder og roller, slettes når løsningen flyttes til produksjonsserveren.</div>\n'
+     'Alle brukerdata slettes når løsningen flyttes til produksjonsserveren.</div>\n'
      '<header class="topp">\n'),
     # «Rediger tekster» og «Endrede tekster» først i verktøyene i toppfeltet.
     ('    <div class="verktoy">\n',

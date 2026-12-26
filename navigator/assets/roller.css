@@ -3,7 +3,7 @@
  * enkelttilgang = prikket ramme, «obs: Ikke en funksjon i Altinn» = stiplet kobber, store bokstaver. */
 
 /* Modus: rollene bruker hele bredden; søk, nøkkeltall, filtre, områder og høyrepanel skjules. */
-.roller-modus .sok, .roller-modus .nokkeltall, .roller-modus .hoyre { display: none; }
+.roller-modus .sok, .roller-modus .hoyre { display: none; }
 .roller-modus .midt { flex-basis: 100%; }
 .roller-modus .kolonner { margin-top: 0; }
 /* linjen under toppfeltet står igjen for visningsvalgene; brødsmulene skjules */

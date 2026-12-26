@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.10.0';
+const APPVERSJON = '0.10.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2647,7 +2647,7 @@ async function visEndringer(rute, nr) {
 function visTips() {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Tips og nytt</h1>
-${TIPS.map((t) => `<article class="kort tips"><h2 id="h-${t.id}" tabindex="-1"><a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a></h2>
+${TIPS.map((t) => `<article class="kort tips"><h2 id="h-${t.id}" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta"><time datetime="${t.tid}">${norskDato(t.tid)} kl. ${t.tid.slice(11).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>${t.html}</article>`).join('')}
 </div>`;
   $('#hoyre').innerHTML = '';
@@ -2968,7 +2968,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Tips og nytt</a> <a href="#/endringer">Endringer</a>`;
   } catch (f) {
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');

@@ -1294,6 +1294,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('bredde: uavhengig av «Full sidebredde» (standard følger siden, hele bredden går 16 px fra kanten)', b4.fullSide && b4.trykket[0] === 'true' && b4.venstre > 16 && b5.venstre === 16 && b5.hoyre === b5.vb - 16 && b5.side === '1' && b5.lagret === '1', JSON.stringify([b4.venstre, b5.venstre, b5.hoyre, b5.vb]));
   // filterboksene på Endringer ligger i en nedtrekksmeny
   await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
+  sjekk('bunnteksten har lenker til Om tjenesten, Tips og nytt og Endringer', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => x.getAttribute('href')).join()) === '#/om,#/tips,#/endringer');
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());

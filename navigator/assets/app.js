@@ -2975,19 +2975,19 @@ async function fyllNytt(nr, type, id, pakker = []) {
   const selv = (t, i) => t === type && i === id;
   const gjelder = (t, i) => selv(t, i) || (t === 'pakke' && pakker.includes(i));
   const rader = innlegg.filter((t) => !t.utkast && Object.keys(t.objekter).some((k) => gjelder(k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1))))
-    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`]);
+    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`, radIkon(t.kategori, true)]);
   for (const x of logg) {
     const hva = { ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat] || '';
     if (selv(x.type, x.id)) {
       const [tekst, rest] = endrTekst(x.kat === 'ny' ? { ...x, ref: [] } : x); // hva som gir tjenesten nå, står lenger ned på siden
-      rader.push([x.tid, `<span>${[hva, tekst].filter(Boolean).join('. ')}</span>${rest}`]);
+      rader.push([x.tid, `<span>${[hva, tekst].filter(Boolean).join('. ')}</span>${rest}`, objektIkon(x.type, x.id)]);
     } else if (gjelder(x.type, x.id) || (type === 'eier' && x.eierId === id) || (x.ref || []).some((r) => gjelder(r[0], r[1]))) {
-      rader.push([x.tid, endrNavn(x) + endrDetaljer(x, hva)]);
+      rader.push([x.tid, endrNavn(x) + endrDetaljer(x, hva), objektIkon(x.type, x.id)]);
     }
   }
   if (!rader.length) return;
   rader.sort((a, b) => new Date(b[0]) - new Date(a[0]));
-  const liste = (l) => `<ul>${l.map(([tid, html]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div>${html}</div></li>`).join('')}</ul>`;
+  const liste = (l) => `<ul>${l.map(([tid, html, ik]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div class="nytt-rad">${ik}<div>${html}</div></div></li>`).join('')}</ul>`;
   const vist = rader.length > 4 ? 3 : 4; // aldri «Vis 1 til»
   boks.innerHTML = `<section class="kort endr-dag" aria-labelledby="nytt-t"><div class="kort-hode"><h2 id="nytt-t">Nytt og endringer</h2><span class="sum">${tallmerker(fmt(rader.length))}</span></div>
 ${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-flere"><summary>Vis ${fmt(rader.length - vist)} til</summary>${liste(rader.slice(vist))}</details>` : ''}</section>`;

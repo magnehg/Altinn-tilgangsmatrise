@@ -993,6 +993,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .endr-dag summary { min-height: 44px; display: list-item; padding: 10px 0; box-sizing: border-box; color: var(--accent); font-weight: 600; cursor: pointer; }
 .endr-dag details li { padding: 5px 0; }
 .endr-under a { font-weight: 400; }
+.nytt-rad { display: flex; gap: 12px; }
+.nytt-rad > div { min-width: 0; }
 .nytt-flere { border-top: 1px solid var(--l2); }
 .nytt-flere > summary { padding: 10px 20px; }
 .endr-dag .nytt-flere li { padding: 14px 20px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 18px; }

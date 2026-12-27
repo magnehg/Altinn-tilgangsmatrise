@@ -26,6 +26,7 @@ try {
     // rk() og r_basis_url() regner ut mappen fra stien til API-et
     $_SERVER['SCRIPT_NAME'] = $rot . 'api/index.php';
     require __DIR__ . '/api/index.php';
+    require __DIR__ . '/api/innhold.php';
     // Er adressen til nettstedet ikke satt opp, blir det ingen canonical eller sitemap: Host-hodet styres av den som spør.
     $basis = trim((string) rk()['basisUrl']) !== '' || r_utvikling() ? r_basis_url() : null;
     if ($sti === 'robots.txt') {
@@ -144,14 +145,17 @@ function s_side(array $D, string $sti, string $q): array
         'enkelttilganger' => ['Enkelttilganger', 'Tjenestene i Altinn som kan gis enkeltvis, i stedet for gjennom en hel tilgangspakke.', fn() => s_eiere($D)],
         'sammenlign' => ['Sammenlign tilgangspakker', 'Se hvilke tjenester og handlinger som skiller to tilgangspakker i Altinn.', fn() => ''],
         'datakart' => ['Datakart', 'Kart over tilgangsstyringen i Altinn: tilgangspakker, roller, tjenester og tjenesteeiere, og hvordan de henger sammen.', fn() => ''],
-        'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => ''],
-        'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => ''],
+        'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => i_endringer($D)],
+        'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
     ];
     if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true))) {
         return ['status' => 404, 'sti' => $sti, 'tittel' => 'Fant ikke siden', 'beskrivelse' => 'Siden finnes ikke.', 'html' => ''];
     }
     [$tittel, $om, $innhold] = $faste[$type];
+    if ($type === 'om') {
+        return i_om($D) + ['sti' => 'om', 'beskrivelse' => $om];
+    }
     // et avsnitt på Om-siden eller et innlegg (/om/…, /tips/…) er samme side
     return ['sti' => $type, 'skjul' => $type === 'tips' && in_array(explode('/', $id)[0], ['ny', 'rediger'], true),
         'tittel' => $tittel, 'tekst' => $om, 'beskrivelse' => $om, 'html' => $innhold()];

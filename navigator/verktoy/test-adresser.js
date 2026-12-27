@@ -2,6 +2,7 @@
  * Bruk: node test-adresser.js http://127.0.0.1:8765[/mappe]  (nettstedet må svare på adressen) */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { SIDER } = require('./adresse-hjelp');
 
@@ -69,6 +70,33 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   sjekk('boksen om «ikke synlig» står på siden for tjenesten', /merket som «ikke synlig»/.test(await p.textContent('#innhold .varsel')));
   await p.goto(BASIS + '/pakke/a-ordning?fbclid=1&utm_source=x'); await h1('A-ordningen');
   sjekk('parametre fra delte lenker fjernes', await sti() === ROT + 'pakke/a-ordning', await sti());
+
+  // Om, Nyheter og Endringer: serveren sender den samme teksten som app.js tegner.
+  const ord = (velger) => p.evaluate((v) => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelectorAll('.skjult, svg, .om-nr').forEach((e) => e.remove()); return [...k.querySelectorAll(v)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()); }, velger);
+  const ren = (t) => t.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  for (const [adresse, velger, minst] of [['/om', '.om-innhold p, .om-innhold > ul > li, .om-innhold h3, [data-om-tittel]', 40], ['/tips', 'article h2, article p:not(.tips-meta):not(.tips-valg)', 4], ['/endringer', '.endr-dag a', 20]]) {
+    const r = await hent(adresse), fra = ren(del(r.t, /<main[^>]*>(.*?)<\/main>/s));
+    await p.goto(BASIS + adresse); await p.waitForSelector('#innhold:not([aria-busy]) ' + velger.split(',')[0], { state: 'attached' });
+    if (adresse === '/om') await p.waitForTimeout(1000); // tekstene som er endret på nettstedet, settes inn etterpå
+    const t = await ord(velger), mangler = t.filter((x) => !fra.includes(x));
+    sjekk(`uten JavaScript: ${adresse} har hele teksten`, r.status === 200 && t.length >= minst && !mangler.length && !r.t.includes('{rot}') && !/data-fast|\[\[/.test(r.t), JSON.stringify([t.length, mangler.slice(0, 3)]));
+  }
+  const prove = 'Et **fett** og _kursivt_ ord, **_begge_**, `kode_x <b>` og \\*stjerne\\*\nny linje <script>x()</script> & "sitat"\n- punkt [[pakke:a-ordning]]\n- [[pakke:a-ordning|egen_tekst_her]] og [[side:tilbakemelding]] og [[side:finnes-ikke|borte]]\n\n## Overskrift [lenke](https://example.no/a?b=1&c=(2)\netter **[[rolle:daglig-leder]]**\n\n\n[[pakke:borte]] \\- [x](javascript:alert(1)) `**ikke fet**` 2_3';
+  const objekter = { 'pakke:a-ordning': 'A-ordningen', 'rolle:daglig-leder': 'Daglig leder', 'pakke:borte': null };
+  const fraPhp = execFileSync('php', ['-r', "define('DATANAVIGATOR_SIDE', true); require $argv[1]; echo str_replace('{rot}', $argv[4], i_adresser(i_innlegg($argv[2], json_decode($argv[3], true))));", path.join(__dirname, '../api/innhold.php'), prove, JSON.stringify(objekter), ROT], { encoding: 'utf8' });
+  await p.route('**/api/innlegg', (r) => r.fulfill({ json: { kanSkrive: false, innlegg: [{ id: 'p', kategori: 'tips', tittel: 'Prøve', tekst: prove, objekter, forfatter: 'x', tid: '2026-01-01T00:00:00+00:00' }], tekster: {} } }));
+  await p.goto(BASIS + '/tips'); await p.waitForSelector('#h-p');
+  const lik = await p.evaluate((php) => {
+    const k = document.querySelector('article').cloneNode(true), m = document.createElement('div');
+    k.querySelectorAll('h2, .tips-meta, .skjult').forEach((e) => e.remove());
+    k.querySelectorAll('span').forEach((e) => e.replaceWith(...e.childNodes));
+    m.innerHTML = php;
+    for (const x of [k, m]) x.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { if (a.name !== 'href') e.removeAttribute(a.name); }));
+    const rett = (x) => x.innerHTML.replace(/>\s+</g, '><').trim();
+    return [rett(k), rett(m)];
+  }, fraPhp);
+  sjekk('innlegg får samme HTML fra serveren som i app.js', lik[0] === lik[1] && lik[0].includes('<strong>fett</strong>'), lik.join('\n'));
+  await p.unroute('**/api/innlegg');
 
   // Hemmelige nøkler skal aldri i en sti: de ville havnet i serverloggen.
   const sendt = [];

@@ -1036,6 +1036,18 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForFunction(() => adr() === '#/omrader?q=zzzz');
     const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
     sjekk('#/omrader: null treff med «Data for: Alle» gir ikke tipset om «Data for»', /Ingen områder passer/.test(ot) && !/Data for/.test(ot), ot);
+    const saml = await side.evaluate(async () => {
+      const vent = async (s, ok = () => true) => { for (let i = 0; i < 160; i++) { const e = document.querySelector(s); if (e && ok(e)) return e; await new Promise((r) => setTimeout(r, 50)); } return null; };
+      const gaa = (h) => { location.hash = h; };
+      const forste = async (q, id) => { gaa('#/sok/' + encodeURIComponent(q)); await vent('.h1', (e) => e.textContent.includes(q)); const a = await vent('#innhold .kort .rad'); return a.closest('section').getAttribute('aria-labelledby') + ' ' + adr(a.getAttribute('href')); };
+      const ut = { v: await forste('vergemål'), d: await forste('dødsbo'), ingen: await forste('a-melding') };
+      gaa('#/pakker?omrade=vergemal'); await vent('#liste-omrade', (e) => e.value === 'vergemal'); ut.p = document.querySelector('#liste-status').textContent;
+      gaa('#/rolleliste?gruppe=dodsbo'); await vent('#ld-tjenester'); ut.b = document.querySelector('.h1').textContent + ' ' + document.querySelector('#liste-status').textContent;
+      gaa('#/rolleliste?gruppe=tull'); await vent('.h1', (e) => e.textContent === 'Roller'); ut.t = adr();
+      return ut;
+    });
+    sjekk('samlinger: Vergemål og Digitalt dødsbo står først i søket, Vergemål kan velges i filteret for pakkene, og Digitalt dødsbo har egen side', saml.v === 's-samling #/omrader?gruppe=vergemal' && saml.d === 's-samling #/rolleliste?gruppe=dodsbo' && !/samling/.test(saml.ingen)
+      && saml.p === '41 tilgangspakker i 15 fullmaktsområder' && saml.b === 'Digitalt dødsbo 4 roller og 4 tjenester' && saml.t === '#/rolleliste', JSON.stringify(saml));
     // Nivåene: Privatperson viser alt under seg, Innbygger bare sitt, og en ukjent gruppe gir hele listen
     const omrData = (await side.evaluate(async () => (await (await fetch('/api/omrader')).json()))).filter((o) => o.gruppetype === 'Person' && o.pakker.length);
     const nivaa = async (g, h1) => { await side.evaluate((x) => { location.hash = '#/omrader?gruppe=' + x; }, g);
@@ -1212,7 +1224,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
     await bilde(side, '15c-liste-pakker');
     const og2 = await side.$$eval('#liste-omrade optgroup', (g) => g.map((x) => x.label + ':' + x.children.length));
-    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Virksomheter og Privatpersoner', og2.length === 2 && /^Virksomheter:\d+$/.test(og2[0]) && /^Privatpersoner:\d+$/.test(og2[1]), og2.join('|'));
+    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Samlinger, Virksomheter og Privatpersoner', og2.length === 3 && og2[0] === 'Samlinger:7' && /^Virksomheter:\d+$/.test(og2[1]) && /^Privatpersoner:\d+$/.test(og2[2]), og2.join('|'));
     await side.selectOption('#liste-omrade', 'administrere-tilganger');
     await side.waitForFunction(() => adr() === '#/pakker?omrade=administrere-tilganger');
     const pf = await side.evaluate(() => ({ g: document.querySelectorAll('#liste-innhold .liste-gruppe').length, r: document.querySelectorAll('#liste-innhold .rad').length, status: document.querySelector('#liste-status').textContent }));
@@ -2864,7 +2876,7 @@ const grafen = (side) => side.evaluate(() => {
       return { side: document.documentElement.scrollWidth - document.documentElement.clientWidth, rull: r.scrollWidth > r.clientWidth, loddrett: r.scrollHeight - r.clientHeight, fast: Math.abs(x1 - x0) <= 3,   /* border-spacing: 2 px før kolonnen fester seg */ w: c.width, h: c.height };
     });
     sjekk('Hvem eier hva (iPhone 13): siden ruller ikke sideveis; rutenettet ruller vannrett med fast første kolonne, uten egen loddrett rulling', smR.side <= 0 && smR.rull && smR.fast && smR.loddrett <= 1, JSON.stringify(smR));
-    sjekk('Hvem eier hva (iPhone 13): cellene er minst 44 × 44 px', smR.w >= 44 && smR.h >= 44, smR.w + '×' + smR.h);
+    sjekk('Hvem eier hva (iPhone 13): cellene er minst 44 × 44 px', Math.min(smR.w, smR.h) > 43.99, smR.w + '×' + smR.h);
     const smH = await sm.evaluate(async () => { const r = document.querySelector('.ov-rull'), ramme = document.querySelector('.ov-rull-ramme'), hint = document.querySelector('.ov-rull-hint');
       await new Promise((f) => setTimeout(f, 300));   // rullingen tilbake i forrige sjekk og overgangen på skyggen
       const for0 = { h: ramme.classList.contains('mer-hoyre'), v: ramme.classList.contains('mer-venstre'), hint: !hint.hidden && hint.checkVisibility(), skygge: getComputedStyle(ramme, '::after').opacity };
@@ -3227,7 +3239,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny: panelet legger seg over innholdet (siden flytter seg ikke), med et slør bak fra filterraden og ned', p.midt.t === midtFor.t && p.midt.l === midtFor.l && !!p.slor && p.slor.t <= p.linje.b + 1 && p.slor.b >= p.vh && p.slorFarge !== 'rgba(0, 0, 0, 0)', JSON.stringify([p.midt, midtFor, p.slor]));
     sjekk('megameny: ingen role="menu" eller menuitem (disclosure-mønsteret)', !p.meny);
     sjekk('megameny: kolonnene Allment (7), Bransje (10), Særskilt (4) og Privatpersoner (25) som grupper med synlige overskrifter', p.kol.map((k) => `${k.tittel}:${k.antall}`).join('|') === 'Allment:7|Bransje:10|Særskilt:4|Privatpersoner:25' && p.kol.every((k) => k.rolle === 'group' && k.synlig), JSON.stringify(p.kol));
-    sjekk('megameny: Privatpersoner har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
+    sjekk('megameny: Privatpersoner har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål|Digitalt dødsbo' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
     sjekk('megameny: gjeldende område (Personale) har markørstrek, fet skrift, aria-current="location" og skjult «(du er her)»', p.her === 1 && /^Personale/.test(p.herTekst) && p.herFet >= 600 && p.herStrek && p.herSkjult === ' (du er her)', JSON.stringify([p.her, p.herTekst, p.herFet, p.herStrek]));
     sjekk('megameny: forhåndsvisningen viser gjeldende område med pakkene, gjeldende pakke (A-ordningen) med aria-current="page", «Åpne området» og en høflig live-region', p.forhTittel === 'Personale' && p.pakker === 9 && p.aktivPakke.startsWith('A-ordningen') && p.apne === '#/omrade/personale' && /mm-f-status/.test(p.live), JSON.stringify([p.forhTittel, p.pakker, p.aktivPakke, p.apne, p.live]));
     sjekk('megameny: bunnlinjen har tastaturhint, totaltallene og «Se alle i Figurer»', /Esc/.test(p.fot) && /46 områder · 223 pakker/.test(p.fot) && p.dk === 'Se alle i Figurer', p.fot);

@@ -7,6 +7,7 @@
  * Nettverkskartet er skjult inntil videre og vises bare med #/datakart?nettverk=1.
  * #/enkelttilganger lister tjenestene som kan delegeres enkeltvis, gruppert per tjenesteeier, med søk og filter.
  * #/omrader, #/pakker, #/tjenester og #/rolleliste er listene over områder, pakker, tjenester og roller, med søk og filter.
+ * #/sammenlign?a=…&b=… viser forskjellene mellom to tilgangspakker.
  * #/endringer er endringsloggen med kategorifilter, og #/tips er innleggene (api/innlegg), skrevet på #/tips/ny og #/tips/rediger/{id} (innlegg.js).
  * #/roller… er Ditt arbeidsområde (egne roller og skreddersydde tilgangspakker); koden ligger i roller.js, roller.css og roller-tekster.js
  * og lastes først når en rolle-rute åpnes. */
@@ -23,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.14.1';
+const APPVERSJON = '0.15.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -122,6 +123,7 @@ const ikon = {
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
   favoritt: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"></path></svg>',
   varsel: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5 V11 a6 6 0 0 1 12 0 V16.5 L19.5 18.5 H4.5 Z"></path><path d="M10 21 h4"></path></svg>',
+  sammenlign: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 H19 M15 4 L19 8 L15 12 M20 16 H5 M9 12 L5 16 L9 20"></path></svg>',
   skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
 };
 
@@ -344,6 +346,8 @@ function lesRute() {
   if (lm) return { type: 'liste', side: lm[1], q: lm[2] || '' };
   const nm = /^endringer(?:\?(.*))?$/s.exec(hs);
   if (nm) return { type: 'endringer', q: nm[1] || '' };
+  const sm = /^sammenlign(?:\?(.*))?$/s.exec(hs);
+  if (sm) return { type: 'sammenlign', q: sm[1] || '' };
   const deler = hs.split('/').map((d) => { try { return decodeURIComponent(d); } catch { return d; } });
   const [type, a, b] = deler;
   if (type === 'pakke' && a) return { type, id: a, tj: b || null };
@@ -1385,7 +1389,7 @@ ${etikettLinje(['pakke', 'Tilgangspakke'], gruppeLedd(d.omrade.gruppetype))}
 <h1 class="h1" tabindex="-1">${esc(pk.navn)}</h1>
 ${skjult}
 <p class="ingress">${esc(pk.beskrivelse || 'Ingen beskrivelse i kilden.')}</p>
-<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}${folgKnapper('pakke', pk.id)}${rapportKnapp('pakke', pk.id)}</p>
+<p class="til-kart">${kartLenke('pakke', pk.id)}${kartLenke('omrade', d.omrade.id, 'Vis fullmaktsområdet i datakart')}${sammenlignLenke(pk.id, 'Sammenlign med en annen pakke')}${folgKnapper('pakke', pk.id)}${rapportKnapp('pakke', pk.id)}</p>
 ${fakta([[d.antall.tjenester, d.antall.tjenester === 1 ? 'Tjeneste' : 'Tjenester'], [d.antall.tilganger, d.antall.tilganger === 1 ? 'Tilgang' : 'Tilganger'], vo ? [1, 'Vergemålsområde'] : [d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller']])}
 <div id="nytt"></div>
 <div class="blokk"><h2 class="blokk-tittel">${vo ? 'Vergemålsområde' : 'Følger automatisk av roller'} <span class="tallmerke">${fmt(vo ? 1 : d.roller.length)}</span></h2>
@@ -2101,6 +2105,10 @@ async function rapportModell(R, type, id) {
   if (type === 'tjeneste') return R.modellTjeneste(await hentTjeneste(id), x);
   if (type === 'rolle') return R.modellRolle(await api('rolle/' + encodeURIComponent(id)), x);
   if (type === 'eier') return R.modellEier(await api('eier/' + encodeURIComponent(id)), x);
+  if (type === 'sammenligning') {
+    const [a, b] = await Promise.all(id.split('~').map(hentHelPakke));
+    return R.modellSammenligning(a, b, sammenlignPakker(a, b), x);
+  }
   if (type === 'omrade') {
     const o = (tilstand.omrader || []).find((y) => y.id === id);
     return o ? R.modellOmrade(o, x) : null;
@@ -2640,6 +2648,7 @@ function listeSide(side, d, f) {
       return {
         etikett: 'Tilgangspakker', h1: 'Tilgangspakker', smule: 'Tilgangspakker', sokNavn: 'Søk i tilgangspakkene',
         ingress: 'En tilgangspakke gir tilgang til en samling tjenester. Tilgangspakker i Altinn kan deles ut, eller følge automatisk av en rolle.',
+        lenker: sammenlignLenke('', 'Sammenlign to tilgangspakker'),
         fakta: [[om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker'], [om.length, 'Fullmaktsområder'], [u.tjenesterIPakker, 'Tjenester i pakkene']],
         felt: [sokFeltHtml('liste-q', 'Søk i pakkene', 'Navn på pakken', f.q),
           velgGruppertHtml('liste-omrade', 'Fullmaktsområde', [['', 'Alle fullmaktsområder']],
@@ -2738,6 +2747,96 @@ ${s.felt.join('\n')}
 <h2 class="panel-tittel panel-tittel-liten">${esc(omTittel)}</h2>
 ${omTekst}</div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, ...(s.sti || []), { tekst: s.smule }]);
+}
+
+/* ---------- #/sammenlign: to tilgangspakker mot hverandre ----------
+ * Valget står i adressen (#/sammenlign?a=…&b=…&vis=…&q=…). Pakkene vises alltid hele, uavhengig av «Data for». */
+const sammenlignLenke = (a, tekst) => `<a class="kart-lenke" href="#/sammenlign${a ? '?a=' + encodeURIComponent(a) : ''}">${ikon.sammenlign}<span>${esc(tekst)}</span></a>`;
+const hentHelPakke = (id) => api('pakke/' + encodeURIComponent(id), { filtre: false });
+/** Tjenestene i pakke a og b: bare i a, bare i b, i begge med ulike handlinger, og helt like. */
+function sammenlignPakker(a, b) {
+  const iB = new Map(b.tilganger.map((t) => [t.tjeneste.id, t.handlinger]));
+  const iA = new Set(a.tilganger.map((t) => t.tjeneste.id));
+  const r = { ulik: [], a: [], b: b.tilganger.filter((t) => !iA.has(t.tjeneste.id)), lik: [] };
+  for (const t of a.tilganger) {
+    const hb = iB.get(t.tjeneste.id);
+    if (!hb) { r.a.push(t); continue; }
+    const bareA = t.handlinger.filter((x) => !hb.includes(x)), bareB = hb.filter((x) => !t.handlinger.includes(x));
+    if (bareA.length || bareB.length) r.ulik.push({ tjeneste: t.tjeneste, felles: t.handlinger.filter((x) => hb.includes(x)), bareA, bareB });
+    else r.lik.push(t);
+  }
+  return r;
+}
+const SAML_VIS = [['forskjeller', 'Forskjeller', ['ulik', 'a', 'b']], ['a', 'Bare i A', ['a']], ['b', 'Bare i B', ['b']], ['like', 'Like', ['lik']]];
+async function visSammenlign(rute, nr) {
+  const omr = await api('omrader', { filtre: false });
+  if (nr !== tilstand.teller) return;
+  const p = new URLSearchParams(rute.q);
+  const finnes = new Set(omr.flatMap((o) => o.pakker.map((x) => x.id)));
+  const f = { a: p.get('a') || '', b: p.get('b') || '', vis: p.get('vis') || '', q: (p.get('q') || '').slice(0, 100) };
+  for (const k of ['a', 'b']) if (!finnes.has(f[k])) f[k] = '';
+  if (!SAML_VIS.some(([v]) => v === f.vis)) f.vis = 'forskjeller';
+  const adresse = () => {
+    const u = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === 'vis' && v === 'forskjeller'))).toString();
+    try { history.replaceState(history.state, '', location.pathname + location.search + '#/sammenlign' + (u ? '?' + u : '')); } catch (e) { /* ignorer */ }
+  };
+  const velg = (k) => velgGruppertHtml('saml-' + k, 'Pakke ' + k.toUpperCase(), [['', 'Velg tilgangspakke']], omr.map((o) => [o.navn, o.pakker.map((x) => [x.id, x.navn])]), f[k]);
+  $('#innhold').innerHTML = `<div class="inn saml">
+${etikettLinje(['pakke', 'Tilgangspakker'])}
+<h1 class="h1" tabindex="-1">Sammenlign tilgangspakker</h1>
+<p class="ingress">Se hvilke tjenester og handlinger som skiller to tilgangspakker.</p>
+<form class="enk-filter" aria-label="Velg tilgangspakker" data-saml>${velg('a')}${velg('b')}</form>
+<div id="saml-valg"></div>
+<p class="enk-status-linje" id="saml-status" role="status" aria-live="polite"></p>
+<div id="saml-liste"></div>
+</div>`;
+  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om sammenligningen</span></p><div class="panel">
+<h2 class="panel-tittel panel-tittel-liten">Hva sammenlignes?</h2>
+<p>Alle tjenestene i de to pakkene, og hva hver pakke gir rett til å gjøre i dem.</p>
+<p>«Bare A» betyr at handlingen følger med pakke A, men ikke med pakke B.</p></div></div>`;
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tilgangspakker', href: '#/pakker' }, { tekst: 'Sammenlign' }]);
+  let r = null, d = null, runde = 0, t = 0;
+  const merke = (hvem, hl) => (hl.length ? `<span class="saml-ulik">Bare ${hvem}: ${esc(kSorterHl(hl).map(hlNavn).join(', '))}</span>` : '');
+  const rad = (x) => `<li><a class="rad" href="${lenke('tjeneste', x.tjeneste.id)}">${radInn('tjeneste', tjTekst(x.tjeneste) + (x.handlinger ? hlBrikker(x.handlinger)
+    : `<span class="saml-hl">${x.felles.length ? hlBrikker(x.felles, `Begge gir rett til å ${hlSetning(x.felles)}.`) : ''}${merke('A', x.bareA)}${merke('B', x.bareB)}</span>`))}</a></li>`;
+  const tegnListe = () => {
+    if (!r) return;
+    const sok = sokTekst(f);
+    const titler = { ulik: 'I begge, men med ulike handlinger', a: `Bare i A: ${d[0].pakke.navn}`, b: `Bare i B: ${d[1].pakke.navn}`, lik: 'Like i begge' };
+    const grupper = SAML_VIS.find(([v]) => v === f.vis)[2]
+      .map((k) => [k, r[k].filter((x) => !sok || fold([x.tjeneste.tittel, x.tjeneste.id, x.tjeneste.eier || ''].join(' ')).includes(sok))]).filter(([, l]) => l.length);
+    $('#saml-liste').innerHTML = grupper.map(([k, l]) => { const { rader, rest } = begrens(l); return kortGruppe(esc(titler[k]), pl(l.length, 'tjeneste', 'tjenester'), rader.map(rad).join(''), 'saml-t-' + k, visFlere(rest, l.length)); }).join('');
+    const n = grupper.reduce((s, [, l]) => s + l.length, 0);
+    $('#saml-status').textContent = n ? `Viser ${pl(n, 'tjeneste', 'tjenester')}.` : sok ? 'Ingen tjenester passer med søket.'
+      : f.vis === 'forskjeller' ? 'Pakkene gir de samme handlingene i de samme tjenestene.' : 'Ingen tjenester her.';
+    for (const b of document.querySelectorAll('[data-saml-vis]')) b.setAttribute('aria-pressed', String(b.dataset.samlVis === f.vis));
+  };
+  const hent = async () => {
+    const min = ++runde;
+    r = null;
+    $('#saml-valg').innerHTML = $('#saml-liste').innerHTML = '';
+    if (!f.a || !f.b || f.a === f.b) { $('#saml-status').textContent = f.a && f.a === f.b ? 'Velg to ulike tilgangspakker.' : 'Velg to tilgangspakker for å se forskjellene.'; return; }
+    $('#saml-status').textContent = 'Henter pakkene …';
+    let svar;
+    try { svar = await Promise.all([f.a, f.b].map(hentHelPakke)); } catch (e) {
+      if (nr === tilstand.teller && min === runde) { $('#saml-status').textContent = ''; $('#saml-liste').innerHTML = feilBoks(e); }
+      return;
+    }
+    if (nr !== tilstand.teller || min !== runde) return;
+    d = svar;
+    r = sammenlignPakker(...d);
+    $('#saml-valg').innerHTML = `<dl class="saml-pakker">${d.map((x, i) => `<div><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></div>`).join('')}</dl>
+<p class="til-kart">${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
+<div class="spor-valg"><div class="segment" role="group" aria-label="Vis tjenester">${SAML_VIS.map(([v, navn, k]) => `<button type="button" data-saml-vis="${v}" aria-pressed="false">${navn} (${fmt(k.reduce((s, x) => s + r[x].length, 0))})</button>`).join('')}</div></div>
+<div class="enk-filter" role="search">${sokFeltHtml('saml-q', 'Søk i tjenestene', 'Tittel, id eller tjenesteeier', f.q)}</div>`;
+    tegnListe();
+  };
+  $('[data-saml]').addEventListener('submit', (e) => e.preventDefault());
+  $('[data-saml]').addEventListener('change', () => { f.a = $('#saml-a').value; f.b = $('#saml-b').value; tilstand.visAlle = false; adresse(); hent(); });
+  $('#saml-valg').addEventListener('click', (e) => { const b = e.target.closest('[data-saml-vis]'); if (b) { f.vis = b.dataset.samlVis; tilstand.visAlle = false; adresse(); tegnListe(); } });
+  $('#saml-valg').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { if (nr === tilstand.teller) { f.q = e.target.value; adresse(); tegnListe(); } }, 150); });
+  adresse();
+  await hent();
 }
 
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */
@@ -3473,6 +3572,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);
     else if (rute.type === 'liste') await visListe(rute, nr);
+    else if (rute.type === 'sammenlign') await visSammenlign(rute, nr);
     else if (rute.type === 'endringer') await visEndringer(rute, nr);
     else if (rute.type === 'tips') await visTips(rute, nr);
     else if (rute.type === 'roller') await visRoller(rute, nr);

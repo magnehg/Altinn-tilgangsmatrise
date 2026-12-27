@@ -70,6 +70,7 @@ const RUTER = [
   ['områdelisten', '#/omrader'],
   ['pakkelisten', '#/pakker'],
   ['tjenestelisten', '#/tjenester'],
+  ['sammenligningen', '#/sammenlign?a=regnskapsforer-med-signeringsrettighet&b=regnskapsforer-uten-signeringsrettighet'],
   ['rollelisten', '#/rolleliste'],
   ['Datakart', '#/datakart'],
   ['Datakart: Hvem eier hva', '#/datakart?visning=eiere'],

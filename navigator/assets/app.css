@@ -1542,3 +1542,14 @@ nav.forside-snarveier .snarvei:focus-visible { outline-offset: -4px; }
 }
 html.ekstra-tilgj .k-gf { flex-wrap: wrap; max-width: 100%; }
 html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
+
+/* ---------- sammenligning av to tilgangspakker ---------- */
+.saml form.enk-filter .enk-felt { flex-basis: 260px; }
+.saml-pakker { margin: 20px 0 0; display: grid; gap: 8px; }
+.saml-pakker > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.saml-pakker dt { font-weight: 600; }
+.saml-pakker dd { margin: 0; color: var(--muted); }
+.saml-hl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+.saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
+@media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }
+@media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } }

@@ -1060,6 +1060,41 @@ const grafen = (side) => side.evaluate(() => {
     await side.click('.ov-markert a[href^="#/datakart?omrade="]');
     await side.waitForSelector('.ov-graf .kart-g-p');
     sjekk('Datakart for Privatperson: et område kan markeres og åpnes med pakkene sine', /&merk=omrade:/.test(dm.hash) && dm.trykt === 1 && await side.evaluate((h) => location.hash === h, dm.ned), JSON.stringify(dm));
+    // Sammenligning av to tilgangspakker: tallene regnes ut her fra API-et, uavhengig av koden i app.js
+    const PA = 'regnskapsforer-med-signeringsrettighet', PB = 'regnskapsforer-uten-signeringsrettighet';
+    const fasit = await side.evaluate(async ([a, b]) => {
+      const [x, y] = await Promise.all([a, b].map(async (i) => new Map((await (await fetch('api/pakke/' + i)).json()).tilganger.map((t) => [t.tjeneste.id, [...t.handlinger].sort().join()]))));
+      const alle = [...new Set([...x.keys(), ...y.keys()])];
+      const antall = (f) => alle.filter(f).length;
+      return { a: antall((i) => !y.has(i)), b: antall((i) => !x.has(i)), ulik: antall((i) => x.has(i) && y.has(i) && x.get(i) !== y.get(i)), lik: antall((i) => x.has(i) && x.get(i) === y.get(i)) };
+    }, [PA, PB]);
+    await side.evaluate((a) => { location.hash = '#/pakke/' + a; }, PA);
+    await side.waitForSelector('a[href="#/sammenlign?a=' + PA + '"]');
+    await side.click('a[href="#/sammenlign?a=' + PA + '"]');
+    await side.waitForSelector('#saml-b');
+    sjekk('sammenligning: knappen på pakkesiden fyller inn pakke A, og siden ber om den andre', await side.evaluate((a) => document.querySelector('#saml-a').value === a && /Velg to tilgangspakker/.test(document.querySelector('#saml-status').textContent), PA));
+    await side.selectOption('#saml-b', PB);
+    await side.waitForSelector('[data-saml-vis]');
+    const samlTall = () => side.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-saml-vis]')].map((k) => [k.dataset.samlVis, Number(k.textContent.match(/\((.*)\)/)[1].replace(/\D/g, ''))])));
+    const st = await samlTall();
+    sjekk('sammenligning: antallet ulike, bare i A, bare i B og like stemmer med API-et', st.forskjeller === fasit.ulik + fasit.a + fasit.b && st.a === fasit.a && st.b === fasit.b && st.like === fasit.lik && fasit.ulik > 0 && fasit.lik > 0, JSON.stringify([st, fasit]));
+    sjekk('sammenligning: valget står i adressen og fokus blir på feltet', await side.evaluate(([a, b]) => location.hash === `#/sammenlign?a=${a}&b=${b}` && document.activeElement.id === 'saml-b', [PA, PB]));
+    sjekk('sammenligning: forskjellen står som tekst på raden', await side.evaluate(() => /^Bare [AB]: \S/.test(document.querySelector('.saml-ulik').textContent)));
+    await bilde(side, '15b-sammenlign');
+    await side.click('#rapport-knapp');
+    await side.waitForSelector('#rapport-dok');
+    sjekk('sammenligning: rapporten har de samme tallene', await side.evaluate((n) => new RegExp('I begge, med ulike handlinger\\s*' + n).test(document.querySelector('#rapport-dok').textContent), fasit.ulik));
+    await side.keyboard.press('Escape');
+    await side.click('[data-saml-vis="like"]');
+    await side.fill('#saml-q', 'zzzz');
+    await side.waitForFunction(() => /q=zzzz/.test(location.hash));
+    sjekk('sammenligning: søk uten treff sier fra', await side.evaluate(() => /vis=like/.test(location.hash) && document.querySelector('#saml-status').textContent === 'Ingen tjenester passer med søket.' && !document.querySelector('#saml-liste .rad')));
+    await side.selectOption('#saml-b', PA);
+    sjekk('sammenligning: samme pakke to ganger gir en forklaring', await side.evaluate(() => document.querySelector('#saml-status').textContent === 'Velg to ulike tilgangspakker.'));
+    await side.evaluate((a) => { location.hash = `#/sammenlign?a=${a}&b=finnesikke`; }, PA);
+    await side.waitForFunction((a) => location.hash === `#/sammenlign?a=${a}`, PA);
+    sjekk('sammenligning: en ukjent pakke fjernes fra adressen', await side.evaluate(() => document.querySelector('#saml-b').value === ''));
+
     // Pakker: filter på område og søk
     await side.evaluate(() => { location.hash = '#/pakker'; });
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');

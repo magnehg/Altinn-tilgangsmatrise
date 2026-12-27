@@ -1092,7 +1092,7 @@ const grafen = (side) => side.evaluate(() => {
       const f = document.querySelector('.saml-figur'), bokser = [...f.querySelectorAll('.saml-boks')], w = document.documentElement;
       return { piler: f.querySelectorAll('.saml-piler path').length, vente: bokser.filter((b) => !b.disabled).reduce((n, b) => n + b.dataset.fra.length, 0),
         av: bokser.every((b) => b.disabled === (b.querySelector('.saml-n').textContent === '0')), utenfor: w.scrollWidth > w.clientWidth || [...f.querySelectorAll('.saml-boks, .saml-pakker')].some((e) => e.scrollWidth > e.clientWidth + 1),
-        nan: /NaN/.test(f.querySelector('.saml-piler').innerHTML), signer: /Bare A: Signer\s\(\d+\)/.test(f.querySelector('.saml-b-ulike').textContent) };
+        nan: /NaN/.test(f.querySelector('.saml-piler').innerHTML), signer: /\d+ Bare A: Signer/.test(f.querySelector('.saml-b-ulike').textContent) };
     });
     for (const w of [390, 1440]) {
       const for_ = side.viewportSize();

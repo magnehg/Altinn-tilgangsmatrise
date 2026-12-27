@@ -1600,7 +1600,9 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-b-b { border-color: var(--saml-b); }
 .saml-b-ulike { border-color: var(--ink); }
 .saml-skiller { display: grid; justify-self: stretch; gap: 6px; } /* A til venstre og B til høyre, som pilene */
-.saml-figur .saml-ulik { padding: 1px 8px; color: var(--surface); background: var(--saml-a); }
+.saml-figur .saml-ulik { padding: 1px 8px; font-weight: 400; color: var(--surface); background: var(--saml-a); }
+.saml-ulik b { margin: 0 4px 0 0; font-weight: 700; }
+.saml-kun-b b { margin: 0 0 0 4px; }
 .saml-figur .saml-kun-b { background: var(--saml-b); text-align: right; }
 .saml-hb { grid-template-columns: 4ch minmax(0, 1fr) 4ch; overflow-wrap: anywhere; text-align: center; align-items: center; justify-items: center; padding: 8px 12px; border-color: var(--l3); }
 .saml-hb b { font-variant-numeric: tabular-nums; }

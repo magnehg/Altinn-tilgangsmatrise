@@ -2887,7 +2887,8 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
       const n = {};
       for (const x of r.ulik) for (const hl of x[felt]) n[hl] = (n[hl] || 0) + 1;
       const l = Object.entries(n).sort((x, y) => y[1] - x[1]);
-      return l.map(([hl, k]) => `<span class="saml-ulik saml-kun-${hvem.toLowerCase()}">Bare ${hvem}: ${esc(hlNavn(hl))} (${fmt(k)})</span>`).join('');
+      return l.map(([hl, k]) => { const d = [`<b>${fmt(k)}</b>`, `<span>Bare ${hvem}: ${esc(hlNavn(hl))}</span>`]; // tallet ytterst, som i figuren under
+        return `<span class="saml-ulik saml-kun-${hvem.toLowerCase()}">${(hvem === 'A' ? d : d.reverse()).join(' ')}</span>`; }).join('');
     };
     const antall = (k) => k.reduce((s, x) => s + r[x].length, 0);
     const [alle, ...bokser] = SAML_VIS;

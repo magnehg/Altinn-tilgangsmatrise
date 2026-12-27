@@ -113,13 +113,18 @@ export const T = {
   folgHyppighet: 'Hvor ofte vil du ha e-post?',
   folgDaglig: 'Hver dag',
   folgUkentlig: 'Hver mandag',
-  folgHjelp: 'Endringene samles i én e-post om morgenen. Er ingenting endret, sendes ingenting.',
+  folgHjelp: 'Endringene samles i én e-post, som kommer etter kl. 07. Er ingenting endret, sendes ingenting.',
   folgLagret: 'Valget er lagret.',
   avmeldTittel: 'Slå av alle varsler',
   avmeldTekst: 'Du får ikke flere e-poster om endringer. Favorittene dine blir værende.',
   avmeldKnapp: 'Slå av varslene',
   avmeldt: 'Alle varsler er slått av.',
   tilUtforsk: 'Til Utforsk',
+
+  /* ---------- e-postene løsningen sender ---------- */
+  epTittel: 'E-postene vi sender',
+  epIngress: 'Navn, adresser og lenker er eksempler.',
+  epEmne: 'Emne',
 
   /* ---------- tilbakemelding ---------- */
   tmTittel: 'Gi tilbakemelding',

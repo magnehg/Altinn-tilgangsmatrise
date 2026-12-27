@@ -1183,6 +1183,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
     }
     if (d[0] === 'innlegg') return ok(...(await innleggRute(D, api, d.slice(1), m, kropp)));
     if (d[0] === 'tilbakemelding') { metode(m, ['POST']); throw new RFeil('Testutgaven sender ikke e-post. Skjemaet virker på tilganger.no.', 403, 'testutgave'); }
+    if (d[0] === 'eposter') { metode(m, ['GET']); throw new RFeil('Testutgaven sender ikke e-post. Tekstene står på tilganger.no.', 403, 'testutgave'); }
     if (d[0] === 'delt') {
       if (n !== 1) throw new RFeil('Ukjent rute.', 404, 'rute');
       metode(m, ['GET']);

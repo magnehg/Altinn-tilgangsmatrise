@@ -1373,6 +1373,9 @@ sjekk('drift: stakksporet i feilloggen får ikke med SMTP-passord eller token so
 $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller www.evil.no og evil.example.com/logg-inn – Oppvekst v2.0");');
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
+$x = hent('GET', '/api/eposter');
+sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 7 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
+    && !array_filter($x['json']['eposter'], fn($e) => $e['emne'] === '' || $e['tekst'] === '') && hent('POST', '/api/eposter')['status'] === 405, vis($x));
 echo "favoritter og varsler\n";
 array_map('unlink', glob("$LAGRING/grenser/*.json"));
 $FOLG = 'folger@eksempel.kommune.no';
@@ -1406,9 +1409,10 @@ $forN = substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $F
 $ut = [$varsle(time())];
 $ut[] = $varsle($i->getTimestamp() + 60, ['epost' => ['metode' => 'smtp', 'fra' => 'a@b.no', 'smtp' => ['vert' => '127.0.0.1', 'port' => 1, 'kryptering' => 'ingen']]]);
 $ut[] = $varsle($i->getTimestamp() + 120);
-$ut[] = $varsle($i->getTimestamp() + 86400 + 60);
+$ut[] = $varsle($i->getTimestamp() + 2 * 86400 - 3 * 3600); // kl. 04: forfalt siden i går
 $ut[] = $varsle($i->getTimestamp() + 2 * 86400 + 60);
-sjekk('varselet sendes etter kl. 07, ikke to ganger, og en feilet sending tas med dagen etter', array_map(fn($u) => preg_match('/sendt=(?:\[.*\n)?(\d)/', $u, $m) ? $m[1] : $u, $ut) === ['0', '0', '0', '1', '0'], implode(' | ', $ut));
+$ut[] = $varsle($i->getTimestamp() + 3 * 86400 + 60);
+sjekk('varselet sendes etter kl. 07, ikke to ganger, ikke om natta, og en feilet sending tas med senere', array_map(fn($u) => preg_match('/sendt=(?:\[.*\n)?(\d)/', $u, $m) ? $m[1] : $u, $ut) === ['0', '0', '0', '0', '1', '0'], implode(' | ', $ut));
 $brev = siste_epost($FOLG);
 sjekk('e-posten har endringene i pakken, nye og fjernede tjenester i den, og alt hos eieren', substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $FOLG\n") === $forN + 1
     && str_contains($brev, 'Emne: 4 endringer') && str_contains($brev, "Tilgangspakke: Lønn\n  Lagt til: Abc\n  https://tilganger.eksempel.no/#/pakke/lonn")

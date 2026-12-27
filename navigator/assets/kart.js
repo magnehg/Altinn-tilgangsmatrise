@@ -2708,7 +2708,8 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       const r = e.relatedTarget;
       if (e.target.id === 'ov-visfor' && this.vf && !(r && r.closest && r.closest('.ov-cb'))) this.vfTegn(false);
       const m = e.target.closest && e.target.closest('.ov-meny');
-      if (m && this.apen && r && !m.contains(r)) this.settMeny('');
+      // et klikk på en etikett (og på knapper i Safari) flytter fokus til <main> rundt menyen: da skal den stå åpen til klikket er tatt imot
+      if (m && this.apen && r && !m.contains(r) && !r.contains(m)) this.settMeny('');
     });
     // «Diagrammet som tekst» og forklaringen står åpne når diagrammet tegnes på nytt
     rot.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.amDet) this.amApne = Object.assign({}, this.amApne, { [d.dataset.amDet]: d.open }); }, true);

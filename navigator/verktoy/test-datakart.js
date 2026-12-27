@@ -57,7 +57,7 @@ const sjekk = (navn, betingelse, detalj = '') => {
 /** Underinndelingen i klyngeoversikten står under «Tilpass»: åpner menyen, velger og lukker den med Esc. */
 const velgUi = async (side, u) => {
   if (await side.getAttribute('#ov-tilpass', 'aria-expanded') !== 'true') await side.click('#ov-tilpass');
-  await side.check(`input[data-ov-ui="${u}"]`);
+  await side.click(`.ov-pop-valg:has(input[data-ov-ui="${u}"]) span`); // på teksten, som flytter fokus til <main>
   await side.keyboard.press('Escape');
 };
 /** «Vis for» (combobox): skriver teksten og klikker treffet med det navnet (og typen: Område, Pakke, Tjenesteeier, Rolle). */

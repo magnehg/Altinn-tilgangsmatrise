@@ -222,7 +222,7 @@
 .kart-g-omrade .kart-g-tall { font-size: 13px; color: var(--accent); font-weight: 700; }
 .kart-g-gruppe { cursor: pointer; font-size: 13.5px; font-weight: 700; }
 .kart-g-gruppe .kart-g-tall { font-weight: 400; }
-.kart-g-p { background: var(--accentSoft); border: 1.6px solid var(--accent); }
+.kart-g-p, .kart-g-o { background: var(--accentSoft); border: 1.6px solid var(--accent); }
 .kart-g-e { background: var(--okSoft); border: 1.6px solid var(--ok); }
 .kart-g-x { border-style: dashed; border-color: var(--i2); }
 .kart-g-y[aria-pressed="true"], .kart-g-x[aria-pressed="true"] { border: 2px solid var(--ink); }
@@ -231,7 +231,7 @@
 /* Tonet ned (en annen boks er markert): rammen blekner, men teksten beholder minst 4,5:1 i kontrast (WCAG 1.4.3). */
 .kart-g-boks.dim { border-color: var(--l3); box-shadow: none; }
 .kart-g-boks.dim, .kart-g-boks.dim .kart-g-tall { color: var(--muted); }
-.kart-g-p.dim, .kart-g-e.dim { background: var(--surface); }
+.kart-g-p.dim, .kart-g-o.dim, .kart-g-e.dim { background: var(--surface); }
 .kart-g-flere { cursor: pointer; justify-content: center; align-items: center; border: 1.5px dashed var(--accent); color: var(--accentInk); font-weight: 700; }
 .kart-g-flere:hover { background: var(--accentSoft); }
 .kart-g-boks:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; opacity: 1; }
@@ -474,8 +474,6 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-rad { padding: 0 10px 0 0 !important; text-align: right; font-size: 14px; white-space: nowrap; }
 .ov-rad a { color: var(--ink); text-decoration: none; }
 .ov-rad a:hover { color: var(--accentInk); text-decoration: underline; }
-.ov-rest .ov-rad span { font-style: italic; color: var(--muted); }
-.ov-rest > * { border-top: 1px solid var(--l5); padding-top: 3px !important; }
 .ov-kol { max-width: 0; vertical-align: bottom; }
 .ov-kol a, .ov-kol-boks { display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-height: 24px; padding: 0 1px 6px; color: var(--ink); text-align: center; text-decoration: none; }
 .ov-kol a:hover { color: var(--accentInk); text-decoration: underline; }

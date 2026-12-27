@@ -24,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.13.5';
+const APPVERSJON = '0.13.6';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -607,6 +607,8 @@ function mmKolonner({ samle = true } = {}) {
 }
 const mmSamleTekst = (g) => (g === VERGEMAL ? 'Alle vergemålsområder' : 'Alle områdene i ' + g);
 const mmFold = (s) => String(s).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a');
+/** Siden for et nivå over områdene: Privatperson, Virksomheter eller en av gruppene i Altinn. */
+const nivaLenke = (navn) => '#/omrader?gruppe=' + encodeURIComponent(mmFold(navn));
 const mmTall = (n, en, flere) => `<span class="tall">${fmt(n)}<span class="skjult"> ${n === 1 ? en : flere}</span></span>`;
 
 /** Knappen i filterraden: antallet følger «Data for». Panelet tegnes på nytt hvis det står åpent. */
@@ -647,14 +649,14 @@ function byggPanel() {
   };
   const kolonner = kol.map((k, i) => {
     const deler = k.under.map((u) => {
-      const tittel = u.navn ? `<h3 class="mm-under">${esc(u.navn)}</h3>` : '';
+      const tittel = u.navn ? `<h3 class="mm-under"><a href="${nivaLenke(u.navn)}">${esc(u.navn)}</a></h3>` : '';
       if (u.samle) {
         const her = vergemalHer && u.navn === VERGEMAL;
         return `${tittel}<ul class="mm-liste"><li><button type="button" class="mm-omr mm-samle${her ? ' mm-her' : ''}" data-samle="${esc(u.navn)}" aria-controls="mm-forh"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(mmSamleTekst(u.navn))}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(u.omrader.length, 'område', 'områder')}</button></li></ul>`;
       }
       return `${tittel}<ul class="mm-liste">${u.omrader.map(rad).join('')}</ul>`;
     }).join('');
-    return `<div class="mm-kol" role="group" aria-labelledby="mm-g-${i}" data-gruppe="${esc(k.tittel)}"><h2 class="mm-gtittel" id="mm-g-${i}"><span>${esc(k.tittel)}</span>${mmTall(k.antall, 'område', 'områder')}</h2>${deler}</div>`;
+    return `<div class="mm-kol" role="group" aria-labelledby="mm-g-${i}" data-gruppe="${esc(k.tittel)}"><h2 class="mm-gtittel" id="mm-g-${i}"><a href="${nivaLenke(k.tittel)}"><span>${esc(k.tittel)}</span></a>${mmTall(k.antall, 'område', 'områder')}</h2>${deler}</div>`;
   }).join('');
   const nPakker = tilstand.omrader.reduce((n, o) => n + o.pakker.length, 0);
   const tom = tilstand.omrader.length ? '' : (tilstand.omraderLastet
@@ -791,8 +793,8 @@ function byggDialog() {
 <button type="button" class="mm-d-knapp${her ? ' mm-her' : ''}" aria-expanded="${apen}" aria-controls="mm-dp-${i}"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}${mmPilNed}</button>
 <ul class="mm-d-pakker" id="mm-dp-${i}"${apen ? '' : ' hidden'}><li class="mm-d-apne-rad"><a class="mm-d-pakke mm-d-apne" href="${lenke('omrade', o.id)}"><span class="navn">Åpne området<span class="skjult"> ${esc(o.navn)}</span> <span aria-hidden="true">→</span></span></a></li>${pakker}</ul></li>`;
   };
-  const grupper = kol.map((k, i) => `<section class="mm-d-gruppe" id="mm-dg-${i}" aria-labelledby="mm-dgt-${i}"><h3 class="mm-d-gtittel" id="mm-dgt-${i}" tabindex="-1"><span>${esc(k.tittel)}</span>${mmTall(k.antall, 'område', 'områder')}</h3>
-${k.under.map((u) => `<div class="mm-d-under">${u.navn ? `<h4 class="mm-under">${esc(u.navn)}</h4>` : ''}<ul class="mm-d-liste">${u.omrader.map(omrRad).join('')}</ul></div>`).join('')}</section>`).join('');
+  const grupper = kol.map((k, i) => `<section class="mm-d-gruppe" id="mm-dg-${i}" aria-labelledby="mm-dgt-${i}"><h3 class="mm-d-gtittel" id="mm-dgt-${i}" tabindex="-1"><a href="${nivaLenke(k.tittel)}"><span>${esc(k.tittel)}</span></a>${mmTall(k.antall, 'område', 'områder')}</h3>
+${k.under.map((u) => `<div class="mm-d-under">${u.navn ? `<h4 class="mm-under"><a href="${nivaLenke(u.navn)}">${esc(u.navn)}</a></h4>` : ''}<ul class="mm-d-liste">${u.omrader.map(omrRad).join('')}</ul></div>`).join('')}</section>`).join('');
   const antall = tilstand.omrader.length;
   d.innerHTML = `<div class="mm-d-hode"><h2 class="mm-d-tittel" id="mm-d-tittel" tabindex="-1">Fullmaktsområder</h2><button type="button" class="knapp sekundar mm-lukk" data-mm-lukk>${mmLukkIkon}Lukk</button></div>
 <div class="mm-d-verktoy"><div class="mm-d-sok"><label class="skjult" for="mm-filter">Filtrer fullmaktsområdene og pakkene</label><svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg><input id="mm-filter" class="felt" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer ${fmt(antall)} områder"></div>
@@ -1002,6 +1004,11 @@ function initOmrader() {
         const mal = forh.querySelector('.mm-pakke') || forh.querySelector('.mm-apne');
         if (mal) { e.preventDefault(); mal.focus(); }
       }
+    } else if (document.activeElement.closest('.mm-gtittel, .mm-under')) {
+      // Overskriftene er lenker til nivået. Pil ned og opp går til området etter og før.
+      const etter = omr.findIndex((x) => document.activeElement.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (e.key === 'ArrowDown') flytt(omr, etter);
+      else if (e.key === 'ArrowUp') flytt(omr, etter - 1);
     } else if (forh && forh.contains(document.activeElement)) {
       const lenker = fokuserbare(forh);
       const j = lenker.indexOf(document.activeElement);
@@ -2147,7 +2154,7 @@ ${fakta([[o.pakker.length, o.pakker.length === 1 ? 'Tilgangspakke' : 'Tilgangspa
 ${o.pakker.length ? `<ul class="radliste">${o.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span></span>`)}</a></li>`).join('')}</ul>` : `<p class="mer">Ingen pakker med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = '';
-  tegnSmuler([{ tekst: 'Fullmaktsområder', href: '#/omrader' }, { tekst: o.navn }]);
+  tegnSmuler([{ tekst: 'Fullmaktsområder', href: '#/omrader' }, ...[Object.fromEntries(OMRADE_HOVED)[o.gruppetype], o.gruppe].filter(Boolean).map((n) => ({ tekst: n, href: nivaLenke(n) })), { tekst: o.navn }]);
   fyllNytt(nr, 'omrade', o.id, o.pakker.map((p) => p.id));
 }
 
@@ -2375,7 +2382,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
  * Samme mønster som #/enkelttilganger: etikett, h1, ingress, fakta, filterskjema, statuslinje (aria-live), liste og et
  * høyrepanel «Om …». Filteret står i adressen (#/pakker?q=…&omrade=…), så adressen kan deles. Tallet på siden er det
  * det samme som /api/meta teller med samme «Data for». */
-const LISTE_FELT = { omrader: ['q'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis'], rolleliste: ['q'] };
+const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis'], rolleliste: ['q'] };
 function listeFilter(side, q) {
   const p = new URLSearchParams(q || '');
   const f = {};
@@ -2397,7 +2404,7 @@ const velgHtml = (id, etikett, valg, verdi) => listeFelt(id, etikett, `<select i
 /** Nedtrekksliste med grupper: grupper er [[gruppenavn, [[verdi, tekst], …]], …], foran står valgene uten gruppe. */
 const velgGruppertHtml = (id, etikett, forst, grupper, verdi) => listeFelt(id, etikett, `<select id="${id}" class="felt">${valgHtml(forst, verdi)}${grupper
   .filter(([, v]) => v.length).map(([g, v]) => `<optgroup label="${esc(g)}">${valgHtml(v, verdi)}</optgroup>`).join('')}</select>`);
-const kortGruppe = (tittel, sum, rader, id, fot = '') => `<section class="kort liste-gruppe" aria-labelledby="${id}"><div class="kort-hode"><h2 id="${id}">${tittel}</h2><span class="sum">${tallmerker(sum)}</span></div>
+const kortGruppe = (tittel, sum, rader, id, fot = '', h = 'h2') => `<section class="kort liste-gruppe" aria-labelledby="${id}"><div class="kort-hode"><${h} id="${id}">${tittel}</${h}><span class="sum">${tallmerker(sum)}</span></div>
 <ul class="radliste">${rader}</ul>${fot}</section>`;
 const radHtml = (href, tittel, under, hoyre = '', type = null) => `<li><a class="rad" href="${href}">${medRadIkon(type, `<span class="rad-tekst"><span class="rad-tittel">${tittel}</span>${under.map((u) => `<span class="rad-under">${u}</span>`).join('')}</span>${hoyre}`, !under.length)}</a></li>`;
 const ingenTreff = (hva) => `<p class="mer">Ingen ${hva} passer med filteret. Prøv et annet søk.${tipsGjelderFor()}</p>`;
@@ -2406,14 +2413,38 @@ const ingenTreff = (hva) => `<p class="mer">Ingen ${hva} passer med filteret. Pr
 const omraderMedPakker = () => tilstand.omrader.filter((o) => o.pakker.length);
 const OMRADE_HOVED = [['Organisasjon', 'Virksomheter'], ['Person', 'Privatperson']];
 
+/** Områdene delt i gruppene i Altinn (Allment, Bransje, Innbygger …): [[gruppe, områder], …]. */
+const omradeGrupper = (omr) => [...new Set(omr.map((o) => o.gruppe))].sort((a, b) => a.localeCompare(b, 'nb')).map((g) => [g, omr.filter((o) => o.gruppe === g)]);
+/** Nivået i #/omrader?gruppe=: { navn, over, omr }, eller null når det ikke finnes med valgt «Data for». */
+function omradeNiva(id) {
+  for (const [gt, navn] of OMRADE_HOVED) {
+    const omr = omraderMedPakker().filter((o) => o.gruppetype === gt);
+    if (omr.length && mmFold(navn) === id) return { navn, over: null, omr };
+    const g = omradeGrupper(omr).find(([n]) => mmFold(n) === id);
+    if (g) return { navn: g[0], over: navn, omr: g[1] };
+  }
+  return null;
+}
+const nivaTittel = (navn) => `<a href="${nivaLenke(navn)}">${esc(navn)}</a>`;
 function listeOmrader(f) {
   const sok = sokTekst(f);
   const passer = (o) => !sok || fold(o.navn).includes(sok) || fold(o.gruppe || '').includes(sok);
   const grupper = OMRADE_HOVED.map(([gt, navn]) => ({ gt, navn, o: omraderMedPakker().filter((o) => o.gruppetype === gt && passer(o)) })).filter((g) => g.o.length);
   const n = grupper.reduce((s, g) => s + g.o.length, 0);
-  const html = grupper.map((g) => kortGruppe(esc(g.navn), pl(g.o.length, 'område', 'områder'), g.o.map((o) => radHtml(lenke('omrade', o.id),
-    sok ? uthev(o.navn, f.q.trim()) : esc(o.navn), [esc(o.gruppe)], `<span class="liste-tall">${pl(o.pakker.length, 'pakke', 'pakker')}</span>`)).join(''), 'lo-' + g.gt.toLowerCase())).join('');
+  const html = grupper.map((g) => kortGruppe(nivaTittel(g.navn), pl(g.o.length, 'område', 'områder'), omradeGrupper(g.o).map(([navn, omr]) => `<li><h3 class="liste-under">${nivaTittel(navn)}</h3><ul class="radliste">${omr.map((o) => radHtml(lenke('omrade', o.id),
+    sok ? uthev(o.navn, f.q.trim()) : esc(o.navn), [], `<span class="liste-tall">${pl(o.pakker.length, 'pakke', 'pakker')}</span>`)).join('')}</ul></li>`).join(''), 'lo-' + g.gt.toLowerCase())).join('');
   return { html: html || ingenTreff('områder'), n, status: n ? pl(n, 'fullmaktsområde', 'fullmaktsområder') : 'Ingen fullmaktsområder passer med filteret.' };
+}
+/** Alt under ett nivå: områdene med alle tilgangspakkene. Under Privatperson og Virksomheter er områdene delt i gruppene. */
+function listeNiva(niva, f) {
+  const sok = sokTekst(f);
+  const treff = niva.omr.map((o) => ({ ...o, p: !sok || fold(o.navn).includes(sok) ? o.pakker : o.pakker.filter((p) => fold(p.navn).includes(sok)) })).filter((o) => o.p.length);
+  const n = treff.reduce((s, o) => s + o.p.length, 0);
+  const merk = (t) => (sok ? uthev(t, f.q.trim()) : esc(t));
+  const kort = (omr, h) => omr.map((o) => kortGruppe(`<a href="${lenke('omrade', o.id)}">${merk(o.navn)}</a>`, pl(o.p.length, 'pakke', 'pakker'), o.p.map((p) => radHtml(lenke('pakke', p.id),
+    merk(p.navn), [], `<span class="liste-tall">${pl(p.antallTjenester, 'tjeneste', 'tjenester')}</span>`, 'pakke')).join(''), 'ln-' + o.id, '', h)).join('');
+  const html = niva.over ? kort(treff, 'h2') : omradeGrupper(treff).map(([navn, omr]) => `<h2 class="liste-niva">${nivaTittel(navn)}</h2>${kort(omr, 'h3')}`).join('');
+  return { html: html || ingenTreff('områder eller pakker'), n, status: n ? `${pl(n, 'tilgangspakke', 'tilgangspakker')} i ${pl(treff.length, 'fullmaktsområde', 'fullmaktsområder')}` : 'Ingen områder eller pakker passer med filteret.' };
 }
 function listePakker(f) {
   const sok = sokTekst(f);
@@ -2452,16 +2483,21 @@ function listeSide(side, d, f) {
   const alle = tilstand.for === 'alle';
   switch (side) {
     case 'omrader': {
-      const om = omraderMedPakker();
+      const niva = f.gruppe ? omradeNiva(f.gruppe) : null;
+      if (!niva) f.gruppe = '';
+      const om = niva ? niva.omr : omraderMedPakker();
       return {
-        etikett: 'Fullmaktsområder', h1: 'Fullmaktsområder', smule: 'Fullmaktsområder', sokNavn: 'Søk i fullmaktsområdene',
-        ingress: 'Et fullmaktsområde samler tilgangspakker om samme tema. Områdene er delt i områder for virksomheter og for privatpersoner.',
-        fakta: [[om.length, 'Fullmaktsområder'], [om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker'],
-          ...OMRADE_HOVED.filter(([gt]) => om.some((o) => o.gruppetype === gt)).map(([gt, navn]) => [om.filter((o) => o.gruppetype === gt).length, navn])],
-        felt: [sokFeltHtml('liste-q', 'Søk i områdene', 'Navn eller gruppe', f.q)],
-        tegn: () => listeOmrader(f),
+        etikett: 'Fullmaktsområder', h1: niva ? niva.navn : 'Fullmaktsområder', smule: niva ? niva.navn : 'Fullmaktsområder', sokNavn: 'Søk i fullmaktsområdene',
+        sti: niva ? [{ tekst: 'Fullmaktsområder', href: '#/omrader' }, ...(niva.over ? [{ tekst: niva.over, href: nivaLenke(niva.over) }] : [])] : [],
+        ingress: niva ? `Alle fullmaktsområdene og tilgangspakkene under ${niva.navn}.` : 'Et fullmaktsområde samler tilgangspakker om samme tema. Områdene er delt i områder for virksomheter og for privatpersoner.',
+        lenker: niva ? kartLenke('omrade', f.gruppe) : '',
+        fakta: niva ? [[om.length, om.length === 1 ? 'Fullmaktsområde' : 'Fullmaktsområder'], [om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker']] : [[om.length, 'Fullmaktsområder'], [om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker'],
+          ...OMRADE_HOVED.filter(([gt]) => om.some((o) => o.gruppetype === gt)).map(([gt, navn]) => [om.filter((o) => o.gruppetype === gt).length, navn, false, nivaLenke(navn)])],
+        felt: [niva ? sokFeltHtml('liste-q', 'Søk i områdene og pakkene', 'Navn på område eller pakke', f.q) : sokFeltHtml('liste-q', 'Søk i områdene', 'Navn eller gruppe', f.q)],
+        tegn: () => (niva ? listeNiva(niva, f) : listeOmrader(f)),
         om: ['Om fullmaktsområder', 'Hva er et fullmaktsområde?', `<p>Altinn deler tilgangspakkene inn i fullmaktsområder. Et område samler pakker om samme tema, for eksempel skatt eller personale.</p>
 <p>Områdene for virksomheter er gruppert i Allment, Bransje og Særskilt. Områdene for privatpersoner er gruppert i Innbygger og Vergemål.</p>
+<p>Gruppene er Altinns egne.</p>
 <p>Listen viser områdene som har tilgangspakker med innstillingene dine.</p>`],
       };
     }
@@ -2532,14 +2568,14 @@ async function visListe(rute, nr) {
   const fra = { ...f };
   const s = listeSide(side, d, f);
   // listeSide nullstiller filterverdier som ikke finnes med valgt «Data for» (eller er ugyldige). Da skal adressen vise det samme som skjermen.
-  if (fra.omrade !== f.omrade || fra.eier !== f.eier) {
+  if (fra.omrade !== f.omrade || fra.eier !== f.eier || fra.gruppe !== f.gruppe) {
     try { history.replaceState(history.state, '', location.pathname + location.search + listeHash(side, f)); } catch (e) { /* ignorer */ }
   }
   $('#innhold').innerHTML = `<div class="inn liste-side" data-liste="${side}">
 ${etikettLinje([LISTE_IKON[side], s.etikett], filterLedd())}
 <h1 class="h1" tabindex="-1">${esc(s.h1)}</h1>
 <p class="ingress">${esc(s.ingress)}</p>
-${fakta(s.fakta)}
+${s.lenker ? `<p class="til-kart">${s.lenker}</p>\n` : ''}${fakta(s.fakta)}
 <form class="enk-filter" role="search" aria-label="${esc(s.sokNavn)}" data-liste-filter>
 ${s.felt.join('\n')}
 </form>
@@ -2568,7 +2604,7 @@ ${s.felt.join('\n')}
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>${esc(omEtikett)}</span></p><div class="panel">
 <h2 class="panel-tittel panel-tittel-liten">${esc(omTittel)}</h2>
 ${omTekst}</div></div>`;
-  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: s.smule }]);
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, ...(s.sti || []), { tekst: s.smule }]);
 }
 
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */

@@ -820,7 +820,7 @@ let nettleser;
   sjekk('Rediger tekster: «Last ned» og valgene Rapport, SVG og PNG i oversikten kan redigeres', ikkeRk.length === 0, ikkeRk.join(', '));
   await apneOvRapport();
   const ikkeRe = await iRapport(['Hvem eier hva i tilgangspakkene: hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde, nådd via minst én tilgangspakke. Tabellene har rene tall, så de kan brukes i regneark. Last ned rutenettet som PNG eller SVG for selve bildet.',
-    'Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Andre fullmaktsområder', 'Tjenester via pakker', 'Tjenesteeiere', 'Bilde av rutenettet']);
+    'Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Tjenester via pakker', 'Tjenesteeiere', 'Bilde av rutenettet']);
   sjekk('Rediger tekster: tekstene i rapporten fra «Hvem eier hva» kan redigeres', ikkeRe.length === 0, ikkeRe.join(', '));
   await side.keyboard.press('Escape');
   await gaa(side, '#/datakart?omrade=skatt-avgift-regnskap-og-toll');

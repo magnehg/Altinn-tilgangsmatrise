@@ -1003,11 +1003,41 @@ const grafen = (side) => side.evaluate(() => {
     await side.fill('#liste-q', 'vergemål');
     await side.waitForFunction(() => decodeURIComponent(location.hash) === '#/omrader?q=vergemål');
     const ov = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.textContent));
-    sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ov.every((t) => /Vergemål/.test(t)), ov.length + ' ' + ov.slice(0, 3).join(' | '));
+    const ovg = await side.$$eval('#liste-innhold .liste-under', (h) => h.map((x) => x.textContent).join('|'));
+    sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ovg === 'Vergemål', ov.length + ' ' + ovg);
     await side.fill('#liste-q', 'zzzz');
     await side.waitForFunction(() => location.hash === '#/omrader?q=zzzz');
     const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
     sjekk('#/omrader: null treff med «Data for: Alle» gir ikke tipset om «Data for»', /Ingen områder passer/.test(ot) && !/Data for/.test(ot), ot);
+    // Nivåene: Privatperson viser alt under seg, Innbygger bare sitt, og en ukjent gruppe gir hele listen
+    const omrData = (await side.evaluate(async () => (await (await fetch('api/omrader')).json()))).filter((o) => o.gruppetype === 'Person' && o.pakker.length);
+    const nivaa = async (g, h1) => { await side.evaluate((x) => { location.hash = '#/omrader?gruppe=' + x; }, g);
+      await side.waitForFunction((x) => (document.querySelector('#innhold .h1') || {}).textContent === x, h1);
+      return side.evaluate(() => ({ pakker: document.querySelectorAll('#liste-innhold .rad').length, omr: document.querySelectorAll('#liste-innhold .liste-gruppe').length,
+        niva: [...document.querySelectorAll('#liste-innhold .liste-niva')].map((x) => x.textContent).join('|'), smuler: [...document.querySelectorAll('#smuler a')].map((a) => a.getAttribute('href')).join('|'),
+        kart: (document.querySelector('#innhold .til-kart a') || {}).hash, hash: location.hash })); };
+    const antP = (l) => l.reduce((n, o) => n + o.pakker.length, 0), inn = omrData.filter((o) => o.gruppe === 'Innbygger');
+    const np = await nivaa('privatperson', 'Privatperson');
+    sjekk('#/omrader?gruppe=privatperson: alle områdene og pakkene under, delt i Innbygger og Vergemål', np.pakker === antP(omrData) && np.omr === omrData.length && np.niva === 'Innbygger|Vergemål' && np.kart === '#/datakart?valgt=omrade:privatperson', JSON.stringify(np));
+    const ni = await nivaa('innbygger', 'Innbygger');
+    sjekk('#/omrader?gruppe=innbygger: bare Innbygger, og brødsmulene går via Privatperson', ni.pakker === antP(inn) && ni.omr === inn.length && ni.smuler === '#/|#/omrader|#/omrader?gruppe=privatperson', JSON.stringify(ni));
+    const nu = await nivaa('finnesikke', 'Fullmaktsområder');
+    sjekk('#/omrader?gruppe= ukjent: hele listen og ren adresse', nu.hash === '#/omrader' && nu.omr === 2, JSON.stringify(nu));
+    // Datakart for et helt nivå: områdene er grenene, og et klikk på et område viser veien ned til pakkene
+    await side.evaluate(() => { location.hash = '#/datakart?valgt=omrade:privatperson'; });
+    await side.waitForSelector('.ov-graf .kart-g-o');
+    await rolig(side);
+    const dk = await side.evaluate(() => { const o = window.__oversikt, K = o.K, ks = K.niva[o.S.ti].filter((k) => K.valid('t:' + k));
+      return { hash: location.hash, grener: document.querySelectorAll('.ov-graf .kart-g-gruppe.kart-g-o').length, ventet: ks.length, tj: o.F.n, tjVentet: new Set(ks.flatMap((k) => o.omrListe(k))).size,
+        topp: document.querySelector('.kart-g-omrade').hash, standard: !K.niva[o.standardOmrade()], tittel: document.querySelector('#ov-kl-t').textContent }; });
+    sjekk('Datakart for Privatperson: ett tre med alle fullmaktsområdene og alle tjenestene under', dk.hash === '#/datakart?omrade=privatperson' && dk.grener === dk.ventet && dk.grener > 5 && dk.tj === dk.tjVentet && dk.topp === '#/omrader?gruppe=privatperson'
+      && dk.standard && dk.tittel === 'Privatperson · underinndelt etter fullmaktsområde', JSON.stringify(dk));
+    await side.click('.ov-graf .kart-g-gruppe.kart-g-o');
+    await side.waitForSelector('.ov-markert a[href^="#/datakart?omrade="]');
+    const dm = await side.evaluate(() => ({ hash: location.hash, trykt: document.querySelectorAll('.kart-g-o[aria-pressed="true"]').length, ned: document.querySelector('.ov-markert a[href^="#/datakart?omrade="]').hash }));
+    await side.click('.ov-markert a[href^="#/datakart?omrade="]');
+    await side.waitForSelector('.ov-graf .kart-g-p');
+    sjekk('Datakart for Privatperson: et område kan markeres og åpnes med pakkene sine', /&merk=omrade:/.test(dm.hash) && dm.trykt === 1 && await side.evaluate((h) => location.hash === h, dm.ned), JSON.stringify(dm));
     // Pakker: filter på område og søk
     await side.evaluate(() => { location.hash = '#/pakker'; });
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
@@ -1686,7 +1716,7 @@ const grafen = (side) => side.evaluate(() => {
     await rolig(ov);
     const st = await ov.evaluate(() => {
       const o = window.__oversikt, K = o.K, D = K.D; let best = -1, bn = -1;
-      for (let k = 1; k < D.th.length; k++) if (K.valid('t:' + k) && K.areaN(k) > bn) { bn = K.areaN(k); best = k; }
+      for (let k = 1; k < D.th.length; k++) if (!K.niva[k] && K.valid('t:' + k) && K.areaN(k) > bn) { bn = K.areaN(k); best = k; }
       return { hash: location.hash, storst: D.id.th[best], valgt: o.S.ti === best && document.querySelector('.ov-chip').textContent.includes(D.th[best][0]), h1: document.querySelector('#innhold .h1').textContent,
         tidlig: /Tidlig versjon/.test(document.querySelector('#innhold').textContent) || !!document.querySelector('.kart-tidlig, .kart-ingress'), visning: [...document.querySelectorAll('[data-ov-visning]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join(','),
         gruppe: document.querySelector('.ov-visning').getAttribute('role'), ui: [...document.querySelectorAll('input[data-ov-ui]')].map((b) => b.closest('label').textContent + '=' + b.checked).join(','),
@@ -2166,7 +2196,7 @@ const grafen = (side) => side.evaluate(() => {
       const eiere = [...eS.keys()].sort((a, b) => eS.get(b) - eS.get(a) || navnE(a).localeCompare(navnE(b), 'nb'));
       const om = [...omS.keys()].sort((a, b) => omS.get(b).size - omS.get(a).size || D.th[a][0].localeCompare(D.th[b][0], 'nb'));
       const kolAv = (e) => Math.min(eiere.indexOf(e), 12);
-      const rader = om.slice(0, 18).map((t) => [omS.get(t)]); if (om.length > 18) { const s = new Set(); om.slice(18).forEach((t) => omS.get(t).forEach((x) => s.add(x))); rader.push([s]); }
+      const rader = om.map((t) => [omS.get(t)]);
       const forventet = rader.map(([sv]) => { const c = new Array(eiere.length > 12 ? 13 : eiere.length).fill(0); sv.forEach((si) => c[kolAv(D.s.e[si])]++); return [sv.size, ...c].join(','); });
       const tabell = document.querySelector('.ov-rutenett');
       const vist = [...tabell.querySelectorAll('tbody tr')].map((tr) => [tr.querySelector('.ov-stolpe-tall').textContent.replace(/\s/g, ''), ...[...tr.querySelectorAll('td:not(.ov-stolpe)')].map((td) => (td.querySelector('.ov-celle') ? td.querySelector('.ov-celle').textContent : '0'))].join(','));
@@ -2182,7 +2212,7 @@ const grafen = (side) => side.evaluate(() => {
         forklaring: document.querySelectorAll('.ov-forklaring .ov-ft-celle').length, stolper: document.querySelectorAll('.ov-stolpe-fl').length, kstolper: document.querySelectorAll('.ov-kstolpe-s').length,
         liste: (document.querySelector('.ov-liste-hint') || {}).textContent || '' };
     });
-    sjekk('Hvem eier hva: 18 områder pluss resten samlet, 12 tjenesteeiere pluss «Andre»', R.rader === 19 && R.kol === 13 && /^Andre \d+ områder$/.test(R.siste) && /^Andre \(\d+\)$/.test(R.andreKol.trim()), JSON.stringify([R.rader, R.kol, R.siste, R.andreKol]));
+    sjekk('Hvem eier hva: alle områdene har egen rad, 12 tjenesteeiere pluss «Andre»', R.rader === R.forventet && R.rader > 30 && R.kol === 13 && !/^Andre \d+ områder$/.test(R.siste) && /^Andre \(\d+\)$/.test(R.andreKol.trim()), JSON.stringify([R.rader, R.kol, R.siste, R.andreKol]));
     sjekk('Hvem eier hva: tallene stemmer med en ny utregning fra dataene (som i skissen D-3)', R.ulike.length === 0 && R.forventet === R.rader && new RegExp(R.tot.toLocaleString('nb').replace(/\s/g, '\\s') + ' tjenester nås via pakker, ' + R.nfl + ' av dem via flere pakker').test(R.sum), JSON.stringify(R.ulike) + ' ' + R.sum);
     sjekk('Hvem eier hva: 1 406 tjenester nås via pakker, 622 via flere (også dem pakken lister uten regel, som tjenestesidene og skissen)', R.tot === 1406 && R.nfl === 622 && /1\s406 tjenester nås via pakker, 622 av dem via flere pakker/.test(R.sum), R.tot + ' / ' + R.nfl + ' / ' + R.sum);
     sjekk('Hvem eier hva: cellene er knapper med aria-label (område, eier, antall) og aria-pressed', R.aria && R.knapper);
@@ -2734,7 +2764,7 @@ const grafen = (side) => side.evaluate(() => {
       const K = window.__oversikt.K, D = K.D, ia = K.IX.p.get('a-ordning');
       const utenTema = D.id.s[D.s.t.findIndex((t, si) => t === 0)];
       const eiere = D.e.map((e, i) => [i, K.eS[i].filter((si) => K.sPf[si].length).length]).filter(([, n]) => n > 0).sort((a, b) => a[1] - b[1]);
-      return { tjAord: D.id.s[D.p[ia][4][0]], utenTema, liten: D.id.e[eiere[0][0]], storst: (() => { let b = -1, n = -1; for (let k = 1; k < D.th.length; k++) if (K.valid('t:' + k) && K.areaN(k) > n) { n = K.areaN(k); b = k; } return D.id.th[b]; })() };
+      return { tjAord: D.id.s[D.p[ia][4][0]], utenTema, liten: D.id.e[eiere[0][0]], storst: (() => { let b = -1, n = -1; for (let k = 1; k < D.th.length; k++) if (!K.niva[k] && K.valid('t:' + k) && K.areaN(k) > n) { n = K.areaN(k); b = k; } return D.id.th[b]; })() };
     });
     /** Hva siden viser etter lenken: adressen, visningen, det markerte og hva lenken ba om (valgt= i lenken). */
     const etterLenke = (href) => ls.evaluate((href) => {
@@ -2903,7 +2933,7 @@ const grafen = (side) => side.evaluate(() => {
     m = await modell();
     const rn = sek('Rutenettet');
     sjekk('rapport i «Hvem eier hva»: modellen og seksjonene (rutenettet, via flere pakker, eierne i kolonnene, «Andre», kilder), uten celleliste', m.type === 'hvem-eier-hva' && m.id === 'rutenett' && m.tittel === 'Hvem eier hva'
-      && ['Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Andre fullmaktsområder', 'Kilder'].every((t) => m.seksjoner.some((s) => s.tittel === t)) && !m.seksjoner.some((s) => s.tittel === 'Tjenester i cellen'), m.seksjoner.map((s) => s.tittel).join(', '));
+      && ['Rutenettet', 'Tjenester via flere pakker', 'Tjenesteeierne i kolonnene', 'Andre tjenesteeiere', 'Kilder'].every((t) => m.seksjoner.some((s) => s.tittel === t)) && !m.seksjoner.some((s) => s.tittel === 'Tjenester i cellen'), m.seksjoner.map((s) => s.tittel).join(', '));
     sjekk('rapport i «Hvem eier hva»: rutenettet som tabell (område × eier med antall, totaler og via flere pakker), likt det som vises',
       rn.kolonner.join('|') === ['Fullmaktsområde', ...fe.kol, 'Tjenester i området', 'Via flere pakker'].join('|') && rn.rader.length === fe.rad.length + 2 && JSON.stringify(rn.rader.slice(0, fe.rad.length)) === JSON.stringify(fe.rad)
       && JSON.stringify(rn.rader[0].slice(1, 1 + fe.kol.length)) === JSON.stringify(fe.dom.slice(0, fe.kol.length)) && JSON.stringify(rn.rader[fe.rad.length]) === JSON.stringify(['Tjenester per eier', ...fe.kolN, String(fe.tot), String(fe.nfl)]) && rn.rader[fe.rad.length + 1][0] === 'Via flere pakker',
@@ -3071,6 +3101,8 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('#mm-panel:not([hidden])');
     const t0 = await aktiv();
     await ms.keyboard.press('Tab');
+    const tn = await ms.evaluate(() => document.activeElement.getAttribute('href'));
+    await ms.keyboard.press('ArrowDown');
     const t1 = await aktiv();
     await ms.keyboard.press('ArrowDown');
     const t2 = await aktiv();
@@ -3080,7 +3112,7 @@ const grafen = (side) => side.evaluate(() => {
     const t4 = await aktiv();
     await ms.keyboard.press('ArrowUp');
     const t5 = await aktiv();
-    sjekk('tastatur megameny: Enter åpner og fokus blir på knappen; Tab går til første område; pil ned/opp, Home og End flytter mellom områdene (rundt)', t0 === 'knapp' && /^Administrere tilganger/.test(t1) && /^Forhold ved virksomheten/.test(t2) && /^Alle vergemålsområder/.test(t3) && /^Administrere tilganger/.test(t4) && /^Alle vergemålsområder/.test(t5), JSON.stringify([t0, t1, t2, t3, t4, t5]));
+    sjekk('tastatur megameny: Enter åpner og fokus blir på knappen; Tab går til overskriften (lenke til nivået); pil ned/opp, Home og End flytter mellom områdene (rundt)', t0 === 'knapp' && tn === '#/omrader?gruppe=allment' && /^Administrere tilganger/.test(t1) && /^Forhold ved virksomheten/.test(t2) && /^Alle vergemålsområder/.test(t3) && /^Administrere tilganger/.test(t4) && /^Alle vergemålsområder/.test(t5), JSON.stringify([t0, t1, t2, t3, t4, t5]));
     await ms.keyboard.press('Home');
     await ms.keyboard.press('PageDown');
     const g1 = await aktiv();
@@ -3145,7 +3177,7 @@ const grafen = (side) => side.evaluate(() => {
       const antall = (await ms.textContent('#mm-antall')).replace(/\D/g, '');
       await ms.click('#mm-knapp');
       await ms.waitForSelector('#mm-panel:not([hidden])');
-      const k = await ms.$$eval('#mm-panel .mm-gtittel > span:first-child', (l) => l.map((x) => x.textContent).join('|'));
+      const k = await ms.$$eval('#mm-panel .mm-gtittel > a', (l) => l.map((x) => x.textContent).join('|'));
       const fot = (await ms.textContent('#mm-panel .mm-sum')).replace(/\s+/g, ' ');
       await ms.keyboard.press('Escape');
       return { antall, k, fot };

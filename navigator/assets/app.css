@@ -899,6 +899,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .velg-for { display: flex; }
   .velg-for button { flex: 1 1 auto; }
 }
+@media (min-width: 521px) and (max-width: 700px) { .sok { flex: 1 1 0; min-width: 0; } }
 @media (max-width: 380px) { .velg-for { flex-wrap: nowrap; } .velg-for button { min-width: 0; padding: 0 3px; gap: 4px; font-size: 14px; } }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
@@ -1160,9 +1161,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 
 /* smal skjerm: knappen i full bredde over brødsmulene, dialog i fullskjerm */
 @media (max-width: 900px) {
-  .omradevelger { flex-basis: 100%; }
-  .mm-knapp { width: 100%; min-height: 48px; }
-  .mm-knapp-pil { margin-left: auto; }
+  .mm-knapp { min-height: 48px; }
   .omradevelger + .smuler { padding-left: 0; border-left: 0; margin-left: 0; }
   /* brødsmulene på én linje: hjem › … › siden */
   .smuler:not(.hele) ol { flex-wrap: nowrap; min-width: 0; }

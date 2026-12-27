@@ -3390,7 +3390,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('#innhold:not([aria-busy]) .h1');
     const k = await ms.evaluate(() => { const k = document.querySelector('#mm-knapp').getBoundingClientRect(), l = document.querySelector('.filterlinje').getBoundingClientRect(), s = document.querySelector('#smuler').getBoundingClientRect(), b = document.querySelector('#mm-knapp');
       return { w: Math.round(k.width), lw: Math.round(l.width), over: k.bottom <= s.top, h: Math.round(k.height), popup: b.getAttribute('aria-haspopup'), styrer: b.getAttribute('aria-controls') }; });
-    sjekk('megameny mobil: knappen er full bredde over brødsmulene, 44 px høy, og styrer dialogen (aria-haspopup=dialog)', k.w === k.lw && k.over && k.h >= 44 && k.popup === 'dialog' && k.styrer === 'mm-dialog', JSON.stringify(k));
+    sjekk('megameny mobil: knappen er så bred som innholdet (ikke full bredde), over brødsmulene, 44 px høy, og styrer dialogen (aria-haspopup=dialog)', k.w < k.lw * 0.8 && k.over && k.h >= 44 && k.popup === 'dialog' && k.styrer === 'mm-dialog', JSON.stringify(k));
     const smulenavn = () => ms.evaluate(() => [...document.querySelectorAll('#smuler li')].filter((e) => e.offsetWidth).length);
     const [kort, hoyde] = [await smulenavn(), await ms.evaluate(() => document.querySelector('#smuler').offsetHeight)];
     await ms.tap('.smule-mer button');

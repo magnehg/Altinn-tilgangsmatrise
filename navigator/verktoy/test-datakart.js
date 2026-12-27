@@ -2223,7 +2223,7 @@ const grafen = (side) => side.evaluate(() => {
     const p0 = await pos(); await ov.keyboard.press('ArrowRight'); const p1 = await pos(); await ov.keyboard.press('ArrowDown'); const p2 = await pos();
     await ov.keyboard.press('ArrowLeft'); await ov.keyboard.press('Home'); const p3 = await pos(); await ov.keyboard.press('Control+End'); const p4 = await pos();
     const tast2 = await ov.evaluate(() => ({ n: [...document.querySelectorAll('.ov-celle')].filter((x) => x.tabIndex >= 0).length, siste: document.activeElement === [...document.querySelectorAll('.ov-celle')].pop() }));
-    sjekk('Hvem eier hva: rutenettet er én Tab-stopp, og piltastene, Home og Ctrl+End flytter mellom cellene', tast === 1 && tast2.n === 1 && tast2.siste && p0 === '0,0' && p1 === '0,1' && p2.startsWith('1,') && p3 === '1,0' && p4.startsWith('18,'), [tast, p0, p1, p2, p3, p4].join(' '));
+    sjekk('Hvem eier hva: rutenettet er én Tab-stopp, og piltastene, Home og Ctrl+End flytter mellom cellene', tast === 1 && tast2.n === 1 && tast2.siste && p0 === '0,0' && p1 === '0,1' && p2.startsWith('1,') && p3 === '1,0' && p4.startsWith((R.rader - 1) + ','), [tast, p0, p1, p2, p3, p4].join(' '));
     // oransje hjørne med kant i flatens farge, så det synes også på de mørkeste trinnene
     const hj = await ov.evaluate(() => { const e = document.querySelector('.ov-celle.ov-flere.ov-k4') || document.querySelector('.ov-celle.ov-flere.ov-k3'); const a = getComputedStyle(e, '::after'), b = getComputedStyle(e, '::before');
       return { fl: a.backgroundColor, kant: b.backgroundColor, flate: getComputedStyle(document.querySelector('.ov-panel')).backgroundColor, stor: parseFloat(b.width) > parseFloat(a.width) }; });

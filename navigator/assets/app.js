@@ -1312,7 +1312,7 @@ async function visStart(nr) {
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
 ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
-<h1 class="h1" tabindex="-1">Skap orden i tilgangene!</h1>
+<h1 class="h1" tabindex="-1">Få oversikt!</h1>
 ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${kloss('omrader')}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>

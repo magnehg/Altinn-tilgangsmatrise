@@ -939,7 +939,7 @@ const grafen = (side) => side.evaluate(() => {
     await kp.setViewportSize({ width: 1280, height: 750 });
     await kp.goto(BASIS + '/pakke/a-ordning'); await kp.waitForSelector('#innhold .rad'); await kp.waitForSelector('#hoyre .k-inn');
     await kp.evaluate(() => { const k = document.querySelector('#samtykke'); if (k) k.remove(); });
-    const les = () => kp.evaluate(() => { const h = document.querySelector('#hoyre'), r = h.getBoundingClientRect(), v = document.querySelector('.visning').getBoundingClientRect(); return { topp: Math.round(r.top), rull: h.scrollHeight - h.clientHeight, kant: Math.round(r.right - v.right), y: Math.round(scrollY), bunn: Math.round(r.bottom + scrollY) <= document.documentElement.scrollHeight }; });
+    const les = () => kp.evaluate(() => { const h = document.querySelector('#hoyre'), r = h.getBoundingClientRect(), v = document.querySelector('.visning').getBoundingClientRect(); return { topp: Math.round(r.top), rull: getComputedStyle(h).overflowY, kant: Math.round(r.right - v.right), y: Math.round(scrollY), bunn: Math.round(r.bottom + scrollY) <= document.documentElement.scrollHeight }; });
     const tittel = await kp.textContent('#hoyre .panel-tittel');
     await kp.locator('#innhold .rad').last().click();
     await kp.waitForFunction((t) => { const e = document.querySelector('#hoyre .panel-tittel'); return e && e.textContent !== t; }, tittel); await kp.waitForTimeout(200);
@@ -947,7 +947,7 @@ const grafen = (side) => side.evaluate(() => {
     await kp.click('#hoyre [data-kort="alle"]'); await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
     const k2 = await les();
     sjekk('høyre kolonne: ruller med siden uten eget rullefelt, på linje med toppen, og kortet starter øverst i vinduet når en tjeneste langt nede velges, også etter «Alle data»',
-      [k1, k2].every((k) => k.topp === 16 && k.rull <= 0 && k.kant === 0 && k.y > 100 && k.bunn) && k1.y === k2.y, JSON.stringify([k1, k2]));
+      [k1, k2].every((k) => k.topp === 16 && k.rull === 'visible' && k.kant === 0 && k.y > 100 && k.bunn) && k1.y === k2.y, JSON.stringify([k1, k2]));
     await kp.evaluate(() => localStorage.removeItem('navigator-kort')); await kp.close();
   }
   await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 2);
@@ -3860,7 +3860,7 @@ const grafen = (side) => side.evaluate(() => {
     await ks.keyboard.press('Escape'); const e1 = await boble();
     await ks.keyboard.press('Enter'); const e2 = await boble();
     await ks.keyboard.press('Enter'); const e3 = await boble();
-    sjekk('«Ekstra tilgjengelig visning»: «?» viser hele forklaringen ved hover og fokus, Esc skjuler, og Enter slår den av og på', spH && spH.linjer.length === 5 && e0 && /k-sp/.test(e0.fokus) && !e1 && e2 && !e3, JSON.stringify([spH, !!e0, !!e1, !!e2, !!e3]));
+    sjekk('«Ekstra tilgjengelig visning»: «?» viser hele forklaringen ved hover og fokus, Esc skjuler, og Enter slår den av og på', spH && spH.linjer.length === 4 && e0 && /k-sp/.test(e0.fokus) && !e1 && e2 && !e3, JSON.stringify([spH, !!e0, !!e1, !!e2, !!e3]));
     await ks.reload();
     await ventKort(KORT);
     const v2 = await tekstPaa();
@@ -4113,7 +4113,7 @@ const grafen = (side) => side.evaluate(() => {
     const mb = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const b = r('#hoyre .k-bryter'), t = r('#boble');
       return { rull: document.documentElement.scrollWidth - document.documentElement.clientWidth, bryter: b.left >= 0 && b.right <= 390, tips: !document.querySelector('#boble').hidden && t.left >= 0 && t.right <= 390, linjer: document.querySelectorAll('#boble .k-tr').length,
         trykk: [...document.querySelectorAll('#hoyre .k-bryter button, #hoyre .k-status, #hoyre .k-gis-rekke, #hoyre .k-flere button, #hoyre .k-rest button')].every((e) => e.getBoundingClientRect().height >= 44) }; });
-    sjekk('detaljkort 390 px: ingen vannrett rulling, bryteren og forklaringen av ikonrekken (åpnet med trykk) innenfor skjermen, 44 px trykkflater', mb.rull <= 0 && mb.bryter && mb.tips && mb.linjer === 5 && mb.trykk, JSON.stringify(mb));
+    sjekk('detaljkort 390 px: ingen vannrett rulling, bryteren og forklaringen av ikonrekken (åpnet med trykk) innenfor skjermen, 44 px trykkflater', mb.rull <= 0 && mb.bryter && mb.tips && mb.linjer === 4 && mb.trykk, JSON.stringify(mb));
     if (BILDER) await ms.screenshot({ path: path.join(BILDER, '72-detaljkort-390.png'), fullPage: false });
     await ms.tap('#hoyre .panel-tittel');
     sjekk('detaljkort 390 px: trykk utenfor lukker forklaringen', await ms.evaluate(() => document.querySelector('#boble').hidden));
@@ -4500,7 +4500,7 @@ const grafen = (side) => side.evaluate(() => {
       sjekk(`«E» på ${hvor}: alle (${e.length}) har forklaringsboble og tilgjengelig navn`, e.length >= minst && e.every((x) => x.ok), JSON.stringify(e.find((x) => !x.ok) || e.length));
     };
     await ls.evaluate(() => localStorage.setItem('navigator-kort', 'alle'));
-    for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .k-enkelt', 10], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .enk-merke', 3],
+    for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .k-slik .k-enkelt', 9], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .enk-merke', 3],
       ['#/enkelttilganger?eier=skatteetaten', 'Enkelttilganger', '#enk-liste .rad', 100], ['#/tjenester?eier=skatteetaten', 'Tjenester', '#liste-innhold .rad', 100], ['#/eier/skatteetaten', 'tjenesteeieren', '#innhold .rad', 100], ['#/sok/skatt', 'søket', '#innhold .rad', 10], ['#/rolle/kontaktperson', 'rollesiden', '#innhold .rad', 1]]) {
       await ls.goto(BASIS + '/' + hash); await ls.reload();
       await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);

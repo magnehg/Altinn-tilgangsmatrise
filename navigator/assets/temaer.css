@@ -1,4 +1,4 @@
-/* Fargetema for tilganger.no: 6 tema × 26 fargeroller.
+/* Fargetema for tilganger.no: 5 tema × 26 fargeroller.
  * Generert fra themes.json (designutkastene). Alle farger i grensesnittet hentes fra disse variablene.
  * Petrol er standard (:root). «Høy kontrast» het Raster før og har fortsatt id-en raster, så lagrede valg virker.
  * --kobber og --kobberInk er lagt til for hånd: fargen for direkte (manuelt tildelt) enkelttilgang, i figuren på
@@ -132,37 +132,6 @@
   --okInk: #ffc566;
   --kobber: #f2683c;
   --kobberInk: #f79574;
-}
-
-/* Lune */
-[data-tema="lune"] {
-  color-scheme: light;
-  --bg: #fbf6ef;
-  --surface: #fffdf9;
-  --input: #ffffff;
-  --l1: #f3ebe0;
-  --l2: #efe5d8;
-  --l3: #e7dccc;
-  --l4: #e3d6c5;
-  --l5: #dccdb9;
-  --l6: #cdbba4;
-  --i1: #b0a08b;
-  --i2: #968671;
-  --muted: #5e5448;
-  --text2: #3d362e;
-  --ink: #2b2620;
-  --accent: #6a4fb0;
-  --accentInk: #563c99;
-  --accentSoft: #efe9fb;
-  --ab1: #d9cdf3;
-  --ab2: #c6b5ec;
-  --ab3: #b39ee3;
-  --okSoft: #e5f0e4;
-  --okB: #bcd6b9;
-  --ok: #3f6b3c;
-  --okInk: #335a31;
-  --kobber: #a5581c;
-  --kobberInk: #8a4512;
 }
 
 /* Kartotek */

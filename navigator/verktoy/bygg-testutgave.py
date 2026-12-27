@@ -39,7 +39,7 @@ MERKE = '.navigator-testutgave'
 # Datafilene som kopieres uendret (detaljene deles opp, se under).
 DATAFILER = ['meta', 'omrader', 'pakker', 'roller', 'tjenester', 'eiere', 'tilganger', 'kart', 'fjernede', 'endringer']
 # Appens filer som kopieres (app.js, roller.js, rapport.js og index.html får testutgavens bytter).
-APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'innlegg.js', 'tekster.js', 'tekster.css', 'favicon.svg']
+APPFILER = ['app.css', 'app.js', 'temaer.css', 'kart.css', 'kart.js', 'roller.css', 'roller.js', 'roller-tekster.js', 'rapport.js', 'rapport.css', 'innlegg.js', 'tekster.js', 'tekster.css', 'favicon.svg', 'bakgrunn.svg']
 # Testutgavens egne filer (navigator/testutgave/ → assets/).
 EGNE = ['testutgave.js', 'testutgave.css', 'api-lokal.js', 'roller-lokal.js', 'tilkobling.js']
 

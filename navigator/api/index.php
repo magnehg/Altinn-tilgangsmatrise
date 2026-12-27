@@ -82,7 +82,6 @@ const TEMAER = [
     ['id' => 'kontrollrom', 'navn' => 'Kontrollrom'],
     ['id' => 'raster', 'navn' => 'Høy kontrast'],
     ['id' => 'terminal', 'navn' => 'Terminal'],
-    ['id' => 'lune', 'navn' => 'Lune'],
     ['id' => 'kartotek', 'navn' => 'Kartotek'],
 ];
 const ROLLE_TILGANG_GRENSE = 500;

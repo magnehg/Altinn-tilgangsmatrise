@@ -14,7 +14,7 @@
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
   ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'],
-  ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
+  ['terminal', 'Terminal'], ['kartotek', 'Kartotek'],
 ];
 const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
@@ -1177,6 +1177,7 @@ function initVindusbredde() {
  *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
  *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
  *  rutenettet med CSS. */
+let figurVei = 'auto'; // veien som vises: 'auto' (registeret) eller 'manuell' (tilgangsstyreren)
 function tilgangsfigur(u) {
   const person = (merke) => `<svg class="tf-person" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="17" cy="11" r="8"></circle><path d="M2 38a15 15 0 0 1 30 0z"></path>${merke}</svg>`;
   const rolleMerke = '<rect class="tf-merke-a" x="20" y="27" width="9" height="7" rx="1.5"></rect>';
@@ -1194,14 +1195,16 @@ function tilgangsfigur(u) {
   const pakke = forPerson
     ? `<a href="${lenke('pakke', 'innbygger-helsetjenester')}">Helsetjenester</a>`
     : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
-  return `<figure class="tilgangsfigur">
+  const vei = (v, t) => `<button type="button" data-tf-vei="${v}" aria-pressed="${figurVei === v}">${t}</button>`;
+  return `<figure class="tilgangsfigur" data-vei="${figurVei}">
+<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk (Folkeregisteret)' : 'Automatisk (Enhetsregisteret)')}${vei('manuell', forPerson ? 'Manuell (Tilgangsstyring)' : 'Manuell (Tilgangsstyrer)')}</div>
 <div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
 <div class="tf-giver tf-rolle">${person(rolleMerke)}${giver}
 <ul class="tf-flyt"><li class="tf-a">Tilgangspakker følger automatisk</li></ul></div>
 <div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn">${styrer}</p>${forPerson ? '<p class="tf-liten">Manuell tildeling av tilganger til privatperson</p>' : '<p class="tf-liten">Manuell tildeling av tilganger til virksomhet</p>'}
 <ul class="tf-flyt"><li class="tf-a">Gir en hel tilgangspakke</li><li class="tf-k">Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-opp', '<i class="tf-bue"></i>')}${pil('tf-p-midt', '<i></i>')}${pil('tf-p-ned', '<i></i>')}${pil('tf-p-enk tf-pk', '<i class="tf-strek"></i>')}
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span><i class="tf-strek"></i>')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
 <div class="tf-hva tf-hva-p"><div class="tf-pakke"><p class="tf-navn">Tilgangspakke</p><span class="tf-ruter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
 <p class="tf-liten">For eksempel ${pakke}</p>
@@ -3508,6 +3511,12 @@ function initHandlinger() {
     if (fk) endreFolg(fk);
     const vf = e.target.closest('[data-velg-for]');
     if (vf) endreFilter('for', vf.dataset.velgFor);
+    const tv = e.target.closest('[data-tf-vei]');
+    if (tv) {
+      figurVei = tv.dataset.tfVei;
+      tv.closest('.tilgangsfigur').dataset.vei = figurVei;
+      for (const k of tv.parentElement.children) k.setAttribute('aria-pressed', String(k === tv));
+    }
   });
 }
 

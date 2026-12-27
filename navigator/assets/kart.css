@@ -471,6 +471,8 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-alle::after { right: var(--ov-sum-b, 0); }
 .ov-alle .ov-kol { width: 74px; min-width: 74px; max-width: 74px; }
 .ov-alle .ov-rutenett:not(.ov-smal) :is(.ov-kol-sum, .ov-stolpe, tfoot td:last-child) { position: sticky; right: 0; z-index: 1; background: var(--surface); }
+.ov-smal-raad { display: none; margin: 10px 0 0; font-size: 14px; color: var(--text2); }
+@media screen and (max-width: 640px) { .ov-smal-raad { display: block; } }
 .ov-rull-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ov-rull-hint[hidden] { display: none; }   /* relative: de skjulte tekstene i cellene (.skjult) holdes inne i rulleboksen */
 .ov-rutenett { --ov-sb: 118px; width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }

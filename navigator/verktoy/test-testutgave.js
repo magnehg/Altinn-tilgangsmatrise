@@ -1233,7 +1233,7 @@ print(json.dumps([a, b]))
   sjekk('Rediger tekster: av igjen', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'false' && !(await finnes(side, '[data-tu-tekst]')));
 
   // ---------- tema ----------
-  for (const tema of ['lune', 'kontrollrom', 'petrol']) {
+  for (const tema of ['kartotek', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
     await side.keyboard.press('Escape');

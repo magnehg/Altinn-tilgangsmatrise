@@ -210,7 +210,7 @@ export const T = {
   sendtLikt: 'Samme melding vises om adressen er kjent eller ikke, så ingen kan sjekke hvem som er registrert.',
   sendPaaNytt: 'Send på nytt',
   sendPaaNyttOm: (s) => `Send på nytt (om ${s} s)`,
-  brukAnnenEpost: 'Bruk en annen e-post',
+  brukAnnenEpost: 'Tilbake til innlogging',
   ikkeFaattTittel: 'Ikke fått e-posten?',
   ikkeFaattPunkter: [
     'Sjekk søppelpost og karantene. Avsender er tilganger.no.',

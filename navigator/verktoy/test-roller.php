@@ -1278,7 +1278,13 @@ sjekk('adressen er borte fra lagringen', trim((string) shell_exec('grep -rlF ' .
 sjekk('nøkkelen virker ikke lenger', hent('GET', '/api/konto', null, n($N2))['status'] === 401);
 $L = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
 sjekk('endringene står i loggen, med maskert adresse når kontoen er slettet', ($L[0]['type'] ?? '') === 'redaktor.forlot' && ($L[0]['av'] ?? '') === 'd***@eksempel.kommune.no');
-$NE2 = logg_inn($EIER)['nokkel'];
+$NE = logg_inn($EIER)['nokkel']; // logger ut den gamle nøkkelen
+$NE2 = hent('POST', '/api/konto/passord/inn', ['epost' => $EIER, 'passord' => 'fire blå hester løper'])['json']['nokkel'] ?? '';
+// Innlogging med passord gjør kontoen til en Min side-konto. Lenger ned slettes en konto som ikke er det.
+$fil = trim((string) shell_exec('grep -rlF ' . escapeshellarg($EIER) . ' ' . escapeshellarg("$LAGRING/kontoer")));
+$kf = json_decode((string) file_get_contents($fil), true);
+unset($kf['minSide']);
+file_put_contents($fil, json_encode($kf));
 sjekk('logg inn i en nettleser til (egen nøkkel)', strlen($NE2) === 43 && $NE2 !== $NE);
 $x = hent('POST', '/api/konto/ut', null, n($NE2));
 sjekk('logg ut (glem i denne nettleseren)', $x['status'] === 200 && hent('GET', '/api/konto', null, n($NE2))['status'] === 401 && hent('GET', '/api/konto', null, n($NE))['status'] === 200);

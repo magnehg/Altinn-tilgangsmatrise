@@ -187,6 +187,7 @@ function r_passord_inn(): array
         throw new RFeil('Feil e-postadresse eller passord. Har du glemt passordet, eller aldri valgt et, trykker du «Ny bruker eller glemt passord».', 401, 'passord');
     }
     r_slett(rsti('grenser', r_hash('passord|' . $kid) . '.json'));
+    $k['minSide'] = true;
     $nokkel = r_ny_nokkel($k);
     $fil = rsti('nokler', r_hash($nokkel) . '.json');
     r_skriv($fil, ['medPassord' => true] + r_les($fil));

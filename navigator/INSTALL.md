@@ -38,7 +38,7 @@ Kort om hvordan tilganger.no kjører:
 - **Siden** (`index.html`, `assets/`) er statiske filer. Webserveren leverer dem som de er.
 - **API-et** er én PHP-fil, `api/index.php`. Alt under `/api/` går dit. Ingen andre PHP-filer skal kunne kjøres over HTTP.
 - **Dataene** er flate JSON-filer i `navigator/data/`. Det trengs ingen database. Etter første henting ligger de i en versjonsmappe `data/.v-…`, og pekerfila `data/.aktiv` sier hvilken versjon som gjelder.
-- **Ditt arbeidsområde** (tidligere «Egne roller») lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med en lenke på e-post (SMTP).
+- **Ditt arbeidsområde** (tidligere «Egne roller») lagrer arbeidsområder, kontoer og lenker som JSON-filer i en egen *lagringsmappe utenfor webroten*. Innlogging skjer med e-postadresse og passord. Passordet velges med en lenke på e-post (SMTP).
 - **Oppdateringen** av dataene startes av et kall fra en annen server («ekstern ping»), fordi serveren ikke trenger egen cron.
 - **Koden** kan oppdateres automatisk fra grenen `main` på GitHub: en webhook sier fra, og en utruller som kjører som driftsbrukeren, lager en ny utgave, sjekker den, bytter og ruller tilbake ved feil (avsnitt 12).
 

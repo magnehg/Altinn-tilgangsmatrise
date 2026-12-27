@@ -465,9 +465,9 @@ $invToken = $m[1] ?? '';
 $forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no. Invitasjonen er sendt av kari.nordmann@kommune.no.\n\n"
     . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din.\n\n"
     . "Godta og logg inn:\nhttps://navigator.eksempel.no/#/roller/inn/$invToken\n\n"
-    . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
+    . "Lenken virker i 7 dager og kan brukes én gang. Har du ikke logget inn før, velger du et passord først. Senere logger du inn med e-postadressen og passordet.\n\n"
     . "Tilgangsprofilene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
-    . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
+    . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du har åpnet lenken og logget inn, og eieren kan trekke invitasjonen tilbake.\n\n"
     . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('invitasjon: teksten er nøyaktig som ventet, uten lenker fra navnet og med avsenderens adresse', $tekst === $forventet, "\n" . $tekst);

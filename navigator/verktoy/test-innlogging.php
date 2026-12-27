@@ -224,6 +224,16 @@ sjekk('gammel innlogging kan ikke fjerne passordet', (kall('DELETE', 'konto/pass
 $n = med_lenke('ola@eksempel.no')['nokkel'];
 sjekk('passordet kan fjernes', kall('DELETE', 'konto/passord', [], $n)['passord'] === false);
 
+$red = 'red@eksempel.no';
+kall('POST', $sti, ['epost' => $red], $eier['nokkel']);
+kall('POST', 'konto/inn', ['token' => siste_token($red), 'passord' => $P]);
+$rn = $inn($P, $red)['nokkel'] ?? '';
+$mid = current(array_filter(kall('GET', 'arbeidsomrade/' . $eier['arbeidsomrade'], null, $eier['nokkel'])['medlemmer'] ?? [], fn($m) => $m['rolle'] !== 'eier'))['id'] ?? '';
+$r = kall('DELETE', "$sti/$mid", [], $eier['nokkel']);
+sjekk('en fjernet redaktør beholder kontoen og passordet', $r['s'] === 200 && kall('GET', 'konto', null, $rn)['s'] === 200 && $inn($P, $red)['s'] === 200, [$mid, $r]);
+med_lenke($red, ['passord' => $P]);
+sjekk('samme passord valgt på nytt logger også ut andre nettlesere', kall('GET', 'konto', null, $rn)['s'] === 401);
+
 echo "Google\n";
 $r = ekstern('google', $google('g1', 'kari@gmail.com'));
 $nk = $r['nokkel'] ?? '';

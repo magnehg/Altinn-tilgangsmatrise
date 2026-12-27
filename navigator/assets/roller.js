@@ -559,7 +559,7 @@ function visVelgPassord(token, epost, kallenavn) {
     btn.disabled = true;
     try { await fullfor(await rapi('POST', 'konto/inn', { token, passord: pw.value, kallenavn: skjema.querySelector('#r-kallenavn').value })); } catch (f) {
       if (!gyldig()) return;
-      if (['brukt', 'utlopt', 'ugyldig'].includes(f.kode)) { visLenkeFeil(f); return; }
+      if (['brukt', 'utlopt', 'ugyldig'].includes(f.kode)) { visLenkeFeil(f); midt().querySelector('h1').focus(); return; }
       visFeil(feil, f, f.kode === 'passord' ? pw : null); btn.disabled = false;
     }
   } }, h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, T.velgPassordTittel), h('p', { class: 'r-epost-vist' }, epost), avsnitt(T.velgPassordTekst, 'r-tekst'),

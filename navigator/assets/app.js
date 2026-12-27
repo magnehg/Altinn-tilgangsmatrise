@@ -1197,7 +1197,7 @@ function tilgangsfigur(u) {
     : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
   const vei = (v, t) => `<button type="button" data-tf-vei="${v}" aria-pressed="${figurVei === v}">${t}</button>`;
   return `<figure class="tilgangsfigur" data-vei="${figurVei}">
-<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk (Folkeregisteret)' : 'Automatisk (Enhetsregisteret)')}${vei('manuell', forPerson ? 'Manuell (Tilgangsstyring)' : 'Manuell (Tilgangsstyrer)')}</div>
+<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk <span>(Folkeregisteret)</span>' : 'Automatisk <span>(Enhetsregisteret)</span>')}${vei('manuell', forPerson ? 'Manuell <span>(Tilgangsstyring)</span>' : 'Manuell <span>(Tilgangsstyrer)</span>')}</div>
 <div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
 <div class="tf-giver tf-rolle">${person(rolleMerke)}${giver}

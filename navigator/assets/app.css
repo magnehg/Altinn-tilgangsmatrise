@@ -823,7 +823,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
    og filterraden er de samme som på de andre sidene. */
 .forside { max-width: 1000px; margin: 0 auto; }
 /* Snarveiene: én samlet boks med fire felt, to i bredden (ett i bredden på telefon). Ikon, navn og pil på første linje, forklaringen under navnet. */
-.forside-snarveier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 24px 0 4px; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.forside-snarveier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 24px 0 0; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .snarvei {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; column-gap: 12px; row-gap: 4px; align-items: center; align-content: start;
   min-height: 56px; padding: 14px 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
@@ -840,7 +840,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .snarvei-om { grid-column: 2 / -1; color: var(--text2); font-size: 14px; line-height: 1.45; }
 .snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--l3); border-radius: 5px; color: var(--ok); font-size: 15px; font-weight: 700; line-height: 1; }
 .snarvei:hover .snarvei-navn { text-decoration: underline; text-underline-offset: 0.18em; }
-.forside-figur { margin-top: 32px; }
+.forside-figur { margin-top: 12px; }
 /* Hjørnemerker (+), som i bakgrunnsbildet. */
 .forside-figur:not(.kart-maks) { position: relative; border-radius: 0; overflow: visible; }
 .forside-figur:not(.kart-maks)::before {
@@ -848,7 +848,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   --pluss: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13'%3E%3Cpath d='M6.5 0V13M0 6.5H13' stroke='%23000'/%3E%3C/svg%3E");
   mask: var(--pluss) 0 0, var(--pluss) 100% 0, var(--pluss) 0 100%, var(--pluss) 100% 100%; mask-repeat: no-repeat;
 }
-.forside-om { grid-template-columns: minmax(0, 1fr); margin: 32px 0 0; }
+.forside-om { grid-template-columns: minmax(0, 1fr); margin: 12px 0 0; }
 .forside-om .snarvei { border-radius: 9px; }
 .forside-eksempler { margin-top: 32px; }
 .forside-eksempler h2 { margin: 0; font-size: 17px; font-weight: 700; }
@@ -887,6 +887,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 /* forsiden: eksemplene står i høyremenyen. Midtkolonnen med figuren trenger mer bredde enn på de andre sidene, så
    høyremenyen står ved siden av fra ca. 1 100 px og under innholdet på smalere skjerm. */
 .forside-modus .midt { flex-basis: 640px; }
+.forside-modus .kolonner { gap: 12px; } /* samme luft mellom alle boksene på forsiden */
 .velg { margin: 0 0 28px; }
 /* Velgeren i toppfeltet. Under 1000 px vises bare ikonene, og under 361 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
 .topp-velg { flex: none; }
@@ -908,6 +909,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 @container (max-width: 170px) { .forside-hoyre .boks h3 { flex-direction: column; align-items: flex-start; gap: 4px; } } /* ikon og tittel får ikke plass på én linje */
 .forside-hoyre .boks p { font-size: 14px; }
 .forside-hoyre .boks .smaa-tall { flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 12px; }
+@media (max-width: 1051px) { .forside-hoyre .todelt { margin-top: 0; } } /* kolonnene ligger under hverandre */
 @media (max-width: 380px) { .forside-hoyre .todelt { gap: 8px; } .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 17px; } }
 .forside-hoyre .ogsa { margin-top: 0; background: var(--surface); border-color: var(--l3); }
 .forside-eksempler li:last-child .hvor { color: var(--ok); } /* samme farge som «E» */
@@ -916,7 +918,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
   .forside-eksempler li:not(:last-child) .hvor { color: var(--text2); }
   .forside-eksempler li:last-child .hvor { background: var(--okSoft); }
 }
-.forside-hoyre .forside-nytt { margin-bottom: 16px; }
+.forside-hoyre .velg, .forside-hoyre .forside-nytt { margin-bottom: 12px; }
 .forside-nytt h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .forside-nytt .hvor { white-space: nowrap; }
 .forside-nytt + .etikett { margin-top: 32px; }

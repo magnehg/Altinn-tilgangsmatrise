@@ -1,0 +1,464 @@
+<?php
+/**
+ * tilganger.no – innlogging med passord og med Google, Microsoft og Facebook. Lastes av api/roller.php.
+ * Alt er av til det slås på under 'innlogging' i konfig/roller.php. Engangslenken på e-post virker alltid.
+ *
+ * Kontoen er e-postadressen (r_konto_id). En ekstern innlogging kobles til kontoen i koblinger/<hmac(leverandør|id)>.json.
+ * Adressen fra leverandøren brukes bare direkte når leverandøren går god for den (r_ekstern_sikker_epost). Ellers må den
+ * bekreftes med en lenke på e-post, så ingen kommer inn på en annens konto ved å oppgi adressen hos leverandøren.
+ *
+ *   GET    /api/konto/innlogging         → {passord, leverandorer: [google, …]} (det som er slått på)
+ *   POST   /api/konto/passord/inn        {epost, passord} → som konto/inn
+ *   PUT    /api/konto/passord            {passord, gammelt?}  krever det gamle passordet eller en ny innlogging (403 «fersk»)
+ *   DELETE /api/konto/passord
+ *   POST   /api/konto/ekstern            {leverandor, bind, koble?} → {url} hos leverandøren. koble: til kontoen som er innlogget
+ *   GET    /api/konto/retur/{leverandør} hit sender leverandøren brukeren; sendes videre til #/roller/retur/…
+ *   POST   /api/konto/ekstern/inn        {state, kode, bind} → som konto/inn, {koblet}, {bekreft} eller {trengerEpost}
+ *   POST   /api/konto/ekstern/epost      {state, bind, epost}: adressen når leverandøren ikke ga en
+ *   DELETE /api/konto/ekstern/{leverandør}
+ * bind er en tilfeldig verdi nettleseren beholder: bare nettleseren som startet innloggingen, kan fullføre den.
+ */
+declare(strict_types=1);
+
+if (!defined('DATANAVIGATOR_API')) {
+    http_response_code(403);
+    exit;
+}
+
+const R_LEVERANDORER = [
+    'google' => ['navn' => 'Google', 'innlogging' => 'https://accounts.google.com/o/oauth2/v2/auth', 'token' => 'https://oauth2.googleapis.com/token'],
+    'microsoft' => ['navn' => 'Microsoft', 'innlogging' => 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+        'token' => 'https://login.microsoftonline.com/common/oauth2/v2.0/token'],
+    'facebook' => ['navn' => 'Facebook', 'innlogging' => 'https://www.facebook.com/v24.0/dialog/oauth',
+        'token' => 'https://graph.facebook.com/v24.0/oauth/access_token', 'meg' => 'https://graph.facebook.com/v24.0/me'],
+];
+const R_MS_PRIVAT = '9188040d-6c67-4c5b-b112-36a304b66dad'; // «tenant» for private Microsoft-kontoer
+const R_EKSTERN_LEVETID = 900;   // fra knappen til retur: 15 min
+const R_FERSK = 900;             // nytt passord og ny kobling krever innlogging de siste 15 min
+const R_PASSORD_MIN = 12;
+const R_PASSORD_MAKS = 200;
+
+/** Innstillingene for leverandøren, eller null når den ikke er slått på. */
+function r_leverandor(string $navn): ?array
+{
+    $k = rk()['innlogging'][$navn] ?? null;
+    if (!isset(R_LEVERANDORER[$navn]) || !is_array($k) || ($k['klientId'] ?? '') === '' || ($k['hemmelighet'] ?? '') === '') {
+        return null;
+    }
+    // Testene kjører mot en falsk leverandør. Bare i utvikling.
+    return (r_utvikling() ? $k['adresser'] ?? [] : []) + R_LEVERANDORER[$navn] + ['klientId' => (string) $k['klientId'], 'hemmelighet' => (string) $k['hemmelighet']];
+}
+
+function r_maater(): array
+{
+    return ['passord' => (rk()['innlogging']['passord'] ?? false) === true,
+        'leverandorer' => array_values(array_filter(array_keys(R_LEVERANDORER), fn($n) => r_leverandor($n) !== null))];
+}
+
+/** @return array{0:int,1:array} */
+function r_innlogging_rute(array $d, string $m): array
+{
+    $n = count($d);
+    $ukjent = fn() => throw new RFeil('Ukjent rute.', 404, 'rute');
+    if ($d[0] === 'innlogging' && $n === 1) {
+        r_metode($m, ['GET']);
+        return [200, r_maater()];
+    }
+    if ($d[0] === 'passord' && r_maater()['passord']) {
+        if ($n === 1) {
+            r_metode($m, ['PUT', 'DELETE']);
+            return $m === 'PUT' ? r_passord_sett() : r_passord_fjern();
+        }
+        if ($n === 2 && $d[1] === 'inn') {
+            r_metode($m, ['POST']);
+            return r_passord_inn();
+        }
+    }
+    if ($d[0] === 'retur' && $n === 2) {
+        r_metode($m, ['GET']);
+        return r_leverandor($d[1]) === null ? $ukjent() : r_ekstern_retur();
+    }
+    if ($d[0] === 'ekstern') {
+        if ($n === 1) {
+            r_metode($m, ['POST']);
+            return r_ekstern_start();
+        }
+        if ($n === 2 && in_array($d[1], ['inn', 'epost'], true)) {
+            r_metode($m, ['POST']);
+            return $d[1] === 'inn' ? r_ekstern_inn() : r_ekstern_epost();
+        }
+        if ($n === 2 && isset(R_LEVERANDORER[$d[1]])) {
+            r_metode($m, ['DELETE']);
+            return r_ekstern_fjern($d[1]);
+        }
+    }
+    $ukjent();
+}
+
+/* ---------- felles ---------- */
+
+/** Logger inn kontoen, og lager den hvis adressen er ny. Adressen må være bekreftet. */
+function r_logg_inn(string $epost, ?array $kobling = null): array
+{
+    $kid = r_konto_id($epost);
+    $k = r_konto($kid) ?? ['id' => $kid, 'epost' => $epost, 'opprettet' => time(), 'arbeidsomrader' => [], 'invitasjoner' => [], 'nokler' => []];
+    if ($kobling !== null) {
+        r_koble($k, $kobling);
+    }
+    $nokkel = r_ny_nokkel($k);
+    r_lagre_konto($k);
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'minSide' => true]];
+}
+
+/** Hvordan kontoen kan logges inn på (Min side). */
+function r_innlogging_vis(array $k): array
+{
+    return ['passord' => isset($k['passord']), 'koblinger' => array_keys($k['koblinger'] ?? []), 'mulig' => r_maater()];
+}
+
+/** Nøkkelen i en nettleser varer i et år. Nye måter å logge inn på krever derfor at personen nettopp har logget inn. */
+function r_krev_fersk(array $k, bool $utenPassord = false): void
+{
+    $n = r_les(rsti('nokler', $k['_nokkel'] . '.json')) ?? [];
+    if ((int) ($n['opprettet'] ?? 0) < time() - R_FERSK || ($utenPassord && ($n['medPassord'] ?? false))) {
+        throw new RFeil('Bekreft at det er deg: logg inn med en lenke på e-post først.', 403, 'fersk');
+    }
+}
+
+/** Beskjed om endringen til adressen. Endringen gjelder også om e-posten ikke kommer fram. */
+function r_meld_endring(string $epost, string $hva): void
+{
+    r_laas_opp();
+    try {
+        r_send_trygt(fn() => r_send_epost($epost, ...r_brev_endring($hva)));
+    } finally {
+        r_laas();
+    }
+}
+
+function r_brev_endring(string $hva): array
+{
+    return ['Innloggingen din på tilganger.no er endret', "Hei!\n\n$hva\n\nVar det ikke deg? Logg inn med en lenke på e-post, og velg nytt passord eller fjern koblingen på Min side:\n"
+        . r_basis_url() . "#/roller/logg-inn\n\nHilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n"];
+}
+
+/* ---------- passord ---------- */
+
+function r_passord_les(mixed $v): string
+{
+    if (!is_string($v) || !mb_check_encoding($v, 'UTF-8') || mb_strlen($v) > R_PASSORD_MAKS) {
+        throw new RFeil('Passordet kan ha høyst ' . R_PASSORD_MAKS . ' tegn.', 400, 'passord');
+    }
+    // æøå kan skrives på to måter, avhengig av tastaturet
+    return class_exists('Normalizer') ? (Normalizer::normalize($v, Normalizer::FORM_C) ?: $v) : $v;
+}
+
+/** bcrypt leser bare 72 byte, så passordet hashes til fast lengde først. */
+function r_passord_form(string $p): string
+{
+    return base64_encode(hash('sha384', $p, true));
+}
+
+function r_passord_inn(): array
+{
+    $b = r_kropp();
+    $epost = r_normal_epost($b['epost'] ?? null);
+    $p = r_passord_form(r_passord_les($b['passord'] ?? null));
+    $kid = r_konto_id($epost);
+    r_grense('passord-ip|' . r_ip(), 60);
+    r_grense('passord|' . $kid, 10);
+    $hash = r_konto($kid)['passord'] ?? null;
+    r_laas_opp(); // hashingen er treg med vilje
+    // Uten passord hashes det likevel, så tiden ikke røper om adressen finnes.
+    $ok = $hash === null ? password_hash($p, PASSWORD_DEFAULT) === '' : password_verify($p, $hash);
+    r_laas();
+    $k = r_konto($kid);
+    if (!$ok || $k === null || ($k['passord'] ?? null) !== $hash) {
+        throw new RFeil('Feil e-postadresse eller passord. Har du glemt passordet, kan du logge inn med en lenke på e-post.', 401, 'passord');
+    }
+    r_slett(rsti('grenser', r_hash('passord|' . $kid) . '.json'));
+    $nokkel = r_ny_nokkel($k);
+    $fil = rsti('nokler', r_hash($nokkel) . '.json');
+    r_skriv($fil, ['medPassord' => true] + r_les($fil));
+    r_lagre_konto($k);
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'minSide' => true]];
+}
+
+function r_passord_sett(): array
+{
+    $k = r_innlogget();
+    $b = r_kropp();
+    $nytt = r_passord_les($b['passord'] ?? null);
+    if (mb_strlen($nytt) < R_PASSORD_MIN) {
+        throw new RFeil('Passordet må ha minst ' . R_PASSORD_MIN . ' tegn.', 400, 'passord');
+    }
+    if (count(array_unique(mb_str_split(mb_strtolower($nytt)))) < 5 || str_contains(mb_strtolower($nytt), explode('@', $k['epost'])[0])
+        || preg_match('/^(passord|password|qwerty|tilganger)[\W\d_]*$/i', $nytt)) {
+        throw new RFeil('Passordet er for lett å gjette. Bruk for eksempel fire tilfeldige ord.', 400, 'passord');
+    }
+    $gammelt = $k['passord'] ?? null;
+    $harGammelt = $gammelt !== null && ($b['gammelt'] ?? '') !== '';
+    if ($harGammelt) {
+        r_grense('passord|' . $k['id'], 10);
+        $g = r_passord_form(r_passord_les($b['gammelt']));
+    } else {
+        r_krev_fersk($k, $gammelt !== null);
+    }
+    r_laas_opp();
+    $riktig = !$harGammelt || password_verify($g, $gammelt);
+    $hash = $riktig ? password_hash(r_passord_form($nytt), PASSWORD_DEFAULT) : '';
+    r_laas();
+    if (!$riktig) {
+        throw new RFeil('Det gamle passordet er feil.', 400, 'gammelt');
+    }
+    $k = r_innlogget();
+    if (($k['passord'] ?? null) !== $gammelt) {
+        throw new RFeil('Passordet er endret et annet sted. Prøv igjen.', 409, 'endret');
+    }
+    $k['passord'] = $hash;
+    // Andre nettlesere logges ut: har noen andre vært inne, er de ute nå.
+    foreach (array_diff($k['nokler'], [$k['_nokkel']]) as $h) {
+        r_slett(rsti('nokler', "$h.json"));
+    }
+    $k['nokler'] = [$k['_nokkel']];
+    r_lagre_konto($k);
+    r_meld_endring($k['epost'], $gammelt === null ? 'Du kan nå logge inn med passord.' : 'Passordet ditt er endret. Andre nettlesere er logget ut.');
+    return [200, r_innlogging_vis($k)];
+}
+
+function r_passord_fjern(): array
+{
+    $k = r_innlogget();
+    unset($k['passord']);
+    r_lagre_konto($k);
+    return [200, r_innlogging_vis($k)];
+}
+
+/* ---------- Google, Microsoft og Facebook ---------- */
+
+function r_kobling_sti(string $leverandor, string $sub): string
+{
+    return rsti('koblinger', hash_hmac('sha256', "kobling|$leverandor|$sub", r_hemmelighet()) . '.json');
+}
+
+/** Kobler {leverandor, sub} til kontoen. Kontoen må lagres etterpå. */
+function r_koble(array &$k, array $kobling): void
+{
+    ['leverandor' => $l, 'sub' => $sub] = $kobling;
+    $sti = r_kobling_sti($l, $sub);
+    $eier = r_les($sti)['konto'] ?? null;
+    if ($eier !== null && $eier !== $k['id'] && (r_konto($eier)['koblinger'][$l] ?? null) === basename($sti, '.json')) {
+        throw new RFeil('Kontoen hos ' . R_LEVERANDORER[$l]['navn'] . ' er alt koblet til en annen e-postadresse på tilganger.no.', 409, 'koblet');
+    }
+    if (isset($k['koblinger'][$l])) {
+        r_slett(rsti('koblinger', $k['koblinger'][$l] . '.json'));
+    }
+    r_skriv($sti, ['konto' => $k['id']]);
+    $k['koblinger'][$l] = basename($sti, '.json');
+}
+
+function r_slett_koblinger(array $k): void
+{
+    foreach ($k['koblinger'] ?? [] as $h) {
+        r_slett(rsti('koblinger', "$h.json"));
+    }
+}
+
+function r_ekstern_fjern(string $l): array
+{
+    $k = r_innlogget();
+    if (isset($k['koblinger'][$l])) {
+        r_slett(rsti('koblinger', $k['koblinger'][$l] . '.json'));
+        unset($k['koblinger'][$l]);
+        r_lagre_konto($k);
+    }
+    return [200, r_innlogging_vis($k)];
+}
+
+function r_retur_adresse(string $leverandor): string
+{
+    return r_basis_url() . 'api/konto/retur/' . $leverandor;
+}
+
+function r_bind(mixed $v): string
+{
+    if (!is_string($v) || !preg_match('/^[A-Za-z0-9_-]{43}\z/', $v)) {
+        throw new RFeil('Innloggingen må fullføres i nettleseren du startet den i. Prøv igjen.', 400, 'bind');
+    }
+    return r_hash($v);
+}
+
+function r_ekstern_start(): array
+{
+    $b = r_kropp();
+    $navn = is_string($b['leverandor'] ?? null) ? $b['leverandor'] : '';
+    $l = r_leverandor($navn) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
+    r_grense('ekstern-ip|' . r_ip(), 60);
+    $data = ['type' => 'ekstern', 'leverandor' => $navn, 'bind' => r_bind($b['bind'] ?? null), 'opprettet' => time(),
+        'utloper' => time() + R_EKSTERN_LEVETID, 'brukt' => null, 'nonce' => r_token(), 'verifier' => r_token()];
+    if (($b['koble'] ?? false) === true) {
+        $k = r_innlogget();
+        r_krev_fersk($k);
+        $data['koble'] = $k['id'];
+    }
+    $state = r_token();
+    r_lagre_lenke(r_hash($state), $data);
+    $q = ['client_id' => $l['klientId'], 'redirect_uri' => r_retur_adresse($navn), 'response_type' => 'code', 'state' => $state];
+    $q += $navn === 'facebook' ? ['scope' => 'email'] : ['scope' => 'openid email', 'nonce' => $data['nonce'], 'prompt' => 'select_account',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $data['verifier'], true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256'];
+    return [200, ['url' => $l['innlogging'] . '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986)]];
+}
+
+/** Gjør ingenting med koden: den legges bak #, og nettleseren som startet innloggingen, sender den inn med POST. */
+function r_ekstern_retur(): array
+{
+    $g = fn(string $n) => is_string($_GET[$n] ?? null) ? $_GET[$n] : '';
+    $ok = preg_match('/^[A-Za-z0-9_-]{43}\z/', $g('state')) && $g('code') !== '' && strlen($g('code')) <= 4096;
+    header('Location: ' . r_basis_url() . '#/roller/retur/' . ($ok ? $g('state') . '/' . rawurlencode($g('code')) : 'avbrutt'), true, 302);
+    return [0, []];
+}
+
+/** Lenkefilen for en påbegynt innlogging. Den kan bare brukes av nettleseren som startet, og bare én gang. */
+function r_ekstern_ta(array $b, string $type): array
+{
+    $feil = fn() => throw new RFeil('Innloggingen ble avbrutt eller tok for lang tid. Prøv igjen.', 410, 'utlopt');
+    $state = $b['state'] ?? null;
+    $l = is_string($state) && preg_match('/^[A-Za-z0-9_-]{43}\z/', $state) ? r_lenke(r_hash($state)) : null;
+    if ($l === null || $l['type'] !== $type || (int) $l['utloper'] < time() || !hash_equals($l['bind'], r_bind($b['bind'] ?? null))) {
+        $feil();
+    }
+    r_slett(rsti('lenker', r_hash($state) . '.json'));
+    return $l;
+}
+
+function r_ekstern_inn(): array
+{
+    $b = r_kropp();
+    $l = r_ekstern_ta($b, 'ekstern');
+    $navn = $l['leverandor'];
+    $lev = r_leverandor($navn) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
+    $kode = $b['kode'] ?? null;
+    if (!is_string($kode) || $kode === '' || strlen($kode) > 4096) {
+        throw new RFeil('Innloggingen ble avbrutt. Prøv igjen.', 400, 'kode');
+    }
+    r_laas_opp();
+    try {
+        ['sub' => $sub, 'epost' => $epost, 'sikker' => $sikker] = r_ekstern_hvem($navn, $lev, $l, $kode);
+    } catch (RuntimeException $e) {
+        r_feillogg("innlogging med $navn feilet: " . $e->getMessage());
+        throw new RFeil("Innloggingen med {$lev['navn']} virket ikke. Prøv igjen, eller logg inn med en lenke på e-post.", 502, 'leverandor');
+    } finally {
+        r_laas();
+    }
+    $kobling = ['leverandor' => $navn, 'sub' => $sub];
+    if (isset($l['koble'])) {
+        $k = r_innlogget();
+        if ($k['id'] !== $l['koble']) {
+            throw new RFeil('Du har logget inn med en annen e-postadresse imens. Prøv igjen.', 409, 'konto');
+        }
+        r_koble($k, $kobling);
+        r_lagre_konto($k);
+        r_meld_endring($k['epost'], "Du kan nå logge inn med {$lev['navn']}.");
+        return [200, ['koblet' => $navn] + r_innlogging_vis($k)];
+    }
+    $sti = r_kobling_sti($navn, $sub);
+    $k = r_konto((string) (r_les($sti)['konto'] ?? ''));
+    if ($k !== null && ($k['koblinger'][$navn] ?? null) === basename($sti, '.json')) {
+        return r_logg_inn($k['epost']);
+    }
+    if ($sikker) {
+        $finnes = r_konto(r_konto_id($epost)) !== null;
+        $svar = r_logg_inn($epost, $kobling);
+        if ($finnes) {
+            r_meld_endring($epost, "Du kan nå logge inn med {$lev['navn']}.");
+        }
+        return $svar;
+    }
+    if ($epost !== null) {
+        return r_ekstern_bekreft($epost, $kobling, $l['bind']);
+    }
+    $state = r_token();
+    r_lagre_lenke(r_hash($state), ['type' => 'ekstern-epost', 'kobling' => $kobling, 'bind' => $l['bind'], 'opprettet' => time(),
+        'utloper' => time() + R_EKSTERN_LEVETID, 'brukt' => null]);
+    return [200, ['trengerEpost' => $state, 'leverandor' => $navn]];
+}
+
+function r_ekstern_epost(): array
+{
+    $b = r_kropp();
+    $epost = r_normal_epost($b['epost'] ?? null);
+    $l = r_ekstern_ta($b, 'ekstern-epost');
+    return r_ekstern_bekreft($epost, $l['kobling'], $l['bind']);
+}
+
+/** Sender den vanlige engangslenken. Koblingen lages når den åpnes i den samme nettleseren (se r_lenke_bruk). */
+function r_ekstern_bekreft(string $epost, array $kobling, string $bind): array
+{
+    [, $svar] = r_lenke_til($epost, ['kobling' => $kobling, 'bind' => $bind]);
+    return [202, ['bekreft' => $epost] + $svar];
+}
+
+/** Kaller leverandøren og gir svaret som JSON-objekt. */
+function r_ekstern_kall(string $url, ?array $skjema, array $hoder = []): array
+{
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', ...$hoder]] + ($skjema === null ? [] : [CURLOPT_POSTFIELDS => http_build_query($skjema, '', '&')]));
+    $t = curl_exec($c);
+    $status = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    $d = is_string($t) ? json_decode($t, true) : null;
+    if ($status !== 200 || !is_array($d)) {
+        // Bare feilkoden: resten av svaret kan ha personopplysninger.
+        $kode = is_array($d) ? ($d['error']['type'] ?? $d['error'] ?? '') : curl_error($c);
+        throw new RuntimeException("HTTP $status " . (is_string($kode) ? substr($kode, 0, 100) : ''));
+    }
+    return $d;
+}
+
+/**
+ * Hvem som logget inn: {sub, epost|null, sikker}. ID-tokenet kommer rett fra leverandøren over TLS, så signaturen trenger
+ * ikke å sjekkes (OpenID Connect Core 3.1.3.7, punkt 6). Resten av feltene sjekkes.
+ */
+function r_ekstern_hvem(string $navn, array $lev, array $l, string $kode): array
+{
+    $svar = r_ekstern_kall($lev['token'], ['client_id' => $lev['klientId'], 'client_secret' => $lev['hemmelighet'], 'code' => $kode,
+        'grant_type' => 'authorization_code', 'redirect_uri' => r_retur_adresse($navn)] + ($navn === 'facebook' ? [] : ['code_verifier' => $l['verifier']]));
+    if ($navn === 'facebook') {
+        $t = (string) ($svar['access_token'] ?? '');
+        $c = r_ekstern_kall($lev['meg'] . '?' . http_build_query(['fields' => 'id,email', 'appsecret_proof' => hash_hmac('sha256', $t, $lev['hemmelighet'])]),
+            null, ["Authorization: Bearer $t"]);
+        $c['sub'] = $c['id'] ?? null;
+    } else {
+        $c = json_decode((string) base64_decode(strtr(explode('.', (string) ($svar['id_token'] ?? ''))[1] ?? '', '-_', '+/')), true);
+        $tid = is_string($c['tid'] ?? null) ? $c['tid'] : '';
+        $iss = $navn === 'google' ? ['https://accounts.google.com', 'accounts.google.com']
+            : (preg_match('/^[0-9a-f-]{36}\z/', $tid) ? ["https://login.microsoftonline.com/$tid/v2.0"] : []);
+        if (!is_array($c) || !in_array($c['iss'] ?? null, $iss, true) || ($c['aud'] ?? null) !== $lev['klientId']
+            || (int) ($c['exp'] ?? 0) < time() - 60 || !hash_equals($l['nonce'], (string) ($c['nonce'] ?? ''))) {
+            throw new RuntimeException('ugyldig ID-token');
+        }
+    }
+    if (!is_string($c['sub'] ?? null) || $c['sub'] === '') {
+        throw new RuntimeException('svaret mangler id');
+    }
+    try {
+        $epost = r_normal_epost($c['email'] ?? null);
+    } catch (RFeil) {
+        $epost = null;
+    }
+    return ['sub' => $c['sub'], 'epost' => $epost, 'sikker' => $epost !== null && r_ekstern_sikker_epost($navn, $c, $epost)];
+}
+
+/**
+ * Om leverandøren går god for at personen har adressen nå. Google gjør det for Gmail og for domener de drifter (hd). I
+ * Microsoft Entra kan en administrator skrive hvilken som helst adresse, så bare private kontoer og adresser i et bekreftet
+ * domene (xms_edov) godtas. Facebook lover det ikke.
+ */
+function r_ekstern_sikker_epost(string $navn, array $c, string $epost): bool
+{
+    return match ($navn) {
+        'google' => in_array($c['email_verified'] ?? false, [true, 'true'], true) && (str_ends_with($epost, '@gmail.com') || ($c['hd'] ?? '') !== ''),
+        'microsoft' => $c['tid'] === R_MS_PRIVAT || in_array($c['xms_edov'] ?? false, [true, 'true', 1, '1'], true),
+        default => false,
+    };
+}

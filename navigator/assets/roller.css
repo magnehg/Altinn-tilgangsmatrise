@@ -507,3 +507,28 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .r-folg .til-kart { margin: 0; }
 .r-folg-valg { margin-top: 24px; }
 .r-folg-valg legend { font-weight: 600; float: left; }
+
+/* Min side og innloggingen */
+.r-konto-navn[href] { color: inherit; }
+.r-ms { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 24px; }
+.r-ms > div { display: grid; gap: 20px; }
+.r-ms .r-kort { display: grid; gap: 12px; }
+.r-ms .r-kort p { margin: 0; }
+.r-ms-liste { list-style: none; margin: 0; padding: 0; }
+.r-ms-liste > li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--l2); }
+.r-ms-liste > li:first-child { border-top: 0; }
+.r-ms-liste > li > div:not(.r-knapperad), .r-ms-liste > li > form { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.r-ms-liste .r-mini { display: block; }
+.r-ms-liste .r-ik { flex: none; width: 24px; justify-content: center; }
+.r-ms-liste .kloss { width: 24px; height: 24px; display: block; }
+.r-ms-tittel { margin-top: 24px; }
+.r-ms .endr-dag { margin: 0; padding: 0; }
+.r-ms .endr-dag li { display: block; padding: 12px 0; }
+.r-ms .endr-dag summary { padding-left: 0; }
+.r-passord-skjema { display: grid; gap: 14px; }
+.r-lev { display: grid; gap: 10px; }
+#r-logginn .r-knapp { justify-content: center; min-height: 44px; }
+.r-lev-logo { display: inline-flex; flex: none; width: 24px; justify-content: center; }
+.r-eller { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--muted); font-size: 15px; }
+.r-eller::before, .r-eller::after { content: ''; flex: 1; height: 1px; background: var(--l4); }
+@media (max-width: 900px) { .r-ms { grid-template-columns: minmax(0, 1fr); } }

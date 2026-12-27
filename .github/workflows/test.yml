@@ -54,6 +54,9 @@ jobs:
       - name: Egne roller (test-roller.php)
         run: php navigator/verktoy/test-roller.php 8791
 
+      - name: Innlogging og Min side (test-innlogging.php)
+        run: php navigator/verktoy/test-innlogging.php 8795
+
       - name: E-post med SMTP (test-smtp.php)
         run: php navigator/verktoy/test-smtp.php 8781
 

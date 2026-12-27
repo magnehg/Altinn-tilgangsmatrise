@@ -953,9 +953,9 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .velg-for button { padding: 0 8px; }
   .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-/* Smalt vindu: søkefeltet på linjen under, mens velgeren og tannhjulet står igjen ved logoen. Under 390 px er det ikke plass
+/* Smalt vindu: søkefeltet på linjen under, mens velgeren og tannhjulet står igjen ved logoen. Under 440 px er det ikke plass
    til velgeren der, så den står ved siden av søkefeltet. */
-@media (max-width: 699px) {
+@media (max-width: 799px) {
   .topp-indre { row-gap: 10px; }
   .merke { flex: 0 1 auto; min-width: 0; }
   .merke:has(~ .roller-konto:not([hidden])) { flex: 1 1 100%; }
@@ -965,13 +965,13 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 }
 @media (min-width: 521px) and (max-width: 799px) { .merke-navn { font-size: 28px; } }
 @media (max-width: 520px) { .merke-logo { width: 45px; height: 37px; } }
-@media (max-width: 459px) {
+@media (max-width: 499px) {
   .merke { gap: 7px; }
   .merke-logo { width: 39px; height: 32px; }
   .merke-navn { font-size: 21px; }
   .merke-beta { display: none; }
 }
-@media (max-width: 389px) {
+@media (max-width: 439px) {
   .merke { margin-right: auto; }
   .merke-navn { font-size: 24px; }
   .sok { flex: 1 1 160px; }
@@ -1567,3 +1567,5 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 @media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }
 @media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } }
+/* Min side / Logg inn i topplinjen. I Ditt arbeidsområde står kontoen i #roller-konto. */
+.roller-modus #konto-knapp { display: none; }

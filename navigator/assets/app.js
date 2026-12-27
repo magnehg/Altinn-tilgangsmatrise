@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.21.0';
+const APPVERSJON = '0.22.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -37,7 +37,7 @@ const GJELDER_FOR = {
   PrivatePerson: 'Privatperson', LegalEntityEnterprise: 'Virksomhet', Company: 'Selskap (underenhet)',
   BankruptcyEstate: 'Konkursbo', SelfRegisteredUser: 'Selvregistrert bruker',
 };
-const TYPENAVN = { pakke: 'Tilgangspakker', tjeneste: 'Tjenester', rolle: 'Roller', eier: 'Tjenesteeiere' };
+const TYPENAVN = { samling: 'Samlinger', pakke: 'Tilgangspakker', tjeneste: 'Tjenester', rolle: 'Roller', eier: 'Tjenesteeiere' };
 const RADGRENSE = 200;
 const MANEDER = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 
@@ -597,6 +597,7 @@ const MM_SMAL = window.matchMedia('(max-width: 900px)');
 /** 901–1099 px: tre kolonner i panelet, og Særskilt står under Allment (den korteste kolonnen), se byggPanel(). */
 const MM_TRE = window.matchMedia('(max-width: 1099px)');
 const VERGEMAL = 'Vergemål';
+const DODSBO = 'Digitalt dødsbo'; // ikke et fullmaktsområde i Altinn: fire roller fra domstolene, uten tilgangspakker
 const mm = {
   apen: false, dialog: false, forh: null, kilde: null,
   timer: 0, fokusTimer: 0, over: null, pos: null, forrigePos: null, sistFlytt: 0,
@@ -628,11 +629,13 @@ function mmKolonner({ samle = true } = {}) {
   const org = grupper('Organisasjon');
   const per = grupper('Person');
   const kol = org.map((g) => ({ tittel: g.navn, antall: g.omrader.length, under: [{ navn: null, omrader: g.omrader }] }));
+  const dodsbo = { navn: DODSBO, omrader: [] };
   if (per.length && !org.length) {
     per.forEach((g) => kol.push({ tittel: g.navn, antall: g.omrader.length, under: [{ navn: null, omrader: g.omrader }] }));
+    kol[0].under.push(dodsbo);
   } else if (per.length) {
     kol.push({ tittel: 'Privatpersoner', antall: per.reduce((n, g) => n + g.omrader.length, 0),
-      under: per.map((g) => ({ navn: g.navn, omrader: g.omrader, samle: samle && g.navn === VERGEMAL && g.omrader.length > 1 })) });
+      under: [...per.map((g) => ({ navn: g.navn, omrader: g.omrader, samle: samle && g.navn === VERGEMAL && g.omrader.length > 1 })), dodsbo] });
   }
   return kol;
 }
@@ -640,7 +643,7 @@ const mmSamleTekst = (g) => (g === VERGEMAL ? 'Alle vergemålsområder' : 'Alle 
 const mmFold = (s) => String(s).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a');
 /** Siden for et nivå over områdene: Privatperson, Virksomheter eller en av gruppene i Altinn. */
 const nivaId = (navn) => mmFold(navn).replace(/^privatpersoner$/, 'privatperson'); // adressen har entall
-const nivaLenke = (navn) => '#/omrader?gruppe=' + encodeURIComponent(nivaId(navn));
+const nivaLenke = (navn) => (navn === DODSBO ? '#/rolleliste?gruppe=dodsbo' : '#/omrader?gruppe=' + encodeURIComponent(nivaId(navn)));
 const mmTall = (n, en, flere) => `<span class="tall">${fmt(n)}<span class="skjult"> ${n === 1 ? en : flere}</span></span>`;
 
 /** Knappen i filterraden: antallet følger «Data for». Panelet tegnes på nytt hvis det står åpent. */
@@ -686,7 +689,7 @@ function byggPanel() {
         const her = vergemalHer && u.navn === VERGEMAL;
         return `${tittel}<ul class="mm-liste"><li><button type="button" class="mm-omr mm-samle${her ? ' mm-her' : ''}" data-samle="${esc(u.navn)}" aria-controls="mm-forh"${her ? ' aria-current="location"' : ''}><span class="navn">${esc(mmSamleTekst(u.navn))}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(u.omrader.length, 'område', 'områder')}</button></li></ul>`;
       }
-      return `${tittel}<ul class="mm-liste">${u.omrader.map(rad).join('')}</ul>`;
+      return u.omrader.length ? `${tittel}<ul class="mm-liste">${u.omrader.map(rad).join('')}</ul>` : tittel;
     }).join('');
     return `<div class="mm-kol" role="group" aria-labelledby="mm-g-${i}" data-gruppe="${esc(k.tittel)}"><h2 class="mm-gtittel" id="mm-g-${i}"><a href="${nivaLenke(k.tittel)}"><span>${esc(k.tittel)}</span></a>${mmTall(k.antall, 'område', 'områder')}</h2>${deler}</div>`;
   }).join('');
@@ -725,6 +728,7 @@ function tegnForh(nokkel, tvang = false) {
     const omr = tilstand.omrader.filter((o) => o.gruppetype === 'Person' && o.gruppe === gr);
     tittel = gr;
     under = `${pl(omr.length, 'område', 'områder')} · ${pl(omr.reduce((n, o) => n + o.pakker.length, 0), 'pakke', 'pakker')}`;
+    apne = `<a class="mm-apne" href="${nivaLenke(gr)}"><span>Åpne samlingen <span aria-hidden="true">→</span></span></a>`;
     liste = omr.map((o) => {
       const her = o.id === g.omrade;
       return `<li><a class="mm-pakke${her ? ' mm-her' : ''}" href="${lenke('omrade', o.id)}"${her ? ' aria-current="location"' : ''}><span class="prikk" aria-hidden="true"></span><span class="navn">${esc(o.navn)}${her ? '<span class="skjult"> (du er her)</span>' : ''}</span>${mmTall(o.pakker.length, 'pakke', 'pakker')}</a></li>`;
@@ -826,7 +830,7 @@ function byggDialog() {
 <ul class="mm-d-pakker" id="mm-dp-${i}"${apen ? '' : ' hidden'}><li class="mm-d-apne-rad"><a class="mm-d-pakke mm-d-apne" href="${lenke('omrade', o.id)}"><span class="navn">Åpne området<span class="skjult"> ${esc(o.navn)}</span> <span aria-hidden="true">→</span></span></a></li>${pakker}</ul></li>`;
   };
   const grupper = kol.map((k, i) => `<section class="mm-d-gruppe" id="mm-dg-${i}" aria-labelledby="mm-dgt-${i}"><h3 class="mm-d-gtittel" id="mm-dgt-${i}" tabindex="-1"><a href="${nivaLenke(k.tittel)}"><span>${esc(k.tittel)}</span></a>${mmTall(k.antall, 'område', 'områder')}</h3>
-${k.under.map((u) => `<div class="mm-d-under">${u.navn ? `<h4 class="mm-under"><a href="${nivaLenke(u.navn)}">${esc(u.navn)}</a></h4>` : ''}<ul class="mm-d-liste">${u.omrader.map(omrRad).join('')}</ul></div>`).join('')}</section>`).join('');
+${k.under.map((u) => `<div class="mm-d-under">${u.navn ? `<h4 class="mm-under"><a href="${nivaLenke(u.navn)}">${esc(u.navn)}</a></h4>` : ''}${u.omrader.length ? `<ul class="mm-d-liste">${u.omrader.map(omrRad).join('')}</ul>` : ''}</div>`).join('')}</section>`).join('');
   const antall = tilstand.omrader.length;
   d.innerHTML = `<div class="mm-d-hode"><h2 class="mm-d-tittel" id="mm-d-tittel" tabindex="-1">Fullmaktsområder</h2><button type="button" class="knapp sekundar mm-lukk" data-mm-lukk>${mmLukkIkon}Lukk</button></div>
 <div class="mm-d-verktoy"><div class="mm-d-sok"><label class="skjult" for="mm-filter">Filtrer fullmaktsområdene og pakkene</label><svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg><input id="mm-filter" class="felt" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer ${fmt(antall)} områder"></div>
@@ -1172,7 +1176,7 @@ const radInn = (type, innhold, liten = false) => `${radIkon(type, liten)}<span c
 /** Som radInn, men uten ikon når typen er ukjent (null), f.eks. en rolle som ikke er av en av typene med ikon. */
 const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] || GIS_IKON[type] ? radInn(type, innhold, liten) : innhold);
 /** Ikonet for et søketreff: rollene etter hva de er (API-et gir gruppen), ellers etter typen. */
-const treffType = (t) => (t.type === 'rolle' ? rolleType(t) : t.type);
+const treffType = (t) => (t.type === 'rolle' ? rolleType(t) : t.type === 'samling' ? (t.navn === DODSBO ? 'er' : 'omrade') : t.type);
 /** Navnet på en tjeneste (med «E» etter når den kan gis enkeltvis) og tjenesteeieren under. */
 const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
 function begrens(liste) {
@@ -2435,7 +2439,7 @@ async function visSok(rute, nr) {
     tegnSmuler([{ tekst: 'Søk' }]);
     return;
   }
-  const treff = await api('sok', { ekstra: { q, grense: '200' } });
+  const treff = [...samlinger(q), ...await api('sok', { ekstra: { q, grense: '200' } })];
   if (nr !== tilstand.teller) return;
   const grupper = grupperTreff(treff);
   $('#innhold').innerHTML = `<div class="inn">${etikettLinje([null, 'Søk'], filterLedd())}
@@ -2542,7 +2546,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
  * Samme mønster som #/enkelttilganger: etikett, h1, ingress, fakta, filterskjema, statuslinje (aria-live), liste og et
  * høyrepanel «Om …». Filteret står i adressen (#/pakker?q=…&omrade=…), så adressen kan deles. Tallet på siden er det
  * det samme som /api/meta teller med samme «Data for». */
-const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis'], rolleliste: ['q'] };
+const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis'], rolleliste: ['q', 'gruppe'] };
 function listeFilter(side, q) {
   const p = new URLSearchParams(q || '');
   const f = {};
@@ -2608,7 +2612,8 @@ function listeNiva(niva, f) {
 }
 function listePakker(f) {
   const sok = sokTekst(f);
-  const grupper = omraderMedPakker().filter((o) => !f.omrade || o.id === f.omrade)
+  const niva = f.omrade && omradeNiva(f.omrade);
+  const grupper = (niva ? niva.omr : omraderMedPakker().filter((o) => !f.omrade || o.id === f.omrade))
     .map((o) => ({ o, p: o.pakker.filter((p) => !sok || fold(p.navn).includes(sok)) })).filter((g) => g.p.length);
   const n = grupper.reduce((s, g) => s + g.p.length, 0);
   const html = grupper.map((g) => kortGruppe(`<a href="${lenke('omrade', g.o.id)}">${esc(g.o.navn)}</a>`, pl(g.p.length, 'pakke', 'pakker'), g.p.map((p) => radHtml(lenke('pakke', p.id),
@@ -2637,6 +2642,28 @@ function listeRoller(d, f) {
   return { html: html || ingenTreff('roller'), n, status: n ? (andre.length ? `${fmt(n)} roller og områder` : pl(n, 'rolle', 'roller')) : 'Ingen roller passer med filteret.' };
 }
 
+/** #/rolleliste?gruppe=dodsbo: rollene i Digitalt dødsbo samlet, med tjenestene som følger av dem. */
+function sideDodsbo(d, f) {
+  const roller = d.andre.filter((r) => r.gruppe === 'dodsbo');
+  const tj = new Map();
+  for (const x of d.dodsbo) for (const { tjeneste: t } of x.direkteTilganger) { const y = tj.get(t.id) || { ...t, roller: [] }; y.roller.push(x.rolle.navn); tj.set(t.id, y); }
+  return {
+    etikett: 'Roller', h1: DODSBO, smule: DODSBO, sti: [{ tekst: 'Roller', href: '#/rolleliste' }], sokNavn: 'Søk i Digitalt dødsbo',
+    ingress: 'Rollene arvinger kan ha i et dødsbo, og tjenestene som følger av dem. Rollene gis av tingretten eller av arvingene selv, og gir ingen tilgangspakker.',
+    fakta: [[roller.length, 'Roller'], [tj.size, 'Tjenester']],
+    felt: [sokFeltHtml('liste-q', 'Søk i rollene og tjenestene', 'Navn på rolle eller tjeneste', f.q)],
+    tegn: () => {
+      const sok = sokTekst(f), passer = (t) => !sok || fold(t).includes(sok), merk = (t) => (sok ? uthev(t, f.q.trim()) : esc(t));
+      const r = roller.filter((x) => passer(x.navn)), t = [...tj.values()].filter((x) => passer(x.tittel)).sort((a, b) => a.tittel.localeCompare(b.tittel, 'nb'));
+      const html = (r.length ? kortGruppe('Roller', pl(r.length, 'rolle', 'roller'), r.map((x) => radHtml(lenke('rolle', x.id), merk(x.navn), [esc(x.beskrivelse)], `<span class="liste-tall">${pl(x.antallTjenester, 'tjeneste', 'tjenester')}</span>`)).join(''), 'ld-roller') : '')
+        + (t.length ? kortGruppe('Tjenester', pl(t.length, 'tjeneste', 'tjenester'), t.map((x) => radHtml(lenke('tjeneste', x.id), merk(x.tittel) + enkMerke(x.enkeltvis), [esc(x.roller.length === roller.length ? 'Følger av alle rollene' : 'Følger av ' + x.roller.join(', '))], '', 'tjeneste')).join(''), 'ld-tjenester') : '');
+      return { html: html || ingenTreff('roller eller tjenester'), n: r.length + t.length, status: r.length + t.length ? `${pl(r.length, 'rolle', 'roller')} og ${pl(t.length, 'tjeneste', 'tjenester')}` : 'Ingen roller eller tjenester passer med filteret.' };
+    },
+    om: ['Om Digitalt dødsbo', 'Hva er Digitalt dødsbo?', `<p>Digitalt dødsbo er en løsning for oppgjøret etter et dødsfall.</p>
+<p>Det er ikke et fullmaktsområde i Altinn. Her er rollene og tjenestene samlet på ett sted.</p>`],
+  };
+}
+
 /** Sidene: tekstene og hvordan listen tegnes. data er svaret fra API-et (tjenester og rolleliste) eller null. */
 function listeSide(side, d, f) {
   const u = tilstand.meta.utvalg;
@@ -2663,7 +2690,8 @@ function listeSide(side, d, f) {
     }
     case 'pakker': {
       const om = omraderMedPakker();
-      if (f.omrade && !om.some((o) => o.id === f.omrade)) f.omrade = '';
+      if (f.omrade && !om.some((o) => o.id === f.omrade) && !omradeNiva(f.omrade)) f.omrade = '';
+      const samling = OMRADE_HOVED.flatMap(([gt, navn]) => { const o = om.filter((x) => x.gruppetype === gt); return o.length ? [navn, ...omradeGrupper(o).map(([g]) => g)] : []; });
       return {
         etikett: 'Tilgangspakker', h1: 'Tilgangspakker', smule: 'Tilgangspakker', sokNavn: 'Søk i tilgangspakkene',
         ingress: 'En tilgangspakke gir tilgang til en samling tjenester. Tilgangspakker i Altinn kan deles ut, eller følge automatisk av en rolle.',
@@ -2671,7 +2699,7 @@ function listeSide(side, d, f) {
         fakta: [[om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker'], [om.length, 'Fullmaktsområder'], [u.tjenesterIPakker, 'Tjenester i pakkene']],
         felt: [sokFeltHtml('liste-q', 'Søk i pakkene', 'Navn på pakken', f.q),
           velgGruppertHtml('liste-omrade', 'Fullmaktsområde', [['', 'Alle fullmaktsområder']],
-            OMRADE_HOVED.map(([gt, navn]) => [navn, om.filter((o) => o.gruppetype === gt).map((o) => [o.id, o.navn])]), f.omrade)],
+            [['Samlinger', samling.map((navn) => [nivaId(navn), navn])], ...OMRADE_HOVED.map(([gt, navn]) => [navn, om.filter((o) => o.gruppetype === gt).map((o) => [o.id, o.navn])])], f.omrade)],
         tegn: () => listePakker(f),
         om: ['Om tilgangspakker', 'Hva er en tilgangspakke?', `<p>En tilgangspakke gir tilgang til mange tjenester på én gang. Tjenesteeieren bestemmer hvilke pakker tjenesten er med i.</p>
 <p>Noen pakker følger automatisk av en rolle, for eksempel daglig leder i Enhetsregisteret. Andre må deles ut av den som har tilgang til å gi dem videre.</p>
@@ -2698,6 +2726,8 @@ ${alle ? '' : '<p>Tjenestene har ingen gruppe i kildene. Med «Data for» viser 
       };
     }
     default: {
+      if (f.gruppe === 'dodsbo' && d.dodsbo.length) return sideDodsbo(d, f);
+      f.gruppe = '';
       // Med «Data for» viser listen bare rollene som gjelder; tekstene nevner bare dem.
       const er = d.roller.filter((r) => r.gruppe === 'er').length;
       const iGruppe = (g) => d.andre.filter((r) => r.gruppe === g).length;
@@ -2724,8 +2754,9 @@ const LISTE_IKON = { omrader: 'omrade', pakker: 'pakke', tjenester: 'tjeneste', 
 async function visListe(rute, nr) {
   const side = rute.side;
   const d = side === 'tjenester' ? await api('tjenester') : side === 'rolleliste' ? await api('rolleliste') : null;
-  if (nr !== tilstand.teller) return;
   const f = listeFilter(side, rute.q);
+  if (d && f.gruppe === 'dodsbo') d.dodsbo = await Promise.all(d.andre.filter((r) => r.gruppe === 'dodsbo').map((r) => api('rolle/' + encodeURIComponent(r.id))));
+  if (nr !== tilstand.teller) return;
   const fra = { ...f };
   const s = listeSide(side, d, f);
   // listeSide nullstiller filterverdier som ikke finnes med valgt «Data for» (eller er ugyldige). Da skal adressen vise det samme som skjermen.
@@ -3914,12 +3945,22 @@ let sokNr = 0;
 let sokFor = 'alle'; // «Data for» i det siste søket
 let aktiv = -1;
 
+/** Samlingene over fullmaktsområdene (Vergemål, Bransje …) og Digitalt dødsbo som passer med søket. Står først i treffene. */
+function samlinger(q) {
+  const l = OMRADE_HOVED.flatMap(([gt, navn]) => {
+    const omr = omraderMedPakker().filter((o) => o.gruppetype === gt);
+    return omr.length ? [[navn, omr], ...omradeGrupper(omr)] : [];
+  }).map(([navn, omr]) => ({ type: 'samling', navn, undertekst: `${pl(omr.length, 'fullmaktsområde', 'fullmaktsområder')} · ${pl(omr.reduce((n, o) => n + o.pakker.length, 0), 'tilgangspakke', 'tilgangspakker')}` }));
+  if (tilstand.for !== 'virksomhet') l.push({ type: 'samling', navn: DODSBO, undertekst: 'Roller fra domstolene' });
+  return l.filter((x) => fold(x.navn).includes(fold(q)));
+}
 function grupperTreff(treff) {
   const g = new Map();
   for (const t of treff) { if (!g.has(t.type)) g.set(t.type, []); g.get(t.type).push(t); }
   return [...g.entries()];
 }
 function treffLenke(t) {
+  if (t.type === 'samling') return nivaLenke(t.navn);
   return lenke(t.type, t.id);
 }
 function uthev(tekst, q) {
@@ -3964,7 +4005,7 @@ async function kjorSok() {
   sokFor = tilstand.for;
   let treff;
   try {
-    treff = await api('sok', { ekstra: { q, grense: '40' } });
+    treff = [...samlinger(q), ...await api('sok', { ekstra: { q, grense: '40' } })];
   } catch (f) {
     if (nr !== sokNr) return;
     sokListe.innerHTML = `<div class="sok-tom">Søket feilet. ${esc(f.message)}</div>`;

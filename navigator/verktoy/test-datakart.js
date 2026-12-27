@@ -1031,6 +1031,18 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForFunction(() => decodeURIComponent(adr()) === '#/omrader?q=vergemål');
     const ov = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.textContent));
     const ovg = await side.$$eval('#liste-innhold .liste-under', (h) => h.map((x) => x.textContent).join('|'));
+    const saml = await side.evaluate(async () => {
+      const vent = async (s, ok = () => true) => { for (let i = 0; i < 160; i++) { const e = document.querySelector(s); if (e && ok(e)) return e; await new Promise((r) => setTimeout(r, 50)); } return null; };
+      const gaa = (h) => { location.hash = h; };
+      const forste = async (q, id) => { gaa('#/sok/' + encodeURIComponent(q)); await vent('.h1', (e) => e.textContent.includes(q)); const a = await vent('#innhold .kort .rad'); return a.closest('section').getAttribute('aria-labelledby') + ' ' + adr(a.getAttribute('href')); };
+      const ut = { v: await forste('vergemål'), d: await forste('dødsbo'), ingen: await forste('a-melding') };
+      gaa('#/pakker?omrade=vergemal'); await vent('#liste-omrade', (e) => e.value === 'vergemal'); ut.p = document.querySelector('#liste-status').textContent;
+      gaa('#/rolleliste?gruppe=dodsbo'); await vent('#ld-tjenester'); ut.b = document.querySelector('.h1').textContent + ' ' + document.querySelector('#liste-status').textContent;
+      gaa('#/rolleliste?gruppe=tull'); await vent('.h1', (e) => e.textContent === 'Roller'); ut.t = adr();
+      return ut;
+    });
+    sjekk('samlinger: Vergemål og Digitalt dødsbo står først i søket, Vergemål kan velges i filteret for pakkene, og Digitalt dødsbo har egen side', saml.v === 's-samling #/omrader?gruppe=vergemal' && saml.d === 's-samling #/rolleliste?gruppe=dodsbo' && !/samling/.test(saml.ingen)
+      && saml.p === '41 tilgangspakker i 15 fullmaktsområder' && saml.b === 'Digitalt dødsbo 4 roller og 4 tjenester' && saml.t === '#/rolleliste', JSON.stringify(saml));
     sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ovg === 'Vergemål', ov.length + ' ' + ovg);
     await side.fill('#liste-q', 'zzzz');
     await side.waitForFunction(() => adr() === '#/omrader?q=zzzz');
@@ -3227,7 +3239,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny: panelet legger seg over innholdet (siden flytter seg ikke), med et slør bak fra filterraden og ned', p.midt.t === midtFor.t && p.midt.l === midtFor.l && !!p.slor && p.slor.t <= p.linje.b + 1 && p.slor.b >= p.vh && p.slorFarge !== 'rgba(0, 0, 0, 0)', JSON.stringify([p.midt, midtFor, p.slor]));
     sjekk('megameny: ingen role="menu" eller menuitem (disclosure-mønsteret)', !p.meny);
     sjekk('megameny: kolonnene Allment (7), Bransje (10), Særskilt (4) og Privatpersoner (25) som grupper med synlige overskrifter', p.kol.map((k) => `${k.tittel}:${k.antall}`).join('|') === 'Allment:7|Bransje:10|Særskilt:4|Privatpersoner:25' && p.kol.every((k) => k.rolle === 'group' && k.synlig), JSON.stringify(p.kol));
-    sjekk('megameny: Privatpersoner har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
+    sjekk('megameny: Privatpersoner har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål|Digitalt dødsbo' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
     sjekk('megameny: gjeldende område (Personale) har markørstrek, fet skrift, aria-current="location" og skjult «(du er her)»', p.her === 1 && /^Personale/.test(p.herTekst) && p.herFet >= 600 && p.herStrek && p.herSkjult === ' (du er her)', JSON.stringify([p.her, p.herTekst, p.herFet, p.herStrek]));
     sjekk('megameny: forhåndsvisningen viser gjeldende område med pakkene, gjeldende pakke (A-ordningen) med aria-current="page", «Åpne området» og en høflig live-region', p.forhTittel === 'Personale' && p.pakker === 9 && p.aktivPakke.startsWith('A-ordningen') && p.apne === '#/omrade/personale' && /mm-f-status/.test(p.live), JSON.stringify([p.forhTittel, p.pakker, p.aktivPakke, p.apne, p.live]));
     sjekk('megameny: bunnlinjen har tastaturhint, totaltallene og «Se alle i Figurer»', /Esc/.test(p.fot) && /46 områder · 223 pakker/.test(p.fot) && p.dk === 'Se alle i Figurer', p.fot);

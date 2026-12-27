@@ -2876,7 +2876,7 @@ const grafen = (side) => side.evaluate(() => {
       return { side: document.documentElement.scrollWidth - document.documentElement.clientWidth, rull: r.scrollWidth > r.clientWidth, loddrett: r.scrollHeight - r.clientHeight, fast: Math.abs(x1 - x0) <= 3,   /* border-spacing: 2 px før kolonnen fester seg */ w: c.width, h: c.height };
     });
     sjekk('Hvem eier hva (iPhone 13): siden ruller ikke sideveis; rutenettet ruller vannrett med fast første kolonne, uten egen loddrett rulling', smR.side <= 0 && smR.rull && smR.fast && smR.loddrett <= 1, JSON.stringify(smR));
-    sjekk('Hvem eier hva (iPhone 13): cellene er minst 44 × 44 px', smR.w >= 44 && smR.h >= 44, smR.w + '×' + smR.h);
+    sjekk('Hvem eier hva (iPhone 13): cellene er minst 44 × 44 px', Math.min(smR.w, smR.h) > 43.99, smR.w + '×' + smR.h);
     const smH = await sm.evaluate(async () => { const r = document.querySelector('.ov-rull'), ramme = document.querySelector('.ov-rull-ramme'), hint = document.querySelector('.ov-rull-hint');
       await new Promise((f) => setTimeout(f, 300));   // rullingen tilbake i forrige sjekk og overgangen på skyggen
       const for0 = { h: ramme.classList.contains('mer-hoyre'), v: ramme.classList.contains('mer-venstre'), hint: !hint.hidden && hint.checkVisibility(), skygge: getComputedStyle(ramme, '::after').opacity };

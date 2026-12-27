@@ -1104,6 +1104,8 @@ const grafen = (side) => side.evaluate(() => {
     }
     await side.click('.saml-b-ulike');
     // Handlingsfiguren: tallene stemmer med pakkene, pilen er tykkest der antallet er størst, resten foldes ut, og boksen styrer listen.
+    sjekk('sammenligning: merkene i figuren har full bredde, med A til venstre og B til høyre', await side.evaluate(() => { const l = [...document.querySelectorAll('.saml-figur .saml-skiller .saml-ulik')], w = l.map((e) => Math.round(e.getBoundingClientRect().width));
+      return l.length > 1 && w.every((x) => x === w[0]) && l.every((e) => (getComputedStyle(e).textAlign === 'right') === e.classList.contains('saml-kun-b')); }));
     const hf = () => side.evaluate(() => { const f = document.querySelectorAll('.saml-figur')[1], b = [...f.querySelectorAll('.saml-hb:not([hidden])')], w = [...f.querySelectorAll('.saml-piler path')].map((x) => Number(x.getAttribute('stroke-width')));
       return { rader: b.map((x) => [x.dataset.samlVis.slice(3), ...['a', 'b'].map((m) => Number(x.querySelector('.saml-t' + m).textContent.replace(/\D/g, '')))]), vente: b.reduce((n, x) => n + x.dataset.fra.length, 0), w, ok: w.every((x, i) => x > 0) && b.every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
     const hlFasit = await side.evaluate(async ([a, b]) => { const n = {}; for (const [i, id] of [a, b].entries()) for (const t of (await (await fetch('/api/pakke/' + id)).json()).tilganger) for (const hl of t.handlinger) (n[hl] ||= [0, 0])[i]++; return n; }, [PA, PB]);

@@ -52,13 +52,14 @@ Options -Indexes
 # Sikkerhetshoder. De samme står i nginx.conf.eksempel og i router.php (utviklingsserveren); test-api.php sjekker at
 # de er like, og at hashen i script-src er hashen av det innebygde skriptet i index.html (temaet settes før første
 # tegning). Endres det skriptet, må hashen endres alle tre stedene (test-api.php skriver ut den riktige).
+# Googles adresser brukes bare når den besøkende har sagt ja til besøksstatistikk (Google Tag Manager, se assets/app.js).
 # style-src trenger 'unsafe-inline' (style-attributter i Datakart og figurene); skrifttypene hentes fra Google Fonts.
 <IfModule mod_headers.c>
     # API-et setter noen av de samme hodene selv; fjern dem først, så de ikke står to ganger.
     Header onsuccess unset X-Content-Type-Options
     Header onsuccess unset Referrer-Policy
     Header onsuccess unset Strict-Transport-Security
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-V3wdtnWDUaUPfgjhhHI0ECki8HxR0m1m0wvVGXzfCn8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-V3wdtnWDUaUPfgjhhHI0ECki8HxR0m1m0wvVGXzfCn8=' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.analytics.google.com https://*.google-analytics.com https://*.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "same-origin"

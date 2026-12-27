@@ -108,6 +108,7 @@ jobs:
           for _ in $(seq 50); do curl -fsS -o /dev/null http://127.0.0.1:8765/api/meta && break; sleep 0.2; done
           node navigator/verktoy/test-adresser.js http://127.0.0.1:8765
           node navigator/verktoy/bygg-om-tekst.js http://127.0.0.1:8765 --sjekk
+          node navigator/verktoy/test-statistikk.js http://127.0.0.1:8765
           node navigator/verktoy/test-datakart.js http://127.0.0.1:8765 "$RUNNER_TEMP/bilder"
           kill %1
 

@@ -3318,10 +3318,10 @@ ${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect
 /** Figuren i «Slik kommer dataene hit»: kallene til Altinn, det serveren gjør, og det nettstedet viser. */
 function omDataflyt(a, varsler) {
   // Tallene uten eget felt i meta er runde: de telles i hentingen og endrer seg lite.
-  const kall = [['Lister over pakker, roller og tjenester', 3], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', 130, 'ca. '], ['Ikoner til fullmaktsområdene', a.omrader], ['Reglene for hver tjeneste', 3400, 'ca. ']];
+  const kall = [['Lister over pakker, roller og tjenester', 3], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', 130, true], ['Ikoner til fullmaktsområdene', a.omrader], ['Reglene for hver tjeneste', 3400, true]];
   const punkter = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   return `<ol class="om-flyt" data-fast="dataflyt">
-<li><h3>Altinn: kall i en full henting</h3><ul class="om-kall">${kall.map(([t, n, ca = '']) => `<li><span>${t}</span> <b>${ca}${fmt(n)}</b><i style="width:${n / 34}%"></i></li>`).join('')}</ul></li>
+<li><h3>Altinn: kall i en full henting</h3><ul class="om-kall">${kall.map(([t, n, ca]) => `<li><span>${t}</span> <b>${ca ? `ca. ${fmt(n)}` : fmt(n)}</b><i style="width:${n / 34}%"></i></li>`).join('')}</ul></li>
 <li class="hoved"><h3>Serveren vår</h3>${punkter(['Setter dataene sammen', varsler ? 'Stopper og varsler om avvik hvis noe feiler eller tallene faller uventet mye' : 'Stopper hvis noe feiler eller tallene faller uventet mye', 'Bytter ut alt på én gang og noterer hva som er endret'])}</li>
 <li><h3>tilganger.no</h3>${punkter(['Utforsk, søk og Datakart', 'Oppdateringer og varsler', 'Ditt arbeidsområde'])}</li></ol>`;
 }
@@ -3625,10 +3625,11 @@ function initHandlinger() {
     const va = e.target.closest('[data-vis-alle]');
     if (va) {
       // siden tegnes på nytt og knappen forsvinner: fokus går til den første raden som kom til
-      const kort = va.closest('.kort'), id = kort && kort.getAttribute('aria-labelledby'), n = kort ? kort.querySelectorAll('.rad').length : 0;
+      const alleKort = () => [...document.querySelectorAll('#innhold .kort')];
+      const kort = va.closest('.kort'), nr = alleKort().indexOf(kort), n = kort ? kort.querySelectorAll('.rad').length : 0;
       tilstand.visAlle = true;
       vis({ filterEndring: true }).then(() => {
-        const ny = id && document.activeElement === document.body && document.querySelectorAll(`#innhold [aria-labelledby="${CSS.escape(id)}"] .rad`)[n];
+        const ny = nr >= 0 && document.activeElement === document.body && alleKort()[nr]?.querySelectorAll('.rad')[n];
         if (ny) ny.focus({ preventScroll: true });
       });
     }

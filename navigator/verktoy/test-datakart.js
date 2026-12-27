@@ -1073,6 +1073,8 @@ const grafen = (side) => side.evaluate(() => {
     await side.click('a[href="#/sammenlign?a=' + PA + '"]');
     await side.waitForSelector('#saml-b');
     sjekk('sammenligning: knappen på pakkesiden fyller inn pakke A, og siden ber om den andre', await side.evaluate((a) => document.querySelector('#saml-a').value === a && /Velg to tilgangspakker/.test(document.querySelector('#saml-status').textContent), PA));
+    await side.waitForFunction(() => document.activeElement.classList.contains('h1')); // siden er ferdig tegnet
+    await side.focus('#saml-b');
     await side.selectOption('#saml-b', PB);
     await side.waitForSelector('[data-saml-vis]');
     const samlTall = () => side.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-saml-vis]')].map((k) => [k.dataset.samlVis, Number(k.textContent.match(/\((.*)\)/)[1].replace(/\D/g, ''))])));

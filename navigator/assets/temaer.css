@@ -8,6 +8,8 @@
  * og Kartotek), er kobber valgt så den skiller seg tydelig fra --ok (ΔE76 minst 29), fordi --ok også brukes
  * for leverandører i Datakart og skreddersydde pakker i Egne roller. */
 
+/* --valgt/--valgt-tekst: det valgte i velgere og faner, lagt til for hånd. Teksten har minst 4,5:1, og flaten minst 3:1 mot --surface. */
+
 /* Petrol */
 :root,
 [data-tema="petrol"] .topp :is(.sok, .innst-panel),
@@ -39,6 +41,7 @@
   --okInk: #6e430c;
   --kobber: #b4380f;
   --kobberInk: #962e0c;
+  --valgt: #2d5758; --valgt-tekst: #f2faf7;
 }
 
 /* Kontrollrom */
@@ -71,6 +74,7 @@
   --okInk: #f5c56f;
   --kobber: #f2734a;
   --kobberInk: #f79a78;
+  --valgt: #3f7188; --valgt-tekst: #ffffff;
 }
 
 /* Høy kontrast */
@@ -104,6 +108,7 @@
   --okInk: #0a0a0a;
   --kobber: #a5581c;
   --kobberInk: #8a4512;
+  --valgt: #0a0a0a; --valgt-tekst: #ffffff;
 }
 
 /* Kartotek */
@@ -136,6 +141,7 @@
   --okInk: #86231a;
   --kobber: #8a5612;
   --kobberInk: #70450d;
+  --valgt: #3d5069; --valgt-tekst: #f7f1e3;
 }
 
 /* Toppfeltet og snarveiene på forsiden: temaets egen mørke fargekombinasjon. Søket og innstillingspanelet i toppfeltet får
@@ -147,7 +153,7 @@
   --fokus-topp: #5fd3ef; --surface: #0d3247; --ink: #eef7fb; --text2: #cfe3ee; --muted: #abc9d9; --accent: #5fd3ef; --accentInk: #97e4f6; --accentSoft: #164860; --i2: #7ea5b8; --l1: #123c54; --l3: #275a75; --l5: #4d8099; --ab2: #4d8099; --ok: #f5c56f;
 }
 [data-tema="raster"] :is(.topp, nav.forside-snarveier) {
-  --fokus-topp: #ffd400; --surface: #0a0a0a; --ink: #ffffff; --text2: #f2f2f2; --muted: #d9d9d9; --accent: #ffd400; --accentInk: #ffd400; --accentSoft: #333333; --i2: #bdbdbd; --l1: #1f1f1f; --l3: #6b6b6b; --l5: #ffffff; --ab2: #ffd400; --ok: #ffd400;
+  --valgt: #2e2e2e; --fokus-topp: #ffd400; --surface: #0a0a0a; --ink: #ffffff; --text2: #f2f2f2; --muted: #d9d9d9; --accent: #ffd400; --accentInk: #ffd400; --accentSoft: #333333; --i2: #bdbdbd; --l1: #1f1f1f; --l3: #6b6b6b; --l5: #ffffff; --ab2: #ffd400; --ok: #ffd400;
 }
 [data-tema="kartotek"] :is(.topp, nav.forside-snarveier) {
   --fokus-topp: #a9c2ea; --surface: #1d3454; --ink: #f7f1e3; --text2: #dfdccf; --muted: #c5c9cf; --accent: #a9c2ea; --accentInk: #c3d5f2; --accentSoft: #2f4a73; --i2: #8fa2c0; --l1: #28426a; --l3: #46618c; --l5: #7089b0; --ab2: #7089b0; --ok: #f0b98a;

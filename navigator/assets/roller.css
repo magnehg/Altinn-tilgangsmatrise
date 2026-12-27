@@ -239,7 +239,7 @@ a.r-tjnavn:hover { text-decoration: underline; color: var(--accent); }
 .r-segment { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--l5); border-radius: 8px; }
 .r-segment-valg { border: 0; cursor: pointer; height: 38px; padding: 0 14px; border-radius: 6px; font-size: 15px; background: none; color: var(--text2); }
 .r-segment-valg:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
-.r-segment-valg[aria-selected="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+.r-segment-valg[aria-selected="true"] { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
 .r-pakkevalg { display: flex; flex-wrap: wrap; gap: 6px; }
 .r-grupper { display: flex; flex-direction: column; gap: 14px; }
 .r-gruppe { border: 1px solid var(--l3); border-radius: 8px; padding: 8px 12px 4px; }
@@ -301,7 +301,7 @@ tr.r-overlapp > * { background: color-mix(in srgb, var(--okSoft) 55%, transparen
 /* logg */
 .r-filterknapper { display: flex; flex-wrap: wrap; gap: 6px; }
 .r-filterknapp { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--l6); background: var(--surface); color: var(--text2); cursor: pointer; font: inherit; font-size: 15px; }
-.r-filterknapp[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
+.r-filterknapp[aria-pressed="true"] { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
 
 /* innstillinger */
 .r-innst { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }

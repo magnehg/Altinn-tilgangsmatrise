@@ -19,14 +19,14 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Forsiden til tilganger.no, med logoen og teksten «Skaper oversikt over tilgangsstyringen i Altinn».">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg?v=4" type="image/svg+xml">
 <script>
   // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
   // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
   (function () {
     var t = null;
     try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
-    var gyldige = ['petrol', 'kontrollrom', 'raster', 'terminal', 'kartotek'];
+    var gyldige = ['petrol', 'kontrollrom', 'raster', 'kartotek'];
     if (gyldige.indexOf(t) < 0) {
       t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
     }
@@ -36,7 +36,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Serif:wght@400&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/temaer.css">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/rapport.css">
@@ -48,11 +48,10 @@
 
 <header class="topp">
   <div class="topp-indre">
-    <a class="merke" href="#/" aria-label="tilganger.no Beta – Skaper oversikt over tilgangsstyringen i Altinn. Til forsiden">
-      <svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="60" height="60" rx="14" stroke-width="1.5" class="merke-bunn"></rect><g class="merke-ring" stroke-width="3.4"><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(90 32 32)"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(180 32 32)"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(270 32 32)"></path></g><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(90 32 32)" stroke-width="2" class="merke-blad"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(270 32 32)" stroke-width="2" class="merke-blad"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(180 32 32)" stroke-width="2" class="merke-hale"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" stroke-width="2" class="merke-nal"></path></svg>
+    <a class="merke" href="#/" aria-label="tilganger.no Beta. Til forsiden">
+      <svg aria-hidden="true" class="merke-logo" width="45" height="69" viewBox="4 -9 50 77"><g class="merke-plate"><path fill="#2f7f77" d="M5.31 43.24L46.04 66.76L46.04 19.72L5.31 -3.8Z"></path><path fill="#1f5954" d="M52.69 62.92L46.04 66.76L46.04 19.72L52.69 15.88Z"></path><path fill="#86b5b0" d="M11.96 -7.64L52.69 15.88L46.04 19.72L5.31 -3.8Z"></path></g><g transform="matrix(8.31 4.8 0 9.6 25.67 55)"><path class="merke-vei" d="M0-.8L-1.6-2.45L0-4.1L1.6-2.45H0V-.8" fill="none" stroke="#e3ecea" stroke-width="0.34" stroke-linejoin="round"></path><circle class="merke-oransje" cx="0" cy="-4.05" r="0.76" fill="#f0924a"/><circle class="merke-hvit" cx="-1.55" cy="-2.45" r="0.76" fill="#fff"/><circle class="merke-hvit" cx="1.55" cy="-2.45" r="0.76" fill="#fff"/><circle class="merke-gronn" cx="0" cy="-0.85" r="0.76" fill="#9fe0d4"/></g></svg>
       <span>
-        <span class="merke-navnlinje"><span class="merke-navn">tilganger.no</span> <span class="merke-beta" aria-hidden="true">Beta</span></span>
-        <span class="merke-under">Skaper oversikt over tilgangsstyringen i Altinn</span>
+        <span class="merke-navnlinje"><span class="merke-navn">tilganger<span>.no</span></span> <span class="merke-beta" aria-hidden="true">Beta</span></span>
       </span>
     </a>
 
@@ -95,7 +94,7 @@
   <div class="filterlinje" role="region" aria-label="Utvalg og visning">
     <nav class="omradevelger" id="omradevelger" aria-label="Fullmaktsområder">
       <button type="button" class="mm-knapp" id="mm-knapp" aria-expanded="false" aria-controls="mm-panel">
-        <svg aria-hidden="true" class="mm-knapp-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>
+        <svg aria-hidden="true" class="mm-knapp-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM8.1 5.85l3.9 2.25l3.9-2.25M12 8.1v4.5M7.9 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM4.0 12.75l3.9 2.25l3.9-2.25M7.9 15.0v4.5M16.1 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM12.2 12.75l3.9 2.25l3.9-2.25M16.1 15.0v4.5"></path></svg>
         <span class="mm-knapp-tekst">Fullmaktsområder</span>
         <span class="mm-antall" id="mm-antall" hidden></span>
         <svg aria-hidden="true" class="mm-knapp-pil" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>
@@ -106,8 +105,8 @@
     <div class="filter-hoyre">
     <nav class="visning" aria-label="Visning">
       <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
-      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
-      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Ditt arbeidsområde</a>
+      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5L3.5 7.5V19.5L9 17.5L15 19.5L20.5 17.5V13.5M9 5.5V17.5M9 5.5L10.6 6M15 15.3V19.5"></path><path d="M16.5 12.8C14 10 13 8.5 13 6.8a3.5 3.5 0 0 1 7 0C20 8.5 19 10 16.5 12.8z"></path></svg>Datakart</a>
+      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5L20 8V20.5L4 16z"></path><circle cx="8.4" cy="9" r="1.7"></circle><path d="M5.8 14c.3-1.8 1.3-2.6 2.7-2.2s2.4 1.7 2.7 3.7M14 11l3 .85M14 14.4l3 .85"></path></svg>Ditt arbeidsområde</a>
     </nav>
     </div>
   </div>

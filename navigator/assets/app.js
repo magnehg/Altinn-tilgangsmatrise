@@ -13,8 +13,7 @@
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
-  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'],
-  ['terminal', 'Terminal'], ['kartotek', 'Kartotek'],
+  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['kartotek', 'Kartotek'],
 ];
 const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
@@ -82,8 +81,24 @@ function brytbar(tekst) {
 }
 const ikonEl = (navn) => { const s = document.createElement('span'); s.className = 'ikon-boks'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = ikon[navn]; return s; };
 
+/* 3D-klossene i snarveiene og figuren på forsiden (viewBox 0 0 64 64). Fargene kommer fra .kloss i app.css. */
+const KLOSS = {
+  omrader: '<path class="kl-v" d="M19 35.52L32 43.02L32 18.53L19 11.03Z"></path><path class="kl-h" d="M45 35.52L32 43.02L32 18.53L45 11.03Z"></path><path class="kl-t" d="M32 3.52L45 11.03L32 18.53L19 11.03Z"></path><path class="kl-v" d="M2.58 45L15.58 52.51L15.58 36.7L2.58 29.2Z"></path><path class="kl-h" d="M28.58 45L15.58 52.51L15.58 36.7L28.58 29.2Z"></path><path class="kl-t" d="M15.58 21.69L28.58 29.2L15.58 36.7L2.58 29.2Z"></path><path class="kl-v" d="M35.42 45L48.42 52.51L48.42 42.23L35.42 34.73Z"></path><path class="kl-h" d="M61.42 45L48.42 52.51L48.42 42.23L61.42 34.73Z"></path><path class="kl-t" d="M48.42 27.22L61.42 34.73L48.42 42.23L35.42 34.73Z"></path><path class="kl-v" d="M19 54.48L32 61.98L32 56.45L19 48.95Z"></path><path class="kl-h" d="M45 54.48L32 61.98L32 56.45L45 48.95Z"></path><path class="kl-t" d="M32 41.45L45 48.95L32 56.45L19 48.95Z"></path>',
+  datakart: '<path class="kl-t" d="M25.27 18.68L38.09 19.43L13.1 33.86L0.28 33.12Z"></path><path class="kl-v" d="M38.09 19.43L50.9 33.48L25.91 47.91L13.1 33.86Z"></path><path class="kl-t" d="M50.9 33.48L63.72 34.22L38.73 48.66L25.91 47.91Z"></path><path class="kl-h" d="M0.28 33.12L13.1 33.86L13.1 36.22L0.28 35.48Z"></path><path class="kl-h" d="M13.1 33.86L25.91 47.91L25.91 50.28L13.1 36.22Z"></path><path class="kl-h" d="M25.91 47.91L38.73 48.66L38.73 51.02L25.91 50.28Z"></path><path class="kl-h" d="M63.72 34.22L38.73 48.66L38.73 51.02L63.72 36.59Z"></path><path class="kl-strek kl-tynn" d="M13.42 29.23L29.44 24.42L33.92 43.29L49.94 38.48"></path><ellipse class="kl-hull" cx="13.42" cy="29.23" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="29.44" cy="24.42" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="49.94" cy="38.48" rx="2.7" ry="1.57"></ellipse><path class="kl-nal" d="M33.92 43.29C31.92 36.29 25.92 33.29 25.92 26.29A8 8 0 0 1 41.92 26.29C41.92 33.29 35.92 36.29 33.92 43.29Z"></path><circle class="kl-hull" cx="33.92" cy="26.29" r="3"></circle>',
+  enkelt: '<path class="kl-v" d="M10.28 43.49L41.35 61.43L41.35 16.35L10.28 -1.59Z"></path><path class="kl-h" d="M47.32 57.98L41.35 61.43L41.35 16.35L47.32 12.9Z"></path><path class="kl-t" d="M16.25 -5.04L47.32 12.9L41.35 16.35L10.28 -1.59Z"></path><g transform="matrix(7.97 4.6 0 9.2 25.41 52.23)"><path class="kl-strek" d="M2.75-3.55H1.05V-1.05H2.75M1.05-2.3H2.4" transform="translate(-1.85 -.15)"></path></g>',
+  arbeid: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><g transform="translate(-2.6 0)"><circle class="kl-hull" cx="1.45" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M.4-.75V-.95A1.05 1.05 0 0 1 2.5-.95V-.75Z"></path><path class="kl-strek" d="M3.05-2.95H4.65M3.05-2H4.65M3.05-1.05H4.1"></path></g></g>',
+  register: '<g><path class="kl-arm" d="M18 45L7.5 48.5L6.5 38"></path><path class="kl-arm kl-klo" d="M1.6 29V33A4.9 4.9 0 0 0 11.4 33V29"></path><circle class="kl-ledd" cx="7.5" cy="48.5" r="3.2"></circle></g><g transform="matrix(-1 0 0 1 64 0)"><path class="kl-arm" d="M18 45L7.5 48.5L6.5 38"></path><path class="kl-arm kl-klo" d="M1.6 29V33A4.9 4.9 0 0 0 11.4 33V29"></path><circle class="kl-ledd" cx="7.5" cy="48.5" r="3.2"></circle></g><path class="kl-v" d="M18.28 54.5L32 62.42L32 45.86L18.28 37.94Z"></path><path class="kl-h" d="M45.72 54.5L32 62.42L32 45.86L45.72 37.94Z"></path><path class="kl-t" d="M32 30.02L45.72 37.94L32 45.86L18.28 37.94Z"></path><g transform="matrix(6.24 3.6 0 7.2 25.14 53.06)"><rect class="kl-hull" x="-0.5" y="-0.95" width="1" height="0.95" rx=".08"></rect></g><g transform="matrix(6.24 -3.6 0 7.2 38.86 53.06)"><rect class="kl-hull" x="-0.5" y="-0.95" width="1" height="0.95" rx=".08"></rect></g><path class="kl-v" d="M13.92 37.22L32 47.66L32 32.9L13.92 22.46Z"></path><path class="kl-h" d="M50.08 37.22L32 47.66L32 32.9L50.08 22.46Z"></path><path class="kl-t" d="M32 12.02L50.08 22.46L32 32.9L13.92 22.46Z"></path><g transform="matrix(6.24 3.6 0 7.2 22.96 42.44)"><circle class="kl-hull" cx="0" cy="-1.05" r=".68"></circle></g><g transform="matrix(6.24 -3.6 0 7.2 41.04 42.44)"><circle class="kl-hull" cx="0" cy="-1.05" r=".68"></circle></g><path class="kl-arm kl-klo" d="M32 22.5V13.5"></path><circle class="kl-ledd" cx="32" cy="12" r="3.2"></circle>',
+  pakke: '<path class="kl-v" d="M5.02 41L32 56.58L32 30.34L5.02 14.76Z"></path><path class="kl-h" d="M58.98 41L32 56.58L32 30.34L58.98 14.76Z"></path><path class="kl-t" d="M32 -0.82L58.98 14.76L32 30.34L5.02 14.76Z"></path><path class="kl-v" d="M42.3 5.13L48.69 8.82L21.7 24.39L15.31 20.71Z"></path><path class="kl-v" d="M15.31 20.71L21.7 24.39L21.7 32.59L15.31 28.91Z"></path>',
+  tjenester: '<path class="kl-v" d="M26.83 23.78L56.31 40.8L56.31 11.95L26.83 -5.08Z"></path><path class="kl-h" d="M59.2 39.14L56.31 40.8L56.31 11.95L59.2 10.28Z"></path><path class="kl-t" d="M29.72 -6.74L59.2 10.28L56.31 11.95L26.83 -5.08Z"></path><g transform="matrix(6.41 3.7 0 7.4 41.57 32.3)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M18.18 32.48L47.66 49.5L47.66 20.64L18.18 3.62Z"></path><path class="kl-h" d="M50.55 47.84L47.66 49.5L47.66 20.64L50.55 18.97Z"></path><path class="kl-t" d="M21.07 1.95L50.55 18.97L47.66 20.64L18.18 3.62Z"></path><g transform="matrix(6.41 3.7 0 7.4 32.92 40.99)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M9.53 41.17L39.01 58.19L39.01 29.33L9.53 12.31Z"></path><path class="kl-h" d="M41.89 56.53L39.01 58.19L39.01 29.33L41.89 27.67Z"></path><path class="kl-t" d="M12.42 10.65L41.89 27.67L39.01 29.33L9.53 12.31Z"></path><g transform="matrix(6.41 3.7 0 7.4 24.27 49.69)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
+  tjeneste: '<path class="kl-v" d="M9.68 37.05L46.33 58.21L46.33 22.33L9.68 1.17Z"></path><path class="kl-h" d="M49.92 56.14L46.33 58.21L46.33 22.33L49.92 20.26Z"></path><path class="kl-t" d="M13.27 -0.9L49.92 20.26L46.33 22.33L9.68 1.17Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.01 47.63)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
+  styrer: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><circle class="kl-hull" cx="-1.15" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M-2.2-.75V-.95A1.05 1.05 0 0 1-.1-.95V-.75Z"></path></g><g transform="matrix(7.97 4.6 0 9.2 25.62 46.09)"><path class="kl-hull" fill-rule="evenodd" d="M1.35-3.55A.85.85 0 1 1 1.349-3.55ZM1.35-3A.3.3 0 1 0 1.351-3ZM1.08-2.05H1.62V-1.65H2.1V-1.2H1.62V-.9H2.1V-.45H1.08Z"></path></g>',
+  virksomhet: '<path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g>',
+  person: '<path class="kl-v" d="M8 57V52C8 41 17 36 32 36V62H13A5 5 0 0 1 8 57Z"></path><path class="kl-h" d="M56 57V52C56 41 47 36 32 36V62H51A5 5 0 0 0 56 57Z"></path><circle class="kl-v" cx="32" cy="18" r="13.5"></circle><path class="kl-h" d="M32 4.5A13.5 13.5 0 0 1 32 31.5Z"></path><ellipse class="kl-topp" cx="28" cy="11.5" rx="6" ry="3.6"></ellipse>',
+  alle: '<g transform="translate(-8 -3.5)"><path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g></g><g transform="translate(27 23.5) scale(.63)"><path class="kl-v" d="M8 57V52C8 41 17 36 32 36V62H13A5 5 0 0 1 8 57Z"></path><path class="kl-h" d="M56 57V52C56 41 47 36 32 36V62H51A5 5 0 0 0 56 57Z"></path><circle class="kl-v" cx="32" cy="18" r="13.5"></circle><path class="kl-h" d="M32 4.5A13.5 13.5 0 0 1 32 31.5Z"></path><ellipse class="kl-topp" cx="28" cy="11.5" rx="6" ry="3.6"></ellipse></g>',
+};
+const kloss = (navn, kl = '') => `<svg class="kloss${navn === 'enkelt' ? ' kl-enkelt' : ''}${kl && ' ' + kl}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${KLOSS[navn]}</svg>`;
 const ikon = {
-  omrader: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>',
+  omrader: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM8.1 5.85l3.9 2.25l3.9-2.25M12 8.1v4.5M7.9 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM4.0 12.75l3.9 2.25l3.9-2.25M7.9 15.0v4.5M16.1 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM12.2 12.75l3.9 2.25l3.9-2.25M16.1 15.0v4.5"></path></svg>',
   apne: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>',
   filter: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5 H20 L14 12.5 V18 L10 20.5 V12.5 Z"></path></svg>',
   hjem: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 L12 4 L21 11.5 M5.5 9.8 V20 H10 V14.5 H14 V20 H18.5 V9.8"></path></svg>',
@@ -98,8 +113,8 @@ const ikon = {
   last: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V15 M7 10 L12 15 L17 10 M5 20 H19"></path></svg>',
   info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
   omkart: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
-  arbeidsomrade: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>',
-  kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
+  arbeidsomrade: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5L20 8V20.5L4 16z"></path><circle cx="8.4" cy="9" r="1.7"></circle><path d="M5.8 14c.3-1.8 1.3-2.6 2.7-2.2s2.4 1.7 2.7 3.7M14 11l3 .85M14 14.4l3 .85"></path></svg>',
+  kart: '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5L3.5 7.5V19.5L9 17.5L15 19.5L20.5 17.5V13.5M9 5.5V17.5M9 5.5L10.6 6M15 15.3V19.5"></path><path d="M16.5 12.8C14 10 13 8.5 13 6.8a3.5 3.5 0 0 1 7 0C20 8.5 19 10 16.5 12.8z"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
   favoritt: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"></path></svg>',
   varsel: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5 V11 a6 6 0 0 1 12 0 V16.5 L19.5 18.5 H4.5 Z"></path><path d="M10 21 h4"></path></svg>',
@@ -1168,26 +1183,11 @@ function initVindusbredde() {
   window.addEventListener('resize', sett);
 }
 
-/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden (skissen F-3 «Tre spørsmål»): tre kolonner – Hvem gir?
- *  Hva gis? Hva gir det? Den som er oppført med en rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel
- *  pakke eller én enkelttilgang. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.
- *  Fargen skiller veien: «E»-fargen (--ok) for enkelttilgangen, temaets farge for resten.
- *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere, lenkene virker og tekstene kan
- *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (bare for
- *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
- *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
- *  rutenettet med CSS. */
-let figurVei = 'auto'; // det som vises: 'auto' (registeret), 'manuell' (tilgangsstyreren) eller 'alle' (begge samlet)
+/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden: Hvem gir? Hva gis? Hva gir det? Den som er oppført med en
+ *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
+ *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
+ *  (aria-hidden); det de sier, står i «.tf-flyt» (bare for skjermlesere). */
 function tilgangsfigur(u) {
-  // Ikonene: strek i tekstfargen, .tf-lys og .tf-mork er flatene i temaets farge.
-  const ik = (innhold, kl = '') => `<svg class="tf-ik ${kl}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${innhold}</svg>`;
-  const vindu = (x, y) => `<rect class="tf-flate" x="${x}" y="${y}" width="28" height="24" rx="2"></rect><path class="tf-mork" d="M${x} ${y + 6}v-4a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v4z"></path>`;
-  const hus = ik('<path d="M24 11v4M15 26H8v8M33 26h7v8"></path><rect class="tf-flate" x="15" y="14" width="18" height="28" rx="1"></rect><g class="tf-mork"><rect x="20" y="3" width="8" height="8" rx="1"></rect><rect x="4" y="34" width="8" height="8" rx="1"></rect><rect x="36" y="34" width="8" height="8" rx="1"></rect><path d="M21 42v-7h6v7z"></path></g><path class="tf-ruter" d="M19 19.5h3M26 19.5h3M19 24.5h3M26 24.5h3M19 29.5h3M26 29.5h3"></path>');
-  const eske = ik('<path class="tf-lys" d="M5 15.5l19 9.5v19.5L5 35z"></path><path class="tf-mork" d="M43 15.5L24 25v19.5L43 35z"></path><path class="tf-topp" d="M24 6l19 9.5L24 25 5 15.5z"></path><path class="tf-flate" d="M16.8 9.6l19 9.5v7.5l-1.5-.4-1.5 1.9-1.6-.2v-7L12.2 11.9z"></path>');
-  const vinduer = ik(`${vindu(16, 5)}${vindu(10, 11)}${vindu(4, 17)}<path d="M9 28.5h12M9 32.5h18M9 36.5h15"></path>`);
-  const ettVindu = ik(`${vindu(10, 12)}<path d="M15 24h12M15 28h18M15 32h15"></path>`);
-  const styrerIk = ik('<circle class="tf-lys" cx="20" cy="13" r="8"></circle><path class="tf-lys" d="M5 42v-3a13 13 0 0 1 13-13h4a13 13 0 0 1 13 13v3z"></path><g class="tf-nokkel"><path class="tf-kant" d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-kant" cx="30" cy="35.5" r="5.5"></circle><path d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-mork" cx="30" cy="35.5" r="5.5"></circle><circle class="tf-flate" cx="28.5" cy="37" r="1.2"></circle></g>');
-  const enkeltIk = ik('<path class="tf-ark" d="M10 6a2 2 0 0 1 2-2h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z"></path><path d="M29 4v9h9"></path><path class="tf-e" d="M29 20h-9v16h9M20 28h8"></path>', 'e-svg');
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
   // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
   const forPerson = tilstand.for === 'person';
@@ -1200,30 +1200,45 @@ function tilgangsfigur(u) {
   const pakke = forPerson
     ? `<a href="${lenke('pakke', 'innbygger-helsetjenester')}">Helsetjenester</a>`
     : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
-  const vei = (v, t) => `<button type="button" data-tf-vei="${v}" aria-pressed="${figurVei === v}">${t}</button>`;
-  return `<figure class="tilgangsfigur" data-vei="${figurVei}">
-<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk <span>(Folkeregisteret)</span>' : 'Automatisk <span>(Enhetsregisteret)</span>')}${vei('manuell', forPerson ? 'Manuell <span>(Tilgangsstyring)</span>' : 'Manuell <span>(Tilgangsstyrer)</span>')}${vei('alle', 'Samlet')}</div>
-<div class="tf"><div class="tf-rute">
+  return `<figure class="tilgangsfigur">
+<div class="tf"${TF_SMAL.matches ? ' inert' : ''}><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${hus}${giver}
+<div class="tf-giver tf-rolle">${kloss('register', 'tf-ik')}${giver}
 <ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${styrerIk}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
+<div class="tf-giver tf-styrer">${kloss('styrer', 'tf-ik')}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
 <ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
 ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
-<div class="tf-midt"><div class="tf-hva tf-hva-p">${eske}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
+<div class="tf-hva tf-hva-p">${kloss('pakke', 'tf-ik')}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
 <p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
 <p class="tf-eller">eller</p>
-<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${enkeltIk}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div></div>
+<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div>
 ${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res">${vinduer}<p class="tf-navn tf-bare-auto">Tjenestene som inngår</p><p class="tf-navn tf-bare-man">Én enkelt tjeneste</p><p class="tf-tekst tf-bare-man">eller tjenestene i pakken</p>
+<div class="tf-res">${kloss('tjenester', 'tf-ik')}<p class="tf-navn">Tjenestene som inngår</p>
 <ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
-<div class="tf-res tf-res-ett">${ettVindu}<p class="tf-navn">Én enkelt tjeneste</p></div>
+<div class="tf-res tf-res-ett">${kloss('tjeneste', 'tf-ik')}<p class="tf-navn">Én enkelt tjeneste</p></div>
 </div></div>
-<figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
-<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
+<button type="button" class="tf-stor" aria-haspopup="dialog" aria-label="Vis større: figuren Slik fungerer tilgangsstyringen i Altinn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5L14 14M7 5.2v3.6M5.2 7h3.6"></path></svg>Vis større</button>
+<figcaption><p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
 </figure>`;
+}
+/** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
+const TF_SMAL = window.matchMedia('(max-width: 560px)');
+TF_SMAL.addEventListener('change', () => document.querySelectorAll('.tilgangsfigur > .tf').forEach((f) => { f.inert = TF_SMAL.matches; }));
+function visFigurStor(knapp) {
+  const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
+  f.inert = false;
+  // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
+  for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
+  const lukk = h('button', { type: 'button', class: 'lukk', 'aria-label': 'Lukk', html: mmLukkIkon });
+  const dlg = h('dialog', { class: 'tf-dialog', 'aria-labelledby': 'tf-dialog-t' },
+    h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, 'Slik fungerer tilgangsstyringen i Altinn'), lukk),
+    h('div', { class: 'tf-dialog-rull', tabindex: '0', role: 'region', 'aria-label': 'Figuren' }, f));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a, .lukk')) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); });
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 /** «Data hentet 22.12.2026 klokken 14.05» (norsk tid). Uten klokkeslett i dataene (eldre hentinger lagret bare datoen)
@@ -1273,7 +1288,7 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
 ]).join('\n');
 /** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
-const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${GF_SVG[v]}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
+const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${kloss(v === 'virksomhet' || v === 'person' ? v : 'alle')}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.
   const logg = await hentEndringer().catch(() => []);
@@ -1287,7 +1302,7 @@ async function visStart(nr) {
   };
   const v = del('Organisasjon');
   const p = del('Person');
-  const boks = (ik, tittel, d, tekst) => `<div class="kort boks"><h3><span class="et-ik" aria-hidden="true">${GF_SVG[ik]}</span><span>${tittel}</span></h3><p>${tekst}</p>
+  const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}"><span>${tittel}</span></a></h3><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
@@ -1295,12 +1310,12 @@ ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
 <h1 class="h1" tabindex="-1">Skap orden i tilgangene!</h1>
 ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
-<button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${ikon.omrader}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
-<a class="snarvei" href="#/datakart">${ikon.kart}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
-<a class="snarvei" href="#/enkelttilganger"><span class="snarvei-e" aria-hidden="true">${GIS_IKON.enkelt}</span><span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
-<a class="snarvei" href="#/roller">${ikon.arbeidsomrade}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
+<button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${kloss('omrader')}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
+<a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
+<a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
+<a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
 </nav>
-<div class="kort forside-figur" id="forside-figur"><h2 class="skjult">Slik fungerer tilgangsstyringen i Altinn</h2>
+<div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur(u)}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
@@ -3241,7 +3256,7 @@ async function visOm(rute, nr) {
   const kjede = ['Fullmaktsområde', 'Tilgangspakke', 'Tilgang', 'Tjeneste', 'Tjenesteeier'];
   // Ikonene i kjeden: rutenett = område, eske = tilgangspakke, nøkkel = tilgang, dokument = tjeneste, bygning = tjenesteeier.
   const KJEDE_IKON = {
-    'Fullmaktsområde': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+    'Fullmaktsområde': ikon.omrader,
     'Tilgangspakke': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/></svg>',
     'Tilgang': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3.5M20.5 12v2.5"/></svg>',
     'Tjeneste': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.8h8l4.5 4.5V21.2H6z"/><path d="M14 2.8v4.5h4.5M9 12h6.5M9 15.5h6.5"/></svg>',
@@ -3308,7 +3323,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
-${seksjon('lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
+${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
@@ -3514,12 +3529,8 @@ function initHandlinger() {
     if (fk) endreFolg(fk);
     const vf = e.target.closest('[data-velg-for]');
     if (vf) endreFilter('for', vf.dataset.velgFor);
-    const tv = e.target.closest('[data-tf-vei]');
-    if (tv) {
-      figurVei = tv.dataset.tfVei;
-      tv.closest('.tilgangsfigur').dataset.vei = figurVei;
-      for (const k of tv.parentElement.children) k.setAttribute('aria-pressed', String(k === tv));
-    }
+    const ts = e.target.closest('.tf-stor');
+    if (ts) visFigurStor(ts);
   });
 }
 

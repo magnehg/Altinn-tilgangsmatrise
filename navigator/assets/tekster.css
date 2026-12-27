@@ -38,7 +38,6 @@ body.tu-rediger .tu-redigerbar:hover { background: color-mix(in srgb, var(--acce
 /* Smal skjerm: når «Rediger tekster» vises (eieren), får verktøyene en egen rad under navnet, så knappen aldri
    ligger oppå navnet, merket «Beta» eller undertittelen. */
 @media (max-width: 700px) {
-  .merke-under { white-space: normal; }
   body:has(#tu-rediger:not([hidden])) .topp .verktoy { order: 1; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; }
 }
 @media (max-width: 520px) {

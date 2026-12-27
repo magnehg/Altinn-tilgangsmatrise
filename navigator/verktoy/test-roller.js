@@ -11,7 +11,7 @@
  * menyknapp: tastatur med piltaster, Home/End, bokstavhopp, Escape og Tab, klikk utenfor, nøyaktig tre valg og ingen Altinn-rolle),
  * «Alle enkelttilganger rollen gir» (alfabetisk og tematisk, dubletter slått sammen, valget huskes), varsel om stor overlapp med
  * en offisiell pakke (role=status, «Bruk pakken i stedet» med bekreftelse og Angre, «Ikke nå»), merket «Overflødig», kontrast og
- * tilgjengelighet på rolleredigeringen i alle 5 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
+ * tilgjengelighet på rolleredigeringen i alle 4 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
  * ikke rolle-tilgangene, viser merknaden og kan lagres), enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
@@ -136,12 +136,12 @@ const etikettIkon = (side, boks, navn = '') => side.evaluate(([b, n]) => {
   return !!ik && getComputedStyle(ik).stroke !== 'none' && ik.getBoundingClientRect().width === 15 && (!n || o.textContent === n) && (!h1 || o.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top + 1);
 }, [boks, navn]);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
-/** Navn, logo («Ring gjennom»), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'tilganger.no') avvik.push('navn');
-  if (['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
+  if (['vei', 'oransje', 'hvit', 'gronn'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav, .merke-ring, .merke-nal, .merke-blad, .merke-hale')) avvik.push('logo');
   if (!document.querySelector('link[rel="icon"][href*="favicon.svg"]')) avvik.push('favicon');
   const b = document.querySelector('#bunn-privat');
   // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
@@ -761,20 +761,20 @@ let server;
     await bilde(side, 'RS09-rolle-overlapp');
     // kontrast og tilgjengelighet i alle fargetemaene
     const temaer = await side.$$eval('#innst-panel input[name="tema"]', (l) => l.map((x) => x.value));
-    sjekk('alle 5 fargetemaer finnes', temaer.length === 5, temaer.join(','));
+    sjekk('alle 4 fargetemaer finnes', temaer.length === 4, temaer.join(','));
     const temaBrudd = [];
     for (const t of temaer) {
       await side.evaluate((v) => document.querySelector(`#innst-panel input[name="tema"][value="${v}"]`).click(), t);
       await side.waitForTimeout(60);
       const b = await tilgjengelighet(side);
       if (b.length) temaBrudd.push(`${t}: ${beskrivBrudd(b)}`);
-      if (t === 'kontrollrom' || t === 'terminal') {
+      if (t === 'kontrollrom') {
         await side.evaluate(() => document.querySelector('#r-overlapp').scrollIntoView({ block: 'center' }));
         await skjermbilde(side, 'RS09-rolle-overlapp-' + t, false);
       }
     }
     await side.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="petrol"]').click());
-    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 5 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
+    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 4 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
     // Pakkevelgeren er åpen med treff på Renovasjon mens «Bruk pakken i stedet» brukes: treffet må følge listen.
     await leggTil(side, 'pakke');
     await side.fill('#r-pakkesok', 'renovasjon');

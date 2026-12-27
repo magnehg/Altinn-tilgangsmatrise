@@ -83,7 +83,7 @@ const ikon = {
   blyant: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
   soppel: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   pilned: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
-  kart: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="5" r="1.8"/><circle cx="7" cy="12.5" r="1.8"/><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"/></svg>',
+  kart: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5L3.5 7.5V19.5L9 17.5L15 19.5L20.5 17.5V13.5M9 5.5V17.5M9 5.5L10.6 6M15 15.3V19.5"></path><path d="M16.5 12.8C14 10 13 8.5 13 6.8a3.5 3.5 0 0 1 7 0C20 8.5 19 10 16.5 12.8z"></path></svg>',
   epost: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>',
   person: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
   oye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -1926,10 +1926,10 @@ function dokHtml(sam, ws) {
   const a = sam.antall;
   const rader = sam.tilganger.map((t) => `<tr><td><strong>${e(t.tjeneste.tittel)}</strong><br><code>${e(t.tjeneste.id)}</code>${t.tjeneste.enkeltvis ? ' · ' + e(T.enkeltvisMerke) : ''}</td><td>${e(t.tjeneste.eier || '')}</td><td>${t.handlinger.length ? t.handlinger.map((x) => e(hl(x))).join(', ') : e(T.utenHandlinger)}</td><td>${t.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join('<br>')}</td><td>${t.overlapp ? 'Ja' : ''}</td></tr>`).join('');
   return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>${e(T.dokTittel(r.navn))}</title><style>
-body{font-family:'Source Sans 3',Calibri,Arial,sans-serif;color:#0d2b27;font-size:11pt;margin:24px}h1{font-family:Georgia,serif;font-weight:400;font-size:22pt;margin:0 0 4px}
+body{font-family:'IBM Plex Sans',Calibri,Arial,sans-serif;color:#0d2b27;font-size:11pt;margin:24px}h1{font-family:Georgia,serif;font-weight:400;font-size:22pt;margin:0 0 4px}
 .obs{display:inline-block;border:1px dashed #8a5410;color:#6e430c;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px}
 table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #bfd0cb;padding:4px 6px;text-align:left;vertical-align:top;font-size:9.5pt}th{background:#e2eee8}
-code{font-family:'Source Code Pro',Consolas,monospace;font-size:8.5pt;color:#4a605d}dl{margin:8px 0}dt{font-weight:700;margin-top:4px}dd{margin:0}.liten{font-size:9pt;color:#4a605d}
+code{font-family:'IBM Plex Mono',Consolas,monospace;font-size:8.5pt;color:#4a605d}dl{margin:8px 0}dt{font-weight:700;margin-top:4px}dd{margin:0}.liten{font-size:9pt;color:#4a605d}
 </style></head><body>
 <h1>${e(T.samletTittel(r.navn))}</h1><p><span class="obs">${e(T.obs)}</span></p><p>${e(sam.merknad)}</p>
 <dl>${r.behov ? `<dt>${e(T.dokFelt.behov)}</dt><dd>${e(r.behov)}</dd>` : ''}${r.ansvarlig ? `<dt>${e(T.dokFelt.ansvarlig)}</dt><dd>${e(r.ansvarlig)}</dd>` : ''}<dt>${e(T.dokFelt.kilder)}</dt><dd>${sam.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join(', ') || '–'}</dd></dl>

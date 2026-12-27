@@ -988,6 +988,10 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 @container (max-width: 170px) { .forside-hoyre .boks h3 { flex-direction: column; align-items: flex-start; gap: 4px; } } /* ikon og tittel får ikke plass på én linje */
 .forside-hoyre .boks p { font-size: 15px; }
 .forside-hoyre .boks .smaa-tall { flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 12px; }
+/* Områder vises bare når alle tre tallene får plass på én linje. På de smaleste skjermene står de to andre under hverandre i begge boksene. */
+@container (max-width: 215px) { .forside-hoyre .boks .smaa-tall div:first-child { display: none; } }
+@container (max-width: 170px) { .forside-hoyre .boks .smaa-tall { column-gap: 10px; } }
+@container (max-width: 142px) { .forside-hoyre .boks .smaa-tall { flex-direction: column; } }
 @media (max-width: 1051px) { .forside-hoyre .todelt { margin-top: 0; } } /* kolonnene ligger under hverandre */
 @media (max-width: 380px) { .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 16px; } }
 .forside-hoyre .ogsa { margin-top: 0; background: var(--surface); border-color: var(--l3); }

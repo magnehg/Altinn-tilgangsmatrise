@@ -13,6 +13,8 @@ $rot = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ??
 $html = (string) file_get_contents(__DIR__ . '/index.html');
 // index.html har adresser fra mappen den ligger i; siden kan ha en adresse lenger ned.
 $html = (string) preg_replace('/\b(href|src)="assets\//', '$1="' . htmlspecialchars($rot, ENT_QUOTES) . 'assets/', $html);
+// Forteller assets/adresse.js at serveren svarer på adressene. Sendes index.html uten side.php, brukes #-adressene.
+$html = str_replace('<meta name="referrer"', "<meta name=\"adresser\" content=\"sti\">\n<meta name=\"referrer\"", $html);
 $sti = rawurldecode(explode('?', (string) ($_SERVER['REQUEST_URI'] ?? '/'), 2)[0]);
 $sti = trim(substr($sti, min(strlen($rot), strlen($sti))), '/');
 $type = 'text/html';

@@ -23,7 +23,7 @@ const UTG_MAKS = 8 * 1024 * 1024;
 /** Stier en utgave kan ha (relativt til navigator/). */
 const UTG_STI = '#^(?!data/|lagring/|konfig/(?!\.htaccess\z|[\w-]+\.php\.eksempel\z))(?:[\w-]+/)*(?!\.\.?\z)[\w.-]+\z#i';
 
-/** Statuskodene fra nettstedet selv, for å se om den nye koden virker. */
+/** Statuskodene fra nettstedet selv, for å se om den nye koden virker. «om» sendes av side.php. */
 function utg_prov(): array
 {
     return array_map(static function (string $sti): int {
@@ -31,7 +31,7 @@ function utg_prov(): array
         curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
         curl_exec($c);
         return (int) curl_getinfo($c, CURLINFO_RESPONSE_CODE);
-    }, ['', 'api/meta', 'api/konto', 'api/innlegg', 'api/utgave']);
+    }, ['', 'api/meta', 'api/konto', 'api/innlegg', 'api/utgave', 'om']);
 }
 
 /** Bytter filene: [sti => innhold, eller null for å slette]. Alle skrives ved siden av før den første byttes. */
@@ -120,8 +120,15 @@ function utg_ta_imot(): array
         return $feil(500, 'Filene kunne ikke skrives. De gamle er beholdt.');
     }
     $etter = utg_prov();
+    $darlig = static fn(array $e): bool => $e[0] !== $for[0] || $e[1] !== 200 || max($e) >= 500 && max($for) < 500 || min($e) === 0
+        || isset($u['filer']['side.php']) && $e[5] !== 200;
+    // Webhotellet kan bruke noen sekunder på å se nye filer.
+    for ($i = 0; $for[1] === 200 && $darlig($etter) && $i < 3; $i++) {
+        sleep(2);
+        $etter = utg_prov();
+    }
     // Når nettstedet ikke når seg selv ($for[1] er ikke 200), kan utgaven ikke prøves her; da gjør jobben i GitHub det.
-    if ($for[1] === 200 && ($etter[0] !== $for[0] || $etter[1] !== 200 || max($etter) >= 500 && max($for) < 500 || min($etter) === 0)) {
+    if ($for[1] === 200 && $darlig($etter)) {
         $tilbake = utg_skriv($rot, $gamle);
         return $feil(500, 'Den nye utgaven svarte feil (' . implode(', ', $etter) . '). ' . ($tilbake ? 'De gamle filene er lagt tilbake.' : 'De gamle filene kunne IKKE legges tilbake.'));
     }

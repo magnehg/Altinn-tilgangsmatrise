@@ -1,6 +1,6 @@
 /* tilganger.no – adressene. Resten av koden bruker adresser på formen «#/pakke/a-ordning» (også i href). Her blir de til
- * ekte adresser («/pakke/a-ordning») når index.html har <meta name="adresser" content="sti">. Uten den (testutgaven, som
- * ikke har en server som svarer på adressene) brukes #-adressene som de er.
+ * ekte adresser («/pakke/a-ordning») når side.php har satt <meta name="adresser" content="sti">. Uten den (testutgaven, eller
+ * en server som sender index.html direkte) brukes #-adressene som de er.
  * Sider med hemmelige nøkler eller egne data (roller, tilbakemelding, eposter) beholder alltid #: det som står etter #, sendes
  * ikke til serveren og havner ikke i logger. Gamle #-lenker til de andre sidene sendes videre i nettleseren. */
 const STI = typeof document !== 'undefined' && !!document.querySelector('meta[name="adresser"][content="sti"]');

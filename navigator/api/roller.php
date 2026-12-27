@@ -2416,7 +2416,7 @@ function r_innlegg_rute(array $rest, string $m): array
             }
         }
         r_kort_buffer();
-        return [200, ['kanSkrive' => $navn !== null, 'innlegg' => $innlegg, 'tekster' => (object) $tekster]];
+        return [200, ['kanSkrive' => $navn !== null, 'varslerDrift' => (rk()['oppdatering']['varsleTil'] ?? '') !== '', 'innlegg' => $innlegg, 'tekster' => (object) $tekster]];
     }
     if ($navn === null) {
         throw new RFeil('Du har ikke tilgang til å skrive innlegg.', 403, 'ikke-skribent');

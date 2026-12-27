@@ -74,7 +74,7 @@ const sorterHl = (l) => [...l].sort((a, b) => {
 const sammenlign = (a, b) => String(a).localeCompare(String(b), 'nb');
 const ikon = {
   mappe: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-  lenke: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  lenke: '<svg aria-hidden="true" class="kloss " width="22" height="22" viewBox="0 0 64 64"><g class="kl-side"><g transform="rotate(-38 34 33)"><path class="" d="M14 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM14 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M34 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM34 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 32.5 32)"><path class="" d="M12.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM12.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M32.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM32.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 31 31)"><path class="" d="M11 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM11 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M31 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM31 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 29.5 30)"><path class="" d="M9.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM9.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M29.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM29.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g><g class="kl-flate"><g transform="rotate(-38 28 29)"><path class="" d="M8 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM8 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M28 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM28 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g></svg>',
   pluss: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   kryss: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   hake: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -83,8 +83,8 @@ const ikon = {
   blyant: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
   soppel: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   pilned: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
-  kart: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="5" r="1.8"/><circle cx="7" cy="12.5" r="1.8"/><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"/></svg>',
-  epost: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>',
+  kart: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5L3.5 7.5V19.5L9 17.5L15 19.5L20.5 17.5V13.5M9 5.5V17.5M9 5.5L10.6 6M15 15.3V19.5"></path><path d="M16.5 12.8C14 10 13 8.5 13 6.8a3.5 3.5 0 0 1 7 0C20 8.5 19 10 16.5 12.8z"></path></svg>',
+  epost: '<svg aria-hidden="true" class="kloss " width="22" height="22" viewBox="0 0 64 64"><g class="kl-side"><path class="" d="M10.5 17h50v36h-50Z"></path><path class="" d="M9 16h50v36h-50Z"></path><path class="" d="M7.5 15h50v36h-50Z"></path><path class="" d="M6 14h50v36h-50Z"></path><path class="" d="M4.5 13h50v36h-50Z"></path></g><path class="kl-flate" d="M3 12h50v36h-50Z"></path><path class="kl-brett" d="M4 13L28 33L52 13"></path></svg>',
   person: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
   oye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   laas: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
@@ -106,10 +106,11 @@ const avsnitt = (tekst, klasse = '') => h('p', { class: klasse }, tekst);
 const punkter = (liste, klasse = 'r-punkter') => h('ul', { class: klasse }, liste.map((p) => h('li', {}, p)));
 /** Etikettlinjen over en tittel, ev. med typeikonet foran (pynt; teksten sier det samme). */
 const overlinje = (tekst, klasse = '', type = null) => h('div', { class: 'r-overlinje ' + klasse },
-  type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: TYPEIKON[type] }), h('span', {}, tekst)) : tekst);
+  type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: C.kloss({ egenrolle: 'arbeid', skr: 'pakke' }[type] || type, 'kl-lys') }), h('span', {}, tekst)) : tekst);
 /** Typen står som skjult tekst: ellers skiller bare kanten en tilgangspakke fra en skreddersydd pakke (WCAG 1.3.1). */
 function chip(type, tekst, ekstra = {}) {
   return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null },
+    type === 'pakke' || type === 'skr' ? h('span', { class: 'r-ik', 'aria-hidden': 'true', html: C.kloss('pakke', 'kl-lys') }) : null,
     type === 'enkelt' ? null : h('span', { class: 'skjult' }, TYPETEKST()[type === 'arolle' ? 'rolle' : type] + ': '), tekst,
     ekstra.finnesIkke ? h('span', { class: 'r-chip-note' }, ` (${T.finnesIkke})`) : null);
 }
@@ -327,7 +328,6 @@ async function visStart() {
     e.note ? avsnitt(e.note, 'r-liten r-dempet') : null);
   sett(h('div', { class: 'r-forside' },
     h('div', { class: 'r-forside-hoved' },
-      overlinje(T.forsideOverlinje),
       h('h1', { class: 'h1', tabindex: '-1' }, T.forsideTittel),
       avsnitt(T.slagord, 'slagord'),
       avsnitt(T.forsideIngress, 'ingress r-ingress'),
@@ -1114,13 +1114,13 @@ function hlKnapp(x, paa, id, onclick, disabled = false) {
 window.addEventListener('beforeunload', (e) => { if ((S.rolle && S.rolle.endret) || (S.pakke && S.pakke.endret)) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- tilgangslisten i en rolle (redigering og lesevisning) ---------- */
-/** Ikonene for de fire typene tilganger (eske = tilgangspakke, «E» = enkelttilgang) og for tjenester (dokument), med de
+/** Ikonene for de fire typene tilganger (pappeske = tilgangspakke, dokument med «E» = enkelttilgang) og for tjenester (vindu), med de
  *  samme formene som i Utforsk (TYPE_IKON og GIS_IKON i app.js). Formen skiller typene i tillegg til fargen og teksten (WCAG 1.4.1). */
 const TYPEIKON = {
-  pakke: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/></svg>',
-  tjeneste: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/></svg>',
+  pakke: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/><path d="M5 3l6 3v2.7"/></svg>',
+  tjeneste: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.4"/><path d="M1.8 5.8h12.4M4.6 8.4h4.2M4.6 10.8h6.4"/></svg>',
   skr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3.2 2.6"/><path d="M8.5 12h7M12 8.5v7"/></svg>',
-  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
+  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 1.2h6.6l3.4 3.4v10.2H3zM9.6 1.2v3.4H13"/><path d="M9.8 7H6.4v5.2h3.4M6.4 9.6h2.9" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
   rolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/></svg>',
   egenrolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"/><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"/><path d="M11 7.5h3.5M11 10h3.5M12 5h2.5"/></svg>',
 };
@@ -1926,10 +1926,10 @@ function dokHtml(sam, ws) {
   const a = sam.antall;
   const rader = sam.tilganger.map((t) => `<tr><td><strong>${e(t.tjeneste.tittel)}</strong><br><code>${e(t.tjeneste.id)}</code>${t.tjeneste.enkeltvis ? ' · ' + e(T.enkeltvisMerke) : ''}</td><td>${e(t.tjeneste.eier || '')}</td><td>${t.handlinger.length ? t.handlinger.map((x) => e(hl(x))).join(', ') : e(T.utenHandlinger)}</td><td>${t.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join('<br>')}</td><td>${t.overlapp ? 'Ja' : ''}</td></tr>`).join('');
   return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>${e(T.dokTittel(r.navn))}</title><style>
-body{font-family:'Source Sans 3',Calibri,Arial,sans-serif;color:#0d2b27;font-size:11pt;margin:24px}h1{font-family:Georgia,serif;font-weight:400;font-size:22pt;margin:0 0 4px}
+body{font-family:'IBM Plex Sans',Calibri,Arial,sans-serif;color:#0d2b27;font-size:11pt;margin:24px}h1{font-family:Georgia,serif;font-weight:400;font-size:22pt;margin:0 0 4px}
 .obs{display:inline-block;border:1px dashed #8a5410;color:#6e430c;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px}
 table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #bfd0cb;padding:4px 6px;text-align:left;vertical-align:top;font-size:9.5pt}th{background:#e2eee8}
-code{font-family:'Source Code Pro',Consolas,monospace;font-size:8.5pt;color:#4a605d}dl{margin:8px 0}dt{font-weight:700;margin-top:4px}dd{margin:0}.liten{font-size:9pt;color:#4a605d}
+code{font-family:'IBM Plex Mono',Consolas,monospace;font-size:8.5pt;color:#4a605d}dl{margin:8px 0}dt{font-weight:700;margin-top:4px}dd{margin:0}.liten{font-size:9pt;color:#4a605d}
 </style></head><body>
 <h1>${e(T.samletTittel(r.navn))}</h1><p><span class="obs">${e(T.obs)}</span></p><p>${e(sam.merknad)}</p>
 <dl>${r.behov ? `<dt>${e(T.dokFelt.behov)}</dt><dd>${e(r.behov)}</dd>` : ''}${r.ansvarlig ? `<dt>${e(T.dokFelt.ansvarlig)}</dt><dd>${e(r.ansvarlig)}</dd>` : ''}<dt>${e(T.dokFelt.kilder)}</dt><dd>${sam.kilder.map((k) => e(k.type === 'enkelttilgang' ? T.enkelttilgangNavn : `${k.navn} (${T.kildeType[k.type]})`)).join(', ') || '–'}</dd></dl>

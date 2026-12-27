@@ -368,9 +368,9 @@ export function modellOversikt(info, x) {
 }
 
 /* ---------- HTML (nedlasting og utskriftsvisning) ---------- */
-export const RAPPORT_CSS = `.rapport-dok{font-family:'Source Sans 3',Calibri,Arial,sans-serif;color:#0d2b27;background:#fff;font-size:10.5pt;line-height:1.4}
+export const RAPPORT_CSS = `.rapport-dok{font-family:'IBM Plex Sans',Calibri,Arial,sans-serif;color:#0d2b27;background:#fff;font-size:10.5pt;line-height:1.4}
 .rapport-dok .rp-over{font-size:8.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1f5f5b;margin:0 0 4px}
-.rapport-dok h1{font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:22pt;line-height:1.15;margin:0 0 8px}
+.rapport-dok h1{font-family:'IBM Plex Serif',Georgia,'Times New Roman',serif;font-weight:400;font-size:22pt;line-height:1.15;margin:0 0 8px}
 .rapport-dok h2{font-size:13.5pt;margin:22px 0 6px;padding-bottom:3px;border-bottom:2px solid #1f5f5b;break-after:avoid;page-break-after:avoid}
 .rapport-dok h3{font-size:11.5pt;margin:16px 0 4px;break-after:avoid;page-break-after:avoid}
 .rapport-dok .rp-ingress{font-size:11.5pt;margin:0 0 12px;max-width:52em}

@@ -13,8 +13,7 @@
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
-  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'],
-  ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
+  ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['kartotek', 'Kartotek'],
 ];
 const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';
@@ -24,7 +23,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.13.6';
+const APPVERSJON = '0.14.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -82,11 +81,31 @@ function brytbar(tekst) {
 }
 const ikonEl = (navn) => { const s = document.createElement('span'); s.className = 'ikon-boks'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = ikon[navn]; return s; };
 
+/* 3D-klossene i snarveiene og figuren på forsiden (viewBox 0 0 64 64). Fargene kommer fra .kloss i app.css. */
+const KLOSS = {
+  omrader: '<path class="kl-v" d="M19 35.52L32 43.02L32 18.53L19 11.03Z"></path><path class="kl-h" d="M45 35.52L32 43.02L32 18.53L45 11.03Z"></path><path class="kl-t" d="M32 3.52L45 11.03L32 18.53L19 11.03Z"></path><path class="kl-v" d="M2.58 45L15.58 52.51L15.58 36.7L2.58 29.2Z"></path><path class="kl-h" d="M28.58 45L15.58 52.51L15.58 36.7L28.58 29.2Z"></path><path class="kl-t" d="M15.58 21.69L28.58 29.2L15.58 36.7L2.58 29.2Z"></path><path class="kl-v" d="M35.42 45L48.42 52.51L48.42 42.23L35.42 34.73Z"></path><path class="kl-h" d="M61.42 45L48.42 52.51L48.42 42.23L61.42 34.73Z"></path><path class="kl-t" d="M48.42 27.22L61.42 34.73L48.42 42.23L35.42 34.73Z"></path><path class="kl-v" d="M19 54.48L32 61.98L32 56.45L19 48.95Z"></path><path class="kl-h" d="M45 54.48L32 61.98L32 56.45L45 48.95Z"></path><path class="kl-t" d="M32 41.45L45 48.95L32 56.45L19 48.95Z"></path>',
+  datakart: '<path class="kl-t" d="M25.27 18.68L38.09 19.43L13.1 33.86L0.28 33.12Z"></path><path class="kl-v" d="M38.09 19.43L50.9 33.48L25.91 47.91L13.1 33.86Z"></path><path class="kl-t" d="M50.9 33.48L63.72 34.22L38.73 48.66L25.91 47.91Z"></path><path class="kl-h" d="M0.28 33.12L13.1 33.86L13.1 36.22L0.28 35.48Z"></path><path class="kl-h" d="M13.1 33.86L25.91 47.91L25.91 50.28L13.1 36.22Z"></path><path class="kl-h" d="M25.91 47.91L38.73 48.66L38.73 51.02L25.91 50.28Z"></path><path class="kl-h" d="M63.72 34.22L38.73 48.66L38.73 51.02L63.72 36.59Z"></path><path class="kl-strek kl-tynn" d="M13.42 29.23L29.44 24.42L33.92 43.29L49.94 38.48"></path><ellipse class="kl-hull" cx="13.42" cy="29.23" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="29.44" cy="24.42" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="49.94" cy="38.48" rx="2.7" ry="1.57"></ellipse><path class="kl-nal" d="M33.92 43.29C31.92 36.29 25.92 33.29 25.92 26.29A8 8 0 0 1 41.92 26.29C41.92 33.29 35.92 36.29 33.92 43.29Z"></path><circle class="kl-hull" cx="33.92" cy="26.29" r="3"></circle>',
+  enkelt: '<path class="kl-v" d="M10.28 43.49L41.35 61.43L41.35 16.35L10.28 -1.59Z"></path><path class="kl-h" d="M47.32 57.98L41.35 61.43L41.35 16.35L47.32 12.9Z"></path><path class="kl-t" d="M16.25 -5.04L47.32 12.9L41.35 16.35L10.28 -1.59Z"></path><g transform="matrix(7.97 4.6 0 9.2 25.41 52.23)"><path class="kl-strek" d="M2.75-3.55H1.05V-1.05H2.75M1.05-2.3H2.4" transform="translate(-1.85 -.15)"></path></g>',
+  arbeid: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><g transform="translate(-2.6 0)"><circle class="kl-hull" cx="1.45" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M.4-.75V-.95A1.05 1.05 0 0 1 2.5-.95V-.75Z"></path><path class="kl-strek" d="M3.05-2.95H4.65M3.05-2H4.65M3.05-1.05H4.1"></path></g></g>',
+  register: '<g><path class="kl-arm" d="M18 45L7.5 48.5L6.5 38"></path><path class="kl-arm kl-klo" d="M1.6 29V33A4.9 4.9 0 0 0 11.4 33V29"></path><circle class="kl-ledd" cx="7.5" cy="48.5" r="3.2"></circle></g><g transform="matrix(-1 0 0 1 64 0)"><path class="kl-arm" d="M18 45L7.5 48.5L6.5 38"></path><path class="kl-arm kl-klo" d="M1.6 29V33A4.9 4.9 0 0 0 11.4 33V29"></path><circle class="kl-ledd" cx="7.5" cy="48.5" r="3.2"></circle></g><path class="kl-v" d="M18.28 54.5L32 62.42L32 45.86L18.28 37.94Z"></path><path class="kl-h" d="M45.72 54.5L32 62.42L32 45.86L45.72 37.94Z"></path><path class="kl-t" d="M32 30.02L45.72 37.94L32 45.86L18.28 37.94Z"></path><g transform="matrix(6.24 3.6 0 7.2 25.14 53.06)"><rect class="kl-hull" x="-0.5" y="-0.95" width="1" height="0.95" rx=".08"></rect></g><g transform="matrix(6.24 -3.6 0 7.2 38.86 53.06)"><rect class="kl-hull" x="-0.5" y="-0.95" width="1" height="0.95" rx=".08"></rect></g><path class="kl-v" d="M13.92 37.22L32 47.66L32 32.9L13.92 22.46Z"></path><path class="kl-h" d="M50.08 37.22L32 47.66L32 32.9L50.08 22.46Z"></path><path class="kl-t" d="M32 12.02L50.08 22.46L32 32.9L13.92 22.46Z"></path><g transform="matrix(6.24 3.6 0 7.2 22.96 42.44)"><circle class="kl-hull" cx="0" cy="-1.05" r=".68"></circle></g><g transform="matrix(6.24 -3.6 0 7.2 41.04 42.44)"><circle class="kl-hull" cx="0" cy="-1.05" r=".68"></circle></g><path class="kl-arm kl-klo" d="M32 22.5V13.5"></path><circle class="kl-ledd" cx="32" cy="12" r="3.2"></circle>',
+  pakke: '<path class="kl-v" d="M5.02 41L32 56.58L32 30.34L5.02 14.76Z"></path><path class="kl-h" d="M58.98 41L32 56.58L32 30.34L58.98 14.76Z"></path><path class="kl-t" d="M32 -0.82L58.98 14.76L32 30.34L5.02 14.76Z"></path><path class="kl-v" d="M42.3 5.13L48.69 8.82L21.7 24.39L15.31 20.71Z"></path><path class="kl-v" d="M15.31 20.71L21.7 24.39L21.7 32.59L15.31 28.91Z"></path>',
+  tjenester: '<path class="kl-v" d="M26.83 23.78L56.31 40.8L56.31 11.95L26.83 -5.08Z"></path><path class="kl-h" d="M59.2 39.14L56.31 40.8L56.31 11.95L59.2 10.28Z"></path><path class="kl-t" d="M29.72 -6.74L59.2 10.28L56.31 11.95L26.83 -5.08Z"></path><g transform="matrix(6.41 3.7 0 7.4 41.57 32.3)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M18.18 32.48L47.66 49.5L47.66 20.64L18.18 3.62Z"></path><path class="kl-h" d="M50.55 47.84L47.66 49.5L47.66 20.64L50.55 18.97Z"></path><path class="kl-t" d="M21.07 1.95L50.55 18.97L47.66 20.64L18.18 3.62Z"></path><g transform="matrix(6.41 3.7 0 7.4 32.92 40.99)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M9.53 41.17L39.01 58.19L39.01 29.33L9.53 12.31Z"></path><path class="kl-h" d="M41.89 56.53L39.01 58.19L39.01 29.33L41.89 27.67Z"></path><path class="kl-t" d="M12.42 10.65L41.89 27.67L39.01 29.33L9.53 12.31Z"></path><g transform="matrix(6.41 3.7 0 7.4 24.27 49.69)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
+  tjeneste: '<path class="kl-v" d="M9.68 37.05L46.33 58.21L46.33 22.33L9.68 1.17Z"></path><path class="kl-h" d="M49.92 56.14L46.33 58.21L46.33 22.33L49.92 20.26Z"></path><path class="kl-t" d="M13.27 -0.9L49.92 20.26L46.33 22.33L9.68 1.17Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.01 47.63)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
+  styrer: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><circle class="kl-hull" cx="-1.15" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M-2.2-.75V-.95A1.05 1.05 0 0 1-.1-.95V-.75Z"></path></g><g transform="matrix(7.97 4.6 0 9.2 25.62 46.09)"><path class="kl-hull" fill-rule="evenodd" d="M1.35-3.55A.85.85 0 1 1 1.349-3.55ZM1.35-3A.3.3 0 1 0 1.351-3ZM1.08-2.05H1.62V-1.65H2.1V-1.2H1.62V-.9H2.1V-.45H1.08Z"></path></g>',
+  virksomhet: '<path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g>',
+  person: '<path class="kl-v" d="M8 57V52C8 41 17 36 32 36V62H13A5 5 0 0 1 8 57Z"></path><path class="kl-h" d="M56 57V52C56 41 47 36 32 36V62H51A5 5 0 0 0 56 57Z"></path><circle class="kl-v" cx="32" cy="18" r="13.5"></circle><path class="kl-h" d="M32 4.5A13.5 13.5 0 0 1 32 31.5Z"></path><ellipse class="kl-topp" cx="28" cy="11.5" rx="6" ry="3.6"></ellipse>',
+  rolle: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><circle class="kl-hull" cx="0" cy="-2.7" r=".75"></circle><path class="kl-hull" d="M-1.4-.5V-.75A1.4 1.35 0 0 1 1.4-.75V-.5Z"></path></g>',
+  eier: '<path class="kl-v" d="M4.36 44.48L34.63 61.96L34.63 57.78L4.36 40.3Z"></path><path class="kl-h" d="M59.64 47.52L34.63 61.96L34.63 57.78L59.64 43.34Z"></path><path class="kl-t" d="M29.37 25.86L59.64 43.34L34.63 57.78L4.36 40.3Z"></path><path class="kl-v" d="M26.73 31.94L31.34 34.6L31.34 19.4L26.73 16.74Z"></path><path class="kl-h" d="M35.29 32.32L31.34 34.6L31.34 19.4L35.29 17.12Z"></path><path class="kl-t" d="M30.68 14.46L35.29 17.12L31.34 19.4L26.73 16.74Z"></path><path class="kl-v" d="M44.51 42.2L49.11 44.86L49.11 29.66L44.51 27Z"></path><path class="kl-h" d="M53.06 42.58L49.11 44.86L49.11 29.66L53.06 27.38Z"></path><path class="kl-t" d="M48.45 24.72L53.06 27.38L49.11 29.66L44.51 27Z"></path><path class="kl-v" d="M36.61 46.76L41.21 49.42L41.21 34.22L36.61 31.56Z"></path><path class="kl-h" d="M45.16 47.14L41.21 49.42L41.21 34.22L45.16 31.94Z"></path><path class="kl-t" d="M40.56 29.28L45.16 31.94L41.21 34.22L36.61 31.56Z"></path><path class="kl-v" d="M10.94 41.06L15.55 43.72L15.55 28.52L10.94 25.86Z"></path><path class="kl-h" d="M19.49 41.44L15.55 43.72L15.55 28.52L19.49 26.24Z"></path><path class="kl-t" d="M14.89 23.58L19.49 26.24L15.55 28.52L10.94 25.86Z"></path><path class="kl-v" d="M19.82 46.19L24.43 48.85L24.43 33.65L19.82 30.99Z"></path><path class="kl-h" d="M28.38 46.57L24.43 48.85L24.43 33.65L28.38 31.37Z"></path><path class="kl-t" d="M23.77 28.71L28.38 31.37L24.43 33.65L19.82 30.99Z"></path><path class="kl-v" d="M28.71 51.32L33.32 53.98L33.32 38.78L28.71 36.12Z"></path><path class="kl-h" d="M37.27 51.7L33.32 53.98L33.32 38.78L37.27 36.5Z"></path><path class="kl-t" d="M32.66 33.84L37.27 36.5L33.32 38.78L28.71 36.12Z"></path><path class="kl-v" d="M4.36 25.1L34.63 42.58L34.63 38.4L4.36 20.92Z"></path><path class="kl-h" d="M59.64 28.14L34.63 42.58L34.63 38.4L59.64 23.96Z"></path><path class="kl-t" d="M29.37 6.48L59.64 23.96L34.63 38.4L4.36 20.92Z"></path><path class="kl-v" d="M4.36 20.92L34.63 38.4L19.49 17.5Z"></path><path class="kl-h" d="M34.63 38.4L59.64 23.96L44.51 3.06L19.49 17.5Z"></path>',
+  nyhet: '<path class="kl-v" d="M8.49 36.82L48.32 59.82L48.32 19.34L8.49 -3.66Z"></path><path class="kl-h" d="M52.31 57.52L48.32 59.82L48.32 19.34L52.31 17.04Z"></path><path class="kl-t" d="M12.47 -5.96L52.31 17.04L48.32 19.34L8.49 -3.66Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.41 48.32)"><path class="kl-hull" d="M-2.05-3.9H2.05V-3.2H-2.05Z"></path><rect class="kl-hull" x="-2.05" y="-2.65" width="1.8" height="1.45" rx=".08"></rect><path class="kl-strek" d="M.25-2.45H2M.25-1.55H2M-1.9-.6H2"></path></g>',
+  tips: '<path class="kl-v" d="M32 3C19 3 11 12 11 23C11 34 21 37 21 47H32Z"></path><path class="kl-h" d="M32 3C45 3 53 12 53 23C53 34 43 37 43 47H32Z"></path><ellipse class="kl-topp" cx="25" cy="14" rx="7" ry="5"></ellipse><path class="kl-v" d="M22 49H32V61H27L22 57Z"></path><path class="kl-h" d="M42 49H32V61H37L42 57Z"></path>',
+  hjem: '<path class="kl-v" d="M10 45 L32 58 L32 40 L21 17 L10 27Z"></path><path class="kl-h" d="M32 58 L54 45 L54 27 L32 40Z"></path><path class="kl-t" d="M34 43 L56 30 L43 4 L21 17Z"></path><path class="kl-hull" d="M17.5 49.5 L24.5 53.6 L24.5 39.6 L17.5 35.5Z"></path>',
+  alle: '<g transform="translate(-8 -3.5)"><path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g></g><g transform="translate(27 23.5) scale(.63)"><path class="kl-v" d="M8 57V52C8 41 17 36 32 36V62H13A5 5 0 0 1 8 57Z"></path><path class="kl-h" d="M56 57V52C56 41 47 36 32 36V62H51A5 5 0 0 0 56 57Z"></path><circle class="kl-v" cx="32" cy="18" r="13.5"></circle><path class="kl-h" d="M32 4.5A13.5 13.5 0 0 1 32 31.5Z"></path><ellipse class="kl-topp" cx="28" cy="11.5" rx="6" ry="3.6"></ellipse></g>',
+};
+const kloss = (navn, kl = '') => `<svg class="kloss${navn === 'enkelt' ? ' kl-enkelt' : ''}${kl && ' ' + kl}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${KLOSS[navn]}</svg>`;
 const ikon = {
-  omrader: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>',
+  omrader: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM8.1 5.85l3.9 2.25l3.9-2.25M12 8.1v4.5M7.9 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM4.0 12.75l3.9 2.25l3.9-2.25M7.9 15.0v4.5M16.1 10.5l3.9 2.25v4.5l-3.9 2.25l-3.9-2.25v-4.5zM12.2 12.75l3.9 2.25l3.9-2.25M16.1 15.0v4.5"></path></svg>',
   apne: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>',
   filter: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5 H20 L14 12.5 V18 L10 20.5 V12.5 Z"></path></svg>',
-  hjem: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 L12 4 L21 11.5 M5.5 9.8 V20 H10 V14.5 H14 V20 H18.5 V9.8"></path></svg>',
   pil: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
   ned: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M9 5 L16 12 L9 19"></path></svg>',
   person: '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21 C5 16 19 16 20 21"></path></svg>',
@@ -96,10 +115,10 @@ const ikon = {
   hake: '<svg aria-hidden="true" class="hake" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12 L10 17 L19 7"></path></svg>',
   kopier: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8 V5.5 A1.5 1.5 0 0 0 14.5 4 H5.5 A1.5 1.5 0 0 0 4 5.5 V14.5 A1.5 1.5 0 0 0 5.5 16 H8"></path></svg>',
   last: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V15 M7 10 L12 15 L17 10 M5 20 H19"></path></svg>',
-  info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5 V13 M12 16.5 V16.6"></path></svg>',
+  info: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
   omkart: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11 V16.5 M12 7.5 V7.6"></path></svg>',
-  arbeidsomrade: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>',
-  kart: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>',
+  arbeidsomrade: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5L20 8V20.5L4 16z"></path><circle cx="8.4" cy="9" r="1.7"></circle><path d="M5.8 14c.3-1.8 1.3-2.6 2.7-2.2s2.4 1.7 2.7 3.7M14 11l3 .85M14 14.4l3 .85"></path></svg>',
+  kart: '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5L3.5 7.5V19.5L9 17.5L15 19.5L20.5 17.5V13.5M9 5.5V17.5M9 5.5L10.6 6M15 15.3V19.5"></path><path d="M16.5 12.8C14 10 13 8.5 13 6.8a3.5 3.5 0 0 1 7 0C20 8.5 19 10 16.5 12.8z"></path></svg>',
   tilbake: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12 H5 M11 6 L5 12 L11 18"></path></svg>',
   favoritt: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"></path></svg>',
   varsel: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5 V11 a6 6 0 0 1 12 0 V16.5 L19.5 18.5 H4.5 Z"></path><path d="M10 21 h4"></path></svg>',
@@ -1072,7 +1091,7 @@ function tegnSmuler(sti) {
     const sep = i > 0 ? `<span aria-hidden="true">${ikon.pil}</span>` : '';
     // Forsiden («Oversikt») er et hjemikon; teksten står igjen for skjermlesere.
     const hjem = i === 0 && s.tekst === 'Oversikt';
-    const tekst = hjem ? `${ikon.hjem}<span class="skjult">${esc(s.tekst)}</span>` : esc(s.tekst);
+    const tekst = hjem ? `${kloss('hjem', 'kl-lys')}<span class="skjult">${esc(s.tekst)}</span>` : esc(s.tekst);
     const kl = hjem ? ' class="smule-hjem" title="Oversikt"' : '';
     let inn;
     if (i === smuler.length - 1) inn = `<span${kl} aria-current="page">${tekst}</span>`;
@@ -1104,9 +1123,8 @@ ${ikkeFunnet ? '<a class="knapp sekundar" href="#/">Til forsiden</a>' : '<button
 
 /* ---------- visninger: midten ---------- */
 /** Etikettlinjen over sidetittelen: leddene med ikonet sitt foran, skilt med «·». Ikonene er pynt (aria-hidden): teksten
- *  sier det samme. deler: [[nøkkel i ETIKETT_IKON eller null, tekst], …]. */
-const ETIKETT_IKON = () => ({ ...GF_SVG, ...TYPE_IKON, rolle: GIS_IKON.er, privatperson: GIS_IKON.privatperson, vergemal: GIS_IKON.vergemal, enkelt: GIS_IKON.enkelt });
-const etikettIkon = (k) => (k ? `<span class="et-ik" aria-hidden="true">${ETIKETT_IKON()[k]}</span>` : '');
+ *  sier det samme. deler: [[nøkkel i IK_KLOSS eller null, tekst], …]. */
+const etikettIkon = (k) => (k ? `<span class="et-ik" aria-hidden="true">${typeKloss(k)}</span>` : '');
 const etikettLedd = (deler) => deler.map(([k, tekst]) => `<span class="et-ledd">${etikettIkon(k)}<span>${esc(tekst)}</span></span>`).join(' · ');
 const etikettLinje = (...deler) => `<p class="etikett"><span>${etikettLedd(deler)}</span></p>`;
 /** Leddene for gruppen (Virksomhet eller Privatperson) og for valget i «Data for». */
@@ -1132,9 +1150,9 @@ const enkMerke = (x, { fokus = false } = {}) => (x ? `<span class="enk-fest">\u0
  *  raden har flere linjer. type kan også være hvordan en rolle gis (GIS_IKON). */
 function radIkon(type, liten = false) {
   const kl = `rad-ik${liten ? ' liten' : ''}`;
-  if (type === 'enkelt') return `<span class="${kl} rad-ik-e" role="img" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${GIS_IKON.enkelt}</span>`;
-  if (GIS_FORKLARING[type]) return `<span class="${kl}" role="img" aria-label="${GIS_FORKLARING[type]}" data-boble="${GIS_FORKLARING[type]}">${GIS_IKON[type]}</span>`;
-  return `<span class="${kl}" aria-hidden="true">${TYPE_IKON[type] || ''}</span>`;
+  if (type === 'enkelt') return `<span class="${kl} rad-ik-e" role="img" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${typeKloss(type)}</span>`;
+  if (GIS_FORKLARING[type]) return `<span class="${kl}" role="img" aria-label="${GIS_FORKLARING[type]}" data-boble="${GIS_FORKLARING[type]}">${typeKloss(type)}</span>`;
+  return `<span class="${kl}" aria-hidden="true">${typeKloss(type)}</span>`;
 }
 /** Innholdet i en listerad: ikonet i egen kolonne, teksten og det til høyre i den andre. */
 const radInn = (type, innhold, liten = false) => `${radIkon(type, liten)}<span class="rad-hoved">${innhold}</span>`;
@@ -1168,26 +1186,17 @@ function initVindusbredde() {
   window.addEventListener('resize', sett);
 }
 
-/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden (skissen F-3 «Tre spørsmål»): tre kolonner – Hvem gir?
- *  Hva gis? Hva gir det? Den som er oppført med en rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel
- *  pakke eller én enkelttilgang. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.
- *  Fargen skiller veien: aksent for pakken, kobber (--kobber) for den direkte enkelttilgangen.
- *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere, lenkene virker og tekstene kan
- *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (bare for
- *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
- *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
- *  rutenettet med CSS. */
+/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden: Hvem gir? Hva gis? Hva gir det? Den som er oppført med en
+ *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
+ *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
+ *  (aria-hidden); det de sier, står i «.tf-flyt» (bare for skjermlesere). */
 function tilgangsfigur(u) {
-  const person = (merke) => `<svg class="tf-person" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="17" cy="11" r="8"></circle><path d="M2 38a15 15 0 0 1 30 0z"></path>${merke}</svg>`;
-  const rolleMerke = '<rect class="tf-merke-a" x="20" y="27" width="9" height="7" rx="1.5"></rect>';
-  const nokkel = '<g class="tf-nokkel"><circle cx="33" cy="9" r="4.5"></circle><path d="M33 13.5V27M33 23h4"></path></g>';
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
-  const tj = '<span class="tf-tj"></span>';
   // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
   const forPerson = tilstand.for === 'person';
   const giver = forPerson
-    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
-    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
+    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
+    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
   const styrer = forPerson
     ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>`
     : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`;
@@ -1195,29 +1204,46 @@ function tilgangsfigur(u) {
     ? `<a href="${lenke('pakke', 'innbygger-helsetjenester')}">Helsetjenester</a>`
     : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
   return `<figure class="tilgangsfigur">
-<div class="tf"><div class="tf-rute">
+<div class="tf"${TF_SMAL.matches ? ' inert' : ''}><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${person(rolleMerke)}${giver}
-<ul class="tf-flyt"><li class="tf-a">Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn">${styrer}</p>${forPerson ? '<p class="tf-liten">Manuell tildeling av tilganger til privatperson</p>' : '<p class="tf-liten">Manuell tildeling av tilganger til virksomhet</p>'}
-<ul class="tf-flyt"><li class="tf-a">Gir en hel tilgangspakke</li><li class="tf-k">Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-opp', '<i class="tf-bue"></i>')}${pil('tf-p-midt', '<i></i>')}${pil('tf-p-ned', '<i></i>')}${pil('tf-p-enk tf-pk', '<i class="tf-strek"></i>')}
+<div class="tf-giver tf-rolle">${kloss('register', 'tf-ik')}${giver}
+<ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
+<div class="tf-giver tf-styrer">${kloss('styrer', 'tf-ik')}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
+<ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
-<div class="tf-hva tf-hva-p"><div class="tf-pakke"><p class="tf-navn">Tilgangspakke</p><span class="tf-ruter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
-<p class="tf-liten">For eksempel ${pakke}</p>
-<p class="tf-liten"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div>
-<p class="tf-eller">– eller –</p>
-<div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${GIS_IKON.enkelt}</span><p class="tf-navn">Enkelttilgang</p></div>
-<p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
-${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="tf-strek"></i>')}
+<div class="tf-hva tf-hva-p">${kloss('pakke', 'tf-ik')}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
+<p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
+<p class="tf-eller">eller</p>
+<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div>
+${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res tf-res-p"><span class="skjult">Tilgangspakken gir:</span><span class="tf-tjenester" aria-hidden="true">${tj.repeat(4)}</span><p class="tf-tekst">Tjenestene som inngår i tilgangspakken</p></div>
-<div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én enkelt tjeneste</p></div>
-<div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Tjenesteeieren bestemmer hva det gis tilgang til</p></div>
+<div class="tf-res">${kloss('tjenester', 'tf-ik')}<p class="tf-navn">Tjenestene som inngår</p>
+<ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
+<div class="tf-res tf-res-ett">${kloss('tjeneste', 'tf-ik')}<p class="tf-navn">Én enkelt tjeneste</p></div>
 </div></div>
-<figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
-<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
+<button type="button" class="tf-stor" aria-haspopup="dialog" aria-label="Vis større: figuren Slik fungerer tilgangsstyringen i Altinn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5L14 14M7 5.2v3.6M5.2 7h3.6"></path></svg>Vis større</button>
+<figcaption><p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
 </figure>`;
+}
+/** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
+const TF_SMAL = window.matchMedia('(max-width: 560px)');
+TF_SMAL.addEventListener('change', () => document.querySelectorAll('.tilgangsfigur > .tf').forEach((f) => { f.inert = TF_SMAL.matches; }));
+function visFigurStor(knapp) {
+  const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
+  f.inert = false;
+  // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
+  for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
+  // Boblen ligger i body og havner bak dialogen: ikonet har aria-label og trenger ikke fokus her.
+  for (const e of f.querySelectorAll('[data-boble]')) { e.removeAttribute('data-boble'); e.removeAttribute('tabindex'); }
+  const lukk = h('button', { type: 'button', class: 'lukk', 'aria-label': 'Lukk', html: mmLukkIkon });
+  const dlg = h('dialog', { class: 'tf-dialog', 'aria-labelledby': 'tf-dialog-t' },
+    h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, 'Slik fungerer tilgangsstyringen i Altinn'), lukk),
+    h('div', { class: 'tf-dialog-rull', tabindex: '0', role: 'region', 'aria-label': 'Figuren' }, f));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a, .lukk')) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); });
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 /** «Data hentet 22.12.2026 klokken 14.05» (norsk tid). Uten klokkeslett i dataene (eldre hentinger lagret bare datoen)
@@ -1234,7 +1260,7 @@ function hentetTekst(v) {
 }
 
 /* Forsiden har samme toppfelt og filterrad som de andre sidene. Høyremenyen har «Velg hva du vil se» (samme valg som
- * «Data for» i Innstillinger) med boksene Virksomheter og Privatperson, og «Kom i gang». Etiketten, teksten, figuren og
+ * «Data for» i Innstillinger) med boksene Virksomheter og Privatperson og eksempler. Etiketten, teksten, figuren og
  * eksemplene er forskjellige for virksomheter og privatperson; Alle bruker tekstene for virksomheter. */
 const FORSIDE_ETIKETT = {
   virksomhet: 'Løsningen viser data for virksomheter',
@@ -1267,7 +1293,7 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
 ]).join('\n');
 /** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
-const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${GF_SVG[v]}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
+const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${kloss(v === 'virksomhet' || v === 'person' ? v : 'alle')}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.
   const logg = await hentEndringer().catch(() => []);
@@ -1281,7 +1307,7 @@ async function visStart(nr) {
   };
   const v = del('Organisasjon');
   const p = del('Person');
-  const boks = (ik, tittel, d, tekst) => `<div class="kort boks"><h3><span class="et-ik" aria-hidden="true">${GF_SVG[ik]}</span><span>${tittel}</span></h3><p>${tekst}</p>
+  const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}"><span>${tittel}</span></a></h3><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
@@ -1289,28 +1315,27 @@ ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
 <h1 class="h1" tabindex="-1">Skap orden i tilgangene!</h1>
 ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
-<button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${ikon.omrader}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
-<a class="snarvei" href="#/datakart">${ikon.kart}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
-<a class="snarvei" href="#/enkelttilganger"><span class="snarvei-e" aria-hidden="true" translate="no">E</span><span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
-<a class="snarvei" href="#/roller">${ikon.arbeidsomrade}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
+<button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${kloss('omrader')}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
+<a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
+<a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
+<a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
 </nav>
-<div class="kort forside-figur" id="forside-figur"><h2 class="skjult">Slik fungerer tilgangsstyringen i Altinn</h2>
+<div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur(u)}</div>
+<div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
-  // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
+  // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
   $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatperson"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
 ${forsideNytt(logg)}
-<p class="etikett"><span>Kom i gang</span></p>
-<section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
+<section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler på tilgangspakker, roller og tjenester</h2></div>
 <ul>
 ${forsideEksempler()}
 ${eksempel('eier', 'skatteetaten', 'Skatteetaten', 'Tjenesteeier')}
 ${eksempel('enkelt', '', 'Tjenester som kan delegeres enkeltvis', 'Enkelttilganger', '#/enkelttilganger')}
 </ul></section>
-<p class="side-merknad"><a href="#/om">Om tjenesten</a>: kilder, behandling og kjente mangler.</p>
 </div>`;
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
@@ -1519,10 +1544,10 @@ function enkeltvisEl(t) {
 // hvem som også gir tilgangen. «Alle» viser i tillegg alle feltene fra tjenesteregisteret, reglene og hele posten.
 // Valget huskes (NOKLER.kort) og gjelder alle tjenester.
 const GIS_SVG = (innhold, strek = 1.5) => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${strek}" stroke-linecap="round" stroke-linejoin="round">${innhold}</svg>`;
-// Eske = tilgangspakke og dokument = tjeneste, overalt på tilganger.no (roller.js har de samme formene i TYPEIKON).
+// Pappeske = tilgangspakke og vindu = tjeneste, overalt på tilganger.no (roller.js har de samme formene i TYPEIKON).
 const TYPE_IKON = {
-  pakke: GIS_SVG('<path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/>'),
-  tjeneste: GIS_SVG('<path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/>'),
+  pakke: GIS_SVG('<path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/><path d="M5 3l6 3v2.7"/>'),
+  tjeneste: GIS_SVG('<rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.4"/><path d="M1.8 5.8h12.4M4.6 8.4h4.2M4.6 10.8h6.4"/>'),
   omrade: GIS_SVG('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),
   nyhet: GIS_SVG('<path d="M1.7 3h9.6v8.7a1.5 1.5 0 0 0 3 0V6h-3M12.8 13.2H3.2a1.5 1.5 0 0 1-1.5-1.5V3M4.2 5.8h4.6M4.2 8.2h4.6M4.2 10.6h4.6"/>'),
   tips: GIS_SVG('<path d="M5.7 11.6v-1.2a4.4 4.4 0 1 1 4.6 0v1.2zM6.4 14.2h3.2"/>'),
@@ -1530,15 +1555,18 @@ const TYPE_IKON = {
 };
 // Hvordan tilgangen gis: ID-kort = rolle i Enhetsregisteret (også rollene for NUF), person = rollen Privatperson
 // (Folkeregisteret), skjold med person = vergemål (Sivilrettsforvaltningen), eske = tilgangspakke som må delegeres,
-// «E» i ramme = enkelttilgang. Alle i samme farge, rett på bakgrunnen.
+// dokument med «E» = enkelttilgang. Alle i samme farge, rett på bakgrunnen.
 const GIS_TYPER = ['er', 'privatperson', 'vergemal', 'delegeres', 'enkelt'];
 const GIS_IKON = {
   er: GIS_SVG('<rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/>'),
   privatperson: GIS_SVG('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),
   vergemal: GIS_SVG('<path d="M8 1.3l5.7 2.1v4.3c0 3.4-2.4 6-5.7 7-3.3-1-5.7-3.6-5.7-7V3.4z"/><circle cx="8" cy="6.4" r="1.6"/><path d="M5.3 11.2c.5-1.4 1.5-2.1 2.7-2.1s2.2.7 2.7 2.1"/>', 1.4),
   delegeres: TYPE_IKON.pakke,
-  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
+  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 1.2h6.6l3.4 3.4v10.2H3zM9.6 1.2v3.4H13"/><path d="M9.8 7H6.4v5.2h3.4M6.4 9.6h2.9" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
 };
+// 3D-klossen for hver type, brukt i lister og brikker. Vergemål har samme kort som de andre rollene; teksten sier hva det er.
+const IK_KLOSS = { pakke: 'pakke', delegeres: 'pakke', tjeneste: 'tjeneste', omrade: 'omrader', eier: 'eier', nyhet: 'nyhet', tips: 'tips', er: 'rolle', rolle: 'rolle', vergemal: 'rolle', privatperson: 'person', enkelt: 'enkelt', virksomhet: 'virksomhet', person: 'person', alle: 'alle' };
+const typeKloss = (type) => (IK_KLOSS[type] ? kloss(IK_KLOSS[type], type === 'enkelt' ? 'kl-lys e-svg' : 'kl-lys') : '');
 const GIS_KORT = { er: 'Enhetsregisteret', privatperson: 'Privatperson', vergemal: 'Vergemål', delegeres: 'Må delegeres', enkelt: 'Enkelttilgang' };
 const GIS_FORKLARING = {
   er: 'Følger av roller i Enhetsregisteret.',
@@ -1675,10 +1703,10 @@ function hlRekke(liste, { setning = null, klasse = '', fokus = false } = {}) {
 const hlIkoner = (liste) => kSorterHl(liste).map((x) => `<span class="k-hl-en" data-hl="${esc(x)}" translate="no"><span class="k-ik">${HL_IKON[x] || HL_ANNEN}</span><span class="k-tekst">${esc(hlNavn(x))}</span></span>`).join('');
 const hlRekkeEl = (...a) => { const e = h('span'); e.innerHTML = hlRekke(...a); return e.firstChild; };
 /** Merket for hvordan tilgangen gis: ikon med boble og navn. ikke: gjelder ikke for tjenesten (grått med skråstrek). */
-function gisMerke(k, ikke = false) {
+function gisMerke(k, ikke = false, svg = GIS_IKON[k]) {
   const tekst = (ikke ? GIS_IKKE : GIS_FORKLARING)[k];
   return h('span', { class: `k-merke k-${k}${ikke ? ' k-ikke' : ''}`, role: 'img', 'aria-label': ikke ? `${GIS_KORT[k]} (gjelder ikke)` : tekst, 'data-boble': tekst },
-    h('span', { class: 'k-ik', html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', { class: 'k-tekst' }, GIS_KORT[k] + (ikke ? ' (gjelder ikke)' : '')));
+    h('span', { class: 'k-ik', html: ikke ? medStrek(svg) : svg }), h('span', { class: 'k-tekst' }, GIS_KORT[k] + (ikke ? ' (gjelder ikke)' : '')));
 }
 // «Gjelder for» med de samme ikonene som «Data for» i Innstillinger.
 const GF_SVG = {
@@ -1761,7 +1789,7 @@ function tettListe(rader, id, apen) {
 function ogsaRad(href, type, navn, hl, hvor, hvorTittel = null) {
   // Typeikonet står foran lenken (ikke i den), så lenkens navn begynner med den synlige teksten.
   return h('li', { class: 'k-li' },
-    type ? gisMerke(type) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
+    type ? gisMerke(type, false, typeKloss(type)) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
     h('a', { class: 'ogsa-lenke k-rad', href },
     h('span', { class: 'k-navn', title: navn }, navn),
     hlRekkeEl(hl, { setning: girTekst(navn, hl) }),
@@ -2177,13 +2205,118 @@ ${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li
 ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort-hode"><h2 id="gr-t">Roller med direkte tilgang</h2><span class="sum">${tallmerker(pl(roller.length, 'rolle', 'roller'))}</span></div>
 <ul class="radliste">${roller.map((r) => `<li><a class="rad" href="${lenke('rolle', r.id)}">${radInn(rolleType(r), `<span class="rad-tekst" title="${esc(rolleEtikett(r))}"><span class="rad-tittel">${esc(r.navn)}</span><span class="rad-under">${esc(r.visningskilde || r.kilde)}</span></span>${hlBrikker(r.handlinger, girTekst(r.navn, r.handlinger))}`)}</a></li>`).join('')}</ul></section>` : ''}
 </div>`;
+  const spor = sporing(d.gisAv.pakker, roller);
+  if (spor) $('#innhold .inn').append(spor);
   $('#hoyre').replaceChildren(tjenestePanel(d, { utenTittel: true }));
   tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel }]);
   fyllNytt(nr, 'tjeneste', t.id);
 }
 
+/* ---------- sporing: rolle → tilgangspakke → tjeneste, på siden for en tjeneste ---------- */
+const SPOR_MAKS = 8;
+/** Figuren «Slik får noen tilgangen», eller null når verken pakker eller roller gir tjenesten. Rollene er knapper til venstre, og
+ *  pakkene står i midten. Roller med direkte tilgang samles i én boks per sett med handlinger. På smal plass faller linjene og rollekolonnen
+ *  bort (container query i app.css), og boksene viser rollene som tekst. */
+function sporing(pakker, direkte) {
+  if (!pakker.length && !direkte.length) return null;
+  const grupper = new Map();
+  for (const r of direkte) {
+    const k = kSorterHl(r.handlinger).join();
+    if (!grupper.has(k)) grupper.set(k, { navn: 'Direkte fra rollen', handlinger: r.handlinger, roller: [], direkte: true });
+    grupper.get(k).roller.push({ id: r.id, navn: r.navn });
+  }
+  const veier = [...pakker.map((p) => ({ ...p, roller: p.roller || [] })).sort((a, b) => b.roller.length - a.roller.length), ...grupper.values()];
+  const roller = [...new Map(veier.flatMap((v) => v.roller).map((r) => [r.id, r])).values()]; // rekkefølgen følger veiene, så linjene krysser minst mulig
+  const handlinger = kSorterHl([...new Set(veier.flatMap((v) => v.handlinger))]);
+  let hl = '', valgt = null, alle = pakker.length <= SPOR_MAKS + 1;
+  const har = (v, r) => v.roller.some((x) => x.id === r.id);
+
+  const segment = h('div', { class: 'segment', role: 'group', 'aria-label': 'Handling' },
+    ['', ...handlinger].map((x) => h('button', { type: 'button', 'data-hl': x, onclick: () => { hl = x; tegn(); } }, x ? hlNavn(x) : 'Alle')));
+  const nullstill = h('button', { type: 'button', class: 'knapp liten', onclick: () => {
+    const forrige = rolleEl.get(valgt) || veiEl.get(valgt);
+    valgt = null;
+    tegn();
+    [segment.querySelector('[aria-pressed="true"]'), forrige, visAlle].find((e) => e.isConnected && !e.hidden).focus(); // segmentet er ikke på siden når det bare er én handling
+  } }, 'Nullstill');
+  const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
+  const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
+  const rolleEl = new Map(roller.map((r) => [r, node(r, r.navn)]));
+  const utenRolle = (v) => (v.via || []).includes('vergemal') ? 'Følger av vergemålsområdet' : 'Følger ikke av noen rolle';
+  const veiEl = new Map(veier.map((v) => {
+    const el = node(v, h('span', { class: 'spor-navn' }, v.navn), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
+      h('span', { class: `spor-roller${v.roller.length ? ' spor-smal' : ''}` }, v.roller.length ? (v.direkte ? '' : 'Følger av: ') + v.roller.map((r) => r.navn).join(', ') : utenRolle(v)));
+    if (v.direkte) el.classList.add('spor-direkte');
+    return [v, el];
+  }));
+  const maal = h('div', { class: 'spor-maal' }, 'Tjenesten');
+  const visAlle = h('button', { type: 'button', class: 'knapp liten', onclick: () => { alle = true; tegn(); veiEl.get(veier[SPOR_MAKS]).focus(); } }, `Vis alle ${fmt(pakker.length)} tilgangspakker`);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const figur = h('div', { class: 'spor-figur' }, svg,
+    roller.length ? h('div', { class: 'spor-kol spor-kol-roller' }, h('h3', {}, 'Roller'), [...rolleEl.values()]) : null,
+    h('div', { class: 'spor-kol' }, h('h3', {}, 'Tilgangspakker'), [...veiEl.values()], visAlle),
+    h('div', { class: 'spor-kol spor-kol-maal' }, maal));
+
+  /** Veiene og rollene som gjelder med handlingen og boksen som er valgt. */
+  const treff = () => {
+    const v = veier.filter((x) => (!hl || x.handlinger.includes(hl)) && (!valgt || x === valgt || (rolleEl.has(valgt) && har(x, valgt))));
+    return { v, r: roller.filter((r) => (!rolleEl.has(valgt) || r === valgt) && v.some((x) => har(x, r))) };
+  };
+  const setning = ({ v, r }) => {
+    const gjor = hl ? hlSetning([hl]) : 'bruke tjenesten';
+    const p = v.filter((x) => !x.direkte), dir = v.length > p.length;
+    if (rolleEl.has(valgt)) {
+      if (!v.length) return `${valgt.navn} kan ikke ${gjor}.`;
+      return `${valgt.navn} kan ${gjor} ${[p.length ? `via ${p.length > 3 ? `${fmt(p.length)} tilgangspakker` : p.map((x) => x.navn).join(' og ')}` : '', dir ? 'direkte fra rollen' : ''].filter(Boolean).join(', og ')}.`;
+    }
+    if (valgt) {
+      if (!v.length) return `${valgt.navn} gir ikke lov til å ${gjor}.`;
+      return `${valgt.navn} gir lov til å ${gjor}. ${valgt.direkte ? `Gjelder ${pl(r.length, 'rolle', 'roller')}.` : r.length ? `${pl(r.length, 'rolle', 'roller')} får pakken automatisk.` : `${utenRolle(valgt)}.`}`;
+    }
+    const a = r.length ? `${fmt(r.length)} av ${pl(roller.length, 'rolle', 'roller')} kan ${gjor} automatisk.` : `Ingen roller kan ${gjor} automatisk.`;
+    return a + (pakker.length ? ` ${fmt(p.length)} av ${pl(pakker.length, 'tilgangspakke', 'tilgangspakker')} gir lov til det.` : '');
+  };
+  function linjer(t = treff()) {
+    if (!svg.checkVisibility()) return;
+    const b = figur.getBoundingClientRect();
+    const pkt = (el, side) => { const q = el.getBoundingClientRect(); return [q[side] - b.left, q.top + q.height / 2 - b.top]; };
+    const ut = [];
+    const strek = (fra, til, v, paa) => {
+      const [x1, y1] = pkt(fra, 'right'), [x2, y2] = pkt(til, 'left'), m = (x1 + x2) / 2;
+      ut.push([paa, `<path class="${paa ? 'paa' : ''}${v.direkte ? ' direkte' : ''}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`]);
+    };
+    for (const [v, el] of veiEl) {
+      if (el.hidden) continue;
+      const paa = t.v.includes(v);
+      for (const r of roller) if (har(v, r)) strek(rolleEl.get(r), el, v, paa && t.r.includes(r));
+      strek(el, maal, v, paa);
+    }
+    svg.innerHTML = ut.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''); // de som gjelder, tegnes øverst
+  }
+  function tegn() {
+    const t = treff();
+    const apen = alle || rolleEl.has(valgt); // med en rolle valgt vises alle veiene, så svaret ikke viser til en skjult pakke
+    visAlle.hidden = apen;
+    veier.forEach((v, i) => { veiEl.get(v).hidden = !apen && v !== valgt && !v.direkte && i >= SPOR_MAKS; });
+    for (const [liste, el] of [[t.r, rolleEl], [t.v, veiEl]]) {
+      for (const [x, e] of el) { e.classList.toggle('av', !liste.includes(x)); e.setAttribute('aria-pressed', String(x === valgt)); }
+    }
+    for (const b of segment.children) b.setAttribute('aria-pressed', String(b.dataset.hl === hl));
+    nullstill.hidden = !valgt;
+    svar.textContent = setning(t);
+    linjer(t);
+  }
+  tegn();
+  new ResizeObserver(() => linjer()).observe(figur);
+  return h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, 'Slik får noen tilgangen')),
+    h('p', { class: 'spor-ingress' }, 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.'),
+    h('p', { class: 'spor-ingress spor-smal' }, 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.'),
+    h('div', { class: 'spor-valg' }, handlinger.length > 1 ? segment : null, nullstill), svar, figur);
+}
+
 /** Ikonet i en rollebrikke: ID-kort, person eller skjold etter hva rollen er (ingen for andre roller). */
-const rolleIkon = (r) => GIS_IKON[rolleType(r)] || '';
+const rolleIkon = (r) => typeKloss(rolleType(r));
 const ETIKETT_ROLLE = { er: 'rolle', privatperson: 'privatperson', vergemal: 'vergemal' };
 async function visRolle(rute, nr) {
   const d = await api('rolle/' + encodeURIComponent(rute.id));
@@ -2873,19 +3006,19 @@ async function fyllNytt(nr, type, id, pakker = []) {
   const selv = (t, i) => t === type && i === id;
   const gjelder = (t, i) => selv(t, i) || (t === 'pakke' && pakker.includes(i));
   const rader = innlegg.filter((t) => !t.utkast && Object.keys(t.objekter).some((k) => gjelder(k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1))))
-    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`]);
+    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`, radIkon(t.kategori, true)]);
   for (const x of logg) {
     const hva = { ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat] || '';
     if (selv(x.type, x.id)) {
       const [tekst, rest] = endrTekst(x.kat === 'ny' ? { ...x, ref: [] } : x); // hva som gir tjenesten nå, står lenger ned på siden
-      rader.push([x.tid, `<span>${[hva, tekst].filter(Boolean).join('. ')}</span>${rest}`]);
+      rader.push([x.tid, `<span>${[hva, tekst].filter(Boolean).join('. ')}</span>${rest}`, objektIkon(x.type, x.id)]);
     } else if (gjelder(x.type, x.id) || (type === 'eier' && x.eierId === id) || (x.ref || []).some((r) => gjelder(r[0], r[1]))) {
-      rader.push([x.tid, endrNavn(x) + endrDetaljer(x, hva)]);
+      rader.push([x.tid, endrNavn(x) + endrDetaljer(x, hva), objektIkon(x.type, x.id)]);
     }
   }
   if (!rader.length) return;
   rader.sort((a, b) => new Date(b[0]) - new Date(a[0]));
-  const liste = (l) => `<ul>${l.map(([tid, html]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div>${html}</div></li>`).join('')}</ul>`;
+  const liste = (l) => `<ul>${l.map(([tid, html, ik]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div class="nytt-rad">${ik}<div>${html}</div></div></li>`).join('')}</ul>`;
   const vist = rader.length > 4 ? 3 : 4; // aldri «Vis 1 til»
   boks.innerHTML = `<section class="kort endr-dag" aria-labelledby="nytt-t"><div class="kort-hode"><h2 id="nytt-t">Nytt og endringer</h2><span class="sum">${tallmerker(fmt(rader.length))}</span></div>
 ${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-flere"><summary>Vis ${fmt(rader.length - vist)} til</summary>${liste(rader.slice(vist))}</details>` : ''}</section>`;
@@ -3062,16 +3195,35 @@ async function visRoller(rute, nr) {
   $('#hoyre').innerHTML = '';
   tegnSmuler([]);
   await mod.vis(rute.deler, {
-    h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, vis: () => vis({ filterEndring: true }),
+    h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
     gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
   });
 }
 
 /* ---------- #/om: Om tjenesten ---------- */
 const OM_DELER = {
-  hva: 'Hva tilganger.no er', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
+  hva: 'Hva tilganger.no er', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
   'egne-roller': 'Ditt arbeidsområde', personvern: 'Personvern', lisenser: 'Lisenser',
 };
+/** Figuren i «Slik henger dataene sammen». Høydeformat, så teksten kan leses på mobil uten å rulle sidelengs. */
+function omSammenheng(a) {
+  const bokser = [['Fullmaktsområde', a.omrader, 0, 0], ['Rolle', a.roller, 200, 0], ['Tilgangspakke', a.pakker, 0, 130, 1], ['Tjeneste', a.tjenester, 0, 260, 1], ['Tjenesteeier', a.eiere, 0, 390], ['Enkelttilgang', a.enkelttilganger, 200, 390]];
+  const linjer = [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M280 390V306H164', 'gis enkeltvis', 288, 354]];
+  return `<div class="om-figur" data-fast="sammenheng"><svg viewBox="-2 -2 364 460" role="img" aria-label="Fullmaktsområder inneholder tilgangspakker, som gir handlinger på tjenester. Roller får tilgangspakker automatisk og kan gi tjenester direkte. Enkelttilgang gis for én tjeneste. Tjenesteeiere eier tjenestene.">
+<defs><marker id="om-pil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+${linjer.map(([d, t, x, y, anker]) => `<path class="linje" d="${d}" marker-end="url(#om-pil)"/><text x="${x}" y="${y}" font-size="14"${anker ? ` text-anchor="${anker}"` : ''}>${t}</text>`).join('')}
+${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect${hoved ? ' class="hoved"' : ''} width="160" height="66" rx="9"/><text x="80" y="29" text-anchor="middle" font-size="17" font-weight="600">${t}</text><text x="80" y="51" text-anchor="middle" font-size="15">${fmt(n)}</text></g>`).join('')}</svg></div>`;
+}
+/** Figuren i «Slik kommer dataene hit»: kallene til Altinn, det serveren gjør, og det nettstedet viser. */
+function omDataflyt(a, varsler) {
+  // Tallene uten eget felt i meta er runde: de telles i hentingen og endrer seg lite.
+  const kall = [['Lister over pakker, roller og tjenester', 3], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', 130, 'ca. '], ['Ikoner til fullmaktsområdene', a.omrader], ['Reglene for hver tjeneste', 3400, 'ca. ']];
+  const punkter = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+  return `<ol class="om-flyt" data-fast="dataflyt">
+<li><h3>Altinn: kall i en full henting</h3><ul class="om-kall">${kall.map(([t, n, ca = '']) => `<li><span>${t}</span> <b>${ca}${fmt(n)}</b><i style="width:${n / 34}%"></i></li>`).join('')}</ul></li>
+<li class="hoved"><h3>Serveren vår</h3>${punkter(['Setter dataene sammen', varsler ? 'Stopper og varsler om avvik hvis noe feiler eller tallene faller uventet mye' : 'Stopper hvis noe feiler eller tallene faller uventet mye', 'Bytter ut alt på én gang og noterer hva som er endret'])}</li>
+<li><h3>tilganger.no</h3>${punkter(['Utforsk, søk og Datakart', 'Oppdateringer og varsler', 'Ditt arbeidsområde'])}</li></ol>`;
+}
 async function visOm(rute, nr) {
   // Om-siden bruker tall for hele datasettet, uten filtre.
   const [m, innlegg] = await Promise.all([
@@ -3116,13 +3268,7 @@ async function visOm(rute, nr) {
   const seksjon = (id, innhold) => `<section id="om-${id}" class="om-seksjon" aria-labelledby="h-${id}"><h2 id="h-${id}" tabindex="-1"><span class="om-nr"></span><span data-om-tittel>${OM_DELER[id]}</span></h2><div class="om-innhold">${innhold}</div></section>`;
   const kjede = ['Fullmaktsområde', 'Tilgangspakke', 'Tilgang', 'Tjeneste', 'Tjenesteeier'];
   // Ikonene i kjeden: rutenett = område, eske = tilgangspakke, nøkkel = tilgang, dokument = tjeneste, bygning = tjenesteeier.
-  const KJEDE_IKON = {
-    'Fullmaktsområde': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
-    'Tilgangspakke': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/></svg>',
-    'Tilgang': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3.5M20.5 12v2.5"/></svg>',
-    'Tjeneste': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.8h8l4.5 4.5V21.2H6z"/><path d="M14 2.8v4.5h4.5M9 12h6.5M9 15.5h6.5"/></svg>',
-    'Tjenesteeier': '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 H21 M5 21 V10 M19 21 V10 M9 21 V10 M15 21 V10 M2.5 10 H21.5 L12 3.5 Z"/></svg>',
-  };
+  const KJEDE_IKON = { Fullmaktsområde: 'omrader', Tilgangspakke: 'pakke', Tilgang: 'enkelt', Tjeneste: 'tjeneste', Tjenesteeier: 'eier' };
   const mangler = [
     km.tjenesterUtenRegler != null ? `${antall('uten-regler', km.tjenesterUtenRegler)} av ${antall('antall-tjenester', a.tjenester)} tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.` : null,
     ukjente.length ? `${felt('ukjente-koder', pl(ukjente.length, 'rollekode', 'rollekoder'))} i tjenestenes regler finnes ikke i rollelisten i Altinn.${rg.dodsbo ? ` ${fmt(rg.dodsbo)} av dem er roller i Digitalt dødsbo og vises med lesbart navn.` : ''}`
@@ -3155,11 +3301,16 @@ async function visOm(rute, nr) {
 <div class="om-innhold ingress"><p>tilganger.no viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hva de ulike tilgangene er, og hva dataene ikke dekker.</p></div></section>
 <p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^Data hentet /, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^Data hentet /, ''))}.</span></p>
 ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
-<ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? ikon.hoyre : ''}<span class="kjede-boks">${KJEDE_IKON[k]}<span>${k}</span></span></li>`).join('')}</ol>
+<ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? '<svg class="kjede-pil" aria-hidden="true" width="30" height="24" viewBox="0 0 30 24"><path d="M1 8.5h15V1.5L29 12 16 22.5v-7H1z"/></svg>' : ''}<span class="kjede-boks">${kloss(KJEDE_IKON[k], 'kl-lys')}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
 <p>tilganger.no er et privat initiativ fra ${nyttVinduLenke('https://magnehg.no', 'Magne Haagen Grøtting')}.</p>
 <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
+${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
+${omSammenheng(a)}`)}
+${seksjon('dataflyt', `<p>Serveren henter alt fra de åpne API-ene til Altinn. Nettleseren din snakker bare med tilganger.no. Alt hentes på nytt hver natt klokken 04, og ellers ser serveren etter endringer hver time.</p>
+${omDataflyt(a, innlegg && innlegg.varslerDrift)}
+<p>Går noe galt, viser siden de forrige dataene. tilganger.no henter ingen opplysninger om hvem som har tilganger.</p>`)}
 ${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). <span data-fast="antall-enkelt">${fmt(a.enkelttilganger)}</span> av <span data-fast="antall-tjenester">${fmt(a.tjenester)}</span> tjenester kan delegeres enkeltvis, og <span data-fast="antall-ikke-enkelt">${fmt(a.tjenester - a.enkelttilganger)}</span> kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> tilganger.no viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av rollene du har i Enhetsregisteret, tilgangspakkene og enkelttilgangene du har fått, og av reglene til tjenesteeieren.</p>`)}
@@ -3179,7 +3330,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
-${seksjon('lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
+${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
@@ -3385,6 +3536,8 @@ function initHandlinger() {
     if (fk) endreFolg(fk);
     const vf = e.target.closest('[data-velg-for]');
     if (vf) endreFilter('for', vf.dataset.velgFor);
+    const ts = e.target.closest('.tf-stor');
+    if (ts) visFigurStor(ts);
   });
 }
 

@@ -7,14 +7,26 @@
 <title>tilganger.no – tilganger fra fullmakt til tjenesteeier</title>
 <meta name="claude:search" content="tilganger.no er en oversikt over tilganger i Altinn: tilgangspakker, enkelttilganger, tjenester og tjenesteeiere, og hvilke tilgangspakker som følger automatisk av roller i Enhetsregisteret, med søk, liste og et datakart. Man kan bla fra fullmaktsområde til tjeneste og bygge tilgangsprofiler og skreddersydde tilgangspakker. Rolig petrolblått utseende, ligner et oppslagsverk eller en tilgangsmatrise.">
 <meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no lar deg bla i tilgangspakker, tjenester og tjenesteeiere i Altinn, se hvilke tilgangspakker som følger automatisk av roller i Enhetsregisteret, og bygge tilgangsprofiler og skreddersydde tilgangspakker.">
-<link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">
+<!-- Forhåndsvisningen når noen deler en lenke (Facebook, LinkedIn, Teams, Slack). Adressene må være fulle. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:site_name" content="tilganger.no">
+<meta property="og:url" content="https://tilganger.no/">
+<meta property="og:title" content="tilganger.no – oversikt over tilgangsstyringen i Altinn">
+<meta property="og:description" content="Se alle tilgangspakker, roller og tjenester i Altinn, og bygg egne tilgangsprofiler for virksomheten.">
+<meta property="og:image" content="https://tilganger.no/assets/delingsbilde.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Forsiden til tilganger.no, med logoen og teksten «Skaper oversikt over tilgangsstyringen i Altinn».">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg?v=4" type="image/svg+xml">
 <script>
   // Sett fargetema før første tegning, slik at siden ikke blinker i feil farger.
   // Listen må holdes i takt med TEMAER i assets/app.js og temaer.css.
   (function () {
     var t = null;
     try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
-    var gyldige = ['petrol', 'kontrollrom', 'raster', 'terminal', 'lune', 'kartotek'];
+    var gyldige = ['petrol', 'kontrollrom', 'raster', 'kartotek'];
     if (gyldige.indexOf(t) < 0) {
       t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
     }
@@ -24,7 +36,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Serif:wght@400&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/temaer.css">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/rapport.css">
@@ -36,18 +48,17 @@
 
 <header class="topp">
   <div class="topp-indre">
-    <a class="merke" href="#/" aria-label="tilganger.no Beta – Skaper oversikt over dine Altinn-tilganger. Til forsiden">
-      <svg aria-hidden="true" class="merke-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="60" height="60" rx="14" stroke-width="1.5" class="merke-bunn"></rect><g class="merke-ring" stroke-width="3.4"><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(90 32 32)"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(180 32 32)"></path><path d="M39.53 12.39A21 21 0 0 1 51.61 24.47" transform="rotate(270 32 32)"></path></g><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(90 32 32)" stroke-width="2" class="merke-blad"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(270 32 32)" stroke-width="2" class="merke-blad"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" transform="rotate(180 32 32)" stroke-width="2" class="merke-hale"></path><path d="M32 6L38.2 19.8L32 27L25.8 19.8Z" stroke-width="2" class="merke-nal"></path></svg>
+    <a class="merke" href="#/" aria-label="tilganger.no Beta. Til forsiden">
+      <svg aria-hidden="true" class="merke-logo" width="68" height="56" viewBox="3.5 7 57 47"><path class="merke-vei" d="M32 47.8L13.29 37L32 26.2L50.71 37L32 37Z" fill="none" stroke="#bccacb" stroke-width="2.6" stroke-linejoin="round"></path><g class="merke-oransje"><path fill="#d97827" d="M22.65 26.2L32 31.6L32 18.6L22.65 13.2Z"></path><path fill="#7c5528" d="M41.35 26.2L32 31.6L32 18.6L41.35 13.2Z"></path><path fill="#e9b182" d="M32 7.8L41.35 13.2L32 18.6L22.65 13.2Z"></path></g><g class="merke-hvit"><path fill="#d3dfdc" d="M3.94 37L13.29 42.4L13.29 32L3.94 26.6Z"></path><path fill="#93aaa6" d="M22.65 37L13.29 42.4L13.29 32L22.65 26.6Z"></path><path fill="#ffffff" d="M13.29 21.2L22.65 26.6L13.29 32L3.94 26.6Z"></path></g><g class="merke-hvit"><path fill="#d3dfdc" d="M41.35 37L50.71 42.4L50.71 32L41.35 26.6Z"></path><path fill="#93aaa6" d="M60.06 37L50.71 42.4L50.71 32L60.06 26.6Z"></path><path fill="#ffffff" d="M50.71 21.2L60.06 26.6L50.71 32L41.35 26.6Z"></path></g><g class="merke-gronn"><path fill="#6cb9ac" d="M22.65 47.8L32 53.2L32 44.88L22.65 39.48Z"></path><path fill="#407971" d="M41.35 47.8L32 53.2L32 44.88L41.35 39.48Z"></path><path fill="#aad6cf" d="M32 34.08L41.35 39.48L32 44.88L22.65 39.48Z"></path></g></svg>
       <span>
-        <span class="merke-navnlinje"><span class="merke-navn">tilganger.no</span> <span class="merke-beta" aria-hidden="true">Beta</span></span>
-        <span class="merke-under">Skaper oversikt over dine Altinn-tilganger</span>
+        <span class="merke-navnlinje"><span class="merke-navn">tilganger<span>.no</span></span> <span class="merke-beta" aria-hidden="true">Beta</span></span>
       </span>
     </a>
 
     <div class="sok" role="search">
       <label for="sok-felt" class="skjult">Søk i pakker, tjenester, roller og eiere</label>
       <div class="sok-boks">
-        <svg aria-hidden="true" class="sok-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16 L20.5 20.5"></path></svg>
+        <svg aria-hidden="true" class="kloss sok-ikon" width="24" height="24" viewBox="0 0 64 64"><g class="kl-side"><path class="" d="M9 28a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM16.5 28a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM40 44L45 39L61 55L56 60Z"></path><path class="" d="M7.5 27a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM15 27a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM38.5 43L43.5 38L59.5 54L54.5 59Z"></path><path class="" d="M6 26a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM13.5 26a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM37 42L42 37L58 53L53 58Z"></path><path class="" d="M4.5 25a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM12 25a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM35.5 41L40.5 36L56.5 52L51.5 57Z"></path></g><path class="kl-flate" d="M3 24a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM10.5 24a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM34 40L39 35L55 51L50 56Z"></path></svg>
         <input id="sok-felt" class="felt" type="search" autocomplete="off" spellcheck="false"
           placeholder="Søk i pakker, tjenester, roller og eiere"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-liste">
@@ -70,7 +81,7 @@
       <button type="button" class="tu-lenke tu-ui" id="tu-endrede" hidden>Endrede tekster (0)</button>
       <div class="innst">
         <button type="button" class="innst-knapp" id="innst-knapp" aria-haspopup="dialog" aria-expanded="false" aria-controls="innst-panel" data-boble-knapp>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <svg aria-hidden="true" class="kloss innst-ikon" width="28" height="28" viewBox="0 1 64 64"><g class="kl-side"><path class="" d="M54.2 28.4L61.1 29.6L61.1 38.4L54.2 39.6L52.7 43.3L56.7 49L50.5 55.2L44.8 51.2L41.1 52.7L39.9 59.6L31.1 59.6L29.9 52.7L26.2 51.2L20.5 55.2L14.3 49L18.3 43.3L16.8 39.6L9.9 38.4L9.9 29.6L16.8 28.4L18.3 24.7L14.3 19L20.5 12.8L26.2 16.8L29.9 15.3L31.1 8.4L39.9 8.4L41.1 15.3L44.8 16.8L50.5 12.8L56.7 19L52.7 24.7ZM26.5 34a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path><path class="" d="M52.7 27.4L59.6 28.6L59.6 37.4L52.7 38.6L51.2 42.3L55.2 48L49 54.2L43.3 50.2L39.6 51.7L38.4 58.6L29.6 58.6L28.4 51.7L24.7 50.2L19 54.2L12.8 48L16.8 42.3L15.3 38.6L8.4 37.4L8.4 28.6L15.3 27.4L16.8 23.7L12.8 18L19 11.8L24.7 15.8L28.4 14.3L29.6 7.4L38.4 7.4L39.6 14.3L43.3 15.8L49 11.8L55.2 18L51.2 23.7ZM25 33a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path><path class="" d="M51.2 26.4L58.1 27.6L58.1 36.4L51.2 37.6L49.7 41.3L53.7 47L47.5 53.2L41.8 49.2L38.1 50.7L36.9 57.6L28.1 57.6L26.9 50.7L23.2 49.2L17.5 53.2L11.3 47L15.3 41.3L13.8 37.6L6.9 36.4L6.9 27.6L13.8 26.4L15.3 22.7L11.3 17L17.5 10.8L23.2 14.8L26.9 13.3L28.1 6.4L36.9 6.4L38.1 13.3L41.8 14.8L47.5 10.8L53.7 17L49.7 22.7ZM23.5 32a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path><path class="" d="M49.7 25.4L56.6 26.6L56.6 35.4L49.7 36.6L48.2 40.3L52.2 46L46 52.2L40.3 48.2L36.6 49.7L35.4 56.6L26.6 56.6L25.4 49.7L21.7 48.2L16 52.2L9.8 46L13.8 40.3L12.3 36.6L5.4 35.4L5.4 26.6L12.3 25.4L13.8 21.7L9.8 16L16 9.8L21.7 13.8L25.4 12.3L26.6 5.4L35.4 5.4L36.6 12.3L40.3 13.8L46 9.8L52.2 16L48.2 21.7ZM22 31a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path><path class="" d="M48.2 24.4L55.1 25.6L55.1 34.4L48.2 35.6L46.7 39.3L50.7 45L44.5 51.2L38.8 47.2L35.1 48.7L33.9 55.6L25.1 55.6L23.9 48.7L20.2 47.2L14.5 51.2L8.3 45L12.3 39.3L10.8 35.6L3.9 34.4L3.9 25.6L10.8 24.4L12.3 20.7L8.3 15L14.5 8.8L20.2 12.8L23.9 11.3L25.1 4.4L33.9 4.4L35.1 11.3L38.8 12.8L44.5 8.8L50.7 15L46.7 20.7ZM20.5 30a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path></g><path class="kl-flate" d="M46.7 23.4L53.6 24.6L53.6 33.4L46.7 34.6L45.2 38.3L49.2 44L43 50.2L37.3 46.2L33.6 47.7L32.4 54.6L23.6 54.6L22.4 47.7L18.7 46.2L13 50.2L6.8 44L10.8 38.3L9.3 34.6L2.4 33.4L2.4 24.6L9.3 23.4L10.8 19.7L6.8 14L13 7.8L18.7 11.8L22.4 10.3L23.6 3.4L32.4 3.4L33.6 10.3L37.3 11.8L43 7.8L49.2 14L45.2 19.7ZM19 29a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"></path></svg>
           <span class="innst-tekst">Innstillinger</span>
         </button>
         <div class="innst-panel" id="innst-panel" role="dialog" aria-labelledby="innst-tittel" hidden></div>
@@ -83,7 +94,7 @@
   <div class="filterlinje" role="region" aria-label="Utvalg og visning">
     <nav class="omradevelger" id="omradevelger" aria-label="Fullmaktsområder">
       <button type="button" class="mm-knapp" id="mm-knapp" aria-expanded="false" aria-controls="mm-panel">
-        <svg aria-hidden="true" class="mm-knapp-ikon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>
+        <svg aria-hidden="true" class="kloss mm-knapp-ikon" width="28" height="28" viewBox="0 0 64 64"><path class="kl-v" d="M19 35.52L32 43.02L32 18.53L19 11.03Z"></path><path class="kl-h" d="M45 35.52L32 43.02L32 18.53L45 11.03Z"></path><path class="kl-t" d="M32 3.52L45 11.03L32 18.53L19 11.03Z"></path><path class="kl-v" d="M2.58 45L15.58 52.51L15.58 36.7L2.58 29.2Z"></path><path class="kl-h" d="M28.58 45L15.58 52.51L15.58 36.7L28.58 29.2Z"></path><path class="kl-t" d="M15.58 21.69L28.58 29.2L15.58 36.7L2.58 29.2Z"></path><path class="kl-v" d="M35.42 45L48.42 52.51L48.42 42.23L35.42 34.73Z"></path><path class="kl-h" d="M61.42 45L48.42 52.51L48.42 42.23L61.42 34.73Z"></path><path class="kl-t" d="M48.42 27.22L61.42 34.73L48.42 42.23L35.42 34.73Z"></path><path class="kl-v" d="M19 54.48L32 61.98L32 56.45L19 48.95Z"></path><path class="kl-h" d="M45 54.48L32 61.98L32 56.45L45 48.95Z"></path><path class="kl-t" d="M32 41.45L45 48.95L32 56.45L19 48.95Z"></path></svg>
         <span class="mm-knapp-tekst">Fullmaktsområder</span>
         <span class="mm-antall" id="mm-antall" hidden></span>
         <svg aria-hidden="true" class="mm-knapp-pil" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"></path></svg>
@@ -93,9 +104,9 @@
     <nav aria-label="Brødsmuler" class="smuler" id="smuler"></nav>
     <div class="filter-hoyre">
     <nav class="visning" aria-label="Visning">
-      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14 M2 4 h0.5 M2 8 h0.5 M2 12 h0.5"></path></svg>Utforsk</a>
-      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="3.5" cy="4" r="1.8"></circle><circle cx="12.5" cy="5" r="1.8"></circle><circle cx="7" cy="12.5" r="1.8"></circle><path d="M5.2 4.3 L10.7 4.8 M4.4 5.6 L6.2 10.9 M11.4 6.5 L8.2 11.2"></path></svg>Datakart</a>
-      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"></circle><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"></path><path d="M11 7.5h3.5 M11 10h3.5 M12 5h2.5"></path></svg>Ditt arbeidsområde</a>
+      <a class="visning-valg" id="vb-liste" href="#/" aria-current="page"><svg aria-hidden="true" class="kloss " width="24" height="24" viewBox="0 0 64 64"><g class="kl-side"><circle class="" cx="35.5" cy="34" r="25"></circle><circle class="" cx="34" cy="33" r="25"></circle><circle class="" cx="32.5" cy="32" r="25"></circle><circle class="" cx="31" cy="31" r="25"></circle><circle class="" cx="29.5" cy="30" r="25"></circle></g><circle class="kl-flate" cx="28" cy="29" r="25"></circle><circle class="kl-hull" cx="28" cy="29" r="19"></circle><path class="kl-nal" d="M39 18L31.5 32.5L24.5 25.5Z"></path><path class="kl-h" d="M17 40L31.5 32.5L24.5 25.5Z"></path></svg>Utforsk</a>
+      <a class="visning-valg" id="vb-kart" href="#/datakart"><svg aria-hidden="true" class="kloss " width="28" height="28" viewBox="0 0 64 64"><path class="kl-t" d="M25.27 18.68L38.09 19.43L13.1 33.86L0.28 33.12Z"></path><path class="kl-v" d="M38.09 19.43L50.9 33.48L25.91 47.91L13.1 33.86Z"></path><path class="kl-t" d="M50.9 33.48L63.72 34.22L38.73 48.66L25.91 47.91Z"></path><path class="kl-h" d="M0.28 33.12L13.1 33.86L13.1 36.22L0.28 35.48Z"></path><path class="kl-h" d="M13.1 33.86L25.91 47.91L25.91 50.28L13.1 36.22Z"></path><path class="kl-h" d="M25.91 47.91L38.73 48.66L38.73 51.02L25.91 50.28Z"></path><path class="kl-h" d="M63.72 34.22L38.73 48.66L38.73 51.02L63.72 36.59Z"></path><path class="kl-strek kl-tynn" d="M13.42 29.23L29.44 24.42L33.92 43.29L49.94 38.48"></path><ellipse class="kl-hull" cx="13.42" cy="29.23" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="29.44" cy="24.42" rx="2.7" ry="1.57"></ellipse><ellipse class="kl-hull" cx="49.94" cy="38.48" rx="2.7" ry="1.57"></ellipse><path class="kl-nal" d="M33.92 43.29C31.92 36.29 25.92 33.29 25.92 26.29A8 8 0 0 1 41.92 26.29C41.92 33.29 35.92 36.29 33.92 43.29Z"></path><circle class="kl-hull" cx="33.92" cy="26.29" r="3"></circle></svg>Datakart</a>
+      <a class="visning-valg" id="vb-roller" href="#/roller"><svg aria-hidden="true" class="kloss " width="26" height="26" viewBox="4 0 56 60"><path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><g transform="translate(-2.6 0)"><circle class="kl-hull" cx="1.45" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M.4-.75V-.95A1.05 1.05 0 0 1 2.5-.95V-.75Z"></path><path class="kl-strek" d="M3.05-2.95H4.65M3.05-2H4.65M3.05-1.05H4.1"></path></g></g></svg>Ditt arbeidsområde</a>
     </nav>
     </div>
   </div>
@@ -104,15 +115,15 @@
     <main id="innhold" class="midt" tabindex="-1" aria-busy="true"><p class="henter">Henter …</p></main>
     <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
   </div>
-
-  <footer class="bunn" id="bunn">
-    <p class="bunn-data" id="bunn-data"></p>
-    <div class="bunn-privat" id="bunn-privat">
-      <p>tilganger.no er et privat initiativ fra <a href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<span class="skjult"> (åpnes i nytt vindu)</span></a>.</p>
-      <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
-    </div>
-  </footer>
 </div>
+
+<footer class="bunn" id="bunn">
+  <p class="bunn-data" id="bunn-data"></p>
+  <div class="bunn-privat" id="bunn-privat">
+    <p>tilganger.no er et privat initiativ fra <a href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<span class="skjult"> (åpnes i nytt vindu)</span></a>.</p>
+    <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+  </div>
+</footer>
 
 <noscript><p class="noscript">tilganger.no trenger JavaScript.</p></noscript>
 </body>

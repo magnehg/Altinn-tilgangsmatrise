@@ -72,6 +72,7 @@ function oppd_konfig(): array
         'hengerEtter' => 3600,      // sekunder: en kjøring som har gått lenger, meldes som «henger» i status
         // sekunder: er siste vellykkede henting eldre, sier status «iOrden»: false (trinnvis: 30 timer)
         'maksAlder' => $trinnvis ? 108000 : 86400,
+        'varsleTil' => '',          // e-postadresse som får beskjed når en henting feiler; tom = av
         'logg' => null,             // loggfil (standard: <lagring>/logg/oppdatering.logg)
         'testFraMappe' => null,     // bare for test: bygg fra lagrede rådata i stedet for å hente fra nettet
         'testAltinnData' => null,   //   (som --fra-mappe og --altinn-data på kommandolinjen; bare samlet modus)
@@ -315,6 +316,7 @@ function oppd_rett_avbrutt(array $s, array $k): array
         'lyktes' => false, 'melding' => 'Forrige kjøring stoppet uten å bli ferdig (prosessen ble avsluttet); se loggen.']);
     oppd_skriv_status($s);
     oppd_logg($k, 'FEIL. Forrige kjøring (start ' . oppd_tid((int) $s['sisteSlutt']) . ') stoppet uten å bli ferdig.');
+    oppd_varsle_drift($k, $s['melding']);
     return $s;
 }
 
@@ -331,6 +333,37 @@ function oppd_varsle(array $k): void
     }
 }
 
+/**
+ * Valgfritt varsel til den som drifter (varsleTil i konfig): én e-post ved første feil, og ingen flere før en full henting har
+ * lyktes (en endringssjekk kan lykkes mens den fulle hentingen fortsatt feiler). Sendes etter svaret, så pingen ikke venter på e-posttjeneren. Feiler utsendingen, prøves den ved neste feil.
+ */
+function oppd_varsle_drift(array $k, string $melding, bool $forkastet = false): void
+{
+    if ((string) $k['varsleTil'] !== '') {
+        register_shutdown_function(static fn() => oppd_send_driftsvarsel($k, $melding, $forkastet));
+    }
+}
+
+/** Sender varselet nå. $forkastet: en runde ble forkastet, og statusen gjelder fortsatt runden før. */
+function oppd_send_driftsvarsel(array $k, string $melding, bool $forkastet = false): void
+{
+    $til = (string) $k['varsleTil'];
+    try {
+        $s = oppd_les_status();
+        if ($til === '' || !empty($s['driftVarslet']) || (!$forkastet && ($s['lyktes'] ?? null) === true)) {
+            return; // av, varslet før, eller en ny henting i samme kall har lyktes
+        }
+        r_avslutt_svar();
+        r_send_epost($til, 'tilganger.no: oppdateringen av data stoppet',
+            "Hentingen av nye data fra Altinn stoppet " . (new DateTimeImmutable('now', new DateTimeZone('Europe/Oslo')))->format('d.m.Y \k\l. H.i') . ". De gamle dataene vises fortsatt.\n\n$melding\n\n"
+            . "Et nytt forsøk starter av seg selv. Du får ikke flere e-poster før en full henting har lyktes. Se loggen for detaljer.\n");
+        oppd_skriv_status(['driftVarslet' => time()] + oppd_les_status());
+        oppd_logg($k, 'Varsel om avvik er sendt til den som drifter.');
+    } catch (Throwable $e) {
+        r_feillogg('driftsvarselet feilet: ' . $e->getMessage());
+    }
+}
+
 /** Selve jobben. Kjøres etter at svaret er sendt, med låsen holdt. */
 function oppd_jobb(array $k, string $type): void
 {
@@ -338,6 +371,10 @@ function oppd_jobb(array $k, string $type): void
     $start = time();
     $t0 = microtime(true);
     $s = oppd_les_status();
+    if (($s['lyktes'] ?? null) === false) { // sendes før hentingen: drepes prosessen igjen, kjører ingen avslutningsfunksjoner
+        oppd_send_driftsvarsel($k, (string) ($s['melding'] ?? ''));
+        $s = oppd_les_status();
+    }
     $s = array_replace($s, ['kjorer' => true, 'sisteType' => $type, 'sisteStart' => $start, 'sisteSlutt' => null, 'varighetSek' => null]);
     oppd_skriv_status($s);
     $testmodus = is_string($k['testFraMappe']) && $k['testFraMappe'] !== '';
@@ -354,6 +391,7 @@ function oppd_jobb(array $k, string $type): void
         oppd_skriv_status(array_replace(oppd_les_status(), ['kjorer' => false, 'sisteStart' => $start, 'sisteSlutt' => time(),
             'varighetSek' => time() - $start, 'lyktes' => false, 'melding' => 'Hentingen ble avbrutt; se loggen.']));
         oppd_logg($k, 'FEIL. Avbrutt' . ($feil ? ': ' . $feil['message'] : '.') . ' (' . oppd_minne() . ')');
+        oppd_varsle_drift($k, 'Hentingen ble avbrutt' . ($feil ? ': ' . $feil['message'] : '.'));
     });
     $melding = '';
     $lyktes = false;
@@ -399,6 +437,7 @@ function oppd_jobb(array $k, string $type): void
         $s['sisteVellykkede'] = $slutt;
         if ($type === 'full') {
             $s['sisteFulle'] = $slutt;
+            $s['driftVarslet'] = null;
         }
         $s['antall'] = $antall;
     }
@@ -407,6 +446,7 @@ function oppd_jobb(array $k, string $type): void
     oppd_logg($k, ($lyktes ? 'Slutt. ' : 'FEIL. ') . $melding . sprintf(' Varighet %.1f s.', microtime(true) - $t0));
     if (!$lyktes) {
         error_log('tilganger.no-oppdatering: ' . $melding);
+        oppd_varsle_drift($k, $melding);
         return;
     }
     oppd_varsle($k);
@@ -462,6 +502,7 @@ function oppd_trinn_avslutt(array $k, array $r, bool $lyktes, string $melding, ?
         $s['sisteVellykkede'] = $slutt;
         if (($r['type'] ?? 'full') === 'full') {
             $s['sisteFulle'] = $slutt;
+            $s['driftVarslet'] = null;
         }
         $s['antall'] = $res['antall'];
     }
@@ -568,6 +609,7 @@ function oppd_trinn_ping(array $k, string $A, array $r, bool $besok = false): vo
         \Navigatoren\Bygg\trinn_forkast($A);
         oppd_logg($k, sprintf('FEIL. Runde %s feilet: %s Ingenting er skrevet; de gamle dataene gjelder fortsatt.', $r['id'], $melding));
         error_log('tilganger.no-oppdatering: runde ' . $r['id'] . ' feilet: ' . $melding);
+        oppd_varsle_drift($k, $melding);
     }
     $ferdig = true;
 }
@@ -598,6 +640,7 @@ function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las, bool $t
     if ($for_gammel) {
         oppd_logg($k, sprintf('Merk: Runde %s (startet %s, trinn %s) ble ikke ferdig innen %d timer og forkastes. En ny runde starter.',
             $r['id'], oppd_tid((int) $r['startet']), $r['trinn'], intdiv((int) $k['maksRundealder'], 3600)));
+        oppd_varsle_drift($k, sprintf('Runden ble ikke ferdig innen %d timer og ble forkastet.', intdiv((int) $k['maksRundealder'], 3600)), true);
         \Navigatoren\Bygg\trinn_forkast($A);
         $r = null;
     }

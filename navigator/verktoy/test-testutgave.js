@@ -104,7 +104,7 @@ const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøttin
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
   if ((document.querySelector('.topp .merke-navn') || {}).textContent !== 'tilganger.no') avvik.push('navn');
-  if (['bunn', 'ring', 'nal', 'blad', 'hale'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav')) avvik.push('logo');
+  if (['vei', 'oransje', 'hvit', 'gronn'].some((d) => !document.querySelector('.topp .merke svg .merke-' + d)) || document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav, .merke-ring, .merke-nal, .merke-blad, .merke-hale')) avvik.push('logo');
   const b = document.querySelector('#bunn-privat');
   // bunnteksten: to avsnitt, der navnet er en lenke som åpnes i nytt vindu (det sies i skjult tekst)
   const bLenke = b && b.querySelector('a');
@@ -766,8 +766,7 @@ let nettleser;
     && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
-  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Enkelttilgang', 'Manuell tildeling av tilganger til virksomhet', 'Automatisk', '– eller –',
-    'Tilgangspakker følger automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Tjenestene som inngår i tilgangspakken', 'Én enkelt tjeneste', 'Tjenesteeieren bestemmer hva det gis tilgang til'];
+  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Automatisk', 'Tilgangspakker følger automatisk', 'Tjenestene som inngår', 'Én enkelt tjeneste', 'Gir én enkelttilgang direkte'];
   sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));
   sjekk('Rediger tekster: «Tilgangsstyrer» i figuren er Altinn-data og kan ikke redigeres', !harTekst('Tilgangsstyrer') && await side.evaluate(() => !!document.querySelector('#forside-figur .tf-styrer a[href="#/pakke/tilgangsstyrer"]')));
@@ -1233,7 +1232,7 @@ print(json.dumps([a, b]))
   sjekk('Rediger tekster: av igjen', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'false' && !(await finnes(side, '[data-tu-tekst]')));
 
   // ---------- tema ----------
-  for (const tema of ['lune', 'kontrollrom', 'petrol']) {
+  for (const tema of ['kartotek', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
     await side.keyboard.press('Escape');
@@ -1273,7 +1272,7 @@ print(json.dumps([a, b]))
     await me.waitForSelector('#tu-rediger:not([hidden])', { timeout: 20000 });
     const overlapp = await me.evaluate(() => {
       const b = document.querySelector('#tu-rediger').getBoundingClientRect();
-      return ['.merke-navn', '.merke-beta', '.merke-under', '.merke-logo'].filter((s) => {
+      return ['.merke-navn', '.merke-beta', '.merke-logo'].filter((s) => {
         const r = document.querySelector(s).getBoundingClientRect();
         return r.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
       });

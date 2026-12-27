@@ -77,7 +77,7 @@ function sjekkISiden(opt) {
   let tekst = 0;
   for (let i = 0; i < biter.length && tekst < 5; i++) for (let j = i + 1; j < biter.length && tekst < 5; j++) {
     const a = biter[i], b = biter[j];
-    if (a.el === b.el) continue;
+    if (a.el === b.el || a.el.closest('[role="menu"]') !== b.el.closest('[role="menu"]')) continue; // en åpen meny (med egen bunn) skal ligge over innholdet
     const p = a.r, q = b.r;
     if (p.left < q.right - 2 && p.right > q.left + 2 && p.top < q.bottom - 3 && p.bottom > q.top + 3) { tekst++; ut.push({ regel: 'tekst', mal: beskriv(a.el), tekst: `«${a.t}» ligger oppå «${b.t}» (${beskriv(b.el)})` }); }
   }
@@ -94,8 +94,8 @@ function sjekkISiden(opt) {
       if (e.matches('a') && cs.display === 'inline' && !e.closest('nav')) continue; // lenke i løpende tekst
       if (e.matches('a') && e.closest('td, th')) continue; // lenke i en tabellcelle
       let r = e.getBoundingClientRect();
-      // Ikonene med boble er små; trykkflaten er en usynlig ::after rundt dem.
-      const etter = e.matches('[data-boble], [data-boble-rekke]') && getComputedStyle(e, '::after');
+      // Ikonene med boble er små; trykkflaten er en usynlig ::after rundt dem. Lenken i en tittel kan dekke hele boksen på samme måte.
+      const etter = e.matches('[data-boble], [data-boble-rekke], h3 > a') && getComputedStyle(e, '::after');
       if (etter && etter.content !== 'none' && etter.position === 'absolute' && parseFloat(etter.width) > r.width) r = { width: parseFloat(etter.width), height: parseFloat(etter.height) };
       if (r.width < 1 || r.height < 1) continue;
       if (r.width < 43.5 || r.height < 43.5) ut.push({ regel: 'trykk', mal: beskriv(e), tekst: `trykkflaten er ${Math.round(r.width)} × ${Math.round(r.height)} px «${(e.getAttribute('aria-label') || e.textContent || e.value || '').trim().slice(0, 30)}»` });

@@ -7,7 +7,7 @@
  *   php navigator/verktoy/test-api.php [basis-URL]      (standard http://127.0.0.1:8765)
  * Utfasede roller og tjenester (data/fjernede.json) er tatt ut av dataene: ingen svar har dem eller spor av dem, og søk på titlene
  * deres gir ingen treff. Gamle parametre fra eldre lenker (versjon=, a2=, sektor=) ignoreres.
- * Dekker også navn («tilganger.no»), logoen «Ring gjennom», favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
+ * Dekker også navn («tilganger.no»), logoen, favicon, slagord og bunntekst i index.html og tekstfilene, og /api/kart (Datakart): form, ett kart uten spor av utfasede valg, ETag/304 og 400.
  * Avslutter med kode 0 når alt er grønt, ellers 1.
  */
 declare(strict_types=1);
@@ -164,15 +164,15 @@ file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
 sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
     Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
 
-/** Logoen «Ring gjennom»: alle fem delene (bunn, ring, nål, blad, hale) og ingen klasser fra kompass- eller fjell-logoen. */
+/** Logoen (fire klosser i en rombe): alle delene, og ingen klasser fra tidligere logoer. */
 function har_logo(string $html): bool
 {
-    foreach (['bunn', 'ring', 'nal', 'blad', 'hale'] as $del) {
+    foreach (['vei', 'oransje', 'hvit', 'gronn'] as $del) {
         if (!str_contains($html, 'class="merke-' . $del . '"')) {
             return false;
         }
     }
-    return !preg_match('/merke-(rute|fjell|sjo|skive|nord|sor|strek|ramme|nav)\b(?!n)/', $html);
+    return !preg_match('/merke-(rute|fjell|sjo|skive|nord|sor|strek|ramme|nav|ring|nal|blad|hale)\b(?!n)/', $html);
 }
 
 function sammenlign_norsk_test(string $a, string $b): int
@@ -220,7 +220,7 @@ sjekk('kjente mangler: pakke-id-er brukt som rollekode', ($m['kjenteMangler']['p
 sjekk('meta har bare de vanlige tellerne', array_keys($m['antall']) === ['omrader', 'pakker', 'roller', 'tilganger', 'tjenester', 'eiere', 'enkelttilganger'], implode(',', array_keys($m['antall'])));
 sjekk('1 700 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger'] ?? 0) === 1700 && ($m['utvalg']['enkelttilganger'] ?? 0) === 1700,
     json_encode([$m['antall']['enkelttilganger'] ?? null, $m['utvalg']['enkelttilganger'] ?? null]));
-sjekk('6 temaer med petrol først', count($m['temaer'] ?? []) === 6 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
+sjekk('4 temaer med petrol først', count($m['temaer'] ?? []) === 4 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
     && in_array('Høy kontrast', array_column($m['temaer'], 'navn'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
@@ -333,6 +333,8 @@ sjekk('status 200', $r['status'] === 200);
 sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tjeneste'], ['id', 'tittel', 'beskrivelse', 'eier', 'eierId', 'type', 'lenke', 'altinnApp', 'gjelderFor']));
 sjekk('gis av 7 pakker', count($t['gisAv']['pakker'] ?? []) === 7, (string) count($t['gisAv']['pakker'] ?? []));
 sjekk('pakkene har handlinger og område', har_nokler($t['gisAv']['pakker'][0] ?? null, ['id', 'navn', 'omrade', 'handlinger']));
+$ar = array_column($t['gisAv']['pakker'], 'roller', 'id');
+sjekk('pakkene har rollene de følger av, som id og navn', ($ar['ansvarlig-revisor'] ?? null) === [['id' => 'revisor', 'navn' => 'Revisor']], json_encode($ar['ansvarlig-revisor'] ?? null));
 sjekk('eier Skatteetaten', ($t['eier']['id'] ?? '') === 'skatteetaten');
 // via: hvordan pakken gis (typeikonet i detaljkortet): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal', eller tom (må delegeres)
 $via = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler'])], $t['gisAv']['pakker']), 'via', 'id');
@@ -1014,15 +1016,18 @@ $r = hent('GET', '/');
 $html = $r['kropp'];
 sjekk('index.html: <title> med «tilganger.no»', $r['status'] === 200 && (bool) preg_match('#<title>tilganger.no – [^<]+</title>#u', $html));
 sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no #u', $html));
-sjekk('index.html: logoen «Ring gjennom» (aria-hidden, alle fem deler) og navnet ved siden av, ikke gamle logoer', har_logo($html)
-    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">tilganger.no</span>'));
-sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">'));
+sjekk('index.html: logoen (aria-hidden, alle delene) og navnet ved siden av, ikke gamle logoer', har_logo($html)
+    && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">tilganger<span>.no</span></span>'));
+sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg?v=4" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
+$db = hent('GET', '/assets/delingsbilde.png');
+sjekk('delingsbildet: PNG på 1200 × 630, og og:image peker på det', $db['status'] === 200 && str_contains($db['hoder']['content-type'] ?? '', 'image/png')
+    && array_slice(getimagesizefromstring($db['kropp'] ?? '') ?: [], 0, 2) === [1200, 630] && str_contains($html, '<meta property="og:image" content="https://tilganger.no/assets/delingsbilde.png">'));
 sjekk('favicon.ico i webroten (nettlesere uten støtte for SVG-ikon)', hent('GET', '/favicon.ico')['status'] === 200);
 $f = hent('GET', '/assets/favicon.svg');
-sjekk('favicon.svg: 200, SVG med logoen «Ring gjennom» (grønn ring, kobberfarget nål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
-    && str_contains($f['kropp'], 'M40.74 12.36A21.5') && str_contains($f['kropp'], '#5fb0a3') && str_contains($f['kropp'], '#c9822f'));
+sjekk('favicon.svg: 200, SVG med logoen', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
+    && str_contains($f['kropp'], 'M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && str_contains($f['kropp'], '#d97827') && str_contains($f['kropp'], '#6cb9ac'));
 $NAVDIR = dirname(__DIR__);
 $synlig = '';
 foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-tekster.js', 'api/roller.php'] as $fil) {
@@ -1038,7 +1043,7 @@ $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
 sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'tilganger.no'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">tilganger.no</span>') && har_logo($gammel)
-    && str_contains($gammel, "M40.74 12.36A21.5")
+    && str_contains($gammel, 'M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z')
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && (bool) preg_match($BUNN_HTML, $gammel));
 
 echo "sikkerhetshoder (CSP m.fl. i .htaccess, nginx.conf.eksempel og router.php)\n";
@@ -1061,6 +1066,7 @@ sjekk('CSP i .htaccess har hashen av det innebygde skriptet i index.html', $hash
     'riktig hash: ' . implode(' ', $hasher) . ' – bytt den i .htaccess, nginx.conf.eksempel og router.php');
 sjekk("CSP: script-src uten 'unsafe-inline' og 'unsafe-eval', frame-ancestors 'none', object-src 'none'", $csp !== ''
     && !preg_match("/script-src[^;]*'unsafe-(inline|eval)'/", $csp) && str_contains($csp, "frame-ancestors 'none'") && str_contains($csp, "object-src 'none'"), $csp);
+sjekk('.htaccess sender www til adressen uten www', (bool) preg_match('#RewriteCond %\{HTTP_HOST\} \^www\\\\\.\(\.\+\)\$ \[NC\]\n\s*RewriteRule \^ https://%1%\{REQUEST_URI\} \[R=301#', $ht));
 sjekk('.htaccess har CSP, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og COOP', count(array_intersect(array_keys($hoderHt),
     ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Cross-Origin-Opener-Policy'])) === 6, implode(', ', array_keys($hoderHt)));
 foreach ($hoderHt as $navn => $verdi) {

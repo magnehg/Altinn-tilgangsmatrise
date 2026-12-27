@@ -421,6 +421,7 @@ $fra = strlen(loggtekst());
 [$r, $st] = ping('?tving=1');
 $runde6 = $r['json']['runde'] ?? '';
 [$n6, $st] = ping_til_ferdig(10);
+sjekk('uten varsleTil sendes ingen e-post når runden feiler', !is_file("$TMP/lagring/epost.logg"));
 sjekk('for mange ping med feil (maksFeiledePing 3): runden feiler', ($st['lyktes'] ?? null) === false && ($st['iOrden'] ?? null) === false
     && ($st['sisteFullforteRunde']['id'] ?? '') === $runde6 && ($st['sisteFullforteRunde']['lyktes'] ?? null) === false && $n6 + 1 <= 4
     && ($st['melding'] ?? '') === 'Hentingen feilet; se loggen.', "$n6 ping: " . json_encode($st));

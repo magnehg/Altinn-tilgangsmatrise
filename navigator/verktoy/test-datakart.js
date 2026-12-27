@@ -1081,6 +1081,13 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('sammenligning: valget står i adressen og fokus blir på feltet', await side.evaluate(([a, b]) => location.hash === `#/sammenlign?a=${a}&b=${b}` && document.activeElement.id === 'saml-b', [PA, PB]));
     sjekk('sammenligning: forskjellen står som tekst på raden', await side.evaluate(() => /^Bare [AB]: \S/.test(document.querySelector('.saml-ulik').textContent)));
     await bilde(side, '15b-sammenlign');
+    if (await side.$('#saml-liste [data-vis-alle]')) {
+      const n = await side.$$eval('#saml-liste .liste-gruppe:has([data-vis-alle]) .rad', (r) => r.length);
+      await side.focus('#saml-liste [data-vis-alle]');
+      await side.keyboard.press('Enter');
+      await side.waitForFunction((x) => document.querySelectorAll('#saml-liste .liste-gruppe .rad').length > x && document.activeElement !== document.body, n);
+      sjekk('sammenligning: «Vis alle» flytter fokus til den første nye raden', await side.evaluate((x) => [...document.activeElement.closest('.kort').querySelectorAll('.rad')].indexOf(document.activeElement) === x, n));
+    }
     await side.click('#rapport-knapp');
     await side.waitForSelector('#rapport-dok');
     sjekk('sammenligning: rapporten har de samme tallene', await side.evaluate((n) => new RegExp('I begge, med ulike handlinger\\s*' + n).test(document.querySelector('#rapport-dok').textContent), fasit.ulik));
@@ -1089,6 +1096,15 @@ const grafen = (side) => side.evaluate(() => {
     await side.fill('#saml-q', 'zzzz');
     await side.waitForFunction(() => /q=zzzz/.test(location.hash));
     sjekk('sammenligning: søk uten treff sier fra', await side.evaluate(() => /vis=like/.test(location.hash) && document.querySelector('#saml-status').textContent === 'Ingen tjenester passer med søket.' && !document.querySelector('#saml-liste .rad')));
+    // samme navn hos virksomhet og privatperson: området skiller dem, og to tomme pakker kalles ikke like
+    await side.evaluate(() => { location.hash = '#/sammenlign?a=byggesoknad&b=innbygger-byggesoknad'; });
+    await side.waitForFunction(() => document.querySelectorAll('.saml-pakker dd').length === 2 && document.querySelector('.saml-pakker a[href="#/pakke/byggesoknad"]'));
+    sjekk('sammenligning: pakker med samme navn skilles med område og hvem de gjelder for', await side.evaluate(() => { const [x, y] = [...document.querySelectorAll('.saml-pakker dd')].map((e) => e.textContent); return /, virksomhet · /.test(x) && /, privatperson · /.test(y); }));
+    const tomme = await side.evaluate(async () => (await (await fetch('api/omrader')).json()).flatMap((o) => o.pakker).filter((x) => !x.antallTjenester).slice(0, 2).map((x) => x.id));
+    await side.evaluate(([a, b]) => { location.hash = `#/sammenlign?a=${a}&b=${b}`; }, tomme);
+    await side.waitForFunction(() => document.querySelector('#saml-status')?.textContent === 'Ingen av pakkene har tjenester.');
+    await side.evaluate(([a, b]) => { location.hash = `#/sammenlign?a=${a}&b=${b}`; }, [PA, PB]);
+    await side.waitForSelector(`.saml-pakker a[href="#/pakke/${PB}"]`);
     await side.selectOption('#saml-b', PA);
     sjekk('sammenligning: samme pakke to ganger gir en forklaring', await side.evaluate(() => document.querySelector('#saml-status').textContent === 'Velg to ulike tilgangspakker.'));
     await side.evaluate((a) => { location.hash = `#/sammenlign?a=${a}&b=finnesikke`; }, PA);

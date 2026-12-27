@@ -2121,7 +2121,7 @@ async function apneRapportFor(knapp) {
   try {
     const R = await lastRapport();
     const m = await rapportModell(R, knapp.dataset.rapport, knapp.dataset.rapportId);
-    if (m && nr === tilstand.teller) R.apneRapport(m);
+    if (m && nr === tilstand.teller && knapp.isConnected) R.apneRapport(m);
   } catch (f) {
     meld('Kunne ikke lage rapporten. ' + (f && f.message ? f.message : ''));
   } finally { knapp.removeAttribute('aria-busy'); }
@@ -2808,6 +2808,7 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
     $('#saml-liste').innerHTML = grupper.map(([k, l]) => { const { rader, rest } = begrens(l); return kortGruppe(esc(titler[k]), pl(l.length, 'tjeneste', 'tjenester'), rader.map(rad).join(''), 'saml-t-' + k, visFlere(rest, l.length)); }).join('');
     const n = grupper.reduce((s, [, l]) => s + l.length, 0);
     $('#saml-status').textContent = n ? `Viser ${pl(n, 'tjeneste', 'tjenester')}.` : sok ? 'Ingen tjenester passer med søket.'
+      : !d[0].tilganger.length && !d[1].tilganger.length ? 'Ingen av pakkene har tjenester.'
       : f.vis === 'forskjeller' ? 'Pakkene gir de samme handlingene i de samme tjenestene.' : 'Ingen tjenester her.';
     for (const b of document.querySelectorAll('[data-saml-vis]')) b.setAttribute('aria-pressed', String(b.dataset.samlVis === f.vis));
   };
@@ -2825,10 +2826,10 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
     if (nr !== tilstand.teller || min !== runde) return;
     d = svar;
     r = sammenlignPakker(...d);
-    $('#saml-valg').innerHTML = `<dl class="saml-pakker">${d.map((x, i) => `<div><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></div>`).join('')}</dl>
+    $('#saml-valg').innerHTML = `<dl class="saml-pakker">${d.map((x, i) => `<div><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></div>`).join('')}</dl>
 <p class="til-kart">${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
 <div class="spor-valg"><div class="segment" role="group" aria-label="Vis tjenester">${SAML_VIS.map(([v, navn, k]) => `<button type="button" data-saml-vis="${v}" aria-pressed="false">${navn} (${fmt(k.reduce((s, x) => s + r[x].length, 0))})</button>`).join('')}</div></div>
-<div class="enk-filter" role="search">${sokFeltHtml('saml-q', 'Søk i tjenestene', 'Tittel, id eller tjenesteeier', f.q)}</div>`;
+<div class="enk-filter" role="search" aria-label="Søk i tjenestene">${sokFeltHtml('saml-q', 'Søk i tjenestene', 'Tittel, id eller tjenesteeier', f.q)}</div>`;
     tegnListe();
   };
   $('[data-saml]').addEventListener('submit', (e) => e.preventDefault());
@@ -2836,7 +2837,8 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
   $('#saml-valg').addEventListener('click', (e) => { const b = e.target.closest('[data-saml-vis]'); if (b) { f.vis = b.dataset.samlVis; tilstand.visAlle = false; adresse(); tegnListe(); } });
   $('#saml-valg').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { if (nr === tilstand.teller) { f.q = e.target.value; adresse(); tegnListe(); } }, 150); });
   adresse();
-  await hent();
+  const forste = hent();
+  if (tilstand.visAlle) await forste; // «Vis alle»: vis() er ferdig når listen er tegnet, så fokus kan settes. Ellers ventes det ikke: feltene kan brukes med en gang.
 }
 
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */
@@ -3620,7 +3622,16 @@ async function vis({ filterEndring = false } = {}) {
 function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
-    if (e.target.closest('[data-vis-alle]')) { tilstand.visAlle = true; vis({ filterEndring: true }); }
+    const va = e.target.closest('[data-vis-alle]');
+    if (va) {
+      // siden tegnes på nytt og knappen forsvinner: fokus går til den første raden som kom til
+      const kort = va.closest('.kort'), id = kort && kort.getAttribute('aria-labelledby'), n = kort ? kort.querySelectorAll('.rad').length : 0;
+      tilstand.visAlle = true;
+      vis({ filterEndring: true }).then(() => {
+        const ny = id && document.activeElement === document.body && document.querySelectorAll(`#innhold [aria-labelledby="${CSS.escape(id)}"] .rad`)[n];
+        if (ny) ny.focus({ preventScroll: true });
+      });
+    }
     if (e.target.closest('[data-for-alle]')) {
       const iSoket = !!e.target.closest('#sok-panel');
       const ferdig = endreFilter('for', 'alle');

@@ -1234,6 +1234,8 @@ function visFigurStor(knapp) {
   f.inert = false;
   // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
   for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
+  // Boblen ligger i body og havner bak dialogen: ikonet har aria-label og trenger ikke fokus her.
+  for (const e of f.querySelectorAll('[data-boble]')) { e.removeAttribute('data-boble'); e.removeAttribute('tabindex'); }
   const lukk = h('button', { type: 'button', class: 'lukk', 'aria-label': 'Lukk', html: mmLukkIkon });
   const dlg = h('dialog', { class: 'tf-dialog', 'aria-labelledby': 'tf-dialog-t' },
     h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, 'Slik fungerer tilgangsstyringen i Altinn'), lukk),
@@ -2231,7 +2233,12 @@ function sporing(pakker, direkte) {
 
   const segment = h('div', { class: 'segment', role: 'group', 'aria-label': 'Handling' },
     ['', ...handlinger].map((x) => h('button', { type: 'button', 'data-hl': x, onclick: () => { hl = x; tegn(); } }, x ? hlNavn(x) : 'Alle')));
-  const nullstill = h('button', { type: 'button', class: 'knapp liten', onclick: () => { valgt = null; tegn(); segment.querySelector('[aria-pressed="true"]').focus(); } }, 'Nullstill');
+  const nullstill = h('button', { type: 'button', class: 'knapp liten', onclick: () => {
+    const forrige = rolleEl.get(valgt) || veiEl.get(valgt);
+    valgt = null;
+    tegn();
+    [segment.querySelector('[aria-pressed="true"]'), forrige, visAlle].find((e) => e.isConnected && !e.hidden).focus(); // segmentet er ikke på siden når det bare er én handling
+  } }, 'Nullstill');
   const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
   const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
   const rolleEl = new Map(roller.map((r) => [r, node(r, r.navn)]));
@@ -2291,7 +2298,7 @@ function sporing(pakker, direkte) {
     const t = treff();
     const apen = alle || rolleEl.has(valgt); // med en rolle valgt vises alle veiene, så svaret ikke viser til en skjult pakke
     visAlle.hidden = apen;
-    veier.forEach((v, i) => { veiEl.get(v).hidden = !apen && !v.direkte && i >= SPOR_MAKS; });
+    veier.forEach((v, i) => { veiEl.get(v).hidden = !apen && v !== valgt && !v.direkte && i >= SPOR_MAKS; });
     for (const [liste, el] of [[t.r, rolleEl], [t.v, veiEl]]) {
       for (const [x, e] of el) { e.classList.toggle('av', !liste.includes(x)); e.setAttribute('aria-pressed', String(x === valgt)); }
     }

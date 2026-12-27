@@ -16,7 +16,7 @@
  * Kjente unntak (vurdert som ikke-brudd, se README under «Tilgjengelighet»):
  *   – scrollable-region-focusable på søkeforslagene (#sok-panel): listen er en combobox-liste som betjenes med
  *     piltastene fra søkefeltet (aria-activedescendant), og det valgte forslaget rulles alltid inn i synet.
- *   – label-content-name-mismatch på tjenesteboksene i klyngegrafen (.kart-g-tjeneste): lange navn er delt med
+ *   – label-content-name-mismatch på tjeneste- og gruppeboksene i klyngegrafen (.kart-g-tjeneste, .kart-g-gruppe): lange navn er delt med
  *     bindestrek eller kuttet med «…» for å få plass, mens navnet har hele tjenestenavnet først.
  */
 'use strict';
@@ -43,6 +43,7 @@ function axeSkript() {
 const UNNTAK = [
   { regel: 'scrollable-region-focusable', mal: '#sok-panel' },
   { regel: 'label-content-name-mismatch', mal: '.kart-g-tjeneste' },
+  { regel: 'label-content-name-mismatch', mal: '.kart-g-gruppe' },
 ];
 
 /** De egne sjekkene. Kjøres i siden. */

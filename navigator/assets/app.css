@@ -845,7 +845,7 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .bredde-valg button:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
 .bredde-valg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
 .bredde-valg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (forced-colors: active) { .bredde-valg button[aria-pressed="true"] { outline: 2px solid CanvasText; outline-offset: -2px; } }
+@media (forced-colors: active) { :is(.bredde-valg, .segment) button[aria-pressed="true"] { outline: 2px solid CanvasText; outline-offset: -2px; } }
 .kort-hode .bredde-valg { margin-left: auto; align-self: center; }
 .hel-bredde:not(.kart-maks) {
   --kant: 16px;
@@ -1533,3 +1533,5 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .spor-smal { display: block; }
 }
 @media (forced-colors: active) { .spor-node.av { border-style: dotted; } .spor-node[aria-pressed="true"] { outline: 2px solid Highlight; } .spor-figur > svg path.paa { stroke: CanvasText; } }
+/* boksen er mørk og siden rundt er lys: fokusrammen tegnes inni feltet, så den har kontrast på alle fire sider */
+nav.forside-snarveier .snarvei:focus-visible { outline-offset: -4px; }

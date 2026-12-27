@@ -79,7 +79,7 @@ return [
         // 'minsteAvstand' => 21600,
         'ventEtterFeil' => 1800,  // sekunder før et nytt forsøk etter en feilet henting
         'maksFall' => 0.3,        // avvis nye data hvis antall tjenester, tilganger o.l. faller mer enn 30 % (se README)
-        'varsleTil' => '',        // e-postadresse som får beskjed når en henting feiler eller avvises (én e-post per avvik); tom = av
+        'varsleTil' => '',        // e-postadresse som får beskjed når en henting feiler eller avvises (én e-post til neste fulle henting lykkes); tom = av
         'hengerEtter' => 3600,    // sekunder: en kjøring som har gått lenger, meldes som «henger» i ?status=1
         // 'maksAlder' => 86400,   // sekunder: er siste vellykkede henting eldre, sier ?status=1 «iOrden»: false
         //                        //   (standard 24 timer samlet, 30 timer trinnvis)

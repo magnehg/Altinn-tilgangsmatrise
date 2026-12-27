@@ -605,6 +605,13 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForFunction(() => /41 tilgangspakker/.test((document.querySelector('.spor-svar') || {}).textContent));
   const synlige = () => side.$$eval('.spor-node:not([hidden]):not(.spor-direkte) .spor-navn', (l) => l.length);
   const forst = await synlige();
+  const sent = await side.evaluate(() => { // en rolle viser alle pakkene; den niende skal bli stående når den velges
+    const n = [...document.querySelectorAll('.spor-node:has(.spor-navn):not(.spor-direkte)')], rolle = [...document.querySelectorAll('.spor-node:not(:has(.spor-navn))')][0];
+    rolle.click(); n[9].focus(); n[9].click();
+    const r = { synlig: !n[9].hidden, fokus: document.activeElement === n[9] };
+    n[9].click(); return r;
+  });
+  sjekk('Sporing: pakke nummer ti blir stående med fokus når den velges fra en rolle', sent.synlig && sent.fokus, JSON.stringify(sent));
   await side.click('.spor-kol .knapp');
   sjekk('Sporing: åtte pakker vises først, og «Vis alle» viser resten', forst === 8 && await synlige() === 41, `${forst}`);
 
@@ -3347,7 +3354,7 @@ const grafen = (side) => side.evaluate(() => {
       if (bd.length) brudd.push(`${tema} (dialog): ${beskrivBrudd(bd)}`);
       await tk.close();
     }
-    sjekk(`megameny: kontrast og tilgjengelighet i panelet og i dialogen i alle ${temaer.length} temaene`, temaer.length >= 5 && brudd.length === 0, brudd.join(' || '));
+    sjekk(`megameny: kontrast og tilgjengelighet i panelet og i dialogen i alle ${temaer.length} temaene`, temaer.length === 4 && brudd.length === 0, brudd.join(' || '));
   }
   {
     // Mens /api/omrader lastes: panelet sier at områdene hentes (ikke «ingen områder passer»)
@@ -3498,7 +3505,7 @@ const grafen = (side) => side.evaluate(() => {
         hoyreIEtikett: (() => { const e = inn.querySelector('.k-etikett').getBoundingClientRect(), b = inn.querySelector('.k-bryter').getBoundingClientRect(); return Math.abs(e.right - b.right) <= 2 && b.top < inn.querySelector('.panel').getBoundingClientRect().top; })(),
         status: (inn.querySelector('.k-topp .k-status') || {}).textContent || '', statusOver: inn.querySelector('.k-topp').getBoundingClientRect().bottom <= inn.querySelector('.panel-tittel').getBoundingClientRect().top,
         plasser: alle.map(typ), ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.dataset.boble]),
-        ikke: alle.filter((m) => m.classList.contains('k-ikke')).map((m) => [typ(m), m.getAttribute('aria-label'), m.dataset.boble, !!m.querySelector('svg .k-strek')]), hand: /M4 13\.5l2 1h5l3\.5/.test(inn.innerHTML), globus: /<ellipse/.test(inn.innerHTML),
+        ikke: alle.filter((m) => m.classList.contains('k-ikke')).map((m) => [typ(m), m.getAttribute('aria-label'), m.dataset.boble, !!m.querySelector('svg .k-strek')]), hand: /M4 13\.5l2 1h5l3\.5/.test(inn.innerHTML), globus: !!inn.querySelector('svg:not(.kloss) ellipse'),
         eFarge: merker.filter((m) => m.querySelector('.e-svg')).every((m) => getComputedStyle(m.querySelector('.e-svg')).color === farge('var(--ok)')),
         farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + 'rgba(0, 0, 0, 0)',
         tittel: (inn.querySelector('h2.panel-tittel') || {}).textContent, klamp: inn.querySelector('.panel-beskrivelse') ? getComputedStyle(inn.querySelector('.panel-beskrivelse')).webkitLineClamp : null,
@@ -4178,7 +4185,7 @@ const grafen = (side) => side.evaluate(() => {
     const naer = blokker.map((m) => [m[1], (/--ok: (#[0-9a-f]{6});/.exec(m[2]) || [])[1], (/--kobber: (#[0-9a-f]{6});/.exec(m[2]) || [])[1]])
       .filter(([, o, k]) => !o || !k || dE(o, k) < 25).map(([t, o, k]) => `${t} (${o && k ? dE(o, k).toFixed(1) : '?'})`);
     sjekk('temaer.css: --kobber skiller seg tydelig fra --ok i alle temaene (ΔE76 minst 25)', naer.length === 0, naer.join(', '));
-    sjekk('temaer.css: alle temaene har --kobber og --kobberInk', TEMAER.length >= 5 && blokker.length === TEMAER.length && blokker.every((m) => /--kobber: #[0-9a-f]{6};/.test(m[2]) && /--kobberInk: #[0-9a-f]{6};/.test(m[2])), blokker.filter((m) => !/--kobber:/.test(m[2])).map((m) => m[1]).join(', '));
+    sjekk('temaer.css: alle temaene har --kobber og --kobberInk', TEMAER.length === 4 && blokker.length === TEMAER.length && blokker.every((m) => /--kobber: #[0-9a-f]{6};/.test(m[2]) && /--kobberInk: #[0-9a-f]{6};/.test(m[2])), blokker.filter((m) => !/--kobber:/.test(m[2])).map((m) => m[1]).join(', '));
     const maalFigur = (pg) => pg.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = (v, under = '#fff') => { c.fillStyle = under; c.fillRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };

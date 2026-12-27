@@ -1832,7 +1832,7 @@ export class Oversikt {
     this.tegn();
     if (stille) return;
     const b = this.rot.querySelector('[data-ov-bredde]'); if (b) b.focus();
-    this.meld(hel ? 'Datakart bruker hele bredden i vinduet.' : 'Datakart bruker standard bredde.');
+    this.meld(hel ? 'Figurene bruker hele bredden i vinduet.' : 'Figurene bruker standard bredde.');
   }
   fjern() { window.removeEventListener('scroll', this.vedRull); if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.vedResize); document.removeEventListener('pointerdown', this.vedPeker); clearTimeout(this.rTimer); }
   /** Bytter visning. «Vis for» følger med der det gir mening: ArchiMate tegner det klyngeoversikten viser (og omvendt), og en
@@ -1955,7 +1955,7 @@ export class Oversikt {
     if (!ukjent.length) return null;
     const TYPE = { pakke: 'Tilgangspakken', rolle: 'Rollen', tjeneste: 'Tjenesten', eier: 'Tjenesteeieren', omrade: 'Fullmaktsområdet' };
     const navn = ukjent.map((x) => { const j = x.indexOf(':'), t = j > 0 ? TYPE[x.slice(0, j)] : ''; return t ? t + ' «' + x.slice(j + 1) + '»' : '«' + x + '»'; }).join(', ');
-    return { navn, tekst: 'Finnes ikke i dataene for Datakart, eller gir verken tilgangspakker eller tjenester der, og er derfor ikke markert. Lenken kan være gammel.' };
+    return { navn, tekst: 'Finnes ikke i dataene for Figurer, eller gir verken tilgangspakker eller tjenester der, og er derfor ikke markert. Lenken kan være gammel.' };
   }
   /** Pakkene (indekser) som en markering med flere pakker står for (mm: 'p:<i>' og 'r:<i>'; en rolle står for pakkene
    *  den gir), i rekkefølgen i adressen. Bare pakker med tjenester som «Data for» viser. */
@@ -2172,9 +2172,9 @@ export class Oversikt {
   html() {
     const S = this.S, ut = [];
     // visningsbryteren og «Vis for» (det som vises: et område, en pakke, en tjenesteeier eller en rolle)
-    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Datakart">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}</div>
+    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Figurer">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}<a href="#/sammenlign">Sammenlign pakker</a></div>
 ${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
-    ut.push('<p class="ov-smal-raad" data-key="raad">Datakart er lettest å lese på nettbrett eller PC.</p>');
+    ut.push('<p class="ov-smal-raad" data-key="raad">Figurene er lettest å lese på nettbrett eller PC.</p>');
     ut.push(S.vis === 'eiere' ? this.eiereHtml() : S.vis === 'archimate' ? this.archimateHtml() : this.klyngeHtml());
     return ut.join('');
   }
@@ -2543,7 +2543,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     return {
       info: {
         type: 'klyngeoversikt', id: D.id.th[S.ti] + (S.ui !== 'p' ? '-' + hva : ''), typeNavn: 'Klyngeoversikt', tittel: D.th[S.ti][0],
-        ingress: 'Klyngeoversikten i Datakart viser ett fullmaktsområde som et tre: området øverst, gruppene (pakkene, leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. Tabellene har alle tjenestene i området, også dem grafen ikke har plass til. Last ned treet som PNG eller SVG for selve bildet.',
+        ingress: 'Klyngeoversikten i Figurer viser ett fullmaktsområde som et tre: området øverst, gruppene (pakkene, leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. Tabellene har alle tjenestene i området, også dem grafen ikke har plass til. Last ned treet som PNG eller SVG for selve bildet.',
         felt: felt.filter(([, v]) => v),
         seksjoner: [
           { tittel: 'Grupper', tekst: 'Gruppene i treet, de største først. En tjeneste kan høre til flere grupper (for eksempel flere tilgangspakker).',
@@ -2576,7 +2576,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
         rader: [...R.rad.map((r) => [r.navn, ...r.celler.map((c) => n(c.n)), n(r.n), n(r.nf)]),
           ['Tjenester per eier', ...R.kol.map((c) => n(c.n)), n(R.tot), n(R.nfl)], ['Via flere pakker', ...R.kol.map((c) => n(c.nf)), n(R.nfl), '']],
         tom: 'Ingen tilgangspakker passer med innstillingene dine.' },
-      { tittel: 'Tjenester via flere pakker', tekst: 'Samme rutenett, men bare tjenestene som nås via mer enn én tilgangspakke. I Datakart har cellen et oransje hjørne når minst halvparten av tjenestene nås via flere pakker.',
+      { tittel: 'Tjenester via flere pakker', tekst: 'Samme rutenett, men bare tjenestene som nås via mer enn én tilgangspakke. I Figurer har cellen et oransje hjørne når minst halvparten av tjenestene nås via flere pakker.',
         kolonner: ['Fullmaktsområde', ...R.kol.map((c) => c.navn), 'Via flere pakker'], rader: R.rad.map((r) => [r.navn, ...r.celler.map((c) => n(c.nf)), n(r.nf)]),
         tom: 'Ingen tilgangspakker passer med innstillingene dine.' },
       { tittel: 'Tjenesteeierne i kolonnene', tekst: 'De største tjenesteeierne har egen kolonne; resten er samlet i «Andre».',
@@ -2595,7 +2595,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       ...(v ? [['Valgt celle', v.rad.navn + ' · ' + v.kol.full], ['Tjenester i cellen', K.fmt(v.rad.celler[v.c].n)]] : [])];
     return {
       info: {
-        type: 'hvem-eier-hva', id: v ? this.S.celle : 'rutenett', typeNavn: 'Datakart', tittel: 'Hvem eier hva',
+        type: 'hvem-eier-hva', id: v ? this.S.celle : 'rutenett', typeNavn: 'Figurer', tittel: 'Hvem eier hva',
         ingress: 'Hvem eier hva i tilgangspakkene: hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde, nådd via minst én tilgangspakke. Tabellene har rene tall, så de kan brukes i regneark. Last ned rutenettet som PNG eller SVG for selve bildet.',
         felt, seksjoner,
       },
@@ -2616,7 +2616,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
         return () => { delt.forEach(([n, html]) => { n.innerHTML = html; }); sek.style.width = for0.w; skjul.forEach((e, i) => { e.style.display = for0.d[i]; }); if (rull) { rull.style.overflow = for0.o; rull.scrollLeft = for0.x; } };
       },
       utelat: '.skjult, .ov-liste, .ov-rull-hint', pseudo: '.ov-flere',   // det oransje hjørnet er ::before og ::after
-      bildeNavn: 'Datakart – Hvem eier hva', bildeEtikett: 'Bilde av rutenettet',
+      bildeNavn: 'Figurer – Hvem eier hva', bildeEtikett: 'Bilde av rutenettet',
     };
   }
 
@@ -3540,7 +3540,7 @@ const AM_METODER = {
     ut.push('<?xml version="1.0" encoding="UTF-8"?>\n');
     ut.push('<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="' + amXmlId('modell.' + M.ut) + '">\n');
     ut.push('  ' + nb('tilganger.no: ' + tittel) + '\n');
-    ut.push('  ' + nb('ArchiMate-utsnitt fra Datakart på tilganger.no, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
+    ut.push('  ' + nb('ArchiMate-utsnitt fra Figurer på tilganger.no, laget fra Altinns åpne data (tilgangspakker, roller og ressursregisteret). tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.', 'documentation') + '\n');
     ut.push(eg({ utsnitt: AM_TYPE[M.type] + ': ' + M.navn, generert: new Date().toISOString().slice(0, 19) + 'Z' }, '  '));
     ut.push('  <elements>\n');
     for (const x of M.el.values()) ut.push(`    <element identifier="${amXmlId(x.k)}" xsi:type="${AM_XT[x.type]}">\n      ${nb(x.navn)}\n${x.dok ? '      ' + nb(x.dok, 'documentation') + '\n' : ''}${eg(x.eg, '      ')}    </element>\n`);
@@ -3868,7 +3868,7 @@ ${rad('Systembruker', 'Business Role', 'Bare i «Systemer»')}
     return {
       info: {
         type: 'archimate', id: M.type + '-' + M.id + (S.fane !== 'lagdelt' ? '-' + S.fane : ''), typeNavn: 'ArchiMate', tittel: v.tittel,
-        ingress: 'ArchiMate-utsnitt fra Datakart: rollene, tilgangspakkene, tjenestene, tjenesteeierne og målsystemene, med Altinn-plattformen. Tabellene har alle elementene og relasjonene i utsnittet, også dem diagrammet samler i «+ N». Last ned ArchiMate-fila fra Datakart for å åpne modellen i Archi.',
+        ingress: 'ArchiMate-utsnitt fra Figurer: rollene, tilgangspakkene, tjenestene, tjenesteeierne og målsystemene, med Altinn-plattformen. Tabellene har alle elementene og relasjonene i utsnittet, også dem diagrammet samler i «+ N». Last ned ArchiMate-fila fra Figurer for å åpne modellen i Archi.',
         felt: [['Utsnitt', v.tittel], ['Diagram', fn], ['Elementer', String(M.el.size)], ['Relasjoner', String(rel.length)]],
         seksjoner: [
           { tittel: 'Elementer', kolonner: ['Navn', 'ArchiMate-type', 'Kilde'], rader: [...M.el.values()].map((x) => [x.navn, AM_XT[x.type], x.eg.kilde || '']), tom: 'Ingen elementer.' },

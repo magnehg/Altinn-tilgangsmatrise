@@ -499,8 +499,8 @@ export const T = {
     json: 'Last ned som JSON for integrasjonsoppsett (.json)',
     archimate: 'Last ned som ArchiMate-modell (.xml) for Archi og andre arkitekturverktøy',
   },
-  visIDatakart: 'Vis i datakart',
-  datakartTittel: 'Datakartet markerer tilgangspakkene tilgangsprofilen bygger på, også dem de skreddersydde pakkene henter fra. Har tilgangsprofilen eldre rollevalg, markeres også tilgangspakkene som følger av dem. Ligger pakkene i flere fullmaktsområder, åpnes området med flest, med lenker til de andre. Har tilgangsprofilen bare enkelttilganger, vises den første tjenesten.',
+  visIDatakart: 'Vis som figur',
+  datakartTittel: 'Figuren markerer tilgangspakkene tilgangsprofilen bygger på, også dem de skreddersydde pakkene henter fra. Har tilgangsprofilen eldre rollevalg, markeres også tilgangspakkene som følger av dem. Ligger pakkene i flere fullmaktsområder, åpnes området med flest, med lenker til de andre. Har tilgangsprofilen bare enkelttilganger, vises den første tjenesten.',
   formatForklaring: [
     ['PDF og Word:', 'til dokumentasjon og godkjenning.'],
     ['CSV:', 'én linje per tjeneste og handling, med tjeneste-id, handling og kilde.'],

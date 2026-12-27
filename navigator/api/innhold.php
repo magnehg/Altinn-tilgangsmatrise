@@ -14,7 +14,7 @@ if (!defined('DATANAVIGATOR_SIDE')) {
 /** Som SIDER i app.js: [[side:<nøkkel>]] → [adresse, navn]. */
 const I_SIDER = [
     'endringer' => ['#/endringer', 'Endringer'], 'enkelttilganger' => ['#/enkelttilganger', 'Enkelttilganger'], 'omrader' => ['#/omrader', 'Fullmaktsområder'], 'pakker' => ['#/pakker', 'Tilgangspakker'],
-    'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/datakart', 'Datakart'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
+    'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
 ];
 const I_KATEGORIER = [ // som ENDRINGER i app.js; «tekst» vises ikke før den velges
@@ -30,7 +30,7 @@ function i_e(?string $t): string
 /** «#/pakke/x» → «{rot}pakke/x». Sidene med hemmelige nøkler beholder # (se assets/adresse.js). */
 function i_adresser(string $html): string
 {
-    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|tips|om)[/?"])~', '~href="#/"~', '~href="#/~'],
+    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|tips|om)[/?"])~', '~href="#/"~', '~href="#/~'],
         ['href="{rot}', 'href="{rot}"', 'href="{rot}#/'], $html);
 }
 
@@ -47,7 +47,7 @@ function i_innlegg(string $tekst, array $objekter = []): string
     };
     $linje = static function (string $t) use ($gjem, $tilbake, $objekter): string {
         $t = str_replace("\x01", '', $t);
-        $t = preg_replace_callback('/\\\\([\\\\*_`[\]#-])/', static fn($m) => $gjem(i_e($m[1])), $t);
+        $t = preg_replace_callback('/\\\\([\\\\*_`[\]#:-])/', static fn($m) => $gjem(i_e($m[1])), $t);
         $t = preg_replace_callback('/\[\[([a-z]+):([^\]|]+)(?:\|([^\]]*))?\]\]/u', static function ($m) use ($gjem, $objekter): string {
             [, $type, $id] = $m;
             if ($type === 'fast') {
@@ -63,6 +63,11 @@ function i_innlegg(string $tekst, array $objekter = []): string
         return (string) preg_replace_callback('/\x01(\d+)\x01/', $tilbake, (string) $t);
     };
     $ut = '';
+    $dl = false;
+    $lukk = static function () use (&$dl, &$ut): void {
+        $ut .= $dl ? '</dd></dl>' : '';
+        $dl = false;
+    };
     foreach (preg_split('/\n{2,}/', $tekst) ?: [] as $blokk) {
         $liste = $avsnitt = [];
         $tom = static function () use (&$liste, &$avsnitt, &$ut): void {
@@ -72,7 +77,15 @@ function i_innlegg(string $tekst, array $objekter = []): string
         foreach (explode("\n", $blokk) as $l) {
             if (str_starts_with($l, '## ')) {
                 $tom();
+                $lukk();
                 $ut .= '<h3>' . $linje(substr($l, 3)) . '</h3>';
+            } elseif (str_starts_with($l, ':: ')) {
+                $tom();
+                $ut .= ($dl ? '</dd>' : '<dl>') . '<dt>' . $linje(substr($l, 3)) . '</dt><dd>';
+                $dl = true;
+            } elseif (rtrim($l) === '::') {
+                $tom();
+                $lukk();
             } elseif (str_starts_with($l, '- ')) {
                 if ($avsnitt) {
                     $tom();
@@ -87,6 +100,7 @@ function i_innlegg(string $tekst, array $objekter = []): string
         }
         $tom();
     }
+    $lukk();
     return $ut;
 }
 

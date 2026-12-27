@@ -17,6 +17,10 @@ $html = (string) preg_replace('/\b(href|src)="assets\//', '$1="' . htmlspecialch
 $html = str_replace('<meta name="referrer"', "<meta name=\"adresser\" content=\"sti\">\n<meta name=\"referrer\"", $html);
 $sti = rawurldecode(explode('?', (string) ($_SERVER['REQUEST_URI'] ?? '/'), 2)[0]);
 $sti = trim(substr($sti, min(strlen($rot), strlen($sti))), '/');
+if ($sti === 'datakart') { // siden het Datakart til 0.21.0
+    header('Location: ' . $rot . 'figurer' . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : ''), true, 301);
+    exit;
+}
 $type = 'text/html';
 $status = 200;
 $ut = $html;
@@ -144,7 +148,7 @@ function s_side(array $D, string $sti, string $q): array
             fn($r) => s_lenke('rolle', (string) $r['id'], $r['navn']), array_values(array_filter($D['roller'], 'rolle_telles'))))],
         'enkelttilganger' => ['Enkelttilganger', 'Tjenestene i Altinn som kan gis enkeltvis, i stedet for gjennom en hel tilgangspakke.', fn() => s_eiere($D)],
         'sammenlign' => ['Sammenlign tilgangspakker', 'Se hvilke tjenester og handlinger som skiller to tilgangspakker i Altinn.', fn() => ''],
-        'datakart' => ['Datakart', 'Kart over tilgangsstyringen i Altinn: tilgangspakker, roller, tjenester og tjenesteeiere, og hvordan de henger sammen.', fn() => ''],
+        'figurer' => ['Figurer', 'Figurer som viser tilgangsstyringen i Altinn: tilgangspakker, roller, tjenester og tjenesteeiere, og hvordan de henger sammen.', fn() => ''],
         'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => i_endringer($D)],
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
@@ -207,7 +211,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
     }
     // Uten JavaScript: innholdet er ferdig, og menyen har ekte adresser.
     $html = (string) preg_replace(['# aria-busy="true"#', '#<noscript>.*?</noscript>#s'], '', $html);
-    $html = str_replace(['href="#/datakart"', 'href="#/"'], ['href="' . s_e($rot) . 'datakart"', 'href="' . s_e($rot) . '"'], $html);
+    $html = str_replace(['href="#/datakart"', 'href="#/"'], ['href="' . s_e($rot) . 'figurer"', 'href="' . s_e($rot) . '"'], $html);
     $innhold = '<div class="inn">' . (isset($s['etikett']) ? '<p class="etikett">' . s_e($s['etikett']) . '</p>' : '')
         . '<h1 class="h1">' . s_e($s['tittel']) . '</h1>'
         . (trim((string) ($s['tekst'] ?? '')) !== '' ? '<p class="ingress">' . s_e($s['tekst']) . '</p>' : '')
@@ -218,7 +222,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
 
 function s_sitemap(array $D, string $basis): string
 {
-    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'datakart', 'endringer', 'tips', 'om'];
+    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om'];
     foreach ($D['omradeliste'] as $o) {
         $l[] = s_sti('omrade', $o['id']);
     }

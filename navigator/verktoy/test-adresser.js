@@ -71,6 +71,14 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   await p.goto(BASIS + '/pakke/a-ordning?fbclid=1&utm_source=x'); await h1('A-ordningen');
   sjekk('parametre fra delte lenker fjernes', await sti() === ROT + 'pakke/a-ordning', await sti());
 
+  // Figurer het Datakart: begge adressene virker, og alle havner på /figurer
+  const gml = await fetch(BASIS + '/datakart?visning=eiere&celle=a~b', { redirect: 'manual' });
+  sjekk('/datakart sendes videre til /figurer med det som er valgt', gml.status === 301 && gml.headers.get('location') === ROT + 'figurer?visning=eiere&celle=a~b', String(gml.headers.get('location')));
+  for (const x of ['/datakart?visning=eiere', '/#/datakart?visning=eiere', '/#/figurer?visning=eiere', '/figurer?visning=eiere']) {
+    await p.goto('about:blank'); await p.goto(BASIS + x); await p.waitForSelector('.ov-rutenett');
+    sjekk(`${x} viser «Hvem eier hva» på /figurer`, await sti() === ROT + 'figurer?visning=eiere', await sti());
+  }
+
   // Om, Nyheter og Endringer: serveren sender den samme teksten som app.js tegner.
   const ord = (velger) => p.evaluate((v) => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelectorAll('.skjult, svg, .om-nr').forEach((e) => e.remove()); return [...k.querySelectorAll(v)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()); }, velger);
   const ren = (t) => t.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
@@ -81,7 +89,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     const t = await ord(velger), mangler = t.filter((x) => !fra.includes(x));
     sjekk(`uten JavaScript: ${adresse} har hele teksten`, r.status === 200 && t.length >= minst && !mangler.length && !r.t.includes('{rot}') && !/data-fast|\[\[/.test(r.t), JSON.stringify([t.length, mangler.slice(0, 3)]));
   }
-  const prove = 'Et **fett** og _kursivt_ ord, **_begge_**, `kode_x <b>` og \\*stjerne\\*\nny linje <script>x()</script> & "sitat"\n- punkt [[pakke:a-ordning]]\n- [[pakke:a-ordning|egen_tekst_her]] og [[side:tilbakemelding]] og [[side:finnes-ikke|borte]]\n\n## Overskrift [lenke](https://example.no/a?b=1&c=(2)\netter **[[rolle:daglig-leder]]**\n\n\n[[pakke:borte]] \\- [x](javascript:alert(1)) `**ikke fet**` 2_3';
+  const prove = ':: Begrep [[pakke:a-ordning]]\nForklaring\n\n- punkt\n\n:: Begrep to\nTo\n\n::\n\n\\:: ikke et begrep\n\n:: Tre\nx\n\n## Etter\n\n' + 'Et **fett** og _kursivt_ ord, **_begge_**, `kode_x <b>` og \\*stjerne\\*\nny linje <script>x()</script> & "sitat"\n- punkt [[pakke:a-ordning]]\n- [[pakke:a-ordning|egen_tekst_her]] og [[side:tilbakemelding]] og [[side:finnes-ikke|borte]]\n\n## Overskrift [lenke](https://example.no/a?b=1&c=(2)\netter **[[rolle:daglig-leder]]**\n\n\n[[pakke:borte]] \\- [x](javascript:alert(1)) `**ikke fet**` 2_3';
   const objekter = { 'pakke:a-ordning': 'A-ordningen', 'rolle:daglig-leder': 'Daglig leder', 'pakke:borte': null };
   const fraPhp = execFileSync('php', ['-r', "define('DATANAVIGATOR_SIDE', true); require $argv[1]; echo str_replace('{rot}', $argv[4], i_adresser(i_innlegg($argv[2], json_decode($argv[3], true))));", path.join(__dirname, '../api/innhold.php'), prove, JSON.stringify(objekter), ROT], { encoding: 'utf8' });
   await p.route('**/api/innlegg', (r) => r.fulfill({ json: { kanSkrive: false, innlegg: [{ id: 'p', kategori: 'tips', tittel: 'Prøve', tekst: prove, objekter, forfatter: 'x', tid: '2026-01-01T00:00:00+00:00' }], tekster: {} } }));

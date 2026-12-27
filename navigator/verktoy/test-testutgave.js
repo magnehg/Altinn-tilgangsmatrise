@@ -778,13 +778,13 @@ let nettleser;
   await gaa(side, '#/om');
   await side.waitForTimeout(300);
   sjekk('Rediger tekster: innholdslisten på Om kan redigeres (f.eks. «Kjente mangler», «Personvern»)', await side.evaluate(() => ['Kjente mangler', 'Personvern', 'Lisenser'].every((t) => [...document.querySelectorAll('#innhold [data-tu-tekst]')].some((e) => e.textContent.trim() === t))));
-  // forklaringen i «Om kartet» (boblen) kan redigeres, og merknaden «Tidlig versjon …» er borte
+  // forklaringen i «Om figurene» (boblen) kan redigeres, og merknaden «Tidlig versjon …» er borte
   await gaa(side, '#/datakart');
   await side.waitForSelector('.kart-om', { timeout: 10000 });
   await side.hover('.kart-om');
   await side.waitForTimeout(500);
   const om = await side.evaluate(() => { const p = document.querySelector('#boble [data-tu-tekst]') || document.querySelector('#boble'); return { p: p.dataset.tuTekst || null, deler: p.childNodes.length, vist: p.checkVisibility(), tidlig: /Tidlig versjon/.test(document.querySelector('#innhold').textContent) }; });
-  sjekk('Rediger tekster: forklaringen i «Om kartet» er én tekst som kan redigeres, og «Tidlig versjon …» er borte', !!om.p && om.deler === 1 && om.vist && !om.tidlig, JSON.stringify(om));
+  sjekk('Rediger tekster: forklaringen i «Om figurene» er én tekst som kan redigeres, og «Tidlig versjon …» er borte', !!om.p && om.deler === 1 && om.vist && !om.tidlig, JSON.stringify(om));
   if (om.p) {
     await side.click('#boble', { position: { x: 100, y: 25 } });
     const dlg = await side.waitForSelector('#tu-tekstfelt', { timeout: 3000 }).catch(() => null);
@@ -850,8 +850,8 @@ let nettleser;
   await gaaDk('#/datakart?omrade=forhold-ved-virksomheten&liste=uten');
   await side.waitForSelector('#ov-gliste li', { timeout: 10000 });
   await side.waitForTimeout(300);
-  const ikkeGl = await kanRedigeres(['Lukk listen', 'Søk i listen', 'Sorter etter', 'Kan delegeres som enkelttilgang', 'Om kartet']);
-  sjekk('Rediger tekster: listen ved treet, tegnforklaringen til «E» og «Om kartet» kan redigeres', ikkeGl.length === 0, ikkeGl.join(', '));
+  const ikkeGl = await kanRedigeres(['Lukk listen', 'Søk i listen', 'Sorter etter', 'Kan delegeres som enkelttilgang', 'Om figurene']);
+  sjekk('Rediger tekster: listen ved treet, tegnforklaringen til «E» og «Om figurene» kan redigeres', ikkeGl.length === 0, ikkeGl.join(', '));
   // listen for en pakke eller leverandør: listehodet lenker til pakken eller tjenesteeieren
   for (const [hash, lenke] of [['#/datakart?omrade=forhold-ved-virksomheten&liste=dokumentbasert-tilsyn', 'Åpne pakken'], ['#/datakart?omrade=forhold-ved-virksomheten&u=e&liste=statistisk-sentralbyra', 'Åpne tjenesteeieren']]) {
     await gaaDk(hash);

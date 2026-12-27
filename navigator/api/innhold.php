@@ -145,7 +145,7 @@ function i_tall(array $meta): array
     $rg = ($meta['rollegrupper'] ?? []) + array_fill_keys(['er', 'folkeregisteret', 'konkursbo', 'vergemal', 'dodsbo', 'brukertype', 'er-relasjon', 'teknisk', 'intern-kode', 'ukjent', 'pakkekode'], 0);
     $tall = ['antall-tjenester' => $a['tjenester'], 'antall-enkelt' => $a['enkelttilganger'], 'antall-ikke-enkelt' => $a['tjenester'] - $a['enkelttilganger'], 'antall-roller' => $a['roller'],
         'uten-regler' => $km['tjenesterUtenRegler'] ?? null, 'uten-registerpost' => $km['tjenesterUtenRegisterpost'] ?? null, 'uten-eier' => $km['tjenesterUtenEier'] ?? null];
-    $grupper = array_values(array_filter([$rg['er'], $rg['folkeregisteret'], $rg['konkursbo'], $rg['vergemal'], $rg['dodsbo'], $rg['brukertype'], $rg['er-relasjon'], $rg['teknisk'], $rg['intern-kode'] + $rg['ukjent'] + $rg['pakkekode']]));
+    $grupper = [$rg['er'], $rg['folkeregisteret'], $rg['konkursbo'], $rg['vergemal'], $rg['dodsbo'], $rg['brukertype'], $rg['er-relasjon'], $rg['teknisk'], $rg['intern-kode'] + $rg['ukjent'] + $rg['pakkekode']]; // rekkefølgen i visOm
     foreach ($grupper as $i => $n) {
         $tall['gruppe-' . ($i + 1)] = $n;
     }

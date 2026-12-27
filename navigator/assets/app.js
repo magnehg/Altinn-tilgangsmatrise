@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.16.5';
+const APPVERSJON = '0.16.6';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3348,7 +3348,7 @@ async function visOm(rute, nr) {
   // data-fast er felt som følger dataene. I redigeringen kan de fjernes, men ikke skrives i.
   const felt = (id, html, klasse = '') => `<span${klasse && ` class="${klasse}"`} data-fast="${id}">${html}</span>`;
   const antall = (id, n) => felt(id, fmt(n));
-  const navneliste = (g) => felt(`navn-${g}`, navnI(g).map((r) => esc(r.navn)).join(', '), 'om-rollenavn');
+  const navneliste = (g) => felt(`navn-${g}`, navnI(g).map((r) => `<a href="${lenke('rolle', r.id)}">${esc(r.navn)}</a>`).join(', '), 'om-rollenavn');
   const TEKNISK = {
     hovedadministrator: 'Hovedadministrator (intern mal): Altinns liste over tilgangspakkene den som har tilgangspakken Hovedadministrator, kan gi videre. Den vises på tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>.',
     rettighetshaver: 'Rettighetshaver: koblingen som lagres når noen får delegert tilgangspakker eller enkelttilganger.',
@@ -3358,12 +3358,12 @@ async function visOm(rute, nr) {
   };
   const vergeUten = navnI('vergemal');
   const rolleRader = [
-    ['Roller i Enhetsregisteret', rg.er, 'Personroller som daglig leder, styrets leder, innehaver, regnskapsfører og revisor. Den som er oppført med rollen, får tilgangspakkene som hører til, automatisk. Noen roller, som prokura og signatur, gir ingen tilganger i Altinn. Regnskapsfører- og revisorrollen ligger vanligvis på firmaet; de ansatte får tilgang gjennom klientdelegering.'],
-    ['Privatperson', rg.folkeregisteret, 'Fra Folkeregisteret. Den som er registrert, får tilgangspakkene for privatpersoner automatisk.'],
-    ['Konkursbo administrator', rg.konkursbo, 'Bostyreren gir rollen til en medhjelper, som da automatisk får tilgangspakkene Hovedadministrator, Konkursbo lesetilgang og Konkursbo skrivetilgang for hvert konkursbo.'],
+    ['<a href="#/rolleliste">Roller i Enhetsregisteret</a>', rg.er, 'Personroller som <a href="#/rolle/daglig-leder">daglig leder</a>, <a href="#/rolle/styreleder">styrets leder</a>, <a href="#/rolle/innehaver">innehaver</a>, <a href="#/rolle/regnskapsforer">regnskapsfører</a> og <a href="#/rolle/revisor">revisor</a>. Den som er oppført med rollen, får tilgangspakkene som hører til, automatisk. Noen roller, som <a href="#/rolle/prokurist">prokura</a> og <a href="#/rolle/signerer">signatur</a>, gir ingen tilganger i Altinn. Regnskapsfører- og revisorrollen ligger vanligvis på firmaet; de ansatte får tilgang gjennom klientdelegering.'],
+    ['<a href="#/rolle/privatperson">Privatperson</a>', rg.folkeregisteret, 'Fra Folkeregisteret. Den som er registrert, får tilgangspakkene for privatpersoner automatisk.'],
+    ['<a href="#/rolle/innbygger-konkursbo-administrator">Konkursbo administrator</a>', rg.konkursbo, 'Bostyreren gir rollen til en medhjelper, som da automatisk får tilgangspakkene <a href="#/pakke/hovedadministrator">Hovedadministrator</a>, <a href="#/pakke/konkursbo-lesetilgang">Konkursbo lesetilgang</a> og <a href="#/pakke/konkursbo-skrivetilgang">Konkursbo skrivetilgang</a> for hvert konkursbo.'],
     ['Vergemålsområder', rg.vergemal, `Fra Vergemålsregisteret (Sivilrettsforvaltningen). Den som er oppnevnt som verge for et område, får tilgangspakken for området automatisk. ${fmt((rg.vergemal || 0) - vergeUten.length)} områder er det samme som en tilgangspakke og vises bare som tilgangspakken.${vergeUten.length ? ` ${fmt(vergeUten.length)} gir ingen tilganger i Altinn i dag: ${navneliste('vergemal')}.` : ''}`],
     ['Roller i Digitalt dødsbo', rg.dodsbo, `Fra domstolene: ${navneliste('dodsbo')}. Tildeles av tingretten eller gis mellom arvinger.`],
-    ['Brukertype', rg.brukertype, 'Selvregistrert bruker. Opprettes automatisk og kan ikke tildeles.'],
+    ['Brukertype', rg.brukertype, '<a href="#/rolle/selvregistrert">Selvregistrert bruker</a>. Opprettes automatisk og kan ikke tildeles.'],
     ['Andre registreringer i Enhetsregisteret (gir ingen tilganger)', rg['er-relasjon'], `Beskriver forholdet mellom to enheter, ikke noe en person har: ${navneliste('er-relasjon')}.`],
     ['Tekniske koblinger i Altinn', rg.teknisk, `Står i rollelisten i Altinn, men er ikke noe man tildeles eller har. ${navnI('teknisk').map((r) => TEKNISK[r.id] || esc(r.navn)).join(' ')}`],
     ['Koder i tjenestenes regler', (rg['intern-kode'] || 0) + (rg.ukjent || 0) + (rg.pakkekode || 0), `Koder som står i reglene til enkelte tjenester, men som ingen kan ha: ${felt('koder', [...andreKoder, ...pakkekoder].map(kode).join(', '))}. Id-ene for tilgangspakker brukt som rollekode er trolig feil i tjenestens regel.`],
@@ -3417,7 +3417,7 @@ ${omDataflyt(a, innlegg && innlegg.varslerDrift)}
 ${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). <span data-fast="antall-enkelt">${fmt(a.enkelttilganger)}</span> av <span data-fast="antall-tjenester">${fmt(a.tjenester)}</span> tjenester kan delegeres enkeltvis, og <span data-fast="antall-ikke-enkelt">${fmt(a.tjenester - a.enkelttilganger)}</span> kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> tilganger.no viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av rollene du har i Enhetsregisteret, tilgangspakkene og enkelttilgangene du har fått, og av reglene til tjenesteeieren.</p>`)}
-${seksjon('roller', `<p>Det som kan deles ut i Altinn, er <strong>tilgangspakker</strong> og <strong>enkelttilganger</strong>. Noe kommer også automatisk, fordi du er oppført i et register. Den som er oppført som for eksempel daglig leder eller styreleder i Enhetsregisteret, får automatisk en rekke tilgangspakker, også tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>. Den som er oppført som revisor, får automatisk tilgangspakkene Ansvarlig revisor og Revisormedarbeider. På hver tilgangspakke står det hvilke roller den følger automatisk av.</p>
+${seksjon('roller', `<p>Det som kan deles ut i Altinn, er <strong>tilgangspakker</strong> og <strong>enkelttilganger</strong>. Noe kommer også automatisk, fordi du er oppført i et register. Den som er oppført som for eksempel daglig leder eller styreleder i Enhetsregisteret, får automatisk en rekke tilgangspakker, også tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>. Den som er oppført som revisor, får automatisk tilgangspakkene <a href="#/pakke/ansvarlig-revisor">Ansvarlig revisor</a> og <a href="#/pakke/revisormedarbeider">Revisormedarbeider</a>. På hver tilgangspakke står det hvilke roller den følger automatisk av.</p>
 <p>Tallet «Roller» (<span data-fast="antall-roller">${fmt(a.roller)}</span>) teller rollene i Enhetsregisteret, Privatperson og Konkursbo administrator. Rollelisten i Altinn inneholder mer enn roller; slik er den delt opp:</p>
 ${rolleRader.map(([t, n, x], i) => `<p><strong>${t} (${antall(`gruppe-${i + 1}`, n)}).</strong> ${x}</p>`).join('\n')}
 <p>Tekniske koblinger og koder i reglene er ikke noe man tildeles eller har. De står ikke i søket, rollelistene eller tallene, bare under «Alle» i detaljkortet for tjenesten.</p>`)}

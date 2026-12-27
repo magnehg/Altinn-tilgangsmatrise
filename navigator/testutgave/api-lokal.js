@@ -638,12 +638,20 @@ export function lagApi({ hent }) {
     });
   }
   const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };
-  /** Som rute_rolleliste i index.php: rollene som telles, sortert etter gruppe og navn. */
+  /** Som rute_rolleliste i index.php: rollene som telles, sortert etter gruppe og navn, og andre (vergemål og dødsbo). */
   function ruteRolleliste(D, P) {
     const f = P.filtre();
-    const ut = [];
+    const ut = [], andre = [];
     for (const r of D.roller.values()) {
-      if (!rolleTelles(r) || !rolleGjelder(r, f.gruppe)) continue;
+      if (!rolleGjelder(r, f.gruppe)) continue;
+      if (['vergemal', 'dodsbo'].includes(r.gruppe)) {
+        const pakke = rolleOmdiriger(D, r)?.id ?? null;
+        andre.push({ id: r.id, navn: r.navn, beskrivelse: r.beskrivelse ?? '', gruppe: r.gruppe, pakke,
+          antallTjenester: pakke !== null ? pakkeTilganger(D, D.pakker.get(pakke)).size
+            : [...(D.perRolle.get(r.id) || [])].filter(([tid]) => D.tjenester.has(tid) && tjenesteGjelder(D.tjenester.get(tid), f.gruppe)).length });
+        continue;
+      }
+      if (!rolleTelles(r)) continue;
       let n = 0;
       for (const pid of r.pakker || []) n += D.pakker.has(pid) && pakkeSynlig(D, D.pakker.get(pid), f) ? 1 : 0;
       ut.push({
@@ -654,7 +662,8 @@ export function lagApi({ hent }) {
     }
     const orden = (g) => ROLLELISTE_ORDEN[g ?? ''] ?? 9;
     ut.sort((a, b) => (orden(a.gruppe) - orden(b.gruppe)) || sammenlignNorsk(a.navn, b.navn));
-    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall: { roller: ut.length }, roller: ut };
+    andre.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall: { roller: ut.length }, roller: ut, andre };
   }
 
   /**

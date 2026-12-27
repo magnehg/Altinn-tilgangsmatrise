@@ -106,7 +106,7 @@ const avsnitt = (tekst, klasse = '') => h('p', { class: klasse }, tekst);
 const punkter = (liste, klasse = 'r-punkter') => h('ul', { class: klasse }, liste.map((p) => h('li', {}, p)));
 /** Etikettlinjen over en tittel, ev. med typeikonet foran (pynt; teksten sier det samme). */
 const overlinje = (tekst, klasse = '', type = null) => h('div', { class: 'r-overlinje ' + klasse },
-  type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: TYPEIKON[type] }), h('span', {}, tekst)) : tekst);
+  type ? h('span', { class: 'et-ledd' }, h('span', { class: 'et-ik', 'aria-hidden': 'true', html: C.kloss({ egenrolle: 'arbeid', skr: 'pakke' }[type] || type, 'kl-lys') }), h('span', {}, tekst)) : tekst);
 /** Typen står som skjult tekst: ellers skiller bare kanten en tilgangspakke fra en skreddersydd pakke (WCAG 1.3.1). */
 function chip(type, tekst, ekstra = {}) {
   return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null },

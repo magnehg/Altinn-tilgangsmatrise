@@ -4746,7 +4746,7 @@ const grafen = (side) => side.evaluate(() => {
       await vs.evaluate((h) => { location.hash = h; }, hash);
       await vs.waitForFunction((t) => (document.querySelector('#innhold .etikett') || {}).textContent === t, tekst, { timeout: 5000 }).catch(() => {});
       const e = await vs.evaluate(() => { const p = document.querySelector('#innhold .etikett'), ik = [...p.querySelectorAll('.et-ik')]; return { tekst: p.textContent, n: ik.length, pynt: ik.every((x) => x.getAttribute('aria-hidden') === 'true' && getComputedStyle(x).backgroundColor === 'rgba(0, 0, 0, 0)' && !x.dataset.boble), str: ik.map((x) => Math.round(x.querySelector('svg').getBoundingClientRect().width)), ulike: new Set(ik.map((x) => x.innerHTML)).size }; });
-      sjekk(`etikettlinjen på ${hash}: «${tekst}» med ikon foran leddene (14–16 px, uten bakgrunn, aria-hidden)`, e.tekst === tekst && e.n === ikoner && e.ulike === ikoner && e.pynt && e.str.every((x) => x >= 14 && x <= 16), JSON.stringify(e));
+      sjekk(`etikettlinjen på ${hash}: «${tekst}» med 3D-ikon foran leddene (20 px, uten bakgrunn, aria-hidden)`, e.tekst === tekst && e.n === ikoner && e.ulike === ikoner && e.pynt && e.str.every((x) => x === 20), JSON.stringify(e));
     }
     await vs.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
     await vs.waitForSelector('#hoyre .k-etikett');

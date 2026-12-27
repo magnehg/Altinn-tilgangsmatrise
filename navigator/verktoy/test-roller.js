@@ -130,10 +130,10 @@ async function leggTil(side, type) {
 const grupper = (side) => side.$$eval('#r-tilgliste .r-tgruppe', (l) => l.map((g) => g.dataset.gruppe).join(','));
 /** Rader i listen uten typeetikett som tekst. */
 const utenEtikett = (side) => side.$$eval('#r-tilgliste .r-trad', (l) => l.filter((r) => !/\S/.test((r.querySelector('.r-typeetikett') || {}).textContent || '')).length);
-/** Etikettlinjen (.r-overlinje) i boksen har ikonet foran teksten (synlig strek, aria-hidden) og står over tittelen. */
+/** Etikettlinjen (.r-overlinje) i boksen har ikonet foran teksten (3D, aria-hidden) og står over tittelen. */
 const etikettIkon = (side, boks, navn = '') => side.evaluate(([b, n]) => {
   const o = document.querySelector(b + ' .r-overlinje'), ik = o && o.querySelector('.et-ik[aria-hidden="true"] svg'), h1 = document.querySelector(b + ' h1');
-  return !!ik && getComputedStyle(ik).stroke !== 'none' && ik.getBoundingClientRect().width === 15 && (!n || o.textContent === n) && (!h1 || o.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top + 1);
+  return !!ik && ik.matches('.kloss') && ik.getBoundingClientRect().width === 20 && (!n || o.textContent === n) && (!h1 || o.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top + 1);
 }, [boks, navn]);
 const finnes = (side, sel) => side.evaluate((s) => !!document.querySelector(s), sel);
 /** Navn, logo, favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */

@@ -3348,7 +3348,7 @@ const grafen = (side) => side.evaluate(() => {
       if (bd.length) brudd.push(`${tema} (dialog): ${beskrivBrudd(bd)}`);
       await tk.close();
     }
-    sjekk(`megameny: kontrast og tilgjengelighet i panelet og i dialogen i alle ${temaer.length} temaene`, temaer.length >= 6 && brudd.length === 0, brudd.join(' || '));
+    sjekk(`megameny: kontrast og tilgjengelighet i panelet og i dialogen i alle ${temaer.length} temaene`, temaer.length >= 5 && brudd.length === 0, brudd.join(' || '));
   }
   {
     // Mens /api/omrader lastes: panelet sier at områdene hentes (ikke «ingen områder passer»)

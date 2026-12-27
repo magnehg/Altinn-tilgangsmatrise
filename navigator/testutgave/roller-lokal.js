@@ -649,7 +649,7 @@ function lagLogikk(D, H) {
       roller, pakker, oppslag: opp,
     };
     if (rediger) {
-      ut.meg = { id: meg.id, rolle: meg.rolle, maskert: MERKE_BRUKER(meg.bruker) };
+      ut.meg = { id: meg.id, rolle: meg.rolle, epost: MERKE_BRUKER(meg.bruker) };
       ut.delingslenke = ring.has(ws.id) ? ring.get(ws.id).kode : '';
       ut.delingFornyet = iso(ws.deling.fornyet);
       ut.medlemmer = ws.medlemmer.map((m) => medlemsvisning(m, meg, megId));
@@ -732,7 +732,7 @@ function lagLogikk(D, H) {
 }
 
 function medlemsvisning(m, meg, megId) {
-  return { id: m.id, maskert: MERKE_BRUKER(m.bruker), rolle: m.rolle, status: 'aktiv', lagtTil: iso(m.lagtTil), godtatt: iso(m.godtatt), invitasjonUtloper: null,
+  return { id: m.id, epost: MERKE_BRUKER(m.bruker), rolle: m.rolle, status: 'aktiv', lagtTil: iso(m.lagtTil), godtatt: iso(m.godtatt), invitasjonUtloper: null,
     deg: !!meg && m.id === meg.id };
 }
 
@@ -1175,7 +1175,7 @@ async function svarUtenNavn(sti, qs, m, hoder = {}, kropp = undefined) {
           } catch { /* slettet eller fornyet: vises ikke */ }
         }
         liste.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
-        return ok(200, { maskert: t.id ? MERKE_BRUKER(t.id) : 'Ikke innlogget på claude.ai', arbeidsomrader: liste });
+        return ok(200, { epost: t.id ? MERKE_BRUKER(t.id) : 'Ikke innlogget på claude.ai', arbeidsomrader: liste });
       }
       if (n === 2 && d[1] === 'folger') { metode(m, ['GET', 'PUT']); return ok(200, folger(D, api, m, kropp)); }
       if (n === 2 && d[1] === 'ut') { metode(m, ['POST']); await glemAlle(); return ok(200, { utlogget: true }); }

@@ -379,8 +379,8 @@ let server;
     await kp.close();
   }
   sjekk('tomt arbeidsområde (RS08)', /Ingen tilgangsprofiler ennå/.test(await tekst(side, '#innhold .h1')), await tekst(side, '#innhold .h1'));
-  sjekk('toppfeltet viser maskert adresse og Eier', /p\*\*\*@eksempel\.kommune\.no/.test(await tekst(side, '#roller-konto')) && /Eier/.test(await tekst(side, '#roller-konto')), await tekst(side, '#roller-konto'));
-  sjekk('nøkkelen lagres i localStorage, ikke adressen', await side.evaluate((e) => !!localStorage.getItem('navigator-roller-nokkel') && !JSON.stringify(localStorage).includes(e), EIER));
+  sjekk('toppfeltet viser adressen og Eier', (await tekst(side, '#roller-konto')).includes(EIER) && /Eier/.test(await tekst(side, '#roller-konto')), await tekst(side, '#roller-konto'));
+  sjekk('nøkkelen lagres i localStorage', await side.evaluate(() => !!localStorage.getItem('navigator-roller-nokkel')));
   await bilde(side, 'RS08-tom');
   const k3 = await nyKontekst();
   const sideX = await k3.newPage();
@@ -483,7 +483,7 @@ let server;
   await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}\/rolle\/r[0-9a-f]+$/.test(location.hash));
   await klar(side);
   const rid = (await side.evaluate(() => location.hash)).split('/').pop();
-  sjekk('rollen er lagret («Sist lagret … av p***»)', /Sist lagret .* av p\*\*\*/.test(await tekst(side, '#r-rolle-status')), await tekst(side, '#r-rolle-status'));
+  sjekk('rollen er lagret («Sist lagret … av …»)', (await tekst(side, '#r-rolle-status')).includes(' av ' + EIER), await tekst(side, '#r-rolle-status'));
   const lagret = await side.evaluate(async ([a, r]) => {
     const s = await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } });
     return (await s.json()).roller.find((x) => x.id === r);
@@ -1013,8 +1013,8 @@ let server;
   await side.fill('#r-ny-redaktor', RED);
   await side.click('#r-inviter');
   await side.waitForFunction(() => document.querySelectorAll('#r-medlemmer li').length === 2);
-  sjekk('deling: invitert redaktør er listet som Invitert', /Invitert/.test(await tekst(side, '#r-medlemmer li[data-status="invitert"]')) && /k\*\*\*@/.test(await tekst(side, '#r-medlemmer')));
-  sjekk('deling: adressen vises maskert, ikke i klartekst', !(await tekst(side, '#r-deldialog')).includes(RED));
+  sjekk('deling: invitert redaktør er listet som Invitert', /Invitert/.test(await tekst(side, '#r-medlemmer li[data-status="invitert"]')) && (await tekst(side, '#r-medlemmer')).includes(RED));
+  sjekk('deling: hele adressen vises', (await tekst(side, '#r-deldialog')).includes(RED));
   sjekk('deling: eierens egen rad har ingen «Fjern» (som i skissen RS13)', /Eier/.test(await tekst(side, '#r-medlemmer li[data-status="eier"], #r-medlemmer li:first-child'))
     && (await side.$$eval('#r-medlemmer li:first-child button', (b) => b.length)) === 0, await tekst(side, '#r-medlemmer li:first-child'));
   await bilde(side, 'RS13-deling', false);
@@ -1077,7 +1077,7 @@ let server;
   await red.goto(BASIS + '/#/roller/inn/' + tInv);
   await red.waitForFunction((a) => location.hash === '#/roller/' + a, aid);
   await klar(red);
-  sjekk('redaktøren åpner arbeidsområdet og er Redaktør', /Redaktør/.test(await tekst(red, '#roller-konto')) && /k\*\*\*@/.test(await tekst(red, '#roller-konto')));
+  sjekk('redaktøren åpner arbeidsområdet og er Redaktør', /Redaktør/.test(await tekst(red, '#roller-konto')) && (await tekst(red, '#roller-konto')).includes(RED));
   await gaa(red, `#/roller/${aid}/rolle/${rid}`);
   await red.fill('#r-rolle-behov', 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.');
   await red.click('#r-lagre-rolle');
@@ -1098,13 +1098,13 @@ let server;
     await red.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
     sjekk('… og rollen kan lagres igjen (to ganger på samme side)', s.status() === 200, String(s.status()));
   }
-  sjekk('redaktøren kan endre rollen', /k\*\*\*@/.test(await tekst(red, '#r-rolle-status')));
+  sjekk('redaktøren kan endre rollen', (await tekst(red, '#r-rolle-status')).includes(RED));
 
   // ---------- RS15 endringslogg ----------
   console.log('Endringslogg, innstillinger og utfasede valg');
   await gaa(side, `#/roller/${aid}/logg`);
   const logg = await tekst(side, '#r-loggtabell tbody');
-  sjekk('loggen: endringer med maskert adresse og enkelttilgang', /k\*\*\*@/.test(logg) && /p\*\*\*@/.test(logg) && /enkelttilgang/i.test(logg) && !logg.includes(EIER), logg.slice(0, 300));
+  sjekk('loggen: endringer med hele adressen og enkelttilgang', logg.includes(RED) && logg.includes(EIER) && /enkelttilgang/i.test(logg), logg.slice(0, 300));
   await side.click('#r-loggfilter-deling');
   const dl = await side.$$eval('#r-loggtabell tbody tr', (l) => l.map((x) => x.dataset.type));
   sjekk('loggfilter «Deling og redaktører»', dl.length > 0 && dl.every((t) => /^(redaktor|deling|eier|arbeidsomrade)/.test(t)), dl.join(','));

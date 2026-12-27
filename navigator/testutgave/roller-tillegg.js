@@ -581,10 +581,10 @@ function visInnst(ws) {
     if (!andre.length) { visFeil(epFeil, 'Det finnes ingen andre redaktører å overføre til. Legg til en redaktør under «Del arbeidsområdet» først.'); return; }
     if (document.getElementById('r-ny-eier')) return;
     const vel = h('div', { class: 'r-feltgruppe', id: 'r-overfor-boks' }, h('label', { for: 'r-ny-eier', class: 'r-etikett' }, T.overforTil),
-      h('div', { class: 'r-knapperad' }, h('select', { id: 'r-ny-eier', class: 'felt r-felt r-velger' }, ...andre.map((m) => h('option', { value: m.id }, m.maskert))),
+      h('div', { class: 'r-knapperad' }, h('select', { id: 'r-ny-eier', class: 'felt r-felt r-velger' }, ...andre.map((m) => h('option', { value: m.id }, m.epost))),
         knapp(T.overforEierskap, { klasse: 'primar liten', id: 'r-overfor-ok', onclick: async () => {
           const m = andre.find((x) => x.id === document.getElementById('r-ny-eier').value);
-          if (!await dialog({ tittel: T.bOverfor, tekst: T.bOverforTekst(m.maskert), knapp: T.bOverforKnapp, farlig: false })) return;
+          if (!await dialog({ tittel: T.bOverfor, tekst: T.bOverforTekst(m.epost), knapp: T.bOverforKnapp, farlig: false })) return;
           try { await rapi('POST', `arbeidsomrade/${aid}/eier`, { medlem: m.id }); C.meld(T.overfort); C.vis(); } catch (f) { visFeil(epFeil, f); }
         } })));
     epFeil.before(vel);
@@ -705,9 +705,9 @@ function delDialog(ws) {
         } catch (f) { visFeil(feil, f); }
       };
       const knapper = [];
-      if (eier && !m.deg && m.rolle !== 'eier') knapper.push(knapp(T.fjern, { klasse: 'sekundar liten', aria: `${T.fjern} ${m.maskert}`, onclick: () => fjern(T.bFjernRed, T.bFjernRedTekst(m.maskert), T.bFjernRedKnapp, T.redaktorFjernet) }));
+      if (eier && !m.deg && m.rolle !== 'eier') knapper.push(knapp(T.fjern, { klasse: 'sekundar liten', aria: `${T.fjern} ${m.epost}`, onclick: () => fjern(T.bFjernRed, T.bFjernRedTekst(m.epost), T.bFjernRedKnapp, T.redaktorFjernet) }));
       if (m.deg && m.rolle !== 'eier') knapper.push(knapp(T.fjernMeg, { klasse: 'sekundar liten', onclick: () => fjern(T.bFjernMeg, T.bFjernMegTekst, T.bFjernMegKnapp, T.redaktorFjernet) }));
-      return h('li', { class: 'r-medlem', 'data-status': status }, h('div', {}, h('strong', {}, m.deg ? `${T.deg} (${m.maskert})` : m.maskert), h('span', { class: 'r-mini' }, T.godtok(dato(m.godtatt, false)))),
+      return h('li', { class: 'r-medlem', 'data-status': status }, h('div', {}, h('strong', {}, m.deg ? `${T.deg} (${m.epost})` : m.epost), h('span', { class: 'r-mini' }, T.godtok(dato(m.godtatt, false)))),
         h('span', { class: 'r-status r-status-' + status }, T.status[status]), h('div', { class: 'r-knapperad' }, ...knapper));
     };
     dlg.replaceChildren(

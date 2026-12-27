@@ -405,7 +405,7 @@ function sjekk_form(string $hva, array $p, string $til, string $emne): void
     sjekk("$hva: teksten er gyldig UTF-8", mb_check_encoding($p['tekst'], 'UTF-8'));
     $linjer = explode("\r\n", rtrim($p['tekst'], "\r\n"));
     sjekk("$hva: bunnteksten er de to siste linjene", implode("\n", array_slice($linjer, -2)) === "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.", (string) end($linjer));
-    sjekk("$hva: ingen andre e-postadresser i teksten enn mottakerens", !preg_match_all('/[\w.+-]+@[\w-]+(\.[\w-]+)+/', str_replace($til, '', $p['tekst'])));
+    sjekk("$hva: ingen andre e-postadresser i teksten enn mottakerens og den som inviterer", !preg_match_all('/[\w.+-]+@[\w-]+(\.[\w-]+)+/', str_replace([$til, $hva === 'invitasjon' ? 'av kari.nordmann@kommune.no' : $til], '', $p['tekst'])));
 }
 
 echo "SMTP-tjener for test på $SMTP_PORT, utviklingsserver på $PORT\n";
@@ -462,16 +462,15 @@ sjekk_form('invitasjon', $p, $OLA, 'Du er invitert som redaktør av et arbeidsom
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $invToken = $m[1] ?? '';
-$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no. Invitasjonen er sendt av k***@k***.no.\n\n"
-    . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
+$forventet = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «Personal og lønn (se [lenke fjernet] eller [lenke fjernet]» på tilganger.no. Invitasjonen er sendt av kari.nordmann@kommune.no.\n\n"
+    . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din.\n\n"
     . "Godta og logg inn:\nhttps://navigator.eksempel.no/#/roller/inn/$invToken\n\n"
     . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
     . "Tilgangsprofilene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
     . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
     . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
-sjekk('invitasjon: teksten er nøyaktig som ventet, uten lenker fra navnet og med maskert avsender (også domenet)', $tekst === $forventet, "\n" . $tekst);
-sjekk('invitasjon: inviterende adresse står ikke i e-posten', !str_contains($p['data'], 'kari'));
+sjekk('invitasjon: teksten er nøyaktig som ventet, uten lenker fra navnet og med avsenderens adresse', $tekst === $forventet, "\n" . $tekst);
 
 /* --- varsel før sletting --- */
 function sett_inaktiv(string $aid): void

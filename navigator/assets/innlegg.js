@@ -78,7 +78,8 @@ export function visSkriv(sted, x, ctx) {
       const side = Object.keys(ctx.sider).find((k) => ctx.sider[k][0] === href);
       const o = /^#\/(pakke|tjeneste|rolle|eier|omrade)\/([^/?]+)$/.exec(href);
       if (side) a.dataset.obj = 'side:' + side; else if (o) a.dataset.obj = `${o[1]}:${decodeURIComponent(o[2])}`; else return;
-      a.dataset.navn = side ? ctx.sider[side][1] : a.textContent.trim();
+      // Navnene har stor forbokstav. «daglig leder» i en setning er da egen tekst, som beholdes når delen lagres.
+      a.dataset.navn = side ? ctx.sider[side][1] : a.textContent.trim().replace(/^./, (c) => c.toUpperCase());
     });
   }
   const feil = h('p', { class: 'skriv-feil', role: 'alert' });

@@ -3622,15 +3622,17 @@ async function vis({ filterEndring = false } = {}) {
   tilstand.forsteVisning = false;
   tilstand.forrige = rute;
   oppdaterBryter();
-  if (GTM && !['roller', 'ukjent'].includes(rute.type)) statistikk();
+  if (GTM) statistikk();
 }
 
 /* ---------- besøksstatistikk: Google Analytics gjennom Google Tag Manager, bare etter ja ---------- */
 const GTM = { 'tilganger.no': 'GTM-NDFTV2QN' }[location.hostname]; // andre steder (testing og egne installasjoner) er det av
-let statistikkValg = les('navigator-statistikk', '');
-/** Laster Tag Manager når svaret er ja, og spør når det ikke er svart. Kalles aldri på sider med nøkler eller egne data. */
+let statistikkValg = ''; // svaret når det ikke kan lagres
+const lesValg = () => les('navigator-statistikk', '') || statistikkValg; // leses hver gang: det kan være endret i en annen fane
+/** Laster Tag Manager når svaret er ja, og spør når det ikke er svart. Aldri der det er vist nøkler eller egne data. */
 function statistikk() {
-  if (statistikkValg === 'ja' && !globalThis.statistikkLastet) {
+  if (adr.harVistPrivat()) return;
+  if (lesValg() === 'ja' && !globalThis.statistikkLastet) {
     globalThis.statistikkLastet = true; // se adresse.js
     window.dataLayer = window.dataLayer || [];
     const gtag = function () { window.dataLayer.push(arguments); }; // Tag Manager krever arguments, ikke en liste
@@ -3638,15 +3640,18 @@ function statistikk() {
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
     document.head.append(h('script', { async: true, src: `https://www.googletagmanager.com/gtm.js?id=${GTM}` }));
   }
-  if (!statistikkValg) visSamtykke();
+  if (!lesValg()) visSamtykke();
 }
-function visSamtykke() {
+// Et nei i en annen fane gjelder her også, og når siden hentes fram igjen med Tilbake.
+if (GTM) for (const t of ['storage', 'pageshow']) window.addEventListener(t, () => { if (globalThis.statistikkLastet && lesValg() !== 'ja') location.reload(); });
+function visSamtykke(fraBunn) {
   if ($('#samtykke')) return;
   const svar = (v) => () => {
     statistikkValg = v;
     lagre('navigator-statistikk', v);
     $('#samtykke').remove();
-    if (v === 'ja') { if (lesRute().type !== 'roller') statistikk(); return; }
+    (fraBunn ? $('[data-samtykke]') : $('#innhold')).focus({ preventScroll: true });
+    if (v === 'ja') { statistikk(); return; }
     // Et ja som trekkes tilbake: fjern kapslene og last siden uten Tag Manager.
     for (const k of document.cookie.split('; ').map((c) => c.split('=')[0]).filter((k) => /^_g(a|id|at)/.test(k))) for (const d of ['', `; domain=${location.hostname}`]) document.cookie = `${k}=; max-age=0; path=/${d}`;
     if (globalThis.statistikkLastet) location.reload();
@@ -3658,7 +3663,7 @@ function visSamtykke() {
 
 function initHandlinger() {
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-samtykke]')) { visSamtykke(); $('#samtykke button').focus(); }
+    if (e.target.closest('[data-samtykke]')) { visSamtykke(true); $('#samtykke button').focus(); }
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     const va = e.target.closest('[data-vis-alle]');
     if (va) {

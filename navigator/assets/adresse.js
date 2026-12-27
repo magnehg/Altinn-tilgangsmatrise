@@ -43,15 +43,21 @@ export const naa = () => (STI ? inn(location.href) || '#/' : location.hash);
 /** Hel adresse til å dele. */
 export const hel = (h) => location.origin + (STI ? ut(h) : location.pathname + h);
 
+/** Sider med nøkler eller egne data, også når lenken er skrevet feil eller limt inn i søket. Google Analytics leser adressen og skal aldri se dem. */
+const privat = (h) => !(/^#\/?$/.test(h) || RUTE.test(h)) || /roller(\/|%2F)/i.test(h + location.hash);
+let privatSett = false;
+/** Om denne innlastingen har vist en slik side. Da lastes ikke Google Analytics i den: utkast ligger i minnet, og nettleseren husker adressen. */
+export const harVistPrivat = () => privatSett;
 let sist = '';
+const merk = () => { sist = naa(); privatSett ||= privat(sist); };
 const meldFra = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 /** Skriver adressen uten å tegne siden på nytt. */
 export function skriv(h, { nytt = false, tilstand = history.state } = {}) {
   const mal = STI ? ut(h) : location.pathname + location.search + h;
-  try { history[nytt ? 'pushState' : 'replaceState'](tilstand, '', mal); sist = naa(); } catch { /* ignorer */ }
+  try { history[nytt ? 'pushState' : 'replaceState'](tilstand, '', mal); merk(); } catch { /* ignorer */ }
 }
-/* Google Analytics leser adressen. Når det er lastet, åpnes sidene med nøkler eller egne data i en ny innlasting uten det. */
-const utenStatistikk = (h) => STI && !!globalThis.statistikkLastet && !/^#\/?$/.test(h) && !RUTE.test(h);
+/* Når Google Analytics er lastet, åpnes private sider i en ny innlasting uten det. */
+const utenStatistikk = (h) => STI && !!globalThis.statistikkLastet && privat(h);
 function flytt(h, nytt) {
   if (naa() === h) return;
   if (utenStatistikk(h)) { location[nytt ? 'assign' : 'replace'](`${ROT}?ny${h}`); return; } // «?ny» gir en ny innlasting; rett() fjerner det
@@ -67,13 +73,16 @@ if (STI) {
   /** Gamle #-lenker får den ekte adressen, og parametre siden ikke bruker, tas bort. */
   const rett = () => { const h = naa(), mal = ut(h); if ((h !== '#/' || location.hash.startsWith('#/')) && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
   const sjekk = (e) => {
-    if (utenStatistikk(naa())) { e.stopImmediatePropagation(); location.reload(); return; }
-    rett(); if (naa() !== sist) { sist = naa(); meldFra(); }
+    const h = naa();
+    // adressen tas bort før den nye innlastingen, for Google Analytics kan lese den til siden er lukket
+    if (utenStatistikk(h)) { e.stopImmediatePropagation(); history.replaceState(null, '', ROT); location.replace(`${ROT}?ny${h}`); return; }
+    rett(); if (naa() !== sist) { merk(); meldFra(); }
   };
   // en gammel #-lenke åpner forsiden først: innholdet derfra skal ikke vises mens den rette siden hentes
   if (location.hash.startsWith('#/')) document.querySelector('#innhold .inn')?.remove();
+  privatSett = privat(naa()); // før rett(), som kan ta bort en feilskrevet nøkkel
   rett();
-  sist = naa();
+  merk();
   // Resten av koden lytter på hashchange. Den kommer herfra, én gang per ny side, også for Tilbake og Fram.
   window.addEventListener('hashchange', (e) => { if (e.isTrusted) { e.stopImmediatePropagation(); sjekk(e); } }, true);
   window.addEventListener('popstate', sjekk);

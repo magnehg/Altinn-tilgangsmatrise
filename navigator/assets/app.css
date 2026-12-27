@@ -555,6 +555,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .samtykke div { display: flex; gap: 10px; }
 html:has(.samtykke) { scroll-padding-bottom: 180px; }
 body:has(.samtykke) { padding-bottom: 150px; }
+@media print { .samtykke { display: none; } body:has(.samtykke) { padding-bottom: 0; } }
 .bunn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; }
 .bunn p { margin: 0; text-wrap: balance; }
 /* To linjer: når dataene er hentet og versjonen, og under dem lenkene med strek mellom. Linjehøyden er den samme som i

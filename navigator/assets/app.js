@@ -2775,7 +2775,7 @@ function sammenlignPakker(a, b) {
   return r;
 }
 // Visningene av listen: alle forskjellene, eller én av boksene i figuren. Så: tekst i boksen og hvilke pakker som har pil til den.
-const SAML_VIS = [['forskjeller', ['ulik', 'a', 'b']], ['a', ['a'], 'bare i A', 'a'], ['ulike', ['ulik'], 'i begge, ulike handlinger', 'ab'], ['like', ['lik'], 'helt like', 'ab'], ['b', ['b'], 'bare i B', 'b']];
+const SAML_VIS = [['forskjeller', ['ulik', 'a', 'b']], ['a', ['a'], 'Bare i A', 'a'], ['ulike', ['ulik'], 'I begge, ulike handlinger', 'ab'], ['like', ['lik'], 'Helt like', 'ab'], ['b', ['b'], 'Bare i B', 'b']];
 /** Pilene i figuren: fra pakkene til boksene. På smal skjerm står pakkene øverst, og pilene går ned langs kantene. */
 function samlPiler(fig) {
   const r = fig.getBoundingClientRect(), ut = [];

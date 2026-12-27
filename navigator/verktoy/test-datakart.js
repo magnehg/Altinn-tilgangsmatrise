@@ -1953,12 +1953,12 @@ const grafen = (side) => side.evaluate(() => {
       const d0 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» er en knapp med aria-expanded="false" og aria-controls til kolonnen', !d0.foldet && d0.knapper.length === 1 && /^\+ \d+ flere$/.test(d0.knapper[0]) && d0.exp[0] === 'false' && d0.styrer, JSON.stringify(d0.knapper));
       await trykk('dokumentbasert-tilsyn', TIL);
+      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | ')); // leses med en gang: meldingen tømmes etter 5 s
       const d1 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» folder ut kolonnen med alle de 30 tjenestene som celler (høyst 50), i adressen (fold=), uten overlapp', d1.hash === FO + '&fold=dokumentbasert-tilsyn:50' && d1.n === 30 && d1.celler === 30 && d1.avGruppen && d1.enKolonne && d1.over === 0 && d1.sideRull <= 0, JSON.stringify(Object.assign({}, d1, { si: 0 })));
       sjekk('oversikt: utfoldet kolonne har «Vis færre» øverst og nederst (aria-expanded="true"), og ikke «Vis alle … i listen» når alt vises', d1.knapper.join() === 'Vis færre,Vis færre' && d1.exp.join() === 'true,true' && d1.styrer, d1.knapper.join());
       sjekk('oversikt: tjenestene som alt var vist, står fortsatt øverst, og fokus går til den første nye', d0.si.every((x, k) => d1.si[k] === x) && d1.fokus === d0.celler, JSON.stringify([d0.celler, d1.fokus]));
       sjekk('oversikt: en tjeneste står bare én gang, og pilene (også fra andre grupper) går bare til synlige celler', d1.dobbelt === 0 && d1.piler);
-      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | '));
       sjekk('oversikt: skjermlesere får «Viser 30 av 30 tjenester i Dokumentbasert tilsyn.»', m1.includes('Viser 30 av 30 tjenester i Dokumentbasert tilsyn.'), m1);
       const rf = await ov.evaluate(() => Object.fromEntries(window.__oversikt.rapport().info.felt));
       sjekk('oversikt: rapporten nevner gruppen som er foldet ut', rf['Foldet ut i treet'] === 'Dokumentbasert tilsyn (30 av 30 tjenester)', JSON.stringify(rf['Foldet ut i treet']));

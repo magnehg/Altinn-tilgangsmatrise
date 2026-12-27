@@ -1227,6 +1227,14 @@ sjekk('tekster: PUT uten innlogging gir 401, som en annen enn skribenten 403, og
 $x = [hent('PUT', '/api/tekster', $ny, n($SKR)), hent('GET', '/api/tekster')];
 sjekk('tekster: skribenten lagrer, og alle ser endringen', $x[0]['status'] === 200 && ($x[1]['json']['tekster']['app.mal.abc@def']['tekst'] ?? '') === $ny['tekst'] && hent('GET', '/api/tekster', null, n($SKR))['json']['kanSkrive'] === true, vis($x[1]));
 sjekk('tekster: tom tekst gir originalen tilbake', hent('PUT', '/api/tekster', ['nokkel' => $ny['nokkel'], 'tekst' => ''], n($SKR))['status'] === 200 && hent('GET', '/api/tekster')['json']['tekster'] === []);
+$fil = "$LAGRING/besok/" . (new DateTime('now', new DateTimeZone('Europe/Oslo')))->format('Y-m-d') . '.txt';
+@unlink($fil);
+$svar = array_map(static fn($s) => hent('POST', '/api/besok', ['side' => $s], ['User-Agent: Mozilla/5.0'])['status'], ['forside', 'pakke/a-ordning', 'pakke/a-ordning', 'sok', 'pakke/finnes-ikke', "forside\nforside", 'sok/hemmelig', '../x', ['forside'], null]);
+hent('POST', '/api/besok', ['side' => 'forside'], ['User-Agent: Googlebot/2.1']);
+sjekk('besøkstall: bare sider som finnes, telles, ikke roboter, og svaret er likt', array_unique($svar) === [202] && file_get_contents($fil) === "forside\npakke/a-ordning\npakke/a-ordning\nsok\n" && (fileperms($fil) & 0777) === 0600, json_encode($svar) . @file_get_contents($fil));
+$x = hent('GET', '/api/besok', null, n($SKR));
+sjekk('besøkstall: skribenten ser dem per dag og side, andre ikke', ($x['json']['dager'][0]['antall'] ?? 0) === 4 && count($x['json']['dager']) === 30 && $x['json']['sider'][0] === ['side' => 'pakke/a-ordning', 'navn' => 'A-ordningen', 'antall' => 2]
+    && hent('GET', '/api/besok')['status'] === 401 && hent('GET', '/api/besok', null, n($NE))['status'] === 403 && hent('DELETE', '/api/besok')['status'] === 405 && hent('POST', '/api/besok/x')['status'] === 404, vis($x));
 $x = hent('GET', '/api/innlegg');
 sjekk('uten innlogging: de faste innleggene, uten skrivetilgang', $x['status'] === 200 && $x['json']['kanSkrive'] === false && array_column($x['json']['innlegg'], 'id') === ['endringer', 'spk-min-virksomhet'], vis($x));
 $ny = ['tittel' => 'Nytt om pakker', 'tekst' => 'Se [[pakke:hovedadministrator]] og [[eier:finnes-ikke|den gamle]].', 'utkast' => true];

@@ -41,7 +41,8 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
 
   const nettleser = await chromium.launch();
   const p = await nettleser.newPage({ viewport: { width: 1280, height: 900 } });
-  const konsoll = [];
+  const konsoll = [], talt = [];
+  p.on('request', (r) => { if (r.url().endsWith('/api/besok')) talt.push(JSON.parse(r.postData()).side); });
   p.on('pageerror', (e) => konsoll.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) konsoll.push(r.status() + ' ' + r.url()); });
   const sti = () => p.evaluate(() => location.pathname + location.search + location.hash);
@@ -108,8 +109,14 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     sjekk(`${h.replace(/\/hemmelig.*/, '/…')} beholder # og står i roten`, (await sti()).startsWith(ROT + '#/'), await sti());
   }
   sjekk('ingen nøkler er sendt til serveren i en adresse', !sendt.some((u) => u.split('#')[0].includes('hemmelig')));
+  await p.goto(BASIS + '/#/roller'); await p.waitForSelector('#innhold:not([aria-busy]) .h1');
+  await p.goto(BASIS + '/sok?q=hemmelig123'); await p.waitForSelector('#innhold:not([aria-busy]) .h1');
+  await p.goto(BASIS + '/pakke/finnes-ikke'); await p.waitForSelector('#innhold:not([aria-busy]) .feil');
+  await p.goto(BASIS + '/om'); await p.waitForSelector('#innhold:not([aria-busy]) .om-toc a'); await p.click('.om-toc li:last-child a'); await p.waitForFunction(() => location.pathname.includes('/om/'));
+  await p.waitForTimeout(300);
+  sjekk('besøkstall: sidene telles uten søketekst og nøkler, én gang per side, og ikke feilsider', talt[0] === 'pakke/a-ordning' && talt[1] === 'rolle/daglig-leder' && talt.slice(-3).join() === 'roller,sok,om' && !talt.join().match(/hemmelig|finnes-ikke/), talt.join());
   await nettleser.close();
-  const uventet = konsoll.filter((x) => !/hemmelig|\/api\//.test(x));
+  const uventet = konsoll.filter((x) => !/hemmelig|finnes-ikke|\/api\//.test(x));
   sjekk('ingen JavaScript-feil eller manglende filer', uventet.length === 0, uventet.join(' | '));
   console.log(`\n${ok} ok, ${feil.length} feil`);
   feil.forEach((f) => console.log(' - ' + f));

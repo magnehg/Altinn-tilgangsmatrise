@@ -17,6 +17,7 @@
  *   grenser/<sha256>.json         rate-begrensning
  *   tekster.json                  faste tekster endret med «Rediger tekster»: {tekster: {nøkkel: {…}}}
  *   innlegg.json                  innleggene på Nyheter, tips og triks; finnes den ikke, vises api/innlegg-start.json
+ *   besok/<dato>.txt              sidevisninger: én linje per visning med hvilken side, uten tidspunkt eller noe om hvem
  *   .hemmelighet                  serverhemmelighet (HMAC) hvis den ikke står i konfig
  *   epost.logg                    bare i utvikling (epost.metode = logg)
  * Alle skrivinger skjer under én fillås (.laas) og atomisk (tmp med rettighet 0600, fsync, rename).
@@ -62,6 +63,8 @@
  *   POST   /api/innlegg                            {kategori, tittel, tekst, utkast} (skribent, se 'skribenter' i konfig)
  *   PUT    /api/innlegg/{id}                       som over, med «endret» fra det klienten leste (409 når innlegget er endret siden)
  *   DELETE /api/innlegg/{id}
+ *   POST   /api/besok                              {side} teller én sidevisning. Krever ikke innlogging
+ *   GET    /api/besok                              visninger per dag og side, siste 30 dager (skribent)
  *   GET    /api/tekster                            tekster endret med «Rediger tekster»: {kanSkrive, tekster: {nøkkel: {…}}}. Krever ikke innlogging
  *   PUT    /api/tekster                            {nokkel, tekst, format, original} (skribent); tom tekst gir originalen tilbake
  *          Id-ene om-<del> er tekstene på Om-siden: PUT lager dem, DELETE gir den opprinnelige teksten tilbake, og GET
@@ -276,7 +279,7 @@ function r_klargjor(): void
     if (!is_writable($rot)) {
         throw new RFeil('Lagringsmappa er ikke skrivbar.', 503, 'lagring');
     }
-    foreach (['kontoer', 'arbeidsomrader', 'logg', 'nokler', 'lenker', 'grenser'] as $m) {
+    foreach (['kontoer', 'arbeidsomrader', 'logg', 'nokler', 'lenker', 'grenser', 'besok'] as $m) {
         if (!is_dir("$rot/$m")) {
             @mkdir("$rot/$m", 0700);
         }
@@ -2097,7 +2100,7 @@ function r_avslutt_svar(): void
 
 function r_er_rute(string $navn): bool
 {
-    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tekster', 'tilbakemelding', 'eposter'], true);
+    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tekster', 'besok', 'tilbakemelding', 'eposter'], true);
 }
 
 function roller_kjor(array $deler, string $metode): void
@@ -2124,14 +2127,15 @@ function roller_kjor(array $deler, string $metode): void
             r_driftssjekk();
             r_klargjor();
         }
-        if ($metode !== 'GET' && $metode !== 'HEAD') {
+        $teller = $deler === ['besok']; // legger bare til en linje: trenger verken låsen eller rydding
+        if ($metode !== 'GET' && $metode !== 'HEAD' && !$teller) {
             r_laas();
         }
         [$status, $svar] = r_rute($deler, $metode === 'HEAD' ? 'GET' : $metode, $hode);
         if ($status === 0) {
             return; // fil sendt
         }
-        if ($metode === 'GET' || $metode === 'HEAD') {
+        if ($metode === 'GET' || $metode === 'HEAD' || $teller) {
             r_svar($status, $svar, $hode);
             return;
         }
@@ -2214,6 +2218,13 @@ function r_rute(array $d, string $m, bool $hode): array
         }
         r_metode($m, ['GET', 'PUT']);
         return r_tekster_rute($m);
+    }
+    if ($d[0] === 'besok') {
+        if ($n !== 1) {
+            throw new RFeil('Ukjent rute.', 404, 'rute');
+        }
+        r_metode($m, ['GET', 'POST']);
+        return $m === 'GET' ? r_besok_vis() : r_besok_tell();
     }
     if ($d[0] === 'eposter') {
         if ($n !== 1) {
@@ -2320,6 +2331,58 @@ function r_rute(array $d, string $m, bool $hode): array
         return r_pakker_rute($aid, array_slice($d, 3), $m);
     }
     throw new RFeil('Ukjent rute.', 404, 'rute');
+}
+
+/* ---------- besøkstall ---------- */
+
+const R_BESOK_SIDER = ['forside' => 'Forsiden', 'omrader' => 'Fullmaktsområder', 'pakker' => 'Tilgangspakker', 'tjenester' => 'Tjenester', 'rolleliste' => 'Roller',
+    'enkelttilganger' => 'Enkelttilganger', 'sammenlign' => 'Sammenlign tilgangspakker', 'datakart' => 'Datakart', 'endringer' => 'Endringer', 'sok' => 'Søk', 'tips' => 'Nyheter, tips og triks',
+    'om' => 'Om tjenesten', 'roller' => 'Ditt arbeidsområde', 'tilbakemelding' => 'Gi tilbakemelding', 'eposter' => 'E-postene vi sender'];
+const R_BESOK_MAKS = 2097152; // shortcut: høyst 2 MB per dag (rundt 50 000 visninger), så ingen kan fylle disken. Del opp filen hvis nettstedet når det.
+const R_BESOK_DAGER = 30;
+
+/** Navnet på en side som telles («forside», «pakke/a-ordning» …), eller null når den ikke finnes. */
+function r_besok_navn(string $side): ?string
+{
+    [$type, $id] = explode('/', $side, 2) + [1 => null];
+    return $id === null ? R_BESOK_SIDER[$type] ?? null : (isset(R_FOLG_TYPER[$type]) ? objektnavn(data(), $type, $id) : null);
+}
+
+/** Bare siden lagres: ingen adresse, nettleser, tidspunkt eller id. Nettleseren får samme svar enten visningen telles eller ikke. */
+function r_besok_tell(): array
+{
+    $side = r_kropp()['side'] ?? null;
+    if (is_string($side) && !preg_match('/bot|crawl|spider|slurp|headless|lighthouse|preview/i', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'bot')) && r_besok_navn($side) !== null) {
+        $sti = rsti('besok', date('Y-m-d') . '.txt');
+        if ((int) @filesize($sti) < R_BESOK_MAKS) {
+            $maske = umask(0077);
+            @file_put_contents($sti, "$side\n", FILE_APPEND | LOCK_EX);
+            umask($maske);
+        }
+    }
+    return [202, ['mottatt' => true]];
+}
+
+function r_besok_vis(): array
+{
+    if (r_skribent(r_innlogget()) === null) {
+        throw new RFeil('Du har ikke tilgang til besøkstallene.', 403, 'ikke-skribent');
+    }
+    $dager = $antall = [];
+    for ($i = 0; $i < R_BESOK_DAGER; $i++) {
+        $dag = date('Y-m-d', strtotime("-$i days 12:00"));
+        $linjer = is_file(rsti('besok', "$dag.txt")) ? file(rsti('besok', "$dag.txt"), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] : [];
+        $dager[] = ['dag' => $dag, 'antall' => count($linjer)];
+        foreach (array_count_values($linjer) as $side => $n) {
+            $antall[$side] = ($antall[$side] ?? 0) + $n;
+        }
+    }
+    arsort($antall);
+    $sider = [];
+    foreach (array_slice($antall, 0, 100, true) as $side => $n) {
+        $sider[] = ['side' => $side, 'navn' => r_besok_navn((string) $side), 'antall' => $n]; // navn er null når siden er borte
+    }
+    return [200, ['dager' => $dager, 'sider' => $sider]];
 }
 
 /* ---------- innlegg (Nyheter, tips og triks) ---------- */

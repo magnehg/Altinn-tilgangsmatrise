@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.16.5';
+const APPVERSJON = '0.17.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -356,6 +356,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
+  if (type === 'besok' && !a) return { type };
   if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
@@ -3180,12 +3181,37 @@ async function visTips(rute, nr) {
   }
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
-${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
+${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a> <a class="knapp sekundar" href="#/besok">Besøkstall</a></p>' : ''}
 <div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
 ${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
 </div>`;
   tegnSmuler(smuler);
+}
+
+/* ---------- besøkstall: hver side telles når den vises (r_besok_* i roller.php). Søketekst og nøkler sendes aldri. ---------- */
+function tellBesok(rute) {
+  const side = { start: 'forside', liste: rute.side, roller: ['tilbakemelding', 'eposter'].includes((rute.deler || [])[0]) ? rute.deler[0] : 'roller', ukjent: '', besok: '' }[rute.type] ?? rute.type + (rute.id ? '/' + rute.id : '');
+  if (side === tilstand.sisteBesok) return; // filter, faner og avsnitt på samme side
+  tilstand.sisteBesok = side;
+  if (!side || !adr.ROT || $('#innhold .feil')) return; // uten side.php (testutgaven) er det ingen server som teller
+  fetch(adr.ROT + 'api/besok', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ side }) }).then((r) => r.text()).catch(() => {});
+}
+/** #/besok: tallene for de siste 30 dagene, bare for skribenter. */
+async function visBesok(nr) {
+  const d = await innleggApi('GET', '', undefined, 'besok');
+  if (nr !== tilstand.teller) return;
+  const sum = (n) => fmt(d.dager.slice(0, n).reduce((s, x) => s + x.antall, 0));
+  const tabell = (tittel, kol, rader) => `<h2>${tittel}</h2><table class="besok"><thead><tr><th scope="col">${kol}</th><th scope="col">Visninger</th></tr></thead><tbody>${rader.map(([t, n]) => `<tr><td>${t}</td><td>${fmt(n)}</td></tr>`).join('')}</tbody></table>`;
+  $('#innhold').innerHTML = `<div class="inn">
+<h1 class="h1" tabindex="-1">Besøkstall</h1>
+<p class="ingress">Hvor mange ganger sidene er vist. Tallene sier ikke hvor mange personer det er.</p>
+<dl class="besok-tall"><div><dt>I dag</dt><dd>${sum(1)}</dd></div><div><dt>Siste 7 dager</dt><dd>${sum(7)}</dd></div><div><dt>Siste 30 dager</dt><dd>${sum(30)}</dd></div></dl>
+${d.sider.length ? tabell('Mest viste sider', 'Side', d.sider.map((x) => [x.navn === null ? esc(x.side) : `<a href="#/${x.side === 'forside' ? '' : esc(x.side.split('/').map(encodeURIComponent).join('/'))}">${esc(x.navn)}</a>${OBJEKTTYPE[x.side.split('/')[0]] && x.side.includes('/') ? ` <span class="besok-type">${OBJEKTTYPE[x.side.split('/')[0]]}</span>` : ''}`, x.antall])) : '<p class="mer">Ingen visninger ennå.</p>'}
+${tabell('Per dag', 'Dag', d.dager.map((x) => [norskDato(x.dag), x.antall]))}
+</div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Nyheter, tips og triks', href: '#/tips' }, { tekst: 'Besøkstall' }]);
 }
 
 /* ---------- #/datakart: oversikten og nettverkskartet (kart.js lastes første gang) ---------- */
@@ -3431,7 +3457,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
-${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Vi teller hvor mange ganger hver side vises per dag. Tellingen bruker ikke informasjonskapsler og lagrer ingenting om hvem du er. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
 ${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
@@ -3582,6 +3608,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'sammenlign') await visSammenlign(rute, nr);
     else if (rute.type === 'endringer') await visEndringer(rute, nr);
     else if (rute.type === 'tips') await visTips(rute, nr);
+    else if (rute.type === 'besok') await visBesok(nr);
     else if (rute.type === 'roller') await visRoller(rute, nr);
     else if (rute.type === 'ukjent') throw Object.assign(new Error('Siden finnes ikke.'), { status: 404 });
     else await visStart(nr);
@@ -3622,6 +3649,7 @@ async function vis({ filterEndring = false } = {}) {
   tilstand.forsteVisning = false;
   tilstand.forrige = rute;
   oppdaterBryter();
+  tellBesok(rute);
 }
 
 function initHandlinger() {

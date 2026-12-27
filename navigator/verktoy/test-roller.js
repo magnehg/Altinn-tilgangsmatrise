@@ -240,6 +240,13 @@ let server;
     p.on('pageerror', (e) => konsoll.push('innlegg: ' + e.message));
     p.on('dialog', (d) => d.accept());
     const vent = () => p.waitForFunction(() => document.querySelector('#innhold .h1') && !document.querySelector('#innhold[aria-busy]'));
+    fs.mkdirSync(path.join(LAGRING, 'besok'), { recursive: true });
+    const iDag = path.join(LAGRING, 'besok', new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' }).format(new Date()) + '.txt');
+    fs.writeFileSync(iDag, 'forside\npakke/a-ordning\npakke/a-ordning\ntjeneste/borte\n');
+    await p.goto(BASIS + '/tips'); await vent(); await p.click('#innhold a[href="/#/besok"]'); await p.waitForSelector('.besok');
+    sjekk('besøkstall: skribenten ser tall per side og dag', JSON.stringify(await p.$$eval('.besok-tall dd, .besok tbody tr:nth-child(-n+3) td', (l) => l.slice(0, 9).map((e) => e.textContent))) === JSON.stringify(['4', '4', '4', 'A-ordningen Tilgangspakke', '2', 'Forsiden', '1', 'tjeneste/borte', '1'])
+      && await p.getAttribute('.besok a', 'href') === '/pakke/a-ordning', await p.textContent('#innhold'));
+    await bilde(p, 'BES1-besokstall');
     // «Rediger tekster» på nettstedet
     let gk = await nettleser.newContext({ viewport: { width: 390, height: 800 } }); let g = await gk.newPage();
     g.on('pageerror', (e) => konsoll.push('tekster: ' + e.message));

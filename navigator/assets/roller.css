@@ -45,8 +45,8 @@
 .r-sidekort { padding: 18px 18px; }
 .r-kort-tittel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .r-obs {
-  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px dashed var(--ok); color: var(--okInk);
-  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 3px; white-space: nowrap;
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1px dashed var(--ok); color: var(--okInk);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 3px;
   font-family: var(--font-sans);
 }
 .r-merknad { display: flex; gap: 10px; margin: 0; padding: 14px 16px; background: var(--l1); border: 1px solid var(--l4); border-radius: 8px; font-size: 15px; color: var(--text2); }
@@ -195,7 +195,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 /* rolle- og pakkeredigering */
 .r-redhode { display: flex; flex-direction: column; gap: 6px; }
 .r-redhode-topp { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 20px; }
-.r-redhode-topp > div:first-child { display: flex; flex-direction: column; gap: 6px; }
+.r-redhode-topp > div:first-child { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
 .r-ulagret { color: var(--okInk) !important; font-weight: 600; }
 .r-seksjon { display: flex; flex-direction: column; gap: 10px; }
 .r-sokboks { display: flex; flex-direction: column; gap: 6px; }

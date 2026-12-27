@@ -1535,3 +1535,10 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 @media (forced-colors: active) { .spor-node.av { border-style: dotted; } .spor-node[aria-pressed="true"] { outline: 2px solid Highlight; } .spor-figur > svg path.paa { stroke: CanvasText; } }
 /* boksen er mørk og siden rundt er lys: fokusrammen tegnes inni feltet, så den har kontrast på alle fire sider */
 nav.forside-snarveier .snarvei:focus-visible { outline-offset: -4px; }
+/* 320 px: smalere ikonspalte, så «E» får plass etter lange ord, og gruppene i detaljkortet kan brytes */
+@media (max-width: 380px) {
+  .rad:has(> .rad-ik) { gap: 8px 8px; }
+  .rad > .rad-ik:not(.liten), .rad > .rad-ik:not(.liten) svg { width: 28px; height: 28px; }
+}
+html.ekstra-tilgj .k-gf { flex-wrap: wrap; max-width: 100%; }
+html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }

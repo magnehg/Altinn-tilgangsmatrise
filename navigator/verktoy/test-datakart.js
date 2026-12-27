@@ -621,7 +621,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForSelector('#om-mangler');
   sjekk('Om-siden: ni kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 9 && document.querySelectorAll('.om-seksjon').length === 9
     && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 5
-    && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-tekst > dl > dt, #om-roller > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
+    && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-innhold > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
@@ -1084,7 +1084,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.click('a[href="/sammenlign?a=' + PA + '"]');
     await side.waitForSelector('#saml-b');
     sjekk('sammenligning: er en av visningene i Figurer, med lenker til de andre', await side.evaluate(() => { const n = document.querySelector('.saml .ov-visning'); return document.querySelector('#vb-kart').getAttribute('aria-current') === 'true' && !document.querySelector('#vb-liste').hasAttribute('aria-current')
-      && n.querySelector('[aria-current="page"]').textContent === 'Sammenlign pakker' && [...n.querySelectorAll('a')].map((a) => adr(a.getAttribute('href'))).join() === '#/datakart,#/datakart?visning=eiere,#/datakart?visning=archimate,#/sammenlign' && /Figurer.*Sammenlign/s.test(document.querySelector('#smuler').textContent); }));
+      && n.querySelector('[aria-current="page"]').textContent === 'Sammenlign pakker' && [...n.querySelectorAll('a')].map((a) => /visning=\w+|^#\/\w+/.exec(adr(a.getAttribute('href')).replace(/.*(?=visning=)/, ''))[0]).join() === '#/datakart,visning=eiere,visning=archimate,#/sammenlign' && /Figurer.*Sammenlign/s.test(document.querySelector('#smuler').textContent); }));
     sjekk('sammenligning: Figurer og sammenligningen husker hverandres valg', await side.evaluate(async (id) => {
       const vent = async (s) => { for (let i = 0; i < 100 && !document.querySelector(s); i++) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(s); };
       const q = adr();

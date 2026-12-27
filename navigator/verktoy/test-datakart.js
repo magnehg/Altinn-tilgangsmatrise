@@ -448,7 +448,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/datakart?valgt=pakke:regnskapsforer-lonn&nettverk=1'; });
   await side.waitForFunction(() => window.__datakart.valgt() && window.__datakart.valgt().id === 'regnskapsforer-lonn');
   const farger = {};
-  for (const [tema, navn] of [['petrol', 'Petrol'], ['raster', 'Høy kontrast'], ['lune', 'Lune'], ['kontrollrom', 'Kontrollrom']]) {
+  for (const [tema, navn] of [['petrol', 'Petrol'], ['raster', 'Høy kontrast'], ['kontrollrom', 'Kontrollrom']]) {
     await velg(side, `#innst-panel input[name="tema"][value="${tema}"]`);
     await rolig(side);
     farger[tema] = await side.evaluate(() => {
@@ -958,9 +958,9 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('WCAG 4.1.2: alle knappene til områdemenyen sier det samme om den er åpen', b4.length > 1 && b4.every((x) => x === 'true'), b4.join());
     await w.keyboard.press('Escape');
     const tema = async () => w.evaluate(() => document.documentElement.dataset.tema), bryt = () => w.evaluate(() => document.querySelector('#tilgjengelig-bryter').click());
-    await w.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="lune"]').click());
+    await w.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="kartotek"]').click());
     const t = []; for (let i = 0; i < 2; i++) { await bryt(); t.push(await tema()); }
-    sjekk('«Ekstra tilgjengelig visning» velger Høy kontrast, og temaet fra før kommer tilbake når den slås av', t.join() === 'raster,lune', t.join());
+    sjekk('«Ekstra tilgjengelig visning» velger Høy kontrast, og temaet fra før kommer tilbake når den slås av', t.join() === 'raster,kartotek', t.join());
     await w.context().close();
   }
   await side.fill('#enk-q', 'a-melding');
@@ -3840,7 +3840,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: den som hadde «Vis alle data» på, starter med «Alle», og den gamle nøkkelen fjernes', gm.trykket === 'Alle data' && gm.ny === 'alle' && gm.gammel === null, JSON.stringify(gm));
     await gk.close();
     // kontrast i alle temaene, med og uten tekst ved ikonene: ikonene og tekstene i kortet
-    const temaer = ['petrol', 'kontrollrom', 'raster', 'terminal', 'lune', 'kartotek'];
+    const temaer = ['petrol', 'kontrollrom', 'raster', 'terminal', 'kartotek'];
     const tk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
     for (const tema of temaer) {
       const ts = await tk.newPage();
@@ -4216,6 +4216,9 @@ const grafen = (side) => side.evaluate(() => {
       await ts.addInitScript((t) => { try { localStorage.setItem('navigator-tema', t); } catch { /* */ } }, tema);
       await ts.goto(BASIS + '/#/');
       await ts.waitForSelector('#forside-figur .tf-rute');
+      const bg = await ts.evaluate(async () => { const c = getComputedStyle(document.body, '::before'), f = document.querySelector('body > .bunn').getBoundingClientRect();
+        return { maske: /bakgrunn\.svg/.test(c.maskImage), svg: new DOMParser().parseFromString(await (await fetch('assets/bakgrunn.svg')).text(), 'image/svg+xml').documentElement.namespaceURI, bunn: Math.round(f.width) === document.documentElement.clientWidth }; });
+      sjekk(`bakgrunnsbildet [${tema}]: med i alle temaene unntatt Høy kontrast, og bunnteksten går over hele bredden`, bg.maske === (tema !== 'raster') && bg.svg === 'http://www.w3.org/2000/svg' && bg.bunn, JSON.stringify(bg));
       const funn = await maalFigur(ts), brudd = funn.filter((x) => x.r + 0.005 < x.krav);
       sjekk(`figuren [${tema}]: kobber, piler, kanter og tekst har nok kontrast (${funn.length} ting målt)`, funn.length >= 30 && brudd.length === 0, brudd.map((x) => `${x.hva} ${x.r}:1 < ${x.krav}:1`).join(' | '));
       if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
@@ -4250,7 +4253,7 @@ const grafen = (side) => side.evaluate(() => {
       }
       sjekk(`ikonene [${tema}]: eske, dokument og handlingsikonene i ikonfargen og «E» i sin egen, rett på bakgrunnen, minst 3:1, og rammen rundt «E» i --l3`,
         ut.every(([, m]) => m.n > 5 && !m.feil.length && m.ramme) && ut[1][1].typer.join() === 'enk-ikon,enk-merke,k-hl,k-merke,rad-ik' && ut[1][1].rammer > 5, JSON.stringify(ut));
-      if (BILDER && tema === 'lune') await ts.screenshot({ path: path.join(BILDER, '63-omrade-lune.png') });
+      if (BILDER && tema === 'kartotek') await ts.screenshot({ path: path.join(BILDER, '63-omrade-kartotek.png') });
       await ts.close();
     }
     // Ikonet foran raden viser hva raden er: eske = tilgangspakke, dokument = tjeneste, «E» = enkelttilgang. Rader med flere
@@ -4352,6 +4355,10 @@ const grafen = (side) => side.evaluate(() => {
     await fk.close();
     const mk = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
     let ms = null;
+    {
+      const raad = async (b) => { const c = await nettleser.newContext({ viewport: { width: b, height: 844 } }), q = await c.newPage(); await q.goto(BASIS + '/#/datakart'); await q.waitForSelector('.ov-smal-raad', { state: 'attached' }); const v = await q.isVisible('.ov-smal-raad'); await c.close(); return v; };
+      sjekk('Datakart: anbefaler nettbrett eller PC på mobil (390 px), ikke på nettbrett (768 px)', await raad(390) && !(await raad(768)));
+    }
     for (const tema of ['petrol', 'kontrollrom', 'raster']) {
       if (ms) await ms.close();
       ms = await mk.newPage();
@@ -4604,7 +4611,7 @@ const grafen = (side) => side.evaluate(() => {
 
   // ---------- toppfeltet, «Data for», «Detaljert visning» og «Vis alt innhold» ----------
   {
-    const TEMAER = ['petrol', 'kontrollrom', 'raster', 'terminal', 'lune', 'kartotek'];
+    const TEMAER = ['petrol', 'kontrollrom', 'raster', 'terminal', 'kartotek'];
     const vk = await nettleser.newContext({ viewport: { width: 1440, height: 1000 } });
     const vs = await vk.newPage();
     const vfeil = [];

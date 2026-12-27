@@ -14,7 +14,7 @@
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 const TEMAER = [
   ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'],
-  ['terminal', 'Terminal'], ['lune', 'Lune'], ['kartotek', 'Kartotek'],
+  ['terminal', 'Terminal'], ['kartotek', 'Kartotek'],
 ];
 const STANDARDTEMA = 'petrol';
 const MORKT_TEMA = 'kontrollrom';

@@ -11,7 +11,7 @@
  * menyknapp: tastatur med piltaster, Home/End, bokstavhopp, Escape og Tab, klikk utenfor, nøyaktig tre valg og ingen Altinn-rolle),
  * «Alle enkelttilganger rollen gir» (alfabetisk og tematisk, dubletter slått sammen, valget huskes), varsel om stor overlapp med
  * en offisiell pakke (role=status, «Bruk pakken i stedet» med bekreftelse og Angre, «Ikke nå»), merket «Overflødig», kontrast og
- * tilgjengelighet på rolleredigeringen i alle 6 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
+ * tilgjengelighet på rolleredigeringen i alle 5 fargetemaer, eldre pakke med Altinn-rolle-kilde (vises merket, «Start med en kopi av» kopierer
  * ikke rolle-tilgangene, viser merknaden og kan lagres), enkelttilganger (bare tjenester som kan delegeres enkeltvis, handlinger
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
@@ -335,7 +335,7 @@ let server;
     }
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
-    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 8 && !ulike.length, ulike.map((id) => {
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 10 && !ulike.length, ulike.map((id) => {
       const k = ['tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
@@ -358,7 +358,7 @@ let server;
     sjekk('Om-siden: et felt kan fjernes i editoren', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')) && !/×/.test(await p.textContent('#om-hva')));
     for (const id of ['om-hva', 'om-lisenser']) { await p.click(`#${id} button:has-text("Slett")`); await p.waitForFunction((x) => !document.getElementById(x) && document.querySelector('.om-nytt'), id); }
     const toc = () => p.$$eval('.om-toc li', (l) => l.map((x) => x.textContent).join('|'));
-    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Enkelttilganger\|2Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('1. '), await toc());
+    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Slik henger dataene sammen\|2Slik kommer dataene hit\|3Enkelttilganger\|4Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('3. '), await toc());
     await p.click('button:has-text("Hent tilbake «Hva")');
     await p.waitForSelector('#om-hva .tips-valg button');
     sjekk('Om-siden: et slettet kapittel kan hentes tilbake med teksten det hadde', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')));
@@ -367,7 +367,7 @@ let server;
     await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
     await p.click('.skriv-lagre button[type="submit"]');
     await p.waitForSelector('[id^=om-ny-] .tips-valg button');
-    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /7Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /9Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
     await bilde(p, 'INN5-om-kapitler');
     await p.click('[id^=om-ny-] button:has-text("Slett")');
     await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));
@@ -761,7 +761,7 @@ let server;
     await bilde(side, 'RS09-rolle-overlapp');
     // kontrast og tilgjengelighet i alle fargetemaene
     const temaer = await side.$$eval('#innst-panel input[name="tema"]', (l) => l.map((x) => x.value));
-    sjekk('alle 6 fargetemaer finnes', temaer.length === 6, temaer.join(','));
+    sjekk('alle 5 fargetemaer finnes', temaer.length === 5, temaer.join(','));
     const temaBrudd = [];
     for (const t of temaer) {
       await side.evaluate((v) => document.querySelector(`#innst-panel input[name="tema"][value="${v}"]`).click(), t);
@@ -774,7 +774,7 @@ let server;
       }
     }
     await side.evaluate(() => document.querySelector('#innst-panel input[name="tema"][value="petrol"]').click());
-    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 6 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
+    sjekk('rolleredigeringen (liste, velger, varsel, merker og «Alle tjenester»): kontrast og tilgjengelighet i alle 5 temaer', temaBrudd.length === 0, temaBrudd.join(' || '));
     // Pakkevelgeren er åpen med treff på Renovasjon mens «Bruk pakken i stedet» brukes: treffet må følge listen.
     await leggTil(side, 'pakke');
     await side.fill('#r-pakkesok', 'renovasjon');
@@ -1293,7 +1293,7 @@ let server;
 
   // ---------- tema ----------
   sjekk('WCAG 1.3.1: typen på merkelappene står som skjult tekst', await side.$$eval('.r-rollekort .r-chip:is(.r-pakke, .r-skr)', (l) => l.length > 0 && l.every((x) => /: $/.test(x.querySelector('.skjult')?.textContent))));
-  for (const tema of ['lune', 'kontrollrom', 'petrol']) {
+  for (const tema of ['kartotek', 'kontrollrom', 'petrol']) {
     await side.click('#innst-knapp');
     await side.evaluate((t) => document.querySelector(`#innst-panel input[name="tema"][value="${t}"]`).click(), tema);
     await side.keyboard.press('Escape');

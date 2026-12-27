@@ -462,6 +462,8 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-rull-ramme::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent); }
 .ov-rull-ramme::before { left: var(--ov-rad-b, 0); background: linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent); }
 .ov-rull-ramme.mer-hoyre::after, .ov-rull-ramme.mer-venstre::before { opacity: 1; }
+.ov-smal-raad { display: none; margin: 10px 0 0; font-size: 14px; color: var(--text2); }
+@media screen and (max-width: 640px) { .ov-smal-raad { display: block; } }
 .ov-rull-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ov-rull-hint[hidden] { display: none; }   /* relative: de skjulte tekstene i cellene (.skjult) holdes inne i rulleboksen */
 .ov-rutenett { --ov-sb: 118px; width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }

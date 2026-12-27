@@ -11,7 +11,15 @@ body {
   font-size: 16px;
   line-height: 1.5;
   overflow-wrap: break-word;
+  display: flex; flex-direction: column; min-height: 100vh; /* bunnteksten står nederst også på korte sider */
 }
+/* Bakgrunnsbildet er en maske som får farge fra temaet. Høy kontrast har ingen bakgrunn.
+ * ::before, ikke background-attachment: fixed, som iOS ikke støtter. */
+html:not([data-tema="raster"]) body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--accent); mask: url(bakgrunn.svg) center top / cover no-repeat;
+}
+html[data-tema="petrol"] body::before { background: #0f4c5c; }
 a { color: var(--accent); }
 a:hover { color: var(--ink); }
 button { font: inherit; color: inherit; }
@@ -94,7 +102,7 @@ svg { flex: none; }
 
 
 /* ---------- side og filterlinje ---------- */
-.side { max-width: 1440px; margin: 0 auto; padding: 24px 40px 56px; }
+.side { flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 56px; }
 .filterlinje {
   display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
   padding-bottom: 20px; border-bottom: 1px solid var(--l3);
@@ -299,8 +307,10 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .knapp:hover { background: var(--accentInk); color: var(--surface); }
 .knapp.sekundar { background: var(--surface); color: var(--accent); }
 
-.bunn { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--l3); font-size: 13px; color: var(--muted); }
-.bunn a { color: var(--muted); }
+/* Eget felt i hele vindusbredden; innholdet følger bredden til .side. */
+.bunn { padding: 24px max(40px, calc(50% - 680px)) 28px; border-top: 1px solid var(--l3); background: var(--l1); font-size: 13px; color: var(--text2); }
+.bunn a { color: var(--accentInk); }
+html.full-bredde .bunn { padding-inline: 40px; }
 .noscript { padding: 24px 40px; }
 
 @keyframes inn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -315,6 +325,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 @media (max-width: 900px) {
   .topp-indre { padding: 16px 20px; gap: 14px 20px; }
   .side { padding: 16px 20px 40px; }
+  .bunn, html.full-bredde .bunn { padding-inline: 20px; }
   .h1 { font-size: 36px; }
   .kolonner { gap: 24px; margin-top: 20px; }
   .hoyre { max-width: none; }
@@ -534,13 +545,22 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .om-tilbake { margin-top: 48px; }
 .om-tilbake a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .om-tilbake svg { stroke: currentColor; }
-.bunn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+.bunn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px 24px; }
 .bunn p { margin: 0; }
-.bunn-data { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+/* To linjer: når dataene er hentet og versjonen, og under dem lenkene med strek mellom. */
+.bunn-data { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.bunn-data::before { content: ''; order: 1; flex-basis: 100%; }
+.bunn-data span { font: 12px/1.6 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; }
+.bunn-data a { order: 2; font-size: 14px; text-decoration: none; }
+.bunn-data a:hover { text-decoration: underline; }
+.bunn-data a + a { padding-left: 12px; border-left: 1px solid var(--i1); }
 .bunn-data:empty { display: none; }
-/* på samme linje som datakilden, høyrejustert kant i kant med streken over */
 .bunn .bunn-privat { margin-left: auto; text-align: right; }
-@media (max-width: 760px) { .bunn .bunn-privat { margin-left: 0; text-align: left; } }
+@media (max-width: 760px) {
+  .bunn .bunn-privat { margin-left: 0; text-align: left; }
+  .bunn-data { gap: 4px 20px; }
+  .bunn-data a + a { padding-left: 0; border-left: 0; }
+}
 @media (max-width: 900px) {
   .om-toc { position: static; flex-basis: 100%; }
 }
@@ -755,6 +775,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 :is(a, button, label) [data-boble] { cursor: inherit; }
 @media (forced-colors: active) { .boble { border: 2px solid CanvasText; } }
 @media print { .boble { display: none; } }
+@media print { html:not([data-tema="raster"]) body::before { display: none; } }
 
 /* Toppfeltet: navnet, søkefeltet og Innstillinger på én linje (Ditt arbeidsområde har ikke søkefeltet, så der står
    Innstillinger ved høyre marg). */
@@ -871,6 +892,13 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--l3); border-radius: 5px; color: var(--ok); font-size: 15px; font-weight: 700; line-height: 1; }
 .snarvei:hover .snarvei-navn { text-decoration: underline; text-underline-offset: 0.18em; }
 .forside-figur { margin-top: 32px; }
+/* Hjørnemerker (+), som i bakgrunnsbildet. */
+.forside-figur:not(.kart-maks) { position: relative; border-radius: 0; overflow: visible; }
+.forside-figur:not(.kart-maks)::before {
+  content: ''; position: absolute; inset: -7px; pointer-events: none; background: var(--i2);
+  --pluss: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13'%3E%3Cpath d='M6.5 0V13M0 6.5H13' stroke='%23000'/%3E%3C/svg%3E");
+  mask: var(--pluss) 0 0, var(--pluss) 100% 0, var(--pluss) 0 100%, var(--pluss) 100% 100%; mask-repeat: no-repeat;
+}
 .forside-om { grid-template-columns: minmax(0, 1fr); margin: 32px 0 0; }
 .forside-om .snarvei { border-radius: 9px; }
 .forside-eksempler { margin-top: 32px; }
@@ -927,7 +955,13 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .forside-hoyre .boks p { font-size: 14px; }
 .forside-hoyre .boks .smaa-tall { flex-wrap: wrap; gap: 6px 14px; margin-top: auto; padding-top: 12px; }
 @media (max-width: 380px) { .forside-hoyre .todelt { gap: 8px; } .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 17px; } }
-.forside-hoyre .ogsa { margin-top: 0; }
+.forside-hoyre .ogsa { margin-top: 0; background: var(--surface); border-color: var(--l3); }
+.forside-eksempler li:last-child .hvor { color: var(--ok); } /* samme farge som «E» */
+@media (min-width: 521px) { /* smalere: typen står på egen linje under navnet, uten flate */
+  .forside-eksempler .hvor { padding: 1px 8px; border-radius: 5px; background: var(--l1); }
+  .forside-eksempler li:not(:last-child) .hvor { color: var(--text2); }
+  .forside-eksempler li:last-child .hvor { background: var(--okSoft); }
+}
 .forside-hoyre .forside-nytt { margin-bottom: 16px; }
 .forside-nytt h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .forside-nytt .hvor { white-space: nowrap; }

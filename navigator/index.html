@@ -26,7 +26,7 @@
   (function () {
     var t = null;
     try { t = localStorage.getItem('navigator-tema'); } catch (e) {}
-    var gyldige = ['petrol', 'kontrollrom', 'raster', 'terminal', 'lune', 'kartotek'];
+    var gyldige = ['petrol', 'kontrollrom', 'raster', 'terminal', 'kartotek'];
     if (gyldige.indexOf(t) < 0) {
       t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'kontrollrom' : 'petrol';
     }
@@ -116,15 +116,15 @@
     <main id="innhold" class="midt" tabindex="-1" aria-busy="true"><p class="henter">Henter …</p></main>
     <aside class="hoyre" id="hoyre" aria-label="Detaljer"></aside>
   </div>
-
-  <footer class="bunn" id="bunn">
-    <p class="bunn-data" id="bunn-data"></p>
-    <div class="bunn-privat" id="bunn-privat">
-      <p>tilganger.no er et privat initiativ fra <a href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<span class="skjult"> (åpnes i nytt vindu)</span></a>.</p>
-      <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
-    </div>
-  </footer>
 </div>
+
+<footer class="bunn" id="bunn">
+  <p class="bunn-data" id="bunn-data"></p>
+  <div class="bunn-privat" id="bunn-privat">
+    <p>tilganger.no er et privat initiativ fra <a href="https://magnehg.no" target="_blank" rel="noopener">Magne Haagen Grøtting<span class="skjult"> (åpnes i nytt vindu)</span></a>.</p>
+    <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+  </div>
+</footer>
 
 <noscript><p class="noscript">tilganger.no trenger JavaScript.</p></noscript>
 </body>

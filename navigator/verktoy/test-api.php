@@ -1066,6 +1066,7 @@ sjekk('CSP i .htaccess har hashen av det innebygde skriptet i index.html', $hash
     'riktig hash: ' . implode(' ', $hasher) . ' – bytt den i .htaccess, nginx.conf.eksempel og router.php');
 sjekk("CSP: script-src uten 'unsafe-inline' og 'unsafe-eval', frame-ancestors 'none', object-src 'none'", $csp !== ''
     && !preg_match("/script-src[^;]*'unsafe-(inline|eval)'/", $csp) && str_contains($csp, "frame-ancestors 'none'") && str_contains($csp, "object-src 'none'"), $csp);
+sjekk('.htaccess sender www til adressen uten www', (bool) preg_match('#RewriteCond %\{HTTP_HOST\} \^www\\\\\.\(\.\+\)\$ \[NC\]\n\s*RewriteRule \^ https://%1%\{REQUEST_URI\} \[R=301#', $ht));
 sjekk('.htaccess har CSP, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy og COOP', count(array_intersect(array_keys($hoderHt),
     ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Cross-Origin-Opener-Policy'])) === 6, implode(', ', array_keys($hoderHt)));
 foreach ($hoderHt as $navn => $verdi) {

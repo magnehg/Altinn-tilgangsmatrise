@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.19.1';
+const APPVERSJON = '0.20.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2774,7 +2774,23 @@ function sammenlignPakker(a, b) {
   }
   return r;
 }
-const SAML_VIS = [['forskjeller', 'Forskjeller', ['ulik', 'a', 'b']], ['a', 'Bare i A', ['a']], ['b', 'Bare i B', ['b']], ['like', 'Like', ['lik']]];
+// Visningene av listen: alle forskjellene, eller én av boksene i figuren. Så: tekst i boksen og hvilke pakker som har pil til den.
+const SAML_VIS = [['forskjeller', ['ulik', 'a', 'b']], ['a', ['a'], 'bare i A', 'a'], ['ulike', ['ulik'], 'i begge, ulike handlinger', 'ab'], ['like', ['lik'], 'helt like', 'ab'], ['b', ['b'], 'bare i B', 'b']];
+/** Pilene i figuren: fra pakkene til boksene. På smal skjerm står pakkene øverst, og pilene går ned langs kantene. */
+function samlPiler(fig) {
+  const r = fig.getBoundingClientRect(), ut = [];
+  for (const m of ['a', 'b']) {
+    const v = m === 'a' ? 1 : -1, pakke = fig.querySelector('.saml-p' + m), pr = pakke.getBoundingClientRect(), ir = pakke.querySelector('svg').getBoundingClientRect();
+    const bokser = [...fig.querySelectorAll('.saml-boks:not(:disabled)')].filter((b) => b.dataset.fra.includes(m));
+    bokser.forEach((b, i) => {
+      const br = b.getBoundingClientRect(), y = br.top + br.height / 2 - r.top, x = (m === 'a' ? br.left : br.right) - r.left - v * 2, xe = x - v * 8;
+      const smal = br.top >= pr.bottom, x0 = smal ? (m === 'a' ? 6 : r.width - 6) : (m === 'a' ? ir.right : ir.left) - r.left + v * 8;
+      const y0 = smal ? pr.bottom - r.top + 4 : ir.top + ir.height / 2 - r.top + (i - (bokser.length - 1) / 2) * 9;
+      ut.push(`<path class="saml-${m}" d="${smal ? `M${x0} ${y0}V${y}H${xe}` : `M${x0} ${y0}C${x0 + v * 40} ${y0} ${xe - v * 40} ${y} ${xe} ${y}`}M${xe - v} ${y - 5}L${x} ${y}L${xe - v} ${y + 5}"></path>`);
+    });
+  }
+  fig.querySelector('.saml-piler').innerHTML = ut.join('');
+}
 async function visSammenlign(rute, nr) {
   const omr = await api('omrader', { filtre: false });
   if (nr !== tilstand.teller) return;
@@ -2800,7 +2816,8 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om sammenligningen</span></p><div class="panel">
 <h2 class="panel-tittel panel-tittel-liten">Hva sammenlignes?</h2>
 <p>Alle tjenestene i de to pakkene, og hva hver pakke gir rett til å gjøre i dem.</p>
-<p>«Bare A» betyr at handlingen følger med pakke A, men ikke med pakke B.</p></div></div>`;
+<p>«Bare A» betyr at handlingen følger med pakke A, men ikke med pakke B.</p>
+<p>Trykk på en boks i figuren for å se tjenestene i den.</p></div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tilgangspakker', href: '#/pakker' }, { tekst: 'Sammenlign' }]);
   let r = null, d = null, runde = 0, t = 0;
   const merke = (hvem, hl) => (hl.length ? `<span class="saml-ulik">Bare ${hvem}: ${esc(kSorterHl(hl).map(hlNavn).join(', '))}</span>` : '');
@@ -2810,7 +2827,7 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
     if (!r) return;
     const sok = sokTekst(f);
     const titler = { ulik: 'I begge, men med ulike handlinger', a: `Bare i A: ${d[0].pakke.navn}`, b: `Bare i B: ${d[1].pakke.navn}`, lik: 'Like i begge' };
-    const grupper = SAML_VIS.find(([v]) => v === f.vis)[2]
+    const grupper = SAML_VIS.find(([v]) => v === f.vis)[1]
       .map((k) => [k, r[k].filter((x) => !sok || fold([x.tjeneste.tittel, x.tjeneste.id, x.tjeneste.eier || ''].join(' ')).includes(sok))]).filter(([, l]) => l.length);
     $('#saml-liste').innerHTML = grupper.map(([k, l]) => { const { rader, rest } = begrens(l); return kortGruppe(esc(titler[k]), pl(l.length, 'tjeneste', 'tjenester'), rader.map(rad).join(''), 'saml-t-' + k, visFlere(rest, l.length)); }).join('');
     const n = grupper.reduce((s, [, l]) => s + l.length, 0);
@@ -2833,10 +2850,23 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
     if (nr !== tilstand.teller || min !== runde) return;
     d = svar;
     r = sammenlignPakker(...d);
-    $('#saml-valg').innerHTML = `<dl class="saml-pakker">${d.map((x, i) => `<div><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></div>`).join('')}</dl>
-<p class="til-kart">${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
-<div class="spor-valg"><div class="segment" role="group" aria-label="Vis tjenester">${SAML_VIS.map(([v, navn, k]) => `<button type="button" data-saml-vis="${v}" aria-pressed="false">${navn} (${fmt(k.reduce((s, x) => s + r[x].length, 0))})</button>`).join('')}</div></div>
+    // Handlingene som skiller tjenestene i begge pakkene, med antall tjenester. Den vanligste først.
+    const skiller = (hvem, felt) => {
+      const n = {};
+      for (const x of r.ulik) for (const hl of x[felt]) n[hl] = (n[hl] || 0) + 1;
+      const l = Object.entries(n).sort((x, y) => y[1] - x[1]);
+      return l.length ? `<span class="saml-ulik">Bare ${hvem}: ${esc(l.map(([hl, k]) => `${hlNavn(hl)}\u00a0(${fmt(k)})`).join(', '))}</span>` : '';
+    };
+    const antall = (k) => k.reduce((s, x) => s + r[x].length, 0);
+    const [alle, ...bokser] = SAML_VIS;
+    $('#saml-valg').innerHTML = `<div class="saml-ramme"><div class="saml-figur"><svg class="saml-piler" aria-hidden="true" focusable="false"></svg>
+${d.map((x, i) => `<div class="saml-p${'ab'[i]}">${kloss('pakke')}<dl class="saml-pakker"><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></dl></div>`).join('\n')}
+<div class="saml-midt" role="group" aria-label="Vis tjenester">${bokser.map(([v, k, navn, fra]) => `<button type="button" class="saml-boks saml-b-${v}" data-saml-vis="${v}" data-fra="${fra}" aria-pressed="false"${antall(k) ? '' : ' disabled'}><span><b class="saml-n">${fmt(antall(k))}</b> ${navn}</span>${v === 'ulike' ? skiller('A', 'bareA') + skiller('B', 'bareB') : ''}</button>`).join('')}</div></div></div>
+<p class="til-kart"><button type="button" class="knapp sekundar liten" data-saml-vis="${alle[0]}" aria-pressed="false"><span>Vis alle forskjeller (<span class="saml-n">${fmt(antall(alle[1]))}</span>)</span></button>${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
 <div class="enk-filter" role="search" aria-label="Søk i tjenestene">${sokFeltHtml('saml-q', 'Søk i tjenestene', 'Tittel, id eller tjenesteeier', f.q)}</div>`;
+    const fig = $('.saml-figur');
+    samlPiler(fig);
+    if (window.ResizeObserver) new ResizeObserver(() => samlPiler(fig)).observe(fig);
     tegnListe();
   };
   $('[data-saml]').addEventListener('submit', (e) => e.preventDefault());

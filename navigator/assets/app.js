@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.17.0';
+const APPVERSJON = '0.17.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3431,8 +3431,21 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
-${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Sier du ja til å telle besøket ditt, bruker vi Google Analytics gjennom Google Tag Manager. Da lagrer Google informasjonskapsler i nettleseren din og får vite hvilke sider du åpner, hva du søker etter og IP-adressen din. Sier du nei, lastes ingenting av dette. Ditt arbeidsområde er aldri med. Du kan endre valget med «Informasjonskapsler» nederst på siden. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
-${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
+${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging.</p>
+<h3>Ditt arbeidsområde</h3>
+<p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Favoritter og varsler lagres i den samme filen.</p>
+<p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
+<p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>
+<h3>Tilbakemeldinger</h3>
+<p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer.</p>
+<h3>Besøksstatistikk</h3>
+<p>Sier du ja til å telle besøket ditt, bruker vi Google Analytics gjennom Google Tag Manager. Da lagrer Google informasjonskapsler i nettleseren din og får vite hvilke sider du åpner, hva du søker etter og IP-adressen din.</p>
+<p>Sier du nei, lastes ingenting av dette. Ditt arbeidsområde er aldri med. Du kan endre valget med «Informasjonskapsler» nederst på siden.</p>
+<h3>Skrifter</h3>
+<p>Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+<h3>Innstillinger i nettleseren</h3>
+<p>Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene:</p>
+<ul class="om-nokler">${nokler.map(([k, x]) => `<li><code class="mono kodeord">${k}</code>: ${x}</li>`).join('')}</ul>`)}
 ${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
 </article></div>`;

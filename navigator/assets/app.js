@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.20.2';
+const APPVERSJON = '0.20.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2806,6 +2806,54 @@ function samlPiler(fig) {
   }
   fig.querySelector('.saml-piler').innerHTML = ut.join('');
 }
+/** Søkbart felt for én tilgangspakke (WAI-ARIA combobox med listbox). Navn og område søkes; ved utgang uten valg står det forrige igjen. */
+const pakkeFeltHtml = (id, etikett) => listeFelt(id, etikett, `<div class="pv"><input id="${id}" class="felt" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-liste" autocomplete="off" spellcheck="false" placeholder="Søk etter tilgangspakke">${ikon.apne}<div id="${id}-liste" class="pv-liste" role="listbox" aria-label="Tilgangspakker" hidden></div><span class="skjult" role="status"></span></div>`);
+function koblePakkeFelt(id, omr, verdi, valgt) {
+  const inp = $('#' + id), liste = $('#' + id + '-liste'), status = inp.parentElement.querySelector('[role="status"]');
+  const navn = () => { for (const o of omr) for (const p of o.pakker) if (p.id === verdi) return p.navn; return ''; };
+  let aktiv = -1;
+  const valg = () => [...liste.querySelectorAll('[role="option"]')];
+  const settAktivt = (i) => {
+    const l = valg();
+    aktiv = l.length ? (i + l.length) % l.length : -1;
+    l.forEach((el, j) => el.setAttribute('aria-selected', String(j === aktiv)));
+    if (aktiv < 0) { inp.removeAttribute('aria-activedescendant'); return; }
+    inp.setAttribute('aria-activedescendant', l[aktiv].id);
+    // bare listen rulles, ikke siden
+    const r = l[aktiv].getBoundingClientRect(), b = liste.getBoundingClientRect();
+    if (r.top < b.top + 32) liste.scrollTop -= b.top + 32 - r.top; else if (r.bottom > b.bottom) liste.scrollTop += r.bottom - b.bottom;
+  };
+  const lukk = () => { liste.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); aktiv = -1; };
+  const apne = (q = '') => {
+    const ord = fold(q).split(/\s+/).filter(Boolean);
+    let n = 0;
+    liste.innerHTML = omr.map((o, i) => {
+      const l = o.pakker.filter((p) => { const t = fold(p.navn + ' ' + o.navn); return ord.every((x) => t.includes(x)); });
+      return l.length ? `<div role="group" aria-labelledby="${id}-g${i}"><div class="pv-gruppe" id="${id}-g${i}" role="presentation">${esc(o.navn)}</div>${l.map((p) => `<div class="pv-valg" role="option" aria-selected="false" id="${id}-o${n++}" data-id="${esc(p.id)}">${q.trim() ? uthev(p.navn, q.trim()) : esc(p.navn)}</div>`).join('')}</div>` : '';
+    }).join('') || '<p class="pv-tom">Ingen treff.</p>';
+    status.textContent = ord.length ? (n ? pl(n, 'tilgangspakke', 'tilgangspakker') + '.' : 'Ingen treff.') : '';
+    liste.hidden = false;
+    inp.setAttribute('aria-expanded', 'true');
+    liste.scrollTop = 0;
+    const naa = valg().findIndex((el) => el.dataset.id === verdi);
+    aktiv = -1;
+    inp.removeAttribute('aria-activedescendant');
+    if (ord.length || naa >= 0) settAktivt(ord.length ? 0 : naa);
+    if (matchMedia('(pointer: coarse)').matches) inp.scrollIntoView({ block: 'start' }); // plass til listen over skjermtastaturet
+  };
+  const velg = (v) => { const ny = v !== verdi; verdi = v; inp.value = navn(); lukk(); if (ny) valgt(v); };
+  inp.value = navn();
+  inp.addEventListener('click', () => { if (liste.hidden) { inp.select(); apne(); } });
+  inp.addEventListener('input', () => apne(inp.value));
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (liste.hidden) apne(); else settAktivt(aktiv < 0 && e.key === 'ArrowUp' ? -1 : aktiv + (e.key === 'ArrowDown' ? 1 : -1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (liste.hidden) return; const el = valg()[aktiv]; if (!inp.value.trim()) velg(''); else if (el) velg(el.dataset.id); }
+    else if (e.key === 'Escape' && !liste.hidden) { e.preventDefault(); inp.value = navn(); lukk(); }
+  });
+  inp.addEventListener('blur', () => { if (!inp.value.trim()) velg(''); else { inp.value = navn(); lukk(); } });
+  liste.addEventListener('mousedown', (e) => e.preventDefault()); // fokus blir i feltet
+  liste.addEventListener('click', (e) => { const el = e.target.closest('[role="option"]'); if (el) { velg(el.dataset.id); if (e.pointerType === 'touch') inp.blur(); } }); // skjermtastaturet skal ikke dekke figuren
+}
 async function visSammenlign(rute, nr) {
   const omr = await api('omrader', { filtre: false });
   if (nr !== tilstand.teller) return;
@@ -2818,12 +2866,11 @@ async function visSammenlign(rute, nr) {
     const u = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === 'vis' && v === 'forskjeller'))).toString();
     adr.skriv('#/sammenlign' + (u ? '?' + u : ''));
   };
-  const velg = (k) => velgGruppertHtml('saml-' + k, 'Pakke ' + k.toUpperCase(), [['', 'Velg tilgangspakke']], omr.map((o) => [o.navn, o.pakker.map((x) => [x.id, x.navn])]), f[k]);
   $('#innhold').innerHTML = `<div class="inn saml">
 ${etikettLinje(['pakke', 'Tilgangspakker'])}
 <h1 class="h1" tabindex="-1">Sammenlign tilgangspakker</h1>
 <p class="ingress">Se hvilke tjenester og handlinger som skiller to tilgangspakker.</p>
-<form class="enk-filter" aria-label="Velg tilgangspakker" data-saml>${velg('a')}${velg('b')}</form>
+<form class="enk-filter" aria-label="Velg tilgangspakker" data-saml>${pakkeFeltHtml('saml-a', 'Pakke A')}${pakkeFeltHtml('saml-b', 'Pakke B')}</form>
 <div id="saml-valg"></div>
 <p class="enk-status-linje" id="saml-status" role="status" aria-live="polite"></p>
 <div id="saml-liste"></div>
@@ -2927,7 +2974,7 @@ ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere p
     tegnListe();
   };
   $('[data-saml]').addEventListener('submit', (e) => e.preventDefault());
-  $('[data-saml]').addEventListener('change', () => { f.a = $('#saml-a').value; f.b = $('#saml-b').value; tilstand.visAlle = false; adresse(); hent(); });
+  for (const k of ['a', 'b']) koblePakkeFelt('saml-' + k, omr, f[k], (v) => { f[k] = v; tilstand.visAlle = false; adresse(); hent(); });
   $('#saml-valg').addEventListener('click', (e) => {
     const flere = e.target.closest('.saml-flere'), b = e.target.closest('[data-saml-vis]');
     if (flere) { // figuren blir høyere, så ResizeObserver tegner pilene på nytt

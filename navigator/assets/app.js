@@ -1234,7 +1234,7 @@ function hentetTekst(v) {
 }
 
 /* Forsiden har samme toppfelt og filterrad som de andre sidene. Høyremenyen har «Velg hva du vil se» (samme valg som
- * «Data for» i Innstillinger) med boksene Virksomheter og Privatperson, og «Kom i gang». Etiketten, teksten, figuren og
+ * «Data for» i Innstillinger) med boksene Virksomheter og Privatperson og eksempler. Etiketten, teksten, figuren og
  * eksemplene er forskjellige for virksomheter og privatperson; Alle bruker tekstene for virksomheter. */
 const FORSIDE_ETIKETT = {
   virksomhet: 'Løsningen viser data for virksomheter',
@@ -1298,13 +1298,12 @@ ${forsideTekst()}
 ${tilgangsfigur(u)}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
-  // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, eksempler og lenke til Om-siden.
+  // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
   $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatperson"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
 ${forsideNytt(logg)}
-<p class="etikett"><span>Kom i gang</span></p>
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler</h2></div>
 <ul>
 ${forsideEksempler()}

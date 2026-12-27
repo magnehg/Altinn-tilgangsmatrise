@@ -888,15 +888,17 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
    høyremenyen står ved siden av fra ca. 1 100 px og under innholdet på smalere skjerm. */
 .forside-modus .midt { flex-basis: 640px; }
 .velg { margin: 0 0 28px; }
-/* Velgeren i toppfeltet. Under 1200 px vises bare ikonene, og under 901 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
+/* Velgeren i toppfeltet. Under 1000 px vises bare ikonene, og under 361 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
 .topp-velg { flex: none; }
 .velg-for button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 40px; padding: 0 12px; white-space: nowrap; }
 .velg-for svg { width: 17px; height: 17px; stroke: currentColor; flex: none; }
-/* Ikon og tekst på alle bredder; når det er trangt, får valget en egen linje under søket. */
-@media (max-width: 999px) { .topp-velg { order: 9; flex: 1 0 100%; } }
-@media (min-width: 521px) and (max-width: 999px) { .topp-velg { text-align: right; } }
-@media (min-width: 521px) and (max-width: 700px) { .sok { flex: 1 1 0; min-width: 0; } }
-@media (max-width: 380px) { .velg-for { flex-wrap: nowrap; } .velg-for button { min-width: 0; padding: 0 3px; gap: 4px; font-size: 14px; } }
+@media (max-width: 999px) {
+  .velg-for button { padding: 0 8px; }
+  .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 521px) and (max-width: 760px) { .merke { flex: 1 1 100%; } }
+@media (max-width: 760px) { .sok { flex: 1 1 0; min-width: 0; } }
+@media (max-width: 360px) { .topp-velg { display: none; } }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
 .forside-hoyre .todelt { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin: 14px 0 0; }

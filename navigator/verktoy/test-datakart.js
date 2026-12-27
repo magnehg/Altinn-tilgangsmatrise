@@ -4902,7 +4902,7 @@ const grafen = (side) => side.evaluate(() => {
         return { vises: k.every((e) => e.checkVisibility()), linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
           delt: [...document.querySelectorAll('#hoyre .boks h3 span:last-child')].some((e) => r(e).height > parseFloat(getComputedStyle(e).lineHeight) * 1.5), rull: document.documentElement.scrollWidth - innerWidth };
       });
-      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === (f === 'alle' ? 2 : 1) && !m.delt && m.rull <= 0, JSON.stringify(m));
+      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde > 360) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === (f === 'alle' ? 2 : 1) && !m.delt && m.rull <= 0, JSON.stringify(m));
       await s.context().close();
     }
 

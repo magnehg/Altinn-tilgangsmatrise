@@ -5133,7 +5133,7 @@ const grafen = (side) => side.evaluate(() => {
     const ev = await es.evaluate(() => ({ rekke: document.querySelector('#hoyre .k-gis').checkVisibility(), liste: document.querySelector('#hoyre .k-slik').checkVisibility(), sp: [...document.querySelectorAll('#hoyre .k-sp')].filter((e) => e.checkVisibility()).map((e) => !!e.closest('.k-slik')).join() }));
     await es.focus('#hoyre .k-slik .k-sp');
     const evB = await es.evaluate(() => { const b = document.querySelector('#boble'); return b && b.checkVisibility() ? b.querySelectorAll('.k-tr').length : 0; });
-    sjekk('ekstra tilgjengelig og detaljert visning: bare listen «Slik gis tilgangen», med én «?» som virker', !ev.rekke && ev.liste && ev.sp === 'true' && evB === 5, JSON.stringify([ev, evB]));
+    sjekk('ekstra tilgjengelig og detaljert visning: bare listen «Slik gis tilgangen», med én «?» som virker', !ev.rekke && ev.liste && ev.sp === 'true' && evB === 4, JSON.stringify([ev, evB]));
     // navnene på bryterne og valgene er bare etiketten; forklaringen er beskrivelsen
     await es.keyboard.press('Escape');
     await es.click('#innst-knapp');

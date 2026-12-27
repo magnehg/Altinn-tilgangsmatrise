@@ -13,6 +13,7 @@
  * og lastes først når en rolle-rute åpnes. */
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
+import * as adr from './adresse.js';
 const TEMAER = [
   ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['kartotek', 'Kartotek'],
 ];
@@ -24,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.15.0';
+const APPVERSJON = '0.16.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -148,14 +149,14 @@ ryddGamleParametre();
  * Gammel lagret verdi og sektor= etter en hvilken som helst rute (#/datakart?…, #/pakke/…?…) ignoreres og ryddes bort stille,
  * og det samme gjelder de gamle parametrene versjon= og a2=. */
 function ryddSektor() {
-  const m = /^(#[^?]*\?)(.*)$/s.exec(location.hash);
+  const m = /^(#[^?]*\?)(.*)$/s.exec(adr.naa());
   if (!m) return;
   const q = new URLSearchParams(m[2]);
   const gamle = ['sektor', 'versjon', 'a2'].filter((k) => q.has(k));
   if (!gamle.length) return;
   gamle.forEach((k) => q.delete(k));
   const rest = q.toString().replace(/%3A/gi, ':');
-  try { history.replaceState(history.state, '', location.pathname + location.search + (rest ? m[1] + rest : m[1].slice(0, -1))); } catch (e) { /* ignorer */ }
+  adr.skriv(rest ? m[1] + rest : m[1].slice(0, -1));
 }
 ryddSektor();
 const tilstand = {
@@ -184,7 +185,7 @@ function apiUrl(sti, { filtre = true, ekstra = {} } = {}) {
   if (filtre && tilstand.for !== 'alle') p.set('for', tilstand.for);
   for (const [k, v] of Object.entries(ekstra)) p.set(k, v);
   const qs = p.toString();
-  return 'api/' + sti + (qs ? '?' + qs : '');
+  return adr.ROT + 'api/' + sti + (qs ? '?' + qs : '');
 }
 async function api(sti, valg) {
   const url = apiUrl(sti, valg);
@@ -337,7 +338,7 @@ const tipsGjelderFor = () => (tilstand.for === 'alle' ? '' : ' ' + esc(tipsFiltr
 
 /* ---------- ruting ---------- */
 function lesRute() {
-  const hs = location.hash.replace(/^#\/?/, '');
+  const hs = adr.naa().replace(/^#\/?/, '');
   const km = /^datakart(?:\?(.*))?$/s.exec(hs);
   if (km) return { type: 'datakart', q: km[1] || '' };
   const em = /^enkelttilganger(?:\?(.*))?$/s.exec(hs);
@@ -399,7 +400,7 @@ function oppdaterBryter() {
   if (iKart) {
     const k = iNettverk(rute) ? kart.inst : kart.ov;
     liste.href = k ? k.listeHref() : '#/';
-    kartV.href = location.hash || '#/datakart';
+    kartV.href = adr.naa() || '#/datakart';
   } else {
     // I Utforsk fører knappen alltid tilbake til forsiden (fra kartet beholder den det valgte, se over).
     liste.href = '#/';
@@ -987,7 +988,7 @@ function initOmrader() {
     }
     const a = e.target.closest('a[href]');
     // Lenken går til siden som allerede vises: ingen navigasjon, så panelet lukkes her og fokus går tilbake til knappen.
-    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); lukkMM(true); }
+    if (a && adr.lagret(a) === adr.naa()) { e.preventDefault(); lukkMM(true); }
   });
   mmPanel.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); lukkMM(true); return; }
@@ -1065,7 +1066,7 @@ function initOmrader() {
       return;
     }
     const a = e.target.closest('a[href]');
-    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); lukkMM(true); }
+    if (a && adr.lagret(a) === adr.naa()) { e.preventDefault(); lukkMM(true); }
   });
   d.addEventListener('input', (e) => { if (e.target.id === 'mm-filter') filtrerDialog(e.target.value); });
   d.addEventListener('scroll', markerBrikke, true);
@@ -2330,7 +2331,7 @@ async function visRolle(rute, nr) {
   const d = await api('rolle/' + encodeURIComponent(rute.id));
   if (nr !== tilstand.teller) return;
   // «Rollen» er egentlig en tilgangspakke (den interne Hovedadministrator-rollen, vergemålsområder): vis pakken i stedet.
-  if (d.omdiriger && d.omdiriger.type === 'pakke') { location.replace(lenke('pakke', d.omdiriger.id)); return; }
+  if (d.omdiriger && d.omdiriger.type === 'pakke') { adr.erstatt(lenke('pakke', d.omdiriger.id)); return; }
   const r = d.rolle;
   const { rader, rest } = begrens(d.direkteTilganger);
   const etikett = rolleEtikett(r);
@@ -2474,7 +2475,7 @@ async function visEnkelttilganger(rute, nr) {
   if (f.eier && !d.eiere.some((e) => e.id === f.eier)) {
     f.eier = '';
     // adressen skal vise det samme som skjermen
-    try { history.replaceState(history.state, '', location.pathname + location.search + enkHash(f)); } catch (e) { /* ignorer */ }
+    adr.skriv(enkHash(f));
   }
   const eiere = d.eiere.filter((e) => e.id);
   $('#innhold').innerHTML = `<div class="inn">
@@ -2502,7 +2503,7 @@ ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvi
     f.q = $('#enk-q').value;
     f.eier = $('#enk-eier').value;
     f.vis = $('#enk-vis').value;
-    try { history.replaceState(history.state, '', location.pathname + location.search + enkHash(f)); } catch (e) { /* ignorer */ }
+    adr.skriv(enkHash(f));
     oppdaterBryter();
     tegn();
   };
@@ -2711,7 +2712,7 @@ async function visListe(rute, nr) {
   const s = listeSide(side, d, f);
   // listeSide nullstiller filterverdier som ikke finnes med valgt «Data for» (eller er ugyldige). Da skal adressen vise det samme som skjermen.
   if (fra.omrade !== f.omrade || fra.eier !== f.eier || fra.gruppe !== f.gruppe) {
-    try { history.replaceState(history.state, '', location.pathname + location.search + listeHash(side, f)); } catch (e) { /* ignorer */ }
+    adr.skriv(listeHash(side, f));
   }
   $('#innhold').innerHTML = `<div class="inn liste-side" data-liste="${side}">
 ${etikettLinje([LISTE_IKON[side], s.etikett], filterLedd())}
@@ -2734,7 +2735,7 @@ ${s.felt.join('\n')}
   const oppdater = () => {
     if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
     for (const k of LISTE_FELT[side]) { const el = $('#liste-' + k); if (el) f[k] = el.value; }
-    try { history.replaceState(history.state, '', location.pathname + location.search + listeHash(side, f)); } catch (e) { /* ignorer */ }
+    adr.skriv(listeHash(side, f));
     oppdaterBryter();
     tegn();
   };
@@ -2778,7 +2779,7 @@ async function visSammenlign(rute, nr) {
   if (!SAML_VIS.some(([v]) => v === f.vis)) f.vis = 'forskjeller';
   const adresse = () => {
     const u = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === 'vis' && v === 'forskjeller'))).toString();
-    try { history.replaceState(history.state, '', location.pathname + location.search + '#/sammenlign' + (u ? '?' + u : '')); } catch (e) { /* ignorer */ }
+    adr.skriv('#/sammenlign' + (u ? '?' + u : ''));
   };
   const velg = (k) => velgGruppertHtml('saml-' + k, 'Pakke ' + k.toUpperCase(), [['', 'Velg tilgangspakke']], omr.map((o) => [o.navn, o.pakker.map((x) => [x.id, x.navn])]), f[k]);
   $('#innhold').innerHTML = `<div class="inn saml">
@@ -2859,7 +2860,7 @@ const hentEndringer = (valg) => api('endringer', valg);
 const innloggingsnokkel = () => les('navigator-roller-nokkel', '');
 async function innleggApi(metode = 'GET', id = '', kropp = undefined, rute = 'innlegg') {
   const n = innloggingsnokkel();
-  const svar = await fetch('api/' + rute + (id ? '/' + encodeURIComponent(id) : ''), {
+  const svar = await fetch(adr.ROT + 'api/' + rute + (id ? '/' + encodeURIComponent(id) : ''), {
     method: metode, headers: { Accept: 'application/json', ...(n ? { 'X-Nokkel': n } : {}), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp),
   });
   const d = await svar.json().catch(() => null);
@@ -2872,7 +2873,7 @@ const FOLG = { favoritt: ['Favoritt', 'Lagt til i favorittene.', 'Fjernet fra fa
 const folgInnlogget = () => innloggingsnokkel() !== '';
 const folgBuffer = { lofte: null, nokkel: null };
 async function folgApi(metode, kropp) {
-  const svar = await fetch('api/konto/folger', { method: metode, headers: { Accept: 'application/json', 'X-Nokkel': innloggingsnokkel(), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp) });
+  const svar = await fetch(adr.ROT + 'api/konto/folger', { method: metode, headers: { Accept: 'application/json', 'X-Nokkel': innloggingsnokkel(), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp) });
   const d = await svar.json().catch(() => null);
   if (!svar.ok || !d) throw Object.assign(new Error((d && d.feil) || `Serveren svarte ${svar.status}.`), { status: svar.status });
   if (metode !== 'GET') folgBuffer.lofte = Promise.resolve(d);
@@ -2905,7 +2906,7 @@ async function endreFolg(k) {
   const loggInn = () => {
     // Lagres når innloggingen er gjort (visInn i roller.js), også når lenken i e-posten åpnes i en ny fane.
     lagre('navigator-folg-venter', JSON.stringify({ tid: Date.now(), type, id, [folg]: true }));
-    location.hash = '#/roller/logg-inn';
+    adr.gaa('#/roller/logg-inn');
   };
   if (!folgInnlogget()) { loggInn(); return; }
   try {
@@ -3147,7 +3148,7 @@ async function visEndringer(rute, nr) {
     valgt.clear();
     for (const b of bokser) if (b.checked) valgt.add(b.value);
     const standard = [...valgt].join() === ENDR_STANDARD.join();
-    history.replaceState(history.state, '', `${location.pathname}${location.search}#/endringer${standard ? '' : '?vis=' + [...valgt].join()}`);
+    adr.skriv(`#/endringer${standard ? '' : '?vis=' + [...valgt].join()}`);
     tegn();
   };
   tegn();
@@ -3190,7 +3191,7 @@ ${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a clas
 function lastKart() {
   if (!kart.mod) {
     const css = new Promise((ok) => {
-      const l = h('link', { rel: 'stylesheet', href: 'assets/kart.css' });
+      const l = h('link', { rel: 'stylesheet', href: adr.ROT + 'assets/kart.css' });
       l.addEventListener('load', ok);
       l.addEventListener('error', ok);
       document.head.append(l);
@@ -3280,7 +3281,7 @@ function lastRoller() {
   if (!roller.mod) {
     const css = new Promise((ok, feil) => {
       if ($('link[data-roller]')) { ok(); return; }
-      const l = h('link', { rel: 'stylesheet', href: 'assets/roller.css', 'data-roller': '1' });
+      const l = h('link', { rel: 'stylesheet', href: adr.ROT + 'assets/roller.css', 'data-roller': '1' });
       l.addEventListener('load', ok);
       l.addEventListener('error', () => { l.remove(); feil(new Error('Kunne ikke laste stilarket for Ditt arbeidsområde.')); });
       document.head.append(l);
@@ -3541,6 +3542,7 @@ async function vis({ filterEndring = false } = {}) {
   oppdaterBryter();
   tegnInnstillinger();
   const midt = $('#innhold');
+  midt.setAttribute('aria-busy', 'true');
   try {
     const [meta, omr] = await Promise.all([api('meta'), api('omrader')]);
     if (nr !== tilstand.teller) return;
@@ -3559,10 +3561,12 @@ async function vis({ filterEndring = false } = {}) {
     return;
   }
   if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && (iNettverk(rute) ? kart.inst : kart.ov))) {
-    midt.innerHTML = skjelett(3);
+    // innholdet fra side.php står til siden er klar
+    if (!(tilstand.forsteVisning && midt.querySelector('.inn'))) midt.innerHTML = skjelett(3);
+    // side.php har satt disse for siden som ble lastet; de gjelder ikke den neste
+    if (!tilstand.forsteVisning) document.querySelectorAll('link[rel="canonical"], meta[name="robots"]').forEach((e) => e.remove());
     $('#hoyre').innerHTML = '';
   }
-  midt.setAttribute('aria-busy', 'true');
   try {
     if (rute.type === 'pakke') await visPakke(rute, nr);
     else if (rute.type === 'tjeneste') await visTjeneste(rute, nr);
@@ -3753,7 +3757,7 @@ function sokIgjen() {
 }
 function gaTil(href) {
   lukkSok();
-  if (location.hash === href) vis(); else location.hash = href;
+  if (adr.naa() === href) vis(); else adr.gaa(href);
   // Flytt fokus til innholdet etter søk.
   setTimeout(() => { const hd = $('#innhold .h1, #innhold .feil-tittel'); if (hd) hd.focus({ preventScroll: true }); }, 0);
   sokFelt.blur();
@@ -3839,7 +3843,7 @@ async function visTekster() {
   try {
     const d = await innleggApi('GET', '', undefined, 'tekster');
     if (teksterFor !== n || (forste && !d.kanSkrive && !Object.keys(d.tekster).length)) return;
-    if (!$('#tu-stil')) document.head.append(h('link', { id: 'tu-stil', rel: 'stylesheet', href: 'assets/tekster.css' }));
+    if (!$('#tu-stil')) document.head.append(h('link', { id: 'tu-stil', rel: 'stylesheet', href: adr.ROT + 'assets/tekster.css' }));
     const m = await import('./tekster.js');
     await m.start({ kanSkrive: d.kanSkrive, lagre: (nokkel, dok) => innleggApi('PUT', '', { nokkel, ...(dok || { tekst: '' }) }, 'tekster'), lytt: (fn) => fn(d.tekster) });
   } catch (e) { console.error('Rediger tekster:', e); }

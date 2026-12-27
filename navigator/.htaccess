@@ -19,6 +19,10 @@ Options -Indexes
     RewriteRule (^|/)\. - [F,L]
     # /api/* → api/index.php (api/.htaccess tar over når forespørselen treffer api-mappen)
     RewriteRule ^api/?$ api/index.php [L,QSA]
+    # Sidene: side.php sender index.html med tittel, beskrivelse og innhold for adressen. Samme liste som i assets/adresse.js.
+    RewriteRule ^(index\.html)?$ side.php [L]
+    RewriteRule ^(sitemap\.xml|robots\.txt)$ side.php [L]
+    RewriteRule ^(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?$ side.php [L]
 </IfModule>
 
 # Oppdateringssiden (/api/oppdater) og besøksdrevet oppdatering (/api/oppfrisk) sender svaret før hentingen er

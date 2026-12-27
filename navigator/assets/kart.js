@@ -16,6 +16,7 @@
  * lp = pakkelisten, ui = underinndeling i klyngen. I adressen står id-er, ikke indekser.
  */
 /** Kildene (D.rk) til rollene som hører til privatpersoner; alle andre roller hører til virksomheter. */
+import * as adr from './adresse.js';
 const PERSONKILDE = /^(Folkeregisteret|Brukertype|Domstolene|Vergemålsregisteret)/;
 /** Antall tjenester «+ N flere» folder ut om gangen under en gruppe i klyngegrafen. */
 const FOLD_N = 50;
@@ -264,7 +265,7 @@ export class Kart {
     if (o.ugyldig) this.husk(o.ugyldig, String(h || '').replace(/^[#?]/, '')); else this.glem();
     this.setState(ny);
   }
-  shareUrl(){ let b = ''; try { b = location.origin + location.pathname; } catch (e) {} const h = this.hashStr(); return b + '#/datakart' + (h ? '?' + h : ''); }
+  shareUrl(){ const h = this.hashStr(); return adr.hel('#/datakart' + (h ? '?' + h : '')); }
   // ---------- søk: treff per type ----------
   search(q){
     q = (q || '').trim().toLowerCase(); const D = this.D, r = { p: [], s: [], e: [], r: [], t: [] };
@@ -1154,7 +1155,7 @@ export class Datakart {
     // Tilbake-knappen går tilbake i nettleseren når forrige visning er et punkt vi la der (se skrivHash), så de to holdes i takt
     this.K.nettleserTilbake = () => {
       const hs = history.state, sist = this.K.state.hist[this.K.state.hist.length - 1];
-      if (!hs || !(hs.kart > 0) || !sist || sist.h == null || !/^#\/datakart(\?|$)/.test(location.hash)) return false;
+      if (!hs || !(hs.kart > 0) || !sist || sist.h == null || !/^#\/datakart(\?|$)/.test(adr.naa())) return false;
       history.back(); return true;
     };
     this.sokBoks = this.opt.sokBoks || null;
@@ -1249,11 +1250,11 @@ export class Datakart {
   skrivHash() {
     const h = this.K.hashStr(), mal = '#/datakart' + (h ? '?' + h : '');
     const steg = this.K.nyttSteg; this.K.nyttSteg = false;
-    if (!/^#\/datakart(\?|$)/.test(location.hash) || location.hash === mal) return;
+    if (!/^#\/datakart(\?|$)/.test(adr.naa()) || adr.naa() === mal) return;
     // et nytt valg (eller utvidelse/utfolding) blir et eget punkt i nettleserens historikk, så tilbake i nettleseren går til forrige visning;
     // zoom, panorering og annet småtteri skriver bare om adressen. kart = antall kartvisninger bak denne.
     const hs = history.state && typeof history.state === 'object' ? history.state : {};
-    try { if (steg) history.pushState(Object.assign({}, hs, { kart: (hs.kart || 0) + 1 }), '', mal); else history.replaceState(history.state, '', mal); } catch (e) { /* ignorer */ }
+    if (steg) adr.skriv(mal, { nytt: true, tilstand: Object.assign({}, hs, { kart: (hs.kart || 0) + 1 }) }); else adr.skriv(mal);
   }
   lyttere() {
     const kall = (el, attr, e) => { const f = this.handler(el.getAttribute(attr)); if (f) f({ currentTarget: el, target: e.target, clientX: e.clientX, clientY: e.clientY, key: e.key, preventDefault: () => e.preventDefault() }); };
@@ -2029,8 +2030,8 @@ export class Oversikt {
   }
   skrivHash(push) {
     const mal = '#/datakart' + (this.hash() ? '?' + this.hash() : '');
-    if (!/^#\/datakart(\?|$)/.test(location.hash) || location.hash === mal) return;
-    try { if (push) history.pushState(history.state, '', mal); else history.replaceState(history.state, '', mal); } catch { /* ignorer */ }
+    if (!/^#\/datakart(\?|$)/.test(adr.naa()) || adr.naa() === mal) return;
+    adr.skriv(mal, { nytt: !!push });
     if (this.opt.endret) this.opt.endret();
   }
   /** Nytt valg. ny = egen visning (nytt punkt i nettleserens historikk, så Tilbake virker); ellers skrives adressen bare om. */

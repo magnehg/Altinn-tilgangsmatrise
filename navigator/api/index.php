@@ -1422,4 +1422,6 @@ function kjor(): void
 define('DATANAVIGATOR_API', true);
 require __DIR__ . '/roller.php';
 
-kjor();
+if (!defined('DATANAVIGATOR_SIDE')) { // side.php bruker bare funksjonene
+    kjor();
+}

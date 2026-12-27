@@ -92,6 +92,14 @@ server {
         fastcgi_hide_header Referrer-Policy;
         fastcgi_hide_header Strict-Transport-Security;
     }
+    # Sidene: side.php sender index.html med tittel, beskrivelse og innhold for adressen. Samme liste som i assets/adresse.js.
+    location ~ ^/($|index\.html$|sitemap\.xml$|robots\.txt$|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/|$)) {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/side.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param SCRIPT_NAME /side.php;
+    }
     location ~ \.php$ { return 403; }
 
     # expires -1 gir Cache-Control: no-cache, som i .htaccess: nettleseren spør hver gang (304 når fila er uendret), så den

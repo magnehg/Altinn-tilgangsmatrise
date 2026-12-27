@@ -2172,7 +2172,7 @@ export class Oversikt {
   html() {
     const S = this.S, ut = [];
     // visningsbryteren og «Vis for» (det som vises: et område, en pakke, en tjenesteeier eller en rolle)
-    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Figurer">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}<a href="#/sammenlign">Sammenlign pakker</a></div>
+    ut.push(`<div class="ov-topp" data-key="topp"><div class="segment ov-visning" role="group" aria-label="Visning i Figurer">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([k, t]) => `<button type="button" data-ov-visning="${k}" aria-pressed="${S.vis === k}">${t}</button>`).join('')}<a href="${esc(this.opt.sammenlign())}">Sammenlign pakker</a></div>
 ${S.vis === 'klynge' && S.ti < 0 ? '' : this.visForHtml()}</div>`);
     ut.push('<p class="ov-smal-raad" data-key="raad">Figurene er lettest å lese på nettbrett eller PC.</p>');
     ut.push(S.vis === 'eiere' ? this.eiereHtml() : S.vis === 'archimate' ? this.archimateHtml() : this.klyngeHtml());

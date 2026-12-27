@@ -379,6 +379,9 @@ function kartHref(type, id) {
   return '#/datakart?valgt=' + encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
 }
 /** Adressen til Datakart slik det sist ble vist (oversikten). */
+/** Visningene i Figurer og sammenligningen lenker til hverandre med det som sist var valgt. */
+let sistSammenlignet = '#/sammenlign';
+const visningsadresse = (vis) => { const o = kart.ov, q = o && o.S ? o.hashFor({ ...o.S, vis }) : vis === 'klynge' ? '' : 'visning=' + vis; return '#/datakart' + (q ? '?' + q : ''); };
 const kartAdresse = () => '#/datakart' + (kart.ov && kart.ov.hash() ? '?' + kart.ov.hash() : '');
 const kartLenke = (type, id, tekst = 'Vis som figur') => `<a class="kart-lenke" href="${esc(kartHref(type, id))}">${ikon.kart}<span>${esc(tekst)}</span></a>`;
 const kartLenkeEl = (type, id, tekst = 'Vis som figur') => h('a', { class: 'kart-lenke', href: kartHref(type, id) }, ikonEl('kart'), h('span', {}, tekst));
@@ -2862,12 +2865,13 @@ async function visSammenlign(rute, nr) {
   const f = { a: p.get('a') || '', b: p.get('b') || '', vis: p.get('vis') || '', q: (p.get('q') || '').slice(0, 100) };
   for (const k of ['a', 'b']) if (!finnes.has(f[k])) f[k] = '';
   if (!f.vis) f.vis = 'forskjeller';
+  sistSammenlignet = '#/sammenlign' + (rute.q ? '?' + rute.q : '');
   const adresse = () => {
     const u = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === 'vis' && v === 'forskjeller'))).toString();
-    adr.skriv('#/sammenlign' + (u ? '?' + u : ''));
+    adr.skriv(sistSammenlignet = '#/sammenlign' + (u ? '?' + u : ''));
   };
   $('#innhold').innerHTML = `<div class="inn saml">
-<nav class="segment ov-visning" aria-label="Visning i Figurer"><a href="#/datakart">Klyngeoversikt</a><a href="#/datakart?visning=eiere">Hvem eier hva</a><a href="#/datakart?visning=archimate">ArchiMate</a><a href="#/sammenlign" aria-current="page">Sammenlign pakker</a></nav>
+<nav class="segment ov-visning" aria-label="Visning i Figurer">${[['klynge', 'Klyngeoversikt'], ['eiere', 'Hvem eier hva'], ['archimate', 'ArchiMate']].map(([v, t]) => `<a href="${esc(visningsadresse(v))}">${t}</a>`).join('')}<a href="#/sammenlign" aria-current="page">Sammenlign pakker</a></nav>
 ${etikettLinje(['pakke', 'Tilgangspakker'])}
 <h1 class="h1" tabindex="-1">Sammenlign tilgangspakker</h1>
 <p class="ingress">Se hvilke tjenester og handlinger som skiller to tilgangspakker.</p>
@@ -3397,7 +3401,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -3521,7 +3525,6 @@ async function visOm(rute, nr) {
   const punktliste = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   const fastListe = (id, l, klasse = '') => punktliste(l).replace('<ul', `<ul${klasse && ` class="${klasse}"`} data-fast="${id}"`);
   const navneliste = (g) => fastListe(`navn-${g}`, navnI(g).sort((x, y) => x.navn.localeCompare(y.navn, 'nb')).map((r) => `<a href="${lenke('rolle', r.id)}">${esc(r.navn)}</a>`), 'om-rollenavn');
-  const lenket = (type, l) => punktliste(l.map(([id, navn]) => `<a href="#/${type}/${id}">${navn}</a>`));
   const TEKNISK = {
     hovedadministrator: ['Hovedadministrator (intern mal)', 'Altinns liste over tilgangspakkene den som har tilgangspakken Hovedadministrator, kan gi videre. Den vises på tilgangspakken <a href="#/pakke/hovedadministrator">Hovedadministrator</a>.'],
     rettighetshaver: ['Rettighetshaver', 'Koblingen som lagres når noen får delegert tilgangspakker eller enkelttilganger.'],
@@ -3531,9 +3534,9 @@ async function visOm(rute, nr) {
   };
   const vergeUten = navnI('vergemal');
   const rolleRader = [
-    ['<a href="#/rolleliste">Roller i Enhetsregisteret</a>', rg.er, `<p>Den som er oppført med rollen, får tilgangspakkene som hører til, automatisk. Noen roller, som <a href="#/rolle/prokurist">prokura</a> og <a href="#/rolle/signerer">signatur</a>, gir ingen tilganger i Altinn. Regnskapsfører- og revisorrollen ligger vanligvis på firmaet; de ansatte får tilgang gjennom klientdelegering. Noen av rollene:</p>${lenket('rolle', [['daglig-leder', 'Daglig leder'], ['styreleder', 'Styrets leder'], ['innehaver', 'Innehaver'], ['regnskapsforer', 'Regnskapsfører'], ['revisor', 'Revisor']])}`],
+    ['<a href="#/rolleliste">Roller i Enhetsregisteret</a>', rg.er, `<p>Den som er oppført med rollen, får tilgangspakkene som hører til, automatisk. Noen roller, som <a href="#/rolle/prokurist">prokura</a> og <a href="#/rolle/signerer">signatur</a>, gir ingen tilganger i Altinn. Regnskapsfører- og revisorrollen ligger vanligvis på firmaet; de ansatte får tilgang gjennom klientdelegering. Noen av rollene:</p><ul><li><a href="#/rolle/daglig-leder">Daglig leder</a></li><li><a href="#/rolle/styreleder">Styrets leder</a></li><li><a href="#/rolle/innehaver">Innehaver</a></li><li><a href="#/rolle/regnskapsforer">Regnskapsfører</a></li><li><a href="#/rolle/revisor">Revisor</a></li></ul>`],
     ['<a href="#/rolle/privatperson">Privatperson</a>', rg.folkeregisteret, '<p>Fra Folkeregisteret. Den som er registrert, får tilgangspakkene for privatpersoner automatisk.</p>'],
-    ['<a href="#/rolle/innbygger-konkursbo-administrator">Konkursbo administrator</a>', rg.konkursbo, `<p>Bostyreren gir rollen til en medhjelper, som da automatisk får disse tilgangspakkene for hvert konkursbo:</p>${lenket('pakke', [['hovedadministrator', 'Hovedadministrator'], ['konkursbo-lesetilgang', 'Konkursbo lesetilgang'], ['konkursbo-skrivetilgang', 'Konkursbo skrivetilgang']])}`],
+    ['<a href="#/rolle/innbygger-konkursbo-administrator">Konkursbo administrator</a>', rg.konkursbo, `<p>Bostyreren gir rollen til en medhjelper, som da automatisk får disse tilgangspakkene for hvert konkursbo:</p><ul><li><a href="#/pakke/hovedadministrator">Hovedadministrator</a></li><li><a href="#/pakke/konkursbo-lesetilgang">Konkursbo lesetilgang</a></li><li><a href="#/pakke/konkursbo-skrivetilgang">Konkursbo skrivetilgang</a></li></ul>`],
     ['Vergemålsområder', rg.vergemal, `<p>Fra Vergemålsregisteret (Sivilrettsforvaltningen). Den som er oppnevnt som verge for et område, får tilgangspakken for området automatisk. ${fmt((rg.vergemal || 0) - vergeUten.length)} områder er det samme som en tilgangspakke og vises bare som tilgangspakken.${vergeUten.length ? ` ${fmt(vergeUten.length)} gir ingen tilganger i Altinn i dag:</p>${navneliste('vergemal')}` : '</p>'}`],
     ['Roller i Digitalt dødsbo', rg.dodsbo, `<p>Fra domstolene. Tildeles av tingretten eller gis mellom arvinger.</p>${navneliste('dodsbo')}`],
     ['Brukertype', rg.brukertype, '<p><a href="#/rolle/selvregistrert">Selvregistrert bruker</a>. Opprettes automatisk og kan ikke tildeles.</p>'],

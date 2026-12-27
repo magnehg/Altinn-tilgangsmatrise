@@ -619,9 +619,9 @@ const grafen = (side) => side.evaluate(() => {
   // ---------- Om-siden ----------
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');
-  sjekk('Om-siden: ni kapitler med to figurer, uten tabeller, og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 9 && document.querySelectorAll('.om-seksjon').length === 9
+  sjekk('Om-siden: ni kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 9 && document.querySelectorAll('.om-seksjon').length === 9
     && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 5
-    && !document.querySelector('.om-tekst :is(table, dl)') && document.querySelectorAll('#om-mangler li').length > 2));
+    && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-tekst > dl > dt, #om-roller > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
@@ -1085,6 +1085,13 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('#saml-b');
     sjekk('sammenligning: er en av visningene i Figurer, med lenker til de andre', await side.evaluate(() => { const n = document.querySelector('.saml .ov-visning'); return document.querySelector('#vb-kart').getAttribute('aria-current') === 'true' && !document.querySelector('#vb-liste').hasAttribute('aria-current')
       && n.querySelector('[aria-current="page"]').textContent === 'Sammenlign pakker' && [...n.querySelectorAll('a')].map((a) => adr(a.getAttribute('href'))).join() === '#/datakart,#/datakart?visning=eiere,#/datakart?visning=archimate,#/sammenlign' && /Figurer.*Sammenlign/s.test(document.querySelector('#smuler').textContent); }));
+    sjekk('sammenligning: Figurer og sammenligningen husker hverandres valg', await side.evaluate(async (id) => {
+      const vent = async (s) => { for (let i = 0; i < 100 && !document.querySelector(s); i++) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(s); };
+      const q = adr();
+      location.hash = '#/datakart?visning=eiere&eiere=alle&alfabetisk=eiere'; const l = await vent('#ov-rot .ov-rutenett') && await vent('#ov-rot .ov-visning a');
+      const med = adr(l.getAttribute('href')) === q && q.includes(id); l.click(); await vent('#saml-b');
+      return med && adr() === q && [...document.querySelectorAll('.saml .ov-visning a')].some((a) => adr(a.getAttribute('href')) === '#/datakart?visning=eiere&eiere=alle&alfabetisk=eiere');
+    }, PA));
     sjekk('sammenligning: knappen på pakkesiden fyller inn pakke A, og siden ber om den andre', await side.evaluate((n) => document.querySelector('#saml-a').value === n && /Velg to tilgangspakker/.test(document.querySelector('#saml-status').textContent), await pakkenavn(PA)));
     await side.waitForFunction(() => document.activeElement.classList.contains('h1')); // siden er ferdig tegnet
     await side.focus('#saml-b');
@@ -2192,7 +2199,7 @@ const grafen = (side) => side.evaluate(() => {
       for (const [h, navn] of [['valgt=rolle:agent', 'Rollen «agent»'], ['merk=pakke:finnesikke', 'Tilgangspakken «finnesikke»'], ['valgt=tjeneste:finnesikke', 'Tjenesten «finnesikke»'], ['valgt=eier:finnesikke', 'Tjenesteeieren «finnesikke»']]) {
         await til('#/datakart?' + h);
         const n = await ov.evaluate(() => { const e = document.querySelector('.ov-notis'); return e ? [e.querySelector('.ov-notis-navn').textContent, e.textContent] : null; });
-        sjekk(`oversikt: ${h} gir en linje om at det ikke finnes i dataene`, !!n && n[0] === navn && /Finnes ikke i dataene for Datakart/.test(n[1]) && /Lenken kan være gammel/.test(n[1]), JSON.stringify(n));
+        sjekk(`oversikt: ${h} gir en linje om at det ikke finnes i dataene`, !!n && n[0] === navn && /Finnes ikke i dataene for Figurer/.test(n[1]) && /Lenken kan være gammel/.test(n[1]), JSON.stringify(n));
       }
       // merk=rolle: med u=e i en håndskrevet lenke: pakkene markeres (underinndelt etter pakke), ingen feil forklaring
       await til('#/datakart?merk=rolle:daglig-leder&u=e');
@@ -2986,7 +2993,7 @@ const grafen = (side) => side.evaluate(() => {
         await ls.evaluate((h) => { location.hash = h; }, side);
         await ls.waitForSelector('#innhold:not([aria-busy]) .h1');
         const f0 = lfeil.length;
-        if (i === 0) { await ls.click(`${sel}[href="${href.slice(1)}"]`); await ls.mouse.move(5, 5); /* pekeren over grafen ville fremhevet noe annet */ } else if (i < 0) await ls.click('#vb-kart'); else await ls.evaluate((h) => { location.hash = h; }, href);
+        if (i === 0) { await ls.click(`${sel}[href="${href.slice(1).replace('/datakart', '/figurer')}"]`); await ls.mouse.move(5, 5); /* pekeren over grafen ville fremhevet noe annet */ } else if (i < 0) await ls.click('#vb-kart'); else await ls.evaluate((h) => { location.hash = h; }, href);
         await ls.waitForFunction(() => /^#\/datakart\?/.test(adr()) && !/valgt=/.test(adr()) && document.querySelector('#ov-rot .ov-graf .kart-g-boks'), null, { timeout: 10000 }).catch(() => {});
         await rolig(ls); await ls.waitForTimeout(100);
         const r = await etterLenke(href);

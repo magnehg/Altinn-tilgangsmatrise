@@ -1100,6 +1100,8 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .skriv-tekst { height: auto; min-height: 260px; padding: 14px 16px; white-space: normal; overflow-wrap: break-word; line-height: 1.55; cursor: text; }
 .skriv-tekst > :first-child { margin-top: 0; }
 .skriv-tekst p { margin: 10px 0 0; }
+.tips dt, .skriv-tekst dt { margin-top: 14px; font-weight: 600; }
+.tips dd, .skriv-tekst dd { margin: 0; }
 .skriv-lenke { width: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border: 1px solid var(--l4); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .skriv-lenke h2 { margin: 0 0 14px; font-size: 20px; }
 .skriv-lenke ul { list-style: none; margin: 10px 0; padding: 0; max-height: 45vh; overflow: auto; }

@@ -40,7 +40,10 @@ export function tilTekst(felt) {
       if (!/^(P|DIV|H[1-6]|UL|OL|DL|DT|DD|BLOCKQUOTE)$/.test(n.nodeName)) { lost.push(n); continue; }
       tom();
       if (n.nodeName === 'DL') {
-        for (const d of n.querySelectorAll(':scope > dt, :scope > dd')) { const t = d.nodeName === 'DT' && linjer(d).replace(/\s*\n\s*/g, ' ').trim(); if (t) blokker.push(':: ' + t); else gaa(d); }
+        for (const d of n.childNodes) { // et begrep som er gjort om til overskrift («Overskrift»-knappen), er fortsatt et begrep
+          const t = /^(DT|H[1-6])$/.test(d.nodeName) && linjer(d).replace(/\s*\n\s*/g, ' ').trim();
+          if (t) blokker.push(':: ' + t); else if (d.nodeName === 'DD') gaa(d); else gaa({ childNodes: [d] });
+        }
         blokker.push('::');
         continue;
       }

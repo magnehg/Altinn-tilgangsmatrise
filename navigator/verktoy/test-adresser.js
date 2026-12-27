@@ -105,6 +105,12 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   }, fraPhp);
   sjekk('innlegg får samme HTML fra serveren som i app.js', lik[0] === lik[1] && lik[0].includes('<strong>fett</strong>'), lik.join('\n'));
   await p.unroute('**/api/innlegg');
+  const dl = await p.evaluate(async (u) => {
+    const { tilTekst } = await import(u); const e = document.createElement('div');
+    e.innerHTML = '<dl><dt>En</dt><dd><p>x</p><ul><li>y</li></ul></dd><h3>To</h3><dd>z</dd><div><dt>Tre</dt><dd>w</dd></div>løs</dl><p>:: ikke</p>';
+    return tilTekst(e);
+  }, ROT + 'assets/innlegg.js');
+  sjekk('begrepsliste lagres uten at noe går tapt, også når et begrep er gjort om til overskrift', dl === ':: En\n\nx\n\n- y\n\n:: To\n\nz\n\n## Tre\n\nw\n\nløs\n\n::\n\n\\:: ikke', JSON.stringify(dl));
 
   // Hemmelige nøkler skal aldri i en sti: de ville havnet i serverloggen.
   const sendt = [];

@@ -357,6 +357,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
   border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--accentInk);
 }
 /* Trykkflaten er 44 px, men ikonet på 24 px flukter med kanten av innholdet under. */
+.innst-knapp[hidden] { display: none; }
 .topp .innst-knapp { margin: 0 -10px; }
 .innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }

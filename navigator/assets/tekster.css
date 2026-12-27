@@ -2,10 +2,9 @@
 /* antallet endrede tekster: en lys sirkel rett til høyre for blyanten */
 .topp #tu-endrede { margin-left: -12px; }
 .tu-tall { box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 14px; font-weight: 600; line-height: 24px; text-align: center; }
-#tu-rediger[aria-pressed="true"] { background: var(--accent); }
+#tu-rediger[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
 #tu-rediger[aria-pressed="true"] .kloss { --k: var(--surface); --skygge: var(--accent); }
 #tu-rediger[aria-pressed="true"] .kl-hull { fill: var(--accent); }
-#tu-rediger[hidden], #tu-endrede[hidden] { display: none; }
 
 body.tu-rediger .tu-redigerbar { outline: 1px dashed var(--accent); outline-offset: 2px; cursor: text; }
 body.tu-rediger .tu-redigerbar:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }

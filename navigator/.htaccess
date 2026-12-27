@@ -22,6 +22,9 @@ Options -Indexes
     RewriteRule ^api/?$ api/index.php [L,QSA]
     # Sidene: side.php sender index.html med tittel, beskrivelse og innhold for adressen. Samme liste som i assets/adresse.js.
     RewriteRule ^(sitemap\.xml|robots\.txt)$ side.php [L]
+    # Bare når noen ber om index.html selv, ikke når Apache slår den opp for forsiden.
+    RewriteCond %{THE_REQUEST} /index\.html[?\s]
+    RewriteRule ^index\.html$ side.php [L]
     RewriteRule ^(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?$ side.php [L]
 </IfModule>
 

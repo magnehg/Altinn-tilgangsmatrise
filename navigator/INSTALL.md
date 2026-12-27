@@ -500,6 +500,8 @@ Med Apache følger CSP med utgaven (`.htaccess`). Med nginx står den i serveren
 
 ### Ekte adresser med nginx (fra 0.16.0)
 
+Endres teksten på Om-siden i `assets/app.js`, må `api/om-tekst.json` lages på nytt med `node navigator/verktoy/bygg-om-tekst.js http://127.0.0.1:8765` (testene sier fra).
+
 Sidene (`/pakke/…`, `/om` og forsiden) sendes av `side.php`. Med Apache følger reglene med utgaven. Med nginx må blokken «Sidene» fra `nginx.conf.eksempel` inn i serverens eget oppsett *før* utgaven rulles ut. Utelat `$|index\.html$|` først (ellers gir forsiden 404 til `side.php` er på plass), last nginx på nytt, rull ut, og legg det til etterpå. Mangler blokken, sier røyktesten «/om gir 404», og det rulles tilbake.
 
 ### Status og overvåking

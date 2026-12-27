@@ -33,6 +33,7 @@
  *   GET    /api/konto/folger                       favoritter og varsler: {hyppighet, punkter:[{type, id, navn, favoritt, varsel}]}
  *   PUT    /api/konto/folger                       {type, id, favoritt?, varsel?} og/eller {hyppighet: daglig|ukentlig} → som GET
  *   POST   /api/konto/varsler-av                   {token} fra e-posten: slår av alle varsler, uten innlogging
+ *   GET    /api/eposter                            tekstene i e-postene løsningen sender, med eksempelverdier
  *   POST   /api/arbeidsomrade                      {navn}   nytt arbeidsområde
  *   GET    /api/arbeidsomrade/{aid}                X-Nokkel (redaktør) eller X-Delingslenke (lesetilgang)
  *   GET    /api/delt                               X-Delingslenke → samme lesevisning
@@ -122,7 +123,7 @@ const R_VARSEL_LINJER = 50;               // endringer i én e-post; resten stå
 const R_INNLEGG_KATEGORIER = ['nyhet', 'tips']; // den første gjelder når kategorien mangler
 const R_INNLEGG_MAKS = 20000;             // tegn i teksten i ett innlegg
 const R_HANDLINGSREKKEFOLGE = ['instantiate', 'read', 'write', 'complete', 'confirm', 'sign', 'delete', 'subscribe', 'access', 'scopeaccess'];
-const R_MERKNAD = 'Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
+const R_MERKNAD = 'Tilgangsprofilen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. obs: Ikke en funksjon i Altinn.';
 const R_BUNNTEKST = "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 
 final class RFeil extends ApiFeil
@@ -704,7 +705,10 @@ function r_smtp(array $s, string $fra, string $fraNavn, string $til, string $emn
     }
 }
 
-function r_epost_innlogging(string $til, string $lenke, bool $ny): void
+/* Hver r_brev_… gir [emne, tekst]. De brukes både ved sending og på siden «E-postene vi sender» (r_eposter). */
+
+/** @return array{0:string,1:string} */
+function r_brev_innlogging(string $lenke, bool $ny): array
 {
     $avsnitt = $ny
         ? "Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av."
@@ -715,32 +719,54 @@ function r_epost_innlogging(string $til, string $lenke, bool $ny): void
         . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
         . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
         . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Innloggingslenke til Ditt arbeidsområde på tilganger.no', $tekst);
+    return ['Innloggingslenke til Ditt arbeidsområde på tilganger.no', $tekst];
 }
 
-function r_epost_invitasjon(string $til, string $lenke, string $wsNavn, string $avMaskert): void
+/** @return array{0:string,1:string} */
+function r_brev_invitasjon(string $lenke, string $wsNavn, string $avMaskert): array
 {
     $wsNavn = r_epost_navn($wsNavn);
     // Domenet i avsenderens adresse er også fritekst (et eget domene kan se ut som en lenke): maskert som k***@o***.no.
     $avMaskert = r_masker_domene($avMaskert);
     $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» på tilganger.no. Invitasjonen er sendt av {$avMaskert}.\n\n"
-        . "Som redaktør kan du opprette og endre roller og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
+        . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
         . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
-        . "Rollene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
+        . "Tilgangsprofilene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
         . "Kjenner du ikke til dette? Se bort fra e-posten. Du blir ikke redaktør før du klikker lenken, og eieren kan trekke invitasjonen tilbake.\n\n"
         . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n" . R_BUNNTEKST . "\n";
     // Emnet har ikke navnet på arbeidsområdet: det er fritekst fra den som inviterer.
-    r_send_epost($til, 'Du er invitert som redaktør av et arbeidsområde på tilganger.no', $tekst);
+    return ['Du er invitert som redaktør av et arbeidsområde på tilganger.no', $tekst];
 }
 
-function r_epost_inaktiv(string $til, string $wsNavn): void
+/** @return array{0:string,1:string} */
+function r_brev_inaktiv(string $wsNavn): array
 {
     $wsNavn = r_epost_navn($wsNavn);
     $tekst = "Hei!\n\nArbeidsområdet «{$wsNavn}» på tilganger.no er ikke åpnet på 12 måneder. Det slettes om 30 dager.\n\n"
         . "Vil du beholde det, logger du inn og åpner arbeidsområdet før den tid.\n\n"
         . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, 'Et arbeidsområde på tilganger.no slettes om 30 dager', $tekst);
+    return ['Et arbeidsområde på tilganger.no slettes om 30 dager', $tekst];
+}
+
+/** Alle e-postene løsningen sender, med eksempelverdier: [{tittel, emne, tekst}]. */
+function r_eposter(): array
+{
+    $url = r_basis_url() . '#/';
+    $linjer = [['type' => 'pakke', 'id' => 'lonn', 'navn' => 'Lønn', 'kat' => 'pakker', 'tekst' => 'Lagt til: Eksempeltjeneste']];
+    $ut = [];
+    foreach ([
+        'Innlogging' => r_brev_innlogging("{$url}roller/inn/…", false),
+        'Nytt arbeidsområde' => r_brev_innlogging("{$url}roller/inn/…", true),
+        'Invitasjon til redaktør' => r_brev_invitasjon("{$url}roller/inn/…", 'Eksempel kommune', r_masker('kari@eksempel.no')),
+        'Varsel om endringer' => r_brev_varsel($linjer, '…'),
+        'Arbeidsområde som ikke er i bruk' => r_brev_inaktiv('Eksempel kommune'),
+        'Bekreftelse av tilbakemelding' => r_brev_bekreft('…'),
+        'Tilbakemelding til driftsansvarlig' => r_brev_tilbakemelding('kari@eksempel.no', 'Teksten i tilbakemeldingen.'),
+    ] as $tittel => [$emne, $tekst]) {
+        $ut[] = ['tittel' => $tittel, 'emne' => $emne, 'tekst' => $tekst];
+    }
+    return $ut;
 }
 
 /** Sender uten å la feil i utsendingen endre svaret (feilen logges på serveren). */
@@ -1078,9 +1104,9 @@ function r_status(array $m): string
 const R_LOGGTYPER = [
     'arbeidsomrade.opprettet' => ['Opprettet arbeidsområdet', 'deling'],
     'arbeidsomrade.endret' => ['Endret navn på arbeidsområdet', 'deling'],
-    'rolle.opprettet' => ['Opprettet rolle', 'roller'],
-    'rolle.endret' => ['Endret rolle', 'roller'],
-    'rolle.slettet' => ['Slettet rolle', 'roller'],
+    'rolle.opprettet' => ['Opprettet tilgangsprofil', 'roller'],
+    'rolle.endret' => ['Endret tilgangsprofil', 'roller'],
+    'rolle.slettet' => ['Slettet tilgangsprofil', 'roller'],
     'pakke.opprettet' => ['Opprettet skreddersydd pakke', 'pakker'],
     'pakke.endret' => ['Endret skreddersydd pakke', 'pakker'],
     'pakke.slettet' => ['Slettet skreddersydd pakke', 'pakker'],
@@ -1758,7 +1784,7 @@ function r_archimate(array $D, array $ws, array $rolle, array $sam): string
     };
     $aktor = $nyEl(r_xml_id('arbeidsomrade.' . $ws['id']), 'BusinessActor', $ws['navn'], 0, ['kildetype' => 'Arbeidsområde']);
     $egen = $nyEl(r_xml_id('egenrolle.' . $rolle['id']), 'BusinessRole', $rolle['navn'], 1,
-        array_filter(['kildetype' => 'Egen rolle', 'ansvarlig' => $rolle['ansvarlig']], fn($v) => $v !== ''), $rolle['behov']);
+        array_filter(['kildetype' => 'Tilgangsprofil', 'ansvarlig' => $rolle['ansvarlig']], fn($v) => $v !== ''), $rolle['behov']);
     $nyRel('Assignment', $aktor, $egen);
     $kildeId = [];
     foreach ($sam['kilder'] as $k) {
@@ -1997,7 +2023,7 @@ function r_rydd_ws(string $aid, int $na, array &$tall): void
             foreach ($ws['medlemmer'] as $m) {
                 if ($m['godtatt'] !== null && ($k = r_konto($m['konto'])) !== null) {
                     $mottakere++;
-                    $sendt += r_send_trygt(fn() => r_epost_inaktiv($k['epost'], $ws['navn'])) ? 1 : 0;
+                    $sendt += r_send_trygt(fn() => r_send_epost($k['epost'], ...r_brev_inaktiv($ws['navn']))) ? 1 : 0;
                 }
             }
             r_laas();
@@ -2067,7 +2093,7 @@ function r_avslutt_svar(): void
 
 function r_er_rute(string $navn): bool
 {
-    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tekster', 'tilbakemelding'], true);
+    return in_array($navn, ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tekster', 'tilbakemelding', 'eposter'], true);
 }
 
 function roller_kjor(array $deler, string $metode): void
@@ -2184,6 +2210,13 @@ function r_rute(array $d, string $m, bool $hode): array
         }
         r_metode($m, ['GET', 'PUT']);
         return r_tekster_rute($m);
+    }
+    if ($d[0] === 'eposter') {
+        if ($n !== 1) {
+            throw new RFeil('Ukjent rute.', 404, 'rute');
+        }
+        r_metode($m, ['GET']);
+        return [200, ['eposter' => r_eposter()]];
     }
     if ($d[0] === 'tilbakemelding') {
         if ($n > 2 || ($n === 2 && $d[1] !== 'bekreft')) {
@@ -2571,7 +2604,8 @@ function r_varsel_logg(string $mappe): array
     }, $les('endringer')['logg'] ?? []);
 }
 
-function r_epost_varsel(string $til, string $kid, array $linjer): void
+/** @return array{0:string,1:string} */
+function r_brev_varsel(array $linjer, string $avmeld): array
 {
     $url = r_basis_url() . '#/';
     $tekst = "Hei!\n\nDette er endret i det du følger på tilganger.no:\n\n";
@@ -2583,9 +2617,9 @@ function r_epost_varsel(string $til, string $kid, array $linjer): void
     $rest = count($linjer) - R_VARSEL_LINJER;
     $tekst .= ($rest > 0 ? "… og $rest til. Se alle: {$url}endringer\n\n" : '')
         . "Velg hva du følger, og hvor ofte du får e-post:\n{$url}roller/favoritter\n\n"
-        . "Slå av alle varsler:\n{$url}roller/varsler-av/" . r_avmeld_token($kid) . "\n\n"
+        . "Slå av alle varsler:\n{$url}roller/varsler-av/$avmeld\n\n"
         . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
-    r_send_epost($til, count($linjer) === 1 ? '1 endring i det du følger på tilganger.no' : count($linjer) . ' endringer i det du følger på tilganger.no', $tekst);
+    return [count($linjer) === 1 ? '1 endring i det du følger på tilganger.no' : count($linjer) . ' endringer i det du følger på tilganger.no', $tekst];
 }
 
 /**
@@ -2596,6 +2630,10 @@ function r_epost_varsel(string $til, string $kid, array $linjer): void
 function r_varsle(string $mappe, ?int $na = null): int
 {
     $na ??= time();
+    // En e-post som ble forsinket, skal ikke komme om natta: den venter til kl. 07.
+    if ((int) (new DateTimeImmutable('@' . $na))->setTimezone(new DateTimeZone('Europe/Oslo'))->format('G') < R_VARSEL_TIME) {
+        return 0;
+    }
     $sendt = $feil = 0;
     $logg = null;
     $hentet = json_decode((string) @file_get_contents("$mappe/meta.json"), true)['hentet'] ?? null;
@@ -2633,7 +2671,7 @@ function r_varsle(string $mappe, ?int $na = null): int
             continue;
         }
         try {
-            r_epost_varsel($k['epost'], $k['id'], $linjer);
+            r_send_epost($k['epost'], ...r_brev_varsel($linjer, r_avmeld_token($k['id'])));
             $sendt++;
         } catch (Throwable $e) {
             r_feillogg('varsel feilet: ' . $e->getMessage());
@@ -2675,17 +2713,29 @@ function r_tilbakemelding(): array
     r_lagre_lenke(r_hash($token), ['type' => 'tilbakemelding', 'konto' => $kid, 'opprettet' => time(), 'utloper' => time() + R_LENKE_BEHOLD,
         'brukt' => null, 'epost' => $epost, 'tekst' => $tekst]);
     r_laas_opp();
-    // Teksten står ikke i e-posten: den kunne ellers brukes til å sende hva som helst til hvem som helst.
-    $brev = "Hei!\n\nDu, eller noen som skrev adressen din, har skrevet en tilbakemelding på tilganger.no.\n\nBekreft adressen, så sendes tilbakemeldingen:\n"
-        . r_basis_url() . "#/tilbakemelding/$token\n\nLenken virker i 24 timer.\n\nKjenner du ikke til dette? Se bort fra e-posten. Da sendes ingenting, og adressen og teksten slettes.\n\n"
-        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n";
-    if (!r_send_trygt(fn() => r_send_epost($epost, 'Bekreft tilbakemeldingen din på tilganger.no', $brev))) {
+    if (!r_send_trygt(fn() => r_send_epost($epost, ...r_brev_bekreft($token)))) {
         r_laas();
         r_slett(rsti('lenker', r_hash($token) . '.json'));
         r_glem_forsok($kid);
         throw new RFeil(R_EPOST_FEILET, 503, 'epost');
     }
     return [202, ['bekreft' => true]];
+}
+
+/** Teksten i tilbakemeldingen står ikke i e-posten: den kunne ellers brukes til å sende hva som helst til hvem som helst.
+ *  @return array{0:string,1:string} */
+function r_brev_bekreft(string $token): array
+{
+    return ['Bekreft tilbakemeldingen din på tilganger.no',
+        "Hei!\n\nDu, eller noen som skrev adressen din, har skrevet en tilbakemelding på tilganger.no.\n\nBekreft adressen, så sendes tilbakemeldingen:\n"
+        . r_basis_url() . "#/tilbakemelding/$token\n\nLenken virker i 24 timer.\n\nKjenner du ikke til dette? Se bort fra e-posten. Da sendes ingenting, og adressen og teksten slettes.\n\n"
+        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n"];
+}
+
+/** @return array{0:string,1:string} */
+function r_brev_tilbakemelding(string $fra, string $tekst): array
+{
+    return ['Tilbakemelding på tilganger.no', "Tilbakemelding fra $fra:\n\n$tekst\n\nSvar til: $fra\n\nHilsen\ntilganger.no\n\n--\n" . R_BUNNTEKST . "\n"];
 }
 
 function r_tilbakemelding_bekreft(): array
@@ -2707,8 +2757,7 @@ function r_tilbakemelding_videre(string $fra, string $tekst): void
     $s = (array) rk()['skribenter'];
     $forste = array_key_first($s);
     $til = $forste === null ? (string) rk()['epost']['fra'] : (is_string($forste) ? $forste : (string) $s[$forste]);
-    $brev = "Tilbakemelding fra $fra:\n\n$tekst\n\nSvar til: $fra\n\nHilsen\ntilganger.no\n\n--\n" . R_BUNNTEKST . "\n";
-    if (!r_send_trygt(fn() => r_send_epost($til, 'Tilbakemelding på tilganger.no', $brev))) {
+    if (!r_send_trygt(fn() => r_send_epost($til, ...r_brev_tilbakemelding($fra, $tekst)))) {
         throw new RFeil(R_EPOST_FEILET, 503, 'epost');
     }
 }
@@ -2731,7 +2780,7 @@ function r_lenke_send(): array
     }
     r_lagre_lenke(r_hash($token), $data);
     r_laas_opp();
-    if (!r_send_trygt(fn() => r_epost_innlogging($epost, $lenke, $ny))) {
+    if (!r_send_trygt(fn() => r_send_epost($epost, ...r_brev_innlogging($lenke, $ny)))) {
         // Feilen gjelder utsendingen (SMTP-tjeneren), ikke adressen: svaret er det samme for alle adresser, så det sier
         // ikke noe om hvem som har en konto. Lenken som ikke kom fram, slettes.
         r_laas();
@@ -3024,7 +3073,7 @@ function r_inviter(array &$ws, int $i, string $epost, array $meg): bool
     unset($m);
     r_lagre_ws($ws);
     r_laas_opp();
-    $sendt = r_send_trygt(fn() => r_epost_invitasjon($epost, $lenke, $ws['navn'], $meg['maskert']));
+    $sendt = r_send_trygt(fn() => r_send_epost($epost, ...r_brev_invitasjon($lenke, $ws['navn'], $meg['maskert'])));
     r_laas();
     if (!$sendt) {
         r_glem_forsok($ws['medlemmer'][$i]['konto']);
@@ -3193,7 +3242,7 @@ function r_rolle_innhold(array $D, array $ws, array $r): string
         $deler[] = (count($r['enkelttilganger']) > 1 ? 'enkelttilgangene ' : 'enkelttilgangen ')
             . r_sitat(array_map(fn($e) => $D['tjenester'][$e['tjeneste']]['tittel'] ?? $e['tjeneste'], $r['enkelttilganger']));
     }
-    return $deler === [] ? 'Tom rolle.' : ucfirst(implode(' og ', $deler)) . '.';
+    return $deler === [] ? 'Tom tilgangsprofil.' : ucfirst(implode(' og ', $deler)) . '.';
 }
 
 function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
@@ -3206,7 +3255,7 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         if ($ws['id'] !== $aid) {
             throw new RFeil('Lenken er ufullstendig eller ugyldig.', 404, 'ugyldig');
         }
-        $i = r_finn($ws['roller'], $rest[0]) ?? throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
+        $i = r_finn($ws['roller'], $rest[0]) ?? throw new RFeil('Fant ikke tilgangsprofilen.', 404, 'ikke-funnet');
         $ws = r_fjern_utgatte($ws);
         $r = $ws['roller'][$i];
         $sam = r_samlet($D, $ws, $r);
@@ -3229,10 +3278,10 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
     if ($n === 0) {
         r_metode($m, ['POST']);
         if (count($ws['roller']) >= R_MAKS_ROLLER) {
-            throw new RFeil('Et arbeidsområde kan ha høyst ' . R_MAKS_ROLLER . ' roller.', 409, 'grense');
+            throw new RFeil('Et arbeidsområde kan ha høyst ' . R_MAKS_ROLLER . ' tilgangsprofiler.', 409, 'grense');
         }
         $r = r_rolle_fra($D, $ws, r_kropp(), null);
-        r_unikt_navn($ws['roller'], $r['navn'], null, 'en rolle');
+        r_unikt_navn($ws['roller'], $r['navn'], null, 'en tilgangsprofil');
         $r = ['id' => 'r' . bin2hex(random_bytes(6))] + $r + ['opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
         $ws['roller'][] = $r;
         r_lagre_ws($ws);
@@ -3243,20 +3292,20 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         throw new RFeil('Ukjent rute.', 404, 'rute');
     }
     r_metode($m, ['PUT', 'DELETE']);
-    $i = r_finn($ws['roller'], $rest[0]) ?? throw new RFeil('Fant ikke rollen.', 404, 'ikke-funnet');
+    $i = r_finn($ws['roller'], $rest[0]) ?? throw new RFeil('Fant ikke tilgangsprofilen.', 404, 'ikke-funnet');
     $gammel = $ws['roller'][$i];
     if ($m === 'DELETE') {
         array_splice($ws['roller'], $i, 1);
         r_lagre_ws($ws);
         $skr = array_column($ws['pakker'], 'navn', 'id');
         $beholdt = array_map(fn($id) => $skr[$id] ?? $id, $gammel['skreddersydde']);
-        r_logg($ws, $meg['maskert'], 'rolle.slettet', $gammel['navn'], $beholdt ? 'De skreddersydde pakkene ' . r_sitat($beholdt) . ' er beholdt.' : 'Rollen er fjernet.');
+        r_logg($ws, $meg['maskert'], 'rolle.slettet', $gammel['navn'], $beholdt ? 'De skreddersydde pakkene ' . r_sitat($beholdt) . ' er beholdt.' : 'Tilgangsprofilen er fjernet.');
         return [200, r_visning($D, $ws, $meg)];
     }
     $b = r_kropp();
-    r_sjekk_uendret($b, $gammel, 'Rollen');
+    r_sjekk_uendret($b, $gammel, 'Tilgangsprofilen');
     $r = r_rolle_fra($D, $ws, $b, $gammel);
-    r_unikt_navn($ws['roller'], $r['navn'], $gammel['id'], 'en rolle');
+    r_unikt_navn($ws['roller'], $r['navn'], $gammel['id'], 'en tilgangsprofil');
     $r['endret'] = r_ny_endret($gammel);
     $r['endretAv'] = $meg['maskert'];
     $ws['roller'][$i] = $r;
@@ -3285,16 +3334,16 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         // («Ny skreddersydd pakke for denne rollen») legges den samtidig til den rollen.
         $fr = $b['forRolle'] ?? null;
         if ($fr !== null && $fr !== '' && !is_string($fr)) {
-            throw new RFeil('forRolle må være id-en til en rolle.', 400, 'felt', ['felt' => 'forRolle']);
+            throw new RFeil('forRolle må være id-en til en tilgangsprofil.', 400, 'felt', ['felt' => 'forRolle']);
         }
         $ri = null;
         if (is_string($fr) && $fr !== '') {
             $ri = r_finn($ws['roller'], $fr);
             if ($ri === null) {
-                throw new RFeil('Fant ikke rollen pakken skulle legges til (forRolle).', 400, 'felt', ['felt' => 'forRolle']);
+                throw new RFeil('Fant ikke tilgangsprofilen pakken skulle legges til (forRolle).', 400, 'felt', ['felt' => 'forRolle']);
             }
             if (count($ws['roller'][$ri]['skreddersydde']) >= R_MAKS_SKR_I_ROLLE) {
-                throw new RFeil('Rollen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
+                throw new RFeil('Tilgangsprofilen har allerede så mange skreddersydde pakker som er tillatt.', 409, 'grense');
             }
         }
         $navn = r_tekst($b['navn'] ?? '', 'navn', R_NAVN_MAKS, true);
@@ -3313,7 +3362,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         }
         r_lagre_ws($ws);
         $a = r_pakke_antall($D, $s);
-        $hvor = $ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen rolle ennå.' : "Laget for rollen {$ws['roller'][$ri]['navn']}.";
+        $hvor = $ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen tilgangsprofil ennå.' : "Laget for tilgangsprofilen {$ws['roller'][$ri]['navn']}.";
         r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "$hvor {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
         if ($ri !== null) {
             r_logg($ws, $meg['maskert'], 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
@@ -3335,7 +3384,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         unset($r);
         r_lagre_ws($ws);
         r_logg($ws, $meg['maskert'], 'pakke.slettet', $gammel['navn'], $bruker
-            ? 'Fjernet fra ' . (count($bruker) > 1 ? 'rollene ' : 'rollen ') . r_sitat(array_column($bruker, 'navn')) . '.' : 'Pakken var ikke i bruk.');
+            ? 'Fjernet fra ' . (count($bruker) > 1 ? 'tilgangsprofilene ' : 'tilgangsprofilen ') . r_sitat(array_column($bruker, 'navn')) . '.' : 'Pakken var ikke i bruk.');
         return [200, r_visning($D, $ws, $meg)];
     }
     $b = r_kropp();
@@ -3385,6 +3434,6 @@ function r_pakke_endringer(array $D, array $gammel, array $s, int $antRoller): s
     if ($s['beskrivelse'] !== $gammel['beskrivelse']) {
         $deler[] = 'Endret beskrivelse';
     }
-    $tekst = ($deler ? implode('. ', $deler) . '.' : 'Ingen endringer i innholdet.') . ' Gjelder ' . $antRoller . ($antRoller === 1 ? ' rolle.' : ' roller.');
+    $tekst = ($deler ? implode('. ', $deler) . '.' : 'Ingen endringer i innholdet.') . ' Gjelder ' . $antRoller . ($antRoller === 1 ? ' tilgangsprofil.' : ' tilgangsprofiler.');
     return $tekst;
 }

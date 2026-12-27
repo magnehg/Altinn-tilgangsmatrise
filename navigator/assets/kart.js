@@ -1650,7 +1650,7 @@ const ovSti = (rute, id) => '#/' + rute + '/' + encodeURIComponent(id);
 const ovSammenlign = (a, b) => (a < b ? -1 : a > b ? 1 : 0);   // som Pythons sortering i skissen (tegn for tegn)
 
 /* ---------- ArchiMate i Datakart (#/datakart?visning=archimate&utsnitt=<type>:<id>[&fane=bokser|systemer]) ----------
- * Et utsnitt (et fullmaktsområde, en tilgangspakke, en tjenesteeier, en rolle eller en egen rolle) tegnes med
+ * Et utsnitt (et fullmaktsområde, en tilgangspakke, en tjenesteeier, en rolle eller en tilgangsprofil) tegnes med
  * ArchiMate-notasjon i tre visninger: «Lagdelt» (forretning, applikasjon og teknologi med linjer), «Bokser» (nesting i stedet
  * for linjer) og «Systemer» (applikasjonssamarbeid: hvordan et sluttbrukersystem bruker tilgangen via en systembruker).
  * Koblingen til ArchiMate:
@@ -1683,7 +1683,7 @@ const AM_IKON = {
 };
 const AM_FANER = [['lagdelt', 'Lagdelt'], ['bokser', 'Bokser'], ['systemer', 'Systemer']];
 const AM_TILPASS = [['roller', 'Roller'], ['eiere', 'Tjenesteeiere'], ['handlinger', 'Handlinger på linjene'], ['mangler', 'Manglende målsystem'], ['teknologi', 'Teknologilaget']];
-const AM_TYPE = { omrade: 'Område', pakke: 'Pakke', eier: 'Tjenesteeier', rolle: 'Rolle', egen: 'Egen rolle' };
+const AM_TYPE = { omrade: 'Område', pakke: 'Pakke', eier: 'Tjenesteeier', rolle: 'Rolle', egen: 'Tilgangsprofil' };
 // ArchiMate-typen til hvert slags element (Open Exchange Format), og navnet på norsk i tekstene
 const AM_XT = { rolle: 'BusinessRole', egen: 'BusinessRole', pakke: 'Contract', omrade: 'Grouping', tjeneste: 'ApplicationService', eier: 'BusinessActor',
   app: 'ApplicationComponent', scope: 'ApplicationInterface', komp: 'ApplicationComponent', node: 'Node', aktor: 'BusinessActor', sysrolle: 'BusinessRole', eksempel: 'ApplicationComponent' };
@@ -2200,12 +2200,13 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
   flereHtml() {
     const K = this.K, D = K.D, S = this.S, v = this.flereInfo();
     const rolle = S.mm.length === 1 && S.mm[0][0] === 'r' ? Number(S.mm[0].slice(2)) : -1;
-    const hva = rolle >= 0 ? 'Tilgangspakker i området som følger av rollen' : S.fra ? (S.mm.some((k) => k[0] === 'r') ? 'Tilgangspakker i området som følger av rollene' : 'Tilgangspakker i området fra den egne rollen') : 'Markerte tilgangspakker i området';
+    const hva = rolle >= 0 ? 'Tilgangspakker i området som følger av rollen' : S.fra ? (S.mm.some((k) => k[0] === 'r') ? 'Tilgangspakker i området som følger av rollene' : 'Tilgangspakker i området fra tilgangsprofilen') : 'Markerte tilgangspakker i området';
     const lenke = rolle >= 0 ? `<a class="kart-lenke" href="${esc(ovSti('rolle', D.id.r[rolle]))}">${IKON.liste}<span>Åpne rollen</span></a> ` : '';
     const ut = [`<p class="ov-markert" data-key="mk"><span class="ov-markert-t">Markert</span> <span class="ov-markert-hva"><span>${esc(hva)}</span>${rolle >= 0 ? ` <span class="ov-markert-rolle">${esc(K.rn[rolle])}</span>` : ''} <span class="ov-markert-navn">${esc(v.tekst)}</span></span> ${lenke}<button type="button" class="kart-knapp liten" data-ov-fjern>Fjern markeringen</button></p>`];
     if (v.andre.length) {
-      const t = v.her.length ? (S.fra ? 'Tilgangspakkene fra rollen ligger også i:' : 'De markerte pakkene ligger også i:')
-        : (S.fra ? 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' : 'Ingen av de markerte pakkene ligger i dette området. De ligger i:');
+      const egen = S.fra && !S.mm.some((k) => k[0] === 'r'); // fra en tilgangsprofil i Ditt arbeidsområde
+      const t = v.her.length ? (egen ? 'Tilgangspakkene fra tilgangsprofilen ligger også i:' : S.fra ? 'Tilgangspakkene fra rollen ligger også i:' : 'De markerte pakkene ligger også i:')
+        : (egen ? 'Ingen av tilgangspakkene fra tilgangsprofilen ligger i dette området. De ligger i:' : S.fra ? 'Ingen av tilgangspakkene fra rollen ligger i dette området. De ligger i:' : 'Ingen av de markerte pakkene ligger i dette området. De ligger i:');
       ut.push(`<div class="ov-ogsa" data-key="ogsa"><span class="ov-ogsa-t" id="ov-ogsa-t">${esc(t)}</span> <ul class="ov-ogsa-liste" aria-labelledby="ov-ogsa-t">${v.andre.map((a) => `<li><a href="${esc('#/datakart?' + this.hashFor(Object.assign({}, S, { ti: a.t, mk: '', liste: '', fold: [] })))}" aria-label="${esc(D.th[a.t][0] + ': ' + K.fmt(a.n) + (a.n === 1 ? ' pakke' : ' pakker'))}">${esc(D.th[a.t][0])} <span class="ov-ogsa-n">(${K.fmt(a.n)})</span></a></li>`).join('')}</ul></div>`);
     }
     return ut.join('');
@@ -2707,7 +2708,8 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       const r = e.relatedTarget;
       if (e.target.id === 'ov-visfor' && this.vf && !(r && r.closest && r.closest('.ov-cb'))) this.vfTegn(false);
       const m = e.target.closest && e.target.closest('.ov-meny');
-      if (m && this.apen && r && !m.contains(r)) this.settMeny('');
+      // et klikk på en etikett (og på knapper i Safari) flytter fokus til <main> rundt menyen: da skal den stå åpen til klikket er tatt imot
+      if (m && this.apen && r && !m.contains(r) && !r.contains(m)) this.settMeny('');
     });
     // «Diagrammet som tekst» og forklaringen står åpne når diagrammet tegnes på nytt
     rot.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.amDet) this.amApne = Object.assign({}, this.amApne, { [d.dataset.amDet]: d.open }); }, true);
@@ -2817,7 +2819,7 @@ const AM_METODER = {
     const rm = new Map(), rolle = (ri, pakker, rid) => ({ k: 'r:' + ri, ri, navn: K.rn[ri], kilde: D.rk[D.r[ri][4]] || '', pakker, id: rid });
     if (type === 'rolle') { const ri = K.IX.r.get(id); rm.set('r:' + ri, rolle(ri, M.pakker.map((p) => p.pi), id)); }
     else if (type === 'egen') {
-      rm.set('g:' + id, { k: 'g:' + id, egen: true, navn: M.navn, kilde: 'Egen rolle', pakker: M.pakker.filter((p) => M.egen.pakker.includes(p.id)).map((p) => p.pi), id });
+      rm.set('g:' + id, { k: 'g:' + id, egen: true, navn: M.navn, kilde: 'Tilgangsprofil', pakker: M.pakker.filter((p) => M.egen.pakker.includes(p.id)).map((p) => p.pi), id });
       M.egen.roller.forEach((x) => { const ri = K.IX.r.get(x); if (ri != null && this.amRolleOk(ri)) rm.set('r:' + ri, rolle(ri, M.pakker.filter((p) => (K.rPf[ri] || []).includes(p.pi)).map((p) => p.pi), D.id.r[ri])); });
     } else {
       M.pakker.forEach((p) => (K.pR[p.pi] || []).forEach((ri) => {
@@ -2859,7 +2861,7 @@ const AM_METODER = {
     const nyEl = (k, type, navn, eg = {}, dok = '') => { if (!el.has(k)) el.set(k, { k, type, navn, eg, dok }); return k; };
     const nyRel = (type, fra, til, navn = '', eg = {}, rettet = false) => { const k = type + ':' + fra + '>' + til; if (!sett.has(k)) { sett.add(k); rel.push({ k, type, fra, til, navn, eg, rettet }); } };
     for (const ti of M.omrader) nyEl('t:' + ti, 'omrade', D.th[ti][0], { kilde: 'Fullmaktsområde i Altinn', id: D.id.th[ti] });
-    for (const r of M.roller) nyEl(r.k, r.egen ? 'egen' : 'rolle', r.navn, r.egen ? { kilde: 'Egen rolle på tilganger.no' } : { kilde: rolleKildeTekst(r.kilde), id: r.vergemal ? 'urn:altinn:external-role:cra:' + r.id : r.id });
+    for (const r of M.roller) nyEl(r.k, r.egen ? 'egen' : 'rolle', r.navn, r.egen ? { kilde: 'Tilgangsprofil på tilganger.no' } : { kilde: rolleKildeTekst(r.kilde), id: r.vergemal ? 'urn:altinn:external-role:cra:' + r.id : r.id });
     for (const p of M.pakker) {
       nyEl('p:' + p.pi, 'pakke', p.navn, { kilde: 'Tilgangspakke i Altinn', urn: 'urn:altinn:accesspackage:' + p.id, id: p.id, tjenester: String(p.tj.length) });
       nyRel('Aggregation', 't:' + p.ti, 'p:' + p.pi);
@@ -2912,11 +2914,11 @@ const AM_METODER = {
   amHref(ut) { return '#/datakart?' + this.hashFor(Object.assign({}, this.S, { vis: 'archimate', ut })); },
   /** Lenken og navnet til en boks som bytter utsnitt (rolle, pakke, eier, område). */
   amLenke(type, id) {
-    const tn = { rolle: 'rollen', pakke: 'tilgangspakken', eier: 'tjenesteeieren', omrade: 'fullmaktsområdet', egen: 'den egne rollen' }[type];
+    const tn = { rolle: 'rollen', pakke: 'tilgangspakken', eier: 'tjenesteeieren', omrade: 'fullmaktsområdet', egen: 'tilgangsprofilen' }[type];
     return { href: this.amHref(type + ':' + id), aria: `${AM_TYPE[type]}. Vis ArchiMate for ${tn}` };
   },
   /** Undertittelen til en rolle i diagrammet: registeret rollen er fra (Enhetsregisteret, Folkeregisteret). */
-  amRolleU(r) { return r.egen ? 'Egen rolle' : r.vergemal ? 'Vergemålsområde' : r.kilde && r.kilde !== 'Ukjent' ? r.kilde : 'Rolle'; },
+  amRolleU(r) { return r.egen ? 'Tilgangsprofil' : r.vergemal ? 'Vergemålsområde' : r.kilde && r.kilde !== 'Ukjent' ? r.kilde : 'Rolle'; },
   /** Linjen (assosiasjon) fra en rolle til en pakke som følger av den. */
   amRolleRel(r, pi) { return 'Association:' + r.k + '>p:' + pi; },
   amMalTekst(t) {
@@ -3166,7 +3168,7 @@ const AM_METODER = {
     if (V.roller && M.roller.length) {
       const kolR = Math.max(1, Math.min(flereOmr ? 2 : 3, M.roller.length)), maks = kolR * 5, vis = M.roller.length > maks ? M.roller.slice(0, maks - 1) : M.roller, n = vis.length + (vis.length < M.roller.length ? 1 : 0), rader = Math.ceil(n / kolR);
       const hva = M.pakker.length === 1 ? 'pakken' : 'pakkene';
-      const tittel = (M.type === 'rolle' ? 'Rollen' : M.type === 'egen' ? 'Den egne rollen og eldre rollevalg i den'
+      const tittel = (M.type === 'rolle' ? 'Rollen' : M.type === 'egen' ? 'Tilgangsprofilen og eldre rollevalg i den'
         : M.roller.every((r) => r.vergemal) ? (M.roller.length === 1 ? 'Vergemålsområdet som ' : 'Vergemålsområdene som ') + hva + ' følger av'
           : 'Roller som ' + hva + ' følger av') + ' (' + M.roller.length + ')';
       const fw = Math.max(28 + kolR * 180 - 10, Math.min(560, amBredde(tittel, 12) + 40)), fh = 30 + rader * 36 + 8;
@@ -3427,7 +3429,7 @@ const AM_METODER = {
     const fo = [];
     const pliste = (r) => (r.pakker.length === 1 ? 'tilgangspakken ' + K.pn[r.pakker[0]] : amTall(r.pakker.length, 'tilgangspakke', 'tilgangspakker') + ': ' + amListe(r.pakker.slice(0, 12).map((pi) => K.pn[pi])) + (r.pakker.length > 12 ? ' med flere' : ''));
     if (V.roller) for (const r of M.roller) {
-      fo.push(r.egen ? `Egen rolle (Business Role) ${r.navn}${r.pakker.length ? ': den som har den egne rollen, får ' + pliste(r) : ''}.`
+      fo.push(r.egen ? `Tilgangsprofil (Business Role) ${r.navn}${r.pakker.length ? ': den som har tilgangsprofilen, får ' + pliste(r) : ''}.`
         : r.vergemal ? `Vergemålsområde (Business Role) ${r.navn} (Vergemålsregisteret): den som er oppnevnt som verge for området, får automatisk ${pliste(r)}.`
           : `Rolle (Business Role) ${r.navn} (${this.amRolleU(r)})${r.pakker.length ? ': den som er oppført med rollen, får automatisk ' + pliste(r) : ''}.`);
     }
@@ -3525,7 +3527,7 @@ const OV_UI = {
     else if (type === 'pakke') { const i = K.IX.p.get(id); if (i != null) navn = K.pn[i]; }
     else if (type === 'eier') { const i = K.IX.e.get(id); if (i != null) navn = D.e[i][0]; }
     else if (type === 'rolle') { const i = K.IX.r.get(id); if (i != null) navn = K.rn[i]; }
-    else if (type === 'egen') { const r = this.egne && this.egne.roller.find((x) => x.id === id); navn = r ? r.navn : 'Egen rolle'; }
+    else if (type === 'egen') { const r = this.egne && this.egne.roller.find((x) => x.id === id); navn = r ? r.navn : 'Tilgangsprofil'; }
     return navn ? { type, id, navn } : null;
   },
   /** Utsnittet som svarer til det klyngeoversikten viser: den egne rollen, rollen, pakken, eieren eller området. */
@@ -3564,7 +3566,7 @@ const OV_UI = {
     if (S.vis === 'archimate') { const i = this.utInfo(S.ut); return i ? { type: i.type, typeNavn: i.typeNavn, navn: i.navn, x: i.type !== 'omrade' } : null; }
     if (S.vis === 'eiere') { const i = this.utInfo(S.em); return i ? { type: i.type, navn: i.navn, x: true } : null; }
     if (S.ti < 0) return null;
-    if (S.egen && S.mm.length) { const i = this.utInfo('egen:' + S.egen); return { type: 'egen', navn: i ? i.navn : 'Egen rolle', x: true }; }
+    if (S.egen && S.mm.length) { const i = this.utInfo('egen:' + S.egen); return { type: 'egen', navn: i ? i.navn : 'Tilgangsprofil', x: true }; }
     if (S.mm.length === 1 && S.mm[0][0] === 'r') { const ri = Number(S.mm[0].slice(2)); return { type: 'rolle', typeNavn: '', navn: K.rn[ri], x: true }; }
     if (S.mm.length) return { type: 'pakker', navn: amTall(this.flerePakker(S.mm).length, 'tilgangspakke', 'tilgangspakker'), x: true };
     const t = S.mk[0], i = Number(S.mk.slice(2));
@@ -3768,7 +3770,7 @@ const OV_UI = {
   amKoblingHtml() {
     const rad = (a, b, c) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td><td>${esc(c)}</td></tr>`;
     return `<div class="am-kobling-rull"><table class="am-kobling-tabell"><caption class="skjult">Hvordan Altinn-begrepene er tegnet i ArchiMate</caption><thead><tr><th scope="col">I Altinn</th><th scope="col">I ArchiMate</th><th scope="col">Merknad</th></tr></thead><tbody>
-${rad('Rolle (for eksempel daglig leder i Enhetsregisteret, Privatperson, et vergemålsområde eller en egen rolle)', 'Business Role', 'Gul, avrundet boks. Den som er oppført med rollen, får tilgangspakkene automatisk. Brukertypen Selvregistrert bruker og rollene i Digitalt dødsbo tegnes ikke')}
+${rad('Rolle (for eksempel daglig leder i Enhetsregisteret, Privatperson, et vergemålsområde eller en tilgangsprofil)', 'Business Role', 'Gul, avrundet boks. Den som er oppført med rollen, får tilgangspakkene automatisk. Brukertypen Selvregistrert bruker og rollene i Digitalt dødsbo tegnes ikke')}
 ${rad('Tilgangspakke', 'Contract', 'Gul boks med to linjer')}
 ${rad('Fullmaktsområde', 'Grouping', 'Stiplet ramme rundt pakkene')}
 ${rad('Tjeneste', 'Application Service', 'Blå, avrundet boks')}

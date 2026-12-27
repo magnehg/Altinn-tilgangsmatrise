@@ -24,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.13.1';
+const APPVERSJON = '0.13.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -332,7 +332,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
-  if (type === 'tilbakemelding') return { type: 'roller', deler: a ? [type, a] : [type] };
+  if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
   if (/^[\p{L}\d_-]+$/u.test(type || '')) return { type: 'ukjent' };
@@ -370,7 +370,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    if (rute.deler[0] !== 'tilbakemelding') roller.setAttribute('aria-current', 'page');
+    if (!['tilbakemelding', 'eposter'].includes(rute.deler[0])) roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
@@ -2654,7 +2654,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Datakart'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Datakart'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, **fet**, _kursiv_,
@@ -3097,7 +3097,7 @@ async function visOm(rute, nr) {
     ['navigator-folg-venter', 'Favoritten eller varselet du valgte før du logget inn (til du har logget inn)'],
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse, maskert'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
-    ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester rollen gir» vises alfabetisk eller tematisk'],
+    ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester tilgangsprofilen gir» vises alfabetisk eller tematisk'],
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'],
@@ -3108,7 +3108,6 @@ async function visOm(rute, nr) {
 <article class="om-tekst">
 <p class="etikett"><span>Brukerveiledning</span></p>
 <section id="om-ingress"><h1 class="h1" tabindex="-1"><span data-om-tittel>Om tjenesten</span></h1>
-<p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
 <div class="om-innhold ingress"><p>tilganger.no viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hva de ulike tilgangene er, og hva dataene ikke dekker.</p></div></section>
 <p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^Data hentet /, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^Data hentet /, ''))}.</span></p>
 ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
@@ -3125,7 +3124,7 @@ ${seksjon('roller', `<p>Det som kan deles ut i Altinn, er <strong>tilgangspakker
 ${rolleRader.map(([t, n, x], i) => `<p><strong>${t} (${antall(`gruppe-${i + 1}`, n)}).</strong> ${x}</p>`).join('\n')}
 <p>Tekniske koblinger og koder i reglene er ikke noe man tildeles eller har. De står ikke i søket, rollelistene eller tallene, bare under «Alle» i detaljkortet for tjenesten.</p>`)}
 ${seksjon('mangler', `<ul>${mangler.map((x) => `<li>${x}</li>`).join('')}</ul>`)}
-${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en virksomhet bygge egne roller og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En rolle er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger (tjenester valgt enkeltvis). Rollen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
+${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en virksomhet bygge tilgangsprofiler og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En tilgangsprofil er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger (tjenester valgt enkeltvis). Tilgangsprofilen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
 <h3>Innlogging</h3>
 <p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>
 <h3>Deling</h3>
@@ -3134,7 +3133,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Hver endring føres med tidspunkt og maskert e-postadresse (for eksempel k***@kommune.no), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
-${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises ikke for andre (redaktører ser den maskert), og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i roller og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
 ${seksjon('lisenser', '<p>Skriftene Fraunces, Source Sans 3 og Source Code Pro er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>

@@ -496,7 +496,8 @@ function ut_rok_vakt(string $sti, array $r, ?array $for): ?string
                 : "$sti gir " . $r['status'] . ($kode !== null ? " «{$kode}»" : '') . ', men ga ' . $fs . ($fk !== null ? " «{$fk}»" : '') . ' før byttet' . ut_svar_tekst($r);
         }
     }
-    $ok = $sti === '/api/oppdater' ? $r['status'] === 403
+    // 403 uten nøkkel; i trinnvis modus svarer lenken uten nøkkel som et besøk (se api/oppdater.php).
+    $ok = $sti === '/api/oppdater' ? in_array($r['status'], [403, 200, 202, 204], true)
         : ($r['status'] === 401 && $kode === 'ikke-innlogget') || ($r['status'] === 503 && $kode !== null);
     return $ok ? null : "$sti gir " . $r['status'] . ($kode !== null ? " «{$kode}»" : '') . ut_svar_tekst($r);
 }

@@ -8,6 +8,7 @@
  *   #/roller/mine                     mine arbeidsområder (RS06)
  *   #/roller/favoritter               favoritter og e-postvarsler
  *   #/roller/varsler-av/{token}       slå av alle varsler (lenke i e-posten, uten innlogging)
+ *   #/eposter                         tekstene i e-postene løsningen sender
  *   #/tilbakemelding[/{token}]        tilbakemelding til driftsansvarlig, og bekreftelsen av e-postadressen
  *   #/roller/{aid}                    rolleoversikt (RS07, tom: RS08)
  *   #/roller/{aid}/rolle/ny           ny rolle (RS09)
@@ -269,6 +270,7 @@ export async function vis(deler, ctx) {
     if (a === 'favoritter') return await visFavoritter();
     if (a === 'varsler-av') return visVarslerAv(b);
     if (a === 'tilbakemelding') return await visTilbakemelding(b);
+    if (a === 'eposter') return await visEposter();
     if (a === 'inn') return await visInn(b);
     if (a === 'mine') return await visMine();
     if (a === 'delt') return await visDelt(b, c === 'rolle' ? d : null, e === 'samlet');
@@ -540,6 +542,16 @@ async function visTilbakemelding(token) {
   skjema.querySelector('textarea').rows = 8;
   sett(h('div', { class: 'r-smal-side' }, skjema,
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-tm-om' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-tm-om' }, T.tmOmTittel), avsnitt(T.tmOm, 'r-liten'))));
+}
+
+/* ---------- e-postene løsningen sender ---------- */
+async function visEposter() {
+  settKonto(nokkel() ? 'inne' : 'ute');
+  C.tittel(T.epTittel);
+  const { eposter } = await rapi('GET', 'eposter');
+  if (!gyldig()) return;
+  sett(h('h1', { class: 'h1', tabindex: '-1' }, T.epTittel), avsnitt(T.epIngress, 'ingress r-ingress'),
+    h('div', { class: 'r-eposter', id: 'r-eposter' }, eposter.map((e) => h('details', { class: 'r-kort' }, h('summary', {}, e.tittel), h('p', { class: 'r-tekst' }, h('strong', {}, `${T.epEmne}: `), e.emne), h('pre', {}, e.tekst)))));
 }
 
 /* ---------- RS06 mine arbeidsområder ---------- */

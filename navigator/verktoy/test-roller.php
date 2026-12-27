@@ -650,7 +650,7 @@ $roller = array_column($x['json']['roller'] ?? [], null, 'id');
 sjekk('sletting av felles pakke fjerner den fra begge roller', $x['status'] === 200 && ($roller[$R_PL]['skreddersydde'] ?? null) === [$P_PL]
     && ($roller[$R_SL]['skreddersydde'] ?? null) === [$P_PL, $P_SL] && !in_array($P_F, array_column($x['json']['pakker'] ?? [], 'id'), true), vis($x));
 $lg = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
-sjekk('endringsloggen: pakke.slettet nevner begge rollene', ($lg[0]['type'] ?? '') === 'pakke.slettet' && str_contains($lg[0]['detaljer'] ?? '', 'rollene'), json_encode($lg[0] ?? null, JSON_UNESCAPED_UNICODE));
+sjekk('endringsloggen: pakke.slettet nevner begge rollene', ($lg[0]['type'] ?? '') === 'pakke.slettet' && str_contains($lg[0]['detaljer'] ?? '', 'tilgangsprofilene'), json_encode($lg[0] ?? null, JSON_UNESCAPED_UNICODE));
 
 echo "samlet tilgang og eksport\n";
 $x = hent('GET', "/api/arbeidsomrade/$AID/roller/$R_SL/samlet", null, n($NE));
@@ -814,7 +814,7 @@ sjekk('eldre lagret skreddersydd pakke med utfasede tilganger (tjeneste og rolle
 $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK", ['tilganger' => $PT, 'beskrivelse' => 'Enkelttilganger.'], n($NE));
 sjekk('neste lagring av pakken fjerner de utfasede tilgangene stille', $x['status'] === 200 && $lagretPk() === 2, vis($x));
 $lgp = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE));
-sjekk('loggen for pakken nevner bare endringen brukeren gjorde', ($lgp['json']['logg'][0]['detaljer'] ?? '') === 'Endret beskrivelse. Gjelder 1 rolle.'
+sjekk('loggen for pakken nevner bare endringen brukeren gjorde', ($lgp['json']['logg'][0]['detaljer'] ?? '') === 'Endret beskrivelse. Gjelder 1 tilgangsprofil.'
     && !str_contains($lgp['kropp'], 'acn-migratedcorrespondence'), substr($lgp['kropp'], 0, 300));
 $x = hent('PUT', "/api/arbeidsomrade/$AID/pakker/$P_ENK?versjon=begge", ['tilganger' => array_merge($PT, [['tjeneste' => $UT, 'handlinger' => ['read'], 'kilde' => 'enkelttilgang']])], n($NE));
 sjekk('utfaset tilgang sendt fra en eldre klient fjernes stille (200, ikke lagret)', $x['status'] === 200 && $lagretPk() === 2
@@ -958,7 +958,7 @@ sjekk('loggen har oppføringer for alle typer endringer', $x['status'] === 200 &
     'pakke.opprettet', 'pakke.endret', 'deling.fornyet', 'redaktor.invitert', 'redaktor.godtatt', 'redaktor.sendt', 'redaktor.trukket', 'redaktor.fjernet', 'eier.overfort'], $typer)) === 13, implode(',', array_unique($typer)));
 sjekk('nyeste først, med maskert redaktør', ($L[0]['type'] ?? '') === 'redaktor.fjernet' && ($L[0]['av'] ?? '') === 'p***@eksempel.kommune.no');
 $pe = array_values(array_filter($L, fn($e) => $e['type'] === 'pakke.opprettet' && $e['objekt'] === 'Skoleleder standard'))[0] ?? [];
-sjekk('detaljer som i skissen («Laget for rollen Skoleleder. 8 tjenester, 17 tilganger.»)', ($pe['detaljer'] ?? '') === 'Laget for rollen Skoleleder. 8 tjenester, 17 tilganger.', $pe['detaljer'] ?? '');
+sjekk('detaljer som i skissen («Laget for tilgangsprofilen Skoleleder. 8 tjenester, 17 tilganger.»)', ($pe['detaljer'] ?? '') === 'Laget for tilgangsprofilen Skoleleder. 8 tjenester, 17 tilganger.', $pe['detaljer'] ?? '');
 $re = array_values(array_filter($L, fn($e) => $e['type'] === 'rolle.opprettet' && $e['objekt'] === 'Skoleleder'))[0] ?? [];
 sjekk('rolle opprettet: innholdet beskrives', ($re['detaljer'] ?? '') === 'Tilgangspakken «SFO-leder» og den skreddersydde pakken «Personalleder».', $re['detaljer'] ?? '');
 $x = hent('GET', "/api/arbeidsomrade/$AID/logg?format=csv", null, n($NE));
@@ -1111,7 +1111,7 @@ foreach (['skadet' => fn(string $t) => substr($t, 0, -5), 'i et ukjent format' =
 
 echo "to redaktører samtidig: 409 når rollen eller pakken er endret siden den ble lest\n";
 $AID3 = hent('POST', '/api/arbeidsomrade', ['navn' => 'Samtidighet'], n($NE))['json']['arbeidsomrade']['id'] ?? '';
-foreach (['roller' => ['Rollen', 'behov', ['navn' => 'Felles']], 'pakker' => ['Pakken', 'beskrivelse', ['navn' => 'Felles',
+foreach (['roller' => ['Tilgangsprofilen', 'behov', ['navn' => 'Felles']], 'pakker' => ['Pakken', 'beskrivelse', ['navn' => 'Felles',
     'tilganger' => [['tjeneste' => 'udir-tilsyn-les', 'handlinger' => ['access'], 'kilde' => 'enkelttilgang']]]]] as $del => [$hva, $felt, $ny]) {
     $x = hent('POST', "/api/arbeidsomrade/$AID3/$del", $ny, n($NE));
     $lest = $x['json'][$del][0]['endret'] ?? '';
@@ -1373,6 +1373,9 @@ sjekk('drift: stakksporet i feilloggen får ikke med SMTP-passord eller token so
 $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller www.evil.no og evil.example.com/logg-inn – Oppvekst v2.0");');
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
+$x = hent('GET', '/api/eposter');
+sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 7 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
+    && !array_filter($x['json']['eposter'], fn($e) => $e['emne'] === '' || $e['tekst'] === '') && hent('POST', '/api/eposter')['status'] === 405, vis($x));
 echo "favoritter og varsler\n";
 array_map('unlink', glob("$LAGRING/grenser/*.json"));
 $FOLG = 'folger@eksempel.kommune.no';
@@ -1406,9 +1409,10 @@ $forN = substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $F
 $ut = [$varsle(time())];
 $ut[] = $varsle($i->getTimestamp() + 60, ['epost' => ['metode' => 'smtp', 'fra' => 'a@b.no', 'smtp' => ['vert' => '127.0.0.1', 'port' => 1, 'kryptering' => 'ingen']]]);
 $ut[] = $varsle($i->getTimestamp() + 120);
-$ut[] = $varsle($i->getTimestamp() + 86400 + 60);
+$ut[] = $varsle($i->getTimestamp() + 2 * 86400 - 3 * 3600); // kl. 04: forfalt siden i går
 $ut[] = $varsle($i->getTimestamp() + 2 * 86400 + 60);
-sjekk('varselet sendes etter kl. 07, ikke to ganger, og en feilet sending tas med dagen etter', array_map(fn($u) => preg_match('/sendt=(?:\[.*\n)?(\d)/', $u, $m) ? $m[1] : $u, $ut) === ['0', '0', '0', '1', '0'], implode(' | ', $ut));
+$ut[] = $varsle($i->getTimestamp() + 3 * 86400 + 60);
+sjekk('varselet sendes etter kl. 07, ikke to ganger, ikke om natta, og en feilet sending tas med senere', array_map(fn($u) => preg_match('/sendt=(?:\[.*\n)?(\d)/', $u, $m) ? $m[1] : $u, $ut) === ['0', '0', '0', '0', '1', '0'], implode(' | ', $ut));
 $brev = siste_epost($FOLG);
 sjekk('e-posten har endringene i pakken, nye og fjernede tjenester i den, og alt hos eieren', substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $FOLG\n") === $forN + 1
     && str_contains($brev, 'Emne: 4 endringer') && str_contains($brev, "Tilgangspakke: Lønn\n  Lagt til: Abc\n  https://tilganger.eksempel.no/#/pakke/lonn")

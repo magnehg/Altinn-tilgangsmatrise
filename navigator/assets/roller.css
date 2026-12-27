@@ -21,6 +21,10 @@
 .r-dempet { color: var(--muted); }
 .r-liten { font-size: 14px; margin: 0; }
 .r-mini { font-size: 13px; color: var(--muted); margin: 0; }
+.r-eposter { display: grid; gap: 12px; margin-top: 20px; max-width: 820px; }
+.r-eposter summary { cursor: pointer; font-weight: 600; }
+.r-eposter p { margin-top: 14px; }
+.r-eposter pre { margin: 10px 0 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .r-tekst { margin: 0; color: var(--text2); max-width: 75ch; }
 .r-ingress { margin-top: 10px; }
 .r-h2 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 24px; line-height: 1.2; }

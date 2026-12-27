@@ -280,18 +280,18 @@ export function modellRolle(d, x) {
 const kildeNavnSam = (k) => (k.type === 'enkelttilgang' ? 'Enkelttilgang' : k.navn);
 const KILDETYPE = { pakke: 'Tilgangspakke', rolle: 'Rolle (eldre valg)', skreddersydd: 'Skreddersydd pakke', enkelttilgang: 'Enkelttilgang' };
 function rolleTjenester(x, sam) {
-  return { tittel: 'Tjenester og handlinger', tekst: 'Samlet tilgang: alle tjenester og handlinger rollen gir, med kilden for hver.',
+  return { tittel: 'Tjenester og handlinger', tekst: 'Samlet tilgang: alle tjenester og handlinger tilgangsprofilen gir, med kilden for hver.',
     kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger', 'Kilder', 'Gis av flere'],
     rader: sam.tilganger.map((t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier', hlListe(x, t.handlinger), t.kilder.map(kildeNavnSam).join(', '), t.overlapp ? 'Ja' : '']),
-    tom: 'Rollen gir ingen tjenester ennå.' };
+    tom: 'Tilgangsprofilen gir ingen tjenester ennå.' };
 }
-const rolleKilder = (sam) => ({ tittel: 'Kilder til tilgangen', kolonner: ['Kilde', 'Type'], rader: sam.kilder.map((k) => [kildeNavnSam(k), KILDETYPE[k.type] || k.type]), tom: 'Rollen har ingen kilder ennå.' });
+const rolleKilder = (sam) => ({ tittel: 'Kilder til tilgangen', kolonner: ['Kilde', 'Type'], rader: sam.kilder.map((k) => [kildeNavnSam(k), KILDETYPE[k.type] || k.type]), tom: 'Tilgangsprofilen har ingen kilder ennå.' });
 const samTall = (a) => [['Tjenester', fmt(a.tjenester)], ['Tilganger', fmt(a.tilganger)], ['Tjenesteeiere', fmt(a.tjenesteeiere)], ['Kilder', fmt(a.kilder)], ['Gis av flere kilder', fmt(a.overlapp)]];
 
 export function modellEgenRolle(sam, ws, x) {
   const r = sam.rolle;
   return grunn('egen-rolle', x, {
-    id: r.id, typeNavn: 'Egen rolle', tittel: r.navn, ingress: sam.merknad,
+    id: r.id, typeNavn: 'Tilgangsprofil', tittel: r.navn, ingress: sam.merknad,
     felt: [['Arbeidsområde', ws.arbeidsomrade.navn], ...(r.behov ? [['Behov', r.behov]] : []), ...(r.ansvarlig ? [['Ansvarlig', r.ansvarlig]] : []), ...samTall(sam.antall)],
     seksjoner: [rolleKilder(sam), rolleTjenester(x, sam), kildeSeksjon('egen-rolle', x.kilder, x.hentet)],
   });
@@ -315,7 +315,7 @@ export function modellSkreddersydd(p, ws, x) {
   return grunn('skreddersydd', x, {
     id: p.id, typeNavn: 'Skreddersydd tilgangspakke', tittel: p.navn,
     ingress: p.beskrivelse || 'En skreddersydd tilgangspakke er en egen samling tilganger i arbeidsområdet. Ikke en funksjon i Altinn.',
-    felt: [['Arbeidsområde', ws.arbeidsomrade.navn], ['Brukes i roller', p.brukesI.length ? p.brukesI.map((id) => rolleNavn[id] || id).join(', ') : 'Ingen'],
+    felt: [['Arbeidsområde', ws.arbeidsomrade.navn], ['Brukes i tilgangsprofiler', p.brukesI.length ? p.brukesI.map((id) => rolleNavn[id] || id).join(', ') : 'Ingen'],
       ['Tjenester', fmt(p.antall.tjenester)], ['Tilganger', fmt(p.antall.tilganger)], ['Tjenesteeiere', fmt(p.antall.tjenesteeiere)]],
     seksjoner: [{ tittel: 'Tilganger i pakken', kolonner: SKR_KOL, rader: skrRader(p, ws, x), tom: 'Pakken har ingen tilganger ennå.' },
       kildeSeksjon('skreddersydd', x.kilder, x.hentet)],
@@ -327,22 +327,22 @@ export function modellArbeidsomrade(ws, samlet, x) {
   const roller = [...ws.roller].sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
   const pakker = [...ws.pakker].sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
   const s = [
-    { tittel: 'Roller', kolonner: ['Rolle', 'Behov', 'Ansvarlig', 'Tjenester', 'Tilganger'], rader: roller.map((r) => [r.navn, r.behov || '', r.ansvarlig || '', fmt(r.antall.tjenester), fmt(r.antall.tilganger)]), tom: 'Ingen roller ennå.' },
+    { tittel: 'Tilgangsprofiler', kolonner: ['Tilgangsprofil', 'Behov', 'Ansvarlig', 'Tjenester', 'Tilganger'], rader: roller.map((r) => [r.navn, r.behov || '', r.ansvarlig || '', fmt(r.antall.tjenester), fmt(r.antall.tilganger)]), tom: 'Ingen tilgangsprofiler ennå.' },
     { tittel: 'Skreddersydde tilgangspakker', kolonner: ['Pakke', 'Beskrivelse', 'Tjenester', 'Tilganger'], rader: pakker.map((p) => [p.navn, p.beskrivelse || '', fmt(p.antall.tjenester), fmt(p.antall.tilganger)]), tom: 'Ingen skreddersydde pakker ennå.' },
   ];
   for (const r of roller) {
     const sam = samlet[r.id];
     if (!sam) continue;
-    s.push({ tittel: 'Rolle: ' + r.navn, niva: 2, tekst: [r.behov, r.ansvarlig ? 'Ansvarlig: ' + r.ansvarlig : ''].filter(Boolean).join(' '), kolonner: ['Kilde', 'Type'],
-      rader: sam.kilder.map((k) => [kildeNavnSam(k), KILDETYPE[k.type] || k.type]), tom: 'Rollen har ingen kilder ennå.' });
+    s.push({ tittel: 'Tilgangsprofil: ' + r.navn, niva: 2, tekst: [r.behov, r.ansvarlig ? 'Ansvarlig: ' + r.ansvarlig : ''].filter(Boolean).join(' '), kolonner: ['Kilde', 'Type'],
+      rader: sam.kilder.map((k) => [kildeNavnSam(k), KILDETYPE[k.type] || k.type]), tom: 'Tilgangsprofilen har ingen kilder ennå.' });
     s.push({ ...rolleTjenester(x, sam), tittel: 'Tjenester og handlinger: ' + r.navn, niva: 3 });
   }
   for (const p of pakker) s.push({ tittel: 'Skreddersydd pakke: ' + p.navn, niva: 2, tekst: p.beskrivelse || '', kolonner: SKR_KOL, rader: skrRader(p, ws, x), tom: 'Pakken har ingen tilganger ennå.' });
   s.push(kildeSeksjon('arbeidsomrade', x.kilder, x.hentet));
   return grunn('arbeidsomrade', x, {
     id: ws.arbeidsomrade.id, typeNavn: 'Arbeidsområde', tittel: ws.arbeidsomrade.navn,
-    ingress: 'Egne roller og skreddersydde tilgangspakker i arbeidsområdet. Rollene finnes ikke i Altinn, men er lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
-    felt: [['Roller', fmt(roller.length)], ['Skreddersydde pakker', fmt(pakker.length)], ...(ws.arbeidsomrade.endret ? [['Sist endret', norskDato(ws.arbeidsomrade.endret)]] : [])],
+    ingress: 'Tilgangsprofiler og skreddersydde tilgangspakker i arbeidsområdet. Tilgangsprofilene finnes ikke i Altinn, men er lister som for eksempel kan brukes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ikke en funksjon i Altinn.',
+    felt: [['Tilgangsprofiler', fmt(roller.length)], ['Skreddersydde pakker', fmt(pakker.length)], ...(ws.arbeidsomrade.endret ? [['Sist endret', norskDato(ws.arbeidsomrade.endret)]] : [])],
     seksjoner: s,
   });
 }

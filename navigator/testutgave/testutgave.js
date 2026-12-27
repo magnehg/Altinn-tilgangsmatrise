@@ -40,7 +40,7 @@
     init = init || {};
     var metode = String(init.method || (input && input.method) || 'GET').toUpperCase();
     var forste = a.sti.split('/')[0];
-    var rolle = ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tilbakemelding'].indexOf(forste) >= 0;
+    var rolle = ['konto', 'arbeidsomrade', 'delt', 'innlegg', 'tilbakemelding', 'eposter'].indexOf(forste) >= 0;
     var svar = rolle
       ? modul('roller-lokal.js').then(function (m) { return m.svar(a.sti, a.qs, metode, hoderSomObjekt(init.headers), init.body); })
         .then(function (s) { return new Response(metode === 'HEAD' ? null : s.tekst, { status: s.status, headers: s.hoder }); })

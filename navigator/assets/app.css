@@ -102,7 +102,7 @@ svg { flex: none; }
 
 
 /* ---------- side og filterlinje ---------- */
-.side { flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 56px; }
+.side { flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 40px 56px; }
 .filterlinje {
   display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
   padding-bottom: 20px; border-bottom: 1px solid var(--l3);
@@ -324,7 +324,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 /* ---------- smale skjermer ---------- */
 @media (max-width: 900px) {
   .topp-indre { padding: 16px 20px; gap: 14px 20px; }
-  .side { padding: 16px 20px 40px; }
+  .side { padding: 0 20px 40px; }
   .bunn, html.full-bredde .bunn { padding-inline: 20px; }
   .h1 { font-size: 36px; }
   .kolonner { gap: 24px; margin-top: 20px; }
@@ -892,8 +892,14 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .topp-velg { flex: none; }
 .velg-for button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 40px; padding: 0 12px; white-space: nowrap; }
 .velg-for svg { width: 17px; height: 17px; stroke: currentColor; flex: none; }
-@media (max-width: 1199px) { .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 900px) { .topp-velg { display: none; } }
+/* Ikon og tekst på alle bredder; når det er trangt, får valget en egen linje under søket. */
+@media (max-width: 1099px) {
+  .topp-indre { flex-wrap: wrap; }
+  .topp-velg { order: 9; flex: 1 0 100%; }
+  .velg-for { display: flex; }
+  .velg-for button { flex: 1 1 auto; }
+}
+@media (max-width: 380px) { .velg-for { flex-wrap: nowrap; } .velg-for button { min-width: 0; padding: 0 3px; gap: 4px; font-size: 14px; } }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
 .forside-hoyre .todelt { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin: 14px 0 0; }
@@ -1038,7 +1044,8 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
    den). Hver rad er minst 30 px høy, 44 px med grov peker. Under 900 px er menyen en dialog i fullskjerm.
    Brødsmulene deler raden med knappen og visningsvalgene: de starter på 12rem og vokser til tekstens bredde, og en lang
    sti brytes inne i brødsmulene i stedet for at visningsvalgene får en egen linje. */
-.filterlinje { position: relative; }
+/* Hvitt felt i full bredde under toppen. border-image maler utenfor boksen uten å gi vannrett rulling. */
+.filterlinje { position: relative; padding-top: 16px; padding-bottom: 16px; border: 0; border-image: linear-gradient(var(--surface) calc(100% - 1px), var(--l3) 0) fill 0 / 0 / 0 100vw; }
 .omradevelger { display: flex; align-items: center; flex: none; }
 .omradevelger + .smuler { flex: 1 1 12rem; max-width: max-content; padding-left: 20px; border-left: 1px solid var(--l5); margin-left: -12px; }
 /* Datakart, Om og Egne roller: knappen er skjult, så brødsmulene står ved sidens marg uten skillestrek. */

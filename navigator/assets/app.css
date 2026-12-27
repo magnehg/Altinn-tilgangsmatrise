@@ -1595,7 +1595,9 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-piler polygon { fill: var(--saml-a); }
 .saml-piler polygon.saml-b { fill: var(--saml-b); }
 .saml-boks { display: grid; justify-items: start; gap: 8px; min-height: 48px; padding: 9px 14px; border: 2px solid var(--i2); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
-.saml-boks .saml-n { margin-right: 4px; font-size: 20px; }
+.saml-tittel { display: flex; align-items: baseline; gap: 8px; }
+.saml-boks .saml-n { font-size: 20px; }
+.saml-boks :is(.saml-n, .saml-ulik b) { flex: none; display: inline-block; min-width: calc(var(--sifre) * 1ch); font-variant-numeric: tabular-nums; text-align: right; }
 .saml-b-a { border-color: var(--saml-a); }
 .saml-b-b { border-color: var(--saml-b); }
 .saml-b-ulike { border-color: var(--ink); }

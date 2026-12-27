@@ -2883,11 +2883,12 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
     hls = handlinger();
     if (!SAML_VIS.some(([v]) => v === f.vis) && !hls.some((x) => 'hl-' + x.hl === f.vis)) { f.vis = 'forskjeller'; adresse(); }
     // Handlingene som skiller tjenestene i begge pakkene, med antall tjenester. Den vanligste først.
+    const sifre = (tall) => Math.max(...tall.map((k) => fmt(k).length)); // like brede tall, så teksten starter på samme sted
     const skiller = (hvem, felt) => {
       const n = {};
       for (const x of r.ulik) for (const hl of x[felt]) n[hl] = (n[hl] || 0) + 1;
       const l = Object.entries(n).sort((x, y) => y[1] - x[1]);
-      return l.map(([hl, k]) => { const d = [`<b>${fmt(k)}</b>`, `<span>Bare ${hvem}: ${esc(hlNavn(hl))}</span>`]; // tallet ytterst, som i figuren under
+      return l.map(([hl, k]) => { const d = [`<b style="--sifre:${sifre(l.map((x) => x[1]))}">${fmt(k)}</b>`, `<span>Bare ${hvem}: ${esc(hlNavn(hl))}</span>`]; // tallet ytterst, som i figuren under
         return `<span class="saml-ulik saml-kun-${hvem.toLowerCase()}">${(hvem === 'A' ? d : d.reverse()).join(' ')}</span>`; }).join('');
     };
     const antall = (k) => k.reduce((s, x) => s + r[x].length, 0);
@@ -2907,7 +2908,7 @@ ${pakker}
     const mest = Math.max(1, ...hls.flatMap((x) => [x.a, x.b])), tykk = (n) => (1.5 + n / mest * 13).toFixed(1);
     $('#saml-valg').innerHTML = `${figur('saml-f-tj', 'Hva pakkene gir', 'To piler betyr at tjenestene ligger i begge pakkene.',
       d.map(pakke((x, m) => `<dl class="saml-pakker"><dt>${m}<a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></dl>`)).join('\n'),
-      bokser.map(([v, k, navn, fra]) => boks(v, 'saml-b-' + v, fra, `<span><b class="saml-n">${fmt(antall(k))}</b> ${navn}</span>${v === 'ulike' ? `<span class="saml-skiller">${skiller('A', 'bareA')}${skiller('B', 'bareB')}</span>` : ''}`, antall(k) ? '' : ' disabled')).join(''))}
+      bokser.map(([v, k, navn, fra]) => boks(v, 'saml-b-' + v, fra, `<span class="saml-tittel"><b class="saml-n" style="--sifre:${sifre(bokser.map((b) => antall(b[1])))}">${fmt(antall(k))}</b> <span>${navn}</span></span>${v === 'ulike' ? `<span class="saml-skiller">${skiller('A', 'bareA')}${skiller('B', 'bareB')}</span>` : ''}`, antall(k) ? '' : ' disabled')).join(''))}
 ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere pil, jo flere tjenester. Størst forskjell står øverst.',
       d.map(pakke((x, m) => `<p class="saml-navn">${m}${esc(x.pakke.navn)}</p>`)).join('\n'),
       hls.map((x, i) => boks('hl-' + x.hl, 'saml-hb', (x.a ? 'a' : '') + (x.b ? 'b' : ''), `<b class="saml-ta"><span class="skjult">A: </span>${fmt(x.a)}</b><span>${esc(hlNavn(x.hl))}</span><b class="saml-tb"><span class="skjult">B: </span>${fmt(x.b)}</b>`, ` data-a="${tykk(x.a)}" data-b="${tykk(x.b)}"${skjul && i >= SAML_HL ? ' hidden' : ''}`)).join('') + (skjul ? `<button type="button" class="tf-lenkeknapp saml-flere">Vis ${hls.length - SAML_HL} handlinger til</button>` : '')) : ''}

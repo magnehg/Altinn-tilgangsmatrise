@@ -719,7 +719,7 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
 .tf-p-man .tf-pil-tekst { bottom: auto; top: 0.4em; }
 /* det pilene sier, som tekst for skjermlesere */
 .tf-flyt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@container tf (max-width: 499px) {
+@container tf (max-width: 529px) {
   .tf-rute { --ikon: 3.6em; --strek: 1.5px; grid-template-columns: 8.4em minmax(1.4em, 1fr) 8em minmax(1.4em, 1fr) 8em; font-size: clamp(8px, calc(100cqi / 28), 16px); }
   .tf-rute .tf-tekst, .tf-rute .tf-liten, .tf-pil-tekst, .tf-chips { display: none; }
   .tf-giver, .tf-hva, .tf-res { display: block; text-align: center; }
@@ -953,8 +953,8 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .velg-for button { padding: 0 8px; }
   .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-/* Smalt vindu: søkefeltet på linjen under, mens velgeren og tannhjulet står igjen ved logoen. Under 440 px er det ikke plass
-   til velgeren der, så den står ved siden av søkefeltet. */
+/* Smalt vindu: søkefeltet på linjen under, mens velgeren og tannhjulet står igjen ved logoen. Under 530 px er
+   velgeren ett ikon med nedtrekksliste. */
 @media (max-width: 799px) {
   .topp-indre { row-gap: 10px; }
   .merke { flex: 0 1 auto; min-width: 0; }
@@ -964,8 +964,9 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .topp-velg:not(:has(+ .roller-konto:not([hidden]))) ~ .verktoy { margin-left: 0; }
 }
 @media (min-width: 521px) and (max-width: 799px) { .merke-navn { font-size: 28px; } }
+@media (min-width: 521px) and (max-width: 579px) { .merke-navn { font-size: 22px; } .merke { column-gap: 8px; } }
 @media (max-width: 520px) { .merke-logo { width: 45px; height: 37px; } }
-@media (max-width: 499px) {
+@media (max-width: 529px) {
   .merke { gap: 7px; }
   .merke-logo { width: 39px; height: 32px; }
   .merke-navn { font-size: 21px; }
@@ -974,10 +975,18 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 @media (max-width: 439px) {
   .merke { margin-right: auto; }
   .merke-navn { font-size: 24px; }
-  .sok { flex: 1 1 160px; }
-  .topp-velg { order: 2; margin-left: 0; }
 }
-@media (max-width: 360px) { .topp-velg { display: none; } .sok { flex-basis: 100%; } }
+@media (max-width: 359px) { .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
+.velg-liste { display: none; }
+@media (max-width: 529px) {
+  .velg-for { display: none; }
+  .velg-liste { position: relative; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-radius: 8px; color: var(--accentInk); }
+  .velg-liste .kloss { display: block; width: 28px; height: 28px; }
+  .velg-liste > svg { width: 14px; height: 14px; stroke: currentColor; }
+  .velg-liste select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+  .velg-liste:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+  .topp-indre > .verktoy { column-gap: 14px; }
+}
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
 .forside-hoyre .todelt { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; gap: 0; margin: 14px 0 0; }

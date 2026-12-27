@@ -450,7 +450,8 @@ const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data
 const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 function byggInnstillinger() {
-  $('#topp-velg').innerHTML = velgFor();
+  $('#topp-velg').innerHTML = velgFor() + velgForListe();
+  $('#velg-for-liste').addEventListener('change', (e) => endreFilter('for', e.target.value));
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
 <p class="innst-ingress">Endringer gjelder straks og lagres i denne nettleseren.</p>
@@ -473,6 +474,8 @@ ${bryterValg('bredde-bryter', 'Full sidebredde', 'Bruker hele bredden i vinduet 
 function tegnInnstillinger() {
   const sett = (navn, verdi) => innstPanel.querySelectorAll(`input[name="${navn}"]`).forEach((r) => { r.checked = r.value === verdi; });
   sett('for', tilstand.for);
+  const liste = $('#velg-for-liste');
+  if (liste) { liste.value = tilstand.for; $('#velg-for-ikon').innerHTML = kloss(tilstand.for); }
   document.querySelectorAll('[data-velg-for]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.velgFor === tilstand.for)));
   sett('tema', gjeldendeTema());
   const b = $('#tilgjengelig-bryter');
@@ -1298,6 +1301,8 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
 ]).join('\n');
 /** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
+/** På smal skjerm: ett ikon som åpner nettleserens egen nedtrekksliste. */
+const velgForListe = () => `<div class="velg-liste"><span id="velg-for-ikon"></span>${ikon.apne}<select id="velg-for-liste" aria-label="Velg hva du vil se">${DATA_FOR.map(([v]) => `<option value="${v}">${GJELDER[v]}</option>`).join('')}</select></div>`;
 const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${kloss(v === 'virksomhet' || v === 'person' ? v : 'alle')}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.

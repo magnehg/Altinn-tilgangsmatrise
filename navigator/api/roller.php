@@ -957,6 +957,9 @@ function r_konto_rydd(string $kid, bool $inaktiv = false): bool
     if (!$inaktiv && (($k['folger']['favoritter'] ?? []) !== [] || isset($k['passord']) || ($k['koblinger'] ?? []) !== [])) {
         return false;
     }
+    if (!$inaktiv && isset($k['minSide']) && ($k['nokler'] ?? []) !== []) {
+        return false; // innlogget på Min side: skal ikke logges ut fordi en invitasjon trekkes tilbake
+    }
     r_slett_koblinger($k);
     foreach ($k['nokler'] ?? [] as $h) {
         r_slett(rsti('nokler', "$h.json"));
@@ -1995,7 +1998,9 @@ function r_rydd(bool $tving = false): array
             $tall['nokler']++;
             if ($n !== null && ($k = r_uten_skadet(fn() => r_konto((string) $n['konto']))) !== null) {
                 $k['nokler'] = array_values(array_diff($k['nokler'] ?? [], [basename($f, '.json')]));
+                $sist = filemtime(rsti('kontoer', $k['id'] . '.json'));
                 r_lagre_konto($k);
+                touch(rsti('kontoer', $k['id'] . '.json'), $sist); // tiden sier når kontoen sist ble brukt, se under
             }
         }
     }
@@ -2870,11 +2875,11 @@ function r_lenke_bruk(): array
         $ugyldig();
     }
     if ($l['brukt'] !== null) {
-        throw new RFeil('Hver innloggingslenke kan bare brukes én gang. Be om en ny lenke for å logge inn her.', 410, 'brukt');
+        throw new RFeil('Hver innloggingslenke kan bare brukes én gang. Be om en ny lenke for å logge inn her.', 410, 'brukt', ['minSide' => $l['type'] === 'konto']);
     }
     if ((int) $l['utloper'] < time()) {
         throw new RFeil($l['type'] === 'invitasjon' ? 'Invitasjonen er utløpt. Be eieren sende den på nytt.'
-            : 'Innloggingslenker virker i 30 minutter. Denne lenken er eldre enn det. Be om en ny lenke.', 410, 'utlopt');
+            : 'Innloggingslenker virker i 30 minutter. Denne lenken er eldre enn det. Be om en ny lenke.', 410, 'utlopt', ['minSide' => $l['type'] === 'konto']);
     }
     $l['brukt'] = time();
     r_lagre_lenke($hash, $l);
@@ -2893,6 +2898,9 @@ function r_lenke_bruk(): array
         }
         unset($l['epost']);
         r_lagre_lenke($hash, $l);
+        if ($l['type'] === 'konto') {
+            $k['minSide'] = true;
+        }
         // Koblingen lages bare i nettleseren som startet innloggingen. Ellers kunne noen fått koblet sin konto til en annens adresse.
         if (isset($l['kobling']) && is_string($b['bind'] ?? null) && hash_equals($l['bind'], r_hash($b['bind']))) {
             r_koble($k, $l['kobling']);
@@ -2979,7 +2987,7 @@ function r_konto_slett(): array
     $k['arbeidsomrader'] = [];
     $k['invitasjoner'] = [];
     r_slett_koblinger($k);
-    unset($k['folger'], $k['passord'], $k['koblinger']);
+    unset($k['folger'], $k['passord'], $k['koblinger'], $k['minSide']);
     r_lagre_konto($k);
     r_konto_rydd($k['id']);
     return [200, ['slettet' => true]];

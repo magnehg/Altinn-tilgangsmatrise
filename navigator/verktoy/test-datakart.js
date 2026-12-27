@@ -4447,11 +4447,11 @@ const grafen = (side) => side.evaluate(() => {
     await ms.click('.tf-stor'); await ms.click('.tf-dialog .lukk'); await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
     sjekk('figuren [390 px]: «Vis større» åpner hele figuren med lenker, Esc og Lukk lukker, og fokus går tilbake', !stor.inert && stor.lenker >= 4 && stor.rull && stor.side <= 0 && stor.innenfor && etterStor && tilgjStor.length === 0, JSON.stringify(stor) + etterStor + beskrivBrudd(tilgjStor));
     const topp = {};
-    for (const w of [1440, 1100, 1080, 1079, 900, 756, 700, 390]) { await ms.setViewportSize({ width: w, height: 844 }); await ms.waitForTimeout(100);
+    for (const w of [1440, 1100, 1080, 1079, 900, 800, 756, 700, 390]) { await ms.setViewportSize({ width: w, height: 844 }); await ms.waitForTimeout(100);
       topp[w] = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), midt = ['.merke', '.sok', '.topp-velg', '#innst-knapp'].map((s) => r(s).top + r(s).height / 2);
         const linje = (e) => { const o = document.createRange(), sk = e.querySelector('.skjult'); o.selectNodeContents(e); const u = o.getBoundingClientRect(); if (!sk) return u; o.setEndBefore(sk); const v = o.getBoundingClientRect(), sl = e.lastChild.nodeType === 3 ? (o.selectNodeContents(e.lastChild), o.getBoundingClientRect().right) : v.right; return { top: v.top, height: v.height, left: v.left, right: Math.max(v.right, sl) }; }, l = [document.querySelector('.bunn-data span'), document.querySelector('.bunn-data a'), ...document.querySelectorAll('.bunn-privat p')].map(linje), m = (x) => x.top + x.height / 2;
         return { rad: Math.max(...midt) - Math.min(...midt) <= 4, likt: Math.abs(m(l[0]) - m(l[2])) <= 2 && Math.abs(m(l[1]) - m(l[3])) <= 2, sentrert: l.slice(2).every((x) => Math.abs(x.left + x.right - innerWidth) <= 2) }; }); }
-    sjekk('toppfeltet: logo, søk, velger og tannhjul på én rad ned til 700 px', Object.entries(topp).every(([w, x]) => +w < 700 || x.rad), JSON.stringify(topp));
+    sjekk('toppfeltet: logo, søk, velger og tannhjul på én rad ned til 800 px', Object.entries(topp).every(([w, x]) => +w < 800 || x.rad), JSON.stringify(topp));
     sjekk('bunnteksten: de to linjene på hver side er på høyde med hverandre fra 1080 px, og sentrert under', Object.entries(topp).every(([w, x]) => (+w >= 1080 ? x.likt : x.sentrert)), JSON.stringify(topp));
     await mk.close();
   }
@@ -4702,7 +4702,7 @@ const grafen = (side) => side.evaluate(() => {
         topp: document.querySelector('.topp').innerText, navn: k.textContent.trim(), popup: k.getAttribute('aria-haspopup'), apen: k.getAttribute('aria-expanded'), boble: k.dataset.boble, besk: k.getAttribute('aria-describedby'), borte: !document.querySelector('#innst-prikk, #utvalg, #detaljert-topp'),
         omBunn: !!document.querySelector('#bunn-data a[href="/om"]') && /Versjon \d+\.\d+\.\d+/.test(document.querySelector('#bunn-data').textContent), omForside: !!document.querySelector('#innhold .forside-om a[href="/om"]'), ramme: getComputedStyle(k).borderTopWidth, flate: getComputedStyle(k).backgroundColor, ikon: (() => { const g = k.querySelector('svg'), c = getComputedStyle(g); return [g.getBoundingClientRect().width, c.stroke]; })(), tekst: k.querySelector('.innst-tekst').getBoundingClientRect().width, bredde: k.getBoundingClientRect().width };
     });
-    sjekk('toppfeltet: søkefeltet fyller plassen mellom navnet og velgeren, og Innstillinger står rett etter den', t0.linje && t0.sok[0] - t0.merke < 30 && t0.velg[0] - t0.sok[1] < 30 && t0.knapp[0] - t0.velg[1] < 30 && t0.sok[1] - t0.sok[0] > 500 && t0.knapp[2] >= 44, JSON.stringify(t0));
+    sjekk('toppfeltet: søkefeltet fyller plassen mellom navnet og velgeren, og Min side og Innstillinger står rett etter den', t0.linje && t0.sok[0] - t0.merke < 30 && t0.velg[0] - t0.sok[1] < 30 && t0.knapp[0] - t0.velg[1] < 74 && t0.sok[1] - t0.sok[0] > 500 && t0.knapp[2] >= 44, JSON.stringify(t0));
     sjekk('Innstillinger-knappen: bare tannhjulet (3D), uten ramme og flate, og 44 × 44 px', t0.ramme === '0px' && t0.flate === 'rgba(0, 0, 0, 0)' && t0.ikon[0] === 28 && t0.tekst <= 1 && t0.bredde === 44, JSON.stringify([t0.ramme, t0.flate, t0.ikon, t0.tekst, t0.bredde]));
     sjekk('toppfeltet: verken «Data for» eller «Om dataene» (lenken står på forsiden og i bunnteksten)', !/Data for|Om dataene/.test(t0.topp) && t0.omBunn && t0.omForside, t0.topp.replace(/\s+/g, ' '));
     sjekk('Innstillinger-knappen: navn, aria-haspopup, aria-expanded og forklaringsboble; prikken, brikken «Data for» og bryteren i filterraden finnes ikke', t0.navn === 'Innstillinger' && t0.popup === 'dialog' && t0.apen === 'false' && !!t0.boble && !t0.besk && t0.borte, JSON.stringify(t0));
@@ -4982,10 +4982,10 @@ const grafen = (side) => side.evaluate(() => {
       await s.goto(BASIS + '/#/'); await s.waitForSelector('#hoyre .boks'); await rolig(s);
       const m = await s.evaluate(() => {
         const r = (e) => e.getBoundingClientRect(), k = [...document.querySelectorAll('[data-velg-for]')], bk = [...document.querySelectorAll('#hoyre .boks')];
-        return { vises: k.every((e) => e.checkVisibility()), linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
+        return { vises: k.every((e) => e.checkVisibility()), liste: document.querySelector('#velg-for-liste').checkVisibility() && document.querySelector('#velg-for-liste').value === localStorage.getItem('navigator-for') && new Set(['.topp-velg', '#konto-knapp', '#innst-knapp'].map((q) => Math.round(r(document.querySelector(q)).top))).size === 1, linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
           delt: [...document.querySelectorAll('#hoyre .boks h3 span:last-child')].some((e) => r(e).height > parseFloat(getComputedStyle(e).lineHeight) * 1.5), rull: document.documentElement.scrollWidth - innerWidth };
       });
-      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde > 360) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === (f === 'alle' ? 2 : 1) && !m.delt && m.rull <= 0, JSON.stringify(m));
+      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde >= 530) && m.liste === (bredde < 530) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === (f === 'alle' ? 2 : 1) && !m.delt && m.rull <= 0, JSON.stringify(m));
       await s.context().close();
     }
 

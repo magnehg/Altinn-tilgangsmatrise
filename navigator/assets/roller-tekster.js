@@ -177,6 +177,7 @@ export const T = {
   /* ---------- RS01 logg inn ---------- */
   fortsettMed: (navn) => `Fortsett med ${navn}`,
   eller: 'eller',
+  loggInnIngressFlere: 'Velg hvordan du vil logge inn.',
   loggInnMinSide: 'Lagre favoritter, få varsler og se nytt om det du følger.',
   loggInnMinSideHjelp: 'Du trenger ikke passord. Lenken logger deg inn i denne nettleseren. Er du ny, lages kontoen når du åpner den.',
   nyEllerGlemt: 'Er du ny, eller har du glemt passordet? Be om en innloggingslenke. Passord velger du på Min side.',
@@ -593,7 +594,7 @@ export const T = {
     'Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, får redaktørene varsel på e-post, og det slettes 30 dager etter.',
     'Endringsloggen beholdes i 12 måneder.',
     'Innloggingslenker virker i 30 minutter og slettes etter 24 timer, brukt eller ikke. Invitasjoner virker i 7 dager.',
-    'E-postadresser lagres bare så lenge personen er redaktør eller har varsler på, og ligger i en egen kontofil – ikke i arbeidsområdet.',
+    'E-postadresser lagres bare så lenge personen er redaktør eller har varsler på, eller bruker Min side, og ligger i en egen kontofil – ikke i arbeidsområdet.',
   ],
   lesMerOm: 'Les mer om personvern på ',
   omSidenKort: 'Om-siden',

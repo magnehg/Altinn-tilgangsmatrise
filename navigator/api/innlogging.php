@@ -106,6 +106,7 @@ function r_logg_inn(string $epost, ?array $kobling = null): array
         r_koble($k, $kobling);
     }
     $nokkel = r_ny_nokkel($k);
+    $k['minSide'] = true;
     r_lagre_konto($k);
     return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'minSide' => true]];
 }
@@ -125,6 +126,15 @@ function r_krev_fersk(array $k, bool $utenPassord = false): void
     }
 }
 
+/** Logger ut andre nettlesere: har noen andre vært inne, er de ute nå. */
+function r_logg_ut_andre(array &$k): void
+{
+    foreach (array_diff($k['nokler'], [$k['_nokkel']]) as $h) {
+        r_slett(rsti('nokler', "$h.json"));
+    }
+    $k['nokler'] = [$k['_nokkel']];
+}
+
 /** Beskjed om endringen til adressen. Endringen gjelder også om e-posten ikke kommer fram. */
 function r_meld_endring(string $epost, string $hva): void
 {
@@ -138,7 +148,7 @@ function r_meld_endring(string $epost, string $hva): void
 
 function r_brev_endring(string $hva): array
 {
-    return ['Innloggingen din på tilganger.no er endret', "Hei!\n\n$hva\n\nVar det ikke deg? Logg inn med en lenke på e-post, og velg nytt passord eller fjern koblingen på Min side:\n"
+    return ['Innloggingen din på tilganger.no er endret', "Hei!\n\n$hva\n\nVar det ikke deg? Logg inn med en lenke på e-post, og gå til Min side. Koble fra det du ikke kjenner igjen, og velg nytt passord hvis du bruker det. Da logges andre nettlesere ut:\n"
         . r_basis_url() . "#/roller/logg-inn\n\nHilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n"];
 }
 
@@ -192,7 +202,7 @@ function r_passord_sett(): array
     if (mb_strlen($nytt) < R_PASSORD_MIN) {
         throw new RFeil('Passordet må ha minst ' . R_PASSORD_MIN . ' tegn.', 400, 'passord');
     }
-    if (count(array_unique(mb_str_split(mb_strtolower($nytt)))) < 5 || str_contains(mb_strtolower($nytt), explode('@', $k['epost'])[0])
+    if (count(array_unique(mb_str_split(mb_strtolower($nytt)))) < 5 || (strlen($navn = explode('@', $k['epost'])[0]) >= 4 && str_contains(mb_strtolower($nytt), $navn))
         || preg_match('/^(passord|password|qwerty|tilganger)[\W\d_]*$/i', $nytt)) {
         throw new RFeil('Passordet er for lett å gjette. Bruk for eksempel fire tilfeldige ord.', 400, 'passord');
     }
@@ -216,11 +226,7 @@ function r_passord_sett(): array
         throw new RFeil('Passordet er endret et annet sted. Prøv igjen.', 409, 'endret');
     }
     $k['passord'] = $hash;
-    // Andre nettlesere logges ut: har noen andre vært inne, er de ute nå.
-    foreach (array_diff($k['nokler'], [$k['_nokkel']]) as $h) {
-        r_slett(rsti('nokler', "$h.json"));
-    }
-    $k['nokler'] = [$k['_nokkel']];
+    r_logg_ut_andre($k);
     r_lagre_konto($k);
     r_meld_endring($k['epost'], $gammelt === null ? 'Du kan nå logge inn med passord.' : 'Passordet ditt er endret. Andre nettlesere er logget ut.');
     return [200, r_innlogging_vis($k)];
@@ -229,8 +235,13 @@ function r_passord_sett(): array
 function r_passord_fjern(): array
 {
     $k = r_innlogget();
-    unset($k['passord']);
-    r_lagre_konto($k);
+    if (isset($k['passord'])) {
+        r_krev_fersk($k, true); // ellers kunne kravet om det gamle passordet omgås
+        unset($k['passord']);
+        r_logg_ut_andre($k);
+        r_lagre_konto($k);
+        r_meld_endring($k['epost'], 'Passordet ditt er fjernet. Andre nettlesere er logget ut.');
+    }
     return [200, r_innlogging_vis($k)];
 }
 
@@ -270,7 +281,9 @@ function r_ekstern_fjern(string $l): array
     if (isset($k['koblinger'][$l])) {
         r_slett(rsti('koblinger', $k['koblinger'][$l] . '.json'));
         unset($k['koblinger'][$l]);
+        r_logg_ut_andre($k);
         r_lagre_konto($k);
+        r_meld_endring($k['epost'], 'Du kan ikke lenger logge inn med ' . R_LEVERANDORER[$l]['navn'] . '. Andre nettlesere er logget ut.');
     }
     return [200, r_innlogging_vis($k)];
 }
@@ -298,7 +311,7 @@ function r_ekstern_start(): array
         'utloper' => time() + R_EKSTERN_LEVETID, 'brukt' => null, 'nonce' => r_token(), 'verifier' => r_token()];
     if (($b['koble'] ?? false) === true) {
         $k = r_innlogget();
-        r_krev_fersk($k);
+        r_krev_fersk($k, isset($k['passord']));
         $data['koble'] = $k['id'];
     }
     $state = r_token();
@@ -318,7 +331,7 @@ function r_ekstern_retur(): array
     return [0, []];
 }
 
-/** Lenkefilen for en påbegynt innlogging. Den kan bare brukes av nettleseren som startet, og bare én gang. */
+/** Lenkefilen for en påbegynt innlogging. Den kan bare brukes av nettleseren som startet. */
 function r_ekstern_ta(array $b, string $type): array
 {
     $feil = fn() => throw new RFeil('Innloggingen ble avbrutt eller tok for lang tid. Prøv igjen.', 410, 'utlopt');
@@ -327,7 +340,6 @@ function r_ekstern_ta(array $b, string $type): array
     if ($l === null || $l['type'] !== $type || (int) $l['utloper'] < time() || !hash_equals($l['bind'], r_bind($b['bind'] ?? null))) {
         $feil();
     }
-    r_slett(rsti('lenker', r_hash($state) . '.json'));
     return $l;
 }
 
@@ -335,6 +347,7 @@ function r_ekstern_inn(): array
 {
     $b = r_kropp();
     $l = r_ekstern_ta($b, 'ekstern');
+    r_slett(rsti('lenker', r_hash($b['state']) . '.json')); // brukes bare én gang
     $navn = $l['leverandor'];
     $lev = r_leverandor($navn) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
     $kode = $b['kode'] ?? null;
@@ -374,28 +387,27 @@ function r_ekstern_inn(): array
         }
         return $svar;
     }
-    if ($epost !== null) {
-        return r_ekstern_bekreft($epost, $kobling, $l['bind']);
-    }
+    // Adressen må bekreftes. state virker til den utløper, så lenken kan sendes på nytt eller til en annen adresse.
     $state = r_token();
     r_lagre_lenke(r_hash($state), ['type' => 'ekstern-epost', 'kobling' => $kobling, 'bind' => $l['bind'], 'opprettet' => time(),
         'utloper' => time() + R_EKSTERN_LEVETID, 'brukt' => null]);
-    return [200, ['trengerEpost' => $state, 'leverandor' => $navn]];
+    return $epost === null ? [200, ['trengerEpost' => $state, 'leverandor' => $navn]] : r_ekstern_bekreft($epost, $kobling, $l['bind'], $state);
 }
 
 function r_ekstern_epost(): array
 {
     $b = r_kropp();
     $epost = r_normal_epost($b['epost'] ?? null);
+    r_grense('ip|' . r_ip(), (int) rk()['grenser']['ipPerTime']);
     $l = r_ekstern_ta($b, 'ekstern-epost');
-    return r_ekstern_bekreft($epost, $l['kobling'], $l['bind']);
+    return r_ekstern_bekreft($epost, $l['kobling'], $l['bind'], $b['state']);
 }
 
 /** Sender den vanlige engangslenken. Koblingen lages når den åpnes i den samme nettleseren (se r_lenke_bruk). */
-function r_ekstern_bekreft(string $epost, array $kobling, string $bind): array
+function r_ekstern_bekreft(string $epost, array $kobling, string $bind, string $state): array
 {
     [, $svar] = r_lenke_til($epost, ['kobling' => $kobling, 'bind' => $bind]);
-    return [202, ['bekreft' => $epost] + $svar];
+    return [202, ['bekreft' => $epost, 'state' => $state] + $svar];
 }
 
 /** Kaller leverandøren og gir svaret som JSON-objekt. */
@@ -451,14 +463,15 @@ function r_ekstern_hvem(string $navn, array $lev, array $l, string $kode): array
 
 /**
  * Om leverandøren går god for at personen har adressen nå. Google gjør det for Gmail og for domener de drifter (hd). I
- * Microsoft Entra kan en administrator skrive hvilken som helst adresse, så bare private kontoer og adresser i et bekreftet
- * domene (xms_edov) godtas. Facebook lover det ikke.
+ * Microsoft Entra kan en administrator skrive hvilken som helst adresse, så bare Microsofts egne domener og adresser i et
+ * bekreftet domene (xms_edov) godtas. En privat Microsoft-konto kan ha en jobbadresse personen ikke har lenger. Facebook
+ * lover det ikke.
  */
 function r_ekstern_sikker_epost(string $navn, array $c, string $epost): bool
 {
     return match ($navn) {
         'google' => in_array($c['email_verified'] ?? false, [true, 'true'], true) && (str_ends_with($epost, '@gmail.com') || ($c['hd'] ?? '') !== ''),
-        'microsoft' => $c['tid'] === R_MS_PRIVAT || in_array($c['xms_edov'] ?? false, [true, 'true', 1, '1'], true),
+        'microsoft' => ($c['tid'] === R_MS_PRIVAT && preg_match('/@(outlook\.com|hotmail\.(com|no)|live\.(com|no)|msn\.com)\z/', $epost)) || in_array($c['xms_edov'] ?? false, [true, 'true', 1, '1'], true),
         default => false,
     };
 }

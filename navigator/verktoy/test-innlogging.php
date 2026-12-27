@@ -51,7 +51,7 @@ $konfig($KONFIG);
 $prosesser = [];
 foreach ([[$PORT, ['-t', $NAV, "$NAV/router.php"]], [$PORT + 1, [__FILE__]]] as [$p, $arg]) {
     $ut = ['file', "$TMP/server.log", 'a'];
-    $prosesser[] = proc_open([PHP_BINARY, '-d', 'opcache.enable_cli=0', '-S', "127.0.0.1:$p", ...$arg], [['file', '/dev/null', 'r'], $ut, $ut], $ror, null,
+    $prosesser[] = proc_open([PHP_BINARY, '-d', 'opcache.enable=0', '-S', "127.0.0.1:$p", ...$arg], [['file', '/dev/null', 'r'], $ut, $ut], $ror, null,
         ['DATANAVIGATOR_KONFIG' => "$TMP/konfig.php", 'LEV_MAPPE' => $TMP] + getenv());
     for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $p) === false; $i++) {
         usleep(100000);
@@ -159,12 +159,21 @@ sjekk('uten innlogging: 401', kall('GET', 'konto/nytt')['s'] === 401);
 $r = kall('POST', 'konto/lenke', ['epost' => 'arbeid@eksempel.no']);
 sjekk('uten til=min-side lages arbeidsområdet som før', is_string(kall('POST', 'konto/inn', ['token' => siste_token('arbeid@eksempel.no')])['arbeidsomrade']));
 
+$eier = kall('POST', 'konto/lenke', ['epost' => 'eier@eksempel.no']);
+$eier = kall('POST', 'konto/inn', ['token' => siste_token('eier@eksempel.no')]);
+$tom = med_lenke('tom@eksempel.no')['nokkel'];
+$sti = 'arbeidsomrade/' . $eier['arbeidsomrade'] . '/redaktorer';
+$r = kall('POST', $sti, ['epost' => 'tom@eksempel.no'], $eier['nokkel']);
+$mid = current(array_filter(kall('GET', 'arbeidsomrade/' . $eier['arbeidsomrade'], null, $eier['nokkel'])['medlemmer'] ?? [], fn($m) => $m['rolle'] !== 'eier'))['id'] ?? '';
+$r = kall('DELETE', "$sti/$mid", [], $eier['nokkel']);
+sjekk('en invitasjon som trekkes tilbake, logger ikke ut personen', $mid !== '' && $r['s'] === 200 && kall('GET', 'konto', null, $tom)['s'] === 200, [$mid, $r]);
+
 echo "Passord\n";
 $P = 'fire blå hester løper';
 $sett = fn(string $p, string $nk, array $mer = []) => kall('PUT', 'konto/passord', ['passord' => $p] + $mer, $nk);
 $inn = fn(string $p, string $e = 'ola@eksempel.no') => kall('POST', 'konto/passord/inn', ['epost' => $e, 'passord' => $p]);
 sjekk('for kort', $sett('kort', $n)['s'] === 400);
-sjekk('for lett: samme tegn, adressen, kjent ord', $sett('aaaaaaaaaaaaaa', $n)['s'] === 400 && $sett('hei-ola-heisann', $n)['s'] === 400 && $sett('Password123!', $n)['s'] === 400);
+sjekk('for lett: samme tegn, adressen, kjent ord', $sett('aaaaaaaaaaaaaa', $n)['s'] === 400 && $sett('hei-eier-heisann', $eier['nokkel'])['s'] === 400 && $sett('Password123!', $n)['s'] === 400);
 $r = $sett($P, $n);
 sjekk('passordet lagres', $r['s'] === 200 && $r['passord'] === true, $r);
 sjekk('passordet står ikke i lagringen', !str_contains((string) shell_exec('cat ' . escapeshellarg($L) . '/kontoer/*'), 'hester'));
@@ -181,6 +190,8 @@ $r = $sett('et helt nytt passord', $np, ['gammelt' => $P]);
 sjekk('riktig gammelt passord', $r['s'] === 200, $r);
 sjekk('andre nettlesere er logget ut', kall('GET', 'konto', null, $n)['s'] === 401 && kall('GET', 'konto', null, $np)['s'] === 200);
 sjekk('det gamle passordet virker ikke', $inn($P)['s'] === 401);
+sjekk('… og kan ikke omgå det ved å fjerne passordet eller koble til', (kall('DELETE', 'konto/passord', [], $np)['kode'] ?? '') === 'fersk'
+    && (ekstern('google', $google('ond', 'ond@gmail.com'), $np)['kode'] ?? '') === 'fersk');
 $n = med_lenke('ola@eksempel.no')['nokkel'];
 sjekk('glemt passord: ny lenke, så nytt passord', $sett($P, $n)['s'] === 200);
 foreld();
@@ -189,6 +200,8 @@ for ($i = 0; $i < 10; $i++) {
     $r = $inn('gjetter i vei');
 }
 sjekk('gjetting stoppes, også med riktig passord', $inn($P)['s'] === 429);
+sjekk('gammel innlogging kan ikke fjerne passordet', (kall('DELETE', 'konto/passord', [], $n)['kode'] ?? '') === 'fersk');
+$n = med_lenke('ola@eksempel.no')['nokkel'];
 sjekk('passordet kan fjernes', kall('DELETE', 'konto/passord', [], $n)['passord'] === false);
 
 echo "Google\n";
@@ -219,6 +232,8 @@ sjekk('Google Workspace (hd) trenger ikke bekreftelse', isset(ekstern('google', 
 
 echo "Microsoft\n";
 sjekk('privat konto', isset(ekstern('microsoft', $ms('m1', 'siv@outlook.com', $PRIVAT))['nokkel']));
+$r = ekstern('microsoft', $ms('m4', 'siv@kommune.no', $PRIVAT));
+sjekk('privat konto med jobbadresse må bekreftes', $r['s'] === 202 && !isset($r['nokkel']), $r);
 $r = ekstern('microsoft', $ms('m2', 'kari@gmail.com', $ENTRA));
 sjekk('Entra kan ikke påstå en annens adresse', $r['s'] === 202 && !isset($r['nokkel']), $r);
 sjekk('Entra med bekreftet domene', isset(ekstern('microsoft', $ms('m3', 'jo@firma.no', $ENTRA, ['xms_edov' => true]))['nokkel']));
@@ -234,6 +249,7 @@ sjekk('bare i den samme nettleseren', kall('POST', 'konto/ekstern/epost', ['stat
 $r = kall('POST', 'konto/ekstern/epost', ['state' => $t, 'bind' => $bind, 'epost' => 'tor@eksempel.no']);
 sjekk('lenken sendes', $r['s'] === 202 && $r['bekreft'] === 'tor@eksempel.no', $r);
 $r = kall('POST', 'konto/inn', ['token' => siste_token('tor@eksempel.no'), 'bind' => $bind]);
+sjekk('lenken kan sendes på nytt', kall('POST', 'konto/ekstern/epost', ['state' => $t, 'bind' => $bind, 'epost' => 'tor@eksempel.no'])['s'] === 202);
 sjekk('og kontoen kobles', isset($r['nokkel']) && isset(ekstern('facebook', ['id' => 'f2'])['nokkel']), $r);
 
 echo "Koble til og fra på Min side\n";
@@ -242,8 +258,9 @@ sjekk('innlogget: kobles til, også med en annen adresse', ($r['koblet'] ?? '') 
 sjekk('og gir riktig konto', (ekstern('microsoft', $ms('m9', 'noe-annet@firma.no', $ENTRA))['epost'] ?? '') === 'kari@gmail.com');
 $r = ekstern('google', $google('g2', 'ola@eksempel.no'), $nk);
 sjekk('en konto som er koblet til en annen, avvises', $r['s'] === 409, $r);
+$annen = ekstern('microsoft', $ms('m9', 'noe-annet@firma.no', $ENTRA))['nokkel'];
 $r = kall('DELETE', 'konto/ekstern/microsoft', [], $nk);
-sjekk('kobles fra', $r['koblinger'] === ['google'], $r);
+sjekk('kobles fra, og den som var inne med den, logges ut', $r['koblinger'] === ['google'] && kall('GET', 'konto', null, $annen)['s'] === 401, $r);
 sjekk('da logger den ikke lenger inn', !isset(ekstern('microsoft', $ms('m9', 'noe-annet@firma.no', $ENTRA))['nokkel']));
 foreld();
 sjekk('gammel innlogging kan ikke koble til', (ekstern('microsoft', $ms('m9', 'x@firma.no', $ENTRA), $nk)['kode'] ?? '') === 'fersk');

@@ -333,6 +333,8 @@ sjekk('status 200', $r['status'] === 200);
 sjekk('form', har_nokler($t, ['tjeneste', 'eier', 'gisAv']) && har_nokler($t['tjeneste'], ['id', 'tittel', 'beskrivelse', 'eier', 'eierId', 'type', 'lenke', 'altinnApp', 'gjelderFor']));
 sjekk('gis av 7 pakker', count($t['gisAv']['pakker'] ?? []) === 7, (string) count($t['gisAv']['pakker'] ?? []));
 sjekk('pakkene har handlinger og område', har_nokler($t['gisAv']['pakker'][0] ?? null, ['id', 'navn', 'omrade', 'handlinger']));
+$ar = array_column($t['gisAv']['pakker'], 'roller', 'id');
+sjekk('pakkene har rollene de følger av, som id og navn', ($ar['ansvarlig-revisor'] ?? null) === [['id' => 'revisor', 'navn' => 'Revisor']], json_encode($ar['ansvarlig-revisor'] ?? null));
 sjekk('eier Skatteetaten', ($t['eier']['id'] ?? '') === 'skatteetaten');
 // via: hvordan pakken gis (typeikonet i detaljkortet): 'er' (rolle i Enhetsregisteret), 'privatperson', 'vergemal', eller tom (må delegeres)
 $via = array_column(array_map(fn($p) => ['id' => $p['id'], 'via' => implode(',', $p['via'] ?? ['mangler'])], $t['gisAv']['pakker']), 'via', 'id');

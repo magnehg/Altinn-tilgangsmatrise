@@ -412,6 +412,20 @@ function pakke_tilganger(array $D, array $p): array
     return $ut;
 }
 
+/** Rollene pakken følger automatisk av, som [{id, navn}] sortert etter navn (uten tekniske og skjulte roller). */
+function pakke_rollenavn(array $D, array $p): array
+{
+    $ut = [];
+    foreach ($p['roller'] as $rid) {
+        $r = $D['roller'][$rid] ?? null;
+        if ($r !== null && !rolle_skjult($r)) {
+            $ut[] = ['id' => $rid, 'navn' => $r['navn']];
+        }
+    }
+    usort($ut, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
+    return $ut;
+}
+
 /**
  * Hvordan en pakke gis, til typeikonet i detaljkortet for tjenesten: 'er' når en rolle i Enhetsregisteret gir pakken,
  * 'privatperson' når rollen Privatperson (Folkeregisteret) gjør det, 'vergemal' når en vergemålsrolle fra
@@ -709,7 +723,7 @@ function rute_tjeneste(array $D, string $id): array
             $sett[$sid] = true;
             if (pakke_synlig($D, $p, $f)) {
                 $pakker[] = ['id' => $sid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => $h, 'via' => pakke_via($D, $p),
-                    'kanDelegeres' => !empty($p['kanDelegeres'])];
+                    'roller' => pakke_rollenavn($D, $p), 'kanDelegeres' => !empty($p['kanDelegeres'])];
             }
         } elseif ($typ === 'rolle') {
             $r = $D['roller'][$sid];
@@ -722,7 +736,7 @@ function rute_tjeneste(array $D, string $id): array
     foreach ($D['pakker'] as $pid => $p) {
         if (!isset($sett[$pid]) && in_array($id, $p['tjenester'], true) && pakke_synlig($D, $p, $f)) {
             $pakker[] = ['id' => $pid, 'navn' => $p['navn'], 'omrade' => $p['omrade'], 'handlinger' => [], 'via' => pakke_via($D, $p),
-                'kanDelegeres' => !empty($p['kanDelegeres'])];
+                'roller' => pakke_rollenavn($D, $p), 'kanDelegeres' => !empty($p['kanDelegeres'])];
         }
     }
     usort($pakker, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));

@@ -584,10 +584,35 @@ const grafen = (side) => side.evaluate(() => {
   }
   await bilde(side, '12-zoom-2-5');
 
+  // ---------- sporing på siden for en tjeneste ----------
+  await side.evaluate(() => { location.hash = '#/tjeneste/app_skd_mva-melding-innsending-v1'; });
+  await side.waitForSelector('.spor-svar');
+  const spor = await side.evaluate(() => {
+    const s = document.querySelector('.spor'), svar = () => s.querySelector('.spor-svar').textContent;
+    const node = (n) => [...s.querySelectorAll('.spor-node')].find((e) => (e.querySelector('.spor-navn') || e).textContent === n);
+    const ut = [];
+    s.querySelector('[data-hl="confirm"]').click(); ut.push(svar());
+    node('Revisor').click(); ut.push(svar());
+    node('Regnskapsfører').click(); ut.push(svar());
+    ut.push([...s.querySelectorAll('.spor-node:not(.av) .spor-navn')].map((e) => e.textContent).join('|'));
+    node('Regnskapsfører uten signeringsrettighet').click(); ut.push(svar());
+    return { ut, linjer: s.querySelectorAll('.spor-figur > svg path').length };
+  });
+  sjekk('Sporing: handlingen, rollen og pakken som er valgt, gir riktig svar', /roller kan bekrefte automatisk\. 2 av 6 tilgangspakker/.test(spor.ut[0]) && spor.ut[1] === 'Revisor kan ikke bekrefte.'
+    && spor.ut[2] === 'Regnskapsfører kan bekrefte via Regnskapsfører med signeringsrettighet.' && spor.ut[3] === 'Regnskapsfører med signeringsrettighet'
+    && spor.ut[4] === 'Regnskapsfører uten signeringsrettighet gir ikke lov til å bekrefte.' && spor.linjer > 10, JSON.stringify(spor));
+  await side.evaluate(() => { location.hash = '#/tjeneste/app_staf_melding-bedrift'; });
+  await side.waitForFunction(() => /41 tilgangspakker/.test((document.querySelector('.spor-svar') || {}).textContent));
+  const synlige = () => side.$$eval('.spor-node:not([hidden]):not(.spor-direkte) .spor-navn', (l) => l.length);
+  const forst = await synlige();
+  await side.click('.spor-kol .knapp');
+  sjekk('Sporing: åtte pakker vises først, og «Vis alle» viser resten', forst === 8 && await synlige() === 41, `${forst}`);
+
   // ---------- Om-siden ----------
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');
-  sjekk('Om-siden: sju kapitler, uten tabeller, og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 7 && document.querySelectorAll('.om-seksjon').length === 7
+  sjekk('Om-siden: ni kapitler med to figurer, uten tabeller, og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 9 && document.querySelectorAll('.om-seksjon').length === 9
+    && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 5
     && !document.querySelector('.om-tekst :is(table, dl)') && document.querySelectorAll('#om-mangler li').length > 2));
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
@@ -700,17 +725,17 @@ const grafen = (side) => side.evaluate(() => {
       hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0] || x.id).join(','),
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
       etikett: document.querySelector('#innhold .etikett').textContent, ingress: document.querySelector('#innhold .ingress').textContent,
-      snarveier: [...document.querySelectorAll('.forside-snarveier a, .forside-snarveier button')].map((x) => [x.querySelector('.snarvei-navn').textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
+      snarveier: [...document.querySelectorAll('nav.forside-snarveier a, nav.forside-snarveier button')].map((x) => [x.querySelector('.snarvei-navn').textContent, x.tagName === 'A' ? x.getAttribute('href') : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
       rekkefolge: [...document.querySelector('#innhold .forside').children].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
       figur: !!document.querySelector('.forside-figur .tilgangsfigur .tf-rute') && document.querySelector('.forside-figur > h2.skjult').textContent + (document.querySelector('.forside-figur .kort-hode, #figur-bredde') ? ' (hoderad)' : ''),
-      eksempler: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#hoyre .side-merknad a[href="#/om"]'),
+      eksempler: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke').length, om: !!document.querySelector('#innhold .forside-om a[href="#/om"]'),
     };
   });
   sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, og høyremenyen til høyre, uten nøkkeltall', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.utenTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.utenTall]));
   sjekk('toppfeltet: velgeren Virksomheter | Privatperson | Alle med ikoner etter søkefeltet, ikke på forsiden, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatperson:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og «Kom i gang» i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,forside-tips,ogsa,etikett,ogsa,side-merknad', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort,forside-snarveier$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,forside-tips,ogsa,etikett,ogsa', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));

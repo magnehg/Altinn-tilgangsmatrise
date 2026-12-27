@@ -390,6 +390,8 @@ export function lagApi({ hent }) {
     if (String(p.id).endsWith('-nuf')) via.add('er');
     return ['er', 'privatperson', 'vergemal'].filter((k) => via.has(k));
   }
+  const pakkeRollenavn = (D, p) => p.roller.map((id) => [id, D.roller.get(id)]).filter(([, r]) => r && !rolleMerking(r).skjult)
+    .map(([id, r]) => ({ id, navn: r.navn })).sort((a, b) => sammenlignNorsk(a.navn, b.navn));
   async function ruteTjeneste(D, P, id0) {
     let id = sjekkId(id0);
     let t = D.tjenester.get(id) ?? null;
@@ -408,14 +410,14 @@ export function lagApi({ hent }) {
       if (typ === 'pakke') {
         const p = D.pakker.get(sid);
         sett.add(sid);
-        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h, via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
+        if (pakkeSynlig(D, p, f)) pakker.push({ id: sid, navn: p.navn, omrade: p.omrade, handlinger: h, via: pakkeVia(D, p), roller: pakkeRollenavn(D, p), kanDelegeres: !!p.kanDelegeres });
       } else if (typ === 'rolle') {
         const r = D.roller.get(sid);
         roller.push({ id: sid, navn: r.navn, kilde: r.kilde, handlinger: h, ...rolleMerking(r) });
       }
     }
     for (const [pid, p] of D.pakker) {
-      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [], via: pakkeVia(D, p), kanDelegeres: !!p.kanDelegeres });
+      if (!sett.has(pid) && p.tjenester.includes(id) && pakkeSynlig(D, p, f)) pakker.push({ id: pid, navn: p.navn, omrade: p.omrade, handlinger: [], via: pakkeVia(D, p), roller: pakkeRollenavn(D, p), kanDelegeres: !!p.kanDelegeres });
     }
     pakker.sort((a, b) => sammenlignNorsk(a.navn, b.navn));
     roller.sort((a, b) => sammenlignNorsk(a.navn, b.navn));

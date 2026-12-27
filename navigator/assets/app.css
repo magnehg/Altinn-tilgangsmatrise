@@ -1540,7 +1540,7 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 .spor-valg { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
 .spor-valg .segment { flex-wrap: wrap; max-width: 100%; }
 .spor-svar { margin-top: 14px; margin-bottom: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
-.spor-figur { position: relative; display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 280px) minmax(0, 110px); justify-content: space-between; margin-top: 16px; }
+.spor-figur { position: relative; display: grid; grid-template-columns: minmax(0, 212px) minmax(0, 270px) minmax(0, 110px); justify-content: space-between; margin-top: 16px; }
 .spor-figur:not(:has(.spor-kol-roller)) { grid-template-columns: minmax(0, 280px) minmax(0, 110px); }
 .spor-figur > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .spor-figur > svg path { fill: none; stroke: var(--l3); stroke-width: 1.5; }
@@ -1555,11 +1555,17 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 .spor-node.av { border-color: var(--l3); background: var(--surface); color: var(--muted); }
 .spor-node.spor-direkte { border-style: dashed; }
 .spor-node[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--ink); }
-.spor-navn { display: block; font-weight: 600; }
+.spor-navn { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.spor-kol-roller .spor-node { display: flex; align-items: center; gap: 8px; }
+.spor-kol-roller .spor-node[hidden] { display: none; }
+.spor-ik { flex: none; width: 24px; height: 24px; }
+.spor-ik .kloss { display: block; width: 100%; height: 100%; }
+.spor-node.av .spor-ik { opacity: .45; }
+.spor-maal .kloss { --k: #8fd6c7; --surface: #fff; --skygge: #0b1614; }
 .spor-hl { display: block; margin-top: 4px; }
 .spor-roller { display: block; margin-top: 4px; font-size: 15px; }
 .spor-smal { display: none; }
-.spor-maal { padding: 14px 12px; border-radius: 8px; background: var(--ink); color: var(--surface); font-weight: 600; font-size: 15px; text-align: center; }
+.spor-maal { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; border-radius: 8px; background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; font-size: 15px; text-align: center; }
 @container (max-width: 599px) {
   .spor-figur:nth-child(n) { grid-template-columns: minmax(0, 1fr); }
   .spor-figur > svg, .spor-kol-roller, .spor-kol-maal { display: none; }

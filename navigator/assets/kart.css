@@ -419,6 +419,8 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 /* fokusrammen skal være like tykk som ellers, også når grafen er forminsket (--ov-s er forminskningen) */
 .ov-graf-skala .kart-g-boks:focus-visible { outline-width: calc(3px / var(--ov-s, 1)); outline-offset: calc(2px / var(--ov-s, 1)); }
 .ov-graf .kart-g-omrade { color: var(--ink); }
+.ov-g-ik { position: absolute; right: 7px; bottom: 6px; width: 22px; height: 22px; }   /* samme ikon som i listene: eske = tilgangspakke */
+.ov-g-ik .kloss { display: block; width: 100%; height: 100%; }
 .ov-graf .kart-g-omrade:hover { border-color: var(--ink); }
 .ov-graf .kart-g-tjeneste { color: var(--ink); }
 /* kantene rundt boksene: minst 3:1 mot flaten (WCAG 1.4.11), også tonet ned (da blekner pilene, teksten og fyllet) */

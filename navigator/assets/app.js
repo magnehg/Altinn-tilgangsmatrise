@@ -2258,15 +2258,16 @@ function sporing(pakker, direkte) {
   } }, 'Nullstill');
   const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
   const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
-  const rolleEl = new Map(roller.map((r) => [r, node(r, r.navn)]));
+  const ik = (type) => h('span', { class: 'spor-ik', 'aria-hidden': 'true', html: typeKloss(type) });
+  const rolleEl = new Map(roller.map((r) => [r, node(r, ik(r.id === 'privatperson' ? 'privatperson' : 'rolle'), h('span', {}, r.navn))]));
   const utenRolle = (v) => (v.via || []).includes('vergemal') ? 'Følger av vergemålsområdet' : 'Følger ikke av noen rolle';
   const veiEl = new Map(veier.map((v) => {
-    const el = node(v, h('span', { class: 'spor-navn' }, v.navn), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
+    const el = node(v, h('span', { class: 'spor-navn' }, v.direkte ? null : ik('pakke'), h('span', {}, v.navn)), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
       h('span', { class: `spor-roller${v.roller.length ? ' spor-smal' : ''}` }, v.roller.length ? (v.direkte ? '' : 'Følger av: ') + v.roller.map((r) => r.navn).join(', ') : utenRolle(v)));
     if (v.direkte) el.classList.add('spor-direkte');
     return [v, el];
   }));
-  const maal = h('div', { class: 'spor-maal' }, 'Tjenesten');
+  const maal = h('div', { class: 'spor-maal' }, ik('tjeneste'), 'Tjenesten');
   const visAlle = h('button', { type: 'button', class: 'knapp liten', onclick: () => { alle = true; tegn(); veiEl.get(veier[SPOR_MAKS]).focus(); } }, `Vis alle ${fmt(pakker.length)} tilgangspakker`);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('aria-hidden', 'true');
@@ -3418,7 +3419,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });

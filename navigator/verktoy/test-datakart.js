@@ -597,8 +597,10 @@ const grafen = (side) => side.evaluate(() => {
     node('Regnskapsfører').click(); ut.push(svar());
     ut.push([...s.querySelectorAll('.spor-node:not(.av) .spor-navn')].map((e) => e.textContent).join('|'));
     node('Regnskapsfører uten signeringsrettighet').click(); ut.push(svar());
-    return { ut, linjer: s.querySelectorAll('.spor-figur > svg path').length };
+    const ik = (q) => [...s.querySelectorAll(q)].every((e) => e.querySelector('.spor-ik .kloss'));
+    return { ut, ikoner: ik('.spor-kol-roller .spor-node') && ik('.spor-node:not(.spor-direkte) .spor-navn') && ik('.spor-maal'), linjer: s.querySelectorAll('.spor-figur > svg path').length };
   });
+  sjekk('Sporing: alle roller, tilgangspakker og tjenesten har ikon', spor.ikoner);
   sjekk('Sporing: handlingen, rollen og pakken som er valgt, gir riktig svar', /roller kan bekrefte automatisk\. 2 av 6 tilgangspakker/.test(spor.ut[0]) && spor.ut[1] === 'Revisor kan ikke bekrefte.'
     && spor.ut[2] === 'Regnskapsfører kan bekrefte via Regnskapsfører med signeringsrettighet.' && spor.ut[3] === 'Regnskapsfører med signeringsrettighet'
     && spor.ut[4] === 'Regnskapsfører uten signeringsrettighet gir ikke lov til å bekrefte.' && spor.linjer > 10, JSON.stringify(spor));

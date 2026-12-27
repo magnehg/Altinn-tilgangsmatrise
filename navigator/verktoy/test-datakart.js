@@ -758,44 +758,39 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('forsiden: samme toppfelt og filterrad som de andre sidene (1440, 1100, 760 og 390 px)', avvik.length === 0, avvik.join('; '));
     await lk.close();
   }
-  // ---------- figuren etter skissen F-3 «Tre spørsmål»: tre kolonner, pakken i aksent og den direkte enkelttilgangen i kobber ----------
+  // ---------- figuren på forsiden: tre spørsmål, og en bryter mellom automatisk (registeret) og manuell (tilgangsstyreren) ----------
   const figurSjekk = (pg) => pg.evaluate(() => {
-    const f = document.querySelector('#forside-figur .tilgangsfigur'), q = (s) => f.querySelector(s), r = (e) => e.getBoundingClientRect();
-    const lenker = [...f.querySelectorAll('.tf-rute a, .tf-rute button[data-apne-omrader]')].map((a) => [a.textContent.trim(), a.matches('button') ? 'meny:' + a.getAttribute('aria-controls') + ':' + a.getAttribute('aria-expanded') : a.getAttribute('href')]);
-    const sp = [...f.querySelectorAll('.tf-sp')].map((h) => ({ t: h.textContent, tag: h.tagName, x: Math.round(r(h).left), y: Math.round(r(h).top) }));
-    const rot = getComputedStyle(document.documentElement), farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
-    const pil = (sel) => { const e = q(sel); return e && e.checkVisibility() ? getComputedStyle(e).color : null; };
-    const flyt = [...f.querySelectorAll('.tf-flyt li')].map((l) => [l.className, l.textContent]);
-    const fr = r(f), ut = [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (r(e).right > fr.right + 1 || r(e).left < fr.left - 1)).map((e) => e.className || e.tagName);
+    const f = document.querySelector('#forside-figur .tilgangsfigur'), r = (e) => e.getBoundingClientRect(), fr = r(f);
+    const syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility());
     return {
-      sp, lenker, flyt, ut, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      flytSynlig: q('.tf-flyt').getBoundingClientRect().width > 10, pilerSynlige: [...f.querySelectorAll('.tf-pil')].filter((e) => e.checkVisibility()).length,
-      pilerSkjult: [...f.querySelectorAll('.tf-pil')].every((e) => e.getAttribute('aria-hidden') === 'true'),
-      kobber: farge('var(--kobber)'), ok: farge('var(--ok)'), aksent: farge('var(--accent)'), kobberVar: rot.getPropertyValue('--kobber').trim(), kobberInkVar: rot.getPropertyValue('--kobberInk').trim(),
-      pilEnk: pil('.tf-p-enk'), pilEt: pil('.tf-p-et'), pilAuto: pil('.tf-p-auto'), pilPt: pil('.tf-p-pt'), enkelKant: getComputedStyle(q('.tf-enkel')).borderTopColor, pakkeKant: getComputedStyle(q('.tf-pakke')).borderTopColor,
-      nokkel: getComputedStyle(q('.tf-nokkel circle')).stroke, ruter: f.querySelectorAll('.tf-pakke .tf-ruter i').length, tjP: f.querySelectorAll('.tf-res-p .tf-tj').length, tjE: f.querySelectorAll('.tf-res-e .tf-tj').length,
-      chips: [...f.querySelectorAll('.tf-chips li')].map((l) => l.textContent).join(','), tekst: f.querySelector('.tf-rute').textContent.replace(/\s+/g, ' '),
-      rader: ['.tf-rolle', '.tf-hva-p', '.tf-res-p', '.tf-styrer', '.tf-hva-e', '.tf-res-e'].map((s) => [Math.round(r(q(s)).left), Math.round(r(q(s)).top)]),
+      vei: f.dataset.vei, valg: [...f.querySelectorAll('[data-tf-vei]')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')),
+      sp: syn('.tf-sp').map((h) => ({ t: h.textContent, tag: h.tagName, x: Math.round(r(h).left), y: Math.round(r(h).top) })),
+      navn: syn('.tf-navn').map((e) => e.textContent), ikoner: syn('.tf-ik').length, x: syn('.tf-giver, .tf-midt, .tf-res').map((e) => Math.round(r(e).left)),
+      lenker: syn('.tf-rute a, .tf-rute button').map((a) => [a.textContent.trim(), a.matches('button') ? 'meny:' + a.getAttribute('aria-controls') + ':' + a.getAttribute('aria-expanded') : a.getAttribute('href')].join(' > ')),
+      piler: syn('.tf-pil').length, pilerSkjult: [...f.querySelectorAll('.tf-pil, .tf-ik')].every((e) => e.getAttribute('aria-hidden') === 'true'),
+      flyt: syn('.tf-flyt li').map((l) => l.textContent), chips: syn('.tf-chips li').map((l) => l.textContent).join(','), chipsFast: f.querySelector('.tf-chips').getAttribute('translate'),
+      ut: syn('.tf-rute *').filter((e) => r(e).right > fr.right + 1 || r(e).left < fr.left - 1).length, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       figcaption: (f.querySelector('figcaption a') || {}).textContent,
-      skjermleser: ['.tf-res-p', '.tf-res-e'].map((s) => (q(s + ' > .skjult') || {}).textContent), chipsFast: q('.tf-chips').getAttribute('translate'),
     };
   });
-  const fg = await figurSjekk(side);
-  sjekk('figuren: tre spørsmål som overskrifter i én rad, venstre mot høyre (Hvem gir? Hva gis? Hva gir det?)', fg.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && fg.sp.every((x) => x.tag === 'H3' && x.y === fg.sp[0].y) && fg.sp[0].x < fg.sp[1].x && fg.sp[1].x < fg.sp[2].x, JSON.stringify(fg.sp));
-  sjekk('figuren: rolle → pakke → tjenester på samme rad, tilgangsstyrer → enkelttilgang → tjeneste på raden under', fg.rader[0][0] < fg.rader[1][0] && fg.rader[1][0] < fg.rader[2][0] && fg.rader[3][1] > fg.rader[0][1] + 80 && fg.rader[4][1] > fg.rader[1][1] + 80 && fg.rader[3][0] < fg.rader[4][0] && fg.rader[4][0] < fg.rader[5][0], JSON.stringify(fg.rader));
-  sjekk('figuren: faktaene og lenkene er med (daglig leder, Tilgangsstyrer, Ansettelsesforhold, 223 pakker i 46 områder som åpner megamenyen, 1 700 enkelttilganger)',
-    fg.lenker.some(([t, h]) => t === 'daglig leder' && h === '#/rolle/daglig-leder') && fg.lenker.some(([t, h]) => t === 'Tilgangsstyrer' && h === '#/pakke/tilgangsstyrer') && fg.lenker.some(([t, h]) => t === 'Ansettelsesforhold' && h === '#/pakke/ansettelsesforhold')
-    && fg.lenker.some(([t, h]) => t === '223 pakker i 46 områder – åpner fullmaktsområdene' && h === 'meny:mm-panel:false') && fg.lenker.some(([t, h]) => /^1.700 tjenester kan gis enkeltvis$/.test(t) && h === '#/enkelttilganger')
-    && fg.figcaption === 'Se tjenestene som kan gis som enkelttilgang', JSON.stringify(fg.lenker));
-  sjekk('figuren: pakken med fire små ruter og fire tjenester, enkelttilgangen med én tjeneste, handlingene Les/Skriv/Signer bestemt av tjenesteeieren',
-    fg.ruter === 4 && fg.tjP === 4 && fg.tjE === 1 && fg.chips === 'Les,Skriv,Signer' && /Tjenestene som inngår i tilgangspakken/.test(fg.tekst) && /Tjenesteeieren bestemmer hva det gis tilgang til/.test(fg.tekst) && /Enhetsregisteret ?Rolle knyttet til en virksomhet/.test(fg.tekst), JSON.stringify([fg.ruter, fg.tjP, fg.tjE, fg.chips]));
-  sjekk('figuren: pilene er pynt (aria-hidden), og det de sier, står som tekst for skjermlesere (skjult på bred skjerm)', fg.pilerSkjult && fg.pilerSynlige === 7 && !fg.flytSynlig
-    && fg.flyt.map((x) => x.join(':')).join('|') === 'tf-a:Tilgangspakker følger automatisk|tf-a:Gir en hel tilgangspakke|tf-k:Gir én enkelttilgang direkte', JSON.stringify([fg.pilerSynlige, fg.flyt]));
-  sjekk('figuren: den direkte enkelttilgangen tegnes i kobber (--kobber, ikke --ok), pakken i aksent', /^#[0-9a-f]{6}$/.test(fg.kobberVar) && /^#[0-9a-f]{6}$/.test(fg.kobberInkVar) && fg.kobber !== fg.ok
-    && fg.pilEnk === fg.kobber && fg.pilEt === fg.kobber && fg.enkelKant === fg.kobber && fg.nokkel === fg.kobber && fg.pilAuto === fg.aksent && fg.pilPt === fg.aksent && fg.pakkeKant === fg.aksent, JSON.stringify(fg));
-  sjekk('figuren: ingenting går ut over figuren og siden ruller ikke vannrett', fg.ut.length === 0 && fg.rull <= 0, JSON.stringify(fg.ut.slice(0, 5)));
-  sjekk('figuren: skjermlesere hører hva resultatene hører til («Tilgangspakken gir:», «Enkelttilgangen gir:»), og handlingene er Altinn-navn (translate="no")',
-    fg.skjermleser.join('|') === 'Tilgangspakken gir:|Enkelttilgangen gir:' && fg.chipsFast === 'no', JSON.stringify([fg.skjermleser, fg.chipsFast]));
+  {
+    const velgVei = (v) => side.click(`#forside-figur [data-tf-vei="${v}"]`);
+    const au = await figurSjekk(side);
+    await velgVei('manuell');
+    const ma = await figurSjekk(side);
+    sjekk('figuren: bryteren «Automatisk (Enhetsregisteret)» | «Manuell (Tilgangsstyrer)», med automatisk først', au.vei === 'auto' && ma.vei === 'manuell'
+      && au.valg.join('|') === 'Automatisk (Enhetsregisteret):true|Manuell (Tilgangsstyrer):false' && ma.valg.join('|') === 'Automatisk (Enhetsregisteret):false|Manuell (Tilgangsstyrer):true', JSON.stringify([au.valg, ma.valg]));
+    sjekk('figuren: tre spørsmål som overskrifter i én rad og innholdet under, venstre mot høyre', [au, ma].every((f) => f.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && f.sp.every((x) => x.tag === 'H3' && x.y === f.sp[0].y)
+      && f.x.length === 3 && f.x[0] < f.x[1] && f.x[1] < f.x[2]), JSON.stringify([au.sp, au.x, ma.x]));
+    sjekk('figuren, automatisk: Enhetsregisteret → tilgangspakke → tjenestene som inngår', au.navn.join('|') === 'Enhetsregisteret|Tilgangspakke|Tjenestene som inngår' && au.ikoner === 3 && au.piler === 2
+      && au.lenker.join('|') === 'daglig leder > #/rolle/daglig-leder|Ansettelsesforhold > #/pakke/ansettelsesforhold|223 pakker i 46 områder – åpner fullmaktsområdene > meny:mm-panel:false', JSON.stringify(au));
+    sjekk('figuren, manuell: Tilgangsstyrer → tilgangspakke eller enkelttilgang → én enkelt tjeneste', ma.navn.join('|') === 'Tilgangsstyrer|Tilgangspakke|Enkelttilgang|Én enkelt tjeneste' && ma.ikoner === 4 && ma.piler === 2
+      && ma.lenker[0] === 'Tilgangsstyrer > #/pakke/tilgangsstyrer' && /^1.700 tjenester kan gis enkeltvis > #\/enkelttilganger$/.test(ma.lenker[3]), JSON.stringify(ma));
+    sjekk('figuren: piler og ikoner er pynt (aria-hidden), og det pilene sier, står som tekst for skjermlesere', au.pilerSkjult && au.flyt.join('|') === 'Tilgangspakker følger automatisk' && ma.flyt.join('|') === 'Gir en hel tilgangspakke|Gir én enkelttilgang direkte', JSON.stringify([au.flyt, ma.flyt]));
+    sjekk('figuren: handlingene Les, Skriv og Signer er Altinn-navn (translate="no"), og lenken under figuren er med', [au, ma].every((f) => f.chips === 'Les,Skriv,Signer' && f.chipsFast === 'no' && f.figcaption === 'Se tjenestene som kan gis som enkelttilgang'));
+    sjekk('figuren: ingenting går ut over figuren og siden ruller ikke vannrett', [au, ma].every((f) => f.ut === 0 && f.rull <= 0), JSON.stringify([au.ut, ma.ut]));
+    await velgVei('auto');
+  }
   {
     // Uten venstremeny, med høyremenyen ved siden av: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
     // Med «Data for: Privatperson»: egne eksempler.
@@ -803,7 +798,7 @@ const grafen = (side) => side.evaluate(() => {
     const f2 = await fk2.newPage();
     let ut2 = 0;
     const stablet = async (b) => { await f2.setViewportSize({ width: b, height: 900 }); await f2.waitForTimeout(150); return f2.evaluate(() => getComputedStyle(document.querySelector('#forside-figur .tf-rute')).display === 'block'); };
-    const utenfor = () => f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), fr = f.getBoundingClientRect(); return [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > fr.right + 1)).length; });
+    const utenfor = () => f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), fr = f.getBoundingClientRect(); let n = 0; for (const v of ['manuell', 'auto']) { f.querySelector(`[data-tf-vei="${v}"]`).click(); n += [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > fr.right + 1)).length; } return n; });
     await f2.goto(BASIS + '/#/');
     await f2.waitForSelector('#forside-figur .tf-rute');
     const b = {};
@@ -4196,16 +4191,11 @@ const grafen = (side) => side.evaluate(() => {
       legg('--kobber mot --bg', kf(rgb(v('--kobber')), rgb(v('--bg'))), 3);
       legg('--kobberInk mot --surface', kf(rgb(v('--kobberInk')), rgb(v('--surface'))), 4.5);
       legg('--kobberInk mot --bg', kf(rgb(v('--kobberInk')), rgb(v('--bg'))), 4.5);
-      for (const e of f.querySelectorAll('.tf-pil')) legg('pil ' + e.className, kf(rgb(getComputedStyle(e).color), flate), 3);
-      for (const [sel, hva] of [['.tf-pakke', 'kant rundt pakken'], ['.tf-enkel', 'kant rundt enkelttilgangen'], ['.tf-tj', 'kant rundt tjenestene'], ['.tf-chips li', 'kant rundt handlingene']]) {
-        const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).borderTopColor), rgb(bak(e.parentElement))), 3);
-      }
-      for (const [sel, hva] of [['.tf-ruter i', 'rutene i pakken']]) { const e = f.querySelector(sel); legg(hva, kf(rgb(getComputedStyle(e).backgroundColor), rgb(bak(e.parentElement))), 3); }
+      for (const e of f.querySelectorAll('.tf-pil')) legg('pil ' + e.className, kf(rgb(getComputedStyle(e).borderTopColor), flate), 3);
+      for (const e of f.querySelectorAll('.tf-ik')) legg('streken i ikonet', kf(rgb(getComputedStyle(e).stroke), flate), 3);
       const e0 = f.querySelector('.tf-rute-k .e-svg'), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; f.append(ok);
       legg('«E» i enkelttilgangen', getComputedStyle(e0).color === getComputedStyle(ok).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); ok.remove();
-      legg('person', kf(rgb(getComputedStyle(f.querySelector('.tf-person circle')).fill), flate), 3);
-      legg('nøkkel', kf(rgb(getComputedStyle(f.querySelector('.tf-nokkel circle')).stroke), flate), 3);
-      for (const e of f.querySelectorAll('*')) {
+      for (const v of ['manuell', 'auto']) for (const e of (f.closest('.tilgangsfigur').dataset.vei = v, f.querySelectorAll('*'))) {
         if (!e.checkVisibility() || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
         legg('tekst «' + e.textContent.trim().slice(0, 30) + '»', kf(rgb(getComputedStyle(e).color), rgb(bak(e))), 4.5);
       }
@@ -4373,8 +4363,8 @@ const grafen = (side) => side.evaluate(() => {
           rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           bryter: !!f.querySelector('#figur-bredde'), tema: document.documentElement.dataset.tema };
       });
-      sjekk(`figuren [${tema}, 390 px]: samme tegning som på bred skjerm (spørsmålene side om side, sju piler), uten forklarende tekst`,
-        st.tema === tema && st.venstre[0] < st.venstre[1] && st.venstre[1] < st.venstre[2] && st.piler === 7 && st.tekst === 0 && st.navn === 4 && st.rull <= 0 && !st.bryter, JSON.stringify(st));
+      sjekk(`figuren [${tema}, 390 px]: samme tegning som på bred skjerm (spørsmålene side om side, to piler), uten forklarende tekst`,
+        st.tema === tema && st.venstre[0] < st.venstre[1] && st.venstre[1] < st.venstre[2] && st.piler === 2 && st.tekst === 0 && st.navn === 3 && st.rull <= 0 && !st.bryter, JSON.stringify(st));
       if (BILDER) { await ms.waitForTimeout(450); await (await ms.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-390.png`) }); }
     }
     const tilgj = await tilgjengelighet(ms);

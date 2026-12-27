@@ -766,8 +766,7 @@ let nettleser;
     && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
-  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Enkelttilgang', 'Manuell tildeling av tilganger til virksomhet', 'Automatisk', '– eller –',
-    'Tilgangspakker følger automatisk', 'Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte', 'Tjenestene som inngår i tilgangspakken', 'Én enkelt tjeneste', 'Tjenesteeieren bestemmer hva det gis tilgang til'];
+  const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Automatisk', 'Tilgangspakker følger automatisk', 'Tjenestene som inngår'];
   sjekk('Rediger tekster: tekstene i figuren på oversikten kan redigeres', figurTekster.every(harTekst), figurTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: «For eksempel» foran lenkene i figuren kan redigeres', await side.evaluate(() => [...document.querySelectorAll('#forside-figur .tf-liten')].filter((p) => /^For eksempel /.test(p.textContent)).every((p) => !!p.dataset.tuTekst)));
   sjekk('Rediger tekster: «Tilgangsstyrer» i figuren er Altinn-data og kan ikke redigeres', !harTekst('Tilgangsstyrer') && await side.evaluate(() => !!document.querySelector('#forside-figur .tf-styrer a[href="#/pakke/tilgangsstyrer"]')));

@@ -1171,7 +1171,7 @@ function initVindusbredde() {
 /** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden (skissen F-3 «Tre spørsmål»): tre kolonner – Hvem gir?
  *  Hva gis? Hva gir det? Den som er oppført med en rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel
  *  pakke eller én enkelttilgang. Pakken er en samling enkelttilganger, og hver enkelttilgang gir tilgang til én tjeneste.
- *  Fargen skiller veien: aksent for pakken, kobber (--kobber) for den direkte enkelttilgangen.
+ *  Fargen skiller veien: «E»-fargen (--ok) for enkelttilgangen, temaets farge for resten.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere, lenkene virker og tekstene kan
  *  redigeres i testutgaven. Pilene er pynt (aria-hidden); det de sier, står som tekst i «.tf-flyt» (bare for
  *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
@@ -1179,16 +1179,20 @@ function initVindusbredde() {
  *  rutenettet med CSS. */
 let figurVei = 'auto'; // veien som vises: 'auto' (registeret) eller 'manuell' (tilgangsstyreren)
 function tilgangsfigur(u) {
-  const person = (merke) => `<svg class="tf-person" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="17" cy="11" r="8"></circle><path d="M2 38a15 15 0 0 1 30 0z"></path>${merke}</svg>`;
-  const rolleMerke = '<rect class="tf-merke-a" x="20" y="27" width="9" height="7" rx="1.5"></rect>';
-  const nokkel = '<g class="tf-nokkel"><circle cx="33" cy="9" r="4.5"></circle><path d="M33 13.5V27M33 23h4"></path></g>';
+  // Ikonene: strek i tekstfargen, .tf-lys og .tf-mork er flatene i temaets farge.
+  const ik = (innhold, kl = '') => `<svg class="tf-ik ${kl}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${innhold}</svg>`;
+  const vindu = (x, y) => `<rect class="tf-flate" x="${x}" y="${y}" width="28" height="24" rx="2"></rect><path class="tf-mork" d="M${x} ${y + 6}v-4a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v4z"></path>`;
+  const hus = ik('<path d="M24 11v4M15 26H8v8M33 26h7v8"></path><rect class="tf-flate" x="15" y="14" width="18" height="28" rx="1"></rect><g class="tf-mork"><rect x="20" y="3" width="8" height="8" rx="1"></rect><rect x="4" y="34" width="8" height="8" rx="1"></rect><rect x="36" y="34" width="8" height="8" rx="1"></rect><path d="M21 42v-7h6v7z"></path></g><path class="tf-ruter" d="M19 19.5h3M26 19.5h3M19 24.5h3M26 24.5h3M19 29.5h3M26 29.5h3"></path>');
+  const eske = ik('<path class="tf-lys" d="M5 15.5l19 9.5v19.5L5 35z"></path><path class="tf-mork" d="M43 15.5L24 25v19.5L43 35z"></path><path class="tf-topp" d="M24 6l19 9.5L24 25 5 15.5z"></path><path class="tf-flate" d="M16.8 9.6l19 9.5v7.5l-1.5-.4-1.5 1.9-1.6-.2v-7L12.2 11.9z"></path>');
+  const vinduer = ik(`${vindu(16, 5)}${vindu(10, 11)}${vindu(4, 17)}<path d="M9 28.5h12M9 32.5h18M9 36.5h15"></path>`);
+  const styrerIk = ik('<circle class="tf-lys" cx="20" cy="13" r="8"></circle><path class="tf-lys" d="M5 42v-3a13 13 0 0 1 13-13h4a13 13 0 0 1 13 13v3z"></path><g class="tf-nokkel"><path class="tf-kant" d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-kant" cx="30" cy="35.5" r="5.5"></circle><path d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-mork" cx="30" cy="35.5" r="5.5"></circle><circle class="tf-flate" cx="28.5" cy="37" r="1.2"></circle></g>');
+  const enkeltIk = ik('<path class="tf-ark" d="M10 6a2 2 0 0 1 2-2h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z"></path><path d="M29 4v9h9"></path><path class="tf-e" d="M29 20h-9v16h9M20 28h8"></path>', 'e-svg');
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
-  const tj = '<span class="tf-tj"></span>';
   // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
   const forPerson = tilstand.for === 'person';
   const giver = forPerson
-    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
-    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
+    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
+    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
   const styrer = forPerson
     ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>`
     : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`;
@@ -1200,23 +1204,20 @@ function tilgangsfigur(u) {
 <div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk <span>(Folkeregisteret)</span>' : 'Automatisk <span>(Enhetsregisteret)</span>')}${vei('manuell', forPerson ? 'Manuell <span>(Tilgangsstyring)</span>' : 'Manuell <span>(Tilgangsstyrer)</span>')}</div>
 <div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${person(rolleMerke)}${giver}
-<ul class="tf-flyt"><li class="tf-a">Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${person(nokkel)}<p class="tf-navn">${styrer}</p>${forPerson ? '<p class="tf-liten">Manuell tildeling av tilganger til privatperson</p>' : '<p class="tf-liten">Manuell tildeling av tilganger til virksomhet</p>'}
-<ul class="tf-flyt"><li class="tf-a">Gir en hel tilgangspakke</li><li class="tf-k">Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span><i class="tf-strek"></i>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span><i class="tf-strek"></i>')}
+<div class="tf-giver tf-rolle">${hus}${giver}
+<ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
+<div class="tf-giver tf-styrer">${styrerIk}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
+<ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
-<div class="tf-hva tf-hva-p"><div class="tf-pakke"><p class="tf-navn">Tilgangspakke</p><span class="tf-ruter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
-<p class="tf-liten">For eksempel ${pakke}</p>
-<p class="tf-liten"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div>
-<p class="tf-eller">– eller –</p>
-<div class="tf-hva tf-hva-e"><div class="tf-enkel"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${GIS_IKON.enkelt}</span><p class="tf-navn">Enkelttilgang</p></div>
-<p class="tf-liten"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div>
-${pil('tf-p-pt', '<i class="tf-strek"></i>')}${pil('tf-p-et tf-pk', '<i class="tf-strek"></i>')}
+<div class="tf-midt"><div class="tf-hva tf-hva-p">${eske}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
+<p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
+<p class="tf-eller">eller</p>
+<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${enkeltIk}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div></div>
+${pil('tf-p-res')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res tf-res-p"><span class="skjult">Tilgangspakken gir:</span><span class="tf-tjenester" aria-hidden="true">${tj.repeat(4)}</span><p class="tf-tekst">Tjenestene som inngår i tilgangspakken</p></div>
-<div class="tf-res tf-res-e"><span class="skjult">Enkelttilgangen gir:</span><span class="tf-tjenester" aria-hidden="true">${tj}</span><p class="tf-tekst">Én enkelt tjeneste</p></div>
-<div class="tf-handl"><ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul><p class="tf-liten">Tjenesteeieren bestemmer hva det gis tilgang til</p></div>
+<div class="tf-res">${vinduer}<p class="tf-navn tf-bare-auto">Tjenestene som inngår</p><p class="tf-navn tf-bare-man">Én enkelt tjeneste</p><p class="tf-tekst tf-bare-man">eller tjenestene i pakken</p>
+<ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
 </div></div>
 <figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>

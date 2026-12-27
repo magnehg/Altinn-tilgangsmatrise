@@ -1278,7 +1278,7 @@ const grafen = (side) => side.evaluate(() => {
     && /^tilganger.no viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva tilganger.no er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
     && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)));
-  const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
+  const fav = await side.evaluate(async () => { const r = await fetch('/assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen i SVG (fire klosser i en rombe)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && fav.tekst.includes('M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && /#d97827/.test(fav.tekst) && /#6cb9ac/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
   const gammel = await kontekst.newPage();
@@ -1956,7 +1956,7 @@ const grafen = (side) => side.evaluate(() => {
       const d0 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» er en knapp med aria-expanded="false" og aria-controls til kolonnen', !d0.foldet && d0.knapper.length === 1 && /^\+ \d+ flere$/.test(d0.knapper[0]) && d0.exp[0] === 'false' && d0.styrer, JSON.stringify(d0.knapper));
       await trykk('dokumentbasert-tilsyn', TIL);
-      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | ')); // leses med en gang: meldingen tømmes etter 5 s
+      const m1 = await ov.waitForFunction(() => document.querySelector('#melding').textContent, null, { timeout: 4000 }).then((h) => h.jsonValue(), () => ''); // meldingen kommer etter 30 ms og tømmes etter 5 s
       const d1 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» folder ut kolonnen med alle de 30 tjenestene som celler (høyst 50), i adressen (fold=), uten overlapp', d1.hash === FO + '&fold=dokumentbasert-tilsyn:50' && d1.n === 30 && d1.celler === 30 && d1.avGruppen && d1.enKolonne && d1.over === 0 && d1.sideRull <= 0, JSON.stringify(Object.assign({}, d1, { si: 0 })));
       sjekk('oversikt: utfoldet kolonne har «Vis færre» øverst og nederst (aria-expanded="true"), og ikke «Vis alle … i listen» når alt vises', d1.knapper.join() === 'Vis færre,Vis færre' && d1.exp.join() === 'true,true' && d1.styrer, d1.knapper.join());
@@ -2900,7 +2900,7 @@ const grafen = (side) => side.evaluate(() => {
         await ls.evaluate((h) => { location.hash = h; }, side);
         await ls.waitForSelector('#innhold:not([aria-busy]) .h1');
         const f0 = lfeil.length;
-        if (i === 0) { await ls.click(`${sel}[href="${href}"]`); await ls.mouse.move(5, 5); /* pekeren over grafen ville fremhevet noe annet */ } else if (i < 0) await ls.click('#vb-kart'); else await ls.evaluate((h) => { location.hash = h; }, href);
+        if (i === 0) { await ls.click(`${sel}[href="${href.slice(1)}"]`); await ls.mouse.move(5, 5); /* pekeren over grafen ville fremhevet noe annet */ } else if (i < 0) await ls.click('#vb-kart'); else await ls.evaluate((h) => { location.hash = h; }, href);
         await ls.waitForFunction(() => /^#\/datakart\?/.test(adr()) && !/valgt=/.test(adr()) && document.querySelector('#ov-rot .ov-graf .kart-g-boks'), null, { timeout: 10000 }).catch(() => {});
         await rolig(ls); await ls.waitForTimeout(100);
         const r = await etterLenke(href);
@@ -4274,7 +4274,7 @@ const grafen = (side) => side.evaluate(() => {
       await ts.goto(BASIS + '/#/');
       await ts.waitForSelector('#forside-figur .tf-rute');
       const bg = await ts.evaluate(async () => { const c = getComputedStyle(document.body, '::before'), f = document.querySelector('body > .bunn').getBoundingClientRect();
-        return { maske: /bakgrunn\.svg/.test(c.maskImage), svg: new DOMParser().parseFromString(await (await fetch('assets/bakgrunn.svg')).text(), 'image/svg+xml').documentElement.namespaceURI, bunn: Math.round(f.width) === document.documentElement.clientWidth }; });
+        return { maske: /bakgrunn\.svg/.test(c.maskImage), svg: new DOMParser().parseFromString(await (await fetch('/assets/bakgrunn.svg')).text(), 'image/svg+xml').documentElement.namespaceURI, bunn: Math.round(f.width) === document.documentElement.clientWidth }; });
       sjekk(`bakgrunnsbildet [${tema}]: med i alle temaene unntatt Høy kontrast, og bunnteksten går over hele bredden`, bg.maske === (tema !== 'raster') && bg.svg === 'http://www.w3.org/2000/svg' && bg.bunn, JSON.stringify(bg));
       const funn = await maalFigur(ts), brudd = funn.filter((x) => x.r + 0.005 < x.krav);
       sjekk(`figuren [${tema}]: kobber, piler, kanter og tekst har nok kontrast (${funn.length} ting målt)`, funn.length >= 30 && brudd.length === 0, brudd.map((x) => `${x.hva} ${x.r}:1 < ${x.krav}:1`).join(' | '));
@@ -4967,7 +4967,7 @@ const grafen = (side) => side.evaluate(() => {
       await s.focus('#hoyre [data-bla="neste"]'); await s.keyboard.press('Enter'); await vent('Tjeneste 2 av 8');
       await s.waitForFunction(() => /^Tjeneste 2 av 8: /.test(document.querySelector('#melding').textContent), null, { timeout: 3000 }).catch(() => {});
       const l1 = await les();
-      sjekk(`pilknappene ved ${bredde} px: neste tjeneste vises, merkes i listen og leses opp, og fokus blir på pilen`, l1.lenker === 'forrige,neste' && l1.fokus === 'neste' && l1.rad === l1.hash && l1.navn[1] !== l0.navn[0] && l0.navn[0].endsWith(l1.tittel) && l1.melding.replace(/\s/g, ' ').includes(l1.tittel), JSON.stringify(l1));
+      sjekk(`pilknappene ved ${bredde} px: neste tjeneste vises, merkes i listen og leses opp, og fokus blir på pilen`, l1.lenker === 'forrige,neste' && l1.fokus === 'neste' && adrN(l1.rad) === l1.hash && l1.navn[1] !== l0.navn[0] && l0.navn[0].endsWith(l1.tittel) && l1.melding.replace(/\s/g, ' ').includes(l1.tittel), JSON.stringify(l1));
       for (let i = 3; i <= 8; i++) { await s.keyboard.press('Enter'); await vent(`Tjeneste ${i} av 8`); }
       const l8 = await les();
       sjekk(`pilknappene ved ${bredde} px: siste tjeneste har bare «Forrige tjeneste», som får fokus`, l8.lenker === 'forrige' && l8.fokus === 'forrige', JSON.stringify(l8));

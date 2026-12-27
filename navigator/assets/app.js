@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.16.2';
+const APPVERSJON = '0.16.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1308,12 +1308,12 @@ async function visStart(nr) {
   const alle = tilstand.omrader;
   const del = (gt) => {
     const o = alle.filter((x) => x.gruppetype === gt);
-    return { omrader: o.length, pakker: o.reduce((n, x) => n + x.pakker.length, 0) };
+    return { omrader: o.length, pakker: o.reduce((n, x) => n + x.pakker.length, 0), enkelt: u.enkelttilgangerPer?.[gt] };
   };
   const v = del('Organisasjon');
   const p = del('Person');
   const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}"><span>${tittel}</span></a></h3><p>${tekst}</p>
-<dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div></dl></div>`;
+<dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div>${d.enkelt === undefined ? '' : `<div><dt>Enkelttilganger</dt><dd>${fmt(d.enkelt)}</dd></div>`}</dl></div>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
 ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}

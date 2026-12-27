@@ -723,6 +723,7 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const bl = await side.$$eval('#hoyre .boks', (b) => b.map((x) => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
   sjekk('oversikten: hele boksen Virksomheter og Privatperson er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
+  sjekk('oversikten: boksene viser områder, pakker og enkelttilganger', (await side.$$eval('#hoyre .boks', (l) => l.map((b) => [...b.querySelectorAll('.smaa-tall div')].map((x) => x.querySelector('dt').textContent + (Number(x.querySelector('dd').textContent.replace(/\D/g, '')) > 0)).join()))).every((x) => x === 'Områdertrue,Pakkertrue,Enkelttilgangertrue'));
   sjekk('oversikten: boksene heter Virksomheter og Privatperson, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatperson:1');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {

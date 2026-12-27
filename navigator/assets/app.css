@@ -255,7 +255,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .boks .smaa-tall { margin: 12px 0 0; display: flex; gap: 20px; }
 .boks .smaa-tall div { display: flex; flex-direction: column-reverse; }
 .boks .smaa-tall dt { font-size: 13px; color: var(--muted); }
-.boks .smaa-tall dd { margin: 0; font: 700 24px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+.boks .smaa-tall dd { margin: 0; font: 700 24px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; word-spacing: -.3em; }
 .steg { list-style: none; margin: 0; padding: 6px 20px 14px; counter-reset: steg; }
 .steg li { counter-increment: steg; display: grid; grid-template-columns: 32px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--l2); font-size: 15px; color: var(--text2); }
 .steg li:first-child { border-top: 0; }

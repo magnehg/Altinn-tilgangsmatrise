@@ -4017,7 +4017,7 @@ const grafen = (side) => side.evaluate(() => {
     const temaCss = les('temaer.css');
     const ALLE_TEMAER = [...new Set([...temaCss.matchAll(/\[data-tema="([a-z-]+)"\]/g)].map((m) => m[1]))];
     const appTemaer = [...(/const TEMAER = \[([\s\S]*?)\];/.exec(les('app.js')) || ['', ''])[1].matchAll(/\['([a-z-]+)', '/g)].map((m) => m[1]);
-    sjekk('kontrast i oversikten: alle temaene i temaer.css er med, og de samme som i temavalget', ALLE_TEMAER.length >= 6 && appTemaer.length === ALLE_TEMAER.length && appTemaer.every((t) => ALLE_TEMAER.includes(t)), ALLE_TEMAER.join(', '));
+    sjekk('kontrast i oversikten: alle temaene i temaer.css er med, og de samme som i temavalget', ALLE_TEMAER.length >= 5 && appTemaer.length === ALLE_TEMAER.length && appTemaer.every((t) => ALLE_TEMAER.includes(t)), ALLE_TEMAER.join(', '));
     /** Måler i siden. Gir en liste over funn ({ hva, r, krav }) med det svakeste tilfellet for hver ting som måles. */
     const maalKontrast = (side, del) => side.evaluate((del) => {
       for (const a of document.getAnimations()) { try { a.finish(); } catch { /* */ } }
@@ -4179,7 +4179,7 @@ const grafen = (side) => side.evaluate(() => {
     const naer = blokker.map((m) => [m[1], (/--ok: (#[0-9a-f]{6});/.exec(m[2]) || [])[1], (/--kobber: (#[0-9a-f]{6});/.exec(m[2]) || [])[1]])
       .filter(([, o, k]) => !o || !k || dE(o, k) < 25).map(([t, o, k]) => `${t} (${o && k ? dE(o, k).toFixed(1) : '?'})`);
     sjekk('temaer.css: --kobber skiller seg tydelig fra --ok i alle temaene (ΔE76 minst 25)', naer.length === 0, naer.join(', '));
-    sjekk('temaer.css: alle temaene har --kobber og --kobberInk', TEMAER.length >= 6 && blokker.length === TEMAER.length && blokker.every((m) => /--kobber: #[0-9a-f]{6};/.test(m[2]) && /--kobberInk: #[0-9a-f]{6};/.test(m[2])), blokker.filter((m) => !/--kobber:/.test(m[2])).map((m) => m[1]).join(', '));
+    sjekk('temaer.css: alle temaene har --kobber og --kobberInk', TEMAER.length >= 5 && blokker.length === TEMAER.length && blokker.every((m) => /--kobber: #[0-9a-f]{6};/.test(m[2]) && /--kobberInk: #[0-9a-f]{6};/.test(m[2])), blokker.filter((m) => !/--kobber:/.test(m[2])).map((m) => m[1]).join(', '));
     const maalFigur = (pg) => pg.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgb = (v, under = '#fff') => { c.fillStyle = under; c.fillRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };

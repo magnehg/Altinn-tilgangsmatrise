@@ -4299,9 +4299,10 @@ const grafen = (side) => side.evaluate(() => {
     await ls.evaluate(() => localStorage.setItem('navigator-kort', 'alle'));
     for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .enk-merke', 10], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .enk-merke', 3],
       ['#/enkelttilganger?eier=skatteetaten', 'Enkelttilganger', '#enk-liste .rad', 100], ['#/tjenester?eier=skatteetaten', 'Tjenester', '#liste-innhold .rad', 100], ['#/eier/skatteetaten', 'tjenesteeieren', '#innhold .rad', 100], ['#/sok/skatt', 'søket', '#innhold .rad', 10], ['#/rolle/kontaktperson', 'rollesiden', '#innhold .rad', 1]]) {
-      await ls.goto(BASIS + '/' + hash); await ls.reload(); await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);
+      await ls.goto(BASIS + '/' + hash); await ls.reload(); if (hash === '#/') await ls.click('[data-tf-vei="manuell"]');
+      await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);
     }
-    await ls.goto(BASIS + '/#/'); await ls.waitForSelector('.tf-rute-k');
+    await ls.goto(BASIS + '/#/'); await ls.click('[data-tf-vei="manuell"]'); await ls.waitForSelector('.tf-rute-k');
     await ls.hover('.tf-rute-k'); await ls.waitForSelector('#boble:not([hidden])');
     const fb = await ls.evaluate(() => { const e = document.querySelector('.tf-rute-k'); return [document.querySelector('#boble').textContent, e.getAttribute('aria-label'), e.tabIndex, !!e.closest('a, button')]; });
     sjekk('figuren: «E» kan nås med Tab og viser «Enkelttilgang: kan delegeres som enkelttilgang.»', fb[0] === 'Enkelttilgang: kan delegeres som enkelttilgang.' && fb[1] === fb[0] && fb[2] === 0 && !fb[3], JSON.stringify(fb));

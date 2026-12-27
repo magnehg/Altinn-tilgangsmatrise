@@ -2321,7 +2321,7 @@ const grafen = (side) => side.evaluate(() => {
     await ov.click(`.ov-celle[data-celle="${celle}"]`);
     await ov.waitForFunction((c) => adr() === '#/datakart?visning=eiere&celle=' + c && document.querySelector('.ov-tj-liste'), celle);
     const L = await ov.evaluate(() => { const b = document.querySelector('.ov-celle[aria-pressed="true"]'), n = Number(b.textContent), li = [...document.querySelectorAll('.ov-tj-liste > li')];
-      return { n, li: li.length, t: document.querySelector('#ov-liste-t').textContent, tj: li.every((x) => /^#\/tjeneste\/[^/]+$/.test(x.adr(querySelector('a.ov-tj').getAttribute('href')))),
+      return { n, li: li.length, t: document.querySelector('#ov-liste-t').textContent, tj: li.every((x) => /^#\/tjeneste\/[^/]+$/.test(adr(x.querySelector('a.ov-tj').getAttribute('href')))),
         pk: li.every((x) => x.querySelectorAll('.ov-tj-pakker a[href^="/pakke/"]').length >= 1), flere: li.filter((x) => x.querySelectorAll('.ov-tj-pakker a').length > 1).every((x) => !!x.querySelector('.ov-merke-flere')),
         fokus: document.activeElement === b, region: document.querySelector('.ov-liste').getAttribute('role') }; });
     sjekk('Hvem eier hva: klikk på en celle lister tjenestene med lenker og pakkene som gir dem', L.t === 'Forhold ved virksomheten · Skatteetaten' && L.li === L.n && L.tj && L.pk && L.flere && L.region === 'region', JSON.stringify(L));
@@ -3186,7 +3186,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('#mm-panel:not([hidden])');
     const t0 = await aktiv();
     await ms.keyboard.press('Tab');
-    const tn = await ms.evaluate(() => document.adr(activeElement.getAttribute('href')));
+    const tn = await ms.evaluate(() => adr(document.activeElement.getAttribute('href')));
     await ms.keyboard.press('ArrowDown');
     const t1 = await aktiv();
     await ms.keyboard.press('ArrowDown');
@@ -3563,7 +3563,7 @@ const grafen = (side) => side.evaluate(() => {
         eFarge: merker.filter((m) => m.querySelector('.e-svg')).every((m) => getComputedStyle(m.querySelector('.e-svg')).color === farge('var(--ok)')),
         farger: [...new Set(merker.map((m) => getComputedStyle(m).color + '/' + getComputedStyle(m).backgroundColor))], aksent: farge('var(--accentInk)') + '/' + 'rgba(0, 0, 0, 0)',
         tittel: (inn.querySelector('h2.panel-tittel') || {}).textContent, klamp: inn.querySelector('.panel-beskrivelse') ? getComputedStyle(inn.querySelector('.panel-beskrivelse')).webkitLineClamp : null,
-        eier: inn.querySelector('.k-eier a') ? [inn.querySelector('.k-eier a').textContent, inn.adr(querySelector('.k-eier a').getAttribute('href'))] : null,
+        eier: inn.querySelector('.k-eier a') ? [inn.querySelector('.k-eier a').textContent, adr(inn.querySelector('.k-eier a').getAttribute('href'))] : null,
         gf: inn.querySelector('.k-eier .k-gf') ? [inn.querySelector('.k-gf').getAttribute('aria-label'), [...inn.querySelectorAll('.k-gf .k-gf-en')].map((e) => e.dataset.gf).join(','),
           inn.querySelector('.k-gf').getBoundingClientRect().top < inn.querySelector('.k-eier a').getBoundingClientRect().bottom] : null,
         panel: inn.querySelector('.panel').innerText,

@@ -1114,13 +1114,13 @@ function hlKnapp(x, paa, id, onclick, disabled = false) {
 window.addEventListener('beforeunload', (e) => { if ((S.rolle && S.rolle.endret) || (S.pakke && S.pakke.endret)) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- tilgangslisten i en rolle (redigering og lesevisning) ---------- */
-/** Ikonene for de fire typene tilganger (eske = tilgangspakke, «E» = enkelttilgang) og for tjenester (dokument), med de
+/** Ikonene for de fire typene tilganger (pappeske = tilgangspakke, dokument med «E» = enkelttilgang) og for tjenester (vindu), med de
  *  samme formene som i Utforsk (TYPE_IKON og GIS_IKON i app.js). Formen skiller typene i tillegg til fargen og teksten (WCAG 1.4.1). */
 const TYPEIKON = {
-  pakke: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/></svg>',
-  tjeneste: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/></svg>',
+  pakke: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/><path d="M5 3l6 3v2.7"/></svg>',
+  tjeneste: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.4"/><path d="M1.8 5.8h12.4M4.6 8.4h4.2M4.6 10.8h6.4"/></svg>',
   skr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3.2 2.6"/><path d="M8.5 12h7M12 8.5v7"/></svg>',
-  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
+  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 1.2h6.6l3.4 3.4v10.2H3zM9.6 1.2v3.4H13"/><path d="M9.8 7H6.4v5.2h3.4M6.4 9.6h2.9" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
   rolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/></svg>',
   egenrolle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.4"/><path d="M1.8 13.5c.6-2.6 2.2-3.8 4.2-3.8s3.6 1.2 4.2 3.8"/><path d="M11 7.5h3.5M11 10h3.5M12 5h2.5"/></svg>',
 };

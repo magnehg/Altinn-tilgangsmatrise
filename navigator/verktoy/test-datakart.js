@@ -778,8 +778,8 @@ const grafen = (side) => side.evaluate(() => {
     const au = await figurSjekk(side);
     await velgVei('manuell');
     const ma = await figurSjekk(side);
-    sjekk('figuren: bryteren «Automatisk (Enhetsregisteret)» | «Manuell (Tilgangsstyrer)», med automatisk først', au.vei === 'auto' && ma.vei === 'manuell'
-      && au.valg.join('|') === 'Automatisk (Enhetsregisteret):true|Manuell (Tilgangsstyrer):false' && ma.valg.join('|') === 'Automatisk (Enhetsregisteret):false|Manuell (Tilgangsstyrer):true', JSON.stringify([au.valg, ma.valg]));
+    sjekk('figuren: bryteren «Automatisk (Enhetsregisteret)» | «Manuell (Tilgangsstyrer)» | «Samlet», med automatisk først', au.vei === 'auto' && ma.vei === 'manuell'
+      && au.valg.join('|') === 'Automatisk (Enhetsregisteret):true|Manuell (Tilgangsstyrer):false|Samlet:false' && ma.valg.join('|') === 'Automatisk (Enhetsregisteret):false|Manuell (Tilgangsstyrer):true|Samlet:false', JSON.stringify([au.valg, ma.valg]));
     sjekk('figuren: tre spørsmål som overskrifter i én rad og innholdet under, venstre mot høyre', [au, ma].every((f) => f.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && f.sp.every((x) => x.tag === 'H3' && x.y === f.sp[0].y)
       && f.x.length === 3 && f.x[0] < f.x[1] && f.x[1] < f.x[2]), JSON.stringify([au.sp, au.x, ma.x]));
     sjekk('figuren, automatisk: Enhetsregisteret → tilgangspakke → tjenestene som inngår', au.navn.join('|') === 'Enhetsregisteret|Tilgangspakke|Tjenestene som inngår' && au.ikoner === 3 && au.piler === 2
@@ -789,6 +789,9 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('figuren: piler og ikoner er pynt (aria-hidden), og det pilene sier, står som tekst for skjermlesere', au.pilerSkjult && au.flyt.join('|') === 'Tilgangspakker følger automatisk' && ma.flyt.join('|') === 'Gir en hel tilgangspakke|Gir én enkelttilgang direkte', JSON.stringify([au.flyt, ma.flyt]));
     sjekk('figuren: handlingene Les, Skriv og Signer er Altinn-navn (translate="no"), og lenken under figuren er med', [au, ma].every((f) => f.chips === 'Les,Skriv,Signer' && f.chipsFast === 'no' && f.figcaption === 'Se tjenestene som kan gis som enkelttilgang'));
     sjekk('figuren: ingenting går ut over figuren og siden ruller ikke vannrett', [au, ma].every((f) => f.ut === 0 && f.rull <= 0), JSON.stringify([au.ut, ma.ut]));
+    await velgVei('alle');
+    const al = await figurSjekk(side);
+    sjekk('figuren, samlet: begge veiene i to rader, med fem piler', al.navn.join('|') === 'Enhetsregisteret|Tilgangsstyrer|Tilgangspakke|Enkelttilgang|Tjenestene som inngår|Én enkelt tjeneste' && al.ikoner === 6 && al.piler === 5 && al.ut === 0 && al.rull <= 0, JSON.stringify(al));
     await velgVei('auto');
   }
   {
@@ -804,10 +807,14 @@ const grafen = (side) => side.evaluate(() => {
     const b = {};
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
+    const hoyder = async () => { const ut = {}; for (const w of [1440, 1100, 800, 390]) { await f2.setViewportSize({ width: w, height: 900 }); await f2.waitForTimeout(150); ut[w] = await f2.evaluate(() => ['auto', 'manuell', 'alle'].map((v) => { const f = document.querySelector('#forside-figur .tilgangsfigur'); f.querySelector(`[data-tf-vei="${v}"]`).click(); return Math.round(f.getBoundingClientRect().height); })); } return ut; };
+    const hv = await hoyder();
     await dataFor(f2, 'person');
     await f2.waitForSelector('#forside-figur a[href="#/rolle/privatperson"]');
     const fpg = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
     sjekk('figuren: med «Data for: Privatperson» er eksemplene for privatperson, uten merknad, og ingenting går utenfor', /Folkeregisteret ?Rolle knyttet til en privatperson/.test(fpg[0]) && !/Enhetsregisteret|gjelder virksomheter/.test(fpg[0]) && fpg[1] === 0, JSON.stringify(fpg[1]));
+    const hp = await hoyder();
+    sjekk('figuren: like høy i alle tre valgene (1440, 1100, 800 og 390 px, virksomhet og privatperson)', [hv, hp].every((x) => Object.values(x).every((h) => new Set(h).size === 1)), JSON.stringify([hv, hp]));
     await dataFor(f2, 'alle');
     await fk2.close();
   }
@@ -2018,7 +2025,7 @@ const grafen = (side) => side.evaluate(() => {
         const farge = (v) => { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); return f; };
         return { feil: c.filter((x) => !!x.querySelector('.ov-enk') !== !!flagg[K.D.id.s[Number(x.dataset.si)]] || /Kan delegeres som enkelttilgang/.test(x.getAttribute('aria-label')) !== !!x.querySelector('.ov-enk')).length, med: c.filter((x) => x.querySelector('.ov-enk')).length, n: c.length,
           boble: e.every((x) => x.dataset.boble === 'Enkelttilgang: kan delegeres som enkelttilgang.' && x.getAttribute('aria-hidden') === 'true' && !!x.querySelector('svg.e-svg')), ft: document.querySelector('.ov-enk-ft').textContent.replace(/\s+/g, ' ').trim(),
-          farger: getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-svg')).color === farge('--ok') && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-ramme')).stroke === farge('--l3') && cs.backgroundColor === farge('--surface') }; }, Object.fromEntries(Object.entries(tjAlle).filter(([, t]) => t.enkeltvis).map(([k]) => [k, 1])));
+          farger: getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-svg')).color === farge('--ok') && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-svg path')).stroke === farge('--ok') && cs.backgroundColor === farge('--surface') }; }, Object.fromEntries(Object.entries(tjAlle).filter(([, t]) => t.enkeltvis).map(([k]) => [k, 1])));
       sjekk('oversikt: «E» står på alle tjenestene som kan delegeres enkeltvis (enkeltvis i tjenester.json) og ingen andre, også i det tilgjengelige navnet', enk.feil === 0 && enk.med > 10 && enk.med < enk.n && enk.boble, JSON.stringify(enk));
       sjekk('oversikt: tegnforklaringen til «E» har antallet, og «E» har sin egen farge (--ok) i grå ramme', enk.ft === `Kan delegeres som enkelttilgang (${enk.med} av ${enk.n} viste tjenester)` && enk.farger, enk.ft);
       const bob = () => ov.evaluate(() => { const x = document.querySelector('#boble'), r = x.getBoundingClientRect(); return { vist: x.checkVisibility(), t: x.textContent, inne: r.left >= 0 && r.right <= document.documentElement.clientWidth }; });
@@ -2031,7 +2038,7 @@ const grafen = (side) => side.evaluate(() => {
       await ov.focus('.ov-graf .kart-g-gruppe[data-j="0"]'); await ov.keyboard.press('Tab'); const e3 = Object.assign(await bob(), { med: await ov.evaluate(() => !!document.activeElement.querySelector('.ov-enk')), dekker: await ov.evaluate(() => { const a = document.activeElement.getBoundingClientRect(), x = document.querySelector('#boble').getBoundingClientRect(); return x.top < a.bottom && x.bottom > a.top; }) }); await ov.keyboard.press('Escape'); const e4 = await bob();
       sjekk('oversikt: «E» har forklaringsboble ved hover og når tjenesten får tastaturfokus (uten å dekke den), og Esc lukker den', e1.vist && e1.inne && e1.t === 'Enkelttilgang: kan delegeres som enkelttilgang.' && !e2.vist && e3.med && e3.vist && !e3.dekker && !e4.vist, JSON.stringify([e1, e2.vist, e3, e4.vist]));
       await ov.emulateMedia({ forcedColors: 'active' });
-      sjekk('oversikt (forced-colors): «E» og rammen får systemfargen CanvasText', await ov.evaluate(() => { const d = document.createElement('i'); d.style.color = 'CanvasText'; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); const c = getComputedStyle(document.querySelector('.ov-graf .ov-enk')); return c.color === f && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-ramme')).stroke === f; }));
+      sjekk('oversikt (forced-colors): «E» og rammen får systemfargen CanvasText', await ov.evaluate(() => { const d = document.createElement('i'); d.style.color = 'CanvasText'; document.body.append(d); const f = getComputedStyle(d).color; d.remove(); const c = getComputedStyle(document.querySelector('.ov-graf .ov-enk')); return c.color === f && getComputedStyle(document.querySelector('.ov-graf .ov-enk .e-svg path')).stroke === f; }));
       await ov.emulateMedia({ forcedColors: 'none' });
       await til(FO);
       // «+ 1 til», aldri «+ 1 flere»
@@ -3894,7 +3901,7 @@ const grafen = (side) => side.evaluate(() => {
     await fs2.hover('#hoyre .k-status'); await fs2.waitForSelector('#boble:not([hidden])');
     const fc = await fs2.evaluate(() => { const farge = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
       const f = (sel, e = 'color') => getComputedStyle(document.querySelector('#hoyre ' + sel))[e]; const tekst = farge('CanvasText'), graa = farge('GrayText');
-      return { gjelder: f('.k-merke.k-er') === tekst, ikke: f('.k-merke.k-ikke') === graa, strek: f('.k-ikke .k-strek', 'stroke') === graa, ramme: f('.k-enkelt .e-ramme', 'stroke') === tekst, hl: f('.k-gir .k-hl') === tekst,
+      return { gjelder: f('.k-merke.k-er') === tekst, ikke: f('.k-merke.k-ikke') === graa, strek: f('.k-ikke .k-strek', 'stroke') === graa, ramme: f('.k-enkelt .e-svg path', 'stroke') === tekst, hl: f('.k-gir .k-hl') === tekst,
         omriss: f('.k-bryter [aria-pressed="true"]', 'outlineStyle'), boble: getComputedStyle(document.querySelector('#boble')).borderTopWidth,
         prikk: getComputedStyle(document.querySelector('#hoyre .k-status-pille'), '::before').backgroundColor }; });
     sjekk('detaljkort (forced-colors): ikonene og rammen rundt «E» i CanvasText, det som ikke gjelder i GrayText med strek, boblen har kant, valgt knapp har omriss, statusprikken vises',
@@ -4229,8 +4236,8 @@ const grafen = (side) => side.evaluate(() => {
       const alle = [...document.querySelectorAll('#innhold .enk-ikon, #innhold .rad-ik, #innhold .rad .k-hl, #hoyre .enk-merke, #hoyre .k-hl, #hoyre .k-merke:not(.k-ikke):not(.k-ingen)')].filter((e) => e.checkVisibility());
       const feil = alle.map((e) => { const s = e.querySelector('.e-svg'), f = getComputedStyle(s || e).color; return { hva: e.className, farge: f === (s ? ok : ink), flate: getComputedStyle(e).backgroundColor, k: kf(rgb(f), rgb(bak(e))) }; })
         .filter((x) => !x.farge || x.flate !== 'rgba(0, 0, 0, 0)' || x.k < 3);
-      const rammer = [...document.querySelectorAll('.e-ramme')].filter((e) => e.checkVisibility());
-      return { n: alle.length, typer: [...new Set(alle.map((e) => e.className.split(' ')[0]))].sort(), feil: feil.slice(0, 4), rammer: rammer.length, ramme: rammer.every((e) => getComputedStyle(e).stroke === l3 && getComputedStyle(e.ownerSVGElement).backgroundColor === 'rgba(0, 0, 0, 0)') };
+      const rammer = [...document.querySelectorAll('.e-svg path')].filter((e) => e.checkVisibility());
+      return { n: alle.length, typer: [...new Set(alle.map((e) => e.className.split(' ')[0]))].sort(), feil: feil.slice(0, 4), rammer: rammer.length, ramme: rammer.every((e) => getComputedStyle(e).stroke === getComputedStyle(e.ownerSVGElement).color && getComputedStyle(e.ownerSVGElement).backgroundColor === 'rgba(0, 0, 0, 0)') };
     });
     for (const tema of TEMAER) {
       const ts = await fk.newPage();
@@ -4242,15 +4249,15 @@ const grafen = (side) => side.evaluate(() => {
         await ts.waitForSelector(vent);
         ut.push([hash, await ikonMaal(ts)]);
       }
-      sjekk(`ikonene [${tema}]: eske, dokument og handlingsikonene i ikonfargen og «E» i sin egen, rett på bakgrunnen, minst 3:1, og rammen rundt «E» i --l3`,
+      sjekk(`ikonene [${tema}]: eske, vindu og handlingsikonene i ikonfargen og «E» i sin egen, rett på bakgrunnen, minst 3:1, og dokumentet rundt «E» i samme farge som «E»`,
         ut.every(([, m]) => m.n > 5 && !m.feil.length && m.ramme) && ut[1][1].typer.join() === 'enk-ikon,enk-merke,k-hl,k-merke,rad-ik' && ut[1][1].rammer > 5, JSON.stringify(ut));
       if (BILDER && tema === 'kartotek') await ts.screenshot({ path: path.join(BILDER, '63-omrade-kartotek.png') });
       await ts.close();
     }
-    // Ikonet foran raden viser hva raden er: eske = tilgangspakke, dokument = tjeneste, «E» = enkelttilgang. Rader med flere
+    // Ikonet foran raden viser hva raden er: eske = tilgangspakke, vindu = tjeneste, dokument med «E» = enkelttilgang. Rader med flere
     // linjer har et stort ikon (32–36 px) midtstilt mot linjene, rader med én linje et lite. «E» står etter navnet på tjenester.
     const ls = await fk.newPage();
-    const ESKE = 'M8 1.6l5.9 3.1v6.6L8 14.4', DOK = 'M3.8 1.6h5.6l3 3v9.8';
+    const ESKE = 'M8 1.5l6 3v7l-6 3-6-3v-7z', DOK = 'M1.8 5.8h12.4M4.6 8.4';
     const rader = (sel) => ls.evaluate((x) => [...document.querySelectorAll(x)].filter((r) => r.checkVisibility()).slice(0, 40).map((r) => { const ik = r.querySelector(':scope > .rad-ik'), t = r.querySelector('.rad-tekst'), i = ik && ik.getBoundingClientRect(), tb = t.getBoundingClientRect();
       return { d: ik ? (ik.querySelector('.e-svg') ? 'E' : ik.querySelector('path').getAttribute('d')) : null, w: i ? i.width : 0, h: i ? i.height : 0, forst: r.firstElementChild === ik, foran: !!i && i.right <= tb.left, midt: i ? Math.abs((i.top + i.bottom) / 2 - (tb.top + tb.bottom) / 2) : 99, linjer: t.children.length,
         e: [...r.querySelectorAll('.enk-ikon')].map((e) => { const f = e.closest('.enk-fest'); return f.parentElement.className + (f.parentElement.lastElementChild === f ? ':sist' : ''); }) }; }), sel);
@@ -4260,7 +4267,7 @@ const grafen = (side) => side.evaluate(() => {
       ['#/eier/skatteetaten', '#innhold .rad', DOK, 'tjenestene til en tjenesteeier'], ['#/sok/skatt', '#innhold [aria-labelledby="s-pakke"] .rad', ESKE, 'pakkene i søket'], ['#/sok/skatt', '#innhold [aria-labelledby="s-tjeneste"] .rad', DOK, 'tjenestene i søket']]) {
       await ls.goto(BASIS + '/' + hash); await ls.waitForSelector(sel);
       const r = await rader(sel);
-      sjekk(`listeikon: ${navn} har ${ikonD === ESKE ? 'eske' : 'dokument'} foran, stort og midtstilt mot linjene${ikonD === DOK ? ', og «E» etter navnet' : ''}`, r.length > 1 && r.every((x) => x.d.startsWith(ikonD) && stort(x) && x.e.every((e) => e === 'rad-tittel:sist')) && (ikonD === ESKE || r.some((x) => x.e.length)), JSON.stringify(r.find((x) => !x.d || !x.d.startsWith(ikonD) || !stort(x)) || r[0]));
+      sjekk(`listeikon: ${navn} har ${ikonD === ESKE ? 'eske' : 'vindu'} foran, stort og midtstilt mot linjene${ikonD === DOK ? ', og «E» etter navnet' : ''}`, r.length > 1 && r.every((x) => x.d.startsWith(ikonD) && stort(x) && x.e.every((e) => e === 'rad-tittel:sist')) && (ikonD === ESKE || r.some((x) => x.e.length)), JSON.stringify(r.find((x) => !x.d || !x.d.startsWith(ikonD) || !stort(x)) || r[0]));
     }
     await ls.goto(BASIS + '/#/pakker?q=revisor'); await ls.waitForSelector('#liste-innhold .rad');
     const enl = await rader('#liste-innhold .rad');
@@ -4290,7 +4297,7 @@ const grafen = (side) => side.evaluate(() => {
     const enkeltvis = async (pg, hvor, minst = 1) => {
       const e = await pg.evaluate(() => [...document.querySelectorAll('.e-svg')].filter((x) => x.checkVisibility()).map((x) => {
         // pynt foran synlig tekst (etikettlinjen og listen «Slik gis tilgangen»): teksten rett etter ikonet er navnet og forklaringen
-        const pynt = x.closest('.et-ik[aria-hidden="true"], .k-slik .k-ik[aria-hidden="true"]');
+        const pynt = x.closest('.et-ik[aria-hidden="true"], .snarvei-e[aria-hidden="true"], .k-slik .k-ik[aria-hidden="true"]');
         if (pynt) return { ok: /enkelttilgang/i.test((pynt.nextElementSibling || {}).textContent || '') && pynt.nextElementSibling.checkVisibility(), html: pynt.parentElement.outerHTML.slice(0, 160) };
         const b = x.closest('[data-boble]'); const navn = b && (b.getAttribute('aria-label') || b.textContent.trim());
         return { ok: !!b && /enkelttilgang/i.test(b.dataset.boble) && !!navn && /enkelttilgang/i.test(navn) && !b.title && x.matches('svg') && !x.querySelector('text'), html: (x.parentElement.outerHTML || '').slice(0, 160) }; }));

@@ -637,7 +637,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .tf-tekst { font-size: 0.9em; color: var(--muted); }
 .tf-liten { font-size: 0.85em; color: var(--muted); }
 .tf-tekst a, .tf-liten a { color: var(--accentInk); }
-.tf-rute .tf-pille { display: inline-block; margin-top: 0.6em; padding: 0.1em 0.6em; border: 1px solid var(--l3); border-radius: 0.4em; background: var(--l1); }
+.tf-rute .tf-pille { display: inline-block; margin-top: 0.6em; padding: 0.1em 0.5em; white-space: nowrap; border: 1px solid var(--l3); border-radius: 0.4em; background: var(--l1); }
 /* «223 pakker i 46 områder» åpner menyen over fullmaktsområdene: en knapp som ser ut som lenkene i figuren */
 .tf-lenkeknapp { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: inherit; }
 .tf-lenkeknapp:hover { color: var(--ink); }
@@ -672,7 +672,18 @@ html.full-bredde .bunn { padding-inline: 40px; }
 /* Én vei om gangen: registeret gir pakker automatisk, tilgangsstyreren gir en pakke eller én enkelttilgang. */
 .tf-velg { margin-bottom: 18px; }
 @media (max-width: 560px) { .tf-velg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-[data-vei="auto"] :is(.tf-styrer, .tf-p-man, .tf-eller, .tf-hva-e, .tf-bare-man), [data-vei="manuell"] :is(.tf-rolle, .tf-p-auto, .tf-bare-auto) { display: none; }
+[data-vei="auto"] :is(.tf-styrer, .tf-p-man, .tf-eller, .tf-hva-e, .tf-bare-man), [data-vei="manuell"] :is(.tf-rolle, .tf-p-auto, .tf-bare-auto),
+[data-vei="alle"] .tf-bare-man, .tilgangsfigur:not([data-vei="alle"]) :is(.tf-p-opp, .tf-p-ett, .tf-res-ett) { display: none; }
+/* «Samlet»: registeret og pakken i øverste rad, tilgangsstyreren og enkelttilgangen i nederste. */
+[data-vei="alle"] .tf-midt { display: contents; }
+[data-vei="alle"] :is(.tf-hva, .tf-eller) { grid-column: 3; text-align: center; }
+[data-vei="alle"] .tf-hva-p { grid-row: 2; }
+[data-vei="alle"] .tf-eller { grid-row: 3; }
+[data-vei="alle"] :is(.tf-styrer, .tf-p-man, .tf-hva-e, .tf-p-ett, .tf-res-ett) { grid-row: 4; }
+.tf-p-ett { grid-column: 4; }
+/* fra tilgangsstyreren og opp til pakken: starter på pilen under og ender litt under «Automatisk» */
+.tf-p-opp { grid-column: 2; grid-row: 2 / 4; height: auto; margin: calc(var(--ikon) / 2 + 0.9em) 0.3em calc(var(--ikon) / -2) 66%; border-left: var(--strek) solid; }
+[data-vei="alle"] .tf-p-man .tf-pil-tekst { bottom: auto; top: 0.4em; }
 /* teksten pilene står for: for skjermlesere på bred figur, synlig når kolonnene stables */
 .tf-flyt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Smal figur (mobil): samme tegning med smalere kolonner og bare navnene; forklaringene og eksemplene er skjult. */
@@ -681,12 +692,33 @@ html.full-bredde .bunn { padding-inline: 40px; }
   [data-vei="manuell"] .tf-hva { display: grid; grid-template-columns: var(--ikon) minmax(0, 1fr); align-items: center; gap: 0.8em; text-align: left; }
   [data-vei="manuell"] .tf-hva .tf-ik { margin: 0; }
 }
+/* Alle tre valgene er like høye, så siden ikke hopper når man bytter. */
+.tf-rute { min-height: 16.2em; align-content: start; }
+@container tf (min-width: 500px) {
+  [data-vei="auto"] .tf-rute { --ikon: 6em; }
+  [data-vei="alle"] .tf-rute { --ikon: 3.6em; grid-template-columns: minmax(12.6em, 14em) minmax(3.8em, 1fr) minmax(12.4em, 13.4em) minmax(1.8em, 0.5fr) minmax(10.6em, 11.6em); }
+  [data-vei="alle"] :is(.tf-giver, .tf-hva, .tf-res) { display: grid; grid-template-columns: var(--ikon) minmax(0, 1fr); gap: 0 0.7em; align-items: start; align-content: start; text-align: left; }
+  [data-vei="alle"] :is(.tf-giver, .tf-hva, .tf-res) .tf-ik { margin: 0; }
+  [data-vei="alle"] .tf-res .tf-navn { align-self: center; }
+  [data-vei="alle"] .tf-chips { grid-column: 1 / -1; justify-content: start; flex-wrap: nowrap; }
+  [data-vei="alle"] .tf-pille { padding: 0.1em 0.35em; }
+  [data-vei="alle"] .tf-giver > :not(.tf-ik) { grid-column: 2; }
+  [data-vei="alle"] .tf-giver > .tf-ik { grid-row: 1 / span 3; }
+  [data-vei="alle"] .tf-giver .tf-pille { justify-self: start; }
+  [data-vei="alle"] .tf-eller { padding: 0.4em 0; }
+}
 /* middels smal figur (forsiden med begge sidemenyene): litt mindre skrift, så de tre kolonnene får plass */
-@container tf (min-width: 500px) and (max-width: 640px) { .tf-rute { font-size: 13px; grid-template-columns: minmax(8.5em, 1fr) minmax(2.5em, 0.6fr) 14.5em minmax(2em, 0.6fr) minmax(8.5em, 1fr); } .tf-p-auto .tf-pil-tekst { white-space: normal; } }
+@container tf (min-width: 500px) and (max-width: 640px) { .tf-rute { min-height: 17.3em; font-size: 13px; grid-template-columns: minmax(8.5em, 1fr) minmax(2.5em, 0.6fr) 14.5em minmax(2em, 0.6fr) minmax(8.5em, 1fr); } .tf-p-auto .tf-pil-tekst { white-space: normal; } }
 @container tf (max-width: 499px) {
   .tf-rute { --ikon: 4.2em; --strek: 1.5px; grid-template-columns: 8.4em minmax(1.4em, 1fr) 8em minmax(1.4em, 1fr) 8em; font-size: clamp(10.5px, calc(100cqi / 28), 16px); }
   .tf-rute .tf-tekst, .tf-rute .tf-liten, .tf-pil-tekst { display: none; }
   .tf-chips { gap: 0.25em; } .tf-chips li { padding: 0.05em 0.35em; }
+  .tf-rute { min-height: 17.6em; }
+  [data-vei="auto"] .tf-rute { --ikon: 5.4em; }
+  [data-vei="alle"] .tf-rute { --ikon: 3.2em; }
+  [data-vei="alle"] .tf-eller { padding: 0.3em 0; }
+  [data-vei="alle"] .tf-chips { display: none; } /* plassen; de står i de to andre valgene */
+  .tf-p-opp { margin-left: 25%; }
 }
 @media (max-width: 560px) { .tilgangsfigur { padding: 16px 12px; } .tilgangsfigur figcaption { display: none; } }
 @media (forced-colors: active) {
@@ -698,7 +730,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 /* «E»: enkelttilgang. Samme farge som teksten «Enkelttilganger» i eksemplene på forsiden, med grå ramme, rett på bakgrunnen. */
 .e-svg { color: var(--ok); }
 .k-ikke .e-svg { color: inherit; }
-.e-ramme { stroke: var(--l3); }
 /* «E» følger det siste ordet i navnet til ny linje og står aldri alene */
 /* Det harde mellomrommet holder «E» sammen med ordet, men har ingen bredde (font-size: 0), så understrekingen av en lenke slutter
    ved navnet; avstanden er margen på ikonet. */
@@ -709,7 +740,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .h1 .enk-ikon svg { width: 30px; height: 30px; }
 @media (forced-colors: active) {
   .e-svg { color: inherit; }
-  .e-ramme { stroke: CanvasText; }
   .enk-ikon, .enk-merke, .tf-rute-k, .rad-ik, .k-hl { color: CanvasText; }
 }
 
@@ -838,7 +868,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .snarvei > svg:first-child { width: 22px; height: 22px; }
 .snarvei-navn { font-size: 16px; font-weight: 600; }
 .snarvei-om { grid-column: 2 / -1; color: var(--text2); font-size: 14px; line-height: 1.45; }
-.snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--l3); border-radius: 5px; color: var(--ok); font-size: 15px; font-weight: 700; line-height: 1; }
+.snarvei-e { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ok); }
+.snarvei .snarvei-e svg { width: 22px; height: 22px; stroke: currentColor; }
 .snarvei:hover .snarvei-navn { text-decoration: underline; text-underline-offset: 0.18em; }
 .forside-figur { margin-top: 12px; }
 /* Hjørnemerker (+), som i bakgrunnsbildet. */
@@ -1396,7 +1427,6 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
   .k-status-pille::before { forced-color-adjust: none; background: CanvasText; }
   .k-merke, .k-tr > .k-ik:not(.k-ikke) { color: CanvasText; }
   .k-merke.k-ikke, .k-ikke, .k-ikke .k-tekst, .k-tr-ikke { color: GrayText; }
-  .k-ikke .e-ramme { stroke: GrayText; }
   .k-strek-halo { stroke: Canvas; }
   .k-mer { color: LinkText; }
 }

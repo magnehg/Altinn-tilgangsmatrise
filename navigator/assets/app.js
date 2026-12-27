@@ -1177,7 +1177,7 @@ function initVindusbredde() {
  *  skjermlesere). Størrelsen følger bredden (container query), så «Hele bredden»
  *  gir en større figur. Rekkefølgen i HTML er lesefølgen og den stablede rekkefølgen; på bred skjerm plasseres delene i
  *  rutenettet med CSS. */
-let figurVei = 'auto'; // veien som vises: 'auto' (registeret) eller 'manuell' (tilgangsstyreren)
+let figurVei = 'auto'; // det som vises: 'auto' (registeret), 'manuell' (tilgangsstyreren) eller 'alle' (begge samlet)
 function tilgangsfigur(u) {
   // Ikonene: strek i tekstfargen, .tf-lys og .tf-mork er flatene i temaets farge.
   const ik = (innhold, kl = '') => `<svg class="tf-ik ${kl}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${innhold}</svg>`;
@@ -1185,6 +1185,7 @@ function tilgangsfigur(u) {
   const hus = ik('<path d="M24 11v4M15 26H8v8M33 26h7v8"></path><rect class="tf-flate" x="15" y="14" width="18" height="28" rx="1"></rect><g class="tf-mork"><rect x="20" y="3" width="8" height="8" rx="1"></rect><rect x="4" y="34" width="8" height="8" rx="1"></rect><rect x="36" y="34" width="8" height="8" rx="1"></rect><path d="M21 42v-7h6v7z"></path></g><path class="tf-ruter" d="M19 19.5h3M26 19.5h3M19 24.5h3M26 24.5h3M19 29.5h3M26 29.5h3"></path>');
   const eske = ik('<path class="tf-lys" d="M5 15.5l19 9.5v19.5L5 35z"></path><path class="tf-mork" d="M43 15.5L24 25v19.5L43 35z"></path><path class="tf-topp" d="M24 6l19 9.5L24 25 5 15.5z"></path><path class="tf-flate" d="M16.8 9.6l19 9.5v7.5l-1.5-.4-1.5 1.9-1.6-.2v-7L12.2 11.9z"></path>');
   const vinduer = ik(`${vindu(16, 5)}${vindu(10, 11)}${vindu(4, 17)}<path d="M9 28.5h12M9 32.5h18M9 36.5h15"></path>`);
+  const ettVindu = ik(`${vindu(10, 12)}<path d="M15 24h12M15 28h18M15 32h15"></path>`);
   const styrerIk = ik('<circle class="tf-lys" cx="20" cy="13" r="8"></circle><path class="tf-lys" d="M5 42v-3a13 13 0 0 1 13-13h4a13 13 0 0 1 13 13v3z"></path><g class="tf-nokkel"><path class="tf-kant" d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-kant" cx="30" cy="35.5" r="5.5"></circle><path d="M34 31.5L44 21.5M39 26.5l3 3M42 23.5l3 3"></path><circle class="tf-mork" cx="30" cy="35.5" r="5.5"></circle><circle class="tf-flate" cx="28.5" cy="37" r="1.2"></circle></g>');
   const enkeltIk = ik('<path class="tf-ark" d="M10 6a2 2 0 0 1 2-2h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z"></path><path d="M29 4v9h9"></path><path class="tf-e" d="M29 20h-9v16h9M20 28h8"></path>', 'e-svg');
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
@@ -1201,23 +1202,24 @@ function tilgangsfigur(u) {
     : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
   const vei = (v, t) => `<button type="button" data-tf-vei="${v}" aria-pressed="${figurVei === v}">${t}</button>`;
   return `<figure class="tilgangsfigur" data-vei="${figurVei}">
-<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk <span>(Folkeregisteret)</span>' : 'Automatisk <span>(Enhetsregisteret)</span>')}${vei('manuell', forPerson ? 'Manuell <span>(Tilgangsstyring)</span>' : 'Manuell <span>(Tilgangsstyrer)</span>')}</div>
+<div class="segment tf-velg" role="group" aria-label="Hvordan tilgangen gis">${vei('auto', forPerson ? 'Automatisk <span>(Folkeregisteret)</span>' : 'Automatisk <span>(Enhetsregisteret)</span>')}${vei('manuell', forPerson ? 'Manuell <span>(Tilgangsstyring)</span>' : 'Manuell <span>(Tilgangsstyrer)</span>')}${vei('alle', 'Samlet')}</div>
 <div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
 <div class="tf-giver tf-rolle">${hus}${giver}
 <ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
 <div class="tf-giver tf-styrer">${styrerIk}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
 <ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
 <div class="tf-midt"><div class="tf-hva tf-hva-p">${eske}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
 <p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
 <p class="tf-eller">eller</p>
 <div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${enkeltIk}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div></div>
-${pil('tf-p-res')}
+${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
 <div class="tf-res">${vinduer}<p class="tf-navn tf-bare-auto">Tjenestene som inngår</p><p class="tf-navn tf-bare-man">Én enkelt tjeneste</p><p class="tf-tekst tf-bare-man">eller tjenestene i pakken</p>
 <ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
+<div class="tf-res tf-res-ett">${ettVindu}<p class="tf-navn">Én enkelt tjeneste</p></div>
 </div></div>
 <figcaption><p>Tjenesteeieren bestemmer hvilke handlinger (les, skriv, signer) en enkelttilgang gir i tjenesten.</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
@@ -1295,7 +1297,7 @@ ${forsideTekst()}
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${ikon.omrader}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
 <a class="snarvei" href="#/datakart">${ikon.kart}<span class="snarvei-navn">Datakart</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen.</span></a>
-<a class="snarvei" href="#/enkelttilganger"><span class="snarvei-e" aria-hidden="true" translate="no">E</span><span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
+<a class="snarvei" href="#/enkelttilganger"><span class="snarvei-e" aria-hidden="true">${GIS_IKON.enkelt}</span><span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
 <a class="snarvei" href="#/roller">${ikon.arbeidsomrade}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="skjult">Slik fungerer tilgangsstyringen i Altinn</h2>
@@ -1522,10 +1524,10 @@ function enkeltvisEl(t) {
 // hvem som også gir tilgangen. «Alle» viser i tillegg alle feltene fra tjenesteregisteret, reglene og hele posten.
 // Valget huskes (NOKLER.kort) og gjelder alle tjenester.
 const GIS_SVG = (innhold, strek = 1.5) => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${strek}" stroke-linecap="round" stroke-linejoin="round">${innhold}</svg>`;
-// Eske = tilgangspakke og dokument = tjeneste, overalt på tilganger.no (roller.js har de samme formene i TYPEIKON).
+// Pappeske = tilgangspakke og vindu = tjeneste, overalt på tilganger.no (roller.js har de samme formene i TYPEIKON).
 const TYPE_IKON = {
-  pakke: GIS_SVG('<path d="M8 1.6l5.9 3.1v6.6L8 14.4 2.1 11.3V4.7z"/><path d="M2.1 4.7L8 7.8l5.9-3.1M8 7.8v6.6"/>'),
-  tjeneste: GIS_SVG('<path d="M3.8 1.6h5.6l3 3v9.8H3.8z"/><path d="M9.2 1.6v3.2h3.2M6 8.2h4.2M6 10.9h4.2"/>'),
+  pakke: GIS_SVG('<path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/><path d="M5 3l6 3v2.7"/>'),
+  tjeneste: GIS_SVG('<rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.4"/><path d="M1.8 5.8h12.4M4.6 8.4h4.2M4.6 10.8h6.4"/>'),
   omrade: GIS_SVG('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),
   nyhet: GIS_SVG('<path d="M1.7 3h9.6v8.7a1.5 1.5 0 0 0 3 0V6h-3M12.8 13.2H3.2a1.5 1.5 0 0 1-1.5-1.5V3M4.2 5.8h4.6M4.2 8.2h4.6M4.2 10.6h4.6"/>'),
   tips: GIS_SVG('<path d="M5.7 11.6v-1.2a4.4 4.4 0 1 1 4.6 0v1.2zM6.4 14.2h3.2"/>'),
@@ -1533,14 +1535,14 @@ const TYPE_IKON = {
 };
 // Hvordan tilgangen gis: ID-kort = rolle i Enhetsregisteret (også rollene for NUF), person = rollen Privatperson
 // (Folkeregisteret), skjold med person = vergemål (Sivilrettsforvaltningen), eske = tilgangspakke som må delegeres,
-// «E» i ramme = enkelttilgang. Alle i samme farge, rett på bakgrunnen.
+// dokument med «E» = enkelttilgang. Alle i samme farge, rett på bakgrunnen.
 const GIS_TYPER = ['er', 'privatperson', 'vergemal', 'delegeres', 'enkelt'];
 const GIS_IKON = {
   er: GIS_SVG('<rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5.5" cy="7.3" r="1.6"/><path d="M3.3 11c.4-1.3 1.2-1.9 2.2-1.9s1.8.6 2.2 1.9M9.5 6.5h3M9.5 9h3"/>'),
   privatperson: GIS_SVG('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),
   vergemal: GIS_SVG('<path d="M8 1.3l5.7 2.1v4.3c0 3.4-2.4 6-5.7 7-3.3-1-5.7-3.6-5.7-7V3.4z"/><circle cx="8" cy="6.4" r="1.6"/><path d="M5.3 11.2c.5-1.4 1.5-2.1 2.7-2.1s2.2.7 2.7 2.1"/>', 1.4),
   delegeres: TYPE_IKON.pakke,
-  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect class="e-ramme" x="0.6" y="0.6" width="14.8" height="14.8" rx="2.6" stroke-width="1.2"/><path d="M10.2 4.7H6v6.6h4.2M6 8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>',
+  enkelt: '<svg class="e-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 1.2h6.6l3.4 3.4v10.2H3zM9.6 1.2v3.4H13"/><path d="M9.8 7H6.4v5.2h3.4M6.4 9.6h2.9" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
 };
 const GIS_KORT = { er: 'Enhetsregisteret', privatperson: 'Privatperson', vergemal: 'Vergemål', delegeres: 'Må delegeres', enkelt: 'Enkelttilgang' };
 const GIS_FORKLARING = {

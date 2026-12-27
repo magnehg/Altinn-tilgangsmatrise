@@ -1214,7 +1214,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk(`${navn}: navn «tilganger.no», logo, favicon, sidetittel og bunntekst`, avvik.length === 0, avvik.join(', '));
   }
   await side.evaluate(() => { location.hash = '#/'; });
-  await side.waitForFunction(() => document.querySelector('#innhold .h1') && /Skap orden i tilgangene!/.test(document.querySelector('#innhold .h1').textContent));
+  await side.waitForFunction(() => document.querySelector('#innhold .h1') && /Få oversikt!/.test(document.querySelector('#innhold .h1').textContent));
   sjekk('oversikten har slagordet under overskriften', await side.evaluate((s) => { const h = document.querySelector('#innhold .h1'); const n = h.nextElementSibling; return !!n && n.classList.contains('slagord') && n.textContent === s; }, SLAGORD_APP));
   sjekk('meta description begynner med slagordet og nevner tilganger.no', await side.evaluate((s) => { const c = document.querySelector('meta[name="description"]').content; return c.startsWith(s) && c.includes('tilganger.no'); }, SLAGORD));
   await bilde(side, '20-oversikt-merkevare');

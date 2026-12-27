@@ -462,6 +462,15 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-rull-ramme::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent); }
 .ov-rull-ramme::before { left: var(--ov-rad-b, 0); background: linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent); }
 .ov-rull-ramme.mer-hoyre::after, .ov-rull-ramme.mer-venstre::before { opacity: 1; }
+/* alle eierne: faste kolonnebredder, og summen til høyre står fast som områdene til venstre */
+.ov-eiervalg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.ov-bla { display: flex; align-items: center; gap: 8px; }
+.ov-bla-tall { min-width: 92px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text2); }
+.ov-bla .kart-knapp[aria-disabled="true"] { color: var(--i2); background: var(--input); cursor: default; }
+.ov-alle .ov-rull { scroll-padding: 0 var(--ov-sum-b, 0) 0 var(--ov-rad-b, 0); }
+.ov-alle::after { right: var(--ov-sum-b, 0); }
+.ov-alle .ov-kol { width: 74px; min-width: 74px; max-width: 74px; }
+.ov-alle .ov-rutenett:not(.ov-smal) :is(.ov-kol-sum, .ov-stolpe, tfoot td:last-child) { position: sticky; right: 0; z-index: 1; background: var(--surface); }
 .ov-rull-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ov-rull-hint[hidden] { display: none; }   /* relative: de skjulte tekstene i cellene (.skjult) holdes inne i rulleboksen */
 .ov-rutenett { --ov-sb: 118px; width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 13px; line-height: 1.25; }

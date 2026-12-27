@@ -165,6 +165,26 @@ export function modellPakke(d, x) {
   });
 }
 
+/** To tilgangspakker mot hverandre (a og b fra /api/pakke, r fra sammenlignPakker i app.js). */
+export function modellSammenligning(a, b, r, x) {
+  const navn = [a.pakke.navn, b.pakke.navn];
+  const om = (d) => `${d.pakke.navn} (${d.omrade.navn}, ${d.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'}, ${fmt(d.tilganger.length)} tjenester)`;
+  const tj = (t) => [t.tjeneste.tittel, t.tjeneste.id, t.tjeneste.eier || 'Ukjent eier'];
+  const liste = (tittel, rader) => ({ tittel, kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Handlinger'], rader: rader.map((t) => [...tj(t), hlListe(x, t.handlinger)]), tom: 'Ingen tjenester.' });
+  const hl = (l) => (l.length ? hlListe(x, l) : '');
+  return grunn('sammenligning', x, {
+    id: `${a.pakke.id}-${b.pakke.id}`, typeNavn: 'Sammenligning', tittel: navn.join(' og '), ingress: 'Tjenestene og handlingene som skiller de to tilgangspakkene.',
+    felt: [['Pakke A', om(a)], ['Pakke B', om(b)],
+      ['I begge, med ulike handlinger', fmt(r.ulik.length)], ['Bare i A', fmt(r.a.length)], ['Bare i B', fmt(r.b.length)], ['Like i begge', fmt(r.lik.length)]],
+    seksjoner: [
+      { tittel: 'I begge, men med ulike handlinger', kolonner: ['Tjeneste', 'Tjeneste-id', 'Tjenesteeier', 'Begge', 'Bare A', 'Bare B'],
+        rader: r.ulik.map((t) => [...tj(t), hl(t.felles), hl(t.bareA), hl(t.bareB)]), tom: 'Ingen tjenester.' },
+      liste(`Bare i A: ${navn[0]}`, r.a), liste(`Bare i B: ${navn[1]}`, r.b), liste('Like i begge', r.lik),
+      kildeSeksjon('pakke', x.kilder, x.hentet),
+    ],
+  });
+}
+
 /** Fullmaktsområde (o fra /api/omrader, med innstillingene): pakkene i området med antall tjenester og tilganger. */
 export function modellOmrade(o, x) {
   const pakker = o.pakker || [];

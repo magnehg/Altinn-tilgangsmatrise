@@ -1060,6 +1060,59 @@ const grafen = (side) => side.evaluate(() => {
     await side.click('.ov-markert a[href^="#/datakart?omrade="]');
     await side.waitForSelector('.ov-graf .kart-g-p');
     sjekk('Datakart for Privatperson: et område kan markeres og åpnes med pakkene sine', /&merk=omrade:/.test(dm.hash) && dm.trykt === 1 && await side.evaluate((h) => location.hash === h, dm.ned), JSON.stringify(dm));
+    // Sammenligning av to tilgangspakker: tallene regnes ut her fra API-et, uavhengig av koden i app.js
+    const PA = 'regnskapsforer-med-signeringsrettighet', PB = 'regnskapsforer-uten-signeringsrettighet';
+    const fasit = await side.evaluate(async ([a, b]) => {
+      const [x, y] = await Promise.all([a, b].map(async (i) => new Map((await (await fetch('api/pakke/' + i)).json()).tilganger.map((t) => [t.tjeneste.id, [...t.handlinger].sort().join()]))));
+      const alle = [...new Set([...x.keys(), ...y.keys()])];
+      const antall = (f) => alle.filter(f).length;
+      return { a: antall((i) => !y.has(i)), b: antall((i) => !x.has(i)), ulik: antall((i) => x.has(i) && y.has(i) && x.get(i) !== y.get(i)), lik: antall((i) => x.has(i) && x.get(i) === y.get(i)) };
+    }, [PA, PB]);
+    await side.evaluate((a) => { location.hash = '#/pakke/' + a; }, PA);
+    await side.waitForSelector('a[href="#/sammenlign?a=' + PA + '"]');
+    await side.click('a[href="#/sammenlign?a=' + PA + '"]');
+    await side.waitForSelector('#saml-b');
+    sjekk('sammenligning: knappen på pakkesiden fyller inn pakke A, og siden ber om den andre', await side.evaluate((a) => document.querySelector('#saml-a').value === a && /Velg to tilgangspakker/.test(document.querySelector('#saml-status').textContent), PA));
+    await side.waitForFunction(() => document.activeElement.classList.contains('h1')); // siden er ferdig tegnet
+    await side.focus('#saml-b');
+    await side.selectOption('#saml-b', PB);
+    await side.waitForSelector('[data-saml-vis]');
+    const samlTall = () => side.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-saml-vis]')].map((k) => [k.dataset.samlVis, Number(k.textContent.match(/\((.*)\)/)[1].replace(/\D/g, ''))])));
+    const st = await samlTall();
+    sjekk('sammenligning: antallet ulike, bare i A, bare i B og like stemmer med API-et', st.forskjeller === fasit.ulik + fasit.a + fasit.b && st.a === fasit.a && st.b === fasit.b && st.like === fasit.lik && fasit.ulik > 0 && fasit.lik > 0, JSON.stringify([st, fasit]));
+    sjekk('sammenligning: valget står i adressen og fokus blir på feltet', await side.evaluate(([a, b]) => location.hash === `#/sammenlign?a=${a}&b=${b}` && document.activeElement.id === 'saml-b', [PA, PB]));
+    sjekk('sammenligning: forskjellen står som tekst på raden', await side.evaluate(() => /^Bare [AB]: \S/.test(document.querySelector('.saml-ulik').textContent)));
+    await bilde(side, '15b-sammenlign');
+    if (await side.$('#saml-liste [data-vis-alle]')) {
+      const n = await side.$$eval('#saml-liste .liste-gruppe:has([data-vis-alle]) .rad', (r) => r.length);
+      await side.focus('#saml-liste [data-vis-alle]');
+      await side.keyboard.press('Enter');
+      await side.waitForFunction((x) => document.querySelectorAll('#saml-liste .liste-gruppe .rad').length > x && document.activeElement !== document.body, n);
+      sjekk('sammenligning: «Vis alle» flytter fokus til den første nye raden', await side.evaluate((x) => [...document.activeElement.closest('.kort').querySelectorAll('.rad')].indexOf(document.activeElement) === x, n));
+    }
+    await side.click('#rapport-knapp');
+    await side.waitForSelector('#rapport-dok');
+    sjekk('sammenligning: rapporten har de samme tallene', await side.evaluate((n) => new RegExp('I begge, med ulike handlinger\\s*' + n).test(document.querySelector('#rapport-dok').textContent), fasit.ulik));
+    await side.keyboard.press('Escape');
+    await side.click('[data-saml-vis="like"]');
+    await side.fill('#saml-q', 'zzzz');
+    await side.waitForFunction(() => /q=zzzz/.test(location.hash));
+    sjekk('sammenligning: søk uten treff sier fra', await side.evaluate(() => /vis=like/.test(location.hash) && document.querySelector('#saml-status').textContent === 'Ingen tjenester passer med søket.' && !document.querySelector('#saml-liste .rad')));
+    // samme navn hos virksomhet og privatperson: området skiller dem, og to tomme pakker kalles ikke like
+    await side.evaluate(() => { location.hash = '#/sammenlign?a=byggesoknad&b=innbygger-byggesoknad'; });
+    await side.waitForFunction(() => document.querySelectorAll('.saml-pakker dd').length === 2 && document.querySelector('.saml-pakker a[href="#/pakke/byggesoknad"]'));
+    sjekk('sammenligning: pakker med samme navn skilles med område og hvem de gjelder for', await side.evaluate(() => { const [x, y] = [...document.querySelectorAll('.saml-pakker dd')].map((e) => e.textContent); return /, virksomhet · /.test(x) && /, privatperson · /.test(y); }));
+    const tomme = await side.evaluate(async () => (await (await fetch('api/omrader')).json()).flatMap((o) => o.pakker).filter((x) => !x.antallTjenester).slice(0, 2).map((x) => x.id));
+    await side.evaluate(([a, b]) => { location.hash = `#/sammenlign?a=${a}&b=${b}`; }, tomme);
+    await side.waitForFunction(() => document.querySelector('#saml-status')?.textContent === 'Ingen av pakkene har tjenester.');
+    await side.evaluate(([a, b]) => { location.hash = `#/sammenlign?a=${a}&b=${b}`; }, [PA, PB]);
+    await side.waitForSelector(`.saml-pakker a[href="#/pakke/${PB}"]`);
+    await side.selectOption('#saml-b', PA);
+    sjekk('sammenligning: samme pakke to ganger gir en forklaring', await side.evaluate(() => document.querySelector('#saml-status').textContent === 'Velg to ulike tilgangspakker.'));
+    await side.evaluate((a) => { location.hash = `#/sammenlign?a=${a}&b=finnesikke`; }, PA);
+    await side.waitForFunction((a) => location.hash === `#/sammenlign?a=${a}`, PA);
+    sjekk('sammenligning: en ukjent pakke fjernes fra adressen', await side.evaluate(() => document.querySelector('#saml-b').value === ''));
+
     // Pakker: filter på område og søk
     await side.evaluate(() => { location.hash = '#/pakker'; });
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
@@ -1902,12 +1955,12 @@ const grafen = (side) => side.evaluate(() => {
       const d0 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» er en knapp med aria-expanded="false" og aria-controls til kolonnen', !d0.foldet && d0.knapper.length === 1 && /^\+ \d+ flere$/.test(d0.knapper[0]) && d0.exp[0] === 'false' && d0.styrer, JSON.stringify(d0.knapper));
       await trykk('dokumentbasert-tilsyn', TIL);
+      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | ')); // leses med en gang: meldingen tømmes etter 5 s
       const d1 = await kol('dokumentbasert-tilsyn');
       sjekk('oversikt: «+ N flere» folder ut kolonnen med alle de 30 tjenestene som celler (høyst 50), i adressen (fold=), uten overlapp', d1.hash === FO + '&fold=dokumentbasert-tilsyn:50' && d1.n === 30 && d1.celler === 30 && d1.avGruppen && d1.enKolonne && d1.over === 0 && d1.sideRull <= 0, JSON.stringify(Object.assign({}, d1, { si: 0 })));
       sjekk('oversikt: utfoldet kolonne har «Vis færre» øverst og nederst (aria-expanded="true"), og ikke «Vis alle … i listen» når alt vises', d1.knapper.join() === 'Vis færre,Vis færre' && d1.exp.join() === 'true,true' && d1.styrer, d1.knapper.join());
       sjekk('oversikt: tjenestene som alt var vist, står fortsatt øverst, og fokus går til den første nye', d0.si.every((x, k) => d1.si[k] === x) && d1.fokus === d0.celler, JSON.stringify([d0.celler, d1.fokus]));
       sjekk('oversikt: en tjeneste står bare én gang, og pilene (også fra andre grupper) går bare til synlige celler', d1.dobbelt === 0 && d1.piler);
-      const m1 = await ov.evaluate(() => [...document.querySelectorAll('[aria-live], [role="status"]')].map((e) => e.textContent).join(' | '));
       sjekk('oversikt: skjermlesere får «Viser 30 av 30 tjenester i Dokumentbasert tilsyn.»', m1.includes('Viser 30 av 30 tjenester i Dokumentbasert tilsyn.'), m1);
       const rf = await ov.evaluate(() => Object.fromEntries(window.__oversikt.rapport().info.felt));
       sjekk('oversikt: rapporten nevner gruppen som er foldet ut', rf['Foldet ut i treet'] === 'Dokumentbasert tilsyn (30 av 30 tjenester)', JSON.stringify(rf['Foldet ut i treet']));

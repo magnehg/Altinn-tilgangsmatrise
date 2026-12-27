@@ -550,7 +550,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .om-tilbake a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .om-tilbake svg { stroke: currentColor; }
 .bunn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; }
-.bunn p { margin: 0; }
+.bunn p { margin: 0; text-wrap: balance; }
 /* To linjer: når dataene er hentet og versjonen, og under dem lenkene med strek mellom. Linjehøyden er den samme som i
    .bunn-privat, så de to linjene på hver side står på linje. */
 .bunn-data { display: flex; flex-wrap: wrap; gap: 0 12px; }
@@ -568,7 +568,8 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .bunn .bunn-privat { text-align: center; }
 }
 @media (max-width: 760px) {
-  .bunn-data { gap: 4px 20px; }
+  .bunn { padding-block: 16px 20px; line-height: 24px; row-gap: 4px; }
+  .bunn-data { gap: 0 20px; }
   .bunn-data a + a::before { display: none; }
 }
 @media (max-width: 900px) {
@@ -919,8 +920,7 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .smuler .smule-hjem { min-height: 44px; min-width: 44px; margin: 0 -13px; } /* ikonet på linje med margen, uten luft fra trykkflaten */
   .smuler, .smuler ol { row-gap: 0; }
-  .bunn a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
-  .bunn { line-height: 44px; }
+  .bunn-data a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
   /* søkeforslagene */
   #sok-liste [role="option"] { min-height: 44px; }
   .sok-utvalg .tf-lenkeknapp { min-width: 44px; min-height: 44px; }
@@ -1542,3 +1542,14 @@ nav.forside-snarveier .snarvei:focus-visible { outline-offset: -4px; }
 }
 html.ekstra-tilgj .k-gf { flex-wrap: wrap; max-width: 100%; }
 html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
+
+/* ---------- sammenligning av to tilgangspakker ---------- */
+.saml form.enk-filter .enk-felt { flex-basis: 260px; }
+.saml-pakker { margin: 20px 0 0; display: grid; gap: 8px; }
+.saml-pakker > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.saml-pakker dt { font-weight: 600; }
+.saml-pakker dd { margin: 0; color: var(--muted); }
+.saml-hl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+.saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
+@media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }
+@media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } }

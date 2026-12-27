@@ -1142,9 +1142,9 @@ ${ikkeFunnet ? '<a class="knapp sekundar" href="#/">Til forsiden</a>' : '<button
 
 /* ---------- visninger: midten ---------- */
 /** Etikettlinjen over sidetittelen: leddene med ikonet sitt foran, skilt med «·». Ikonene er pynt (aria-hidden): teksten
- *  sier det samme. deler: [[nøkkel i IK_KLOSS eller null, tekst], …]. */
+ *  sier det samme. deler: [[nøkkel i IK_KLOSS eller null, tekst, lenke (valgfri)], …]. */
 const etikettIkon = (k) => (k ? `<span class="et-ik" aria-hidden="true">${typeKloss(k)}</span>` : '');
-const etikettLedd = (deler) => deler.map(([k, tekst]) => `<span class="et-ledd">${etikettIkon(k)}<span>${esc(tekst)}</span></span>`).join(' · ');
+const etikettLedd = (deler) => deler.map(([k, tekst, href]) => `<span class="et-ledd">${etikettIkon(k)}${href ? `<a href="${href}">${esc(tekst)}</a>` : `<span>${esc(tekst)}</span>`}</span>`).join(' · ');
 const etikettLinje = (...deler) => `<p class="etikett"><span>${etikettLedd(deler)}</span></p>`;
 /** Leddene for gruppen (Virksomhet eller Privatperson) og for valget i «Data for». */
 const gruppeLedd = (gt) => [gt === 'Person' ? 'person' : 'virksomhet', gruppeNavn(gt)];
@@ -2209,7 +2209,7 @@ async function visTjeneste(rute, nr) {
   const roller = synligeRoller(d.gisAv.roller);
   const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((x) => x.handlinger));
   $('#innhold').innerHTML = `<div class="inn">
-${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn]] : []))}
+${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn, d.eier.id && lenke('eier', d.eier.id)]] : []))}
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
 ${t.synlig === false ? `<p class="varsel">${ikon.info}<span>Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</span></p>` : ''}

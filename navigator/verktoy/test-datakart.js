@@ -601,6 +601,8 @@ const grafen = (side) => side.evaluate(() => {
     return { ut, ikoner: ik('.spor-kol-roller .spor-node') && ik('.spor-node:not(.spor-direkte) .spor-navn') && ik('.spor-maal'), linjer: s.querySelectorAll('.spor-figur > svg path').length };
   });
   sjekk('Sporing: alle roller, tilgangspakker og tjenesten har ikon', spor.ikoner);
+  const eierLenke = await side.evaluate(() => { const a = document.querySelector('#innhold .etikett a'); return a && [a.textContent, a.getAttribute('href')]; });
+  sjekk('tjenestesiden: tjenesteeieren over tittelen er lenket til siden sin', eierLenke && eierLenke[0] === 'Skatteetaten' && /eier\/skatteetaten$/.test(eierLenke[1]), JSON.stringify(eierLenke));
   sjekk('Sporing: handlingen, rollen og pakken som er valgt, gir riktig svar', /roller kan bekrefte automatisk\. 2 av 6 tilgangspakker/.test(spor.ut[0]) && spor.ut[1] === 'Revisor kan ikke bekrefte.'
     && spor.ut[2] === 'Regnskapsfører kan bekrefte via Regnskapsfører med signeringsrettighet.' && spor.ut[3] === 'Regnskapsfører med signeringsrettighet'
     && spor.ut[4] === 'Regnskapsfører uten signeringsrettighet gir ikke lov til å bekrefte.' && spor.linjer > 10, JSON.stringify(spor));
@@ -940,7 +942,7 @@ const grafen = (side) => side.evaluate(() => {
     const les = () => kp.evaluate(() => { const h = document.querySelector('#hoyre'), r = h.getBoundingClientRect(), v = document.querySelector('.visning').getBoundingClientRect(); return { topp: Math.round(r.top), rull: h.scrollHeight - h.clientHeight, kant: Math.round(r.right - v.right), y: Math.round(scrollY), bunn: Math.round(r.bottom + scrollY) <= document.documentElement.scrollHeight }; });
     const tittel = await kp.textContent('#hoyre .panel-tittel');
     await kp.locator('#innhold .rad').last().click();
-    await kp.waitForFunction((t) => document.querySelector('#hoyre .panel-tittel').textContent !== t, tittel); await kp.waitForTimeout(200);
+    await kp.waitForFunction((t) => { const e = document.querySelector('#hoyre .panel-tittel'); return e && e.textContent !== t; }, tittel); await kp.waitForTimeout(200);
     const k1 = await les();
     await kp.click('#hoyre [data-kort="alle"]'); await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
     const k2 = await les();

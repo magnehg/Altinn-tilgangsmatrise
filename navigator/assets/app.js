@@ -2907,7 +2907,7 @@ ${pakker}
     const skjul = hls.length > SAML_HL + 1 && tilstand.samlFlere !== f.a + '~' + f.b && !hls.slice(SAML_HL).some((x) => 'hl-' + x.hl === f.vis);
     const mest = Math.max(1, ...hls.flatMap((x) => [x.a, x.b])), tykk = (n) => (1.5 + n / mest * 13).toFixed(1);
     $('#saml-valg').innerHTML = `${figur('saml-f-tj', 'Hva pakkene gir', 'To piler betyr at tjenestene ligger i begge pakkene.',
-      d.map(pakke((x, m) => `<dl class="saml-pakker"><dt>${m}<a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></dl>`)).join('\n'),
+      d.map(pakke((x, m) => `<dl class="saml-pakker"><dt>${m}<a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${d[0].pakke.navn === d[1].pakke.navn ? `${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} ` : ''}<b>${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</b></dd></dl>`)).join('\n'),
       bokser.map(([v, k, navn, fra]) => boks(v, 'saml-b-' + v, fra, `<span class="saml-tittel"><b class="saml-n" style="--sifre:${sifre(bokser.map((b) => antall(b[1])))}">${fmt(antall(k))}</b> <span>${navn}</span></span>${v === 'ulike' ? `<span class="saml-skiller">${skiller('A', 'bareA')}${skiller('B', 'bareB')}</span>` : ''}`, antall(k) ? '' : ' disabled')).join(''))}
 ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere pil, jo flere tjenester. Størst forskjell står øverst.',
       d.map(pakke((x, m) => `<p class="saml-navn">${m}${esc(x.pakke.navn)}</p>`)).join('\n'),

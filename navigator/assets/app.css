@@ -1638,6 +1638,7 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-pakker { margin: 0; line-height: 1.35; }
 .saml-pakker dt { font-weight: 600; hyphens: auto; }
 .saml-pakker dd { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.saml-pakker dd b { display: block; margin-top: 2px; font-weight: 600; color: var(--ink); }
 .saml-hl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 @media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }

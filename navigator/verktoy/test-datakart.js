@@ -1108,6 +1108,7 @@ const grafen = (side) => side.evaluate(() => {
       return l.length > 1 && w.every((x) => x === w[0]) && l.every((e) => (getComputedStyle(e).textAlign === 'right') === e.classList.contains('saml-kun-b')); }));
     sjekk('sammenligning: teksten i boksene og merkene starter på samme sted uansett antall sifre', await side.evaluate(() => { const x = (v, kant) => new Set([...document.querySelectorAll(v)].map((e) => Math.round(e.getBoundingClientRect()[kant]))).size;
       return x('.saml-tittel > span', 'left') === 1 && x('.saml-kun-a > span', 'left') === 1 && x('.saml-kun-b > span', 'right') <= 1; }));
+    sjekk('sammenligning: under pakkenavnet står bare antallet tjenester når pakkene heter forskjellig', await side.evaluate(() => { const l = [...document.querySelectorAll('.saml-pakker dd')]; return l.length === 2 && l.every((e) => /^\d+ tjenester?$/.test(e.textContent.trim())); }));
     const hf = () => side.evaluate(() => { const f = document.querySelectorAll('.saml-figur')[1], b = [...f.querySelectorAll('.saml-hb:not([hidden])')], w = [...f.querySelectorAll('.saml-piler path')].map((x) => Number(x.getAttribute('stroke-width')));
       return { rader: b.map((x) => [x.dataset.samlVis.slice(3), ...['a', 'b'].map((m) => Number(x.querySelector('.saml-t' + m).textContent.replace(/\D/g, '')))]), vente: b.reduce((n, x) => n + x.dataset.fra.length, 0), w, ok: w.every((x, i) => x > 0) && b.every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
     const hlFasit = await side.evaluate(async ([a, b]) => { const n = {}; for (const [i, id] of [a, b].entries()) for (const t of (await (await fetch('/api/pakke/' + id)).json()).tilganger) for (const hl of t.handlinger) (n[hl] ||= [0, 0])[i]++; return n; }, [PA, PB]);
@@ -1156,7 +1157,7 @@ const grafen = (side) => side.evaluate(() => {
     // samme navn hos virksomhet og privatperson: området skiller dem, og to tomme pakker kalles ikke like
     await side.evaluate(() => { location.hash = '#/sammenlign?a=byggesoknad&b=innbygger-byggesoknad'; });
     await side.waitForFunction(() => document.querySelectorAll('.saml-pakker dd').length === 2 && document.querySelector('.saml-pakker a[href="/pakke/byggesoknad"]'));
-    sjekk('sammenligning: pakker med samme navn skilles med område og hvem de gjelder for', await side.evaluate(() => { const [x, y] = [...document.querySelectorAll('.saml-pakker dd')].map((e) => e.textContent); return /, virksomhet · /.test(x) && /, privatperson · /.test(y); }));
+    sjekk('sammenligning: pakker med samme navn skilles med område og hvem de gjelder for', await side.evaluate(() => { const [x, y] = [...document.querySelectorAll('.saml-pakker dd')].map((e) => e.textContent); return /, virksomhet \d/.test(x) && /, privatperson \d/.test(y); }));
     const tomme = await side.evaluate(async () => (await (await fetch('/api/omrader')).json()).flatMap((o) => o.pakker).filter((x) => !x.antallTjenester).slice(0, 2).map((x) => x.id));
     await side.evaluate(([a, b]) => { location.hash = `#/sammenlign?a=${a}&b=${b}`; }, tomme);
     await side.waitForFunction(() => document.querySelector('#saml-status')?.textContent === 'Ingen av pakkene har tjenester.');

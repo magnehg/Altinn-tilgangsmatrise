@@ -1858,7 +1858,7 @@ const grafen = (side) => side.evaluate(() => {
       await til('#/datakart?omrade=forhold-ved-virksomheten');
       const dok = await ov.evaluate(() => { const o = window.__oversikt, K = o.K, t = K.IX.th.get('forhold-ved-virksomheten'), R = o.rutenett(), si = K.IX.s.get('app_krt_krt-1178a-1');
         const b = [...document.querySelectorAll('.kart-g-gruppe')].find((e) => /^Dokumentbasert tilsyn/.test(e.textContent));
-        return { boks: b ? b.querySelector('.kart-g-tall').textContent : '', n: o.omrListe(t).length, uten: K.aTx[t].length, eiere: R.omN(t), krtHer: o.omrListe(t).includes(si),
+        return { boks: b ? b.querySelector('.kart-g-tall').textContent : '', n: o.omrListe(t).length, uten: K.aTx[t].length, eiere: (R.rad.find((x) => x.omr[0] === t) || {}).n, krtHer: o.omrListe(t).includes(si),
           krtPriv: o.omrListe(K.IX.th.get('skatt-avgift-bank-og-forsikring')).includes(si) }; });
       sjekk('oversikt: Dokumentbasert tilsyn har 30 tjenester som på pakkesiden, og KRT-1178 står i virksomhetsområdet, ikke i privatpersonområdet', dok.boks === '30 tjenester' && dok.krtHer && !dok.krtPriv, JSON.stringify(dok));
       sjekk('oversikt: tjenestene i pakkene i klyngetreet er de samme som «Hvem eier hva» teller (pluss «Uten pakke»)', dok.n === dok.eiere + dok.uten, JSON.stringify(dok));

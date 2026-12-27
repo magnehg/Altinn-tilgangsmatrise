@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.22.0';
+const APPVERSJON = '0.22.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -100,7 +100,7 @@ const KLOSS = {
   rolle: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><circle class="kl-hull" cx="0" cy="-2.7" r=".75"></circle><path class="kl-hull" d="M-1.4-.5V-.75A1.4 1.35 0 0 1 1.4-.75V-.5Z"></path></g>',
   eier: '<path class="kl-v" d="M4.36 44.48L34.63 61.96L34.63 57.78L4.36 40.3Z"></path><path class="kl-h" d="M59.64 47.52L34.63 61.96L34.63 57.78L59.64 43.34Z"></path><path class="kl-t" d="M29.37 25.86L59.64 43.34L34.63 57.78L4.36 40.3Z"></path><path class="kl-v" d="M26.73 31.94L31.34 34.6L31.34 19.4L26.73 16.74Z"></path><path class="kl-h" d="M35.29 32.32L31.34 34.6L31.34 19.4L35.29 17.12Z"></path><path class="kl-t" d="M30.68 14.46L35.29 17.12L31.34 19.4L26.73 16.74Z"></path><path class="kl-v" d="M44.51 42.2L49.11 44.86L49.11 29.66L44.51 27Z"></path><path class="kl-h" d="M53.06 42.58L49.11 44.86L49.11 29.66L53.06 27.38Z"></path><path class="kl-t" d="M48.45 24.72L53.06 27.38L49.11 29.66L44.51 27Z"></path><path class="kl-v" d="M36.61 46.76L41.21 49.42L41.21 34.22L36.61 31.56Z"></path><path class="kl-h" d="M45.16 47.14L41.21 49.42L41.21 34.22L45.16 31.94Z"></path><path class="kl-t" d="M40.56 29.28L45.16 31.94L41.21 34.22L36.61 31.56Z"></path><path class="kl-v" d="M10.94 41.06L15.55 43.72L15.55 28.52L10.94 25.86Z"></path><path class="kl-h" d="M19.49 41.44L15.55 43.72L15.55 28.52L19.49 26.24Z"></path><path class="kl-t" d="M14.89 23.58L19.49 26.24L15.55 28.52L10.94 25.86Z"></path><path class="kl-v" d="M19.82 46.19L24.43 48.85L24.43 33.65L19.82 30.99Z"></path><path class="kl-h" d="M28.38 46.57L24.43 48.85L24.43 33.65L28.38 31.37Z"></path><path class="kl-t" d="M23.77 28.71L28.38 31.37L24.43 33.65L19.82 30.99Z"></path><path class="kl-v" d="M28.71 51.32L33.32 53.98L33.32 38.78L28.71 36.12Z"></path><path class="kl-h" d="M37.27 51.7L33.32 53.98L33.32 38.78L37.27 36.5Z"></path><path class="kl-t" d="M32.66 33.84L37.27 36.5L33.32 38.78L28.71 36.12Z"></path><path class="kl-v" d="M4.36 25.1L34.63 42.58L34.63 38.4L4.36 20.92Z"></path><path class="kl-h" d="M59.64 28.14L34.63 42.58L34.63 38.4L59.64 23.96Z"></path><path class="kl-t" d="M29.37 6.48L59.64 23.96L34.63 38.4L4.36 20.92Z"></path><path class="kl-v" d="M4.36 20.92L34.63 38.4L19.49 17.5Z"></path><path class="kl-h" d="M34.63 38.4L59.64 23.96L44.51 3.06L19.49 17.5Z"></path>',
   nyhet: '<path class="kl-v" d="M8.49 36.82L48.32 59.82L48.32 19.34L8.49 -3.66Z"></path><path class="kl-h" d="M52.31 57.52L48.32 59.82L48.32 19.34L52.31 17.04Z"></path><path class="kl-t" d="M12.47 -5.96L52.31 17.04L48.32 19.34L8.49 -3.66Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.41 48.32)"><path class="kl-hull" d="M-2.05-3.9H2.05V-3.2H-2.05Z"></path><rect class="kl-hull" x="-2.05" y="-2.65" width="1.8" height="1.45" rx=".08"></rect><path class="kl-strek" d="M.25-2.45H2M.25-1.55H2M-1.9-.6H2"></path></g>',
-  tips: '<path class="kl-v" d="M32 3C19 3 11 12 11 23C11 34 21 37 21 47H32Z"></path><path class="kl-h" d="M32 3C45 3 53 12 53 23C53 34 43 37 43 47H32Z"></path><ellipse class="kl-topp" cx="25" cy="14" rx="7" ry="5"></ellipse><path class="kl-v" d="M22 49H32V61H27L22 57Z"></path><path class="kl-h" d="M42 49H32V61H37L42 57Z"></path>',
+  tips: '<path class="kl-straale" d="M32 2.5V8M12.5 10.5L16.5 14.5M51.5 10.5L47.5 14.5M4 30H9.5M60 30H54.5"></path><g transform="translate(6.4 12.8) scale(.8)"><g class="kl-lyser"><path class="kl-v" d="M32 3C19 3 11 12 11 23C11 34 21 37 21 47H32Z"></path><path class="kl-h" d="M32 3C45 3 53 12 53 23C53 34 43 37 43 47H32Z"></path><ellipse class="kl-topp" cx="25" cy="14" rx="7" ry="5"></ellipse></g><path class="kl-v" d="M22 49H32V61H27L22 57Z"></path><path class="kl-h" d="M42 49H32V61H37L42 57Z"></path></g>',
   hjem: '<path class="kl-v" d="M10 45 L32 58 L32 40 L21 17 L10 27Z"></path><path class="kl-h" d="M32 58 L54 45 L54 27 L32 40Z"></path><path class="kl-t" d="M34 43 L56 30 L43 4 L21 17Z"></path><path class="kl-hull" d="M17.5 49.5 L24.5 53.6 L24.5 39.6 L17.5 35.5Z"></path>',
   alle: '<g transform="translate(-8 -3.5)"><path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g></g><g transform="translate(27 23.5) scale(.63)"><path class="kl-v" d="M20.4 53.4L27.4 57.4L27.4 41.1L20.4 37Z"></path><path class="kl-h" d="M35.7 52.6L27.4 57.4L27.4 41.1L35.7 36.3Z"></path><path class="kl-t" d="M28.7 32.2L35.7 36.3L27.4 41.1L20.4 37Z"></path><path class="kl-v" d="M28.3 57.9L35.3 62L35.3 45.7L28.3 41.6Z"></path><path class="kl-h" d="M43.6 57.2L35.3 62L35.3 45.7L43.6 40.9Z"></path><path class="kl-t" d="M36.6 36.8L43.6 40.9L35.3 45.7L28.3 41.6Z"></path><path class="kl-v" d="M15.4 34.2L19.5 36.6L19.5 20.2L15.4 17.8Z"></path><path class="kl-h" d="M27.8 31.8L19.5 36.6L19.5 20.2L27.8 15.4Z"></path><path class="kl-t" d="M23.7 13L27.8 15.4L19.5 20.2L15.4 17.8Z"></path><path class="kl-v" d="M19.5 36.6L36.2 46.2L36.2 29.8L19.5 20.2Z"></path><path class="kl-h" d="M44.5 41.4L36.2 46.2L36.2 29.8L44.5 25Z"></path><path class="kl-t" d="M27.8 15.4L44.5 25L36.2 29.8L19.5 20.2Z"></path><path class="kl-v" d="M36.2 46.2L40.3 48.6L40.3 32.2L36.2 29.8Z"></path><path class="kl-h" d="M48.6 43.8L40.3 48.6L40.3 32.2L48.6 27.4Z"></path><path class="kl-t" d="M44.5 25L48.6 27.4L40.3 32.2L36.2 29.8Z"></path><path class="kl-v" d="M21.2 20.7L32 27L32 14.5L21.2 8.2Z"></path><path class="kl-h" d="M42.8 20.7L32 27L32 14.5L42.8 8.2Z"></path><path class="kl-t" d="M32 2L42.8 8.2L32 14.5L21.2 8.2Z"></path></g>',
 };
@@ -455,6 +455,8 @@ const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="ch
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 function byggInnstillinger() {
   $('#topp-velg').innerHTML = velgFor() + velgForListe();
+  $('#hoyre').addEventListener('click', () => { if (kortPlass) kortPlass = $('#hoyre').getBoundingClientRect().top - $('.kolonner').getBoundingClientRect().top; }, true);
+  new ResizeObserver(holdKort).observe($('#hoyre'));
   $('#velg-for-liste').addEventListener('change', (e) => endreFilter('for', e.target.value));
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
@@ -1140,9 +1142,9 @@ ${ikkeFunnet ? '<a class="knapp sekundar" href="#/">Til forsiden</a>' : '<button
 
 /* ---------- visninger: midten ---------- */
 /** Etikettlinjen over sidetittelen: leddene med ikonet sitt foran, skilt med «·». Ikonene er pynt (aria-hidden): teksten
- *  sier det samme. deler: [[nøkkel i IK_KLOSS eller null, tekst], …]. */
+ *  sier det samme. deler: [[nøkkel i IK_KLOSS eller null, tekst, lenke (valgfri)], …]. */
 const etikettIkon = (k) => (k ? `<span class="et-ik" aria-hidden="true">${typeKloss(k)}</span>` : '');
-const etikettLedd = (deler) => deler.map(([k, tekst]) => `<span class="et-ledd">${etikettIkon(k)}<span>${esc(tekst)}</span></span>`).join(' · ');
+const etikettLedd = (deler) => deler.map(([k, tekst, href]) => `<span class="et-ledd">${etikettIkon(k)}${href ? `<a href="${href}">${esc(tekst)}</a>` : `<span>${esc(tekst)}</span>`}</span>`).join(' · ');
 const etikettLinje = (...deler) => `<p class="etikett"><span>${etikettLedd(deler)}</span></p>`;
 /** Leddene for gruppen (Virksomhet eller Privatperson) og for valget i «Data for». */
 const gruppeLedd = (gt) => [gt === 'Person' ? 'person' : 'virksomhet', gruppeNavn(gt)];
@@ -1555,16 +1557,6 @@ function reserveDetaljer(d) {
   return ut;
 }
 
-/** «Kan delegeres enkeltvis» (eller ikke) for en tjeneste, med lenke til listen over enkelttilganger. */
-function enkeltvisEl(t) {
-  if (t.enkeltvis === undefined) return null;
-  return h('p', { class: 'enkeltvis-linje' + (t.enkeltvis ? ' ja' : '') },
-    t.enkeltvis ? h('span', { class: 'enk-merke', role: 'img', tabindex: '0', 'aria-label': ENK_TEKST, 'data-boble': ENK_TEKST, html: GIS_IKON.enkelt }) : h('span', { class: 'enkeltvis-tegn', 'aria-hidden': 'true' }, '–'),
-    h('span', {}, t.enkeltvis
-      ? [h('strong', {}, 'Kan delegeres enkeltvis'), ' (', h('a', { href: '#/enkelttilganger' }, 'enkelttilgang'), ')',
-        t.synlig === false ? ' Tjenesten er merket som ikke synlig i tjenesteregisteret.' : '']
-      : [h('strong', {}, 'Kan ikke delegeres enkeltvis.'), ' Tilgang gis bare med tilgangspakker, eller følger direkte av en rolle, for eksempel i Enhetsregisteret.']));
-}
 /* ---------- detaljkortet for tjenesten: «Sentrale | Alle» ---------- */
 // «Sentrale» (standard) viser status, hvordan tilgangen gis, tittel, kort beskrivelse, tjenesteeier, hva pakken gir og
 // hvem som også gir tilgangen. «Alle» viser i tillegg alle feltene fra tjenesteregisteret, reglene og hele posten.
@@ -1601,12 +1593,6 @@ const GIS_FORKLARING = {
   delegeres: 'Tilgangspakke som må delegeres.',
   enkelt: 'Kan delegeres som enkelttilgang.',
 };
-// Ikonene som ikke gjelder for tjenesten, står på sin faste plass i grått med en skråstrek over.
-const GIS_IKKE = {
-  er: 'Gjelder ikke: roller i Enhetsregisteret.', privatperson: 'Gjelder ikke: privatperson.', vergemal: 'Gjelder ikke: vergemål.',
-  delegeres: 'Gjelder ikke: tilgangspakke som må delegeres.', enkelt: 'Gjelder ikke: enkelttilgang.',
-};
-const medStrek = (svg) => svg.replace('</svg>', '<path class="k-strek-halo" d="M2.2 2.2l11.6 11.6" stroke-width="3.8" stroke-linecap="round"/><path class="k-strek" d="M2.2 2.2l11.6 11.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
 /** Typen for en pakke ut fra via fra API-et ('er', 'privatperson', 'vergemal' eller tom = må delegeres); null når API-et
  *  ikke sier det. En pakke uten noen av disse som heller ikke kan delegeres (tekniske pakker som Eksplisitt
  *  tjenestedelegering), får ikke noe ikon. 'nuf' i eldre svar er roller i Enhetsregisteret. */
@@ -1728,11 +1714,10 @@ function hlRekke(liste, { setning = null, klasse = '', fokus = false } = {}) {
 }
 const hlIkoner = (liste) => kSorterHl(liste).map((x) => `<span class="k-hl-en" data-hl="${esc(x)}" translate="no"><span class="k-ik">${HL_IKON[x] || HL_ANNEN}</span><span class="k-tekst">${esc(hlNavn(x))}</span></span>`).join('');
 const hlRekkeEl = (...a) => { const e = h('span'); e.innerHTML = hlRekke(...a); return e.firstChild; };
-/** Merket for hvordan tilgangen gis: ikon med boble og navn. ikke: gjelder ikke for tjenesten (grått med skråstrek). */
-function gisMerke(k, ikke = false, svg = GIS_IKON[k]) {
-  const tekst = (ikke ? GIS_IKKE : GIS_FORKLARING)[k];
-  return h('span', { class: `k-merke k-${k}${ikke ? ' k-ikke' : ''}`, role: 'img', 'aria-label': ikke ? `${GIS_KORT[k]} (gjelder ikke)` : tekst, 'data-boble': tekst },
-    h('span', { class: 'k-ik', html: ikke ? medStrek(svg) : svg }), h('span', { class: 'k-tekst' }, GIS_KORT[k] + (ikke ? ' (gjelder ikke)' : '')));
+/** Merket for hvordan tilgangen gis: ikon med boble og navn. */
+function gisMerke(k, svg = GIS_IKON[k]) {
+  return h('span', { class: `k-merke k-${k}`, role: 'img', 'aria-label': GIS_FORKLARING[k], 'data-boble': GIS_FORKLARING[k] },
+    h('span', { class: 'k-ik', html: svg }), h('span', { class: 'k-tekst' }, GIS_KORT[k]));
 }
 // «Gjelder for» med de samme ikonene som «Data for» i Innstillinger.
 const GF_SVG = {
@@ -1788,10 +1773,9 @@ function kortAvvik(t, finn) {
 
 /** Forklaringen av hele ikonrekken i detaljkortet: én linje per ikon, og handlingene tjenesten kan gi. Vises av boblen når
  *  rekken får tastaturfokus eller trykkes på, og av «?» i «Ekstra tilgjengelig visning». */
-function ikonForklaring(id, typer, aktive, hlListe) {
+function ikonForklaring(id, typer, hlListe) {
   return h('span', { id, hidden: true },
-    typer.map((k) => { const ikke = !aktive.has(k); return h('span', { class: 'k-tr' + (ikke ? ' k-tr-ikke' : '') },
-      h('span', { class: `k-ik k-${k}${ikke ? ' k-ikke' : ''}`, html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', {}, (ikke ? GIS_IKKE : GIS_FORKLARING)[k] + ' ')); }),
+    typer.map((k) => h('span', { class: 'k-tr' }, h('span', { class: `k-ik k-${k}`, html: GIS_IKON[k] }), h('span', {}, GIS_FORKLARING[k] + ' '))),
     hlListe.length ? h('span', { class: 'k-tr k-tr-hl' }, h('span', { class: 'k-hl', 'aria-hidden': 'true', html: hlIkoner(hlListe) }), h('span', {}, storForbokstav(hlSetning(hlListe)) + '.')) : null);
 }
 const storForbokstav = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -1815,7 +1799,7 @@ function tettListe(rader, id, apen) {
 function ogsaRad(href, type, navn, hl, hvor, hvorTittel = null) {
   // Typeikonet står foran lenken (ikke i den), så lenkens navn begynner med den synlige teksten.
   return h('li', { class: 'k-li' },
-    type ? gisMerke(type, false, typeKloss(type)) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
+    type ? gisMerke(type, typeKloss(type)) : h('span', { class: 'k-merke k-ingen', 'aria-hidden': 'true' }),
     h('a', { class: 'ogsa-lenke k-rad', href },
     h('span', { class: 'k-navn', title: navn }, navn),
     hlRekkeEl(hl, { setning: girTekst(navn, hl) }),
@@ -1840,8 +1824,7 @@ function tjenestePanel(d, ktx) {
   const sRoller = synligeRoller(d.gisAv.roller);
   const aktive = new Set([...d.gisAv.pakker.filter(medRegel).map(pakkeType), ...sRoller.filter(medRegel).map(rolleType)].filter(Boolean));
   if (t.enkeltvis) aktive.add('enkelt');
-  // Faste plasser: det som ikke gjelder, står også, i grått med skråstrek. Vergemål vises bare når det gjelder.
-  const typer = GIS_TYPER.filter((k) => k !== 'vergemal' || aktive.has(k));
+  const typer = GIS_TYPER.filter((k) => aktive.has(k)); // bare det som gjelder for tjenesten
   const alleHl = [...new Set([...d.gisAv.pakker, ...sRoller].flatMap((x) => x.handlinger || []))];
   const st = finn('status');
   const avvik = kortAvvik(t, finn);
@@ -1849,16 +1832,15 @@ function tjenestePanel(d, ktx) {
   const hjelpKnapp = () => h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr ikonene?', 'aria-describedby': tipsId, 'data-boble-fra': tipsId }, '?');
   const topplinje = h('div', { class: 'k-topp' },
     st && st.verdi && st.verdi.kode ? statusPille(st.verdi, nr) : null,
-    h('span', { class: 'k-gis' },
-      h('span', { class: 'k-gis-rekke', role: 'group', tabindex: '0', 'aria-label': 'Slik gis tilgangen', 'aria-describedby': tipsId, 'data-boble-rekke': tipsId }, typer.map((k) => gisMerke(k, !aktive.has(k)))),
+    typer.length ? h('span', { class: 'k-gis' },
+      h('span', { class: 'k-gis-rekke', role: 'group', tabindex: '0', 'aria-label': 'Slik gis tilgangen', 'aria-describedby': tipsId, 'data-boble-rekke': tipsId }, typer.map((k) => gisMerke(k))),
       hjelpKnapp(),
-      ikonForklaring(tipsId, typer, aktive, alleHl)));
+      ikonForklaring(tipsId, typer, alleHl)) : null);
 
   // «Detaljert visning»: de samme forklaringene som en liste med tekst i stedet for ikonrekken (html.kompakt viser
   // ikonrekken). «?» står ved overskriften i «Ekstra tilgjengelig visning».
-  const slikEl = h('div', { class: 'k-slik' }, h('div', { class: 'k-slik-hode' }, h('h3', { class: 'k-lbl', id: 'k-slik-' + nr }, 'Slik gis tilgangen'), hjelpKnapp()),
-    h('ul', { 'aria-labelledby': 'k-slik-' + nr }, typer.map((k) => { const ikke = !aktive.has(k);
-      return h('li', { class: ikke ? 'k-tr-ikke' : null }, h('span', { class: `k-ik k-${k}${ikke ? ' k-ikke' : ''}`, 'aria-hidden': 'true', html: ikke ? medStrek(GIS_IKON[k]) : GIS_IKON[k] }), h('span', {}, (ikke ? GIS_IKKE : GIS_FORKLARING)[k])); })));
+  const slikEl = typer.length ? h('div', { class: 'k-slik' }, h('div', { class: 'k-slik-hode' }, h('h3', { class: 'k-lbl', id: 'k-slik-' + nr }, 'Slik gis tilgangen'), hjelpKnapp()),
+    h('ul', { 'aria-labelledby': 'k-slik-' + nr }, typer.map((k) => h('li', {}, h('span', { class: `k-ik k-${k}`, 'aria-hidden': 'true', html: GIS_IKON[k] }), h('span', {}, GIS_FORKLARING[k]))))) : null;
 
   // «‹ Tjeneste 1 av 61 ›»: pilene går til forrige og neste tjeneste i pakken. Ved endene er pilen grå og ikke en lenke.
   const bla = (retning, tj) => {
@@ -1930,7 +1912,6 @@ function tjenestePanel(d, ktx) {
     alle && avvik.length ? h('div', { class: 'varsel k-avvik' }, ikonEl('info'), h('span', {}, avvik.join(' '))) : null,
     kartEl,
     ktx.pakke && ktx.utenfor ? h('p', { class: 'varsel' }, ikonEl('info'), h('span', {}, ktx.utenfor)) : null,
-    alle ? enkeltvisEl(t) : null,
     kilde,
     alle ? h('dl', { class: 'egenskaper' }, rader.map(feltRad)) : null);
 
@@ -1996,7 +1977,12 @@ function tjenestePanel(d, ktx) {
     const nytt = tjenestePanel(ny, ktx);
     rot.replaceWith(nytt);
     const mal = fokusSel && nytt.querySelector(fokusSel);
-    if (mal) mal.focus();
+    holdKort();
+    if (mal) { // vanlig focus() hopper til toppen av siden når kortet er sticky
+      mal.focus({ preventScroll: true });
+      const m = mal.getBoundingClientRect();
+      if (m.top < 0 || m.bottom > innerHeight) window.scrollBy(0, m.top - 16);
+    }
     return nytt;
   };
   const bytt = async (verdi, fokus) => {
@@ -2223,7 +2209,7 @@ async function visTjeneste(rute, nr) {
   const roller = synligeRoller(d.gisAv.roller);
   const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((x) => x.handlinger));
   $('#innhold').innerHTML = `<div class="inn">
-${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn]] : []))}
+${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn, d.eier.id && lenke('eier', d.eier.id)]] : []))}
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
 ${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
 ${t.synlig === false ? `<p class="varsel">${ikon.info}<span>Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</span></p>` : ''}
@@ -2272,15 +2258,16 @@ function sporing(pakker, direkte) {
   } }, 'Nullstill');
   const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
   const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
-  const rolleEl = new Map(roller.map((r) => [r, node(r, r.navn)]));
+  const ik = (type) => h('span', { class: 'spor-ik', 'aria-hidden': 'true', html: typeKloss(type) });
+  const rolleEl = new Map(roller.map((r) => [r, node(r, ik(r.id === 'privatperson' ? 'privatperson' : 'rolle'), h('span', {}, r.navn))]));
   const utenRolle = (v) => (v.via || []).includes('vergemal') ? 'Følger av vergemålsområdet' : 'Følger ikke av noen rolle';
   const veiEl = new Map(veier.map((v) => {
-    const el = node(v, h('span', { class: 'spor-navn' }, v.navn), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
+    const el = node(v, h('span', { class: 'spor-navn' }, v.direkte ? null : ik('pakke'), h('span', {}, v.navn)), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
       h('span', { class: `spor-roller${v.roller.length ? ' spor-smal' : ''}` }, v.roller.length ? (v.direkte ? '' : 'Følger av: ') + v.roller.map((r) => r.navn).join(', ') : utenRolle(v)));
     if (v.direkte) el.classList.add('spor-direkte');
     return [v, el];
   }));
-  const maal = h('div', { class: 'spor-maal' }, 'Tjenesten');
+  const maal = h('div', { class: 'spor-maal' }, ik('tjeneste'), 'Tjenesten');
   const visAlle = h('button', { type: 'button', class: 'knapp liten', onclick: () => { alle = true; tegn(); veiEl.get(veier[SPOR_MAKS]).focus(); } }, `Vis alle ${fmt(pakker.length)} tilgangspakker`);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('aria-hidden', 'true');
@@ -3432,7 +3419,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -3828,6 +3815,8 @@ async function vis({ filterEndring = false } = {}) {
   tilstand.bla = null;
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).
   const smal = matchMedia('(max-width: 900px)').matches;
+  kortPlass = sammePakke && rute.tj ? Math.max(0, 16 - $('.kolonner').getBoundingClientRect().top) : 0;
+  holdKort();
   if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
     if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
@@ -3945,6 +3934,10 @@ let sokNr = 0;
 let sokFor = 'alle'; // «Data for» i det siste søket
 let aktiv = -1;
 
+/** Kortet til høyre følger siden (sticky). Velges en tjeneste langt nede i listen, gjøres siden høy nok til at kortet kan
+ *  starte øverst i vinduet, og det blir stående der når det får flere felt. kortPlass: avstanden fra toppen av kolonnene. */
+let kortPlass = 0;
+const holdKort = () => $('.kolonner').style.setProperty('--kort-bunn', kortPlass ? `${kortPlass + $('#hoyre').offsetHeight}px` : '0');
 /** Samlingene over fullmaktsområdene (Vergemål, Bransje …) og Digitalt dødsbo som passer med søket. Står først i treffene. */
 function samlinger(q) {
   const l = OMRADE_HOVED.flatMap(([gt, navn]) => {

@@ -419,6 +419,8 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 /* fokusrammen skal være like tykk som ellers, også når grafen er forminsket (--ov-s er forminskningen) */
 .ov-graf-skala .kart-g-boks:focus-visible { outline-width: calc(3px / var(--ov-s, 1)); outline-offset: calc(2px / var(--ov-s, 1)); }
 .ov-graf .kart-g-omrade { color: var(--ink); }
+.ov-g-ik { position: absolute; right: 7px; bottom: 6px; width: 22px; height: 22px; }   /* samme ikon som i listene: eske = tilgangspakke */
+.ov-g-ik .kloss { display: block; width: 100%; height: 100%; }
 .ov-graf .kart-g-omrade:hover { border-color: var(--ink); }
 .ov-graf .kart-g-tjeneste { color: var(--ink); }
 /* kantene rundt boksene: minst 3:1 mot flaten (WCAG 1.4.11), også tonet ned (da blekner pilene, teksten og fyllet) */
@@ -604,7 +606,7 @@ html.kart-maks-aktiv .inn, html.kart-maks-aktiv #innhold { transform: none !impo
 .ov-faner { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--l5); border-radius: 8px; background: var(--surface); }
 .ov-fane { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
 .ov-fane:hover { box-shadow: inset 0 0 0 1px var(--ab2, var(--accent)); }
-.ov-fane[aria-selected="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+.ov-fane[aria-selected="true"] { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
 /* «Hvem eier hva»: raden eller kolonnen «Vis for» markerer */
 .ov-rutenett .ov-merket { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 14%, transparent); }
 .ov-rutenett th.ov-merket { font-weight: 700; box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 22%, transparent); }

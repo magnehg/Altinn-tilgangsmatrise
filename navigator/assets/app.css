@@ -149,8 +149,8 @@ svg { flex: none; }
   font-size: 12px; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; color: var(--muted); margin: 0 0 10px;
   display: flex; justify-content: space-between; gap: 12px;
 }
-.etikett a { position: relative; color: var(--accent); text-underline-offset: 3px; }
-.etikett a::after { content: ""; position: absolute; inset: -8px 0; }   /* større trykkflate */
+.etikett a { color: var(--accent); text-underline-offset: 3px; }
+@media (pointer: coarse) { .etikett a { padding: 13px 0; margin: -13px 0; } }   /* 44 px trykkflate, uten å flytte teksten */
 .etikett a:hover { color: var(--ink); }
 .etikett .tall { letter-spacing: 0.02em; text-transform: none; font-size: 13px; font-variant-numeric: tabular-nums; }
 .henter { color: var(--muted); font-size: 15px; margin: 0; }

@@ -99,7 +99,7 @@ function s_side(array $D, string $sti, string $q): array
             $eier = $d['eier']['navn'] ?? 'Ukjent eier';
             return ['etikett' => $etikett, 'sti' => s_sti($type, $t['id']), 'tittel' => $t['tittel'], 'tekst' => $t['beskrivelse'] ?? '',
                 'beskrivelse' => "Tjeneste fra $eier i Altinn, og hvilke tilgangspakker som gir tilgang til den. " . ($t['beskrivelse'] ?? ''),
-                'html' => '<p>Tjenesteeier: ' . ($d['eier'] ? s_lenke('eier', $d['eier']['id'], $eier) : s_e($eier)) . '</p>'
+                'html' => (($t['synlig'] ?? true) === false ? '<p class="varsel">Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</p>' : '') . '<p>Tjenesteeier: ' . ($d['eier'] ? s_lenke('eier', $d['eier']['id'], $eier) : s_e($eier)) . '</p>'
                     . s_liste('Tilgangspakker som gir tilgang', array_map(fn($p) => s_lenke('pakke', $p['id'], $p['navn']), $d['gisAv']['pakker']))];
         }
         if ($type === 'rolle') {

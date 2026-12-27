@@ -724,7 +724,7 @@ const grafen = (side) => side.evaluate(() => {
   const bl = await side.$$eval('#hoyre .boks', (b) => b.map((x) => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
   sjekk('oversikten: hele boksen Virksomheter og Privatpersoner er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
   sjekk('oversikten: boksene viser områder, pakker og enkelttilganger', (await side.$$eval('#hoyre .boks', (l) => l.map((b) => [...b.querySelectorAll('.smaa-tall div')].map((x) => x.querySelector('dt').textContent + (Number(x.querySelector('dd').textContent.replace(/\D/g, '')) > 0)).join()))).every((x) => x === 'Områdertrue,Pakkertrue,Enkelttilgangertrue'));
-  sjekk('forsiden: boksen om innlogging fører til innloggingen', await side.evaluate(() => /\/roller\/logg-inn$/.test(document.querySelector('.innlogging-boks a').getAttribute('href'))));
+  sjekk('forsiden: boksen om innlogging står rett under velgeren og fører til innloggingen', await side.evaluate(() => document.querySelector('.innlogging-boks').previousElementSibling.matches('.velg') && /\/roller\/logg-inn$/.test(document.querySelector('.innlogging-boks a').getAttribute('href'))));
   await side.click('[data-skjul-innlogging]');
   sjekk('forsiden: «Ikke nå» skjuler boksen, husker valget og setter fokus på overskriften', await side.evaluate(() => !document.querySelector('.innlogging-boks') && localStorage.getItem('navigator-innloggingsboks') === 'skjult' && document.activeElement.className === 'h1'));
   sjekk('oversikten: boksene heter Virksomheter og Privatpersoner, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatpersoner:1');
@@ -749,7 +749,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('toppfeltet: velgeren Virksomheter | Privatpersoner | Alle med ikoner etter søkefeltet, ikke på forsiden, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatpersoner:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og eksemplene i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort,forside-snarveier$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,ogsa,forside-tips,ogsa,ogsa', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort,forside-snarveier$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,forside-tips,ogsa,ogsa', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));
@@ -1013,7 +1013,7 @@ const grafen = (side) => side.evaluate(() => {
           tittel: document.title }));
         sjekk(`#/${rute} (${gf}): listen viser ${t.v} som /api/meta`, l.h1 === h1 && forsteTall(l.status) === l.rader && l.rader - l.andre === t.v,
           JSON.stringify({ tall: t.v, ...l }));
-        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomheter' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – tilganger.no', JSON.stringify(l));
+        sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatpersoner', virksomhet: 'virksomheter' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – tilganger.no', JSON.stringify(l));
       }
     }
     await dataFor(side, 'alle');
@@ -4783,7 +4783,7 @@ const grafen = (side) => side.evaluate(() => {
     await vs.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
     await vs.waitForSelector('#innhold .varsel [data-for-alle]');
     const s1 = await vs.evaluate(() => { const v = document.querySelector('#innhold .varsel'); return { varsel: v.textContent.replace(/\s+/g, ' '), knapp: v.querySelector('button').textContent, h1: document.querySelector('#innhold .h1').textContent, tilganger: document.querySelectorAll('#innhold [aria-labelledby="tilg-t"] .rad').length }; });
-    sjekk('«Vis alt innhold»: en pakke som «Data for» skjuler, viser varselet med knappen', s1.h1 === 'A-ordningen' && s1.knapp === 'Vis alt innhold' && /skjult med innstillingene dine \(data for privatperson\)/.test(s1.varsel), JSON.stringify(s1));
+    sjekk('«Vis alt innhold»: en pakke som «Data for» skjuler, viser varselet med knappen', s1.h1 === 'A-ordningen' && s1.knapp === 'Vis alt innhold' && /skjult med innstillingene dine \(data for privatpersoner\)/.test(s1.varsel), JSON.stringify(s1));
     await vs.focus('#innhold .varsel [data-for-alle]'); await vs.keyboard.press('Enter');
     const sagtVis = await meldt(vs, '^Viser alt innhold\\.$');
     await vs.waitForFunction(() => !document.querySelector('#innhold .varsel [data-for-alle]') && document.querySelectorAll('#innhold [aria-labelledby="tilg-t"] .rad').length > 1);

@@ -963,7 +963,7 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .topp-indre { row-gap: 10px; }
   .merke { flex: 0 1 auto; min-width: 0; }
   .merke:has(~ .roller-konto:not([hidden])) { flex: 1 1 100%; }
-  .sok { order: 2; flex: 1 1 100%; } /* nederst, også når knappene (order 1 i tekster.css) får egen linje */
+  .sok { order: 2; flex: 1 1 100%; } /* nederst, også når knappene får egen linje */
   .topp-velg { margin-left: auto; }
   .topp-velg:not(:has(+ .roller-konto:not([hidden]))) ~ .verktoy { margin-left: 0; }
 }

@@ -865,6 +865,7 @@ let nettleser;
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });
   sjekk('Rediger tekster: tekster fra roller-tekster.js kan redigeres', await finnes(side, '[data-tu-tekst^="roller."]'));
   sjekk('Rediger tekster: data fra Altinn kan ikke redigeres', !(await finnes(side, '#r-loggtabell td[data-tu-tekst]')));
+  sjekk('Endrede tekster: telleren ved blyanten viser antallet, med navn for skjermlesere', await side.evaluate(() => { const l = document.querySelector('#tu-endrede'), n = l.querySelector('.tu-tall').textContent; return Number(n) > 0 && l.querySelector('.innst-tekst').textContent === `Endrede tekster (${n})`; }));
   await side.click('#tu-endrede');
   await side.waitForSelector('.tu-endrede-liste');
   sjekk('Endrede tekster: listen viser endringen', /Utforsk dataene/.test(await tekst(side, '.tu-endrede-liste')));

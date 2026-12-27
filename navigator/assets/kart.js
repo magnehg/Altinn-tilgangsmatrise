@@ -2433,7 +2433,8 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     const forste = R.rad.reduce((k, r) => k || (r.celler.findIndex((c) => c.n) >= 0 ? r.nokkel + '~' + R.kol[r.celler.findIndex((c) => c.n)].nokkel : ''), '');
     const tabK = valgt ? S.celle : this.finnCelle(this.rFokus) ? this.rFokus : forste;
     if (R.eiere > OV_EIERE) {
-      ut.push(`<div class="ov-eiervalg" data-key="ev"><div class="segment" role="group" aria-label="Tjenesteeiere i kolonnene"><button type="button" data-ov-alle="0" aria-pressed="${!S.alle}">De ${OV_EIERE} største</button><button type="button" data-ov-alle="1" aria-pressed="${!!S.alle}">Alle ${f(R.eiere)}</button></div>`);
+      ut.push('<div class="ov-eiervalg" data-key="ev">');
+      ut.push(`<div class="segment" role="group" aria-label="Tjenesteeiere i kolonnene"><button type="button" data-ov-alle="0" aria-pressed="${!S.alle}">De ${OV_EIERE} største</button><button type="button" data-ov-alle="1" aria-pressed="${!!S.alle}">Alle ${f(R.eiere)}</button></div>`);
       if (S.alle) {
         const pil = (d, t, sti) => `<button type="button" class="kart-knapp liten" data-ov-bla="${d}" aria-label="${t}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${sti}"></path></svg></button>`;
         ut.push(`<div class="ov-bla" role="group" aria-label="Bla i tjenesteeierne">${pil(-1, 'Forrige eiere', 'M15 6 L9 12 L15 18')}<span class="ov-bla-tall"></span>${pil(1, 'Neste eiere', 'M9 6 L15 12 L9 18')}</div>`);

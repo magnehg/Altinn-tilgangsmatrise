@@ -186,7 +186,7 @@ async function lastNedAlle(side, formater = FORMATER, prefiks = 'rapport-fil-') 
 /** Sjekker utskriftsvisningen mot modellen. Gir liste med avvik. Setter print-media en kort stund og tilbake. */
 async function utskrift(side) {
   const avvik = await side.evaluate(async () => {
-    const R = await import(new URL('assets/rapport.js', document.baseURI).href);
+    const R = await import(new URL('assets/rapport.js', document.querySelector('script[src$="assets/app.js"]').src.replace(/assets\/app\.js$/, '')).href);
     const m = R.aktivModell();
     const a = [];
     if (!m) return ['ingen aktiv rapport'];

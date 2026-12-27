@@ -14,6 +14,8 @@
 (function () {
   'use strict';
   var NOKKEL = 'navigator-oppfrisk';
+  // Mappen nettstedet ligger i: siden kan ha en adresse som /pakke/x, så «api/» alene ville pekt feil.
+  var ROT = document.currentScript ? new URL('../', document.currentScript.src).pathname : '';
   // ms: yngre data gir ingen beacon. Et billig forfilter (en beacon kan ikke lese svaret). Pingen holder
   // dataene oppdatert hver time; besøkene er reserven når den har stoppet. Når en runde pågår, er dataene
   // fortsatt de gamle (byttet skjer først når runden er ferdig), så øktene fortsetter å sende til runden er ferdig.
@@ -33,7 +35,7 @@
     // Samme adresse som app.js bruker for forsiden (api('meta') med filteret «Data for»), så svaret er bufret.
     var f = null;
     try { f = localStorage.getItem('navigator-for'); } catch (e) { /* */ }
-    return 'api/meta' + (f === 'person' || f === 'virksomhet' ? '?for=' + f : '');
+    return ROT + 'api/meta' + (f === 'person' || f === 'virksomhet' ? '?for=' + f : '');
   }
 
   function sjekk() {
@@ -44,7 +46,7 @@
         var t = m ? Date.parse(m.generert || m.hentet || '') : NaN;
         if (!(t > 0) || Date.now() - t < MIN_ALDER || !kanSende()) return;
         try { sessionStorage.setItem(NOKKEL, String(Date.now())); } catch (e) { return; }
-        try { navigator.sendBeacon('api/oppfrisk'); } catch (e) { /* */ }
+        try { navigator.sendBeacon(ROT + 'api/oppfrisk'); } catch (e) { /* */ }
       })
       .catch(function () { /* nettfeil: prøv ved neste økt */ });
   }

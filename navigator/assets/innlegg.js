@@ -3,6 +3,7 @@
  * Teksten skrives i et formatert felt og lagres som ren tekst (se innleggHtml i app.js for formen). Lenker til objekter lagres
  * som type og id, aldri som adresse. */
 
+import * as adr from './adresse.js';
 const UTKAST = 'navigator-innlegg';
 /** Det som ikke er lagret ennå, for hvert innlegg for seg (id → det som er skrevet). */
 const alleUtkast = () => { try { return JSON.parse(localStorage.getItem(UTKAST)) || {}; } catch { return {}; } };
@@ -26,7 +27,7 @@ export function tilTekst(felt) {
     const t = n.textContent.replace(/\s+/g, ' ').trim();
     if (n.tagName === 'CODE') return t && '`' + t.replace(/[`\\]/g, '') + '`';
     if (n.dataset.obj) return t && lenkeform(n, `[[${n.dataset.obj}${t === n.dataset.navn ? '' : '|' + t.replace(/[[\]|\\`]/g, '')}]]`);
-    if (n.tagName === 'A') return t && lenkeform(n, `[${t.replace(/ \(åpnes i nytt vindu\)$/, '').replace(/[[\]\\`]/g, '')}](${n.getAttribute('href').replace(/[)\\`]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())})`);
+    if (n.tagName === 'A') return t && lenkeform(n, `[${t.replace(/ \(åpnes i nytt vindu\)$/, '').replace(/[[\]\\`]/g, '')}](${adr.lagret(n).replace(/[)\\`]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())})`);
     const inni = linjer(n);
     return /^(B|STRONG)$/.test(n.tagName) ? rundt(inni, '**') : /^(I|EM)$/.test(n.tagName) ? rundt(inni, '_') : inni;
   }).join('');
@@ -69,6 +70,7 @@ export function visSkriv(sted, x, ctx) {
       e.contentEditable = 'false';
       (e.querySelector('li:last-child') || e).append(h('button', { type: 'button', class: 'skriv-fjern', 'aria-label': 'Fjern feltet', title: 'Fjern feltet', onclick: () => { e.remove(); felt.focus(); husk(); } }, '×'));
     });
+    felt.querySelectorAll('a[href]').forEach((a) => a.setAttribute('href', adr.lagret(a))); // «#/…», som i lagret tekst
     // Lenkene i den faste teksten har adresser; de gjøres om til objekter og sider.
     felt.querySelectorAll('a[href^="#/"]:not([data-obj])').forEach((a) => {
       if (a.closest('[data-fast]')) return;
@@ -176,7 +178,7 @@ export function visSkriv(sted, x, ctx) {
     huskUtkast(id, null);
     meld(melding);
     if (!skjema.isConnected) return;
-    if (om) ctx.ferdig(); else location.hash = videre;
+    if (om) ctx.ferdig(); else adr.gaa(videre);
   };
   async function send(utkast) {
     feil.textContent = '';
@@ -209,7 +211,7 @@ export function visSkriv(sted, x, ctx) {
     feil,
     h('div', { class: 'skriv-linje skriv-lagre' }, h('button', { type: 'submit', class: 'knapp' }, x && !x.utkast ? 'Lagre' : 'Legg ut'),
       om ? null : h('button', { type: 'button', class: 'knapp sekundar', onclick: () => send(true) }, x && !x.utkast ? 'Gjør om til utkast' : 'Lagre utkast'),
-      h('a', { class: 'knapp sekundar', href: om ? location.hash : '#/tips', onclick: () => { ferdig = true; huskUtkast(id, null); if (om) ctx.ferdig(); } }, 'Avbryt'),
+      h('a', { class: 'knapp sekundar', href: om ? adr.naa() : '#/tips', onclick: () => { ferdig = true; huskUtkast(id, null); if (om) ctx.ferdig(); } }, 'Avbryt'),
       x && (!om || (x.endret && !x.id.startsWith('om-ny-'))) ? h('button', { type: 'button', class: 'knapp sekundar', onclick: slett }, om ? 'Opprinnelig tekst' : 'Slett') : null));
   sted.replaceChildren(h('div', { class: 'inn' }, h('h1', { class: 'h1', tabindex: '-1' }, om ? (x.tittel ? 'Rediger tekst' : 'Nytt kapittel') : x ? 'Rediger innlegg' : 'Nytt innlegg'), skjema));
 }

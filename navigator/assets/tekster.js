@@ -30,6 +30,7 @@
  * tilbake ved «Tilbakestill». «Rediger tekster» vises bare for den som kan skrive (kanSkrive). «Kopier alle (JSON)» gir
  * tekstene samlet, for den som vil legge dem inn i koden. */
 
+import * as adr from './adresse.js';
 const S = {
   katalog: new Map(),   // nøkkel → { fil, tekst, del, mal?, data? }  (del: 'roller' eller 'nav'; mal: nøkkelen er en mal;
                         //   data: teksten står også i dataene fra Altinn)
@@ -106,7 +107,7 @@ export function rens(kilde) {
       else if (t === 'STRONG' || t === 'B') { const e = inert.createElement('strong'); inline(n, e); til.append(e); }
       else if (t === 'EM' || t === 'I') { const e = inert.createElement('em'); inline(n, e); til.append(e); }
       else if (t === 'A') {
-        const href = tryggHref(n.getAttribute('href'));
+        const href = tryggHref(adr.lagret(n));
         if (!href) { inline(n, til); continue; }
         const e = inert.createElement('a');
         e.setAttribute('href', href);
@@ -397,7 +398,7 @@ const FLYT = new Set(['LI', 'DD', 'TD', 'TH', 'DIV', 'FIGCAPTION', 'BLOCKQUOTE',
 /** Hvilken tekstfil en tekstnode hører til: Egne roller (innholdet på #/roller, dialogene og kontofeltet) eller resten. */
 function delFor(p) {
   if (p.closest('.r-dialog, #roller-konto')) return 'roller';
-  if (/^#\/roller(\/|$)/.test(location.hash) && p.closest('#innhold')) return 'roller';
+  if (/^#\/roller(\/|$)/.test(adr.naa()) && p.closest('#innhold')) return 'roller';
   return 'nav';
 }
 /** Tekst brukerne har skrevet i åpne arbeidsområder (roller-lokal.js fyller mengden); slike tekster byttes aldri. */
@@ -596,8 +597,8 @@ function byggModell(C, ser, best) {
       }
       const attrs = [...n.attributes].filter((a) => !a.name.startsWith('data-tu') && !(a.name === 'class' && ![...n.classList].some((c) => !c.startsWith('tu-'))));
       if (FORM[n.tagName] && !attrs.length) { const e = inert.createElement(FORM[n.tagName]); ut.append(e); foreldre.push(n); gaa(n, e); tomTil(slutt, e); continue; }
-      if (n.tagName === 'A' && (m.h || []).includes(n.getAttribute('href')) && tryggHref(n.getAttribute('href'))) {
-        const e = inert.createElement('a'); e.setAttribute('href', n.getAttribute('href')); ut.append(e); foreldre.push(n); gaa(n, e); tomTil(slutt, e); continue;
+      if (n.tagName === 'A' && (m.h || []).includes(adr.lagret(n)) && tryggHref(adr.lagret(n))) {
+        const e = inert.createElement('a'); e.setAttribute('href', adr.lagret(n)); ut.append(e); foreldre.push(n); gaa(n, e); tomTil(slutt, e); continue;
       }
       if (n.tagName === 'BR') { ut.append(inert.createElement('br')); continue; }
       helChip(n, ut);
@@ -610,9 +611,9 @@ function byggModell(C, ser, best) {
   const redigerbar = bokst.size > 0 && !(C.tagName !== 'A' && [...bokst].every((t) => { const a = t.parentElement.closest('a'); return a && C.contains(a) && a !== C; }));
   return { type: 'mal', C, key, m, rik, chips, foreldre, bokst, iChip, lit, redigerbar };
 }
-const DATALENKE = 'a[href^="#/pakke/"], a[href^="#/tjeneste/"], a[href^="#/rolle/"], a[href^="#/eier/"], a[href^="#/omrade/"]';
+const iDatalenke = (e) => { const a = e && e.closest('a[href]'); return !!a && /^#\/(pakke|tjeneste|rolle|eier|omrade)\//.test(adr.lagret(a)); };
 /** Teksten er navnet på noe fra Altinn (står i dataene) og står i en lenke til det. */
-function dataNavn(T) { const n = norm(T.nodeValue); return (S.utelatt.has(n) || erData(n)) && !!(T.parentElement && T.parentElement.closest(DATALENKE)); }
+function dataNavn(T) { const n = norm(T.nodeValue); return (S.utelatt.has(n) || erData(n)) && iDatalenke(T.parentElement); }
 function merkChip(el, sett) { sett.add(el); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) sett.add(t); }
 function plassMerke(n) { const s = inert.createElement('span'); s.setAttribute('data-plass', String(n)); return s; }
 /** Forhåndsvisning av plassholder n (tekst, kort). */
@@ -762,7 +763,7 @@ function lagInline(fra, plass) {
     const t = n.tagName;
     if (t === 'BR') { ut.push(document.createElement('br')); continue; }
     const e = document.createElement(t.toLowerCase());
-    if (t === 'A') { e.setAttribute('href', n.getAttribute('href')); if (n.getAttribute('rel')) { e.setAttribute('rel', n.getAttribute('rel')); e.setAttribute('target', '_blank'); } }
+    if (t === 'A') { e.setAttribute('href', adr.lagret(n)); if (n.getAttribute('rel')) { e.setAttribute('rel', n.getAttribute('rel')); e.setAttribute('target', '_blank'); } }
     e.append(...lagInline(n, plass));
     ut.push(e);
   }
@@ -1153,7 +1154,7 @@ function redigerDialog(enhet) {
       husk();
       const s = getSelection();
       const a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest('a');
-      adresse.value = a && felt.contains(a) ? a.getAttribute('href') : '';
+      adresse.value = a && felt.contains(a) ? adr.lagret(a) : '';
       lenkerad.hidden = false; adresse.focus();
     } }, 'Lenke'),
     h('button', { type: 'button', class: 'tu-vk', id: 'tu-punktliste', title: 'Punktliste', onmousedown: (ev) => ev.preventDefault(), onclick: () => kommando('insertUnorderedList') }, '• Punktliste'));

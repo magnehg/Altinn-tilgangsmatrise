@@ -36,10 +36,9 @@ return [
         // 'navn@eksempel.no' => 'Fornavn Etternavn',
     ],
 
-    // Innlogging i tillegg til engangslenken på e-post. Av når linjene ikke står her. Klient-id og hemmelighet får du hos leverandøren.
+    // Innlogging i tillegg til e-postadresse og passord. Av når linjene ikke står her. Klient-id og hemmelighet får du hos leverandøren.
     // Returadressen som registreres der: <basisUrl>api/konto/retur/google (microsoft, facebook)
     'innlogging' => [
-        'passord' => false,
         // 'google' => ['klientId' => '', 'hemmelighet' => ''],
         // 'microsoft' => ['klientId' => '', 'hemmelighet' => ''],
         // 'facebook' => ['klientId' => '', 'hemmelighet' => ''],

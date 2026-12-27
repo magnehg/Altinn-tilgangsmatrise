@@ -44,8 +44,9 @@ $L = "$TMP/lagring";
 mkdir($TMP, 0700, true);
 $lev = fn(array $mer = []) => ['klientId' => 'klient', 'hemmelighet' => 'hemmelig', 'adresser' => ['innlogging' => "$LEV/auth", 'token' => "$LEV/token"] + $mer];
 $KONFIG = ['lagring' => $L, 'hemmelighet' => bin2hex(random_bytes(32)), 'epost' => ['metode' => 'logg'],
+    'skribenter' => ['Drift@eksempel.no' => 'Drift', 'ola@eksempel.no' => 'Ola'],
     'grenser' => ['epostMellomrom' => 0, 'epostPerTime' => 50, 'ipPerTime' => 500],
-    'innlogging' => ['passord' => true, 'google' => $lev(), 'microsoft' => $lev(), 'facebook' => $lev(['meg' => "$LEV/meg"])]];
+    'innlogging' => ['google' => $lev(), 'microsoft' => $lev(), 'facebook' => $lev(['meg' => "$LEV/meg"])]];
 $konfig = fn(array $k) => file_put_contents("$TMP/konfig.php", '<?php return ' . var_export($k, true) . ';');
 $konfig($KONFIG);
 $prosesser = [];
@@ -95,7 +96,7 @@ function siste_token(string $epost): string
 function med_lenke(string $epost, array $mer = []): array
 {
     kall('POST', 'konto/lenke', ['epost' => $epost, 'til' => 'min-side']);
-    return kall('POST', 'konto/inn', ['token' => siste_token($epost)] + $mer);
+    return kall('POST', 'konto/inn', ['token' => siste_token($epost)] + $mer + ['passord' => 'en lang nok frase']);
 }
 function ny_bind(): string
 {
@@ -145,9 +146,14 @@ if (($argv[2] ?? '') === 'vent') {
 }
 
 echo "Min side uten arbeidsområde\n";
-$r = med_lenke('ola@eksempel.no');
+kall('POST', 'konto/lenke', ['epost' => 'ola@eksempel.no', 'til' => 'min-side']);
+$r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no')]);
+sjekk('lenken alene logger ikke inn', $r['s'] === 200 && $r['velgPassord'] === 'ola@eksempel.no' && !isset($r['nokkel']) && glob("$L/kontoer/*.json") === [], $r);
+$r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no'), 'passord' => 'kort']);
+sjekk('for kort passord bruker ikke opp lenken', $r['s'] === 400 && $r['kode'] === 'passord', $r);
+$r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no'), 'passord' => 'en lang nok frase']);
 $n = $r['nokkel'] ?? '';
-sjekk('lenken logger inn uten å lage arbeidsområde', $r['s'] === 200 && $r['minSide'] === true && $r['arbeidsomrade'] === null && kall('GET', 'konto', null, $n)['arbeidsomrader'] === [], $r);
+sjekk('lenken og et passord logger inn uten å lage arbeidsområde', $r['s'] === 200 && $r['minSide'] === true && $r['arbeidsomrade'] === null && kall('GET', 'konto', null, $n)['arbeidsomrader'] === [], $r);
 $r = kall('GET', 'konto/nytt', null, $n);
 sjekk('uten noe å følge er det ingen endringer', $r['s'] === 200 && $r['folger'] === 0 && $r['linjer'] === [], $r);
 $logg = json_decode(file_get_contents("$NAV/data/endringer.json"), true)['logg'];
@@ -157,10 +163,10 @@ $r = kall('GET', 'konto/nytt', null, $n);
 sjekk('endringene i en favoritt vises', $r['folger'] === 1 && in_array($treff['id'], array_column($r['linjer'], 'id'), true), $r);
 sjekk('uten innlogging: 401', kall('GET', 'konto/nytt')['s'] === 401);
 $r = kall('POST', 'konto/lenke', ['epost' => 'arbeid@eksempel.no']);
-sjekk('uten til=min-side lages arbeidsområdet som før', is_string(kall('POST', 'konto/inn', ['token' => siste_token('arbeid@eksempel.no')])['arbeidsomrade']));
+sjekk('uten til=min-side lages arbeidsområdet som før', is_string(kall('POST', 'konto/inn', ['token' => siste_token('arbeid@eksempel.no'), 'passord' => 'en lang nok frase'])['arbeidsomrade']));
 
 $eier = kall('POST', 'konto/lenke', ['epost' => 'eier@eksempel.no']);
-$eier = kall('POST', 'konto/inn', ['token' => siste_token('eier@eksempel.no')]);
+$eier = kall('POST', 'konto/inn', ['token' => siste_token('eier@eksempel.no'), 'passord' => 'en lang nok frase']);
 $tom = med_lenke('tom@eksempel.no')['nokkel'];
 $sti = 'arbeidsomrade/' . $eier['arbeidsomrade'] . '/redaktorer';
 $r = kall('POST', $sti, ['epost' => 'tom@eksempel.no'], $eier['nokkel']);
@@ -168,16 +174,30 @@ $mid = current(array_filter(kall('GET', 'arbeidsomrade/' . $eier['arbeidsomrade'
 $r = kall('DELETE', "$sti/$mid", [], $eier['nokkel']);
 sjekk('en invitasjon som trekkes tilbake, logger ikke ut personen', $mid !== '' && $r['s'] === 200 && kall('GET', 'konto', null, $tom)['s'] === 200, [$mid, $r]);
 
+$r = kall('POST', 'arbeidsomrade/' . $eier['arbeidsomrade'] . '/roller', ['navn' => 'Personalleder hemmelig'], $eier['nokkel']);
+$egen = kall('POST', 'konto/lenke', ['epost' => 'drift@eksempel.no']);
+$egen = kall('POST', 'konto/inn', ['token' => siste_token('drift@eksempel.no'), 'passord' => 'en lang nok frase'])['nokkel'];
+$b = kall('GET', 'konto', null, $egen);
+sjekk('driftsansvarlig ser antallet andre har lagret og eierens adresse, men ikke sitt eget eller navn på profiler', $r['s'] === 201 && $b['bruk']['arbeidsomrader'] === 2 && $b['bruk']['medProfiler'] === 1
+    && $b['bruk']['profiler'] === 1 && array_column($b['bruk']['eiere'], 'epost') === ['eier@eksempel.no'] && !str_contains(json_encode($b['bruk']), 'hemmelig'), [$r['s'], $b]);
+sjekk('andre ser det ikke, heller ikke de andre skribentene', !isset(kall('GET', 'konto', null, $eier['nokkel'])['bruk']) && !isset(kall('GET', 'konto', null, $n)['bruk']));
+
+$r = kall('PUT', 'konto/kallenavn', ['kallenavn' => '  Skogtrollet '], $eier['nokkel']);
+sjekk('kallenavn: vises for personen selv og driftsansvarlig', $r['kallenavn'] === 'Skogtrollet' && kall('GET', 'konto', null, $eier['nokkel'])['kallenavn'] === 'Skogtrollet'
+    && kall('GET', 'konto', null, $egen)['bruk']['eiere'][0]['kallenavn'] === 'Skogtrollet', $r);
+sjekk('kallenavn: for langt avvises, og tomt fjerner det', kall('PUT', 'konto/kallenavn', ['kallenavn' => str_repeat('x', 41)], $eier['nokkel'])['s'] === 400
+    && kall('PUT', 'konto/kallenavn', ['kallenavn' => ''], $eier['nokkel'])['kallenavn'] === '' && kall('GET', 'konto', null, $eier['nokkel'])['kallenavn'] === '');
+
 echo "Passord\n";
 $P = 'fire blå hester løper';
 $sett = fn(string $p, string $nk, array $mer = []) => kall('PUT', 'konto/passord', ['passord' => $p] + $mer, $nk);
 $inn = fn(string $p, string $e = 'ola@eksempel.no') => kall('POST', 'konto/passord/inn', ['epost' => $e, 'passord' => $p]);
 sjekk('for kort', $sett('kort', $n)['s'] === 400);
 sjekk('for lett: samme tegn, adressen, kjent ord', $sett('aaaaaaaaaaaaaa', $n)['s'] === 400 && $sett('hei-eier-heisann', $eier['nokkel'])['s'] === 400 && $sett('Password123!', $n)['s'] === 400);
-$r = $sett($P, $n);
+$r = $sett($P, $n, ['gammelt' => 'en lang nok frase']);
 sjekk('passordet lagres', $r['s'] === 200 && $r['passord'] === true, $r);
 sjekk('passordet står ikke i lagringen', !str_contains((string) shell_exec('cat ' . escapeshellarg($L) . '/kontoer/*'), 'hester'));
-sjekk('beskjed på e-post', str_contains(file_get_contents("$L/epost.logg"), 'Du kan nå logge inn med passord.'));
+sjekk('beskjed på e-post', str_contains(file_get_contents("$L/epost.logg"), 'Passordet ditt er endret.'));
 $r = $inn($P);
 $np = $r['nokkel'] ?? '';
 sjekk('innlogging med passord', $r['s'] === 200 && $np !== '', $r);
@@ -192,8 +212,8 @@ sjekk('andre nettlesere er logget ut', kall('GET', 'konto', null, $n)['s'] === 4
 sjekk('det gamle passordet virker ikke', $inn($P)['s'] === 401);
 sjekk('… og kan ikke omgå det ved å fjerne passordet eller koble til', (kall('DELETE', 'konto/passord', [], $np)['kode'] ?? '') === 'fersk'
     && (ekstern('google', $google('ond', 'ond@gmail.com'), $np)['kode'] ?? '') === 'fersk');
-$n = med_lenke('ola@eksempel.no')['nokkel'];
-sjekk('glemt passord: ny lenke, så nytt passord', $sett($P, $n)['s'] === 200);
+$n = med_lenke('ola@eksempel.no', ['passord' => $P])['nokkel'];
+sjekk('glemt passord: nytt med lenken, og andre nettlesere logges ut', $inn($P)['s'] === 200 && kall('GET', 'konto', null, $np)['s'] === 401 && $inn('et helt nytt passord')['s'] === 401);
 foreld();
 sjekk('gammel innlogging kan ikke sette passord', $sett('enda et nytt passord', $n)['kode'] === 'fersk');
 for ($i = 0; $i < 10; $i++) {
@@ -203,6 +223,16 @@ sjekk('gjetting stoppes, også med riktig passord', $inn($P)['s'] === 429);
 sjekk('gammel innlogging kan ikke fjerne passordet', (kall('DELETE', 'konto/passord', [], $n)['kode'] ?? '') === 'fersk');
 $n = med_lenke('ola@eksempel.no')['nokkel'];
 sjekk('passordet kan fjernes', kall('DELETE', 'konto/passord', [], $n)['passord'] === false);
+
+$red = 'red@eksempel.no';
+kall('POST', $sti, ['epost' => $red], $eier['nokkel']);
+kall('POST', 'konto/inn', ['token' => siste_token($red), 'passord' => $P]);
+$rn = $inn($P, $red)['nokkel'] ?? '';
+$mid = current(array_filter(kall('GET', 'arbeidsomrade/' . $eier['arbeidsomrade'], null, $eier['nokkel'])['medlemmer'] ?? [], fn($m) => $m['rolle'] !== 'eier'))['id'] ?? '';
+$r = kall('DELETE', "$sti/$mid", [], $eier['nokkel']);
+sjekk('en fjernet redaktør beholder kontoen og passordet', $r['s'] === 200 && kall('GET', 'konto', null, $rn)['s'] === 200 && $inn($P, $red)['s'] === 200, [$mid, $r]);
+med_lenke($red, ['passord' => $P]);
+sjekk('samme passord valgt på nytt logger også ut andre nettlesere', kall('GET', 'konto', null, $rn)['s'] === 401);
 
 echo "Google\n";
 $r = ekstern('google', $google('g1', 'kari@gmail.com'));
@@ -222,7 +252,9 @@ $for = kontoer();
 $r = ekstern('google', $google('g2', 'ola@eksempel.no'), '', null, $bind);
 sjekk('annen adresse enn gmail må bekreftes', $r['s'] === 202 && $r['bekreft'] === 'ola@eksempel.no' && !isset($r['nokkel']) && kontoer() === $for, $r);
 $r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no')]);
-sjekk('åpnes lenken i en annen nettleser, kobles ikke Google-kontoen til', $r['s'] === 200 && kall('GET', 'konto', null, $r['nokkel'])['innlogging']['koblinger'] === [], $r);
+sjekk('åpnes lenken i en annen nettleser, må det velges passord', isset($r['velgPassord']) && !isset($r['nokkel']), $r);
+$r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no'), 'passord' => $P]);
+sjekk('… og Google-kontoen kobles ikke til', $r['s'] === 200 && kall('GET', 'konto', null, $r['nokkel'])['innlogging']['koblinger'] === [], $r);
 ekstern('google', $google('g2', 'ola@eksempel.no'), '', null, $bind);
 $r = kall('POST', 'konto/inn', ['token' => siste_token('ola@eksempel.no'), 'bind' => $bind]);
 $no = $r['nokkel'] ?? '';
@@ -272,10 +304,10 @@ sjekk('«Fjern min e-postadresse» sletter også koblingen', $r['s'] === 200 && 
 unset($KONFIG['innlogging']);
 $konfig($KONFIG);
 $r = kall('GET', 'konto/innlogging');
-sjekk('uten konfig er alt av', $r['passord'] === false && $r['leverandorer'] === [], $r);
-sjekk('og rutene finnes ikke', $inn($P)['s'] === 404 && $sett($P, $no)['s'] === 404 && kall('GET', 'konto/retur/google?state=x&code=y')['s'] === 404
+sjekk('uten konfig er leverandørene av', $r['leverandorer'] === [], $r);
+sjekk('og rutene finnes ikke', kall('GET', 'konto/retur/google?state=x&code=y')['s'] === 404
     && kall('POST', 'konto/ekstern', ['leverandor' => 'google', 'bind' => ny_bind()])['s'] === 404);
-sjekk('lenken på e-post virker fortsatt', med_lenke('ola@eksempel.no')['s'] === 200);
+sjekk('passord virker fortsatt', $inn($P)['s'] === 200 || $inn($P)['s'] === 429);
 
 echo "\n$ok ok, $feil feil\n";
 exit($feil ? 1 : 0);

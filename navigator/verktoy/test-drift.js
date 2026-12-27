@@ -259,8 +259,13 @@ function cspFraHtaccess() {
         sjekk('Egne roller: lenken i e-posten peker til denne serveren', m[0].startsWith(BASIS + '/#/roller/inn/'), m[0]);
         await side.goto(BASIS + '/#/roller/inn/' + m[1]);
         let inne = true;
-        try { await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}$/.test(location.hash), null, { timeout: 20000 }); } catch { inne = false; }
-        sjekk('Egne roller: lenken logger inn og åpner arbeidsområdet', inne, await side.evaluate(() => location.hash));
+        try {
+          await side.waitForSelector('#r-velg', { timeout: 20000 });
+          await side.fill('#r-nytt-passord', 'fire blå hester løper');
+          await side.click('#r-velg button[type=submit]');
+          await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}$/.test(location.hash), null, { timeout: 20000 });
+        } catch { inne = false; }
+        sjekk('Egne roller: lenken og et valgt passord logger inn og åpner arbeidsområdet', inne, await side.evaluate(() => location.hash));
         await side.waitForTimeout(500);
         if (BILDER) await side.screenshot({ path: path.join(BILDER, 'drift-egne-roller-innlogget.png') });
         // Rydd opp: slett det tomme arbeidsområdet testen fikk (da slettes også kontoen, som ikke har flere arbeidsområder),

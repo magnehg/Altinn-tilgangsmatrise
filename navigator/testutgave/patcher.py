@@ -42,11 +42,11 @@ APP = [
 # tekstene byttes, så Om-siden ikke sier det motsatte av «Om testutgaven».
 APP += [
     ("    ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],\n"
-     "    ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"
+     "    ['navigator-roller-maskert', 'Ditt arbeidsområde: kallenavnet eller e-postadressen din'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"
      "    ['navigator-innlogging', 'Innlogging med Google, Microsoft eller Facebook: en tilfeldig verdi til innloggingen er fullført'],\n",
      "    ['navigator-tu-koder', 'Ditt arbeidsområde (testutgaven): delingskodene du har valgt å huske på denne enheten'],\n"
      "    ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"),
-    ('<h3>Innlogging</h3>\n<p>Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Du trenger ikke passord. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n<p>Logger du inn på Min side, kan du ha favoritter og varsler uten å lage et arbeidsområde.</p>\n'
+    ('<h3>Innlogging</h3>\n<p>Du logger inn med e-postadressen og et passord du velger selv. Er du ny, eller har du glemt passordet, får du en lenke på e-post der du velger passord. Den virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n<p>Logger du inn på Min side, kan du ha favoritter og varsler uten å lage et arbeidsområde.</p>\n'
      '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>\n'
      '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
      '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>',

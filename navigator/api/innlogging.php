@@ -1,13 +1,14 @@
 <?php
 /**
  * tilganger.no – innlogging med passord og med Google, Microsoft og Facebook. Lastes av api/roller.php.
- * Alt er av til det slås på under 'innlogging' i konfig/roller.php. Engangslenken på e-post virker alltid.
+ * Google, Microsoft og Facebook er av til de slås på under 'innlogging' i konfig/roller.php. Nye brukere og de som har glemt
+ * passordet, velger det med en engangslenke på e-post (r_lenke_bruk). Lenken alene logger ikke inn.
  *
  * Kontoen er e-postadressen (r_konto_id). En ekstern innlogging kobles til kontoen i koblinger/<hmac(leverandør|id)>.json.
  * Adressen fra leverandøren brukes bare direkte når leverandøren går god for den (r_ekstern_sikker_epost). Ellers må den
  * bekreftes med en lenke på e-post, så ingen kommer inn på en annens konto ved å oppgi adressen hos leverandøren.
  *
- *   GET    /api/konto/innlogging         → {passord, leverandorer: [google, …]} (det som er slått på)
+ *   GET    /api/konto/innlogging         → {leverandorer: [google, …]} (det som er slått på)
  *   POST   /api/konto/passord/inn        {epost, passord} → som konto/inn
  *   PUT    /api/konto/passord            {passord, gammelt?}  krever det gamle passordet eller en ny innlogging (403 «fersk»)
  *   DELETE /api/konto/passord
@@ -51,8 +52,7 @@ function r_leverandor(string $navn): ?array
 
 function r_maater(): array
 {
-    return ['passord' => (rk()['innlogging']['passord'] ?? false) === true,
-        'leverandorer' => array_values(array_filter(array_keys(R_LEVERANDORER), fn($n) => r_leverandor($n) !== null))];
+    return ['leverandorer' => array_values(array_filter(array_keys(R_LEVERANDORER), fn($n) => r_leverandor($n) !== null))];
 }
 
 /** @return array{0:int,1:array} */
@@ -64,7 +64,7 @@ function r_innlogging_rute(array $d, string $m): array
         r_metode($m, ['GET']);
         return [200, r_maater()];
     }
-    if ($d[0] === 'passord' && r_maater()['passord']) {
+    if ($d[0] === 'passord') {
         if ($n === 1) {
             r_metode($m, ['PUT', 'DELETE']);
             return $m === 'PUT' ? r_passord_sett() : r_passord_fjern();
@@ -108,7 +108,7 @@ function r_logg_inn(string $epost, ?array $kobling = null): array
     $nokkel = r_ny_nokkel($k);
     $k['minSide'] = true;
     r_lagre_konto($k);
-    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'minSide' => true]];
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'minSide' => true]];
 }
 
 /** Hvordan kontoen kan logges inn på (Min side). */
@@ -122,7 +122,7 @@ function r_krev_fersk(array $k, bool $utenPassord = false): void
 {
     $n = r_les(rsti('nokler', $k['_nokkel'] . '.json')) ?? [];
     if ((int) ($n['opprettet'] ?? 0) < time() - R_FERSK || ($utenPassord && ($n['medPassord'] ?? false))) {
-        throw new RFeil('Bekreft at det er deg: logg inn med en lenke på e-post først.', 403, 'fersk');
+        throw new RFeil('Bekreft at det er deg med en lenke på e-post først.', 403, 'fersk');
     }
 }
 
@@ -148,7 +148,7 @@ function r_meld_endring(string $epost, string $hva): void
 
 function r_brev_endring(string $hva): array
 {
-    return ['Innloggingen din på tilganger.no er endret', "Hei!\n\n$hva\n\nVar det ikke deg? Logg inn med en lenke på e-post, og gå til Min side. Koble fra det du ikke kjenner igjen, og velg nytt passord hvis du bruker det. Da logges andre nettlesere ut:\n"
+    return ['Innloggingen din på tilganger.no er endret', "Hei!\n\n$hva\n\nVar det ikke deg? Velg nytt passord med «Ny bruker eller glemt passord». Da logges andre nettlesere ut. Koble også fra det du ikke kjenner igjen på Min side:\n"
         . r_basis_url() . "#/roller/logg-inn\n\nHilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares.\n" . R_BUNNTEKST . "\n"];
 }
 
@@ -184,28 +184,36 @@ function r_passord_inn(): array
     r_laas();
     $k = r_konto($kid);
     if (!$ok || $k === null || ($k['passord'] ?? null) !== $hash) {
-        throw new RFeil('Feil e-postadresse eller passord. Har du glemt passordet, kan du logge inn med en lenke på e-post.', 401, 'passord');
+        throw new RFeil('Feil e-postadresse eller passord. Har du glemt passordet, eller aldri valgt et, trykker du «Ny bruker eller glemt passord».', 401, 'passord');
     }
     r_slett(rsti('grenser', r_hash('passord|' . $kid) . '.json'));
+    $k['minSide'] = true;
     $nokkel = r_ny_nokkel($k);
     $fil = rsti('nokler', r_hash($nokkel) . '.json');
     r_skriv($fil, ['medPassord' => true] + r_les($fil));
     r_lagre_konto($k);
-    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'minSide' => true]];
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'minSide' => true]];
+}
+
+/** Et nytt passord, sjekket mot reglene. */
+function r_passord_nytt(mixed $v, string $epost): string
+{
+    $nytt = r_passord_les($v);
+    if (mb_strlen($nytt) < R_PASSORD_MIN) {
+        throw new RFeil('Passordet må ha minst ' . R_PASSORD_MIN . ' tegn.', 400, 'passord');
+    }
+    if (count(array_unique(mb_str_split(mb_strtolower($nytt)))) < 5 || (strlen($navn = explode('@', $epost)[0]) >= 4 && str_contains(mb_strtolower($nytt), $navn))
+        || preg_match('/^(passord|password|qwerty|tilganger)[\W\d_]*$/i', $nytt)) {
+        throw new RFeil('Passordet er for lett å gjette. Bruk for eksempel fire tilfeldige ord.', 400, 'passord');
+    }
+    return $nytt;
 }
 
 function r_passord_sett(): array
 {
     $k = r_innlogget();
     $b = r_kropp();
-    $nytt = r_passord_les($b['passord'] ?? null);
-    if (mb_strlen($nytt) < R_PASSORD_MIN) {
-        throw new RFeil('Passordet må ha minst ' . R_PASSORD_MIN . ' tegn.', 400, 'passord');
-    }
-    if (count(array_unique(mb_str_split(mb_strtolower($nytt)))) < 5 || (strlen($navn = explode('@', $k['epost'])[0]) >= 4 && str_contains(mb_strtolower($nytt), $navn))
-        || preg_match('/^(passord|password|qwerty|tilganger)[\W\d_]*$/i', $nytt)) {
-        throw new RFeil('Passordet er for lett å gjette. Bruk for eksempel fire tilfeldige ord.', 400, 'passord');
-    }
+    $nytt = r_passord_nytt($b['passord'] ?? null, $k['epost']);
     $gammelt = $k['passord'] ?? null;
     $harGammelt = $gammelt !== null && ($b['gammelt'] ?? '') !== '';
     if ($harGammelt) {
@@ -359,7 +367,7 @@ function r_ekstern_inn(): array
         ['sub' => $sub, 'epost' => $epost, 'sikker' => $sikker] = r_ekstern_hvem($navn, $lev, $l, $kode);
     } catch (RuntimeException $e) {
         r_feillogg("innlogging med $navn feilet: " . $e->getMessage());
-        throw new RFeil("Innloggingen med {$lev['navn']} virket ikke. Prøv igjen, eller logg inn med en lenke på e-post.", 502, 'leverandor');
+        throw new RFeil("Innloggingen med {$lev['navn']} virket ikke. Prøv igjen, eller logg inn med e-postadresse og passord.", 502, 'leverandor');
     } finally {
         r_laas();
     }

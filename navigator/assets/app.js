@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.15.0';
+const APPVERSJON = '0.16.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3542,6 +3542,7 @@ async function vis({ filterEndring = false } = {}) {
   oppdaterBryter();
   tegnInnstillinger();
   const midt = $('#innhold');
+  midt.setAttribute('aria-busy', 'true');
   try {
     const [meta, omr] = await Promise.all([api('meta'), api('omrader')]);
     if (nr !== tilstand.teller) return;
@@ -3560,10 +3561,12 @@ async function vis({ filterEndring = false } = {}) {
     return;
   }
   if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && (iNettverk(rute) ? kart.inst : kart.ov))) {
-    midt.innerHTML = skjelett(3);
+    // innholdet fra side.php står til siden er klar
+    if (!(tilstand.forsteVisning && midt.querySelector('.inn'))) midt.innerHTML = skjelett(3);
+    // side.php har satt disse for siden som ble lastet; de gjelder ikke den neste
+    if (!tilstand.forsteVisning) document.querySelectorAll('link[rel="canonical"], meta[name="robots"]').forEach((e) => e.remove());
     $('#hoyre').innerHTML = '';
   }
-  midt.setAttribute('aria-busy', 'true');
   try {
     if (rute.type === 'pakke') await visPakke(rute, nr);
     else if (rute.type === 'tjeneste') await visTjeneste(rute, nr);

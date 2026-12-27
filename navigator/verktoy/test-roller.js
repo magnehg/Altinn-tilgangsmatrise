@@ -289,14 +289,14 @@ let server;
     await p.click('button:has-text("Legg ut")');
     await p.waitForFunction(() => document.querySelectorAll('#innhold article.tips').length === 3); await vent();
     const ut = await p.evaluate(() => document.querySelector('article.tips').innerHTML);
-    sjekk('innlegg: lagt ut med lenke til pakken, fet skrift og punktliste, og HTML som tekst', /<a href="#\/pakke\/hovedadministrator"[^>]*>Hovedadministrator<\/a> og <strong>mer<\/strong>/.test(ut) && /<ul><li>&lt;b&gt;en&lt;\/b&gt;<\/li><li>to_a\*b\*\[\[c\]\]<\/li><\/ul>/.test(ut) && /Tips og triks, .*Per Eier/s.test(ut), ut);
+    sjekk('innlegg: lagt ut med lenke til pakken, fet skrift og punktliste, og HTML som tekst', /<a href="\/pakke\/hovedadministrator"[^>]*>Hovedadministrator<\/a> og <strong>mer<\/strong>/.test(ut) && /<ul><li>&lt;b&gt;en&lt;\/b&gt;<\/li><li>to_a\*b\*\[\[c\]\]<\/li><\/ul>/.test(ut) && /Tips og triks, .*Per Eier/s.test(ut), ut);
     sjekk('innlegg: lagret som type og id, ikke som adresse', /\[\[pakke:hovedadministrator\]\] og \*\*mer\*\*\\n\\n- <b>en/.test(fs.readFileSync(path.join(LAGRING, 'innlegg.json'), 'utf8')), fs.readFileSync(path.join(LAGRING, 'innlegg.json'), 'utf8'));
     await bilde(p, 'INN2-tips', false);
     await p.goto(BASIS + '/#/pakke/hovedadministrator'); await p.waitForSelector('#nytt li');
     sjekk('innlegg: siden til pakken viser innlegget som lenker til den', /Se på hovedadministrator/.test(await p.textContent('#nytt')));
     await bilde(p, 'INN3-pakke', false);
     // Lenker i et innlegg som redigeres. Innlegget settes inn gjennom API-et, og det som lagres, leses derfra.
-    const innleggApi = (metode, id, kropp) => p.evaluate(async ([m, i, k]) => (await fetch('api/innlegg' + (i ? '/' + i : ''), { method: m, headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: k && JSON.stringify(k) })).json(), [metode, id, kropp]);
+    const innleggApi = (metode, id, kropp) => p.evaluate(async ([m, i, k]) => (await fetch('/api/innlegg' + (i ? '/' + i : ''), { method: m, headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: k && JSON.stringify(k) })).json(), [metode, id, kropp]);
     const rediger = async (tekst, gjor) => {
       const x = await innleggApi('POST', '', { tittel: 'Lenkeprøve', tekst, utkast: true });
       await p.goto(BASIS + '/#/tips/rediger/' + x.id); await p.waitForFunction(() => document.querySelector('#skriv-tittel')?.value === 'Lenkeprøve');
@@ -374,7 +374,7 @@ let server;
     await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));
     sjekk('Om-siden: et nytt kapittel kan slettes', !/Spørsmål/.test(await toc()));
     // En lagret tekst som bare er et felt som er fjernet fra koden, viser teksten fra koden.
-    await p.evaluate(async () => { await fetch('api/innlegg/om-mangler', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: JSON.stringify({ tittel: 'Mangler i datafilene', tekst: '[[fast:mangler]]', endret: ((await (await fetch('api/innlegg')).json()).tekster['om-mangler'] || {}).endret || null }) }); });
+    await p.evaluate(async () => { await fetch('/api/innlegg/om-mangler', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') }, body: JSON.stringify({ tittel: 'Mangler i datafilene', tekst: '[[fast:mangler]]', endret: ((await (await fetch('/api/innlegg')).json()).tekster['om-mangler'] || {}).endret || null }) }); });
     await p.goto(BASIS + '/#/tips'); await p.reload(); await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-mangler .tips-valg button');
     sjekk('Om-siden: egen tittel beholdes når feltet i teksten ikke finnes lenger', /Mangler i datafilene/.test(await p.textContent('#om-mangler h2')) && await p.locator('#om-mangler li').count() > 2, await p.textContent('#om-mangler'));
     await kp.close();
@@ -486,7 +486,7 @@ let server;
   const rid = (await side.evaluate(() => adr())).split('/').pop();
   sjekk('rollen er lagret («Sist lagret … av …»)', (await tekst(side, '#r-rolle-status')).includes(' av ' + EIER), await tekst(side, '#r-rolle-status'));
   const lagret = await side.evaluate(async ([a, r]) => {
-    const s = await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } });
+    const s = await fetch(`/api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } });
     return (await s.json()).roller.find((x) => x.id === r);
   }, [aid, rid]);
   sjekk('enkelttilgangen er lagret uten Skriv', JSON.stringify(lagret.enkelttilganger) === JSON.stringify([{ tjeneste: 'nav_syfo_dialog', handlinger: ['read', 'subscribe', 'access'] }]), JSON.stringify(lagret.enkelttilganger));
@@ -625,7 +625,7 @@ let server;
   sjekk('den lagrede kopien har ingen tilgang fra Altinn-roller, men har resten', !!kopi && kopi.tilganger.length > 0 && !kopi.tilganger.some((t) => String(t.kilde).startsWith('rolle:')), JSON.stringify(kopi && kopi.tilganger.map((t) => t.kilde)));
   sjekk('originalen beholder Altinn-rolle-kilden etter kopieringen', harRolleKilde());
   // Rydd bort kopien, så tellingene lenger ned i testen stemmer.
-  const slettet = await side.evaluate(async ([a, id]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${id}`, { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' }, body: '{}' })).status, [aid, kopi ? kopi.id : 'mangler']);
+  const slettet = await side.evaluate(async ([a, id]) => (await fetch(`/api/arbeidsomrade/${a}/pakker/${id}`, { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' }, body: '{}' })).status, [aid, kopi ? kopi.id : 'mangler']);
   sjekk('kopien slettes igjen', slettet === 200 || slettet === 204, String(slettet));
   await gaa(side, pakkeHash);
   await side.click(utf + ' button');
@@ -639,7 +639,7 @@ let server;
   // ---------- «Alle enkelttilganger rollen gir»: alfabetisk og tematisk ----------
   console.log('Alle enkelttilganger rollen gir');
   {
-    const lagretNa = await side.evaluate(async ([a, r]) => (await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()).roller.find((x) => x.id === r), [aid, rid]);
+    const lagretNa = await side.evaluate(async ([a, r]) => (await (await fetch(`/api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()).roller.find((x) => x.id === r), [aid, rid]);
     sjekk('«Alle enkelttilganger» er lukket til å begynne med, med antallet i overskriften', await side.getAttribute('#r-vis-alle', 'aria-expanded') === 'false' && await side.isHidden('#r-alle-innhold')
       && new RegExp(`\\(${lagretNa.antall.tjenester}\\)`).test(await tekst(side, '#r-alle-t')), await tekst(side, '#r-alle-t'));
     await side.evaluate(() => localStorage.removeItem('navigator-roller-visning'));
@@ -690,7 +690,7 @@ let server;
   {
     // En felles skreddersydd pakke med 3 av de 4 tjenestene i Renovasjon (brukes ikke i noen tilgangsprofil; slettes igjen til slutt).
     const SKR3 = 'p0e0e0e0e0e0e';
-    const renov = await side.evaluate(async () => (await (await fetch('api/pakke/renovasjon')).json()).tilganger.map((t) => ({ tjeneste: t.tjeneste.id, handlinger: t.handlinger })));
+    const renov = await side.evaluate(async () => (await (await fetch('/api/pakke/renovasjon')).json()).tilganger.map((t) => ({ tjeneste: t.tjeneste.id, handlinger: t.handlinger })));
     {
       const w = lesFil(wsFil);
       const t = Math.floor(Date.now() / 1000);
@@ -834,7 +834,7 @@ let server;
     await skjermbilde(side, 'RS09-skr-overflodig');
     sjekk('… og pakkevelgeren gir ikke pakken to ganger', !(await finnes(side, '#r-pakketreff button[aria-label="Legg til Renovasjon"]')) && (await side.$$eval('#r-gr-pakker [data-pakke="renovasjon"]', (l) => l.length)) === 1);
     await gaa(side, `#/roller/${aid}`);
-    const slettetSkr3 = await side.evaluate(async ([a, id]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${id}`, { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' }, body: '{}' })).status, [aid, SKR3]);
+    const slettetSkr3 = await side.evaluate(async ([a, id]) => (await fetch(`/api/arbeidsomrade/${a}/pakker/${id}`, { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' }, body: '{}' })).status, [aid, SKR3]);
     sjekk('testpakken «Renovasjon tre» slettes igjen', slettetSkr3 === 200 || slettetSkr3 === 204, String(slettetSkr3));
   }
   await gaa(side, `#/roller/${aid}/rolle/${rid}`);
@@ -1043,7 +1043,7 @@ let server;
   sjekk('lesevisning: ingen nøkkel lagret i nettleseren', await les.evaluate(() => !localStorage.getItem('navigator-roller-nokkel')));
   sjekk('lesevisning: navn, logo, tittel og bunntekst', (await merkevare(les)).length === 0, (await merkevare(les)).join(', '));
   await bilde(les, 'RS14-lesevisning');
-  const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
+  const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`/api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
     [aid, delt.split('/delt/')[1]]);
   sjekk('lesevisning: skriving med delingslenken avvises', skriv === 401 || skriv === 403, String(skriv));
   sjekk('lesevisning: «Vis i datakart» markerer alle rollens pakker', (adrN(await les.getAttribute('#r-vis-kart', 'href'))) === kartHref, adrN(await les.getAttribute('#r-vis-kart', 'href')));
@@ -1084,7 +1084,7 @@ let server;
   await red.waitForFunction(() => /Sist lagret/.test(document.querySelector('#r-rolle-status').textContent));
   // Rollen endres et annet sted mens redaktøren har den åpen: lagringen avvises, og går igjen når rollen er lest på nytt.
   const tilsyn = 'Rektor i grunnskolen med personalansvar, SFO og tilsyn.';
-  await side.evaluate(async ([a, r]) => fetch(`api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', body: '{"behov":"Endret av eieren."}',
+  await side.evaluate(async ([a, r]) => fetch(`/api/arbeidsomrade/${a}/roller/${r}`, { method: 'PUT', body: '{"behov":"Endret av eieren."}',
     headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), 'Content-Type': 'application/json' } }), [aid, rid]);
   await red.fill('#r-rolle-behov', tilsyn);
   await red.click('#r-lagre-rolle');
@@ -1171,7 +1171,7 @@ let server;
   await side.fill('#r-eks-sok', '');
   // Altinn-roller kan ikke legges til lenger (ikke i menyen), og rollesøket i data-API-et treffer heller ikke utfasede roller.
   sjekk('«Legg til» har ikke Altinn-rolle', !/Altinn-rolle/.test(await tekst(side, '#r-legg-til-meny')) && (await side.$$eval('#r-legg-til-meny [role=menuitem]', (l) => l.length)) === 3);
-  const rolleTreff = await side.evaluate(async () => (await (await fetch('api/sok?q=Taushetsbelagt%20post&type=rolle&grense=15')).json()).map((t) => t.navn).join('|'));
+  const rolleTreff = await side.evaluate(async () => (await (await fetch('/api/sok?q=Taushetsbelagt%20post&type=rolle&grense=15')).json()).map((t) => t.navn).join('|'));
   sjekk('rollesøket finner ikke utfasede roller', !/Taushetsbelagt/.test(rolleTreff), rolleTreff);
   await leggTil(side, 'enkelt');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
@@ -1199,7 +1199,7 @@ let server;
   {
     // «Alle tjenester» med en Altinn-rolle lagret fra før (Daglig leder har over 500 direkte tilganger, som GET /api/rolle kutter):
     // samme antall og samme overlapp som serverens samlede tilgang.
-    const srv = await side.evaluate(async ([a, r]) => (await (await fetch(`api/arbeidsomrade/${a}/roller/${r}/samlet`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()), [aid, rid]);
+    const srv = await side.evaluate(async ([a, r]) => (await (await fetch(`/api/arbeidsomrade/${a}/roller/${r}/samlet`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json()), [aid, rid]);
     if (await side.getAttribute('#r-vis-alle', 'aria-expanded') !== 'true') await side.click('#r-vis-alle');
     if (await side.getAttribute('#r-alle-alfa', 'aria-pressed') !== 'true') await side.click('#r-alle-alfa');
     await side.waitForFunction((n) => document.querySelectorAll('#r-alle-liste .r-alle-rad').length === n, srv.antall.tjenester, { timeout: 15000 }).catch(() => {});
@@ -1214,7 +1214,7 @@ let server;
   sjekk('Altinn-rollen kan fjernes, og fjerningen lagres', !(await finnes(side, '#r-gr-roller')) && JSON.stringify(lagretWs().roller.find((x) => x.id === rid).altinnRoller) === JSON.stringify(rollerFor));
   await gaa(side, `#/roller/${aid}/logg`);
   sjekk('endringsloggen nevner ikke de utfasede valgene', !a2spor.test(await innhold()));
-  sjekk('testpakken for søk er slettet igjen', await side.evaluate(async ([a, p]) => (await fetch(`api/arbeidsomrade/${a}/pakker/${p}`,
+  sjekk('testpakken for søk er slettet igjen', await side.evaluate(async ([a, p]) => (await fetch(`/api/arbeidsomrade/${a}/pakker/${p}`,
     { method: 'DELETE', headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel'), Accept: 'application/json' } })).ok, [aid, gammelPakke]));
   // Ny skreddersydd pakke: pakkens tjenester har ingen utfasede tjenester.
   await gaa(side, `#/roller/${aid}/pakke/ny`);
@@ -1345,7 +1345,7 @@ let server;
   sjekk('søk i oversikten: statusmelding med antall', /1 pakke av 2/.test(await tekst(side, '#r-skrsok-status')), await tekst(side, '#r-skrsok-status'));
   // Søk på en tjenestetittel som bare står i pakkens tilganger (ikke i navnet eller beskrivelsen).
   const fellesTjTittel = await side.evaluate(async (a) => {
-    const w = await (await fetch(`api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json();
+    const w = await (await fetch(`/api/arbeidsomrade/${a}`, { headers: { 'X-Nokkel': localStorage.getItem('navigator-roller-nokkel') } })).json();
     const p = w.pakker.find((x) => x.navn === 'Felles lederstøtte');
     return w.oppslag.tjenester[p.tilganger[0].tjeneste].tittel;
   }, aid);
@@ -1558,7 +1558,7 @@ let server;
   g6.on('pageerror', (e) => konsoll.push('tilbakemelding: ' + e.message));
   await g6.goto(side.url().split('#')[0] + '#/');
   await klar(g6);
-  await g6.click('#bunn-data a[href="#/tilbakemelding"]');
+  await g6.click('#bunn-data a[href="/#/tilbakemelding"]');
   await g6.waitForSelector('#r-tm');
   await g6.click('#r-tm-send');
   sjekk('tilbakemelding: tomt skjema gir en feilmelding ved feltet', await g6.getAttribute('#r-tm-tekst', 'aria-invalid') === 'true');

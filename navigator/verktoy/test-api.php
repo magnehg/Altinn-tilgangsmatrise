@@ -1018,7 +1018,7 @@ sjekk('index.html: <title> med «tilganger.no»', $r['status'] === 200 && (bool)
 sjekk('index.html: meta description med slagordet', (bool) preg_match('#<meta name="description" content="Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no #u', $html));
 sjekk('index.html: logoen (aria-hidden, alle delene) og navnet ved siden av, ikke gamle logoer', har_logo($html)
     && (bool) preg_match('#<svg aria-hidden="true" class="merke-logo"#', $html) && str_contains($html, '<span class="merke-navn">tilganger<span>.no</span></span>'));
-sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg?v=4" type="image/svg+xml">'));
+sjekk('index.html: favicon i SVG', (bool) preg_match('#<link rel="icon" href="[^"]*assets/favicon\.svg\?v=4" type="image/svg\+xml">#', $html));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
 $db = hent('GET', '/assets/delingsbilde.png');

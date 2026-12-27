@@ -32,7 +32,7 @@ if ($sti === '/api/index.php') {
 // sjekker at de er like), så nettlesertestene kjører med samme CSP som i drift. Statiske filer får ikke hodene:
 // den innebygde serveren dropper hoder satt i ruteren når den leverer en fil selv.
 // Adressene side.php svarer på (samme liste som i .htaccess).
-$side = preg_match('#^/(|sitemap\.xml|robots\.txt|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?)\z#s', $sti) === 1;
+$side = preg_match('#^/(|index\.html|sitemap\.xml|robots\.txt|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?)\z#s', $sti) === 1;
 if ($side || $sti === '/index.html') {
     foreach ([
         'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'sha256-V3wdtnWDUaUPfgjhhHI0ECki8HxR0m1m0wvVGXzfCn8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",

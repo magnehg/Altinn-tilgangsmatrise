@@ -15,10 +15,11 @@ const RUTE = new RegExp(`^#/(${SIDER.join('|')})(?=[/?]|$)`);
 export function ut(h) {
   if (!STI) return h;
   if (/^#\/?$/.test(h)) return ROT;
-  if (!RUTE.test(h)) return ROT + h;
+  const side = (RUTE.exec(h) || [])[1];
+  if (!side) return ROT + h;
   // søketeksten kan ha «/» og «%», som webservere stopper i en sti
   if (h.startsWith('#/sok/')) { let q = h.slice(6); try { q = decodeURIComponent(q); } catch { /* som den er */ } return ROT + 'sok?q=' + encodeURIComponent(q); }
-  return ROT + h.slice(2);
+  return ROT + (MED_SPORRING.includes(side) ? h : h.split('?')[0]).slice(2); // andre sider har ingen parametre (sektor= fra eldre lenker, utm_ og fbclid)
 }
 /** En adresse på nettstedet → «#/pakke/x», eller null når den ikke er en av sidene (en fil, API-et eller et annet nettsted). */
 export function inn(href) {
@@ -60,9 +61,11 @@ export function gaa(h) { if (STI) flytt(h, true); else location.hash = h; }
 export function erstatt(h) { if (STI) flytt(h, false); else location.replace(h); }
 
 if (STI) {
-  /** Gamle #-lenker får den ekte adressen. */
-  const rett = () => { const mal = ut(naa()); if (location.hash.startsWith('#/') && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
+  /** Gamle #-lenker får den ekte adressen, og parametre siden ikke bruker, tas bort. */
+  const rett = () => { const h = naa(), mal = ut(h); if (h !== '#/' && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
   const sjekk = () => { rett(); if (naa() !== sist) { sist = naa(); meldFra(); } };
+  // en gammel #-lenke åpner forsiden først: innholdet derfra skal ikke vises mens den rette siden hentes
+  if (location.hash.startsWith('#/')) document.querySelector('#innhold .inn')?.remove();
   rett();
   sist = naa();
   // Resten av koden lytter på hashchange. Den kommer herfra, én gang per ny side, også for Tilbake og Fram.

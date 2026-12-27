@@ -19,5 +19,5 @@ function medAdr(nettleser) {
   return nettleser;
 }
 /** Det samme for en href lest med Playwright (nettstedet ligger i roten når testene kjører). */
-const adrN = (h) => (h && new RegExp(`^/(${SIDER.join('|')})?(?=[/?]|$)`).test(h) ? '#' + h : h);
+const adrN = (h) => (h && h.startsWith('/#/') ? h.slice(1) : h && new RegExp(`^/(${SIDER.join('|')})?(?=[/?]|$)`).test(h) ? '#' + h : h);
 module.exports = { medAdr, adrN, SIDER };

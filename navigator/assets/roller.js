@@ -1104,7 +1104,7 @@ function visRolle(ws, rid) {
   const sm = [{ tekst: T.smuleRoller, href: rlenke(aid) }, { tekst: lagret ? lagret.navn : T.nyRolleTittel }];
   sett(wsLinje(ws, 'roller'), smuler(sm), hode, tilgSeksjon, alle.el, samlet);
   tegnStatus();
-  for (const a of midt().querySelectorAll('.r-smuler a, .r-faner a')) a.addEventListener('click', (e) => forlat(e, a.getAttribute('href')));
+  for (const a of midt().querySelectorAll('.r-smuler a, .r-faner a')) a.addEventListener('click', (e) => forlat(e, adr.lagret(a)));
   tegnVelger();
   oppdater();
 }
@@ -1825,7 +1825,7 @@ async function visPakke(ws, pid, rid) {
   if (rolle) sm.push({ tekst: rolle.navn, href: rlenke(aid, 'rolle', rolle.id) });
   sm.push({ tekst: tittel });
   sett(wsLinje(ws, 'roller'), smuler(sm), hode, h('div', { class: 'r-tokol r-pakkekol' }, velg, ipakken));
-  for (const a of midt().querySelectorAll('.r-smuler a, .r-faner a')) a.addEventListener('click', (e) => forlat(e, a.getAttribute('href')));
+  for (const a of midt().querySelectorAll('.r-smuler a, .r-faner a')) a.addEventListener('click', (e) => forlat(e, adr.lagret(a)));
   tegnIPakken();
   await tegnVelg();
 }

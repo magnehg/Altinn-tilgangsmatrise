@@ -24,11 +24,8 @@ try {
     // rk() og r_basis_url() regner ut mappen fra stien til API-et
     $_SERVER['SCRIPT_NAME'] = $rot . 'api/index.php';
     require __DIR__ . '/api/index.php';
-    try {
-        $basis = r_basis_url();
-    } catch (Throwable) {
-        $basis = null; // adressen til nettstedet er ikke satt opp: ingen canonical eller sitemap
-    }
+    // Er adressen til nettstedet ikke satt opp, blir det ingen canonical eller sitemap: Host-hodet styres av den som spør.
+    $basis = trim((string) rk()['basisUrl']) !== '' || r_utvikling() ? r_basis_url() : null;
     if ($sti === 'robots.txt') {
         [$type, $ut] = ['text/plain', "User-agent: *\nAllow: /\n" . ($basis ? "\nSitemap: {$basis}sitemap.xml\n" : '')];
     } elseif ($sti === 'sitemap.xml') {
@@ -111,9 +108,11 @@ function s_side(array $D, string $sti, string $q): array
                 return s_side($D, s_sti('pakke', $d['omdiriger']['id']), '');
             }
             $r = $d['rolle'];
-            return ['etikett' => $etikett, 'sti' => s_sti($type, $r['id']), 'tittel' => $r['navn'], 'tekst' => $r['beskrivelse'] ?? '',
-                'beskrivelse' => $r['navn'] . ' får ' . s_antall($d['antall']['pakker'], 'tilgangspakke', 'tilgangspakker') . ' automatisk i Altinn. ' . ($r['beskrivelse'] ?? ''),
-                'html' => s_liste('Tilgangspakker rollen får automatisk', array_map(fn($p) => s_lenke('pakke', $p['id'], $p['navn']), $d['pakker']))];
+            $pakker = $d['pakker'] ?: array_map(fn($p) => $D['pakker'][$p], $r['pakkerPerKonkursbo'] ?? []);
+            return ['etikett' => rolle_telles($r) ? $etikett : ($r['visningskilde'] ?? $etikett), 'skjul' => !rolle_telles($r), 'sti' => s_sti($type, $r['id']), 'tittel' => $r['navn'], 'tekst' => $r['beskrivelse'] ?? '',
+                'beskrivelse' => ($pakker ? $r['navn'] . ' får ' . s_antall(count($pakker), 'tilgangspakke', 'tilgangspakker') . ' automatisk' . ($d['pakker'] ? '' : ' for hvert konkursbo') . ' i Altinn. '
+                    : 'Rollen ' . $r['navn'] . ' i Altinn. ') . ($r['beskrivelse'] ?? ''),
+                'html' => s_liste('Tilgangspakker rollen får automatisk', array_map(fn($p) => s_lenke('pakke', $p['id'], $p['navn']), $pakker))];
         }
         if ($type === 'eier') {
             $d = rute_eier($D, $id);
@@ -147,7 +146,7 @@ function s_side(array $D, string $sti, string $q): array
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => ''],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
     ];
-    if (!isset($faste[$type])) {
+    if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true))) {
         return ['status' => 404, 'sti' => $sti, 'tittel' => 'Fant ikke siden', 'beskrivelse' => 'Siden finnes ikke.', 'html' => ''];
     }
     [$tittel, $om, $innhold] = $faste[$type];
@@ -200,6 +199,9 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
         $sett('#(<meta property="og:url" content=")[^"]*(")#', $adr);
         $html = str_replace('</title>', "</title>\n<link rel=\"canonical\" href=\"$adr\">", $html);
     }
+    // Uten JavaScript: innholdet er ferdig, og menyen har ekte adresser.
+    $html = (string) preg_replace(['# aria-busy="true"#', '#<noscript>.*?</noscript>#s'], '', $html);
+    $html = str_replace(['href="#/datakart"', 'href="#/"'], ['href="' . s_e($rot) . 'datakart"', 'href="' . s_e($rot) . '"'], $html);
     $innhold = '<div class="inn">' . (isset($s['etikett']) ? '<p class="etikett">' . s_e($s['etikett']) . '</p>' : '')
         . '<h1 class="h1">' . s_e($s['tittel']) . '</h1>'
         . (trim((string) ($s['tekst'] ?? '')) !== '' ? '<p class="ingress">' . s_e($s['tekst']) . '</p>' : '')

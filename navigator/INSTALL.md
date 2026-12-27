@@ -498,6 +498,10 @@ Med Apache følger CSP med utgaven (`.htaccess`). Med nginx står den i serveren
 
 **La den gamle hashen stå** så lenge en utgave i `releases/` bruker den (de 5 siste utgavene). Ellers får en tilbakerulling til en slik utgave en CSP som stopper skriptet, og siden blir blank. `tilbake` ser det i røyktesten og bytter da tilbake til utgaven som kjørte. To hasher i `script-src` er ufarlig.
 
+### Ekte adresser med nginx (fra 0.16.0)
+
+Sidene (`/pakke/…`, `/om` og forsiden) sendes av `side.php`. Med Apache følger reglene med utgaven. Med nginx må blokken «Sidene» fra `nginx.conf.eksempel` inn i serverens eget oppsett *før* utgaven rulles ut. Utelat `$|index\.html$|` først (ellers gir forsiden 404 til `side.php` er på plass), last nginx på nytt, rull ut, og legg det til etterpå. Mangler blokken, sier røyktesten «/om gir 404», og det rulles tilbake.
+
 ### Status og overvåking
 
 ```bash

@@ -50,8 +50,11 @@ export function skriv(h, { nytt = false, tilstand = history.state } = {}) {
   const mal = STI ? ut(h) : location.pathname + location.search + h;
   try { history[nytt ? 'pushState' : 'replaceState'](tilstand, '', mal); sist = naa(); } catch { /* ignorer */ }
 }
+/* Google Analytics leser adressen. Når det er lastet, åpnes sidene med nøkler eller egne data i en ny innlasting uten det. */
+const utenStatistikk = (h) => STI && !!globalThis.statistikkLastet && !/^#\/?$/.test(h) && !RUTE.test(h);
 function flytt(h, nytt) {
   if (naa() === h) return;
+  if (utenStatistikk(h)) { location[nytt ? 'assign' : 'replace'](`${ROT}?ny${h}`); return; } // «?ny» gir en ny innlasting; rett() fjerner det
   skriv(h, { nytt, tilstand: null });
   setTimeout(meldFra, 0); // som hendelsen fra nettleseren: etter at koden som flyttet siden, er ferdig
 }
@@ -63,13 +66,16 @@ export function erstatt(h) { if (STI) flytt(h, false); else location.replace(h);
 if (STI) {
   /** Gamle #-lenker får den ekte adressen, og parametre siden ikke bruker, tas bort. */
   const rett = () => { const h = naa(), mal = ut(h); if ((h !== '#/' || location.hash.startsWith('#/')) && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
-  const sjekk = () => { rett(); if (naa() !== sist) { sist = naa(); meldFra(); } };
+  const sjekk = (e) => {
+    if (utenStatistikk(naa())) { e.stopImmediatePropagation(); location.reload(); return; }
+    rett(); if (naa() !== sist) { sist = naa(); meldFra(); }
+  };
   // en gammel #-lenke åpner forsiden først: innholdet derfra skal ikke vises mens den rette siden hentes
   if (location.hash.startsWith('#/')) document.querySelector('#innhold .inn')?.remove();
   rett();
   sist = naa();
   // Resten av koden lytter på hashchange. Den kommer herfra, én gang per ny side, også for Tilbake og Fram.
-  window.addEventListener('hashchange', (e) => { if (e.isTrusted) { e.stopImmediatePropagation(); sjekk(); } }, true);
+  window.addEventListener('hashchange', (e) => { if (e.isTrusted) { e.stopImmediatePropagation(); sjekk(e); } }, true);
   window.addEventListener('popstate', sjekk);
   window.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

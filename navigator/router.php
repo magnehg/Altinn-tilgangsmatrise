@@ -35,7 +35,7 @@ if ($sti === '/api/index.php') {
 $side = preg_match('#^/(|index\.html|sitemap\.xml|robots\.txt|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?)\z#s', $sti) === 1;
 if ($side || $sti === '/index.html') {
     foreach ([
-        'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'sha256-V3wdtnWDUaUPfgjhhHI0ECki8HxR0m1m0wvVGXzfCn8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'sha256-V3wdtnWDUaUPfgjhhHI0ECki8HxR0m1m0wvVGXzfCn8=' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.analytics.google.com https://*.google-analytics.com https://*.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         'X-Content-Type-Options' => 'nosniff',
         'X-Frame-Options' => 'DENY',
         'Referrer-Policy' => 'same-origin',

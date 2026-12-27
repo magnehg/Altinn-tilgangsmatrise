@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.16.6';
+const APPVERSJON = '0.17.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3392,7 +3392,7 @@ async function visOm(rute, nr) {
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester tilgangsprofilen gir» vises alfabetisk eller tematisk'],
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
-    [NOKLER.bredde, 'Full sidebredde'],
+    [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'],
   ];
   $('#innhold').innerHTML = `<div class="inn om">
@@ -3411,7 +3411,7 @@ ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til e
 <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
 ${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
 ${omSammenheng(a)}`)}
-${seksjon('dataflyt', `<p>Serveren henter alt fra de åpne API-ene til Altinn. Nettleseren din snakker bare med tilganger.no. Alt hentes på nytt hver natt klokken 04, og ellers ser serveren etter endringer hver time.</p>
+${seksjon('dataflyt', `<p>Serveren henter alt fra de åpne API-ene til Altinn. Nettleseren din henter dem bare fra tilganger.no. Alt hentes på nytt hver natt klokken 04, og ellers ser serveren etter endringer hver time.</p>
 ${omDataflyt(a, innlegg && innlegg.varslerDrift)}
 <p>Går noe galt, viser siden de forrige dataene. tilganger.no henter ingen opplysninger om hvem som har tilganger.</p>`)}
 ${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
@@ -3431,7 +3431,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
-${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
+${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging. Unntaket er <a href="#/om/egne-roller">Ditt arbeidsområde</a>: der lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Den brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Favoritter og varsler lagres i den samme filen. Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer. Du kan lese <a href="#/eposter">e-postene vi sender</a>. Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. Sier du ja til å telle besøket ditt, bruker vi Google Analytics gjennom Google Tag Manager. Da lagrer Google informasjonskapsler i nettleseren din og får vite hvilke sider du åpner, hva du søker etter og IP-adressen din. Sier du nei, lastes ingenting av dette. Ditt arbeidsområde er aldri med. Du kan endre valget med «Informasjonskapsler» nederst på siden. Innstillingene dine lagres bare i nettleseren (localStorage), under nøklene nedenfor. Skriftene lastes fra Google Fonts, som dermed ser IP-adressen til nettleseren din.</p>
 ${nokler.map(([k, x]) => `<p><code class="mono kodeord">${k}</code>: ${x}</p>`).join('\n')}`)}
 ${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
@@ -3554,7 +3554,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>${GTM ? ' <button type="button" data-samtykke>Informasjonskapsler</button>' : ''}`;
   } catch (f) {
     if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
@@ -3622,10 +3622,43 @@ async function vis({ filterEndring = false } = {}) {
   tilstand.forsteVisning = false;
   tilstand.forrige = rute;
   oppdaterBryter();
+  if (GTM && !['roller', 'ukjent'].includes(rute.type)) statistikk();
+}
+
+/* ---------- besøksstatistikk: Google Analytics gjennom Google Tag Manager, bare etter ja ---------- */
+const GTM = { 'tilganger.no': 'GTM-NDFTV2QN' }[location.hostname]; // andre steder (testing og egne installasjoner) er det av
+let statistikkValg = les('navigator-statistikk', '');
+/** Laster Tag Manager når svaret er ja, og spør når det ikke er svart. Kalles aldri på sider med nøkler eller egne data. */
+function statistikk() {
+  if (statistikkValg === 'ja' && !globalThis.statistikkLastet) {
+    globalThis.statistikkLastet = true; // se adresse.js
+    window.dataLayer = window.dataLayer || [];
+    const gtag = function () { window.dataLayer.push(arguments); }; // Tag Manager krever arguments, ikke en liste
+    gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    document.head.append(h('script', { async: true, src: `https://www.googletagmanager.com/gtm.js?id=${GTM}` }));
+  }
+  if (!statistikkValg) visSamtykke();
+}
+function visSamtykke() {
+  if ($('#samtykke')) return;
+  const svar = (v) => () => {
+    statistikkValg = v;
+    lagre('navigator-statistikk', v);
+    $('#samtykke').remove();
+    if (v === 'ja') { if (lesRute().type !== 'roller') statistikk(); return; }
+    // Et ja som trekkes tilbake: fjern kapslene og last siden uten Tag Manager.
+    for (const k of document.cookie.split('; ').map((c) => c.split('=')[0]).filter((k) => /^_g(a|id|at)/.test(k))) for (const d of ['', `; domain=${location.hostname}`]) document.cookie = `${k}=; max-age=0; path=/${d}`;
+    if (globalThis.statistikkLastet) location.reload();
+  };
+  document.body.append(h('section', { id: 'samtykke', class: 'samtykke', 'aria-labelledby': 'samtykke-t' },
+    h('p', {}, h('strong', { id: 'samtykke-t' }, 'Kan vi telle besøket ditt?'), h('span', {}, ' Da bruker vi Google Analytics, som lagrer informasjonskapsler hos deg. '), h('a', { href: '#/om/personvern' }, 'Les mer')),
+    h('div', {}, h('button', { type: 'button', class: 'knapp sekundar', onclick: svar('nei') }, 'Nei takk'), h('button', { type: 'button', class: 'knapp sekundar', onclick: svar('ja') }, 'Ja, det er greit'))));
 }
 
 function initHandlinger() {
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-samtykke]')) { visSamtykke(); $('#samtykke button').focus(); }
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
     const va = e.target.closest('[data-vis-alle]');
     if (va) {

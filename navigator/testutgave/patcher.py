@@ -5,8 +5,6 @@ gang om repoets filer er endret på en måte testutgaven må følge opp. Repoets
 """
 
 INDEX = [
-    # Testutgaven har ingen server som svarer på /pakke/…, så den bruker #-adresser (se assets/adresse.js).
-    ('<meta name="adresser" content="sti">\n', ''),
     # Besøksdrevet oppdatering (POST /api/oppfrisk) finnes bare med PHP; testutgaven laster ikke skriptet.
     ('<script defer src="assets/oppfrisk.js"></script>\n', ''),
     # Testutgavens stil og oppstartsskript (fetch for api/ må kobles om før app.js starter).

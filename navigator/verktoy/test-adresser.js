@@ -25,6 +25,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     sjekk(`uten JavaScript: ${sti} har overskrift, tittel, beskrivelse, canonical og lenker`, r.status === 200 && t && (!h1 || t === h1) && (sti === '/' || r.t.includes(`<title>${t} – tilganger.no</title>`))
       && del(r.t, /<meta name="description" content="([^"]*)/).length > 30 && del(r.t, /rel="canonical" href="([^"]*)/).endsWith(sti) && r.t.includes(`href="${ROT}${lenke}"`), JSON.stringify([r.status, t]));
   }
+  sjekk('tjeneste som ikke er synlig i Altinn, har boksen om det, også uten JavaScript', (await hent('/tjeneste/altinn_access_management')).t.includes('merket som «ikke synlig»') && !(await hent('/tjeneste/ske-innrapportering-amelding')).t.includes('merket som «ikke synlig»'));
   const borte = await hent('/pakke/finnes-ikke');
   sjekk('ukjent pakke gir 404 og noindex', borte.status === 404 && borte.t.includes('content="noindex"') && !borte.t.includes('canonical'));
   const xss = await hent('/sok?q=' + encodeURIComponent('"><script>x()</script>{rot}'));
@@ -64,6 +65,8 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   await ny.close();
   await p.evaluate(() => { location.hash = '#/'; }); await h1('Få oversikt!');
   sjekk('#/ på en underside gir forsidens adresse', await sti() === ROT, await sti());
+  await p.goto(BASIS + '/tjeneste/altinn_access_management'); await p.waitForSelector('#innhold:not([aria-busy]) .til-kart');
+  sjekk('boksen om «ikke synlig» står på siden for tjenesten', /merket som «ikke synlig»/.test(await p.textContent('#innhold .varsel')));
   await p.goto(BASIS + '/pakke/a-ordning?fbclid=1&utm_source=x'); await h1('A-ordningen');
   sjekk('parametre fra delte lenker fjernes', await sti() === ROT + 'pakke/a-ordning', await sti());
 

@@ -13,6 +13,8 @@ $rot = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ??
 $html = (string) file_get_contents(__DIR__ . '/index.html');
 // index.html har adresser fra mappen den ligger i; siden kan ha en adresse lenger ned.
 $html = (string) preg_replace('/\b(href|src)="assets\//', '$1="' . htmlspecialchars($rot, ENT_QUOTES) . 'assets/', $html);
+// Forteller assets/adresse.js at serveren svarer på adressene. Sendes index.html uten side.php, brukes #-adressene.
+$html = str_replace('<meta name="referrer"', "<meta name=\"adresser\" content=\"sti\">\n<meta name=\"referrer\"", $html);
 $sti = rawurldecode(explode('?', (string) ($_SERVER['REQUEST_URI'] ?? '/'), 2)[0]);
 $sti = trim(substr($sti, min(strlen($rot), strlen($sti))), '/');
 $type = 'text/html';
@@ -99,7 +101,7 @@ function s_side(array $D, string $sti, string $q): array
             $eier = $d['eier']['navn'] ?? 'Ukjent eier';
             return ['etikett' => $etikett, 'sti' => s_sti($type, $t['id']), 'tittel' => $t['tittel'], 'tekst' => $t['beskrivelse'] ?? '',
                 'beskrivelse' => "Tjeneste fra $eier i Altinn, og hvilke tilgangspakker som gir tilgang til den. " . ($t['beskrivelse'] ?? ''),
-                'html' => '<p>Tjenesteeier: ' . ($d['eier'] ? s_lenke('eier', $d['eier']['id'], $eier) : s_e($eier)) . '</p>'
+                'html' => (($t['synlig'] ?? true) === false ? '<p class="varsel">Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</p>' : '') . '<p>Tjenesteeier: ' . ($d['eier'] ? s_lenke('eier', $d['eier']['id'], $eier) : s_e($eier)) . '</p>'
                     . s_liste('Tilgangspakker som gir tilgang', array_map(fn($p) => s_lenke('pakke', $p['id'], $p['navn']), $d['gisAv']['pakker']))];
         }
         if ($type === 'rolle') {

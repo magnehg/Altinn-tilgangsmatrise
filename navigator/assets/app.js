@@ -1246,7 +1246,7 @@ function apneDialog(tittel, navn, innhold, knapp, klasse = '') {
     h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, tittel), lukk),
     h('div', { class: 'tf-dialog-rull', tabindex: '0', role: 'region', 'aria-label': navn }, innhold));
   dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a, .lukk')) dlg.close(); });
-  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); });
+  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); lukkBoble(); });
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -2871,7 +2871,9 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
       return;
     }
     if (nr !== tilstand.teller || min !== runde) return;
-    d = svar;
+    // To skrivemåter av samme handling (scopeaccess og ScopeAccess) er én.
+    const enHl = (hl) => (hl === 'ScopeAccess' ? 'scopeaccess' : hl);
+    d = svar.map((x) => ({ ...x, tilganger: x.tilganger.map((y) => ({ ...y, handlinger: [...new Set(y.handlinger.map(enHl))] })) }));
     r = sammenlignPakker(...d);
     hls = handlinger();
     if (!SAML_VIS.some(([v]) => v === f.vis) && !hls.some((x) => 'hl-' + x.hl === f.vis)) { f.vis = 'forskjeller'; adresse(); }
@@ -2895,7 +2897,7 @@ ${pakker}
       return `<div id="saml-boble-${esc(v)}">${l.slice(0, SAML_BOBLE).map(([k, y]) => `<span class="boble-linje saml-linje"><span>${esc(y.tjeneste.tittel)}</span>${skille(k, y)}</span>`).join('')}${l.length > SAML_BOBLE ? `<button type="button" class="tf-lenkeknapp" tabindex="-1" data-saml-alle="${esc(v)}">og ${fmt(l.length - SAML_BOBLE)} til</button>` : ''}</div>`;
     };
     const boks = (v, klasse, fra, innhold, ekstra = '') => `<button type="button" class="saml-boks ${klasse}" data-saml-vis="${esc(v)}" data-fra="${fra}"${ekstra} aria-pressed="false" data-boble-knapp data-boble-fra="saml-boble-${esc(v)}">${innhold}</button>`;
-    const skjul = hls.length > SAML_HL + 1 && !hls.slice(SAML_HL).some((x) => 'hl-' + x.hl === f.vis);
+    const skjul = hls.length > SAML_HL + 1 && tilstand.samlFlere !== f.a + '~' + f.b && !hls.slice(SAML_HL).some((x) => 'hl-' + x.hl === f.vis);
     const mest = Math.max(1, ...hls.flatMap((x) => [x.a, x.b])), tykk = (n) => (1.5 + n / mest * 13).toFixed(1);
     $('#saml-valg').innerHTML = `${figur('saml-f-tj', 'Hva pakkene gir', 'To piler betyr at tjenestene ligger i begge pakkene.',
       d.map(pakke((x, m) => `<dl class="saml-pakker"><dt>${m}<a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></dl>`)).join('\n'),
@@ -2926,6 +2928,8 @@ ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere p
       skjulte.forEach((x) => { x.hidden = false; });
       flere.remove();
       skjulte[0].focus({ preventScroll: true });
+      lukkBoble(); // ellers dekker den radene som nettopp kom frem
+      tilstand.samlFlere = f.a + '~' + f.b; // «Vis alle» i listen tegner siden på nytt
     }
     if (!b) return;
     f.vis = b.dataset.samlVis; tilstand.visAlle = false; adresse(); tegnListe();
@@ -3654,6 +3658,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeOm = forrige && forrige.type === 'om' && rute.type === 'om';
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
+  if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
   document.body.classList.toggle('om-modus', rute.type === 'om');
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));

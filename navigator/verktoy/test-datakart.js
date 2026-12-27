@@ -1127,7 +1127,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('dialog.saml-dialog[open]');
     sjekk('sammenligning: «og … til» åpner hele listen, og boblen lukkes', await side.evaluate((n) => document.querySelectorAll('.saml-dialog .rad').length === n && document.querySelector('#boble').hidden, fasit.lik));
     await side.keyboard.press('Escape');
-    sjekk('sammenligning: fokus går tilbake til boksen når listen lukkes', await side.evaluate(() => !document.querySelector('.saml-dialog') && document.activeElement.classList.contains('saml-b-like')));
+    sjekk('sammenligning: fokus går tilbake til boksen når listen lukkes, uten at boblen kommer igjen', await side.evaluate(() => !document.querySelector('.saml-dialog') && document.querySelector('#boble').hidden && document.activeElement.classList.contains('saml-b-like')));
     await side.mouse.move(0, 0);
     await side.click('[data-saml-vis="forskjeller"]');
     await bilde(side, '15b-sammenlign');

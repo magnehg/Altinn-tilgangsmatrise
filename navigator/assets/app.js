@@ -3437,7 +3437,7 @@ ${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata o
 <p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
 <p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>
 <h3>Tilbakemeldinger</h3>
-<p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får driftsansvarlig teksten og e-postadressen din på e-post. En tilbakemelding som ikke blir bekreftet, slettes etter 24 timer.</p>
+<p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får du først en e-post der du bekrefter tilbakemeldingen og e-postadressen din. Når du har bekreftet, sendes teksten og e-postadressen til driftsansvarlig på e-post. Bekrefter du ikke innen 24 timer, slettes tilbakemeldingen.</p>
 <h3>Besøksstatistikk</h3>
 <p>Sier du ja til å telle besøket ditt, bruker vi Google Analytics gjennom Google Tag Manager. Da lagrer Google informasjonskapsler i nettleseren din og får vite hvilke sider du åpner, hva du søker etter og IP-adressen din.</p>
 <p>Sier du nei, lastes ingenting av dette. Ditt arbeidsområde er aldri med. Du kan endre valget med «Informasjonskapsler» nederst på siden.</p>

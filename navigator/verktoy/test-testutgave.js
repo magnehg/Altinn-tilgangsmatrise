@@ -865,6 +865,7 @@ let nettleser;
   await side.waitForSelector('[data-tu-tekst^="roller."]', { timeout: 5000 });
   sjekk('Rediger tekster: tekster fra roller-tekster.js kan redigeres', await finnes(side, '[data-tu-tekst^="roller."]'));
   sjekk('Rediger tekster: data fra Altinn kan ikke redigeres', !(await finnes(side, '#r-loggtabell td[data-tu-tekst]')));
+  sjekk('Endrede tekster: telleren ved blyanten viser antallet, med navn for skjermlesere', await side.evaluate(() => { const l = document.querySelector('#tu-endrede'), n = l.querySelector('.tu-tall').textContent; return Number(n) > 0 && l.querySelector('.innst-tekst').textContent === `Endrede tekster (${n})`; }));
   await side.click('#tu-endrede');
   await side.waitForSelector('.tu-endrede-liste');
   sjekk('Endrede tekster: listen viser endringen', /Utforsk dataene/.test(await tekst(side, '.tu-endrede-liste')));
@@ -1263,13 +1264,18 @@ print(json.dumps([a, b]))
   await bilde(mob, 'T41-mobil-utforsk', false);
   await kM.close();
 
-  // ---------- mobil som eier: «Rediger tekster» ligger ikke oppå navnet ----------
-  for (const bredde of [390, 360]) {
+  // ---------- mobil og smalt vindu som eier: redigeringen er skjult på mobil og ligger ikke oppå navnet ellers ----------
+  for (const bredde of [700, 390, 360]) {
     const kE = await nyKontekst({ id: EIER, eier: true }, { width: bredde, height: 800 });
     const me = lytt(await kE.newPage(), 'mobil-eier');
     await me.goto(BASIS + '/#/');
     await klar(me);
-    await me.waitForSelector('#tu-rediger:not([hidden])', { timeout: 20000 });
+    await me.waitForSelector('#tu-rediger:not([hidden])', { state: 'attached', timeout: 20000 });
+    if (bredde < 600) {
+      await me.evaluate(() => { document.querySelector('#tu-endrede').hidden = false; });
+      sjekk(`mobil ${bredde} px som eier: verken «Rediger tekster» eller «Endrede tekster» vises`, !(await me.isVisible('#tu-rediger')) && !(await me.isVisible('#tu-endrede')));
+    } else sjekk(`${bredde} px som eier: «Rediger tekster» er en blyant med navn`, await me.isVisible('#tu-rediger') && await me.evaluate(() => { const b = document.querySelector('#tu-rediger'); return !!b.querySelector('svg.kloss') && b.textContent.trim() === 'Rediger tekster'; }));
+    sjekk(`${bredde} px som eier: søkefeltet står nederst i toppfeltet`, await me.evaluate(() => { const y = (e) => document.querySelector(e).getBoundingClientRect(); return y('.topp .sok').top >= y('.topp .verktoy').bottom; }));
     const overlapp = await me.evaluate(() => {
       const b = document.querySelector('#tu-rediger').getBoundingClientRect();
       return ['.merke-navn', '.merke-beta', '.merke-logo'].filter((s) => {
@@ -1277,7 +1283,7 @@ print(json.dumps([a, b]))
         return r.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
       });
     });
-    sjekk(`mobil ${bredde} px som eier: «Rediger tekster» overlapper ikke navn, merke eller undertittel`, overlapp.length === 0, overlapp.join(', '));
+    sjekk(`${bredde} px som eier: «Rediger tekster» overlapper ikke navn, merke eller undertittel`, overlapp.length === 0, overlapp.join(', '));
     sjekk(`mobil ${bredde} px som eier: uten vannrett rulling`, (await me.evaluate(() => document.documentElement.scrollWidth)) <= bredde + 1);
     if (bredde === 390) await bilde(me, 'T43-mobil-eier', false);
     await kE.close();

@@ -357,6 +357,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
   border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--accentInk);
 }
 /* Trykkflaten er 44 px, men ikonet på 24 px flukter med kanten av innholdet under. */
+.innst-knapp[hidden] { display: none; }
 .topp .innst-knapp { margin: 0 -10px; }
 .innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }
@@ -963,7 +964,7 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .topp-indre { row-gap: 10px; }
   .merke { flex: 0 1 auto; min-width: 0; }
   .merke:has(~ .roller-konto:not([hidden])) { flex: 1 1 100%; }
-  .sok { order: 1; flex: 1 1 100%; }
+  .sok { order: 2; flex: 1 1 100%; } /* nederst, også når knappene får egen linje */
   .topp-velg { margin-left: auto; }
   .topp-velg:not(:has(+ .roller-konto:not([hidden]))) ~ .verktoy { margin-left: 0; }
 }
@@ -1595,13 +1596,17 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-piler polygon { fill: var(--saml-a); }
 .saml-piler polygon.saml-b { fill: var(--saml-b); }
 .saml-boks { display: grid; justify-items: start; gap: 8px; min-height: 48px; padding: 9px 14px; border: 2px solid var(--i2); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
-.saml-boks .saml-n { margin-right: 4px; font-size: 20px; }
+.saml-tittel { display: flex; align-items: baseline; gap: 8px; }
+.saml-boks .saml-n { font-size: 20px; }
+.saml-boks :is(.saml-n, .saml-ulik b) { flex: none; display: inline-block; min-width: calc(var(--sifre) * 1ch); font-variant-numeric: tabular-nums; text-align: right; }
 .saml-b-a { border-color: var(--saml-a); }
 .saml-b-b { border-color: var(--saml-b); }
 .saml-b-ulike { border-color: var(--ink); }
-.saml-skiller { display: flex; flex-wrap: wrap; gap: 6px; }
-.saml-figur .saml-ulik { padding: 1px 8px; color: var(--surface); background: var(--saml-a); }
-.saml-figur .saml-kun-b { background: var(--saml-b); }
+.saml-skiller { display: grid; justify-self: stretch; gap: 6px; } /* A til venstre og B til høyre, som pilene */
+.saml-figur .saml-ulik { padding: 1px 8px; font-weight: 400; color: var(--surface); background: var(--saml-a); }
+.saml-ulik b { margin: 0 4px 0 0; font-weight: 700; }
+.saml-kun-b b { margin: 0 0 0 4px; }
+.saml-figur .saml-kun-b { background: var(--saml-b); text-align: right; }
 .saml-hb { grid-template-columns: 4ch minmax(0, 1fr) 4ch; overflow-wrap: anywhere; text-align: center; align-items: center; justify-items: center; padding: 8px 12px; border-color: var(--l3); }
 .saml-hb b { font-variant-numeric: tabular-nums; }
 .saml-boks:hover :is(.saml-ta, .saml-tb) { color: var(--ink); }
@@ -1634,6 +1639,7 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-pakker { margin: 0; line-height: 1.35; }
 .saml-pakker dt { font-weight: 600; hyphens: auto; }
 .saml-pakker dd { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.saml-pakker dd b { display: block; margin-top: 2px; font-weight: 600; color: var(--ink); }
 .saml-hl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 @media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }

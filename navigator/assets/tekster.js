@@ -1061,7 +1061,7 @@ function tegnBryter() {
   if (b) b.setAttribute('aria-pressed', String(S.rediger));
   const n = S.endret.size + S.ukjent.size;
   if (b) b.hidden = !S.lagring.kanSkrive;
-  if (l) { l.hidden = !S.lagring.kanSkrive || (!S.rediger && !n); l.textContent = `Endrede tekster (${n})`; }
+  if (l) { l.hidden = !S.lagring.kanSkrive || (!S.rediger && !n); l.querySelector('.tu-tall').textContent = n; l.querySelector('.innst-tekst').textContent = `Endrede tekster (${n})`; }
 }
 function settRediger(paa) {
   S.rediger = paa;

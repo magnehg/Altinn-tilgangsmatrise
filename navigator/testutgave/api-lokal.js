@@ -285,11 +285,12 @@ export function lagApi({ hent }) {
       omrader += n > 0 ? 1 : 0;
     }
     const tjenester = D.tjenester.size, roller = antallRoller(D, f.gruppe);
-    let enkelt = 0;
-    for (const t of D.tjenester.values()) enkelt += sann(t.enkeltvis) && tjenesteGjelder(t, f.gruppe) ? 1 : 0;
+    const delegerbare = [...D.tjenester.values()].filter((t) => sann(t.enkeltvis));
+    const enkelt = (g) => delegerbare.filter((t) => tjenesteGjelder(t, g)).length;
     return {
       for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
-      omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt,
+      omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
+      enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: enkelt('Person') },
     };
   }
   function ruteMeta(D, P) {

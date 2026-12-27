@@ -593,14 +593,14 @@ function utvalg(array $D, array $f): array
         $omrader += $n > 0 ? 1 : 0;
     }
     // Enkelttilganger: tjenester som kan delegeres enkeltvis, med valgt «Gjelder for» (som /api/enkelttilganger).
-    $enkelt = 0;
-    foreach ($D['tjenester'] as $t) {
-        $enkelt += !empty($t['enkeltvis']) && tjeneste_gjelder($t, $f['gruppe']) ? 1 : 0;
-    }
+    // Tallet for hver gruppe står i boksene på forsiden, uansett «Data for». Mange tjenester gjelder begge.
+    $delegerbare = array_filter($D['tjenester'], static fn($t) => !empty($t['enkeltvis']));
+    $enkelt = static fn(?string $g): int => count(array_filter($delegerbare, static fn($t) => tjeneste_gjelder($t, $g)));
     return [
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
-        'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt,
+        'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt($f['gruppe']),
+        'enkelttilgangerPer' => ['Organisasjon' => $enkelt('Organisasjon'), 'Person' => $enkelt('Person')],
     ];
 }
 

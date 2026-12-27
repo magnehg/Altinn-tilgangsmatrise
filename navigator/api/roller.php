@@ -26,8 +26,8 @@
  *
  * Ruter (alle svar har Cache-Control: no-store; skriveoperasjoner krever JSON-kropp og nøkkel i X-Nokkel):
  *   POST   /api/konto/lenke                        {epost}  → 202 (likt svar om adressen finnes eller ikke)
- *   POST   /api/konto/inn                          {token}  → {nokkel, maskert, arbeidsomrade}
- *   GET    /api/konto                              → maskert adresse og arbeidsområdene
+ *   POST   /api/konto/inn                          {token}  → {nokkel, epost, arbeidsomrade}
+ *   GET    /api/konto                              → adressen og arbeidsområdene
  *   POST   /api/konto/ut                           glem denne nettleseren
  *   DELETE /api/konto                              fjern min e-postadresse
  *   GET    /api/konto/folger                       favoritter og varsler: {hyppighet, punkter:[{type, id, navn, favoritt, varsel}]}
@@ -524,14 +524,20 @@ function r_masker(string $epost): string
     return mb_substr($lokal, 0, 1) . '***@' . $domene;
 }
 
-/** k***@orland.kommune.no → k***@o***.no (til e-post til andre, så domenet ikke blir en lenke i e-postprogrammet). */
-function r_masker_domene(string $maskert): string
+/** Personen slik den lagres i logg og «endret av»: maskert adresse og konto-id. Hele adressen står bare i kontofila. */
+function r_person(array $m): string
 {
-    [$lokal, $domene] = array_pad(explode('@', $maskert, 2), 2, '');
-    $deler = explode('.', $domene);
-    $tld = count($deler) > 1 ? array_pop($deler) : '';
-    $tld = preg_match('/^\p{L}{2,24}\z/u', $tld) ? $tld : '';
-    return $lokal . '@' . mb_substr($domene, 0, 1) . '***' . ($tld !== '' ? '.' . $tld : '');
+    return $m['maskert'] . '|' . $m['konto'];
+}
+
+/** Hele adressen så lenge kontoen finnes, ellers den maskerte (også eldre oppføringer uten konto-id). */
+function r_person_vis(?string $p): ?string
+{
+    static $kjent = [];
+    if ($p === null || !preg_match('/^(.*)\|([0-9a-f]{64})\z/s', $p, $d)) {
+        return $p;
+    }
+    return $kjent[$d[2]] ??= r_konto($d[2])['epost'] ?? $d[1];
 }
 
 function r_konto_id(string $epost): string
@@ -723,13 +729,11 @@ function r_brev_innlogging(string $lenke, bool $ny): array
 }
 
 /** @return array{0:string,1:string} */
-function r_brev_invitasjon(string $lenke, string $wsNavn, string $avMaskert): array
+function r_brev_invitasjon(string $lenke, string $wsNavn, string $av): array
 {
     $wsNavn = r_epost_navn($wsNavn);
-    // Domenet i avsenderens adresse er også fritekst (et eget domene kan se ut som en lenke): maskert som k***@o***.no.
-    $avMaskert = r_masker_domene($avMaskert);
-    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» på tilganger.no. Invitasjonen er sendt av {$avMaskert}.\n\n"
-        . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din maskert.\n\n"
+    $tekst = "Hei!\n\nDu er lagt til som redaktør for arbeidsområdet «{$wsNavn}» på tilganger.no. Invitasjonen er sendt av {$av}.\n\n"
+        . "Som redaktør kan du opprette og endre tilgangsprofiler og skreddersydde tilgangspakker. Endringene dine føres i en endringslogg som andre redaktører kan se, med e-postadressen din.\n\n"
         . "Godta og logg inn:\n$lenke\n\n"
         . "Lenken virker i 7 dager og kan brukes én gang. Senere logger du inn med e-postadressen din på innloggingssiden.\n\n"
         . "Tilgangsprofilene i arbeidsområdet finnes ikke i Altinn, men er lister for den enkelte bruker, for eksempel til oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger i Altinn endres.\n\n"
@@ -758,7 +762,7 @@ function r_eposter(): array
     foreach ([
         'Innlogging' => r_brev_innlogging("{$url}roller/inn/…", false),
         'Nytt arbeidsområde' => r_brev_innlogging("{$url}roller/inn/…", true),
-        'Invitasjon til redaktør' => r_brev_invitasjon("{$url}roller/inn/…", 'Eksempel kommune', r_masker('kari@eksempel.no')),
+        'Invitasjon til redaktør' => r_brev_invitasjon("{$url}roller/inn/…", 'Eksempel kommune', 'kari@eksempel.no'),
         'Varsel om endringer' => r_brev_varsel($linjer, '…'),
         'Arbeidsområde som ikke er i bruk' => r_brev_inaktiv('Eksempel kommune'),
         'Bekreftelse av tilbakemelding' => r_brev_bekreft('…'),
@@ -1013,7 +1017,7 @@ function r_ny_ws(array &$konto, string $navn): array
     ];
     r_lagre_ws($ws);
     $konto['arbeidsomrader'][] = $aid;
-    r_logg($ws, r_masker($konto['epost']), 'arbeidsomrade.opprettet', $navn, 'Registrert til eierens e-postadresse.');
+    r_logg($ws, r_person(['maskert' => r_masker($konto['epost']), 'konto' => $konto['id']]), 'arbeidsomrade.opprettet', $navn, 'Registrert til eierens e-postadresse.');
     return $ws;
 }
 
@@ -1142,8 +1146,8 @@ function r_loggvisning(array $ws): array
             continue;
         }
         [$navn, $kat] = R_LOGGTYPER[$x['type']] ?? [$x['type'], 'annet'];
-        $ut[] = ['tid' => r_iso((int) $x['tid']), 'av' => $x['av'], 'type' => $x['type'], 'handling' => $navn, 'kategori' => $kat,
-            'objekt' => $x['objekt'], 'detaljer' => $x['detaljer']];
+        $ut[] = ['tid' => r_iso((int) $x['tid']), 'av' => r_person_vis($x['av']), 'type' => $x['type'], 'handling' => $navn, 'kategori' => $kat,
+            'objekt' => r_person_vis($x['objekt']), 'detaljer' => $x['detaljer']];
     }
     return $ut;
 }
@@ -1678,7 +1682,7 @@ function r_visning(array $D, array $ws, ?array $meg): array
             'tilganger' => $s['tilganger'], 'brukesI' => $brukesI[$s['id']] ?? [], 'antall' => r_pakke_antall($D, $s),
             'opprettet' => r_iso($s['opprettet']), 'endret' => r_iso($s['endret'])];
         if ($rediger) {
-            $p['endretAv'] = $s['endretAv'] ?? null;
+            $p['endretAv'] = r_person_vis($s['endretAv'] ?? null);
         }
         $pakker[] = $p;
     }
@@ -1689,7 +1693,7 @@ function r_visning(array $D, array $ws, ?array $meg): array
             'pakker' => $r['pakker'], 'altinnRoller' => $r['altinnRoller'], 'skreddersydde' => $r['skreddersydde'],
             'enkelttilganger' => $r['enkelttilganger'] ?? [], 'antall' => $sam['antall'], 'opprettet' => r_iso($r['opprettet']), 'endret' => r_iso($r['endret'])];
         if ($rediger) {
-            $x['endretAv'] = $r['endretAv'] ?? null;
+            $x['endretAv'] = r_person_vis($r['endretAv'] ?? null);
         }
         $roller[] = $x;
     }
@@ -1702,7 +1706,7 @@ function r_visning(array $D, array $ws, ?array $meg): array
         'oppslag' => $oppslag,
     ];
     if ($rediger) {
-        $ut['meg'] = ['id' => $meg['id'], 'rolle' => $meg['rolle'], 'maskert' => $meg['maskert']];
+        $ut['meg'] = ['id' => $meg['id'], 'rolle' => $meg['rolle'], 'epost' => r_person_vis(r_person($meg))];
         $ut['delingslenke'] = r_delingslenke($ws);
         $ut['delingFornyet'] = r_iso($ws['deling']['fornyet']);
         $ut['medlemmer'] = array_map(fn($m) => r_medlemsvisning($m, $meg), $ws['medlemmer']);
@@ -1712,7 +1716,7 @@ function r_visning(array $D, array $ws, ?array $meg): array
 
 function r_medlemsvisning(array $m, ?array $meg): array
 {
-    return ['id' => $m['id'], 'maskert' => $m['maskert'], 'rolle' => $m['rolle'], 'status' => r_status($m),
+    return ['id' => $m['id'], 'epost' => r_person_vis(r_person($m)), 'rolle' => $m['rolle'], 'status' => r_status($m),
         'lagtTil' => r_iso($m['lagtTil']), 'godtatt' => r_iso($m['godtatt']), 'invitasjonUtloper' => r_iso($m['invitasjonUtloper']),
         'deg' => $meg !== null && $m['id'] === $meg['id']];
 }
@@ -2259,7 +2263,7 @@ function r_rute(array $d, string $m, bool $hode): array
                 $meg = $ws['_meg'];
                 $ws = r_uten_intern($ws);
                 r_lagre_ws($ws);
-                r_logg($ws, $meg['maskert'], 'arbeidsomrade.endret', $navn, "Fra «{$gammelt}».");
+                r_logg($ws, r_person($meg), 'arbeidsomrade.endret', $navn, "Fra «{$gammelt}».");
                 $ws['_meg'] = $meg;
             }
             return [200, r_visning(data(), r_uten_intern($ws), $ws['_meg'])];
@@ -2299,7 +2303,7 @@ function r_rute(array $d, string $m, bool $hode): array
         $ws['deling']['salt'] = r_token(16);
         $ws['deling']['fornyet'] = time();
         r_lagre_ws($ws);
-        r_logg($ws, $meg['maskert'], 'deling.fornyet', '', 'Den gamle lenken virker ikke lenger.');
+        r_logg($ws, r_person($meg), 'deling.fornyet', '', 'Den gamle lenken virker ikke lenger.');
         return [200, ['delingslenke' => r_delingslenke($ws), 'delingFornyet' => r_iso($ws['deling']['fornyet'])]];
     }
     if ($del === 'redaktorer') {
@@ -2473,7 +2477,7 @@ function r_konto_vis(): array
         }
     }
     usort($ws, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
-    return [200, ['maskert' => r_masker($k['epost']), 'arbeidsomrader' => $ws]];
+    return [200, ['epost' => $k['epost'], 'arbeidsomrader' => $ws]];
 }
 
 /* ---------- favoritter og varsler ---------- */
@@ -2851,7 +2855,7 @@ function r_lenke_bruk(): array
                 $m['invitasjonUtloper'] = null;
                 $m['invitasjonLenke'] = null;
                 $funnet = true;
-                $maskert = $m['maskert'];
+                $person = r_person($m);
             }
         }
         unset($m);
@@ -2859,7 +2863,7 @@ function r_lenke_bruk(): array
             $ugyldig();
         }
         r_lagre_ws($ws);
-        r_logg($ws, $maskert, 'redaktor.godtatt', $maskert, 'Ble redaktør.');
+        r_logg($ws, $person, 'redaktor.godtatt', $person, 'Ble redaktør.');
         $k['invitasjoner'] = array_values(array_diff($k['invitasjoner'] ?? [], [$ws['id']]));
         $k['arbeidsomrader'] = array_values(array_unique(array_merge($k['arbeidsomrader'] ?? [], [$ws['id']])));
         $aid = $ws['id'];
@@ -2868,7 +2872,7 @@ function r_lenke_bruk(): array
     }
     $nokkel = r_ny_nokkel($k);
     r_lagre_konto($k);
-    return [200, ['nokkel' => $nokkel, 'maskert' => r_masker($k['epost']), 'arbeidsomrade' => $aid]];
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'arbeidsomrade' => $aid]];
 }
 
 function r_logg_ut(): array
@@ -2909,7 +2913,7 @@ function r_konto_slett(): array
                 $ws['medlemmer'] = array_values($ws['medlemmer']);
                 r_lagre_ws($ws);
                 if ($m['godtatt'] !== null) {
-                    r_logg($ws, $m['maskert'], 'redaktor.forlot', $m['maskert'], 'Fjernet e-postadressen sin. Endringer personen har gjort, står fortsatt i loggen.');
+                    r_logg($ws, r_person($m), 'redaktor.forlot', r_person($m), 'Fjernet e-postadressen sin. Endringer personen har gjort, står fortsatt i loggen.');
                 }
                 break;
             }
@@ -2988,7 +2992,7 @@ function r_redaktorer(string $aid, array $rest, string $m): array
         $ws['medlemmer'][] = $nytt;
         $i = count($ws['medlemmer']) - 1;
         $sendt = r_inviter($ws, $i, $epost, $meg);
-        r_logg($ws, $meg['maskert'], 'redaktor.invitert', $nytt['maskert'], ($sendt ? 'Invitasjon sendt på e-post. Utløper ' : 'Invitasjonen er lagret, men e-posten kunne ikke sendes. Utløper ') . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
+        r_logg($ws, r_person($meg), 'redaktor.invitert', r_person($nytt), ($sendt ? 'Invitasjon sendt på e-post. Utløper ' : 'Invitasjonen er lagret, men e-posten kunne ikke sendes. Utløper ') . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
         return [201, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)] + ($sendt ? [] : ['epostFeilet' => true, 'melding' => R_INVITASJON_FEILET])];
     }
     $mid = $rest[0];
@@ -3019,7 +3023,7 @@ function r_redaktorer(string $aid, array $rest, string $m): array
         r_grense('invkonto|' . $k['id'], (int) $g['invitasjonerPerKontoPerTime']);
         r_grense('epost|' . $kt['id'], (int) $g['epostPerTime'], (int) $g['epostMellomrom']);
         $sendt = r_inviter($ws, $i, $kt['epost'], $meg);
-        r_logg($ws, $meg['maskert'], 'redaktor.sendt', $mal['maskert'], ($sendt ? '' : 'E-posten kunne ikke sendes. ') . 'Utløper ' . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
+        r_logg($ws, r_person($meg), 'redaktor.sendt', r_person($mal), ($sendt ? '' : 'E-posten kunne ikke sendes. ') . 'Utløper ' . date('j.n.Y', time() + R_INVITASJON_LEVETID) . '.');
         return [200, ['medlem' => r_medlemsvisning($ws['medlemmer'][$i], $meg)] + ($sendt ? [] : ['epostFeilet' => true, 'melding' => R_INVITASJON_FEILET])];
     }
     if ($n !== 1) {
@@ -3047,11 +3051,11 @@ function r_redaktorer(string $aid, array $rest, string $m): array
         r_konto_rydd($kt['id']);
     }
     if ($selv) {
-        r_logg($ws, $meg['maskert'], 'redaktor.forlot', $mal['maskert'], 'Endringer personen har gjort, står fortsatt i loggen.');
+        r_logg($ws, r_person($meg), 'redaktor.forlot', r_person($mal), 'Endringer personen har gjort, står fortsatt i loggen.');
     } elseif ($mal['godtatt'] === null) {
-        r_logg($ws, $meg['maskert'], 'redaktor.trukket', $mal['maskert'], 'Invitasjonslenken virker ikke lenger.');
+        r_logg($ws, r_person($meg), 'redaktor.trukket', r_person($mal), 'Invitasjonslenken virker ikke lenger.');
     } else {
-        r_logg($ws, $meg['maskert'], 'redaktor.fjernet', $mal['maskert'], 'Personen kan ikke lenger endre. Har personen delingslenken, kan hen fortsatt lese.');
+        r_logg($ws, r_person($meg), 'redaktor.fjernet', r_person($mal), 'Personen kan ikke lenger endre. Har personen delingslenken, kan hen fortsatt lese.');
     }
     return [200, ['fjernet' => true]];
 }
@@ -3073,7 +3077,7 @@ function r_inviter(array &$ws, int $i, string $epost, array $meg): bool
     unset($m);
     r_lagre_ws($ws);
     r_laas_opp();
-    $sendt = r_send_trygt(fn() => r_send_epost($epost, ...r_brev_invitasjon($lenke, $ws['navn'], $meg['maskert'])));
+    $sendt = r_send_trygt(fn() => r_send_epost($epost, ...r_brev_invitasjon($lenke, $ws['navn'], r_person_vis(r_person($meg)))));
     r_laas();
     if (!$sendt) {
         r_glem_forsok($ws['medlemmer'][$i]['konto']);
@@ -3106,7 +3110,7 @@ function r_eier_overfor(string $aid): array
     }
     unset($x);
     r_lagre_ws($ws);
-    r_logg($ws, $meg['maskert'], 'eier.overfort', $ny['maskert'], 'Ny eier av arbeidsområdet.');
+    r_logg($ws, r_person($meg), 'eier.overfort', r_person($ny), 'Ny eier av arbeidsområdet.');
     return [200, ['medlemmer' => array_map(fn($x) => r_medlemsvisning($x, $meg), $ws['medlemmer'])]];
 }
 
@@ -3282,10 +3286,10 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         }
         $r = r_rolle_fra($D, $ws, r_kropp(), null);
         r_unikt_navn($ws['roller'], $r['navn'], null, 'en tilgangsprofil');
-        $r = ['id' => 'r' . bin2hex(random_bytes(6))] + $r + ['opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
+        $r = ['id' => 'r' . bin2hex(random_bytes(6))] + $r + ['opprettet' => time(), 'endret' => time(), 'endretAv' => r_person($meg)];
         $ws['roller'][] = $r;
         r_lagre_ws($ws);
-        r_logg($ws, $meg['maskert'], 'rolle.opprettet', $r['navn'], r_rolle_innhold($D, $ws, $r));
+        r_logg($ws, r_person($meg), 'rolle.opprettet', $r['navn'], r_rolle_innhold($D, $ws, $r));
         return [201, ['rolle' => $r['id']] + r_visning($D, $ws, $meg)];
     }
     if ($n !== 1) {
@@ -3299,7 +3303,7 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
         r_lagre_ws($ws);
         $skr = array_column($ws['pakker'], 'navn', 'id');
         $beholdt = array_map(fn($id) => $skr[$id] ?? $id, $gammel['skreddersydde']);
-        r_logg($ws, $meg['maskert'], 'rolle.slettet', $gammel['navn'], $beholdt ? 'De skreddersydde pakkene ' . r_sitat($beholdt) . ' er beholdt.' : 'Tilgangsprofilen er fjernet.');
+        r_logg($ws, r_person($meg), 'rolle.slettet', $gammel['navn'], $beholdt ? 'De skreddersydde pakkene ' . r_sitat($beholdt) . ' er beholdt.' : 'Tilgangsprofilen er fjernet.');
         return [200, r_visning($D, $ws, $meg)];
     }
     $b = r_kropp();
@@ -3307,10 +3311,10 @@ function r_roller_rute(string $aid, array $rest, string $m, bool $hode): array
     $r = r_rolle_fra($D, $ws, $b, $gammel);
     r_unikt_navn($ws['roller'], $r['navn'], $gammel['id'], 'en tilgangsprofil');
     $r['endret'] = r_ny_endret($gammel);
-    $r['endretAv'] = $meg['maskert'];
+    $r['endretAv'] = r_person($meg);
     $ws['roller'][$i] = $r;
     r_lagre_ws($ws);
-    r_logg($ws, $meg['maskert'], 'rolle.endret', $r['navn'], r_rolle_endringer($D, $ws, $gammel, $r));
+    r_logg($ws, r_person($meg), 'rolle.endret', $r['navn'], r_rolle_endringer($D, $ws, $gammel, $r));
     return [200, r_visning($D, $ws, $meg)];
 }
 
@@ -3353,19 +3357,19 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
             throw new RFeil('Pakken må ha minst én tilgang.', 400, 'felt', ['felt' => 'tilganger']);
         }
         $s = ['id' => 'p' . bin2hex(random_bytes(6)), 'navn' => $navn, 'beskrivelse' => r_tekst($b['beskrivelse'] ?? '', 'beskrivelse', R_TEKST_MAKS, false, true),
-            'lagetFor' => $ri === null ? null : $ws['roller'][$ri]['id'], 'tilganger' => $t, 'opprettet' => time(), 'endret' => time(), 'endretAv' => $meg['maskert']];
+            'lagetFor' => $ri === null ? null : $ws['roller'][$ri]['id'], 'tilganger' => $t, 'opprettet' => time(), 'endret' => time(), 'endretAv' => r_person($meg)];
         $ws['pakker'][] = $s;
         if ($ri !== null) {
             $ws['roller'][$ri]['skreddersydde'][] = $s['id'];
             $ws['roller'][$ri]['endret'] = r_ny_endret($ws['roller'][$ri]);
-            $ws['roller'][$ri]['endretAv'] = $meg['maskert'];
+            $ws['roller'][$ri]['endretAv'] = r_person($meg);
         }
         r_lagre_ws($ws);
         $a = r_pakke_antall($D, $s);
         $hvor = $ri === null ? 'Felles for arbeidsområdet, ikke lagt til noen tilgangsprofil ennå.' : "Laget for tilgangsprofilen {$ws['roller'][$ri]['navn']}.";
-        r_logg($ws, $meg['maskert'], 'pakke.opprettet', $navn, "$hvor {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
+        r_logg($ws, r_person($meg), 'pakke.opprettet', $navn, "$hvor {$a['tjenester']} tjenester, {$a['tilganger']} tilganger.");
         if ($ri !== null) {
-            r_logg($ws, $meg['maskert'], 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
+            r_logg($ws, r_person($meg), 'rolle.endret', $ws['roller'][$ri]['navn'], "La til den skreddersydde pakken «{$navn}».");
         }
         return [201, ['pakke' => $s['id']] + r_visning($D, $ws, $meg)];
     }
@@ -3383,7 +3387,7 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         }
         unset($r);
         r_lagre_ws($ws);
-        r_logg($ws, $meg['maskert'], 'pakke.slettet', $gammel['navn'], $bruker
+        r_logg($ws, r_person($meg), 'pakke.slettet', $gammel['navn'], $bruker
             ? 'Fjernet fra ' . (count($bruker) > 1 ? 'tilgangsprofilene ' : 'tilgangsprofilen ') . r_sitat(array_column($bruker, 'navn')) . '.' : 'Pakken var ikke i bruk.');
         return [200, r_visning($D, $ws, $meg)];
     }
@@ -3404,10 +3408,10 @@ function r_pakker_rute(string $aid, array $rest, string $m): array
         }
     }
     $s['endret'] = r_ny_endret($gammel);
-    $s['endretAv'] = $meg['maskert'];
+    $s['endretAv'] = r_person($meg);
     $ws['pakker'][$i] = $s;
     r_lagre_ws($ws);
-    r_logg($ws, $meg['maskert'], 'pakke.endret', $s['navn'], r_pakke_endringer($D, $gammel, $s, count($bruker)));
+    r_logg($ws, r_person($meg), 'pakke.endret', $s['navn'], r_pakke_endringer($D, $gammel, $s, count($bruker)));
     return [200, r_visning($D, $ws, $meg)];
 }
 

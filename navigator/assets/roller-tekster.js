@@ -99,7 +99,7 @@ export const T = {
   ],
   personvernTittel: 'Personvern og sikkerhet',
   personvernPunkter: [
-    'E-postadressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, og vises ikke for andre. Redaktører ser den maskert.',
+    'E-postadressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på, og vises bare for redaktørene i arbeidsområdene dine.',
     'Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker. «Ansvarlig» er en funksjon, ikke en person.',
     'Delingslenken gir bare lesetilgang. Endringer krever innlogging og føres i en endringslogg.',
   ],
@@ -505,7 +505,7 @@ export const T = {
   inviter: 'Inviter',
   invitasjonSendt: 'Invitasjonen er sendt.',
   invitasjonIkkeSendt: 'Invitasjonen er lagret, men e-posten kunne ikke sendes. Prøv «Send på nytt» om noen minutter.',
-  minstEn: 'Det må alltid være minst én redaktør. Bare eieren kan legge til og fjerne redaktører. Adressene vises maskert.',
+  minstEn: 'Det må alltid være minst én redaktør. Bare eieren kan legge til og fjerne redaktører.',
   bareEierInviterer: 'Bare eieren kan legge til og fjerne redaktører.',
   redaktorFjernet: 'Redaktøren er fjernet.',
   invTrukket: 'Invitasjonen er trukket tilbake.',
@@ -520,7 +520,7 @@ export const T = {
 
   /* ---------- RS15 endringslogg ---------- */
   loggTittel: 'Endringslogg',
-  loggIngress: 'Alle endringer i arbeidsområdet, nyeste først. Loggen vises bare for redaktører, og e-postadressene er maskert. Oppføringer kan ikke endres eller slettes.',
+  loggIngress: 'Alle endringer i arbeidsområdet, nyeste først. Loggen vises bare for redaktører. Oppføringer kan ikke endres eller slettes.',
   eksporterLogg: 'Eksporter logg (CSV)',
   loggFilter: { alle: 'Alle endringer', roller: 'Tilgangsprofiler', pakker: 'Skreddersydde pakker', deling: 'Deling og redaktører' },
   loggKol: { tid: 'Tidspunkt', av: 'Redaktør', endring: 'Endring', detaljer: 'Detaljer' },
@@ -542,7 +542,7 @@ export const T = {
   overfort: 'Eierskapet er overført.',
   fjernMinEpost: 'Fjern min e-postadresse',
   glemHjelp: '«Glem i denne nettleseren» logger deg ut her. Du kan logge inn igjen med e-post.',
-  fjernEpostHjelp: '«Fjern min e-postadresse» sletter adressen din og fjerner deg som redaktør. Som eier må du først overføre eierskapet til en annen redaktør. Endringer du har gjort blir stående i loggen, maskert.',
+  fjernEpostHjelp: '«Fjern min e-postadresse» sletter adressen din og fjerner deg som redaktør. Som eier må du først overføre eierskapet til en annen redaktør. Endringer du har gjort blir stående i loggen, med adressen maskert.',
   epostFjernet: 'E-postadressen din er fjernet.',
   lagringstid: 'Lagringstid',
   lagringstidPunkter: [
@@ -592,7 +592,7 @@ export const T = {
   bSlettWsSkriv: 'Skriv navnet på arbeidsområdet for å bekrefte',
   bSlettWsKnapp: 'Slett arbeidsområdet',
   bFjernEpost: 'Fjerne e-postadressen din?',
-  bFjernEpostTekst: ['Adressen, favorittene og varslene dine slettes, og du fjernes som redaktør i alle arbeidsområder. Endringer du har gjort blir stående i loggen, maskert.'],
+  bFjernEpostTekst: ['Adressen, favorittene og varslene dine slettes, og du fjernes som redaktør i alle arbeidsområder. Endringer du har gjort blir stående i loggen, med adressen maskert.'],
   bFjernEpostKnapp: 'Fjern min e-postadresse',
   bOverfor: 'Overføre eierskapet?',
   bOverforTekst: (m) => [`${m} blir eier av arbeidsområdet. Du blir redaktør.`],

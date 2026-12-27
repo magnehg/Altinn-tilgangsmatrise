@@ -76,7 +76,10 @@ function hent(string $metode, string $sti, ?array $kropp = null, array $hoder = 
             $h[strtolower(trim($k))] = trim($v);
         }
     }
-    $ALLE_SVAR[] = implode("\n", $http_response_header ?? []) . "\n" . $svar;
+    // En innlogget redaktør ser adressene. Alle andre svar skal være uten.
+    if (!preg_grep('/^x-nokkel:/i', $hoder) && !str_contains((string) $svar, '"nokkel"')) {
+        $ALLE_SVAR[] = implode("\n", $http_response_header ?? []) . "\n" . $svar;
+    }
     $json = is_string($svar) && $svar !== '' ? json_decode($svar, true) : null;
     return ['status' => $status, 'hoder' => $h, 'kropp' => (string) $svar, 'json' => $json];
 }
@@ -327,8 +330,8 @@ sjekk('e-posten sier 30 minutter og én gang', str_contains(siste_epost($EIER), 
 $x = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
 sjekk('ny lenke straks etter gir 429 med Retry-After', $x['status'] === 429 && isset($x['hoder']['retry-after']), vis($x));
 $x = hent('POST', '/api/konto/inn', ['token' => $t1]);
-sjekk('lenken logger inn (200, nøkkel, maskert adresse, nytt arbeidsområde)', $x['status'] === 200 && strlen($x['json']['nokkel'] ?? '') === 43
-    && ($x['json']['maskert'] ?? '') === 'p***@eksempel.kommune.no' && preg_match('/^[0-9a-f]{20}$/', (string) ($x['json']['arbeidsomrade'] ?? '')), vis($x));
+sjekk('lenken logger inn (200, nøkkel, adressen, nytt arbeidsområde)', $x['status'] === 200 && strlen($x['json']['nokkel'] ?? '') === 43
+    && ($x['json']['epost'] ?? '') === $EIER && preg_match('/^[0-9a-f]{20}$/', (string) ($x['json']['arbeidsomrade'] ?? '')), vis($x));
 $NE = $x['json']['nokkel'] ?? '';
 $AID = $x['json']['arbeidsomrade'] ?? '';
 $x = hent('POST', '/api/konto/inn', ['token' => $t1]);
@@ -357,7 +360,7 @@ sjekk('ingen konto lages før lenken brukes', count(glob("$LAGRING/kontoer/*.jso
 
 echo "konto\n";
 $x = hent('GET', '/api/konto', null, n($NE));
-sjekk('GET /api/konto viser maskert adresse og arbeidsområdet', $x['status'] === 200 && ($x['json']['maskert'] ?? '') === 'p***@eksempel.kommune.no'
+sjekk('GET /api/konto viser adressen og arbeidsområdet', $x['status'] === 200 && ($x['json']['epost'] ?? '') === $EIER
     && count($x['json']['arbeidsomrader'] ?? []) === 1 && ($x['json']['arbeidsomrader'][0]['rolle'] ?? '') === 'eier', vis($x));
 sjekk('uten nøkkel gir 401', hent('GET', '/api/konto')['status'] === 401);
 sjekk('feil nøkkel gir 401', hent('GET', '/api/konto', null, n(str_repeat('A', 43)))['status'] === 401);
@@ -876,7 +879,7 @@ sjekk('slett pakken og rollen med enkelttilganger', hent('DELETE', "/api/arbeids
 echo "delingslenke (lesetilgang)\n";
 $x = hent('GET', '/api/delt', null, ['X-Delingslenke: ' . $DEL]);
 sjekk('delingslenken gir lesevisning', $x['status'] === 200 && ($x['json']['tilgang'] ?? '') === 'les' && count($x['json']['roller'] ?? []) === 3, vis($x));
-sjekk('lesevisningen har ingen redaktører, maskerte adresser, delingslenke eller logg', !isset($x['json']['medlemmer']) && !isset($x['json']['delingslenke'])
+sjekk('lesevisningen har ingen redaktører, adresser, delingslenke eller logg', !isset($x['json']['medlemmer']) && !isset($x['json']['delingslenke'])
     && !str_contains($x['kropp'], '***@') && !isset($x['json']['meg']));
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, ['X-Delingslenke: ' . $DEL]);
 sjekk('GET arbeidsområdet med delingslenke gir lesevisning', $x['status'] === 200 && ($x['json']['tilgang'] ?? '') === 'les');
@@ -903,10 +906,9 @@ sjekk('delingslenken lagres ikke i klartekst', trim((string) shell_exec('grep -r
 
 echo "redaktører\n";
 $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED], n($NE));
-sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem']['status'] ?? '') === 'invitert' && ($x['json']['medlem']['maskert'] ?? '') === 'k***@eksempel.kommune.no', vis($x));
+sjekk('eier inviterer redaktør', $x['status'] === 201 && ($x['json']['medlem']['status'] ?? '') === 'invitert' && ($x['json']['medlem']['epost'] ?? '') === $RED, vis($x));
 $MID = $x['json']['medlem']['id'] ?? '';
-sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'Invitasjonen er sendt av p***@e***.no.')
-    && !str_contains(siste_epost($RED), 'p***@eksempel.kommune.no'));
+sjekk('invitasjonen sendes på e-post og sier 7 dager', str_contains(siste_epost($RED), 'Lenken virker i 7 dager') && str_contains(siste_epost($RED), 'Invitasjonen er sendt av ' . $EIER . '.'));
 sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_contains(siste_epost($RED), "Emne: Du er invitert som redaktør av et arbeidsområde på tilganger.no\n")
     && !preg_match('/^Emne:.*Eksempel kommune/m', siste_epost($RED)) && str_contains(siste_epost($RED), '«Eksempel kommune – oppvekst»'), siste_epost($RED));
 sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
@@ -956,7 +958,7 @@ $L = $x['json']['logg'] ?? [];
 $typer = array_column($L, 'type');
 sjekk('loggen har oppføringer for alle typer endringer', $x['status'] === 200 && count(array_intersect(['arbeidsomrade.opprettet', 'arbeidsomrade.endret', 'rolle.opprettet', 'rolle.endret',
     'pakke.opprettet', 'pakke.endret', 'deling.fornyet', 'redaktor.invitert', 'redaktor.godtatt', 'redaktor.sendt', 'redaktor.trukket', 'redaktor.fjernet', 'eier.overfort'], $typer)) === 13, implode(',', array_unique($typer)));
-sjekk('nyeste først, med maskert redaktør', ($L[0]['type'] ?? '') === 'redaktor.fjernet' && ($L[0]['av'] ?? '') === 'p***@eksempel.kommune.no');
+sjekk('nyeste først, med adressen til redaktøren', ($L[0]['type'] ?? '') === 'redaktor.fjernet' && ($L[0]['av'] ?? '') === $EIER);
 $pe = array_values(array_filter($L, fn($e) => $e['type'] === 'pakke.opprettet' && $e['objekt'] === 'Skoleleder standard'))[0] ?? [];
 sjekk('detaljer som i skissen («Laget for tilgangsprofilen Skoleleder. 8 tjenester, 17 tilganger.»)', ($pe['detaljer'] ?? '') === 'Laget for tilgangsprofilen Skoleleder. 8 tjenester, 17 tilganger.', $pe['detaljer'] ?? '');
 $re = array_values(array_filter($L, fn($e) => $e['type'] === 'rolle.opprettet' && $e['objekt'] === 'Skoleleder'))[0] ?? [];
@@ -1275,7 +1277,7 @@ sjekk('redaktør fjerner e-postadressen sin', $x['status'] === 200, vis($x));
 sjekk('adressen er borte fra lagringen', trim((string) shell_exec('grep -rlF ' . escapeshellarg($RED2) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
 sjekk('nøkkelen virker ikke lenger', hent('GET', '/api/konto', null, n($N2))['status'] === 401);
 $L = hent('GET', "/api/arbeidsomrade/$AID/logg", null, n($NE))['json']['logg'] ?? [];
-sjekk('endringene står i loggen, maskert', ($L[0]['type'] ?? '') === 'redaktor.forlot' && ($L[0]['av'] ?? '') === 'd***@eksempel.kommune.no');
+sjekk('endringene står i loggen, med maskert adresse når kontoen er slettet', ($L[0]['type'] ?? '') === 'redaktor.forlot' && ($L[0]['av'] ?? '') === 'd***@eksempel.kommune.no');
 $NE2 = logg_inn($EIER)['nokkel'];
 sjekk('logg inn i en nettleser til (egen nøkkel)', strlen($NE2) === 43 && $NE2 !== $NE);
 $x = hent('POST', '/api/konto/ut', null, n($NE2));
@@ -1454,7 +1456,7 @@ sjekk('e-postene heter «tilganger.no» (emne og hilsen) og nevner aldri «Datan
     && array_filter($eposter, fn($d) => stripos($d, 'datanavigator') !== false || stripos($d, 'navigatoren') !== false) === []
     && array_filter($eposter, fn($d) => !str_contains($d, "Hilsen\ntilganger.no\n") || !preg_match('/^Emne: .*tilganger.no/m', $d)) === []);
 
-echo "ingen e-postadresse i noe svar\n";
+echo "ingen e-postadresse i svar til dem som ikke er innlogget\n";
 $lekk = [];
 foreach ($ALLE_SVAR as $s) {
     foreach ($EPOSTER as $e) {
@@ -1463,7 +1465,7 @@ foreach ($ALLE_SVAR as $s) {
         }
     }
 }
-sjekk('ingen av ' . count($ALLE_SVAR) . ' svar inneholder en full e-postadresse', $lekk === [], implode(', ', array_unique($lekk)));
+sjekk('ingen av ' . count($ALLE_SVAR) . ' svar uten innlogging inneholder en e-postadresse', count($ALLE_SVAR) > 50 && $lekk === [], implode(', ', array_unique($lekk)));
 $slog = (string) @file_get_contents("$TMP/server.log");
 $nokkelTekster = [$HEMMELIGHET];
 $alleFiler = $slog . implode("\n", array_map(fn($f) => (string) file_get_contents($f), array_filter(array_merge(glob("$LAGRING/*"), glob("$LAGRING/.[!.]*"), glob("$LAGRING/*/*")), 'is_file')));

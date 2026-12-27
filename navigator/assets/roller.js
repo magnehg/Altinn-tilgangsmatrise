@@ -28,7 +28,7 @@ import { T } from './roller-tekster.js';
 import * as R from './rapport.js';
 
 let C = null; // hjelpere fra app.js (h, api, tilstand, meld, kartHref …)
-const LS = { nokkel: 'navigator-roller-nokkel', maskert: 'navigator-roller-maskert', sist: 'navigator-roller-sist', visning: 'navigator-roller-visning' };
+const LS = { nokkel: 'navigator-roller-nokkel', epost: 'navigator-roller-maskert', sist: 'navigator-roller-sist', visning: 'navigator-roller-visning' };
 const S = {
   brukt: new Map(),   // engangslenker som er brukt i denne økten: token → løfte (hindrer dobbel innløsning)
   sendt: null,        // { epost, kanSendes } etter «Send meg en innloggingslenke»
@@ -178,7 +178,7 @@ function huskBrukertekster(d) {
   for (const r of (d && d.roller) || []) legg(r.navn, r.behov, r.ansvarlig);
   for (const p of (d && d.pakker) || []) legg(p.navn, p.beskrivelse);
 }
-function glemLokalt() { fjernLs(LS.nokkel); fjernLs(LS.maskert); }
+function glemLokalt() { fjernLs(LS.nokkel); fjernLs(LS.epost); }
 /** Feilmelding i et skjema (role=alert), eller fjern den. felt: feltet feilen gjelder; det merkes med aria-invalid, peker på
  *  meldingen med aria-describedby og får fokus (WCAG 3.3.1). Merkingen fjernes igjen når meldingen fjernes eller byttes. */
 function visFeil(boks, f, felt = null) {
@@ -213,7 +213,7 @@ function settKonto(modus, ws = null) {
       lenkeKnapp(T.loggInnForAEndre, rlenke('logg-inn'), { ikon: 'epost', klasse: 'sekundar liten' }));
     return;
   }
-  const m = les(LS.maskert);
+  const m = (ws && ws.meg && ws.meg.epost) || les(LS.epost);
   if (modus === 'inne' && m) {
     const rolle = ws && ws.meg ? (ws.meg.rolle === 'eier' ? T.eier : T.redaktor) : null;
     k.replaceChildren(h('span', { class: 'r-konto-navn' }, ik('person'), h('span', {}, m), rolle ? h('span', { class: 'r-konto-rolle' }, ' · ' + rolle) : null),
@@ -310,7 +310,7 @@ async function visStart() {
     try { k = await rapi('GET', 'konto'); } catch (f) { if (f.status !== 401) throw f; }
     if (!gyldig()) return;
     if (k) {
-      skriv(LS.maskert, k.maskert);
+      skriv(LS.epost, k.epost);
       const sist = les(LS.sist);
       const mal = k.arbeidsomrader.find((w) => w.id === sist) || (k.arbeidsomrader.length === 1 ? k.arbeidsomrader[0] : null);
       if (mal) { location.replace(rlenke(mal.id)); return; }
@@ -437,7 +437,7 @@ async function visInn(token) {
   }
   if (!gyldig()) return;
   skriv(LS.nokkel, svar.nokkel);
-  skriv(LS.maskert, svar.maskert);
+  skriv(LS.epost, svar.epost);
   S.sendt = null;
   C.meld(T.innlogget);
   const venter = folgVenter();
@@ -559,7 +559,7 @@ async function visMine() {
   if (!nokkel()) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }
   const k = await rapi('GET', 'konto');
   if (!gyldig()) return;
-  skriv(LS.maskert, k.maskert);
+  skriv(LS.epost, k.epost);
   visMineInnhold(k);
 }
 function visMineInnhold(k) {
@@ -580,7 +580,7 @@ function visMineInnhold(k) {
   h('button', { type: 'submit', class: 'knapp r-knapp primar' }, ik('pluss'), h('span', {}, T.opprettArbeidsomrade)));
   sett(h('div', { class: 'r-smal-side r-mine' },
     h('div', {},
-      overlinje(T.innloggetSom(k.maskert)),
+      overlinje(T.innloggetSom(k.epost)),
       h('h1', { class: 'h1', tabindex: '-1' }, T.mineTittel),
       avsnitt(k.arbeidsomrader.length ? T.mineIngress(k.arbeidsomrader.length) : T.mineIngen, 'ingress r-ingress'),
       h('ul', { class: 'r-wsliste' }, k.arbeidsomrader.map((w) => h('li', { class: 'r-kort r-wskort' },
@@ -648,7 +648,7 @@ function visOversikt(ws) {
     ws.pakker.length ? skrUl : null);
   const side = h('aside', { class: 'r-sidekolonne' }, skrListe,
     ws.roller.length ? tegnforklaring(harEldreRoller(ws)) : h('section', { class: 'r-kort r-sidekort' }, h('h2', { class: 'r-seksjon-tittel' }, T.redaktorerAntall(ws.medlemmer.length)),
-      avsnitt(ws.medlemmer.length === 1 ? T.bareDeg(ws.meg.maskert) : ws.medlemmer.map((m) => m.maskert).join(', '), 'r-liten')),
+      avsnitt(ws.medlemmer.length === 1 ? T.bareDeg(ws.meg.epost) : ws.medlemmer.map((m) => m.epost).join(', '), 'r-liten')),
     h('p', { class: 'r-merknad' }, ik('info'), h('span', {}, T.merknad)));
   let innhold;
   if (!ws.roller.length) {
@@ -2129,10 +2129,10 @@ function visInnst(ws) {
     const sel = document.getElementById('r-ny-eier');
     if (!sel) {
       const vel = h('div', { class: 'r-feltgruppe', id: 'r-overfor-boks' }, h('label', { for: 'r-ny-eier', class: 'r-etikett' }, T.overforTil),
-        h('div', { class: 'r-knapperad' }, h('select', { id: 'r-ny-eier', class: 'felt r-felt r-velger' }, ...andre.map((m) => h('option', { value: m.id }, m.maskert))),
+        h('div', { class: 'r-knapperad' }, h('select', { id: 'r-ny-eier', class: 'felt r-felt r-velger' }, ...andre.map((m) => h('option', { value: m.id }, m.epost))),
           knapp(T.overforEierskap, { klasse: 'primar liten', id: 'r-overfor-ok', onclick: async () => {
             const m = andre.find((x) => x.id === document.getElementById('r-ny-eier').value);
-            if (!await dialog({ tittel: T.bOverfor, tekst: T.bOverforTekst(m.maskert), knapp: T.bOverforKnapp, farlig: false })) return;
+            if (!await dialog({ tittel: T.bOverfor, tekst: T.bOverforTekst(m.epost), knapp: T.bOverforKnapp, farlig: false })) return;
             try { await rapi('POST', `arbeidsomrade/${aid}/eier`, { medlem: m.id }); C.meld(T.overfort); C.vis(); } catch (f) { visFeil(epFeil, f); }
           } })));
       epFeil.before(vel);
@@ -2154,7 +2154,7 @@ function visInnst(ws) {
     h('div', { class: 'r-innst' },
       navnSkjema,
       h('section', { class: 'r-kort r-seksjon', 'aria-labelledby': 'r-minepost-t' }, h('h2', { class: 'r-h2', id: 'r-minepost-t' }, T.minEpost),
-        avsnitt(T.minEpostTekst(ws.meg.maskert, eier), 'r-tekst'),
+        avsnitt(T.minEpostTekst(ws.meg.epost, eier), 'r-tekst'),
         h('div', { class: 'r-knapperad' }, eier ? knapp(T.overforEierskap, { id: 'r-overfor', onclick: overfor }) : null, knapp(T.glemNettleser, { id: 'r-glem', onclick: loggUt }),
           knapp(T.fjernMinEpost, { klasse: 'fare', id: 'r-fjern-epost', onclick: fjernEpost })),
         epFeil, avsnitt(T.glemHjelp, 'r-mini'), avsnitt(T.fjernEpostHjelp, 'r-mini')),
@@ -2203,20 +2203,20 @@ function delDialog(ws) {
       };
       const knapper = [];
       if (eier && !m.deg && m.rolle !== 'eier') {
-        if (m.status === 'aktiv') knapper.push(knapp(T.fjern, { klasse: 'sekundar liten', aria: `${T.fjern} ${m.maskert}`, onclick: () => fjern(T.bFjernRed, T.bFjernRedTekst(m.maskert), T.bFjernRedKnapp, T.redaktorFjernet) }));
+        if (m.status === 'aktiv') knapper.push(knapp(T.fjern, { klasse: 'sekundar liten', aria: `${T.fjern} ${m.epost}`, onclick: () => fjern(T.bFjernRed, T.bFjernRedTekst(m.epost), T.bFjernRedKnapp, T.redaktorFjernet) }));
         else {
-          knapper.push(knapp(T.sendPaaNyttInv, { klasse: 'sekundar liten', aria: `${T.sendPaaNyttInv} ${m.maskert}`, onclick: async () => {
+          knapper.push(knapp(T.sendPaaNyttInv, { klasse: 'sekundar liten', aria: `${T.sendPaaNyttInv} ${m.epost}`, onclick: async () => {
             try {
               const s = await rapi('POST', `arbeidsomrade/${aid}/redaktorer/${m.id}/send`, {}); Object.assign(m, s.medlem); tegn();
               if (s.epostFeilet) visFeil(dlg.querySelector('#r-del-feil'), s.melding || T.invitasjonIkkeSendt); else C.meld(T.invitasjonSendt);
             } catch (f) { visFeil(feil, f); }
           } }));
-          knapper.push(knapp(T.trekkTilbake, { klasse: 'sekundar liten', aria: `${T.trekkTilbake} ${m.maskert}`, onclick: () => fjern(T.bTrekk, T.bTrekkTekst(m.maskert), T.bTrekkKnapp, T.invTrukket) }));
+          knapper.push(knapp(T.trekkTilbake, { klasse: 'sekundar liten', aria: `${T.trekkTilbake} ${m.epost}`, onclick: () => fjern(T.bTrekk, T.bTrekkTekst(m.epost), T.bTrekkKnapp, T.invTrukket) }));
         }
       }
       // Eieren har ingen «Fjern» på sin egen rad (som i skissen RS13): eierskap overføres i Innstillinger.
       if (m.deg && m.rolle !== 'eier') knapper.push(knapp(T.fjernMeg, { klasse: 'sekundar liten', onclick: () => fjern(T.bFjernMeg, T.bFjernMegTekst, T.bFjernMegKnapp, T.redaktorFjernet) }));
-      return h('li', { class: 'r-medlem', 'data-status': status }, h('div', {}, h('strong', {}, m.maskert), h('span', { class: 'r-mini' }, under)),
+      return h('li', { class: 'r-medlem', 'data-status': status }, h('div', {}, h('strong', {}, m.epost), h('span', { class: 'r-mini' }, under)),
         h('span', { class: 'r-status r-status-' + status }, T.status[status]), h('div', { class: 'r-knapperad' }, ...knapper));
     };
     dlg.replaceChildren(

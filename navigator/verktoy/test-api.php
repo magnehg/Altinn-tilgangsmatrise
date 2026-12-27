@@ -1021,6 +1021,9 @@ sjekk('index.html: logoen «Ring gjennom» (aria-hidden, alle fem deler) og navn
 sjekk('index.html: favicon i SVG', str_contains($html, '<link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">'));
 sjekk('index.html: bunnteksten står i HTML-en (vises også før skriptet har kjørt og på feilsider)', (bool) preg_match($BUNN_HTML, $html));
 sjekk('index.html: ingen «Datanavigator» eller «navigatoren»', stripos($html, 'datanavigator') === false && !str_contains($html, 'navigatoren'));
+$db = hent('GET', '/assets/delingsbilde.png');
+sjekk('delingsbildet: PNG på 1200 × 630, og og:image peker på det', $db['status'] === 200 && str_contains($db['hoder']['content-type'] ?? '', 'image/png')
+    && array_slice(getimagesizefromstring($db['kropp'] ?? '') ?: [], 0, 2) === [1200, 630] && str_contains($html, '<meta property="og:image" content="https://tilganger.no/assets/delingsbilde.png">'));
 sjekk('favicon.ico i webroten (nettlesere uten støtte for SVG-ikon)', hent('GET', '/favicon.ico')['status'] === 200);
 $f = hent('GET', '/assets/favicon.svg');
 sjekk('favicon.svg: 200, SVG med logoen «Ring gjennom» (grønn ring, kobberfarget nål)', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')

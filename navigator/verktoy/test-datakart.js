@@ -751,7 +751,7 @@ const grafen = (side) => side.evaluate(() => {
         await lp.waitForSelector(h === '#/' ? '#hoyre .boks' : '#liste-innhold .rad', { state: 'attached' });
         await rolig(lp);
         // Smal skjerm har ingen brødsmuler på forsiden, så filterraden er lavere der.
-        maal[h] = await lp.evaluate((smal) => JSON.stringify(['.topp', '.merke', '.sok', '.verktoy', '#mm-knapp', ...(smal ? [] : ['.topp-velg', '.filterlinje', '.visning'])].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.top, b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); }).concat([document.querySelector('#sok-felt').placeholder])), w === 390);
+        maal[h] = await lp.evaluate((smal) => JSON.stringify(['.topp', '.merke', '.sok', '.verktoy', '#mm-knapp', '.topp-velg', '.visning', ...(smal ? [] : ['.filterlinje'])].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.top, b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); }).concat([document.querySelector('#sok-felt').placeholder])), w < 900);
       }
       if (maal['#/'] !== maal['#/tjenester']) avvik.push(w + ' ' + maal['#/'] + ' / ' + maal['#/tjenester']);
     }

@@ -1163,6 +1163,8 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 @media (max-width: 900px) {
   .mm-knapp { min-height: 48px; }
   .omradevelger + .smuler { padding-left: 0; border-left: 0; margin-left: 0; }
+  /* Brødsmulene på egen linje under, så menyen står på samme sted på alle sider. */
+  .omradevelger + .smuler { order: 1; flex: 1 0 100%; max-width: none; }
   /* brødsmulene på én linje: hjem › … › siden */
   .smuler:not(.hele) ol { flex-wrap: nowrap; min-width: 0; }
   .smuler:not(.hele) li:not(:last-child) { flex: none; }

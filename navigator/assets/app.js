@@ -2796,7 +2796,7 @@ function samlPiler(fig) {
       const t = w ? w / (smal ? 2 : 1) : 3, h = Math.max(5, t / 2 + 4);
       const y = br.top + br.height / 2 - r.top, x = (m === 'a' ? br.left : br.right) - r.left - v * 2, xe = x - v * (h + 2);
       const x0 = smal ? (m === 'a' ? 8 : r.width - 8) : (m === 'a' ? ir.right : ir.left) - r.left + v * 8, y0 = smal ? pr.bottom - r.top + 4 : ir.top + ir.height / 2 - r.top + (i - (bokser.length - 1) / 2) * Math.min(9, 80 / bokser.length);
-      ut.push(`<path class="saml-${m}" stroke-width="${t}" d="${smal ? `M${x0} ${y0}V${y}H${xe}` : `M${x0} ${y0}H${kant}C${kant + v * 34} ${y0} ${xe - v * 34} ${y} ${xe} ${y}`}"></path><polygon class="saml-${m}" points="${x},${y} ${xe - v},${y - h} ${xe - v},${y + h}"></polygon>`);
+      ut.push(`<path class="saml-${m}" stroke-width="${t}" d="${smal ? `M${x0} ${y0}V${y}H${xe}` : `M${x0} ${y0}C${kant + v * 34} ${y0} ${xe - v * 34} ${y} ${xe} ${y}`}"></path><polygon class="saml-${m}" points="${x},${y} ${xe - v},${y - h} ${xe - v},${y + h}"></polygon>`);
     });
   }
   fig.querySelector('.saml-piler').innerHTML = ut.join('');

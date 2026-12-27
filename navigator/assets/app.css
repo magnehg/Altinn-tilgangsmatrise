@@ -1619,6 +1619,8 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
   .saml-pa, .saml-pb { align-self: start; }
   .saml-midt { margin-inline: 26px; }
 }
+/* Pilene går bak tittelen på pakken. */
+.saml-pakker, .saml-navn { position: relative; z-index: 1; background: var(--surface); }
 .saml-pakker { margin: 0; line-height: 1.35; }
 .saml-pakker dt { font-weight: 600; hyphens: auto; }
 .saml-pakker dd { margin: 4px 0 0; font-size: 14px; color: var(--muted); }

@@ -80,7 +80,7 @@ const allTekst = (side) => side.evaluate(() => {
   });
   return deler.join('\n') + '\n' + location.href;
 });
-/** Navn, logo (et skilt med rombe), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
+/** Navn, logo (fire klosser i en rombe), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
 const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten'; // forsiden
@@ -1218,7 +1218,7 @@ const grafen = (side) => side.evaluate(() => {
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
     && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)));
   const fav = await side.evaluate(async () => { const r = await fetch('assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
-  sjekk('favicon.svg finnes og er logoen i SVG (et skilt med rombe)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && fav.tekst.includes('M0-.8L-1.6-2.45L0-4.1L1.6-2.45H0V-.8') && /#d97827/.test(fav.tekst) && /#6cb9ac/.test(fav.tekst), fav.status + ' ' + fav.type);
+  sjekk('favicon.svg finnes og er logoen i SVG (fire klosser i en rombe)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && fav.tekst.includes('M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && /#d97827/.test(fav.tekst) && /#6cb9ac/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
   const gammel = await kontekst.newPage();
   gammel.on('pageerror', (e) => konsoll.push('pageerror (gammel oversikt): ' + e.message));
@@ -1226,7 +1226,7 @@ const grafen = (side) => side.evaluate(() => {
   await gammel.waitForSelector('.merke-navn');
   const go = await gammel.evaluate((bunn) => ({ navn: document.querySelector('.merke-navn').textContent, slagord: (document.querySelector('.merke-slagord') || {}).textContent,
     logo: !!document.querySelector('.merke svg[aria-hidden="true"]') && ['vei', 'oransje', 'hvit', 'gronn'].every((d) => !!document.querySelector('.merke svg .merke-' + d)) && !document.querySelector('.merke-rute, .merke-fjell, .merke-sjo, .merke-skive, .merke-nord, .merke-sor, .merke-strek, .merke-ramme, .merke-nav, .merke-ring, .merke-nal, .merke-blad, .merke-hale'),
-    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M0-.8L-1.6-2.45L0-4.1L1.6-2.45H0V-.8'),
+    bunn: [...document.querySelectorAll('footer.bunn p')].map((p) => p.textContent.replace(' (åpnes i nytt vindu)', '')).join(' ') === bunn && !!document.querySelector('footer.bunn a[href="https://magnehg.no"][target="_blank"][rel="noopener"]'), fav: /^data:image\/svg\+xml,/.test((document.querySelector('link[rel="icon"]') || {}).href || '') && decodeURIComponent((document.querySelector('link[rel="icon"]') || {}).href || '').includes('M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z'),
     tittel: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '',
     gammelt: /datanavigator/i.test(document.body.innerText + document.title) || /navigatoren/.test(document.body.innerText) }), BUNNTEKST);
   sjekk('gammel oversikt: navn, logo, slagord, favicon og bunntekst', go.navn === 'tilganger.no' && go.slagord === SLAGORD && go.logo && go.bunn && go.fav && /tilganger.no$/.test(go.tittel)

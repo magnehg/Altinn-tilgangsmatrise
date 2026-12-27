@@ -52,8 +52,8 @@ svg { flex: none; }
 .merke { display: flex; min-height: 44px; align-items: center; gap: 9px; flex: none; color: var(--ink); text-decoration: none; }
 .merke:hover { color: var(--ink); }
 .merke > span { display: block; }
-.merke-logo { flex: none; margin: -6px 0; }
-/* Logoen: et stående skilt med romben, med faste merkefarger (i SVG-en) i alle temaer. */
+.merke-logo { flex: none; }
+/* Logoen: fire klosser bundet sammen, med faste merkefarger (i SVG-en) i alle temaer. */
 .merke-navn { display: block; font-weight: 700; font-size: 34px; line-height: 1.1; letter-spacing: -0.005em; }
 .merke-navn > span { color: var(--muted); }
 .merke-navnlinje { display: flex; align-items: center; gap: 10px; }
@@ -62,11 +62,12 @@ svg { flex: none; }
   border: 1px dashed var(--l5); color: var(--text2); background: var(--surface);
   font: 500 12px/1.4 var(--font-mono); letter-spacing: 0.01em; white-space: nowrap;
 }
-@media (max-width: 900px) { .merke-logo { width: 34px; height: 52px; } }
+@media (max-width: 900px) { .merke-logo { width: 53px; height: 44px; } }
 
 .sok { flex: 1 1 140px; min-width: 0; } /* fyller plassen mellom navnet og Innstillinger */
 .sok-boks { position: relative; }
 .sok-ikon { position: absolute; left: 16px; top: 15px; stroke: var(--muted); pointer-events: none; }
+.sok-ikon.kloss { left: 13px; top: 12px; }
 .felt {
   width: 100%; height: 48px; padding: 0 16px 0 44px;
   border: 1px solid var(--muted); border-radius: 8px; background: var(--input); /* ≥ 3:1 mot feltet i alle tema (WCAG 1.4.11) */
@@ -204,7 +205,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .enk-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 /* Listene bak nøkkeltallene (#/omrader, #/pakker, #/tjenester, #/rolleliste): samme filter og statuslinje som enkelttilgangene. */
 .liste-gruppe { margin-top: 16px; }
-.liste-tall { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.liste-tall { flex: none; font-size: 16px; color: var(--muted); white-space: nowrap; }
 .liste-under { margin: 10px 14px 0; font-size: 15px; font-weight: 700; color: var(--text2); }
 .liste-niva { margin: 32px 0 0; font-size: 20px; font-weight: 700; }
 .liste-niva + .kort { margin-top: 12px; }
@@ -356,7 +357,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 }
 /* Trykkflaten er 44 px, men ikonet på 24 px flukter med kanten av innholdet under. */
 .topp .innst-knapp { margin: 0 -10px; }
-.innst-knapp svg { width: 24px; height: 24px; stroke: currentColor; }
+.innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */
 .innst-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -584,7 +585,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
   display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 14px; border-radius: 6px;
   font-size: 15px; color: var(--text2); text-decoration: none;
 }
-.visning-valg svg { stroke: currentColor; }
 .visning-valg:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .visning-valg[aria-current] { background: var(--ink); color: var(--surface); font-weight: 600; }
 .visning-valg[aria-current]:hover { color: var(--surface); }
@@ -668,7 +668,14 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .kl-arm { stroke: color-mix(in srgb, var(--k) 88%, #000); stroke-width: 4; }
 .kl-klo { stroke-width: 2.6; }
 .kl-ledd { fill: color-mix(in srgb, var(--k) 60%, #fff); stroke: var(--surface); stroke-width: 0.9; }
-.tf-rute .kloss { --skygge: #0b1614; }
+.kl-side { fill: color-mix(in srgb, var(--k) 48%, var(--skygge, var(--surface))); }
+.kl-side, .kl-flate { fill-rule: evenodd; }
+.kl-brett { stroke: color-mix(in srgb, var(--k) 48%, var(--skygge, var(--surface))); stroke-width: 4; }
+.kl-flate { fill: color-mix(in srgb, var(--k) 80%, #fff); }
+.tf-rute .kloss, .filterlinje .kloss, .sok-boks > .kloss { --skygge: #0b1614; }
+[data-tema="raster"] .filterlinje .kloss { --k: #7a7a7a; }
+[data-tema="kontrollrom"] .filterlinje .kloss { --skygge: var(--surface); }
+.sok-boks > .kloss { --k: var(--sok-ik, #2f7f77); }
 [data-tema="raster"] .tf-rute .kloss { --k: #7a7a7a; }
 [data-tema="raster"] .tf-rute .kl-enkelt { --k: var(--ok); }
 [data-tema="kontrollrom"] .tf-rute .kloss { --skygge: var(--surface); }
@@ -923,9 +930,9 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 .velg-for button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 40px; padding: 0 12px; white-space: nowrap; }
 .velg-for .kloss { width: 28px; height: 28px; flex: none; }
 /* den valgte knappen er lys på mørk bunn: klossene får den mørke fargen og knappens farge i kantene */
-.velg-for [aria-pressed="true"] .kloss { --k: color-mix(in srgb, var(--surface) 65%, var(--accent)); --skygge: #000; }
-.velg-for [aria-pressed="true"] .kloss :is(.kl-v, .kl-h, .kl-t) { stroke: var(--ink); }
-.velg-for [aria-pressed="true"] .kloss .kl-hull { fill: var(--ink); }
+:is(.velg-for [aria-pressed="true"], .visning-valg[aria-current], .mm-knapp[aria-expanded="true"]) .kloss { --k: color-mix(in srgb, var(--surface) 65%, var(--accent)); --skygge: #000; }
+:is(.velg-for [aria-pressed="true"], .visning-valg[aria-current], .mm-knapp[aria-expanded="true"]) .kloss :is(.kl-v, .kl-h, .kl-t, .kl-nal, .kl-strek) { stroke: var(--ink); }
+:is(.velg-for [aria-pressed="true"], .visning-valg[aria-current], .mm-knapp[aria-expanded="true"]) .kloss .kl-hull { fill: var(--ink); }
 @media (max-width: 1099px) {
   .velg-for button { padding: 0 8px; }
   .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -940,10 +947,11 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
   .topp-velg { margin-left: auto; }
   .topp-velg:not(:has(+ .roller-konto:not([hidden]))) ~ .verktoy { margin-left: 0; }
 }
-@media (min-width: 521px) and (max-width: 699px) { .merke-navn { font-size: 28px; } }
+@media (min-width: 521px) and (max-width: 799px) { .merke-navn { font-size: 28px; } }
+@media (max-width: 520px) { .merke-logo { width: 45px; height: 37px; } }
 @media (max-width: 459px) {
-  .merke { gap: 8px; }
-  .merke-logo { width: 30px; height: 46px; }
+  .merke { gap: 7px; }
+  .merke-logo { width: 39px; height: 32px; }
   .merke-navn { font-size: 21px; }
   .merke-beta { display: none; }
 }
@@ -1122,7 +1130,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 }
 @media (pointer: coarse) { .mm-knapp { min-height: 44px; } }
 .mm-knapp:hover { box-shadow: inset 0 0 0 1px var(--ab2); }
-.mm-knapp svg { stroke: currentColor; }
+.mm-knapp svg:not(.kloss) { stroke: currentColor; }
 .mm-knapp-ikon { color: var(--accent); }
 .mm-antall { min-width: 28px; min-height: 24px; }
 .mm-knapp-pil { color: var(--text2); transition: transform .15s ease; }

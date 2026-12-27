@@ -164,7 +164,7 @@ file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
 sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
     Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
 
-/** Logoen (et skilt med rombe): alle delene, og ingen klasser fra tidligere logoer. */
+/** Logoen (fire klosser i en rombe): alle delene, og ingen klasser fra tidligere logoer. */
 function har_logo(string $html): bool
 {
     foreach (['vei', 'oransje', 'hvit', 'gronn'] as $del) {
@@ -1027,7 +1027,7 @@ sjekk('delingsbildet: PNG på 1200 × 630, og og:image peker på det', $db['stat
 sjekk('favicon.ico i webroten (nettlesere uten støtte for SVG-ikon)', hent('GET', '/favicon.ico')['status'] === 200);
 $f = hent('GET', '/assets/favicon.svg');
 sjekk('favicon.svg: 200, SVG med logoen', $f['status'] === 200 && str_contains($f['hoder']['content-type'] ?? '', 'svg') && str_contains($f['kropp'], '<svg')
-    && str_contains($f['kropp'], 'M0-.8L-1.6-2.45L0-4.1L1.6-2.45H0V-.8') && str_contains($f['kropp'], '#d97827') && str_contains($f['kropp'], '#6cb9ac'));
+    && str_contains($f['kropp'], 'M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && str_contains($f['kropp'], '#d97827') && str_contains($f['kropp'], '#6cb9ac'));
 $NAVDIR = dirname(__DIR__);
 $synlig = '';
 foreach (['assets/app.js', 'assets/kart.js', 'assets/roller.js', 'assets/roller-tekster.js', 'api/roller.php'] as $fil) {
@@ -1043,7 +1043,7 @@ $rt = (string) file_get_contents("$NAVDIR/assets/roller-tekster.js");
 sjekk('roller-tekster.js: navn, slagord og bunntekst', str_contains($rt, "app: 'tilganger.no'") && str_contains($rt, "slagord: 'Skaper oversikt over virksomhetens Altinn-tilganger'") && str_contains($rt, "bunntekst: '$BUNN'"));
 $gammel = (string) file_get_contents(dirname($NAVDIR) . '/index.html');
 sjekk('gammel oversikt: navn, logo (også som favicon), slagord og bunntekst', str_contains($gammel, '<span class="merke-navn">tilganger.no</span>') && har_logo($gammel)
-    && str_contains($gammel, 'M0-.8L-1.6-2.45L0-4.1L1.6-2.45H0V-.8')
+    && str_contains($gammel, 'M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z')
     && str_contains($gammel, 'Skaper oversikt over virksomhetens Altinn-tilganger') && (bool) preg_match($BUNN_HTML, $gammel));
 
 echo "sikkerhetshoder (CSP m.fl. i .htaccess, nginx.conf.eksempel og router.php)\n";

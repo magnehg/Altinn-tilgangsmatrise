@@ -16,7 +16,10 @@
 .r-lesemerke { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--ab2); background: var(--accentSoft); color: var(--accentInk); border-radius: 999px; font-weight: 600; font-size: 13px; }
 
 .r-ik { display: inline-flex; }
-.r-ik svg { stroke: currentColor; }
+.r-ik svg:not(.kloss) { stroke: currentColor; }
+.r-knapp { padding-inline: 12px; }
+.r-knapp .kloss { --skygge: #0b1614; }
+.r-knapp.primar .kloss { --k: color-mix(in srgb, var(--surface) 80%, var(--accent)); }
 .r-side { display: flex; flex-direction: column; gap: 20px; padding-bottom: 8px; }
 .r-dempet { color: var(--muted); }
 .r-liten { font-size: 15px; margin: 0; }

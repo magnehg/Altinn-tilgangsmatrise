@@ -1551,7 +1551,7 @@ let server;
   sjekk('tilbakemelding: innlogget trenger ikke skrive adressen, og «Ditt arbeidsområde» er ikke markert', await f5.locator('#r-epost').count() === 0 && await f5.getAttribute('#vb-roller', 'aria-current') === null);
   await gaa(f5, '#/eposter');
   await f5.click('#r-eposter summary >> nth=0');
-  sjekk('e-postene vi sender: sju tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 7 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')) && await f5.getAttribute('#vb-roller', 'aria-current') === null);
+  sjekk('e-postene vi sender: åtte tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 8 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')) && await f5.getAttribute('#vb-roller', 'aria-current') === null);
   await k5.close();
   const k6 = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
   const g6 = await k6.newPage();

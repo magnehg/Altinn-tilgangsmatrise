@@ -1376,7 +1376,7 @@ $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller w
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
 $x = hent('GET', '/api/eposter');
-sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 7 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
+sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 8 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
     && !array_filter($x['json']['eposter'], fn($e) => $e['emne'] === '' || $e['tekst'] === '') && hent('POST', '/api/eposter')['status'] === 405, vis($x));
 echo "favoritter og varsler\n";
 array_map('unlink', glob("$LAGRING/grenser/*.json"));

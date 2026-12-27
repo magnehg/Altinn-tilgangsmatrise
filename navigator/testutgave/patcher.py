@@ -5,6 +5,8 @@ gang om repoets filer er endret på en måte testutgaven må følge opp. Repoets
 """
 
 INDEX = [
+    # Min side krever kontoer på serveren. Favoritter og varsler ligger i Ditt arbeidsområde i testutgaven.
+    ('id="konto-knapp"', 'id="konto-knapp" style="display:none"'),
     # Besøksdrevet oppdatering (POST /api/oppfrisk) finnes bare med PHP; testutgaven laster ikke skriptet.
     ('<script defer src="assets/oppfrisk.js"></script>\n', ''),
     # Testutgavens stil og oppstartsskript (fetch for api/ må kobles om før app.js starter).
@@ -40,10 +42,11 @@ APP = [
 # tekstene byttes, så Om-siden ikke sier det motsatte av «Om testutgaven».
 APP += [
     ("    ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],\n"
-     "    ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n",
+     "    ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"
+     "    ['navigator-innlogging', 'Innlogging med Google, Microsoft eller Facebook: en tilfeldig verdi til innloggingen er fullført'],\n",
      "    ['navigator-tu-koder', 'Ditt arbeidsområde (testutgaven): delingskodene du har valgt å huske på denne enheten'],\n"
      "    ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],\n"),
-    ('<h3>Innlogging</h3>\n<p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n'
+    ('<h3>Innlogging</h3>\n<p>Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Du trenger ikke passord. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>\n<p>Logger du inn på Min side, kan du ha favoritter og varsler uten å lage et arbeidsområde.</p>\n'
      '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>\n'
      '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
      '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>',
@@ -51,7 +54,7 @@ APP += [
      '<h3>Deling</h3>\n<p>Et arbeidsområde har en delingskode. Den som har koden, kan lese. Redaktørlisten avgjør hvem siden lar endre. Det er en regel i siden, ikke en tilgangskontroll på serveren.</p>\n'
      '<h3>Endringslogg</h3>\n<p>Hver endring føres med tidspunkt og hvem som gjorde den (vist med navnet fra claude.ai), og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>\n'
      '<h3>Lagringstid</h3>\n<p>Arbeidsområdet lagres i lagringen til denne siden i claude.ai til en redaktør sletter det. Mister alle delingskoden, kan det ikke leses av noen.</p>'),
-    ('<p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Favoritter og varsler lagres i den samme filen.</p>\n<p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>\n<p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>\n<h3>Tilbakemeldinger</h3>\n<p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får du først en e-post der du bekrefter tilbakemeldingen og e-postadressen din. Når du har bekreftet, sendes teksten og e-postadressen til driftsansvarlig på e-post. Bekrefter du ikke innen 24 timer, slettes tilbakemeldingen. Er du logget inn, er adressen alt bekreftet, og tilbakemeldingen sendes med en gang.</p>',
+    ('<p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Logger du inn på Min side, lagres adressen, favorittene og varslene dine i en slik fil. Den slettes etter 12 måneder uten innlogging, hvis du ikke har varsler på eller er med i et arbeidsområde.</p>\n<p>Når innlogging med passord, Google, Microsoft eller Facebook er slått på, lagres passordet bare som en kode som ikke kan leses tilbake. Fra Google, Microsoft og Facebook får vi e-postadressen din og en id. Id-en lagres også bare som en kode, og slettes når du kobler fra.</p>\n<p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>\n<p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>\n<h3>Tilbakemeldinger</h3>\n<p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får du først en e-post der du bekrefter tilbakemeldingen og e-postadressen din. Når du har bekreftet, sendes teksten og e-postadressen til driftsansvarlig på e-post. Bekrefter du ikke innen 24 timer, slettes tilbakemeldingen. Er du logget inn, er adressen alt bekreftet, og tilbakemeldingen sendes med en gang.</p>',
      '<p>I testutgaven av <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres ingen e-postadresser. Redaktørlisten inneholder claude.ai-bruker-id-er, lagret sammen med resten av arbeidsområdet, og navnene hentes fra claude.ai når de vises. Favoritter og varsler lagres bare i nettleseren.</p>\n<p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>'),
     # Favoritter og varsler ligger i nettleseren (roller-lokal.js), uten innlogging.
     ("const folgInnlogget = () => innloggingsnokkel() !== '';", 'const folgInnlogget = () => true;'),
@@ -64,7 +67,7 @@ _ERSTATTES = [
     'function glemLokalt() {',
     'async function visInn(token) {',
     'async function apneDeltDialog() {',
-    "function visLoggInn(melding = '') {",
+    "async function visLoggInn(melding = '', minSide = false) {",
     'function visMineInnhold(k) {',
     'function lastNedBlob(blob, navn) {',
     'async function eksporter(format, ws, rid, deling) {',
@@ -81,6 +84,7 @@ def _omdop(linje: str) -> str:
 
 
 ROLLER = [
+    ("    if (a === 'min-side') return await visMinSide();\n", "    if (a === 'min-side') return await visFavoritter();\n"),
     ("import { T } from './roller-tekster.js';",
      "import { T } from './roller-tekster.js';\n"
      "import * as TU from './roller-lokal.js';\n"

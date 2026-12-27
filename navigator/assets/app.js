@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.17.1';
+const APPVERSJON = '0.18.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -394,7 +394,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    if (!['tilbakemelding', 'eposter'].includes(rute.deler[0])) roller.setAttribute('aria-current', 'page');
+    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
@@ -450,7 +450,8 @@ const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data
 const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 function byggInnstillinger() {
-  $('#topp-velg').innerHTML = velgFor();
+  $('#topp-velg').innerHTML = velgFor() + velgForListe();
+  $('#velg-for-liste').addEventListener('change', (e) => endreFilter('for', e.target.value));
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
 <p class="innst-ingress">Endringer gjelder straks og lagres i denne nettleseren.</p>
@@ -473,6 +474,8 @@ ${bryterValg('bredde-bryter', 'Full sidebredde', 'Bruker hele bredden i vinduet 
 function tegnInnstillinger() {
   const sett = (navn, verdi) => innstPanel.querySelectorAll(`input[name="${navn}"]`).forEach((r) => { r.checked = r.value === verdi; });
   sett('for', tilstand.for);
+  const liste = $('#velg-for-liste');
+  if (liste) { liste.value = tilstand.for; $('#velg-for-ikon').innerHTML = kloss(tilstand.for); }
   document.querySelectorAll('[data-velg-for]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.velgFor === tilstand.for)));
   sett('tema', gjeldendeTema());
   const b = $('#tilgjengelig-bryter');
@@ -1298,6 +1301,8 @@ const forsideEksempler = () => (tilstand.for === 'person' ? [
   eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
 ]).join('\n');
 /** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
+/** På smal skjerm: ett ikon som åpner nettleserens egen nedtrekksliste. */
+const velgForListe = () => `<div class="velg-liste"><span id="velg-for-ikon"></span>${ikon.apne}<select id="velg-for-liste" aria-label="Velg hva du vil se">${DATA_FOR.map(([v]) => `<option value="${v}">${GJELDER[v]}</option>`).join('')}</select></div>`;
 const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${kloss(v === 'virksomhet' || v === 'person' ? v : 'alle')}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.
@@ -3126,6 +3131,17 @@ async function fyllNytt(nr, type, id, pakker = []) {
   boks.innerHTML = `<section class="kort endr-dag" aria-labelledby="nytt-t"><div class="kort-hode"><h2 id="nytt-t">Nytt og endringer</h2><span class="sum">${tallmerker(fmt(rader.length))}</span></div>
 ${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-flere"><summary>Vis ${fmt(rader.length - vist)} til</summary>${liste(rader.slice(vist))}</details>` : ''}</section>`;
 }
+/** «Nytt for deg» på Min side: endringene i det brukeren følger (GET /api/konto/nytt), og de siste innleggene. */
+function nyttForDeg(linjer, innlegg) {
+  const rader = [
+    ...innlegg.filter((t) => !t.utkast).slice(0, 3).map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder(KATEGORIER[t.kategori])}`, radIkon(t.kategori, true)]),
+    ...linjer.map((x) => [x.tid, endrNavn(x) + endrUnder([{ ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat], x.tekst && esc(x.tekst)].filter(Boolean).join('. ')), objektIkon(x.type, x.id)]),
+  ].sort((a, b) => new Date(b[0]) - new Date(a[0]));
+  if (!rader.length) return '<p class="mer">Ingen nyheter ennå.</p>';
+  const liste = (l) => `<ul>${l.map(([tid, html, ik]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div class="nytt-rad">${ik}<div>${html}</div></div></li>`).join('')}</ul>`;
+  const vist = rader.length > 11 ? 10 : 11;
+  return `<div class="endr-dag">${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-flere"><summary>Vis ${fmt(rader.length - vist)} til</summary>${liste(rader.slice(vist))}</details>` : ''}</div>`;
+}
 async function visEndringer(rute, nr) {
   const logg = await hentEndringer();
   if (nr !== tilstand.teller) return;
@@ -3299,7 +3315,7 @@ async function visRoller(rute, nr) {
   tegnSmuler([]);
   await mod.vis(rute.deler, {
     h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
-    gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
+    gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, hentInnlegg, nyttForDeg, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
   });
 }
 
@@ -3390,6 +3406,7 @@ async function visOm(rute, nr) {
     ['navigator-folg-venter', 'Favoritten eller varselet du valgte før du logget inn (til du har logget inn)'],
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
     ['navigator-roller-maskert', 'Ditt arbeidsområde: din e-postadresse'], ['navigator-roller-sist', 'Ditt arbeidsområde: sist åpnede arbeidsområde'],
+    ['navigator-innlogging', 'Innlogging med Google, Microsoft eller Facebook: en tilfeldig verdi til innloggingen er fullført'],
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester tilgangsprofilen gir» vises alfabetisk eller tematisk'],
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
@@ -3424,7 +3441,8 @@ ${rolleRader.map(([t, n, x], i) => `<p><strong>${t} (${antall(`gruppe-${i + 1}`,
 ${seksjon('mangler', `<ul>${mangler.map((x) => `<li>${x}</li>`).join('')}</ul>`)}
 ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en virksomhet bygge tilgangsprofiler og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, for eksempel Personalleder og Skoleleder. En tilgangsprofil er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger (tjenester valgt enkeltvis). Tilgangsprofilen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring. Ingen tilganger gis eller endres i Altinn.</p>
 <h3>Innlogging</h3>
-<p>Ingen passord. Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>
+<p>Du skriver e-postadressen din og får en engangslenke som virker i 30 minutter. Du trenger ikke passord. Innloggingen lagres i nettleseren (nøkkelen <code class="mono kodeord">navigator-roller-nokkel</code>) til du logger ut.</p>
+<p>Logger du inn på Min side, kan du ha favoritter og varsler uten å lage et arbeidsområde.</p>
 <h3>Deling</h3>
 <p>Et arbeidsområde har en delingslenke som bare gir lesetilgang. Endringer krever at du er redaktør og logger inn med din egen e-post. Eieren inviterer redaktører.</p>
 <h3>Endringslogg</h3>
@@ -3433,7 +3451,8 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Datakart bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging.</p>
 <h3>Ditt arbeidsområde</h3>
-<p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Favoritter og varsler lagres i den samme filen.</p>
+<p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Logger du inn på Min side, lagres adressen, favorittene og varslene dine i en slik fil. Den slettes etter 12 måneder uten innlogging, hvis du ikke har varsler på eller er med i et arbeidsområde.</p>
+<p>Når innlogging med passord, Google, Microsoft eller Facebook er slått på, lagres passordet bare som en kode som ikke kan leses tilbake. Fra Google, Microsoft og Facebook får vi e-postadressen din og en id. Id-en lagres også bare som en kode, og slettes når du kobler fra.</p>
 <p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
 <p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>
 <h3>Tilbakemeldinger</h3>
@@ -3551,6 +3570,9 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
   document.body.classList.toggle('forside-modus', rute.type === 'start');
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
+  const konto = folgInnlogget() ? 'Min side' : 'Logg inn';
+  $('#konto-knapp').dataset.boble = konto;
+  $('#konto-tekst').textContent = konto;
   settPlassholder(rute.type === 'datakart' && !iNettverk(rute) ? 'oversikt' : rute.type);
   if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
   oppdaterBryter();

@@ -132,7 +132,7 @@ function logg_inn(string $epost): array
 {
     $r = hent('POST', '/api/konto/lenke', ['epost' => $epost]);
     $t = lenke_til($epost);
-    $inn = hent('POST', '/api/konto/inn', ['token' => (string) $t]);
+    $inn = hent('POST', '/api/konto/inn', ['token' => (string) $t, 'passord' => 'fire blå hester løper']);
     return ['nokkel' => $inn['json']['nokkel'] ?? '', 'aid' => $inn['json']['arbeidsomrade'] ?? null, 'svar' => $inn, 'send' => $r];
 }
 
@@ -325,19 +325,19 @@ sjekk('send lenke gir 202', $s1['status'] === 202, vis($s1));
 sjekk('svar på send lenke har ingen-store og ingen e-post', ($s1['hoder']['cache-control'] ?? '') === 'no-store' && !str_contains($s1['kropp'], 'personal'));
 $t1 = lenke_til($EIER);
 sjekk('lenken står i e-postloggen (logg-modus)', $t1 !== null);
-sjekk('e-posten for ny adresse sier «Opprett arbeidsområde»', str_contains(siste_epost($EIER), 'Opprett arbeidsområde'));
+sjekk('e-posten for ny adresse sier at det opprettes et arbeidsområde', str_contains(siste_epost($EIER), 'opprettes et tomt arbeidsområde'));
 sjekk('e-posten sier 30 minutter og én gang', str_contains(siste_epost($EIER), '30 minutter og kan brukes én gang'));
 $x = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
 sjekk('ny lenke straks etter gir 429 med Retry-After', $x['status'] === 429 && isset($x['hoder']['retry-after']), vis($x));
-$x = hent('POST', '/api/konto/inn', ['token' => $t1]);
+$x = hent('POST', '/api/konto/inn', ['token' => $t1, 'passord' => 'fire blå hester løper']);
 sjekk('lenken logger inn (200, nøkkel, adressen, nytt arbeidsområde)', $x['status'] === 200 && strlen($x['json']['nokkel'] ?? '') === 43
     && ($x['json']['epost'] ?? '') === $EIER && preg_match('/^[0-9a-f]{20}$/', (string) ($x['json']['arbeidsomrade'] ?? '')), vis($x));
 $NE = $x['json']['nokkel'] ?? '';
 $AID = $x['json']['arbeidsomrade'] ?? '';
-$x = hent('POST', '/api/konto/inn', ['token' => $t1]);
+$x = hent('POST', '/api/konto/inn', ['token' => $t1, 'passord' => 'fire blå hester løper']);
 sjekk('brukt lenke gir 410 «brukt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'brukt', vis($x));
 foreach (['', 'abc', str_repeat('A', 43), str_repeat('A', 42) . '!', $t1 . 'x'] as $t) {
-    $x = hent('POST', '/api/konto/inn', ['token' => $t]);
+    $x = hent('POST', '/api/konto/inn', ['token' => $t, 'passord' => 'fire blå hester løper']);
     sjekk('ugyldig lenke gir 404 «ugyldig» (' . substr($t, 0, 8) . '…)', $x['status'] === 404 && ($x['json']['kode'] ?? '') === 'ugyldig', vis($x));
 }
 hent('POST', '/api/konto/lenke', ['epost' => $UTLOPT]);
@@ -345,7 +345,7 @@ $tu = lenke_til($UTLOPT);
 $l = les_fil(lenkefil($tu));
 $l['utloper'] = time() - 1;
 skriv_fil(lenkefil($tu), $l);
-$x = hent('POST', '/api/konto/inn', ['token' => $tu]);
+$x = hent('POST', '/api/konto/inn', ['token' => $tu, 'passord' => 'fire blå hester løper']);
 sjekk('utløpt lenke gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
 sjekk('lenker lagres hashet (tokenet finnes ikke i noen fil)', trim((string) shell_exec('grep -rl ' . escapeshellarg($tu) . ' ' . escapeshellarg($LAGRING) . ' --exclude=epost.logg')) === '');
 sjekk('nøkler lagres hashet', trim((string) shell_exec('grep -rl ' . escapeshellarg($NE) . ' ' . escapeshellarg($LAGRING))) === '');
@@ -355,7 +355,7 @@ sleep(1);
 $a = hent('POST', '/api/konto/lenke', ['epost' => $EIER]);
 $b = hent('POST', '/api/konto/lenke', ['epost' => $FINNES_IKKE]);
 sjekk('samme status og kropp for kjent og ukjent adresse', $a['status'] === 202 && $a['status'] === $b['status'] && $a['kropp'] === $b['kropp'], vis($a) . ' / ' . vis($b));
-sjekk('e-post til kjent adresse er vanlig innlogging', str_contains(siste_epost($EIER), 'Logg inn på Ditt arbeidsområde'));
+sjekk('e-post til kjent adresse er til å velge passord', str_contains(siste_epost($EIER), 'ba om å velge passord'));
 sjekk('ingen konto lages før lenken brukes', count(glob("$LAGRING/kontoer/*.json")) === 1, (string) count(glob("$LAGRING/kontoer/*.json")));
 
 echo "konto\n";
@@ -913,7 +913,7 @@ sjekk('invitasjonen: emnet har ikke navnet på arbeidsområdet (fritekst)', str_
     && !preg_match('/^Emne:.*Eksempel kommune/m', siste_epost($RED)) && str_contains(siste_epost($RED), '«Eksempel kommune – oppvekst»'), siste_epost($RED));
 sjekk('samme person igjen gir 409', hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => strtoupper($RED)], n($NE))['status'] === 409);
 $ti = lenke_til($RED);
-$x = hent('POST', '/api/konto/inn', ['token' => $ti]);
+$x = hent('POST', '/api/konto/inn', ['token' => $ti, 'passord' => 'fire blå hester løper']);
 sjekk('invitert godtar og logger inn', $x['status'] === 200 && ($x['json']['arbeidsomrade'] ?? '') === $AID, vis($x));
 $NR = $x['json']['nokkel'] ?? '';
 $x = hent('GET', "/api/arbeidsomrade/$AID", null, n($NR));
@@ -932,12 +932,12 @@ $tinv = lenke_til($RED2);
 sleep(1);
 $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer/$MID2/send", null, n($NE));
 sjekk('send invitasjonen på nytt', $x['status'] === 200, vis($x));
-sjekk('den første invitasjonslenken virker ikke etter ny utsending', hent('POST', '/api/konto/inn', ['token' => $tinv])['status'] === 404);
+sjekk('den første invitasjonslenken virker ikke etter ny utsending', hent('POST', '/api/konto/inn', ['token' => $tinv, 'passord' => 'fire blå hester løper'])['status'] === 404);
 $tinv2 = lenke_til($RED2);
 $l = les_fil(lenkefil($tinv2));
 $l['utloper'] = time() - 1;
 skriv_fil(lenkefil($tinv2), $l);
-$x = hent('POST', '/api/konto/inn', ['token' => $tinv2]);
+$x = hent('POST', '/api/konto/inn', ['token' => $tinv2, 'passord' => 'fire blå hester løper']);
 sjekk('utløpt invitasjon gir 410 «utlopt»', $x['status'] === 410 && ($x['json']['kode'] ?? '') === 'utlopt', vis($x));
 $x = hent('DELETE', "/api/arbeidsomrade/$AID/redaktorer/$MID2", null, n($NE));
 sjekk('trekk tilbake invitasjon', $x['status'] === 200, vis($x));
@@ -1104,7 +1104,7 @@ foreach (['skadet' => fn(string $t) => substr($t, 0, -5), 'i et ukjent format' =
     hent('POST', '/api/konto/lenke', ['epost' => $LENKETEST]);
     $tl = (string) lenke_til($LENKETEST);
     file_put_contents(lenkefil($tl), $endre((string) file_get_contents(lenkefil($tl))));
-    $x = hent('POST', '/api/konto/inn', ['token' => $tl]);
+    $x = hent('POST', '/api/konto/inn', ['token' => $tl, 'passord' => 'fire blå hester løper']);
     sjekk("en lenkefil som er $hva, gir samme svar som en ukjent lenke (404 «ugyldig»), og ingen konto lages", $x['status'] === 404 && ($x['json']['kode'] ?? '') === 'ugyldig'
         && !is_file("$LAGRING/kontoer/" . hash_hmac('sha256', 'konto|' . $LENKETEST, $HEMMELIGHET) . '.json'), vis($x));
     unlink(lenkefil($tl));
@@ -1269,7 +1269,7 @@ $x = hent('DELETE', '/api/konto', null, n($NE));
 sjekk('eier kan ikke fjerne e-postadressen (409, må overføre eller slette først)', $x['status'] === 409 && ($x['json']['kode'] ?? '') === 'eier', vis($x));
 sleep(1);
 $x = hent('POST', "/api/arbeidsomrade/$AID/redaktorer", ['epost' => $RED2], n($NE));
-$x = hent('POST', '/api/konto/inn', ['token' => (string) lenke_til($RED2)]);
+$x = hent('POST', '/api/konto/inn', ['token' => (string) lenke_til($RED2), 'passord' => 'fire blå hester løper']);
 $N2 = $x['json']['nokkel'] ?? '';
 sjekk('ny redaktør logget inn', $x['status'] === 200, vis($x));
 $x = hent('DELETE', '/api/konto', null, n($N2));

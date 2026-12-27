@@ -219,7 +219,7 @@ function settKonto(modus, ws = null) {
       lenkeKnapp(T.loggInnForAEndre, rlenke('logg-inn'), { ikon: 'epost', klasse: 'sekundar liten' }));
     return;
   }
-  const m = (ws && ws.meg && ws.meg.epost) || les(LS.epost);
+  const m = les(LS.epost) || (ws && ws.meg && ws.meg.epost); // kallenavnet, eller adressen
   if (modus === 'inne' && m) {
     const rolle = ws && ws.meg ? (ws.meg.rolle === 'eier' ? T.eier : T.redaktor) : null;
     k.replaceChildren(h('a', { class: 'r-konto-navn', href: rlenke('min-side') }, ik('konto'), h('span', { class: 'skjult' }, T.msTittel + ': '), h('span', {}, m), rolle ? h('span', { class: 'r-konto-rolle' }, ' · ' + rolle) : null),
@@ -321,7 +321,7 @@ async function visStart() {
     try { k = await rapi('GET', 'konto'); } catch (f) { if (f.status !== 401) throw f; }
     if (!gyldig()) return;
     if (k) {
-      skriv(LS.epost, k.epost);
+      skriv(LS.epost, k.kallenavn || k.epost);
       const sist = les(LS.sist);
       const mal = k.arbeidsomrader.find((w) => w.id === sist) || (k.arbeidsomrader.length === 1 ? k.arbeidsomrader[0] : null);
       if (mal) { adr.erstatt(rlenke(mal.id)); return; }
@@ -368,7 +368,7 @@ async function apneDeltDialog() {
 /* ---------- RS01/RS02 logg inn ---------- */
 const epostOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 async function hentMaater() {
-  try { return (S.maater ||= await rapi('GET', 'konto/innlogging')); } catch { return { passord: false, leverandorer: [] }; }
+  try { return (S.maater ||= await rapi('GET', 'konto/innlogging')); } catch { return { leverandorer: [] }; }
 }
 const LEVERANDOR = {
   google: ['Google', '<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>'],
@@ -430,7 +430,7 @@ function visTrengerEpost({ trengerEpost: state, leverandor }) {
 /** Innloggingen er gjort: husk nøkkelen og gå videre. */
 async function fullfor(svar, arb = false) {
   skriv(LS.nokkel, svar.nokkel);
-  skriv(LS.epost, svar.epost);
+  skriv(LS.epost, svar.kallenavn || svar.epost);
   S.sendt = null;
   C.meld(T.innlogget);
  
@@ -448,7 +448,7 @@ async function fullfor(svar, arb = false) {
 async function visLoggInn(melding = '', minSide = false) {
   const maater = await hentMaater();
   if (!gyldig()) return;
-  const { passord, leverandorer } = maater;
+  const { leverandorer } = maater;
   minSide = minSide || folgVenter() !== null;
   settKonto(nokkel() ? 'inne' : 'ute');
   C.tittel(T.loggInnTittel);
@@ -458,7 +458,7 @@ async function visLoggInn(melding = '', minSide = false) {
     e.preventDefault();
     const epost = skjema.querySelector('#r-epost').value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { visFeil(feil, T.ugyldigEpost, skjema.querySelector('#r-epost')); return; }
-    if (!passord || e.submitter?.id === 'r-send-lenke') { await sendLenke(epost, feil, skjema.querySelector('#r-send-lenke'), minSide); return; }
+    if (e.submitter?.id === 'r-send-lenke') { await sendLenke(epost, feil, skjema.querySelector('#r-send-lenke'), minSide); return; }
     const pw = skjema.querySelector('#r-passord');
     if (!pw.value) { visFeil(feil, T.passordMangler, pw); return; }
     const btn = skjema.querySelector('#r-passord-inn');
@@ -466,18 +466,18 @@ async function visLoggInn(melding = '', minSide = false) {
     try { await fullfor(await rapi('POST', 'konto/passord/inn', { epost, passord: pw.value }), !minSide); } catch (f) { visFeil(feil, f, f.kode === 'passord' ? pw : null); btn.disabled = false; }
   } },
   h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, minSide ? T.loggInn : T.loggInnTittel),
-  avsnitt(minSide ? T.loggInnMinSide : passord || leverandorer.length ? T.loggInnIngressFlere : T.loggInnIngress, 'r-tekst'),
+  avsnitt(minSide ? T.loggInnMinSide : T.loggInnIngressFlere, 'r-tekst'),
   melding ? h('p', { class: 'r-merknad', role: 'status' }, melding) : null,
   leverandorer.length ? h('div', { class: 'r-lev' }, leverandorer.map((l) => h('button', { type: 'button', class: `knapp r-knapp sekundar r-lev-knapp r-lev-${l}`, onclick: async () => {
     try { await startEkstern(l, false, !minSide); } catch (f) { visFeil(feil, f); }
   } }, levLogo(l), h('span', {}, T.fortsettMed(LEVERANDOR[l][0]))))) : null,
   leverandorer.length ? h('p', { class: 'r-eller' }, h('span', {}, T.eller)) : null,
-  felt({ id: 'r-epost', etikett: T.epostadresse, type: 'email', plass: T.epostEksempel, maks: 254, autocomplete: passord ? 'username' : 'email' }),
-  passord ? felt({ id: 'r-passord', etikett: T.passord, type: 'password', maks: 200, autocomplete: 'current-password' }) : null,
+  felt({ id: 'r-epost', etikett: T.epostadresse, type: 'email', plass: T.epostEksempel, maks: 254, autocomplete: 'username' }),
+  felt({ id: 'r-passord', etikett: T.passord, type: 'password', maks: 200, autocomplete: 'current-password' }),
   feil,
-  passord ? h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-passord-inn' }, ik('laas'), h('span', {}, T.loggInn)) : null,
-  h('button', { type: 'submit', class: `knapp r-knapp ${passord ? 'sekundar' : 'primar'}`, id: 'r-send-lenke' }, ik('epost'), h('span', {}, T.sendLenke)),
-  avsnitt(passord ? T.nyEllerGlemt : minSide ? T.loggInnMinSideHjelp : T.loggInnHjelp, 'r-hjelp'));
+  h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-passord-inn' }, ik('laas'), h('span', {}, T.loggInn)),
+  h('button', { type: 'submit', class: 'knapp r-knapp sekundar', id: 'r-send-lenke' }, ik('epost'), h('span', {}, T.nyEllerGlemt)),
+  avsnitt(T.nyEllerGlemtHjelp, 'r-hjelp'));
   sett(h('div', { class: 'r-smal-side' }, skjema,
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-hvorfor' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, T.hvorforEpost), avsnitt(T.hvorforEpostTekst, 'r-liten'),
       leverandorer.length ? avsnitt(T.hvaLeverandorenGir(new Intl.ListFormat('nb', { type: 'disjunction' }).format(leverandorer.map((l) => LEVERANDOR[l][0]))), 'r-liten') : null)));
@@ -542,9 +542,32 @@ async function visInn(token) {
     return visLenkeFeil(f);
   }
   if (!gyldig()) return;
+  if (svar.velgPassord) { S.brukt.delete(token); return visVelgPassord(token, svar.velgPassord, svar.kallenavn); }
   const { arb } = husket();
   fjernLs(BIND);
   await fullfor(svar, arb);
+}
+const kallenavnFelt = (verdi) => felt({ id: 'r-kallenavn', etikett: T.kallenavn, verdi, maks: 40, autocomplete: 'nickname', hjelp: T.kallenavnHjelp });
+/** Ny bruker eller glemt passord: lenken brukes først når passordet er valgt. */
+function visVelgPassord(token, epost, kallenavn) {
+  C.tittel(T.velgPassordTittel);
+  const feil = feilboks('r-velg-feil');
+  const skjema = h('form', { class: 'r-kort r-smalt', id: 'r-velg', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const pw = skjema.querySelector('#r-nytt-passord'), btn = skjema.querySelector('button[type=submit]');
+    if ([...pw.value].length < 12) { visFeil(feil, T.passordKort, pw); return; }
+    btn.disabled = true;
+    try { await fullfor(await rapi('POST', 'konto/inn', { token, passord: pw.value, kallenavn: skjema.querySelector('#r-kallenavn').value })); } catch (f) {
+      if (!gyldig()) return;
+      if (['brukt', 'utlopt', 'ugyldig'].includes(f.kode)) { visLenkeFeil(f); return; }
+      visFeil(feil, f, f.kode === 'passord' ? pw : null); btn.disabled = false;
+    }
+  } }, h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, T.velgPassordTittel), h('p', { class: 'r-epost-vist' }, epost), avsnitt(T.velgPassordTekst, 'r-tekst'),
+  h('input', { type: 'text', autocomplete: 'username', value: epost, hidden: true, 'aria-hidden': 'true' }),
+  felt({ id: 'r-nytt-passord', etikett: T.passordNytt, type: 'password', maks: 200, autocomplete: 'new-password', hjelp: T.passordHjelp }), kallenavnFelt(kallenavn), feil,
+  h('button', { type: 'submit', class: 'knapp r-knapp primar' }, ik('laas'), h('span', {}, T.velgPassordKnapp)));
+  sett(h('div', { class: 'r-smal-side' }, skjema));
+  skjema.querySelector('h1').focus();
 }
 function visLenkeFeil(f) {
   const v = f.kode === 'utlopt' ? [T.lenkeUtloptTittel, T.lenkeUtloptTekst] : f.kode === 'brukt' ? [T.lenkeBruktTittel, T.lenkeBruktTekst] : [T.lenkeUgyldigTittel, f.status === 404 ? T.lenkeUgyldigTekst : f.message];
@@ -659,7 +682,7 @@ async function visMinSide() {
     [k, folger, nytt, innlegg] = await Promise.all([rapi('GET', 'konto'), C.hentFolger(), rapi('GET', 'konto/nytt'), C.hentInnlegg().then((d) => d.innlegg).catch(() => [])]);
   } catch (f) { if (f.status !== 401) throw f; glemLokalt(); if (gyldig()) return visLoggInn(T.ikkeInnloggetFeil, true); return; }
   if (!gyldig()) return;
-  skriv(LS.epost, k.epost);
+  skriv(LS.epost, k.kallenavn || k.epost);
   S.sendt = null;
   settKonto('inne');
   const feil = feilboks('r-ms-feil');
@@ -683,8 +706,21 @@ async function visMinSide() {
           favoritter.length ? h('p', {}, h('a', { href: rlenke('favoritter') }, favoritter.length > 8 ? T.msAlleFavoritter(favoritter.length) : T.msEndreFavoritter)) : null),
         kort('r-ms-arb', T.arbeidsomrade, k.arbeidsomrader.length ? h('ul', { class: 'r-ms-liste' }, k.arbeidsomrader.map((w) => h('li', {}, ik('mappe'), h('div', {}, h('a', { href: rlenke(w.id) }, w.navn), h('span', { class: 'r-mini' }, `${w.rolle === 'eier' ? T.eier : T.redaktor} · ${T.roller(w.roller)}`))))) : avsnitt(T.msIngenArb, 'r-tekst'),
           h('p', {}, h('a', { href: rlenke('mine') }, T.nyttTittel))),
+        k.bruk ? kort('r-ms-bruk', T.msBruk, h('dl', { class: 'r-ms-tall' }, Object.entries(T.msBrukTall).map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, String(k.bruk[n]))))),
+          k.bruk.eiere.length ? h('ul', { class: 'r-ms-liste' }, k.bruk.eiere.map((e) => h('li', {}, ik('konto'), h('div', {}, [e.kallenavn, e.epost || T.msBrukUkjent].filter(Boolean).join(' · '),
+            h('span', { class: 'r-mini' }, T.msBrukEier(e.profiler, new Date(e.endret).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' }))))))) : null, avsnitt(T.msBrukHjelp, 'r-mini')) : null,
         k.innlogging ? innloggingKort(k, kort) : null,
-        kort('r-ms-konto', T.msKonto, avsnitt(T.innloggetSom(k.epost), 'r-tekst'), feil, h('div', { class: 'r-knapperad' }, knapp(T.loggUt, { onclick: loggUt }), knapp(T.fjernMinEpost, { klasse: 'fare', id: 'r-fjern-epost', onclick: fjernKonto })), avsnitt(T.fjernEpostHjelp, 'r-mini')))));
+        kort('r-ms-konto', T.msKonto, avsnitt(T.innloggetSom(k.epost), 'r-tekst'),
+          h('form', { class: 'r-ms-kallenavn', novalidate: true, onsubmit: async (e) => {
+            e.preventDefault();
+            try {
+              k.kallenavn = (await rapi('PUT', 'konto/kallenavn', { kallenavn: e.target.querySelector('#r-kallenavn').value })).kallenavn;
+              skriv(LS.epost, k.kallenavn || k.epost);
+              if (gyldig()) settKonto('inne');
+              visFeil(feil, null);
+              C.meld(T.kallenavnLagret);
+            } catch (f) { visFeil(feil, f); }
+          } }, kallenavnFelt(k.kallenavn), h('button', { type: 'submit', class: 'knapp r-knapp sekundar' }, h('span', {}, T.kallenavnLagre))), feil, h('div', { class: 'r-knapperad' }, knapp(T.loggUt, { onclick: loggUt }), knapp(T.fjernMinEpost, { klasse: 'fare', id: 'r-fjern-epost', onclick: fjernKonto })), avsnitt(T.fjernEpostHjelp, 'r-mini')))));
 }
 /** Kortet «Innlogging»: passord og koblingene. Tegnes på nytt etter hver endring. */
 function innloggingKort(k, kort) {
@@ -715,10 +751,9 @@ function innloggingKort(k, kort) {
       return s;
     };
     boks.replaceChildren(h('ul', { class: 'r-ms-liste r-maater' },
-      rad(ik('epost'), T.epostLenke, T.alltidPaa),
-      inn.mulig.passord ? rad(ik('laas'), T.passord, inn.passord ? T.erPaa : T.erAv,
+      rad(ik('laas'), T.passord, inn.passord ? T.erPaa : T.erAv,
         knapp(inn.passord ? T.passordEndre : T.passordVelg, { klasse: 'sekundar liten', id: 'r-velg-passord', onclick: (e) => { const s = passordSkjema(); e.currentTarget.closest('li').after(h('li', {}, s)); e.currentTarget.disabled = true; s.querySelector('.felt').focus(); } }),
-        inn.passord ? knapp(T.fjern, { klasse: 'sekundar liten', aria: T.passordFjern, onclick: () => endre('DELETE', 'konto/passord', {}, T.passordFjernet, 'r-velg-passord') }) : null) : null,
+        inn.passord && inn.koblinger.length ? knapp(T.fjern, { klasse: 'sekundar liten', aria: T.passordFjern, onclick: () => endre('DELETE', 'konto/passord', {}, T.passordFjernet, 'r-velg-passord') }) : null),
       ...inn.mulig.leverandorer.map((l) => { const [navn] = LEVERANDOR[l], paa = inn.koblinger.includes(l); return rad(levLogo(l), navn, paa ? T.erPaa : T.erAv,
         paa ? knapp(T.kobleFra, { klasse: 'sekundar liten', aria: `${T.kobleFra} ${navn}`, onclick: () => endre('DELETE', 'konto/ekstern/' + l, {}, T.kobletFra(navn), 'r-koble-' + l) })
           : knapp(T.kobleTil, { klasse: 'sekundar liten', id: 'r-koble-' + l, aria: `${T.kobleTil} ${navn}`, onclick: () => prov(() => startEkstern(l, true)) })); })), feil);
@@ -733,7 +768,7 @@ async function visMine() {
   if (!nokkel()) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil); }
   const k = await rapi('GET', 'konto');
   if (!gyldig()) return;
-  skriv(LS.epost, k.epost);
+  skriv(LS.epost, k.kallenavn || k.epost);
   visMineInnhold(k);
 }
 function visMineInnhold(k) {

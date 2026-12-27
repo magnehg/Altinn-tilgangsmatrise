@@ -533,3 +533,10 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .r-eller::before, .r-eller::after { content: ''; flex: 1; height: 1px; background: var(--l4); }
 @media (max-width: 900px) { .r-ms { grid-template-columns: minmax(0, 1fr); } }
 .r-ms-liste > li > .r-knapperad { flex: none; }
+.r-ms-tall { margin: 0; }
+.r-ms-tall > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--l2); }
+.r-ms-tall > div:first-child { border-top: 0; }
+.r-ms-tall dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.r-ms-kallenavn { display: grid; gap: 12px; justify-items: start; margin-bottom: 20px; }
+.r-ms-kallenavn .r-feltgruppe { width: 100%; }
+#r-velg button { justify-content: center; }

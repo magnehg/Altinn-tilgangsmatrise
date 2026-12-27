@@ -5,7 +5,7 @@
  *
  * Skriptet starter selv en egen utviklingsserver (php -S på porten, standard 8796) med en midlertidig lagringsmappe
  * og e-post i logg-modus, og stopper den og sletter mappa etterpå. Den virkelige lagringsmappa berøres ikke.
- * Dekker: forside, innlogging med e-post (engangslenke fra e-postloggen, brukt lenke, ugyldig adresse),
+ * Dekker: forside, innlogging med e-post (passord valgt med lenken fra e-postloggen, brukt lenke, ugyldig adresse),
  * tomt arbeidsområde, ny rolle med tilgangspakke, «Tilganger i tilgangsprofilen» som én samlet liste (offisielle pakker → skreddersydde →
  * enkelttilganger, typeetikett som tekst på hver rad, fokus og live-melding etter legg til og fjern), «Legg til»-menyen (WAI-ARIA
  * menyknapp: tastatur med piltaster, Home/End, bokstavhopp, Escape og Tab, klikk utenfor, nøyaktig tre valg og ingen Altinn-rolle),
@@ -79,6 +79,7 @@ const skjermbilde = async (side, navn, helside = true) => {
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
 };
 /** Siste innloggings- eller invitasjonslenke i e-postloggen til adressen. */
+const velgPassord = async (s) => { await s.fill('#r-nytt-passord', 'fire blå hester løper'); await s.click('#r-velg button[type=submit]'); };
 function lenkeTil(epost) {
   const logg = fs.existsSync(path.join(LAGRING, 'epost.logg')) ? fs.readFileSync(path.join(LAGRING, 'epost.logg'), 'utf8') : '';
   let t = null;
@@ -216,6 +217,8 @@ let server;
   await bilde(side, 'RS01-logg-inn', false);
   await side.fill('#r-epost', EIER);
   await side.keyboard.press('Enter');
+  sjekk('uten passord: melding om å skrive det', /Skriv passordet/.test(await tekst(side, '#r-logginn-feil')));
+  await side.click('#r-send-lenke');
   await side.waitForSelector('#r-sendt');
   sjekk('«Sjekk e-posten din» med adressen', (await tekst(side, '#r-sendt')).includes(EIER));
   sjekk('«Send på nytt» venter', await side.isDisabled('#r-send-igjen'));
@@ -226,10 +229,16 @@ let server;
 
   // ---------- engangslenken ----------
   await side.goto(BASIS + '/#/roller/inn/' + t1);
+  await side.waitForSelector('#r-velg');
+  await side.fill('#r-nytt-passord', 'kort');
+  await side.keyboard.press('Enter');
+  sjekk('velg passord: for kort gir melding, og adressen vises', /minst 12 tegn/.test(await tekst(side, '#r-velg-feil')) && (await tekst(side, '#r-velg')).includes(EIER));
+  await bilde(side, 'RS02-velg-passord', false);
+  await velgPassord(side);
   await side.waitForFunction(() => /^#\/roller\/[0-9a-f]{20}$/.test(adr()));
   await klar(side);
   const aid = (await side.evaluate(() => adr())).split('/')[2];
-  sjekk('lenken logger inn og åpner arbeidsområdet (lenken er fjernet fra adressen)', !!aid && !(await side.evaluate(() => location.href)).includes(t1));
+  sjekk('passordet lagres, og arbeidsområdet åpnes: lenken logger inn og åpner arbeidsområdet (lenken er fjernet fra adressen)', !!aid && !(await side.evaluate(() => location.href)).includes(t1));
 
   // ---------- innlegg (Nyheter, tips og triks) og tekstene på Om-siden: skribenten er logget inn ----------
   {
@@ -1075,6 +1084,7 @@ let server;
   const tInv = lenkeTil(RED);
   sjekk('invitasjonen er sendt på e-post', !!tInv);
   await red.goto(BASIS + '/#/roller/inn/' + tInv);
+  await velgPassord(red);
   await red.waitForFunction((a) => adr() === '#/roller/' + a, aid);
   await klar(red);
   sjekk('redaktøren åpner arbeidsområdet og er Redaktør', /Redaktør/.test(await tekst(red, '#roller-konto')) && (await tekst(red, '#roller-konto')).includes(RED));
@@ -1533,6 +1543,7 @@ let server;
   await f5.click('#r-send-lenke');
   await f5.waitForSelector('#r-sendt');
   await gaa(f5, '#/roller/inn/' + lenkeTil(FOLGER)).catch(() => {});
+  await velgPassord(f5);
   await f5.waitForSelector('#r-folger .r-folg');
   await f5.waitForSelector('#r-folger [data-folg=varsel][aria-pressed=true]');
   sjekk('valget lagres etter innloggingen og vises i «Favoritter og varsler»', /Lønn/.test(await tekst(f5, '#r-folger')) && await f5.locator('#r-folger [data-folg=favoritt][aria-pressed=false]').count() === 1);

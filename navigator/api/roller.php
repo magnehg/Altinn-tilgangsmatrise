@@ -28,9 +28,10 @@
  * Ruter (alle svar har Cache-Control: no-store; skriveoperasjoner krever JSON-kropp og nøkkel i X-Nokkel):
  *   POST   /api/konto/lenke                        {epost, til?}  → 202 (likt svar om adressen finnes eller ikke). til = min-side:
  *                                                  innlogging uten at det lages et arbeidsområde
- *   POST   /api/konto/inn                          {token}  → {nokkel, epost, arbeidsomrade}
+ *   POST   /api/konto/inn                          {token, passord?}  → {nokkel, epost, arbeidsomrade}, eller {velgPassord: epost} når det må velges
  *   GET    /api/konto                              → adressen og arbeidsområdene
  *   POST   /api/konto/ut                           glem denne nettleseren
+ *   PUT    /api/konto/kallenavn                    {kallenavn}: valgfritt, tomt fjerner det. Vises for personen selv og den som driver nettstedet
  *   DELETE /api/konto                              fjern min e-postadresse
  *   GET    /api/konto/folger                       favoritter og varsler: {hyppighet, punkter:[{type, id, navn, favoritt, varsel}]}
  *   PUT    /api/konto/folger                       {type, id, favoritt?, varsel?} og/eller {hyppighet: daglig|ukentlig} → som GET
@@ -160,7 +161,7 @@ function rk(): array
         'utvikling' => false,
         'hemmelighet' => '',
         'skribenter' => [],
-        'innlogging' => [], // passord, google, microsoft og facebook: av når det ikke står i konfig
+        'innlogging' => [], // google, microsoft og facebook: av når det ikke står i konfig
         'epost' => [
             'metode' => 'logg', // logg | mail | smtp
             'fra' => 'ikke-svar@localhost',
@@ -723,18 +724,18 @@ function r_smtp(array $s, string $fra, string $fraNavn, string $til, string $emn
 /** @return array{0:string,1:string} */
 function r_brev_innlogging(string $lenke, string $type): array
 {
-    $ny = $type === 'ny';
-    $sted = $type === 'konto' ? 'Min side' : 'Ditt arbeidsområde';
-    $avsnitt = $ny
-        ? "Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av."
-        : "Noen – forhåpentligvis du – ba om å logge inn på $sted på tilganger.no med denne e-postadressen.";
-    $knapp = $ny ? 'Opprett arbeidsområde' : "Logg inn på $sted";
-    $tekst = "Hei!\n\n$avsnitt\n\n$knapp:\n$lenke\n\n"
-        . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
-        . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
-        . 'Del ikke lenken – den er personlig.' . ($type === 'konto' ? '' : ' Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.') . "\n\n"
-        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n" . R_BUNNTEKST . "\n";
-    return ["Innloggingslenke til $sted på tilganger.no", $tekst];
+    $bekreft = $type === 'bekreft';
+    $avsnitt = match ($type) {
+        'ny' => 'Det finnes ikke noe arbeidsområde registrert til denne adressen ennå. Når du har valgt passord, opprettes et tomt arbeidsområde som du blir eier av.',
+        'bekreft' => 'Noen – forhåpentligvis du – ba om å logge inn på tilganger.no med denne e-postadressen.',
+        default => 'Noen – forhåpentligvis du – ba om å velge passord på tilganger.no for denne e-postadressen.',
+    };
+    $tekst = "Hei!\n\n$avsnitt\n\n" . ($bekreft ? 'Bekreft adressen og logg inn' : 'Velg passord') . ":\n$lenke\n\n"
+        . "Lenken virker i 30 minutter og kan brukes én gang.\n\n"
+        . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å åpne lenken.\n\n"
+        . "Del ikke lenken – den er personlig.\n\n"
+        . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innlogging, invitasjoner og varsler du selv slår på.\n" . R_BUNNTEKST . "\n";
+    return [$bekreft ? 'Bekreft e-postadressen din på tilganger.no' : 'Velg passord på tilganger.no', $tekst];
 }
 
 /** @return array{0:string,1:string} */
@@ -769,13 +770,13 @@ function r_eposter(): array
     $linjer = [['type' => 'pakke', 'id' => 'lonn', 'navn' => 'Lønn', 'kat' => 'pakker', 'tekst' => 'Lagt til: Eksempeltjeneste']];
     $ut = [];
     foreach ([
-        'Innlogging på Min side' => r_brev_innlogging("{$url}roller/inn/…", 'konto'),
-        'Innlogging på Ditt arbeidsområde' => r_brev_innlogging("{$url}roller/inn/…", 'inn'),
+        'Nytt eller glemt passord' => r_brev_innlogging("{$url}roller/inn/…", 'inn'),
         'Nytt arbeidsområde' => r_brev_innlogging("{$url}roller/inn/…", 'ny'),
         'Invitasjon til redaktør' => r_brev_invitasjon("{$url}roller/inn/…", 'Eksempel kommune', 'kari@eksempel.no'),
         'Varsel om endringer' => r_brev_varsel($linjer, '…'),
         'Arbeidsområde som ikke er i bruk' => r_brev_inaktiv('Eksempel kommune'),
-        ...(r_maater() === ['passord' => false, 'leverandorer' => []] ? [] : ['Endret innlogging' => r_brev_endring('Passordet ditt er endret. Andre nettlesere er logget ut.')]),
+        ...(r_maater()['leverandorer'] === [] ? [] : ['Bekreft adressen' => r_brev_innlogging("{$url}roller/inn/…", 'bekreft')]),
+        'Endret innlogging' => r_brev_endring('Passordet ditt er endret. Andre nettlesere er logget ut.'),
         'Bekreftelse av tilbakemelding' => r_brev_bekreft('…'),
         'Tilbakemelding til driftsansvarlig' => r_brev_tilbakemelding('kari@eksempel.no', 'Teksten i tilbakemeldingen.'),
     ] as $tittel => [$emne, $tekst]) {
@@ -935,6 +936,15 @@ function r_konto(string $kid): ?array
     return $k === null || ($k['id'] ?? null) === $kid ? $k : r_skadet(rsti('kontoer', "$kid.json"), 'feil id i fila');
 }
 
+function r_sett_kallenavn(array &$k, array $b): void
+{
+    $navn = r_tekst($b['kallenavn'] ?? '', 'kallenavn', 40);
+    unset($k['kallenavn']);
+    if ($navn !== '') {
+        $k['kallenavn'] = $navn;
+    }
+}
+
 function r_lagre_konto(array $k): void
 {
     unset($k['_nokkel']);
@@ -943,7 +953,7 @@ function r_lagre_konto(array $k): void
 
 /**
  * Sletter kontoen (e-postadressen) når den ikke er i bruk: ingen arbeidsområder, invitasjoner eller varsler, og heller ikke
- * favoritter, passord eller koblinger. inaktiv: de tre siste holder ikke på en konto ingen har logget inn på i 12 måneder.
+ * favoritter, Min side eller koblinger. inaktiv: de tre siste holder ikke på en konto ingen har logget inn på i 12 måneder.
  */
 function r_konto_rydd(string $kid, bool $inaktiv = false): bool
 {
@@ -954,11 +964,8 @@ function r_konto_rydd(string $kid, bool $inaktiv = false): bool
     if (($k['arbeidsomrader'] ?? []) !== [] || ($k['invitasjoner'] ?? []) !== [] || ($k['folger']['varsler'] ?? []) !== []) {
         return false;
     }
-    if (!$inaktiv && (($k['folger']['favoritter'] ?? []) !== [] || isset($k['passord']) || ($k['koblinger'] ?? []) !== [])) {
-        return false;
-    }
-    if (!$inaktiv && isset($k['minSide']) && ($k['nokler'] ?? []) !== []) {
-        return false; // innlogget på Min side: skal ikke logges ut fordi en invitasjon trekkes tilbake
+    if (!$inaktiv && (($k['folger']['favoritter'] ?? []) !== [] || isset($k['minSide']) || ($k['koblinger'] ?? []) !== [])) {
+        return false; // minSide: en bruker av Min side skal ikke miste kontoen fordi en invitasjon trekkes tilbake
     }
     r_slett_koblinger($k);
     foreach ($k['nokler'] ?? [] as $h) {
@@ -2224,6 +2231,13 @@ function r_rute(array $d, string $m, bool $hode): array
             r_metode($m, ['POST']);
             return r_logg_ut();
         }
+        if ($n === 2 && $d[1] === 'kallenavn') {
+            r_metode($m, ['PUT']);
+            $k = r_innlogget();
+            r_sett_kallenavn($k, r_kropp());
+            r_lagre_konto($k);
+            return [200, ['kallenavn' => $k['kallenavn'] ?? '']];
+        }
         if ($n === 2 && $d[1] === 'folger') {
             r_metode($m, ['GET', 'PUT']);
             return $m === 'GET' ? [200, r_folger_vis(r_innlogget())] : r_folger_endre();
@@ -2513,7 +2527,35 @@ function r_konto_vis(): array
         }
     }
     usort($ws, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
-    return [200, ['epost' => $k['epost'], 'arbeidsomrader' => $ws, 'innlogging' => r_innlogging_vis($k)]];
+    $drift = array_key_first((array) rk()['skribenter']);
+    $drift = is_int($drift) ? rk()['skribenter'][$drift] : $drift;
+    return [200, ['epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'arbeidsomrader' => $ws, 'innlogging' => r_innlogging_vis($k)]
+        + (strtolower(trim((string) $drift)) === $k['epost'] ? ['bruk' => r_bruk($k['id'])] : [])];
+}
+
+/** Tall for driftsansvarlig (den første skribenten) på Min side: hva andre har lagret, og e-postadressen til eierne som har laget profiler. Aldri navn på eller innhold i arbeidsområdene. */
+function r_bruk(string $kid): array
+{
+    // shortcut: leser alle arbeidsområdene hver gang, lagre tallene ved flere tusen
+    $t = ['arbeidsomrader' => 0, 'medProfiler' => 0, 'profiler' => 0, 'pakker' => 0];
+    $eiere = [];
+    foreach (glob(rsti('arbeidsomrader', '*.json')) ?: [] as $f) {
+        $w = r_uten_skadet(fn() => r_ws(basename($f, '.json')));
+        if ($w === null || r_medlem($w, $kid) !== null) {
+            continue;
+        }
+        $t['arbeidsomrader']++;
+        $t['profiler'] += count($w['roller']);
+        $t['pakker'] += count($w['pakker']);
+        if ($w['roller'] !== []) {
+            $t['medProfiler']++;
+            $eier = array_column($w['medlemmer'], null, 'rolle')['eier']['konto'] ?? '';
+            $eier = r_uten_skadet(fn() => r_konto($eier));
+            $eiere[] = ['epost' => $eier['epost'] ?? null, 'kallenavn' => $eier['kallenavn'] ?? '', 'profiler' => count($w['roller']), 'endret' => r_iso($w['endret'])];
+        }
+    }
+    usort($eiere, fn($a, $b) => strtotime($b['endret']) <=> strtotime($a['endret']));
+    return $t + ['eiere' => $eiere];
 }
 
 /* ---------- favoritter og varsler ---------- */
@@ -2842,7 +2884,7 @@ function r_lenke_til(string $epost, ?array $ekstra = null): array
     }
     r_lagre_lenke(r_hash($token), $data);
     r_laas_opp();
-    if (!r_send_trygt(fn() => r_send_epost($epost, ...r_brev_innlogging($lenke, $type)))) {
+    if (!r_send_trygt(fn() => r_send_epost($epost, ...r_brev_innlogging($lenke, isset($ekstra['kobling']) ? 'bekreft' : $type)))) {
         // Feilen gjelder utsendingen (SMTP-tjeneren), ikke adressen: svaret er det samme for alle adresser, så det sier
         // ikke noe om hvem som har en konto. Lenken som ikke kom fram, slettes.
         r_laas();
@@ -2863,23 +2905,46 @@ function r_lenke_bruk(): array
         $ugyldig();
     }
     $hash = r_hash($token);
-    try {
-        $l = r_lenke($hash);
-    } catch (RFeil $e) {
-        if ($e->kode !== 'skadet') {
-            throw $e;
+    $hent = function () use ($hash, $ugyldig): array {
+        try {
+            $l = r_lenke($hash);
+        } catch (RFeil $e) {
+            if ($e->kode !== 'skadet') {
+                throw $e;
+            }
+            $l = null; // en endret lenkefil gir samme svar som en ukjent lenke (avvisningen står i feilloggen)
         }
-        $l = null; // en endret lenkefil gir samme svar som en ukjent lenke (avvisningen står i feilloggen)
-    }
-    if ($l === null) {
-        $ugyldig();
-    }
-    if ($l['brukt'] !== null) {
-        throw new RFeil('Hver innloggingslenke kan bare brukes én gang. Be om en ny lenke for å logge inn her.', 410, 'brukt', ['minSide' => $l['type'] === 'konto']);
-    }
-    if ((int) $l['utloper'] < time()) {
-        throw new RFeil($l['type'] === 'invitasjon' ? 'Invitasjonen er utløpt. Be eieren sende den på nytt.'
-            : 'Innloggingslenker virker i 30 minutter. Denne lenken er eldre enn det. Be om en ny lenke.', 410, 'utlopt', ['minSide' => $l['type'] === 'konto']);
+        if ($l === null) {
+            $ugyldig();
+        }
+        if ($l['brukt'] !== null) {
+            throw new RFeil('Hver lenke kan bare brukes én gang. Logg inn med passordet ditt, eller be om en ny lenke.', 410, 'brukt', ['minSide' => $l['type'] === 'konto']);
+        }
+        if ((int) $l['utloper'] < time()) {
+            throw new RFeil($l['type'] === 'invitasjon' ? 'Invitasjonen er utløpt. Be eieren sende den på nytt.'
+                : 'Lenker på e-post virker i 30 minutter. Denne lenken er eldre enn det. Be om en ny lenke.', 410, 'utlopt', ['minSide' => $l['type'] === 'konto']);
+        }
+        return $l;
+    };
+    $l = $hent();
+    $k = r_konto((string) $l['konto']);
+    $bundet = isset($l['kobling']) && is_string($b['bind'] ?? null) && hash_equals($l['bind'], r_hash($b['bind']));
+    // Lenken alene logger ikke inn: den er til for å velge passord. Unntakene er en innlogging hos en leverandør som
+    // bekreftes, og en invitasjon til en konto som alt har en innlogging.
+    $nyttPassord = null;
+    if (!$bundet && !($l['type'] === 'invitasjon' && (isset($k['passord']) || ($k['koblinger'] ?? []) !== []))) {
+        $epost = $k['epost'] ?? $l['epost'] ?? $ugyldig();
+        if (!isset($b['passord'])) {
+            return [200, ['velgPassord' => $epost, 'kallenavn' => $k['kallenavn'] ?? '']];
+        }
+        $p = r_passord_form(r_passord_nytt($b['passord'], $epost));
+        r_tekst($b['kallenavn'] ?? '', 'kallenavn', 40); // en feil her skal ikke bruke opp lenken
+        $for = $k['passord'] ?? null;
+        r_grense('passord-ip|' . r_ip(), 60);
+        r_laas_opp(); // hashingen er treg med vilje
+        $nyttPassord = $for !== null && password_verify($p, $for) ? $for : password_hash($p, PASSWORD_DEFAULT);
+        r_laas();
+        $l = $hent(); // kan være brukt imens
     }
     $l['brukt'] = time();
     r_lagre_lenke($hash, $l);
@@ -2902,7 +2967,7 @@ function r_lenke_bruk(): array
             $k['minSide'] = true;
         }
         // Koblingen lages bare i nettleseren som startet innloggingen. Ellers kunne noen fått koblet sin konto til en annens adresse.
-        if (isset($l['kobling']) && is_string($b['bind'] ?? null) && hash_equals($l['bind'], r_hash($b['bind']))) {
+        if ($bundet) {
             r_koble($k, $l['kobling']);
         }
         if ($l['type'] === 'ny' && ($k['arbeidsomrader'] ?? []) === []) {
@@ -2935,9 +3000,25 @@ function r_lenke_bruk(): array
     } else {
         $ugyldig();
     }
+    $endret = $nyttPassord !== null && $nyttPassord !== ($k['passord'] ?? null);
+    $varInne = isset($k['passord']) || $k['nokler'] !== [];
+    if ($nyttPassord !== null && isset($b['kallenavn'])) {
+        r_sett_kallenavn($k, $b);
+    }
+    if ($endret) {
+        foreach ($k['nokler'] as $h) {
+            r_slett(rsti('nokler', "$h.json"));
+        }
+        $k['nokler'] = [];
+        $k['passord'] = $nyttPassord;
+        r_slett(rsti('grenser', r_hash('passord|' . $k['id']) . '.json'));
+    }
     $nokkel = r_ny_nokkel($k);
     r_lagre_konto($k);
-    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'arbeidsomrade' => $aid, 'minSide' => $l['type'] === 'konto']];
+    if ($endret && $varInne) {
+        r_meld_endring($k['epost'], 'Du har valgt nytt passord. Andre nettlesere er logget ut.');
+    }
+    return [200, ['nokkel' => $nokkel, 'epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'arbeidsomrade' => $aid, 'minSide' => $l['type'] === 'konto']];
 }
 
 function r_logg_ut(): array
@@ -2987,7 +3068,7 @@ function r_konto_slett(): array
     $k['arbeidsomrader'] = [];
     $k['invitasjoner'] = [];
     r_slett_koblinger($k);
-    unset($k['folger'], $k['passord'], $k['koblinger'], $k['minSide']);
+    unset($k['folger'], $k['kallenavn'], $k['passord'], $k['koblinger'], $k['minSide']);
     r_lagre_konto($k);
     r_konto_rydd($k['id']);
     return [200, ['slettet' => true]];

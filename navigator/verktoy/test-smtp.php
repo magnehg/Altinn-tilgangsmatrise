@@ -418,17 +418,17 @@ sjekk('innloggingslenke: 202', $r['status'] === 202, $r['status'] . ' ' . substr
 $post = ny_post($KARI);
 sjekk('innloggingslenke: én e-post tatt imot', count($post) === 1, (string) count($post));
 $p = $post[0] ?? ['hoder' => [], 'data' => '', 'raa' => '', 'tekst' => '', 'emne' => '', 'avsender' => '', 'fra' => '', 'til' => [], 'tls' => false];
-sjekk_form('innloggingslenke', $p, $KARI, 'Innloggingslenke til Ditt arbeidsområde på tilganger.no');
+sjekk_form('innloggingslenke', $p, $KARI, 'Velg passord på tilganger.no');
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 preg_match('~^https://navigator\.eksempel\.no/#/roller/inn/([A-Za-z0-9_-]{43})$~m', $tekst, $m);
 $token = $m[1] ?? '';
 sjekk('innloggingslenke: lenken peker til basisUrl og står alene på en linje', $token !== '', $tekst);
-$forventet = "Hei!\n\nDet finnes ikke noe arbeidsområde registrert til denne adressen ennå. Klikker du lenken, opprettes et tomt arbeidsområde som du blir eier av.\n\n"
-    . "Opprett arbeidsområde:\nhttps://navigator.eksempel.no/#/roller/inn/$token\n\n"
-    . "Lenken virker i 30 minutter og kan brukes én gang. Den logger inn nettleseren du åpner den i.\n\n"
-    . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å klikke lenken.\n\n"
-    . "Del ikke lenken – den er personlig. Vil du gi en kollega tilgang, bruk delingslenken (lesetilgang) eller legg kollegaen til som redaktør.\n\n"
-    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på.\n"
+$forventet = "Hei!\n\nDet finnes ikke noe arbeidsområde registrert til denne adressen ennå. Når du har valgt passord, opprettes et tomt arbeidsområde som du blir eier av.\n\n"
+    . "Velg passord:\nhttps://navigator.eksempel.no/#/roller/inn/$token\n\n"
+    . "Lenken virker i 30 minutter og kan brukes én gang.\n\n"
+    . "Ba du ikke om denne lenken? Da kan du se bort fra e-posten. Ingen får tilgang uten å åpne lenken.\n\n"
+    . "Del ikke lenken – den er personlig.\n\n"
+    . "Hilsen\ntilganger.no\n\n--\nDenne e-posten er sendt automatisk og kan ikke besvares. Adressen din brukes bare til innlogging, invitasjoner og varsler du selv slår på.\n"
     . "tilganger.no er et privat initiativ fra Magne Haagen Grøtting.\nTjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.";
 sjekk('innloggingslenke: teksten er nøyaktig som ventet (norsk, æøå, tankestrek)', $tekst === $forventet, "\n" . $tekst);
 $hend = array_map(fn($l) => json_decode($l, true), file("$POST/hendelser.jsonl", FILE_IGNORE_NEW_LINES) ?: []);
@@ -437,7 +437,7 @@ sjekk('innloggingslenke: AUTH PLAIN med riktig bruker og passord, etter STARTTLS
     && ($auth[0]['tls'] ?? false) === true && ($auth[0]['riktig'] ?? false) === true, json_encode($auth));
 $foerTls = array_filter($hend, fn($h) => isset($h['kmd']) && !$h['tls'] && !in_array($h['kmd'], ['EHLO', 'STARTTLS'], true));
 sjekk('innloggingslenke: ingen kommandoer utenom EHLO og STARTTLS før TLS', $foerTls === [], json_encode(array_values($foerTls)));
-$inn = hent('POST', '/api/konto/inn', ['token' => $token]);
+$inn = hent('POST', '/api/konto/inn', ['token' => $token, 'passord' => 'fire blå hester løper']);
 sjekk('innloggingslenke: lenken fra e-posten logger inn', $inn['status'] === 200 && strlen((string) ($inn['json']['nokkel'] ?? '')) > 20, $inn['status'] . ' ' . substr($inn['kropp'], 0, 200));
 $NOKKEL = ['X-Nokkel: ' . ($inn['json']['nokkel'] ?? '')];
 $AID = (string) ($inn['json']['arbeidsomrade'] ?? '');
@@ -447,7 +447,7 @@ $r = hent('POST', '/api/konto/lenke', ['epost' => $KARI]);
 $p = ny_post($KARI)[0] ?? ['tekst' => ''];
 $tekst = rtrim(str_replace("\r\n", "\n", $p['tekst']), "\n");
 sjekk('innloggingslenke for eksisterende konto: 202 og egen tekst', $r['status'] === 202
-    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å logge inn på Ditt arbeidsområde på tilganger.no med denne e-postadressen.\n\nLogg inn på Ditt arbeidsområde:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
+    && str_starts_with($tekst, "Hei!\n\nNoen – forhåpentligvis du – ba om å velge passord på tilganger.no for denne e-postadressen.\n\nVelg passord:\nhttps://navigator.eksempel.no/#/roller/inn/"), $tekst);
 
 /* --- invitasjon --- */
 $r = hent('PUT', "/api/arbeidsomrade/$AID", ['navn' => 'Personal og lønn (se www.svindel.no eller https://svindel.no/x)'], $NOKKEL);
@@ -587,7 +587,7 @@ modus('avvis-mottaker');
 $r = hent('POST', "/api/arbeidsomrade/$AID/redaktorer/$PERID/send", null, $NOKKEL);
 sjekk('invitasjonen sendt på nytt når e-posten ikke kommer fram: 200 med epostFeilet', $r['status'] === 200 && ($r['json']['epostFeilet'] ?? false) === true, $r['status'] . ' ' . substr($r['kropp'], 0, 200));
 modus('normal');
-$godta = hent('POST', '/api/konto/inn', ['token' => $invToken]);
+$godta = hent('POST', '/api/konto/inn', ['token' => $invToken, 'passord' => 'fire blå hester løper']);
 sjekk('invitasjonslenken fra e-posten virker', $godta['status'] === 200, $godta['status'] . ' ' . substr($godta['kropp'], 0, 200));
 
 /* --- r_smtp() direkte: punktum først på linjen, lange linjer, æøå og linjeskift av alle slag --- */

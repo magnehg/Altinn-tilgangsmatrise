@@ -1,6 +1,7 @@
 # tilganger.no – Apache-oppsett (krever mod_rewrite; mod_headers er valgfritt).
 # Virker både i webroten og i en undermappe.
-DirectoryIndex index.html
+# Forsiden sendes av side.php (se «Sidene» under). index.html er reserven hvis den mangler. En RewriteRule for ^$ ga 404 på webhotellet.
+DirectoryIndex side.php index.html
 Options -Indexes
 
 <IfModule mod_rewrite.c>

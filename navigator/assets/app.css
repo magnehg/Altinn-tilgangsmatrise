@@ -893,12 +893,8 @@ html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
 .velg-for button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 40px; padding: 0 12px; white-space: nowrap; }
 .velg-for svg { width: 17px; height: 17px; stroke: currentColor; flex: none; }
 /* Ikon og tekst på alle bredder; når det er trangt, får valget en egen linje under søket. */
-@media (max-width: 1099px) {
-  .topp-indre { flex-wrap: wrap; }
-  .topp-velg { order: 9; flex: 1 0 100%; }
-  .velg-for { display: flex; }
-  .velg-for button { flex: 1 1 auto; }
-}
+@media (max-width: 999px) { .topp-velg { order: 9; flex: 1 0 100%; } }
+@media (min-width: 521px) and (max-width: 999px) { .topp-velg { text-align: right; } }
 @media (min-width: 521px) and (max-width: 700px) { .sok { flex: 1 1 0; min-width: 0; } }
 @media (max-width: 380px) { .velg-for { flex-wrap: nowrap; } .velg-for button { min-width: 0; padding: 0 3px; gap: 4px; font-size: 14px; } }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }

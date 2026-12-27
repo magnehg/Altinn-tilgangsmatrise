@@ -370,8 +370,8 @@ export function modellArbeidsomrade(ws, samlet, x) {
 /** Datakart uten et valgt objekt som har egen rapport: det som vises (statuslinjen og stien), og kildene. */
 export function modellKart(info, x) {
   return grunn('datakart', x, {
-    id: info.id || 'utsnitt', typeNavn: 'Datakart', tittel: info.tittel || 'Datakart',
-    ingress: 'Utsnitt av Datakart: tjenestene på faste plasser etter tema, med lenker til tilgangspakker, tjenesteeiere og roller. Last ned kartet som PNG eller SVG for selve bildet.',
+    id: info.id || 'utsnitt', typeNavn: 'Figurer', tittel: info.tittel || 'Figurer',
+    ingress: 'Utsnitt av Figurer: tjenestene på faste plasser etter tema, med lenker til tilgangspakker, tjenesteeiere og roller. Last ned kartet som PNG eller SVG for selve bildet.',
     felt: [['Valgt', info.valgt || 'Ingenting valgt'], ['Status', info.status || ''], ['Vis i kartet', info.vis || ''], ['Utvalg', x.utvalg]].filter(([, v]) => v),
     seksjoner: [kildeSeksjon('kart', x.kilder, x.hentet)],
   });

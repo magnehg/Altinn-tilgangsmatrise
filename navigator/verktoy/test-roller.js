@@ -16,7 +16,7 @@
  * av og på), ny skreddersydd pakke for rollen (fra offisielle pakker og som enkelttilgang), ny skreddersydd pakke uten rolle fra
  * oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til eksisterende», rolleoversikt, samlet tilgang
  * (tall, overlapp, kilde «Enkelttilgang»), eksport (CSV, JSON, ArchiMate, Word og PDF-utskrift) med innhold, rapporter for én rolle,
- * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis i datakart»
+ * én skreddersydd pakke og hele arbeidsområdet (utskriftsvisning, PDF, Word, ODT, HTML, Markdown, CSV, ODS, også i lesevisningen), «Vis som figur»
  * (alle rollens pakker markert, også dem skreddersydde pakker henter fra, i området med flest, og «Tilgangspakkene fra tilgangsprofilen ligger også i: …»),
  * deling (lesetilgang i en annen nettleserkontekst, ingen endringsknapper, skriving avvises), redaktør via invitasjon,
  * endringslogg med filter, innstillinger (uten valg for utfasede roller), utfasede roller og tjenester i eldre lagrede roller og
@@ -199,7 +199,7 @@ let server;
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden har ingen lenke til claude.ai', await side.evaluate(() => ![...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.textContent.trim() + (a.getAttribute('aria-current') ? '*' : '')));
-  sjekk('toppfeltet: Utforsk / Datakart / Ditt arbeidsområde, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Datakart|Ditt arbeidsområde*', topp.join('|'));
+  sjekk('toppfeltet: Utforsk / Figurer / Ditt arbeidsområde, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Figurer|Ditt arbeidsområde*', topp.join('|'));
   // Områdevelgeren heter .omradevelger i nyere utgaver av index.html (.omrader før); begge godtas, men den må finnes og være skjult.
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.omrader, .omradevelger'].every((s) => { const e = document.querySelector(s); return !!e && !e.checkVisibility(); }) && !document.querySelector('.nokkeltall')));
   sjekk('toppfeltet sier «Ikke innlogget»', /Ikke innlogget/.test(await tekst(side, '#roller-konto')));
@@ -335,6 +335,7 @@ let server;
     // Om-siden: lagre hver del uten endringer. Teksten, tallene og tabellene skal være de samme etterpå.
     await p.goto(BASIS + '/#/om'); await p.waitForSelector('#om-hva .tips-valg button');
     const les = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#innhold .om section')].map((s) => [s.id, {
+      begreper: [...s.querySelectorAll('dl, dt, dd, dd ul')].map((e) => e.tagName).join(),
       tekst: s.textContent.replace(/\s+/g, ''), faste: [...s.querySelectorAll('[data-fast]')].map((e) => e.outerHTML), lenker: [...s.querySelectorAll('a')].map((a) => adr(a.getAttribute('href'))) }])));
     const for_ = await les();
     for (const id of Object.keys(for_)) {
@@ -346,7 +347,7 @@ let server;
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
     sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 10 && !ulike.length, ulike.map((id) => {
-      const k = ['tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
+      const k = ['begreper', 'tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
     await p.fill('#skriv-tittel', 'Hva dette er');
@@ -877,7 +878,7 @@ let server;
   sjekk('samlet: «Tilgangsprofil» har ikon, og hver tjeneste har dokumentikonet foran navnet', ikSamlet.over && ikSamlet.n > 0 && ikSamlet.dok, JSON.stringify(ikSamlet));
   sjekk('samlet: bred tjenestekolonne', await side.evaluate(() => document.querySelector('th.r-kol-tj').getBoundingClientRect().width >= 300));
   const kartHref = adrN(await side.getAttribute('#r-vis-kart', 'href'));
-  sjekk('«Vis i datakart» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);
+  sjekk('«Vis som figur» markerer alle rollens pakker, også dem den skreddersydde pakken henter fra (merk= for hver, fra=rolle)', kartHref === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle', kartHref);
   await bilde(side, 'RS12-samlet-tilgang');
   await ikonsjekk(side, 'samlet tilgang');
   const samIk = await side.evaluate(() => { const r = document.querySelector('#r-samlet-tabell tr.r-overlapp'); return { note: r.querySelector('.r-overlapp-note').textContent, ikoner: r.querySelectorAll('td .k-hl-en svg').length, gamle: document.querySelectorAll('.r-hlvis').length, stiplet: /stiplet kant/.test(document.querySelector('#innhold, main').textContent) }; });
@@ -936,7 +937,7 @@ let server;
   await side.waitForFunction(() => document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 2, null, { timeout: 15000 });
   await side.waitForTimeout(300);
   let kt = await kartTilstand();
-  sjekk('«Vis i datakart» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
+  sjekk('«Vis som figur» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
     && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Tilgangspakker i området fra tilgangsprofilen \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
   await bilde(side, 'RS12b-datakart-rollens-pakker');
   await side.goBack();
@@ -953,7 +954,7 @@ let server;
     await gaa(side, `#/roller/${aid}`);   // samlet tilgang står allerede i adressen: en annen rute først, så den hentes på nytt
     await gaa(side, `#/roller/${aid}/rolle/${rid}/samlet`);
     const href2 = adrN(await side.getAttribute('#r-vis-kart', 'href'));
-    sjekk('«Vis i datakart» med skreddersydd pakke fra flere områder: pakken fra det andre området er med, Altinn-rollen i den eldre pakken er ikke', href2 === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&merk=pakke:a-ordning&fra=rolle', href2);
+    sjekk('«Vis som figur» med skreddersydd pakke fra flere områder: pakken fra det andre området er med, Altinn-rollen i den eldre pakken er ikke', href2 === '#/datakart?merk=pakke:sfo-leder&merk=pakke:skoleleder&merk=pakke:a-ordning&fra=rolle', href2);
     await side.click('#r-vis-kart');
     await side.waitForSelector('.ov-ogsa a', { timeout: 15000 });
     await side.waitForTimeout(300);
@@ -1055,7 +1056,7 @@ let server;
   const skriv = await les.evaluate(async ([a, tok]) => (await fetch(`/api/arbeidsomrade/${a}/roller`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Delingslenke': tok }, body: '{"navn":"x"}' })).status,
     [aid, delt.split('/delt/')[1]]);
   sjekk('lesevisning: skriving med delingslenken avvises', skriv === 401 || skriv === 403, String(skriv));
-  sjekk('lesevisning: «Vis i datakart» markerer alle rollens pakker', (adrN(await les.getAttribute('#r-vis-kart', 'href'))) === kartHref, adrN(await les.getAttribute('#r-vis-kart', 'href')));
+  sjekk('lesevisning: «Vis som figur» markerer alle rollens pakker', (adrN(await les.getAttribute('#r-vis-kart', 'href'))) === kartHref, adrN(await les.getAttribute('#r-vis-kart', 'href')));
   await les.click('#r-se-samlet');
   await les.waitForFunction(() => adr().endsWith('/samlet'));
   await klar(les);

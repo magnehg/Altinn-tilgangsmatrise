@@ -7,13 +7,15 @@ const STI = typeof document !== 'undefined' && !!document.querySelector('meta[na
 /** Mappen nettstedet ligger i («/» eller «/mappe/»), eller '' med #-adresser. Settes foran api/ og assets/. */
 export const ROT = STI ? new URL('../', import.meta.url).pathname : '';
 // Holdes i takt med .htaccess, nginx.conf.eksempel og router.php (test-adresser.js sjekker det).
-export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'datakart', 'endringer', 'sok', 'tips', 'om'];
-const MED_SPORRING = ['omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'datakart', 'endringer'];
+export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om'];
+const MED_SPORRING = ['omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer'];
+// Siden Figurer het Datakart til 0.21.0: koden bruker fortsatt #/datakart, nettleseren viser /figurer, og begge adressene virker.
 const RUTE = new RegExp(`^#/(${SIDER.join('|')})(?=[/?]|$)`);
 
 /** «#/pakke/x» → adressen som står i nettleseren. */
 export function ut(h) {
   if (!STI) return h;
+  h = h.replace(/^#\/datakart(?=\?|$)/, '#/figurer');
   if (/^#\/?$/.test(h)) return ROT;
   const side = (RUTE.exec(h) || [])[1];
   if (!side) return ROT + h;
@@ -23,23 +25,24 @@ export function ut(h) {
 }
 /** En adresse på nettstedet → «#/pakke/x», eller null når den ikke er en av sidene (en fil, API-et eller et annet nettsted). */
 export function inn(href) {
+  if (/^#\/figurer(?=\?|$)/.test(href)) return String(href).replace('figurer', 'datakart');
   if (!STI || String(href).startsWith('#/')) return href;
   if (/^(#|$)/.test(href)) return null;
   let u;
   try { u = new URL(href, location.href); } catch { return null; }
   if (u.origin !== location.origin || !u.pathname.startsWith(ROT)) return null;
-  if (u.hash.startsWith('#/')) return u.hash;
+  if (u.hash.startsWith('#/')) return inn(u.hash);
   const sti = u.pathname.slice(ROT.length).replace(/\/+$/, '');
   if (sti === '' || sti === 'index.html') return '#/';
   const side = sti.split('/')[0];
   if (sti === 'sok') return '#/sok/' + encodeURIComponent(u.searchParams.get('q') || '');
   if (!SIDER.includes(side)) return null;
-  return '#/' + sti + (MED_SPORRING.includes(side) ? u.search : ''); // andre sider har ingen parametre (utm_ og fbclid fra delte lenker)
+  return '#/' + sti.replace(/^figurer$/, 'datakart') + (MED_SPORRING.includes(side) ? u.search : ''); // andre sider har ingen parametre (utm_ og fbclid fra delte lenker)
 }
 /** Adressen i en lenke slik den lagres og sammenlignes: «#/…» for sidene her, ellers som den står. */
 export const lagret = (a) => { const h = a.getAttribute('href'); return (h && inn(h)) || h; };
 /** Adressen siden står på nå, på formen «#/pakke/x». */
-export const naa = () => (STI ? inn(location.href) || '#/' : location.hash);
+export const naa = () => (STI ? inn(location.href) || '#/' : inn(location.hash));
 /** Hel adresse til å dele. */
 export const hel = (h) => location.origin + (STI ? ut(h) : location.pathname + h);
 

@@ -25,7 +25,7 @@ Options -Indexes
     # Bare når noen ber om index.html selv, ikke når Apache slår den opp for forsiden.
     RewriteCond %{THE_REQUEST} /index\.html[?\s]
     RewriteRule ^index\.html$ side.php [L]
-    RewriteRule ^(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|datakart|endringer|sok|tips|om)(/.*)?$ side.php [L]
+    RewriteRule ^(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om)(/.*)?$ side.php [L]
 </IfModule>
 
 # Oppdateringssiden (/api/oppdater) og besøksdrevet oppdatering (/api/oppfrisk) sender svaret før hentingen er

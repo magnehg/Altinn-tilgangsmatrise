@@ -33,12 +33,20 @@ export function tilTekst(felt) {
   }).join('');
   const blokker = [];
   let lost = []; // tekst som ligger rett i feltet, uten avsnitt rundt
-  const tom = () => { if (lost.length) { const p = document.createElement('p'); p.append(...lost.map((n) => n.cloneNode(true))); lost = []; blokker.push(linjer(p).replace(/^(\s*)(- |## )/gm, '$1\\$2')); } };
+  const tom = () => { if (lost.length) { const p = document.createElement('p'); p.append(...lost.map((n) => n.cloneNode(true))); lost = []; blokker.push(linjer(p).replace(/^(\s*)(- |## |::)/gm, '$1\\$2')); } };
   const gaa = (el) => {
     for (const n of el.childNodes) {
       if (n.dataset && n.dataset.fast && n.tagName !== 'SPAN') { tom(); blokker.push(`[[fast:${n.dataset.fast}]]`); continue; }
       if (!/^(P|DIV|H[1-6]|UL|OL|DL|DT|DD|BLOCKQUOTE)$/.test(n.nodeName)) { lost.push(n); continue; }
       tom();
+      if (n.nodeName === 'DL') {
+        for (const d of n.childNodes) { // et begrep som er gjort om til overskrift («Overskrift»-knappen), er fortsatt et begrep
+          const t = /^(DT|H[1-6])$/.test(d.nodeName) && linjer(d).replace(/\s*\n\s*/g, ' ').trim();
+          if (t) blokker.push(':: ' + t); else if (d.nodeName === 'DD') gaa(d); else gaa({ childNodes: [d] });
+        }
+        blokker.push('::');
+        continue;
+      }
       if (/^[UO]L$/.test(n.nodeName)) blokker.push([...n.querySelectorAll('li')].map((li) => '- ' + linjer(li).replace(/\s*\n\s*/g, ' ').trim()).filter((l) => l !== '- ').join('\n'));
       else if (/^(H|DT)/.test(n.nodeName) && !n.querySelector('ul, ol, p, div')) { const t = linjer(n).replace(/\s*\n\s*/g, ' ').trim(); if (t) blokker.push('## ' + t); } else gaa(n);
     }
@@ -68,7 +76,7 @@ export function visSkriv(sted, x, ctx) {
     if (hentet) ctx.settInnFast(felt, x.fast);
     felt.querySelectorAll('[data-fast]').forEach((e) => {
       e.contentEditable = 'false';
-      (e.querySelector('li:last-child') || e).append(h('button', { type: 'button', class: 'skriv-fjern', 'aria-label': 'Fjern feltet', title: 'Fjern feltet', onclick: () => { e.remove(); felt.focus(); husk(); } }, '×'));
+      (e.querySelector('li:last-child, dd:last-child') || e).append(h('button', { type: 'button', class: 'skriv-fjern', 'aria-label': 'Fjern feltet', title: 'Fjern feltet', onclick: () => { e.remove(); felt.focus(); husk(); } }, '×'));
     });
     felt.querySelectorAll('a[href]').forEach((a) => a.setAttribute('href', adr.lagret(a))); // «#/…», som i lagret tekst
     // Lenkene i den faste teksten har adresser; de gjøres om til objekter og sider.

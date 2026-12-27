@@ -289,7 +289,7 @@ function visIngenLagring(venter) {
   if (k) k.hidden = true;
   C.tittel(T.forsideTittel);
   sett(h('div', { class: 'r-smal-side' }, h('div', { class: 'r-kort r-smalt', id: 'r-ingen-lagring' },
-    overlinje(T.forsideOverlinje),
+    overlinje(T.forsideTittel),
     h('h1', { class: 'h1 h1-liten', tabindex: '-1' }, 'Lagring er ikke tilgjengelig her'),
     avsnitt('Ditt arbeidsområde lagrer data i lagringen til denne siden i claude.ai. Det krever at du er innlogget på claude.ai og har tilgang til nettstedet. Resten av tilganger.no – Utforsk og Datakart – virker som vanlig.', 'r-tekst'),
     venter ? avsnitt('Lagringen har ikke svart ennå. Prøv igjen om litt.', 'r-hjelp') : null,

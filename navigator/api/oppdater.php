@@ -72,6 +72,7 @@ function oppd_konfig(): array
         'hengerEtter' => 3600,      // sekunder: en kjøring som har gått lenger, meldes som «henger» i status
         // sekunder: er siste vellykkede henting eldre, sier status «iOrden»: false (trinnvis: 30 timer)
         'maksAlder' => $trinnvis ? 108000 : 86400,
+        'varsleTil' => '',          // e-postadresse som får beskjed når en henting feiler; tom = av
         'logg' => null,             // loggfil (standard: <lagring>/logg/oppdatering.logg)
         'testFraMappe' => null,     // bare for test: bygg fra lagrede rådata i stedet for å hente fra nettet
         'testAltinnData' => null,   //   (som --fra-mappe og --altinn-data på kommandolinjen; bare samlet modus)
@@ -315,6 +316,7 @@ function oppd_rett_avbrutt(array $s, array $k): array
         'lyktes' => false, 'melding' => 'Forrige kjøring stoppet uten å bli ferdig (prosessen ble avsluttet); se loggen.']);
     oppd_skriv_status($s);
     oppd_logg($k, 'FEIL. Forrige kjøring (start ' . oppd_tid((int) $s['sisteSlutt']) . ') stoppet uten å bli ferdig.');
+    oppd_varsle_drift($k, $s['melding']);
     return $s;
 }
 
@@ -329,6 +331,34 @@ function oppd_varsle(array $k): void
     } catch (Throwable $e) {
         r_feillogg('varsler feilet: ' . $e->getMessage());
     }
+}
+
+/**
+ * Valgfritt varsel til den som drifter (varsleTil i konfig): én e-post ved første feil, og ingen flere før en henting har
+ * lyktes. Sendes etter svaret, så pingen ikke venter på e-posttjeneren. Feiler utsendingen, prøves den ved neste feil.
+ */
+function oppd_varsle_drift(array $k, string $melding): void
+{
+    $til = (string) $k['varsleTil'];
+    if ($til === '') {
+        return;
+    }
+    register_shutdown_function(static function () use ($k, $til, $melding): void {
+        try {
+            $s = oppd_les_status();
+            if (!empty($s['driftVarslet']) || ($s['lyktes'] ?? null) === true) {
+                return; // varslet før, eller en ny henting i samme kall har lyktes
+            }
+            r_avslutt_svar();
+            r_send_epost($til, 'tilganger.no: oppdateringen av data stoppet',
+                "Hentingen av nye data fra Altinn stoppet " . (new DateTimeImmutable('now', new DateTimeZone('Europe/Oslo')))->format('d.m.Y \k\l. H.i') . ". De gamle dataene vises fortsatt.\n\n$melding\n\n"
+                . "Et nytt forsøk starter av seg selv. Du får ikke flere e-poster før en henting har lyktes og en ny feiler. Se loggen for detaljer.\n");
+            oppd_skriv_status(['driftVarslet' => time()] + oppd_les_status());
+            oppd_logg($k, 'Varsel om avvik er sendt til den som drifter.');
+        } catch (Throwable $e) {
+            r_feillogg('driftsvarselet feilet: ' . $e->getMessage());
+        }
+    });
 }
 
 /** Selve jobben. Kjøres etter at svaret er sendt, med låsen holdt. */
@@ -354,6 +384,7 @@ function oppd_jobb(array $k, string $type): void
         oppd_skriv_status(array_replace(oppd_les_status(), ['kjorer' => false, 'sisteStart' => $start, 'sisteSlutt' => time(),
             'varighetSek' => time() - $start, 'lyktes' => false, 'melding' => 'Hentingen ble avbrutt; se loggen.']));
         oppd_logg($k, 'FEIL. Avbrutt' . ($feil ? ': ' . $feil['message'] : '.') . ' (' . oppd_minne() . ')');
+        oppd_varsle_drift($k, 'Hentingen ble avbrutt' . ($feil ? ': ' . $feil['message'] : '.'));
     });
     $melding = '';
     $lyktes = false;
@@ -401,12 +432,14 @@ function oppd_jobb(array $k, string $type): void
             $s['sisteFulle'] = $slutt;
         }
         $s['antall'] = $antall;
+        $s['driftVarslet'] = null;
     }
     oppd_skriv_status($s);
     $ferdig = true;
     oppd_logg($k, ($lyktes ? 'Slutt. ' : 'FEIL. ') . $melding . sprintf(' Varighet %.1f s.', microtime(true) - $t0));
     if (!$lyktes) {
         error_log('tilganger.no-oppdatering: ' . $melding);
+        oppd_varsle_drift($k, $melding);
         return;
     }
     oppd_varsle($k);
@@ -464,6 +497,7 @@ function oppd_trinn_avslutt(array $k, array $r, bool $lyktes, string $melding, ?
             $s['sisteFulle'] = $slutt;
         }
         $s['antall'] = $res['antall'];
+        $s['driftVarslet'] = null;
     }
     oppd_skriv_status($s);
     // Grensen per adresse for besøksdrevet oppdatering (api/oppfrisk.php) trengs ikke etter runden.
@@ -568,6 +602,7 @@ function oppd_trinn_ping(array $k, string $A, array $r, bool $besok = false): vo
         \Navigatoren\Bygg\trinn_forkast($A);
         oppd_logg($k, sprintf('FEIL. Runde %s feilet: %s Ingenting er skrevet; de gamle dataene gjelder fortsatt.', $r['id'], $melding));
         error_log('tilganger.no-oppdatering: runde ' . $r['id'] . ' feilet: ' . $melding);
+        oppd_varsle_drift($k, $melding);
     }
     $ferdig = true;
 }

@@ -62,8 +62,7 @@ export const T = {
   smuleRoller: 'Tilgangsprofiler',
 
   /* ---------- RS00 forside ---------- */
-  forsideOverlinje: 'Ditt arbeidsområde',
-  forsideTittel: 'Ditt arbeidsområde: tilgangsprofiler og skreddersydde tilgangspakker',
+  forsideTittel: 'Ditt arbeidsområde',
   forsideIngress: 'Løsningen gjør det mulig å bygge tilgangsprofiler og skreddersydde tilgangspakker for en type ansatt sitt tjenestelige behov, f.eks. Personalleder og Skoleleder. En tilgangsprofil er et utvalg av Altinns tilgangspakker, skreddersydde tilgangspakker og enkelttilganger. Tilgangsprofilen finnes ikke i Altinn, men er en liste for den enkelte bruker, som for eksempel kan benyttes ved oppsett av integrasjoner eller manuell tilgangsstyring.',
   forsideSkreddersydd: 'Skreddersydde tilgangspakker, eksempelvis "Enhetsleder" er ikke en funksjon som eksisterer i Altinn, men noe mange virksomheter (egen empiri) ønsker, for å forenkle tilgangsstyringen.',
   loggInnMedEpost: 'Logg inn med e-post',

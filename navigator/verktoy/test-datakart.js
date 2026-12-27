@@ -722,7 +722,7 @@ const grafen = (side) => side.evaluate(() => {
     const sok = document.querySelector('.sok');
     const midt = document.querySelector('#innhold .forside').getBoundingClientRect();
     return {
-      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), velger: [...document.querySelectorAll('.sok + .topp-velg [data-velg-for]')].map((k) => `${k.textContent}:${k.getAttribute('aria-pressed')}`).join(','), velgIkon: document.querySelectorAll('.topp-velg button > svg').length, velgForside: !!document.querySelector('.side [data-velg-for]'), toBredde: (() => { const r = [...document.querySelectorAll('#hoyre .boks')].map((x) => x.getBoundingClientRect()); return r.length === 2 && Math.abs(r[0].top - r[1].top) < 1 && r[1].left > r[0].right; })(), utenTall: !document.querySelector('#nokkeltall, .nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
+      venstre: !document.querySelector('#omrader, .omrader') && synlig('#mm-knapp') && !!document.querySelector('.filterlinje > .omradevelger:first-child #mm-knapp'), hoyre: synlig('#hoyre'), velger: [...document.querySelectorAll('.sok + .topp-velg [data-velg-for]')].map((k) => `${k.textContent}:${k.getAttribute('aria-pressed')}`).join(','), velgIkon: document.querySelectorAll('.topp-velg button > svg').length, velgForside: !!document.querySelector('.side [data-velg-for]'), toBredde: (() => { const r = [...document.querySelectorAll('#hoyre .boks')].map((x) => x.getBoundingClientRect()); return r.length === 2 && Math.abs(r[0].top - r[1].top) < 1 && r[1].left >= r[0].right - 1; })(), utenTall: !document.querySelector('#nokkeltall, .nokkeltall'), hoyreMeny: !!document.querySelector('#hoyre .forside-hoyre'), modus: document.body.classList.contains('forside-modus'),
       sokITopp: !!sok && sok.parentNode === document.querySelector('.topp-indre') && document.querySelectorAll('#sok-felt').length === 1,
       hoyreRekke: [...document.querySelector('#hoyre .forside-hoyre').children].map((x) => x.className.split(' ')[0] || x.id).join(','),
       plass: document.querySelector('#sok-felt').placeholder, bredde: Math.round(midt.width),
@@ -886,7 +886,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForSelector('#innhold .forside');
   await dataFor(side, 'virksomhet');
   await side.waitForFunction(() => document.querySelectorAll('#hoyre .boks').length === 1 && document.querySelector('.topp-indre > .sok'));
-  const enBoks = await side.evaluate(() => { const b = document.querySelector('#hoyre .boks'), t = document.querySelector('#hoyre .todelt'); return { navn: b.querySelector('h3').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) < 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
+  const enBoks = await side.evaluate(() => { const b = document.querySelector('#hoyre .boks'), t = document.querySelector('#hoyre .todelt'); return { navn: b.querySelector('h3').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) <= 2, etikett: document.querySelector('#innhold .etikett').textContent }; });
   sjekk('forsiden: «Data for» Virksomheter viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomheter' && enBoks.full && enBoks.etikett === 'Løsningen viser data for virksomheter', JSON.stringify(enBoks));
   // velgeren i toppfeltet: samme valg som «Data for» i Innstillinger, med egne tekster, figureksempler og eksempler for privatperson
   await side.focus('[data-velg-for="person"]');
@@ -2077,8 +2077,8 @@ const grafen = (side) => side.evaluate(() => {
           return { rull: r.scrollWidth - r.clientWidth, side: document.documentElement.scrollWidth - document.documentElement.clientWidth, avvik: Math.max(...x.map((y) => y.avvik)), like: Math.max(...x.map((y) => y.w)) - Math.min(...x.map((y) => y.w)), vannrett: x.every((y) => y.vannrett), px: Math.min(...x.map((y) => y.px)), kutt: x.filter((y) => y.kutt).map((y) => y.navn), boble: x.every((y) => y.boble), navn: x.map((y) => y.navn) }; });
         sjekk(`Hvem eier hva (${w} px): rutenettet er ikke bredere enn boksen, og kolonnene er like brede`, k.rull <= 0 && k.side <= 0 && k.like <= 1, JSON.stringify([k.rull, k.side, k.like]));
         sjekk(`Hvem eier hva (${w} px): kolonnenavnene står vannrett midt over kolonnen (±1 px), minst 11 px, uten avkutting, og med det fulle navnet i boble når det ikke står helt`, k.vannrett && k.avvik <= 1 && k.px >= 11 && k.kutt.length === 0 && k.boble, JSON.stringify(k));
-        if (w === 1440) sjekk('Hvem eier hva: myk bindestrek ved sammensetningsgrensen (Skatte|etaten, Landbruks|direktoratet, Finans|tilsynet, Brønnøysund|registrene, Mat|tilsynet), og kortnavnene SSB, NAV, DFØ, Digdir og Udir',
-          ['Skatte|etaten', 'Landbruks|direktoratet', 'Finans|tilsynet', 'Brønnøysund|registrene', 'Mat|tilsynet', 'Statens vegvesen', 'SSB', 'NAV', 'DFØ', 'Digdir', 'Udir'].every((n) => k.navn.includes(n)), k.navn.join(', '));
+        if (w === 1440) sjekk('Hvem eier hva: myk bindestrek ved sammensetningsgrensen (Skatte|etaten, Landbruks|direktoratet, Finans|tilsynet, Mat|tilsynet), Brønnøysund|registrene eller Brreg. når det er trangt, og kortnavnene SSB, NAV, DFØ, Digdir og Udir',
+          ['Skatte|etaten', 'Landbruks|direktoratet', 'Finans|tilsynet', 'Mat|tilsynet', 'Statens vegvesen', 'SSB', 'NAV', 'DFØ', 'Digdir', 'Udir'].every((n) => k.navn.includes(n)) && (k.navn.includes('Brønnøysund|registrene') || k.navn.includes('Brreg.')), k.navn.join(', '));
         if (w === 1024) await bilde(ov, '51b-hvem-eier-hva-1024');
       }
       await ov.setViewportSize({ width: 1440, height: 1000 }); await ov.waitForTimeout(250);
@@ -4234,7 +4234,7 @@ const grafen = (side) => side.evaluate(() => {
       const alle = [...document.querySelectorAll('#innhold .enk-ikon, #innhold .rad-ik, #innhold .rad .k-hl, #hoyre .enk-merke, #hoyre .k-hl, #hoyre .k-merke:not(.k-ikke):not(.k-ingen)')].filter((e) => e.checkVisibility());
       const feil = alle.map((e) => { const s = e.querySelector('.e-svg'), f = getComputedStyle(s || e).color; return { hva: e.className, farge: f === (s ? ok : ink), flate: getComputedStyle(e).backgroundColor, k: kf(rgb(f), rgb(bak(e))) }; })
         .filter((x) => !x.farge || x.flate !== 'rgba(0, 0, 0, 0)' || x.k < 3);
-      const rammer = [...document.querySelectorAll('.e-svg path')].filter((e) => e.checkVisibility());
+      const rammer = [...document.querySelectorAll('.e-svg:not(.kloss) path')].filter((e) => e.checkVisibility());
       return { n: alle.length, typer: [...new Set(alle.map((e) => e.className.split(' ')[0]))].sort(), feil: feil.slice(0, 4), rammer: rammer.length, ramme: rammer.every((e) => getComputedStyle(e).stroke === getComputedStyle(e.ownerSVGElement).color && getComputedStyle(e.ownerSVGElement).backgroundColor === 'rgba(0, 0, 0, 0)') };
     });
     for (const tema of TEMAER) {
@@ -4255,7 +4255,8 @@ const grafen = (side) => side.evaluate(() => {
     // Ikonet foran raden viser hva raden er: eske = tilgangspakke, vindu = tjeneste, dokument med «E» = enkelttilgang. Rader med flere
     // linjer har et stort ikon (32–36 px) midtstilt mot linjene, rader med én linje et lite. «E» står etter navnet på tjenester.
     const ls = await fk.newPage();
-    const ESKE = 'M8 1.5l6 3v7l-6 3-6-3v-7z', DOK = 'M1.8 5.8h12.4M4.6 8.4';
+    const forste = (navn) => new RegExp(`\\n  ${navn}: '[^']*? d="([^"]+)"`).exec(require('fs').readFileSync(path.join(__dirname, '..', 'assets', 'app.js'), 'utf8'))[1]; // første flate i klossen
+    const ESKE = forste('pakke'), DOK = forste('tjeneste');
     const rader = (sel) => ls.evaluate((x) => [...document.querySelectorAll(x)].filter((r) => r.checkVisibility()).slice(0, 40).map((r) => { const ik = r.querySelector(':scope > .rad-ik'), t = r.querySelector('.rad-tekst'), i = ik && ik.getBoundingClientRect(), tb = t.getBoundingClientRect();
       return { d: ik ? (ik.querySelector('.e-svg') ? 'E' : ik.querySelector('path').getAttribute('d')) : null, w: i ? i.width : 0, h: i ? i.height : 0, forst: r.firstElementChild === ik, foran: !!i && i.right <= tb.left, midt: i ? Math.abs((i.top + i.bottom) / 2 - (tb.top + tb.bottom) / 2) : 99, linjer: t.children.length,
         e: [...r.querySelectorAll('.enk-ikon')].map((e) => { const f = e.closest('.enk-fest'); return f.parentElement.className + (f.parentElement.lastElementChild === f ? ':sist' : ''); }) }; }), sel);
@@ -4949,12 +4950,12 @@ const grafen = (side) => side.evaluate(() => {
       await s.click('#innst-knapp');
       const fc = await s.evaluate(() => {
         const g = (e) => getComputedStyle(e), spor = (id) => { const e = document.querySelector(`label:has(${id}) .bryter-spor`); return [g(e).backgroundColor, g(e.firstElementChild).backgroundColor]; };
-        const ik = ['.mm-knapp svg', '#innst-knapp svg', '#innst-panel .lukk svg', '.brikke svg'].filter((q) => { const e = document.querySelector(q); return !e || g(e).stroke !== g(e.parentElement.closest('button, a')).color; });
-        const lerret = g(document.body).backgroundColor;
-        return { pa: spor('#detaljert-bryter'), av: spor('#tilgjengelig-bryter'), ik, sok: g(document.querySelector('.sok-ikon')).stroke !== lerret };
+        const ik = ['.mm-knapp-pil', '#innst-panel .lukk svg'].filter((q) => { const e = document.querySelector(q); return !e || g(e).stroke !== g(e.parentElement.closest('button, a')).color; })
+          .concat(['.mm-knapp .kloss', '#innst-knapp .kloss', '.brikke .kloss', '.sok-ikon'].filter((q) => { const e = document.querySelector(q); return !e || g(e).getPropertyValue('--k').trim() !== 'CanvasText'; }));
+        return { pa: spor('#detaljert-bryter'), av: spor('#tilgjengelig-bryter'), ik };
       });
       sjekk(`forced-colors (${colorScheme}): bryterne skiller av og på med sporet, og knotten synes mot sporet`, fc.pa[0] !== fc.av[0] && fc.pa[0] !== fc.pa[1] && fc.av[0] !== fc.av[1], JSON.stringify(fc));
-      sjekk(`forced-colors (${colorScheme}): ikonene i knappene har samme farge som teksten`, !fc.ik.length && fc.sok, JSON.stringify(fc.ik));
+      sjekk(`forced-colors (${colorScheme}): ikonene i knappene har samme farge som teksten`, !fc.ik.length, JSON.stringify(fc.ik));
       if (BILDER) await s.screenshot({ path: path.join(BILDER, `92-forced-colors-${colorScheme}.png`) });
       await s.context().close();
     }

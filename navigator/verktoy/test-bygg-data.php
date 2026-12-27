@@ -409,7 +409,8 @@ $for = [];
 foreach ($FILER as $f) {
     $for[$f] = md5_file("$AKTIV/$f.json");
 }
-$konfig(['testFraMappe' => "$TMP/finnes-ikke"] + $standard);
+$konfig(['testFraMappe' => "$TMP/finnes-ikke", 'varsleTil' => 'drift@example.no'] + $standard);
+$varsler = static fn(): int => substr_count((string) @file_get_contents("$TMP/lagring/epost.logg"), 'Til: drift@example.no');
 $r = kall('/api/oppdater?tving=1&nokkel=' . $NOKKEL);
 sjekk('tving=1: 202 «startet» selv om minsteavstanden ikke er gått', $r['status'] === 202, $r['kropp']);
 $t0 = microtime(true);
@@ -426,11 +427,16 @@ foreach ($FILER as $f) {
 sjekk('de gamle dataene er urørt etter feilen', $for === $etter && aktiv_datamappe("$KOPI/data") === $AKTIV);
 sjekk('ingen halvferdig mappe igjen etter feilen', !glob("$KOPI/data/.ny-*"));
 sjekk('feilen står i loggen', str_contains((string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg"), 'FEIL. Feilet: Finner ikke'));
+for ($i = 0; $i < 20 && $varsler() === 0; $i++) {
+    usleep(200000);
+}
+sjekk('feilet henting med varsleTil: én e-post til den som drifter, med årsaken', $varsler() === 1 && str_contains((string) file_get_contents("$TMP/lagring/epost.logg"), 'Finner ikke'));
+sjekk('… og Om-siden får vite at serveren varsler', (kall('/api/innlegg')['json']['varslerDrift'] ?? null) === true);
 $r = kall('/api/oppdater?nokkel=' . $NOKKEL);
 sjekk('etter en feil ventes det (ventEtterFeil): «ikke nødvendig ennå»', ($r['json']['status'] ?? '') === 'ikke nødvendig ennå', $r['kropp']);
 
 // Nye data med mye lavere tall enn de gjeldende avvises (her: gjeldende meta later som om det fantes flere tilganger).
-$konfig($standard);
+$konfig(['varsleTil' => 'drift@example.no'] + $standard);
 $gml = (string) file_get_contents("$AKTIV/meta.json");
 file_put_contents("$AKTIV/meta.json", preg_replace('/"tilganger":\d+/', '"tilganger":20000', $gml, 1));
 $r = kall('/api/oppdater?tving=1&nokkel=' . $NOKKEL);
@@ -443,6 +449,8 @@ sjekk('stort fall mot gjeldende data: avvist, pekeren står', $r['status'] === 2
     && aktiv_datamappe("$KOPI/data") === $AKTIV
     && str_contains((string) @file_get_contents("$TMP/lagring/logg/oppdatering.logg"), 'Nye data avvist: mer enn 30 % nedgang (tilganger 20000 → '), $st['kropp']);
 file_put_contents("$AKTIV/meta.json", $gml);
+usleep(500000);
+sjekk('ny feil før en henting har lyktes: ingen ny e-post', $varsler() === 1);
 
 // En kjøring som ble drept uten å skrive sluttstatus (kjorer = true, men ingen holder låsen).
 $sf = "$TMP/lagring/oppdatering-status.json";

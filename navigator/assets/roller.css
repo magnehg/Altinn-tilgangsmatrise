@@ -17,6 +17,7 @@
 
 .r-ik { display: inline-flex; }
 .r-ik svg:not(.kloss) { stroke: currentColor; }
+.r-chip > .r-ik > .kloss { display: block; width: 20px; height: 20px; margin-left: -4px; }
 .r-knapp { padding-inline: 12px; }
 .r-knapp .kloss { --skygge: #0b1614; }
 .r-knapp.primar .kloss { --k: color-mix(in srgb, var(--surface) 80%, var(--accent)); }

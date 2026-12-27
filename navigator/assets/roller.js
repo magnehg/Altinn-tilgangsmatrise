@@ -110,6 +110,7 @@ const overlinje = (tekst, klasse = '', type = null) => h('div', { class: 'r-over
 /** Typen står som skjult tekst: ellers skiller bare kanten en tilgangspakke fra en skreddersydd pakke (WCAG 1.3.1). */
 function chip(type, tekst, ekstra = {}) {
   return h('span', { class: `r-chip r-${type}`, title: ekstra.title || null },
+    type === 'pakke' || type === 'skr' ? h('span', { class: 'r-ik', 'aria-hidden': 'true', html: C.kloss('pakke', 'kl-lys') }) : null,
     type === 'enkelt' ? null : h('span', { class: 'skjult' }, TYPETEKST()[type === 'arolle' ? 'rolle' : type] + ': '), tekst,
     ekstra.finnesIkke ? h('span', { class: 'r-chip-note' }, ` (${T.finnesIkke})`) : null);
 }
@@ -327,7 +328,6 @@ async function visStart() {
     e.note ? avsnitt(e.note, 'r-liten r-dempet') : null);
   sett(h('div', { class: 'r-forside' },
     h('div', { class: 'r-forside-hoved' },
-      overlinje(T.forsideOverlinje),
       h('h1', { class: 'h1', tabindex: '-1' }, T.forsideTittel),
       avsnitt(T.slagord, 'slagord'),
       avsnitt(T.forsideIngress, 'ingress r-ingress'),

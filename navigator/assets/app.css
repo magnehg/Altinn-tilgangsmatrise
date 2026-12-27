@@ -674,6 +674,10 @@ body:has(.samtykke) { padding-bottom: 150px; }
 /* 3D-klossene: lys topp, middels venstre side og mørk høyre side av samme farge (--k). Skyggen går mot den mørkeste av flate og tekst. */
 .kloss { --k: var(--accent); overflow: visible; fill: none; stroke: none; stroke-linejoin: round; stroke-linecap: round; }
 .kl-enkelt, .kl-nal { --k: var(--ok); }
+.kl-lyser .kl-v { fill: #ffc42e; }   /* lyspæra lyser i alle temaer */
+.kl-lyser .kl-h { fill: #eda006; }
+.kl-lyser .kl-topp { fill: #fff3c4; }
+.kl-straale { fill: none; stroke: #e39a00; stroke-width: 4.5; stroke-linecap: round; }
 .kl-t { fill: color-mix(in srgb, var(--k) 45%, #fff); }
 .kl-v { fill: color-mix(in srgb, var(--k) 88%, #000); }
 .kl-h { fill: color-mix(in srgb, var(--k) 48%, var(--skygge, var(--surface))); }

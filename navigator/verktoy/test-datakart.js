@@ -3127,7 +3127,7 @@ const grafen = (side) => side.evaluate(() => {
         herSkjult: h0 && (h0.querySelector('.skjult') || {}).textContent,
         samle: samle && [samle.tagName, samle.textContent.replace(/\s+/g, ' ').trim()],
         forhTittel: forh.querySelector('.mm-f-tittel').textContent, live: (forh.querySelector('[aria-live="polite"]') || {}).className || '',
-        apne: (forh.querySelector('.mm-apne') || {}).getAttribute?.('href'), pakker: pakker.length, aktivPakke: (forh.querySelector('.mm-pakke[aria-current="page"]') || {}).textContent || '',
+        apne: adr(forh.querySelector('.mm-apne')?.getAttribute('href')), pakker: pakker.length, aktivPakke: (forh.querySelector('.mm-pakke[aria-current="page"]') || {}).textContent || '',
         fot: panel.querySelector('.mm-fot').textContent.replace(/\s+/g, ' ').trim(), dk: (panel.querySelector('.mm-fot a[href="/datakart"]') || {}).textContent, minRad: Math.min(...rader) };
     });
     sjekk('megameny: klikk åpner panelet (aria-expanded=true) rett under filterraden, like bredt som innholdet, innenfor vinduet', p.utvidet === 'true' && p.panel.t >= p.linje.b && p.panel.t <= p.linje.b + 16 && p.panel.l === p.linje.l && p.panel.r === p.linje.r && p.panel.b <= p.vh && p.maks <= p.vh - p.panel.t, JSON.stringify([p.panel, p.linje, p.vh, p.maks]));

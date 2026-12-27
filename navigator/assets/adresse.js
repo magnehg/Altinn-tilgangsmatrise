@@ -62,7 +62,7 @@ export function erstatt(h) { if (STI) flytt(h, false); else location.replace(h);
 
 if (STI) {
   /** Gamle #-lenker får den ekte adressen, og parametre siden ikke bruker, tas bort. */
-  const rett = () => { const h = naa(), mal = ut(h); if (h !== '#/' && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
+  const rett = () => { const h = naa(), mal = ut(h); if ((h !== '#/' || location.hash.startsWith('#/')) && location.pathname + location.search + location.hash !== mal) history.replaceState(history.state, '', mal); };
   const sjekk = () => { rett(); if (naa() !== sist) { sist = naa(); meldFra(); } };
   // en gammel #-lenke åpner forsiden først: innholdet derfra skal ikke vises mens den rette siden hentes
   if (location.hash.startsWith('#/')) document.querySelector('#innhold .inn')?.remove();

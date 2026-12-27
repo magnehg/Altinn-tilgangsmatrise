@@ -62,8 +62,10 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   await ny.waitForSelector('#innhold:not([aria-busy]) .h1');
   sjekk('Ctrl-klikk åpner den ekte adressen i ny fane', !ny.url().includes('#') && await sti() === pakke, ny.url());
   await ny.close();
+  await p.evaluate(() => { location.hash = '#/'; }); await h1('Få oversikt!');
+  sjekk('#/ på en underside gir forsidens adresse', await sti() === ROT, await sti());
   await p.goto(BASIS + '/pakke/a-ordning?fbclid=1&utm_source=x'); await h1('A-ordningen');
-  sjekk('parametre fra delte lenker stopper ikke siden', true);
+  sjekk('parametre fra delte lenker fjernes', await sti() === ROT + 'pakke/a-ordning', await sti());
 
   // Hemmelige nøkler skal aldri i en sti: de ville havnet i serverloggen.
   const sendt = [];

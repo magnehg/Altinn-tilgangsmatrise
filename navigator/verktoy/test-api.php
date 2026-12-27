@@ -652,7 +652,7 @@ $vv = hent('GET', '/api/enkelttilganger?for=virksomhet')['json']['antall']['tjen
 $uten = count(array_filter($a3, fn($t) => $t['enkeltvis'] && ($t['gjelderFor'] ?? []) === []));
 sjekk('for=person/virksomhet følger availableForType; tjenester uten den er med i begge', $vp < 1700 && $vv < 1700 && $vp >= $uten && $vv >= $uten && $vp + $vv >= 1700,
     "$vp / $vv / uten $uten");
-sjekk('meta har enkelttilgangene for virksomhet og person (som /api/enkelttilganger)', $m['utvalg']['enkelttilgangerPer'] === ['Organisasjon' => $vv, 'Person' => $vp]);
+sjekk('meta har enkelttilgangene for virksomhet og person; de uten «Gjelder for» telles ikke for person', $m['utvalg']['enkelttilgangerPer'] === ['Organisasjon' => $vv, 'Person' => $vp - $uten]);
 sjekk('meta utvalg følger for= (som /api/enkelttilganger)', (hent('GET', '/api/meta?for=person')['json']['utvalg']['enkelttilganger'] ?? -1) === $vp);
 
 echo "listene bak nøkkeltallene (/api/tjenester og /api/rolleliste)\n";

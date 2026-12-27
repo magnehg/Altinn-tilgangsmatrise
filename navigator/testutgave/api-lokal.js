@@ -290,7 +290,7 @@ export function lagApi({ hent }) {
     return {
       for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
       omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
-      enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: enkelt('Person') },
+      enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: delegerbare.filter((t) => (t.gjelderFor || []).length && tjenesteGjelder(t, 'Person')).length },
     };
   }
   function ruteMeta(D, P) {

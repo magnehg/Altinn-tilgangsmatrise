@@ -24,7 +24,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.13.3';
+const APPVERSJON = '0.13.4';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2435,10 +2435,15 @@ function listeRoller(d, f) {
   const kjente = new Set(ROLLELISTE_GRUPPER.map(([g]) => g));
   const grupper = [...ROLLELISTE_GRUPPER, ['annen', 'Andre roller']]
     .map(([g, navn]) => ({ g, navn, r: d.roller.filter((r) => (g === 'annen' ? !kjente.has(r.gruppe) : r.gruppe === g) && passer(r)) })).filter((x) => x.r.length);
-  const n = grupper.reduce((s, g) => s + g.r.length, 0);
+  // Vergemålsområdene og rollene i Digitalt dødsbo telles ikke i nøkkeltallet Roller. De fleste områdene er det samme som en tilgangspakke.
+  const andre = [['vergemal', 'Vergemålsområder', 'område', 'områder'], ['dodsbo', 'Digitalt dødsbo', 'rolle', 'roller']]
+    .map(([g, navn, en, fl]) => ({ g, navn, en, fl, r: d.andre.filter((r) => r.gruppe === g && passer(r)) })).filter((x) => x.r.length);
+  const n = [...grupper, ...andre].reduce((s, g) => s + g.r.length, 0);
   const html = grupper.map((g) => kortGruppe(esc(g.navn), pl(g.r.length, 'rolle', 'roller'), g.r.map((r) => radHtml(lenke('rolle', r.id),
-    sok ? uthev(r.navn, f.q.trim()) : esc(r.navn), g.g === 'er' || !r.visningskilde ? [] : [esc(r.visningskilde)], `<span class="liste-tall">${esc(rollePakkeTekst(r))}</span>`, rolleType(r))).join(''), 'lr-' + g.g)).join('');
-  return { html: html || ingenTreff('roller'), n, status: n ? pl(n, 'rolle', 'roller') : 'Ingen roller passer med filteret.' };
+    sok ? uthev(r.navn, f.q.trim()) : esc(r.navn), g.g === 'er' || !r.visningskilde ? [] : [esc(r.visningskilde)], `<span class="liste-tall">${esc(rollePakkeTekst(r))}</span>`, rolleType(r))).join(''), 'lr-' + g.g)).join('')
+    + andre.map((g) => kortGruppe(esc(g.navn), pl(g.r.length, g.en, g.fl), g.r.map((r) => radHtml(r.pakke ? lenke('pakke', r.pakke) : lenke('rolle', r.id),
+      sok ? uthev(r.navn, f.q.trim()) : esc(r.navn), r.beskrivelse ? [esc(r.beskrivelse)] : [], `<span class="liste-tall">${r.antallTjenester ? pl(r.antallTjenester, 'tjeneste', 'tjenester') : 'Ingen tjenester'}</span>`, g.g === 'vergemal' ? 'vergemal' : null)).join(''), 'lr-' + g.g)).join('');
+  return { html: html || ingenTreff('roller'), n, status: n ? (andre.length ? `${fmt(n)} roller og områder` : pl(n, 'rolle', 'roller')) : 'Ingen roller passer med filteret.' };
 }
 
 /** Sidene: tekstene og hvordan listen tegnes. data er svaret fra API-et (tjenester og rolleliste) eller null. */
@@ -2498,17 +2503,20 @@ ${alle ? '' : '<p>Tjenestene har ingen gruppe i kildene. Med «Data for» viser 
     default: {
       // Med «Data for» viser listen bare rollene som gjelder; tekstene nevner bare dem.
       const er = d.roller.filter((r) => r.gruppe === 'er').length;
+      const iGruppe = (g) => d.andre.filter((r) => r.gruppe === g).length;
       return {
         etikett: 'Roller', h1: 'Roller', smule: 'Roller', sokNavn: 'Søk i rollene',
-        ingress: tilstand.for === 'person' ? 'Privatperson fra Folkeregisteret. Den som har rollen, får tilgangspakkene som følger av den automatisk.'
-          : alle ? 'Roller i Enhetsregisteret, Privatperson fra Folkeregisteret og Konkursbo administrator. Den som har en rolle, får tilgangspakkene som følger av den automatisk.'
+        ingress: tilstand.for === 'person' ? 'Privatperson fra Folkeregisteret, vergemålsområder og roller i Digitalt dødsbo. Den som har rollen, får tilgangspakkene som følger av den automatisk.'
+          : alle ? 'Roller i Enhetsregisteret, Privatperson fra Folkeregisteret, Konkursbo administrator, vergemålsområder og roller i Digitalt dødsbo. Den som har en rolle, får tilgangspakkene som følger av den automatisk.'
             : 'Roller i Enhetsregisteret og Konkursbo administrator. Den som har en rolle, får tilgangspakkene som følger av den automatisk.',
-        fakta: [[d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller'], ...(er ? [[er, 'Roller i Enhetsregisteret']] : []), [d.roller.filter((r) => r.antallPakker || r.antallPerKonkursbo).length, 'Gir tilgangspakker']],
+        fakta: [[d.antall.roller, d.antall.roller === 1 ? 'Rolle' : 'Roller'], ...(er ? [[er, 'Roller i Enhetsregisteret']] : []), [d.roller.filter((r) => r.antallPakker || r.antallPerKonkursbo).length, 'Gir tilgangspakker'],
+          ...[[iGruppe('vergemal'), 'Vergemålsområder'], [iGruppe('dodsbo'), 'Digitalt dødsbo']].filter(([x]) => x)],
         felt: [sokFeltHtml('liste-q', 'Søk i rollene', 'Navn på rollen', f.q)],
         tegn: () => listeRoller(d, f),
         om: ['Om rollene', 'Hva er en rolle?', `<p>En rolle i Enhetsregisteret følger av registeret. Den som er oppført med rollen, får tilgangspakkene automatisk.</p>
 <p>Privatperson kommer fra Folkeregisteret. Konkursbo administrator gis av bostyreren.</p>
-<p>Vergemålsområder er slått sammen med tilgangspakkene sine. Tekniske koblinger og koder i reglene telles ikke.</p>
+<p>Vergemålsområder kommer fra Vergemålsregisteret. De fleste er det samme som en tilgangspakke, og lenken går dit. Roller i Digitalt dødsbo kommer fra domstolene.</p>
+<p>Disse to telles ikke i antall roller. Tekniske koblinger og koder i reglene er ikke med.</p>
 <p><a href="#/om/roller">Mer om roller og tilgangspakker</a></p>`],
       };
     }

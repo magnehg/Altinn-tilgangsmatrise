@@ -677,6 +677,13 @@ foreach (['' => 'alle', '?for=person' => 'person', '?for=virksomhet' => 'virksom
         && ($rl['antall']['roller'] ?? -1) === ($u['roller'] ?? -2) && count($rl['roller'] ?? []) === $antR
         && $grupper === $rolleGrupper && har_nokler($rl['roller'][0] ?? null, ['id', 'navn', 'beskrivelse', 'gruppe', 'visningskilde', 'antallPakker', 'antallPerKonkursbo']),
         json_encode([$rl['antall'] ?? null, $grupper]));
+    $andre = $rl['andre'] ?? null;
+    sjekk("rolleliste ($gf): vergemålsområdene og rollene i Digitalt dødsbo står for seg", is_array($andre)
+        && array_count_values(array_column($andre, 'gruppe')) == ($gf === 'virksomhet' ? [] : ['vergemal' => 45, 'dodsbo' => 4]), json_encode(array_count_values(array_column($andre ?? [], 'gruppe'))));
+    foreach ($gf === 'alle' ? array_filter($andre ?? [], fn($x) => in_array($x['id'], ['husbanken-bostotte', 'skatteetaten-innkreving', 'urn:domstolene:digitaltdodsbo:skifteattest'], true)) : [] as $x) {
+        $n = $x['pakke'] !== null ? hent('GET', '/api/pakke/' . $x['pakke'])['json']['antall']['tjenester'] ?? -1 : hent('GET', '/api/rolle/' . rawurlencode($x['id']))['json']['antall']['direkteTilganger'] ?? -1;
+        sjekk("rolleliste: {$x['navn']} har samme antall tjenester som siden sin", $x['antallTjenester'] === $n, json_encode([$x, $n]));
+    }
 }
 $tjA = hent('GET', '/api/tjenester')['json'];
 $navnT = array_column($tjA['eiere'] ?? [], 'navn');

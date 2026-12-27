@@ -981,9 +981,10 @@ const grafen = (side) => side.evaluate(() => {
         await rolig(side);
         const l = await side.evaluate(() => ({ h1: document.querySelector('#innhold .h1').textContent, fokus: document.activeElement === document.querySelector('#innhold .h1'),
           status: document.querySelector('#liste-status').textContent, live: document.querySelector('#liste-status').getAttribute('aria-live'), rader: document.querySelectorAll('#liste-innhold .rad').length,
+          andre: document.querySelectorAll('[aria-labelledby=lr-vergemal] .rad, [aria-labelledby=lr-dodsbo] .rad').length, // telles ikke i nøkkeltallet Roller
           smule: document.querySelector('#smuler').textContent, etikett: document.querySelector('#innhold .etikett').textContent, hoyre: (document.querySelector('#hoyre .etikett') || {}).textContent || '',
           tittel: document.title }));
-        sjekk(`#/${rute} (${gf}): listen viser ${t.v} som /api/meta`, l.h1 === h1 && forsteTall(l.status) === t.v && l.rader === t.v,
+        sjekk(`#/${rute} (${gf}): listen viser ${t.v} som /api/meta`, l.h1 === h1 && forsteTall(l.status) === l.rader && l.rader - l.andre === t.v,
           JSON.stringify({ tall: t.v, ...l }));
         sjekk(`#/${rute} (${gf}): fokus på overskriften, statuslinje med aria-live, brødsmuler, etikett og «Om …»`, l.fokus && l.live === 'polite' && l.smule === 'Oversikt' + h1 && l.etikett.endsWith('data for ' + { alle: 'alle', person: 'privatperson', virksomhet: 'virksomheter' }[gf]) && /^Om /.test(l.hoyre) && l.tittel === h1 + ' – tilganger.no', JSON.stringify(l));
       }
@@ -1055,7 +1056,8 @@ const grafen = (side) => side.evaluate(() => {
     const rg = await side.evaluate(() => ({ g: [...document.querySelectorAll('#liste-innhold .liste-gruppe')].map((s) => s.querySelector('h2').textContent + ':' + s.querySelectorAll('.rad').length),
       dl: [...document.querySelectorAll('#liste-innhold .rad')].filter((r) => r.getAttribute('href') === '#/rolle/daglig-leder').map((r) => r.textContent)[0] || '',
       kb: [...document.querySelectorAll('#liste-innhold .rad')].filter((r) => r.getAttribute('href') === '#/rolle/innbygger-konkursbo-administrator').map((r) => r.textContent)[0] || '', tekst: document.querySelector('#innhold').textContent + document.querySelector('#hoyre').textContent }));
-    sjekk('#/rolleliste: 41 roller gruppert i Roller i Enhetsregisteret (39), Privatperson (1) og Konkursbo (1)', rg.g.join('|') === 'Roller i Enhetsregisteret:39|Privatperson:1|Konkursbo:1', rg.g.join('|'));
+    sjekk('#/rolleliste: 41 roller gruppert i Roller i Enhetsregisteret (39), Privatperson (1) og Konkursbo (1), og så vergemålsområder (45) og Digitalt dødsbo (4)', rg.g.join('|') === 'Roller i Enhetsregisteret:39|Privatperson:1|Konkursbo:1|Vergemålsområder:45|Digitalt dødsbo:4', rg.g.join('|'));
+    sjekk('#/rolleliste: et vergemålsområde lenker til tilgangspakken sin', await side.locator('#lr-vergemal').locator('xpath=ancestor::section').locator('a[href="#/pakke/vergemal-husbanken-bostotte"]').count() === 1);
     sjekk('#/rolleliste: antall tilgangspakker som følger av rollen (Daglig leder 134, Konkursbo administrator per konkursbo)', /134 tilgangspakker/.test(rg.dl) && /3 tilgangspakker per konkursbo/.test(rg.kb), JSON.stringify([rg.dl, rg.kb]));
     sjekk('#/rolleliste: ordbruken følger navnereglene', !/Altinn-rolle|roller i Altinn|tilleggspakke/i.test(rg.tekst), (rg.tekst.match(/.{0,30}(Altinn-rolle|roller i Altinn|tilleggspakke).{0,30}/i) || [''])[0]);
     await side.fill('#liste-q', 'leder');
@@ -4751,11 +4753,11 @@ const grafen = (side) => side.evaluate(() => {
 
     // rollelisten, siden til tjenesteeieren og rollesiden følger «Data for»
     const antEier = {}, antRolle = {};
-    for (const [f, n, ord, uten] of [['alle', 41, /Enhetsregisteret, Privatperson fra Folkeregisteret og Konkursbo/, /^$/], ['virksomhet', 40, /Enhetsregisteret og Konkursbo/, /Privatperson/], ['person', 1, /^Privatperson fra Folkeregisteret/, /Enhetsregisteret|Konkursbo/]]) {
+    for (const [f, n, ord, uten] of [['alle', 41, /Enhetsregisteret, Privatperson fra Folkeregisteret, Konkursbo/, /^$/], ['virksomhet', 40, /Enhetsregisteret og Konkursbo/, /Privatperson|[Vv]ergemål|dødsbo/], ['person', 1, /^Privatperson fra Folkeregisteret/, /Enhetsregisteret|Konkursbo/]]) {
       const s = await nySide({}, { 'navigator-for': f });
       s.on('pageerror', (e) => kfeil.push(e.message));
       await gaaK(s, '#/rolleliste');
-      const rl = await s.evaluate(() => ({ ingress: document.querySelector('#innhold .ingress').textContent, rader: document.querySelectorAll('#innhold a.rad').length, fakta: document.querySelector('#innhold .fakta').innerText.replace(/\s+/g, ' ') }));
+      const rl = await s.evaluate(() => ({ ingress: document.querySelector('#innhold .ingress').textContent, rader: [...document.querySelectorAll('#innhold a.rad')].filter((r) => !r.closest('[aria-labelledby=lr-vergemal], [aria-labelledby=lr-dodsbo]')).length, fakta: document.querySelector('#innhold .fakta').innerText.replace(/\s+/g, ' ') }));
       const nk = await s.evaluate(async (g) => (await (await fetch('api/meta?for=' + g)).json()).utvalg.roller, f);
       sjekk(`«Data for» [${f}]: rollelisten viser ${n} ${n === 1 ? 'rolle' : 'roller'} som /api/meta, og teksten nevner bare dem`, rl.rader === n && nk === n && ord.test(rl.ingress) && (uten.source === '^$' || !uten.test(rl.ingress + rl.fakta)) && !/\b0 /.test(rl.fakta), JSON.stringify([rl, nk]));
       await gaaK(s, '#/eier/skatteetaten');

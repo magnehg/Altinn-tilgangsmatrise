@@ -1018,13 +1018,25 @@ const ROLLELISTE_ORDEN = ['er' => 0, 'folkeregisteret' => 1, 'konkursbo' => 2];
  * sortert etter gruppe og navn.
  * antallPakker teller tilgangspakkene som følger av rollen og vises med for=. antallPerKonkursbo er pakkene en
  * konkursbo-administrator får for hvert konkursbo (uten filter, som på rollesiden).
+ * andre er vergemålsområdene og rollene i Digitalt dødsbo, som ikke telles i nøkkeltallet. pakke er tilgangspakken
+ * vergemålsområdet er det samme som (eller null), og antallTjenester er tjenestene den eller rollen selv gir.
  */
 function rute_rolleliste(array $D): array
 {
     $f = filtre();
-    $ut = [];
+    $ut = $andre = [];
     foreach ($D['roller'] as $r) {
-        if (!rolle_telles($r) || !rolle_gjelder($r, $f['gruppe'])) {
+        if (!rolle_gjelder($r, $f['gruppe'])) {
+            continue;
+        }
+        if (in_array($r['gruppe'] ?? '', ['vergemal', 'dodsbo'], true)) {
+            $pakke = rolle_omdiriger($D, $r)['id'] ?? null;
+            $andre[] = ['id' => $r['id'], 'navn' => $r['navn'], 'beskrivelse' => $r['beskrivelse'] ?? '', 'gruppe' => $r['gruppe'], 'pakke' => $pakke,
+                'antallTjenester' => $pakke !== null ? count(pakke_tilganger($D, $D['pakker'][$pakke]))
+                    : count(array_filter(array_keys($D['perRolle'][$r['id']] ?? []), fn($tid) => isset($D['tjenester'][$tid]) && tjeneste_gjelder($D['tjenester'][$tid], $f['gruppe'])))];
+            continue;
+        }
+        if (!rolle_telles($r)) {
             continue;
         }
         $n = 0;
@@ -1037,10 +1049,12 @@ function rute_rolleliste(array $D): array
     }
     usort($ut, fn($a, $b) => (ROLLELISTE_ORDEN[$a['gruppe'] ?? ''] ?? 9) <=> (ROLLELISTE_ORDEN[$b['gruppe'] ?? ''] ?? 9)
         ?: sammenlign_norsk($a['navn'], $b['navn']));
+    usort($andre, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
     return [
         'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
         'antall' => ['roller' => count($ut)],
         'roller' => $ut,
+        'andre' => $andre,
     ];
 }
 

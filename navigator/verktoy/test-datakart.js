@@ -1224,7 +1224,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
     await bilde(side, '15c-liste-pakker');
     const og2 = await side.$$eval('#liste-omrade optgroup', (g) => g.map((x) => x.label + ':' + x.children.length));
-    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Virksomheter og Privatpersoner', og2.length === 2 && /^Virksomheter:\d+$/.test(og2[0]) && /^Privatpersoner:\d+$/.test(og2[1]), og2.join('|'));
+    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Samlinger, Virksomheter og Privatpersoner', og2.length === 3 && og2[0] === 'Samlinger:7' && /^Virksomheter:\d+$/.test(og2[1]) && /^Privatpersoner:\d+$/.test(og2[2]), og2.join('|'));
     await side.selectOption('#liste-omrade', 'administrere-tilganger');
     await side.waitForFunction(() => adr() === '#/pakker?omrade=administrere-tilganger');
     const pf = await side.evaluate(() => ({ g: document.querySelectorAll('#liste-innhold .liste-gruppe').length, r: document.querySelectorAll('#liste-innhold .rad').length, status: document.querySelector('#liste-status').textContent }));

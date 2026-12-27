@@ -1031,6 +1031,11 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForFunction(() => decodeURIComponent(adr()) === '#/omrader?q=vergemål');
     const ov = await side.evaluate(() => [...document.querySelectorAll('#liste-innhold .rad')].map((r) => r.textContent));
     const ovg = await side.$$eval('#liste-innhold .liste-under', (h) => h.map((x) => x.textContent).join('|'));
+    sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ovg === 'Vergemål', ov.length + ' ' + ovg);
+    await side.fill('#liste-q', 'zzzz');
+    await side.waitForFunction(() => adr() === '#/omrader?q=zzzz');
+    const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
+    sjekk('#/omrader: null treff med «Data for: Alle» gir ikke tipset om «Data for»', /Ingen områder passer/.test(ot) && !/Data for/.test(ot), ot);
     const saml = await side.evaluate(async () => {
       const vent = async (s, ok = () => true) => { for (let i = 0; i < 160; i++) { const e = document.querySelector(s); if (e && ok(e)) return e; await new Promise((r) => setTimeout(r, 50)); } return null; };
       const gaa = (h) => { location.hash = h; };
@@ -1043,11 +1048,6 @@ const grafen = (side) => side.evaluate(() => {
     });
     sjekk('samlinger: Vergemål og Digitalt dødsbo står først i søket, Vergemål kan velges i filteret for pakkene, og Digitalt dødsbo har egen side', saml.v === 's-samling #/omrader?gruppe=vergemal' && saml.d === 's-samling #/rolleliste?gruppe=dodsbo' && !/samling/.test(saml.ingen)
       && saml.p === '41 tilgangspakker i 15 fullmaktsområder' && saml.b === 'Digitalt dødsbo 4 roller og 4 tjenester' && saml.t === '#/rolleliste', JSON.stringify(saml));
-    sjekk('#/omrader: søket finner også gruppen (vergemål)', ov.length > 5 && ovg === 'Vergemål', ov.length + ' ' + ovg);
-    await side.fill('#liste-q', 'zzzz');
-    await side.waitForFunction(() => adr() === '#/omrader?q=zzzz');
-    const ot = await side.evaluate(() => document.querySelector('#liste-innhold').textContent);
-    sjekk('#/omrader: null treff med «Data for: Alle» gir ikke tipset om «Data for»', /Ingen områder passer/.test(ot) && !/Data for/.test(ot), ot);
     // Nivåene: Privatperson viser alt under seg, Innbygger bare sitt, og en ukjent gruppe gir hele listen
     const omrData = (await side.evaluate(async () => (await (await fetch('/api/omrader')).json()))).filter((o) => o.gruppetype === 'Person' && o.pakker.length);
     const nivaa = async (g, h1) => { await side.evaluate((x) => { location.hash = '#/omrader?gruppe=' + x; }, g);

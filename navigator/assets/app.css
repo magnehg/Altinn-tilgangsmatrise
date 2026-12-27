@@ -1588,6 +1588,13 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 .saml-boks:hover { background: var(--accentSoft); }
 .saml-boks[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--ink); }
 .til-kart [data-saml-vis][aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.boble:has(> .saml-linje) { max-width: min(460px, calc(100vw - 16px)); gap: 2px; }
+.saml-linje { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.saml-linje > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saml-linje .saml-ulik { flex: none; padding: 0 8px; font-size: 13px; }
+.saml-boks:hover .saml-ulik { background: var(--surface); }
+.saml-dialog[open] { display: flex; flex-direction: column; max-height: min(85vh, 900px); }
+.saml-dialog .tf-dialog-rull { overflow: auto; padding: 0 0 8px; }
 .saml-boks:disabled { border-style: dashed; background: none; color: var(--muted); cursor: default; }
 @container (max-width: 599px) {
   .saml-figur { grid-template: "a b" "midt midt" / minmax(0, 1fr) minmax(0, 1fr); gap: 22px 12px; align-items: end; }

@@ -1101,6 +1101,17 @@ const grafen = (side) => side.evaluate(() => {
     }
     await side.click('.saml-b-ulike');
     sjekk('sammenligning: boksen i figuren viser bare tjenestene i den', await side.evaluate((n) => /vis=ulike/.test(adr()) && document.querySelector('.saml-b-ulike').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#saml-liste .kort').length === 1 && document.querySelector('#saml-status').textContent.startsWith(`Viser ${n} `), fasit.ulik));
+    // Boblen ved en boks og vinduet med hele listen
+    await side.mouse.move(0, 0);
+    await side.hover('.saml-b-like');
+    await side.waitForSelector('#boble [data-saml-alle]');
+    sjekk('sammenligning: boblen viser åtte tjenester og hvor mange det er til', await side.evaluate((n) => document.querySelectorAll('#boble .saml-linje').length === 8 && document.querySelector('#boble [data-saml-alle]').textContent.replace(/\D/g, '') === String(n - 8), fasit.lik));
+    await side.click('#boble [data-saml-alle]');
+    await side.waitForSelector('dialog.saml-dialog[open]');
+    sjekk('sammenligning: «og … til» åpner hele listen, og boblen lukkes', await side.evaluate((n) => document.querySelectorAll('.saml-dialog .rad').length === n && document.querySelector('#boble').hidden, fasit.lik));
+    await side.keyboard.press('Escape');
+    sjekk('sammenligning: fokus går tilbake til boksen når listen lukkes', await side.evaluate(() => !document.querySelector('.saml-dialog') && document.activeElement.classList.contains('saml-b-like')));
+    await side.mouse.move(0, 0);
     await side.click('[data-saml-vis="forskjeller"]');
     await bilde(side, '15b-sammenlign');
     if (await side.$('#saml-liste [data-vis-alle]')) {

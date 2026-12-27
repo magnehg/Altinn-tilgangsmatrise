@@ -1079,11 +1079,57 @@ const grafen = (side) => side.evaluate(() => {
     await side.focus('#saml-b');
     await side.selectOption('#saml-b', PB);
     await side.waitForSelector('[data-saml-vis]');
-    const samlTall = () => side.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-saml-vis]')].map((k) => [k.dataset.samlVis, Number(k.textContent.match(/\((.*)\)/)[1].replace(/\D/g, ''))])));
+    const samlTall = () => side.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-saml-vis]:has(.saml-n)')].map((k) => [k.dataset.samlVis, Number(k.querySelector('.saml-n').textContent.replace(/\D/g, ''))])));
     const st = await samlTall();
-    sjekk('sammenligning: antallet ulike, bare i A, bare i B og like stemmer med API-et', st.forskjeller === fasit.ulik + fasit.a + fasit.b && st.a === fasit.a && st.b === fasit.b && st.like === fasit.lik && fasit.ulik > 0 && fasit.lik > 0, JSON.stringify([st, fasit]));
+    sjekk('sammenligning: antallet ulike, bare i A, bare i B og like stemmer med API-et', st.forskjeller === fasit.ulik + fasit.a + fasit.b && st.a === fasit.a && st.b === fasit.b && st.ulike === fasit.ulik && st.like === fasit.lik && fasit.ulik > 0 && fasit.lik > 0, JSON.stringify([st, fasit]));
     sjekk('sammenligning: valget står i adressen og fokus blir på feltet', await side.evaluate(([a, b]) => adr() === `#/sammenlign?a=${a}&b=${b}` && document.activeElement.id === 'saml-b', [PA, PB]));
-    sjekk('sammenligning: forskjellen står som tekst på raden', await side.evaluate(() => /^Bare [AB]: \S/.test(document.querySelector('.saml-ulik').textContent)));
+    sjekk('sammenligning: forskjellen står som tekst på raden', await side.evaluate(() => /^Bare [AB]: \S/.test(document.querySelector('#saml-liste .saml-ulik').textContent)));
+    // Figuren: en pil fra hver pakke som gir noe til boksen, tomme bokser er av, og boksene styrer listen.
+    const samlFigur = () => side.evaluate(() => {
+      const f = document.querySelector('.saml-figur'), bokser = [...f.querySelectorAll('.saml-boks')], w = document.documentElement;
+      return { piler: f.querySelectorAll('.saml-piler path').length, vente: bokser.filter((b) => !b.disabled).reduce((n, b) => n + b.dataset.fra.length, 0),
+        av: bokser.every((b) => b.disabled === (b.querySelector('.saml-n').textContent === '0')), utenfor: w.scrollWidth > w.clientWidth || [...f.querySelectorAll('.saml-boks, .saml-pakker')].some((e) => e.scrollWidth > e.clientWidth + 1),
+        nan: /NaN/.test(f.querySelector('.saml-piler').innerHTML), signer: /Bare A: Signer\s\(\d+\)/.test(f.querySelector('.saml-b-ulike').textContent) };
+    });
+    for (const w of [390, 1440]) {
+      const for_ = side.viewportSize();
+      await side.setViewportSize({ width: w, height: for_.height });
+      await side.waitForTimeout(150);
+      const f = await samlFigur();
+      sjekk(`sammenligning: figuren har riktige piler og får plass (${w} px)`, f.piler === f.vente && f.piler > 0 && f.av && !f.utenfor && !f.nan && f.signer, JSON.stringify(f));
+      await side.setViewportSize(for_);
+    }
+    await side.click('.saml-b-ulike');
+    // Handlingsfiguren: tallene stemmer med pakkene, pilen er tykkest der antallet er størst, resten foldes ut, og boksen styrer listen.
+    const hf = () => side.evaluate(() => { const f = document.querySelectorAll('.saml-figur')[1], b = [...f.querySelectorAll('.saml-hb:not([hidden])')], w = [...f.querySelectorAll('.saml-piler path')].map((x) => Number(x.getAttribute('stroke-width')));
+      return { rader: b.map((x) => [x.dataset.samlVis.slice(3), ...['a', 'b'].map((m) => Number(x.querySelector('.saml-t' + m).textContent.replace(/\D/g, '')))]), vente: b.reduce((n, x) => n + x.dataset.fra.length, 0), w, ok: w.every((x, i) => x > 0) && b.every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
+    const hlFasit = await side.evaluate(async ([a, b]) => { const n = {}; for (const [i, id] of [a, b].entries()) for (const t of (await (await fetch('/api/pakke/' + id)).json()).tilganger) for (const hl of t.handlinger) (n[hl] ||= [0, 0])[i]++; return n; }, [PA, PB]);
+    const h1 = await hf();
+    sjekk('sammenligning: handlingsfiguren har riktige tall og piler', h1.rader.length > 0 && h1.w.length === h1.vente && h1.ok && h1.rader.every(([hl, a, b]) => hlFasit[hl][0] === a && hlFasit[hl][1] === b)
+      && Math.max(...h1.w) === 14.5 && h1.rader.every(([, a, b], i) => !i || Math.abs(h1.rader[i - 1][1] - h1.rader[i - 1][2]) >= Math.abs(a - b)), JSON.stringify([h1, hlFasit]).slice(0, 600));
+    if (await side.$('.saml-flere')) {
+      await side.click('.saml-flere');
+      await side.waitForTimeout(150);
+      const h2 = await hf();
+      sjekk('sammenligning: resten av handlingene foldes ut, med piler', h2.rader.length === Object.keys(hlFasit).length && h2.w.length === h2.vente && await side.evaluate(() => document.activeElement.classList.contains('saml-hb')), JSON.stringify(h2).slice(0, 400));
+    }
+    const [hl0, a0, b0] = h1.rader[0];
+    await side.click(`[data-saml-vis="hl-${hl0}"]`);
+    sjekk('sammenligning: en handling i figuren viser tjenestene med den', await side.evaluate(([hl, a, b]) => { const n = Number(document.querySelector('#saml-status').textContent.replace(/\D/g, '')); return adr().includes('vis=hl-' + hl) && n >= Math.max(a, b) && n <= a + b; }, [hl0, a0, b0]));
+    await side.click('.saml-b-ulike');
+    sjekk('sammenligning: boksen i figuren viser bare tjenestene i den', await side.evaluate((n) => /vis=ulike/.test(adr()) && document.querySelector('.saml-b-ulike').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#saml-liste .kort').length === 1 && document.querySelector('#saml-status').textContent.startsWith(`Viser ${n} `), fasit.ulik));
+    // Boblen ved en boks og vinduet med hele listen
+    await side.mouse.move(0, 0);
+    await side.hover('.saml-b-like');
+    await side.waitForSelector('#boble [data-saml-alle]');
+    sjekk('sammenligning: boblen viser åtte tjenester og hvor mange det er til', await side.evaluate((n) => document.querySelectorAll('#boble .saml-linje').length === 8 && document.querySelector('#boble [data-saml-alle]').textContent.replace(/\D/g, '') === String(n - 8), fasit.lik));
+    await side.click('#boble [data-saml-alle]');
+    await side.waitForSelector('dialog.saml-dialog[open]');
+    sjekk('sammenligning: «og … til» åpner hele listen, og boblen lukkes', await side.evaluate((n) => document.querySelectorAll('.saml-dialog .rad').length === n && document.querySelector('#boble').hidden, fasit.lik));
+    await side.keyboard.press('Escape');
+    sjekk('sammenligning: fokus går tilbake til boksen når listen lukkes, uten at boblen kommer igjen', await side.evaluate(() => !document.querySelector('.saml-dialog') && document.querySelector('#boble').hidden && document.activeElement.classList.contains('saml-b-like')));
+    await side.mouse.move(0, 0);
+    await side.click('[data-saml-vis="forskjeller"]');
     await bilde(side, '15b-sammenlign');
     if (await side.$('#saml-liste [data-vis-alle]')) {
       const n = await side.$$eval('#saml-liste .liste-gruppe:has([data-vis-alle]) .rad', (r) => r.length);

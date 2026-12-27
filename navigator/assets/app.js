@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.19.1';
+const APPVERSJON = '0.20.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1237,21 +1237,25 @@ ${pil('tf-p-res')}${pil('tf-p-ett')}
 /** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
 const TF_SMAL = window.matchMedia('(max-width: 560px)');
 TF_SMAL.addEventListener('change', () => document.querySelectorAll('.tilgangsfigur > .tf').forEach((f) => { f.inert = TF_SMAL.matches; }));
+/** Et vindu over siden med overskrift og lukkeknapp. Når det lukkes, går fokus tilbake til knappen. */
+function apneDialog(tittel, navn, innhold, knapp, klasse = '') {
+  // Boblen ligger i body og havner bak dialogen: ikonet har aria-label og trenger ikke fokus her.
+  for (const e of innhold.querySelectorAll('[data-boble]')) { e.removeAttribute('data-boble'); e.removeAttribute('tabindex'); }
+  const lukk = h('button', { type: 'button', class: 'lukk', 'aria-label': 'Lukk', html: mmLukkIkon });
+  const dlg = h('dialog', { class: 'tf-dialog' + klasse, 'aria-labelledby': 'tf-dialog-t' },
+    h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, tittel), lukk),
+    h('div', { class: 'tf-dialog-rull', tabindex: '0', role: 'region', 'aria-label': navn }, innhold));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a, .lukk')) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); lukkBoble(); });
+  document.body.append(dlg);
+  dlg.showModal();
+}
 function visFigurStor(knapp) {
   const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
   f.inert = false;
   // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
   for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
-  // Boblen ligger i body og havner bak dialogen: ikonet har aria-label og trenger ikke fokus her.
-  for (const e of f.querySelectorAll('[data-boble]')) { e.removeAttribute('data-boble'); e.removeAttribute('tabindex'); }
-  const lukk = h('button', { type: 'button', class: 'lukk', 'aria-label': 'Lukk', html: mmLukkIkon });
-  const dlg = h('dialog', { class: 'tf-dialog', 'aria-labelledby': 'tf-dialog-t' },
-    h('div', { class: 'tf-dialog-hode' }, h('h2', { id: 'tf-dialog-t' }, 'Slik fungerer tilgangsstyringen i Altinn'), lukk),
-    h('div', { class: 'tf-dialog-rull', tabindex: '0', role: 'region', 'aria-label': 'Figuren' }, f));
-  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a, .lukk')) dlg.close(); });
-  dlg.addEventListener('close', () => { dlg.remove(); knapp.focus({ preventScroll: true }); });
-  document.body.append(dlg);
-  dlg.showModal();
+  apneDialog('Slik fungerer tilgangsstyringen i Altinn', 'Figuren', f, knapp);
 }
 
 /** «Data hentet 22.12.2026 klokken 14.05» (norsk tid). Uten klokkeslett i dataene (eldre hentinger lagret bare datoen)
@@ -2774,7 +2778,29 @@ function sammenlignPakker(a, b) {
   }
   return r;
 }
-const SAML_VIS = [['forskjeller', 'Forskjeller', ['ulik', 'a', 'b']], ['a', 'Bare i A', ['a']], ['b', 'Bare i B', ['b']], ['like', 'Like', ['lik']]];
+// Visningene av listen: alle forskjellene, eller én av boksene i figuren. Så: tekst i boksen og hvilke pakker som har pil til den.
+const SAML_VIS = [['forskjeller', ['ulik', 'a', 'b']], ['a', ['a'], 'Bare i A', 'a'], ['ulike', ['ulik'], 'I begge, ulike handlinger', 'ab'], ['like', ['lik'], 'Helt like', 'ab'], ['b', ['b'], 'Bare i B', 'b']];
+const SAML_HL = 6; // så mange handlinger vises i figuren før «Vis … til»
+const SAML_BOBLE = 8; // så mange tjenester vises i boblen ved en boks
+let samlAlle = null; // åpner hele listen for en boks; settes når pakkene er hentet. Knappen står i boblen, som ligger utenfor siden.
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-saml-alle]'); if (b && samlAlle) { lukkBoble(); samlAlle(b.dataset.samlAlle); } });
+/** Pilene i en figur: fra pakkene til boksene. data-a og data-b på boksen er tykkelsen. På smal skjerm står pakkene øverst, og pilene går ned langs kantene. */
+function samlPiler(fig) {
+  const r = fig.getBoundingClientRect(), ut = [];
+  for (const m of ['a', 'b']) {
+    const v = m === 'a' ? 1 : -1, pakke = fig.querySelector('.saml-p' + m), pr = pakke.getBoundingClientRect(), ir = pakke.querySelector('svg').getBoundingClientRect();
+    const kant = (m === 'a' ? pr.right : pr.left) - r.left; // forbi pakkenavnet, som er bredere enn ikonet
+    const smal = fig.querySelector('.saml-midt').getBoundingClientRect().top >= pr.bottom;
+    const bokser = [...fig.querySelectorAll('.saml-boks:not(:disabled, [hidden])')].filter((b) => b.dataset.fra.includes(m)).map((b) => [b.getBoundingClientRect(), Number(b.dataset[m]) || 0]);
+    bokser.forEach(([br, w], i) => {
+      const t = w ? w / (smal ? 2 : 1) : 3, h = Math.max(5, t / 2 + 4);
+      const y = br.top + br.height / 2 - r.top, x = (m === 'a' ? br.left : br.right) - r.left - v * 2, xe = x - v * (h + 2);
+      const x0 = smal ? (m === 'a' ? 8 : r.width - 8) : (m === 'a' ? ir.right : ir.left) - r.left + v * 8, y0 = smal ? pr.bottom - r.top + 4 : ir.top + ir.height / 2 - r.top + (i - (bokser.length - 1) / 2) * Math.min(9, 80 / bokser.length);
+      ut.push(`<path class="saml-${m}" stroke-width="${t}" d="${smal ? `M${x0} ${y0}V${y}H${xe}` : `M${x0} ${y0}C${kant + v * 34} ${y0} ${xe - v * 34} ${y} ${xe} ${y}`}"></path><polygon class="saml-${m}" points="${x},${y} ${xe - v},${y - h} ${xe - v},${y + h}"></polygon>`);
+    });
+  }
+  fig.querySelector('.saml-piler').innerHTML = ut.join('');
+}
 async function visSammenlign(rute, nr) {
   const omr = await api('omrader', { filtre: false });
   if (nr !== tilstand.teller) return;
@@ -2782,7 +2808,7 @@ async function visSammenlign(rute, nr) {
   const finnes = new Set(omr.flatMap((o) => o.pakker.map((x) => x.id)));
   const f = { a: p.get('a') || '', b: p.get('b') || '', vis: p.get('vis') || '', q: (p.get('q') || '').slice(0, 100) };
   for (const k of ['a', 'b']) if (!finnes.has(f[k])) f[k] = '';
-  if (!SAML_VIS.some(([v]) => v === f.vis)) f.vis = 'forskjeller';
+  if (!f.vis) f.vis = 'forskjeller';
   const adresse = () => {
     const u = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === 'vis' && v === 'forskjeller'))).toString();
     adr.skriv('#/sammenlign' + (u ? '?' + u : ''));
@@ -2800,20 +2826,34 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om sammenligningen</span></p><div class="panel">
 <h2 class="panel-tittel panel-tittel-liten">Hva sammenlignes?</h2>
 <p>Alle tjenestene i de to pakkene, og hva hver pakke gir rett til å gjøre i dem.</p>
-<p>«Bare A» betyr at handlingen følger med pakke A, men ikke med pakke B.</p></div></div>`;
+<p>«Bare A» betyr at handlingen følger med pakke A, men ikke med pakke B.</p>
+<p>Trykk på en boks i figurene for å se tjenestene i den.</p></div></div>`;
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tilgangspakker', href: '#/pakker' }, { tekst: 'Sammenlign' }]);
-  let r = null, d = null, runde = 0, t = 0;
+  let r = null, d = null, hls = [], runde = 0, t = 0;
   const merke = (hvem, hl) => (hl.length ? `<span class="saml-ulik">Bare ${hvem}: ${esc(kSorterHl(hl).map(hlNavn).join(', '))}</span>` : '');
   const rad = (x) => `<li><a class="rad" href="${lenke('tjeneste', x.tjeneste.id)}">${radInn('tjeneste', tjTekst(x.tjeneste) + (x.handlinger ? hlBrikker(x.handlinger)
     : `<span class="saml-hl">${x.felles.length ? hlBrikker(x.felles, `Begge gir rett til å ${hlSetning(x.felles)}.`) : ''}${merke('A', x.bareA)}${merke('B', x.bareB)}</span>`))}</a></li>`;
+  // Handlingene pakkene gir, med tjenestene: bare A gir handlingen, bare B, eller begge. Størst forskjell først.
+  const handlinger = () => {
+    const ut = new Map(), legg = (hl, k, x) => { if (!ut.has(hl)) ut.set(hl, { a: [], b: [], ab: [] }); ut.get(hl)[k].push(x); };
+    for (const x of r.ulik) { x.bareA.forEach((hl) => legg(hl, 'a', x)); x.bareB.forEach((hl) => legg(hl, 'b', x)); x.felles.forEach((hl) => legg(hl, 'ab', x)); }
+    for (const [k, til] of [['a', 'a'], ['b', 'b'], ['lik', 'ab']]) for (const x of r[k]) x.handlinger.forEach((hl) => legg(hl, til, x));
+    return [...ut].map(([hl, g]) => ({ hl, g, a: g.a.length + g.ab.length, b: g.b.length + g.ab.length })).sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b) || y.a + y.b - x.a - x.b);
+  };
+  /** Gruppene [nøkkel, tittel, tjenester] i en visning: en av SAML_VIS, eller hl-<handling>. */
+  const grupperI = (v) => {
+    const x = hls.find((h) => 'hl-' + h.hl === v);
+    if (x) return [['a', `Bare A gir ${hlNavn(x.hl)}`, x.g.a], ['b', `Bare B gir ${hlNavn(x.hl)}`, x.g.b], ['ab', `Begge gir ${hlNavn(x.hl)}`, x.g.ab]].filter(([, , l]) => l.length);
+    return SAML_VIS.find(([k]) => k === v)[1].map((k) => [k, titler()[k], r[k]]);
+  };
+  const titler = () => ({ ulik: 'I begge, men med ulike handlinger', a: `Bare i A: ${d[0].pakke.navn}`, b: `Bare i B: ${d[1].pakke.navn}`, lik: 'Like i begge' });
   const tegnListe = () => {
     if (!r) return;
     const sok = sokTekst(f);
-    const titler = { ulik: 'I begge, men med ulike handlinger', a: `Bare i A: ${d[0].pakke.navn}`, b: `Bare i B: ${d[1].pakke.navn}`, lik: 'Like i begge' };
-    const grupper = SAML_VIS.find(([v]) => v === f.vis)[2]
-      .map((k) => [k, r[k].filter((x) => !sok || fold([x.tjeneste.tittel, x.tjeneste.id, x.tjeneste.eier || ''].join(' ')).includes(sok))]).filter(([, l]) => l.length);
-    $('#saml-liste').innerHTML = grupper.map(([k, l]) => { const { rader, rest } = begrens(l); return kortGruppe(esc(titler[k]), pl(l.length, 'tjeneste', 'tjenester'), rader.map(rad).join(''), 'saml-t-' + k, visFlere(rest, l.length)); }).join('');
-    const n = grupper.reduce((s, [, l]) => s + l.length, 0);
+    const grupper = grupperI(f.vis)
+      .map(([k, tittel, l]) => [k, tittel, l.filter((x) => !sok || fold([x.tjeneste.tittel, x.tjeneste.id, x.tjeneste.eier || ''].join(' ')).includes(sok))]).filter(([, , l]) => l.length);
+    $('#saml-liste').innerHTML = grupper.map(([k, tittel, l]) => { const { rader, rest } = begrens(l); return kortGruppe(esc(tittel), pl(l.length, 'tjeneste', 'tjenester'), rader.map(rad).join(''), 'saml-t-' + k, visFlere(rest, l.length)); }).join('');
+    const n = grupper.reduce((s, [, , l]) => s + l.length, 0);
     $('#saml-status').textContent = n ? `Viser ${pl(n, 'tjeneste', 'tjenester')}.` : sok ? 'Ingen tjenester passer med søket.'
       : !d[0].tilganger.length && !d[1].tilganger.length ? 'Ingen av pakkene har tjenester.'
       : f.vis === 'forskjeller' ? 'Pakkene gir de samme handlingene i de samme tjenestene.' : 'Ingen tjenester her.';
@@ -2831,17 +2871,71 @@ ${etikettLinje(['pakke', 'Tilgangspakker'])}
       return;
     }
     if (nr !== tilstand.teller || min !== runde) return;
-    d = svar;
+    // To skrivemåter av samme handling (scopeaccess og ScopeAccess) er én.
+    const enHl = (hl) => (hl === 'ScopeAccess' ? 'scopeaccess' : hl);
+    d = svar.map((x) => ({ ...x, tilganger: x.tilganger.map((y) => ({ ...y, handlinger: [...new Set(y.handlinger.map(enHl))] })) }));
     r = sammenlignPakker(...d);
-    $('#saml-valg').innerHTML = `<dl class="saml-pakker">${d.map((x, i) => `<div><dt><span class="tallmerke">${'AB'[i]}</span> <a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></div>`).join('')}</dl>
-<p class="til-kart">${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
-<div class="spor-valg"><div class="segment" role="group" aria-label="Vis tjenester">${SAML_VIS.map(([v, navn, k]) => `<button type="button" data-saml-vis="${v}" aria-pressed="false">${navn} (${fmt(k.reduce((s, x) => s + r[x].length, 0))})</button>`).join('')}</div></div>
+    hls = handlinger();
+    if (!SAML_VIS.some(([v]) => v === f.vis) && !hls.some((x) => 'hl-' + x.hl === f.vis)) { f.vis = 'forskjeller'; adresse(); }
+    // Handlingene som skiller tjenestene i begge pakkene, med antall tjenester. Den vanligste først.
+    const skiller = (hvem, felt) => {
+      const n = {};
+      for (const x of r.ulik) for (const hl of x[felt]) n[hl] = (n[hl] || 0) + 1;
+      const l = Object.entries(n).sort((x, y) => y[1] - x[1]);
+      return l.map(([hl, k]) => `<span class="saml-ulik saml-kun-${hvem.toLowerCase()}">Bare ${hvem}: ${esc(hlNavn(hl))} (${fmt(k)})</span>`).join('');
+    };
+    const antall = (k) => k.reduce((s, x) => s + r[x].length, 0);
+    const [alle, ...bokser] = SAML_VIS;
+    const pakke = (under) => (x, i) => `<div class="saml-p${'ab'[i]}">${kloss('pakke')}${under(x, `<span class="tallmerke">${'AB'[i]}</span> `)}</div>`;
+    const figur = (id, tittel, tekst, pakker, midt) => `<section class="kort saml-kort" aria-labelledby="${id}"><h2 id="${id}">${tittel}</h2><p>${tekst}</p><div class="saml-ramme"><div class="saml-figur"><svg class="saml-piler" aria-hidden="true" focusable="false"></svg>
+${pakker}
+<div class="saml-midt" role="group" aria-label="Vis tjenester">${midt}</div></div></div></section>`;
+    // Boblen: de første tjenestene i boksen, med det som skiller, og en knapp til hele listen.
+    const bobleFor = (v) => {
+      const x = hls.find((h) => 'hl-' + h.hl === v), l = grupperI(v).flatMap(([k, , t]) => t.map((y) => [k, y]));
+      const skille = (k, y) => (x ? (k === 'ab' ? '' : merke(k.toUpperCase(), [x.hl])) : y.bareA ? merke('A', y.bareA) + merke('B', y.bareB) : '');
+      return `<div id="saml-boble-${esc(v)}">${l.slice(0, SAML_BOBLE).map(([k, y]) => `<span class="boble-linje saml-linje"><span>${esc(y.tjeneste.tittel)}</span>${skille(k, y)}</span>`).join('')}${l.length > SAML_BOBLE ? `<button type="button" class="tf-lenkeknapp" tabindex="-1" data-saml-alle="${esc(v)}">og ${fmt(l.length - SAML_BOBLE)} til</button>` : ''}</div>`;
+    };
+    const boks = (v, klasse, fra, innhold, ekstra = '') => `<button type="button" class="saml-boks ${klasse}" data-saml-vis="${esc(v)}" data-fra="${fra}"${ekstra} aria-pressed="false" data-boble-knapp data-boble-fra="saml-boble-${esc(v)}">${innhold}</button>`;
+    const skjul = hls.length > SAML_HL + 1 && tilstand.samlFlere !== f.a + '~' + f.b && !hls.slice(SAML_HL).some((x) => 'hl-' + x.hl === f.vis);
+    const mest = Math.max(1, ...hls.flatMap((x) => [x.a, x.b])), tykk = (n) => (1.5 + n / mest * 13).toFixed(1);
+    $('#saml-valg').innerHTML = `${figur('saml-f-tj', 'Hva pakkene gir', 'To piler betyr at tjenestene ligger i begge pakkene.',
+      d.map(pakke((x, m) => `<dl class="saml-pakker"><dt>${m}<a href="${lenke('pakke', x.pakke.id)}">${esc(x.pakke.navn)}</a></dt><dd>${esc(x.omrade.navn)}, ${x.omrade.gruppetype === 'Person' ? 'privatperson' : 'virksomhet'} · ${pl(x.tilganger.length, 'tjeneste', 'tjenester')}</dd></dl>`)).join('\n'),
+      bokser.map(([v, k, navn, fra]) => boks(v, 'saml-b-' + v, fra, `<span><b class="saml-n">${fmt(antall(k))}</b> ${navn}</span>${v === 'ulike' ? `<span class="saml-skiller">${skiller('A', 'bareA')}${skiller('B', 'bareB')}</span>` : ''}`, antall(k) ? '' : ' disabled')).join(''))}
+${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere pil, jo flere tjenester. Størst forskjell står øverst.',
+      d.map(pakke((x, m) => `<p class="saml-navn">${m}${esc(x.pakke.navn)}</p>`)).join('\n'),
+      hls.map((x, i) => boks('hl-' + x.hl, 'saml-hb', (x.a ? 'a' : '') + (x.b ? 'b' : ''), `<b class="saml-ta"><span class="skjult">A: </span>${fmt(x.a)}</b><span>${esc(hlNavn(x.hl))}</span><b class="saml-tb"><span class="skjult">B: </span>${fmt(x.b)}</b>`, ` data-a="${tykk(x.a)}" data-b="${tykk(x.b)}"${skjul && i >= SAML_HL ? ' hidden' : ''}`)).join('') + (skjul ? `<button type="button" class="tf-lenkeknapp saml-flere">Vis ${hls.length - SAML_HL} handlinger til</button>` : '')) : ''}
+<div hidden>${[...bokser.filter(([, k]) => antall(k)).map(([v]) => v), ...hls.map((x) => 'hl-' + x.hl)].map(bobleFor).join('')}</div>
+<p class="til-kart"><button type="button" class="knapp sekundar liten" data-saml-vis="${alle[0]}" aria-pressed="false"><span>Vis alle forskjeller (<span class="saml-n">${fmt(antall(alle[1]))}</span>)</span></button>${rapportKnapp('sammenligning', f.a + '~' + f.b)}</p>
 <div class="enk-filter" role="search" aria-label="Søk i tjenestene">${sokFeltHtml('saml-q', 'Søk i tjenestene', 'Tittel, id eller tjenesteeier', f.q)}</div>`;
+    samlAlle = (v) => {
+      const g = grupperI(v), knapp = $(`[data-saml-vis="${CSS.escape(v)}"]`);
+      const innhold = h('div', { html: g.map(([, tittel, l]) => `${g.length > 1 ? `<h3>${esc(tittel)} (${fmt(l.length)})</h3>` : ''}<ul class="radliste">${l.map(rad).join('')}</ul>`).join('') });
+      apneDialog(g.length > 1 ? hlNavn(v.slice(3)) : `${g[0][1]} (${fmt(g[0][2].length)})`, 'Tjenestene', innhold, knapp, ' saml-dialog');
+    };
+    for (const fig of document.querySelectorAll('.saml-figur')) {
+      samlPiler(fig);
+      if (window.ResizeObserver) new ResizeObserver(() => samlPiler(fig)).observe(fig);
+    }
     tegnListe();
   };
   $('[data-saml]').addEventListener('submit', (e) => e.preventDefault());
   $('[data-saml]').addEventListener('change', () => { f.a = $('#saml-a').value; f.b = $('#saml-b').value; tilstand.visAlle = false; adresse(); hent(); });
-  $('#saml-valg').addEventListener('click', (e) => { const b = e.target.closest('[data-saml-vis]'); if (b) { f.vis = b.dataset.samlVis; tilstand.visAlle = false; adresse(); tegnListe(); } });
+  $('#saml-valg').addEventListener('click', (e) => {
+    const flere = e.target.closest('.saml-flere'), b = e.target.closest('[data-saml-vis]');
+    if (flere) { // figuren blir høyere, så ResizeObserver tegner pilene på nytt
+      const skjulte = [...flere.parentElement.querySelectorAll('.saml-boks[hidden]')];
+      skjulte.forEach((x) => { x.hidden = false; });
+      flere.remove();
+      skjulte[0].focus({ preventScroll: true });
+      lukkBoble(); // ellers dekker den radene som nettopp kom frem
+      tilstand.samlFlere = f.a + '~' + f.b; // «Vis alle» i listen tegner siden på nytt
+    }
+    if (!b) return;
+    f.vis = b.dataset.samlVis; tilstand.visAlle = false; adresse(); tegnListe();
+    // Listen står ofte under skjermkanten: rull til den ved klikk og trykk, ikke fra tastaturet.
+    if (e.detail && $('#saml-status').getBoundingClientRect().bottom > innerHeight - 120) $('#saml-status').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   $('#saml-valg').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { if (nr === tilstand.teller) { f.q = e.target.value; adresse(); tegnListe(); } }, 150); });
   adresse();
   const forste = hent();
@@ -3564,6 +3658,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeOm = forrige && forrige.type === 'om' && rute.type === 'om';
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
+  if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
   document.body.classList.toggle('om-modus', rute.type === 'om');
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));

@@ -1568,13 +1568,71 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 
 /* ---------- sammenligning av to tilgangspakker ---------- */
 .saml form.enk-filter .enk-felt { flex-basis: 260px; }
-.saml-pakker { margin: 20px 0 0; display: grid; gap: 8px; }
-.saml-pakker > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.saml-pakker dt { font-weight: 600; }
-.saml-pakker dd { margin: 0; color: var(--muted); }
+.saml-kort { margin-top: 20px; padding: 18px 20px 22px; }
+.saml-kort h2 { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; }
+.saml-kort > p { margin: 2px 0 0; color: var(--muted); }
+.saml-ramme { container-type: inline-size; margin-top: 18px; }
+.saml-figur { --saml-a: var(--accent); --saml-b: #b45f06; position: relative; display: grid; grid-template: "a midt b" / 150px minmax(0, 1fr) 150px; gap: 0 54px; align-items: center; }
+/* Pakke B er kobberbrun: kobberrød (--kobber i Petrol) betyr enkelttilgang. */
+[data-tema="kontrollrom"] .saml-figur { --saml-b: #e8954a; }
+[data-tema="kartotek"] .saml-figur { --saml-b: var(--kobber); }
+[data-tema="raster"] .saml-figur { --saml-a: #5c5c5c; --saml-b: var(--kobber); }
+[data-tema="kontrollrom"] .saml-figur .kloss { --skygge: var(--surface); }
+.saml-pa { grid-area: a; --k: var(--saml-a); }
+.saml-pb { grid-area: b; --k: var(--saml-b); }
+.saml-pa, .saml-pb { text-align: center; }
+.saml-figur .kloss { --k: inherit; --skygge: #0b1614; display: block; width: 80px; height: 80px; margin: 0 auto 8px; }
+.saml-midt { grid-area: midt; container: saml-midt / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.saml-boks[hidden] { display: none; }
+.saml-flere { justify-self: center; }
+.saml-piler { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.saml-piler path { fill: none; stroke: var(--saml-a); }
+.saml-piler path.saml-b { stroke: var(--saml-b); }
+.saml-piler polygon { fill: var(--saml-a); }
+.saml-piler polygon.saml-b { fill: var(--saml-b); }
+.saml-boks { display: grid; justify-items: start; gap: 8px; min-height: 48px; padding: 9px 14px; border: 2px solid var(--i2); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
+.saml-boks .saml-n { margin-right: 4px; font-size: 20px; }
+.saml-b-a { border-color: var(--saml-a); }
+.saml-b-b { border-color: var(--saml-b); }
+.saml-b-ulike { border-color: var(--ink); }
+.saml-skiller { display: flex; flex-wrap: wrap; gap: 6px; }
+.saml-figur .saml-ulik { padding: 1px 8px; color: var(--surface); background: var(--saml-a); }
+.saml-figur .saml-kun-b { background: var(--saml-b); }
+.saml-hb { grid-template-columns: 4ch minmax(0, 1fr) 4ch; overflow-wrap: anywhere; text-align: center; align-items: center; justify-items: center; padding: 8px 12px; border-color: var(--l3); }
+.saml-hb b { font-variant-numeric: tabular-nums; }
+.saml-boks:hover :is(.saml-ta, .saml-tb) { color: var(--ink); }
+@container saml-midt (max-width: 10em) { /* stor tekst på smal skjerm: navnet over tallene */
+  .saml-hb { grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .saml-hb > span { grid-area: 1 / 1 / 2 / 3; }
+}
+@media print { .saml-piler, .saml-flere { display: none; } .saml-boks[hidden] { display: grid; } }
+.saml-ta { justify-self: start; color: var(--saml-a); }
+.saml-tb { justify-self: end; color: var(--saml-b); }
+.saml-navn { margin: 0; font-weight: 600; line-height: 1.35; hyphens: auto; }
+.saml-dialog h3 { margin: 14px 16px 2px; font-size: 16px; font-weight: 600; }
+.saml-boks:hover { background: var(--accentSoft); }
+.saml-boks[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--ink); }
+.til-kart [data-saml-vis][aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.boble:has(> .saml-linje) { max-width: min(460px, calc(100vw - 16px)); gap: 2px; }
+.saml-linje { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.saml-linje > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saml-linje .saml-ulik { flex: none; padding: 0 8px; font-size: 13px; }
+.saml-dialog[open] { display: flex; flex-direction: column; max-height: min(85vh, 900px); }
+.saml-dialog .tf-dialog-rull { overflow: auto; padding: 0 0 8px; }
+.saml-boks:disabled { border-style: dashed; background: none; color: var(--muted); cursor: default; }
+@container (max-width: 599px) {
+  .saml-figur { grid-template: "a b" "midt midt" / minmax(0, 1fr) minmax(0, 1fr); gap: 22px 12px; align-items: end; }
+  .saml-pa, .saml-pb { align-self: start; }
+  .saml-midt { margin-inline: 26px; }
+}
+/* Pilene går bak tittelen på pakken. */
+.saml-pakker, .saml-navn { position: relative; z-index: 1; background: var(--surface); }
+.saml-pakker { margin: 0; line-height: 1.35; }
+.saml-pakker dt { font-weight: 600; hyphens: auto; }
+.saml-pakker dd { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .saml-hl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .saml-ulik { padding: 3px 10px; border-radius: 6px; background: var(--accentSoft); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 @media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }
-@media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } .saml-boks[aria-pressed="true"] { outline: 2px solid Highlight; } .saml-piler path:nth-child(n) { stroke: CanvasText; } .saml-piler polygon:nth-child(n) { fill: CanvasText; } }
 /* Min side / Logg inn i topplinjen. I Ditt arbeidsområde står kontoen i #roller-konto. */
 .roller-modus #konto-knapp { display: none; }

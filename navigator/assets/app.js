@@ -22,15 +22,16 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
+  innloggingsboks: 'navigator-innloggingsboks', // «Ikke nå» i boksen om innlogging på forsiden
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.20.0';
+const APPVERSJON = '0.20.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
 // Valgene i «Data for». Etikettene på sidene (gruppeNavn) og feltet «Gjelder for» er i entall: de sier hva pakken er for.
-const GJELDER = { alle: 'Alle', person: 'Privatperson', virksomhet: 'Virksomheter' };
+const GJELDER = { alle: 'Alle', person: 'Privatpersoner', virksomhet: 'Virksomheter' };
 const gruppeNavn = (gt) => (gt === 'Person' ? 'Privatperson' : 'Virksomhet');
 const GJELDER_FOR = {
   PrivatePerson: 'Privatperson', LegalEntityEnterprise: 'Virksomhet', Company: 'Selskap (underenhet)',
@@ -444,7 +445,7 @@ function radioer(navn, valg, hjelp = {}) {
 const DATA_FOR = [
   ['virksomhet', 'Pakker for å handle på vegne av en virksomhet.'],
   ['person', 'Pakker for å handle på vegne av en privatperson.'],
-  ['alle', 'Viser både virksomheter og privatperson.'],
+  ['alle', 'Viser både virksomheter og privatpersoner.'],
 ];
 const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data-valg"><input type="radio" name="for" value="${v}" aria-labelledby="ig-for-${v}-t" aria-describedby="ig-for-${v}"><span class="data-ik">${GF_SVG[v]}</span><span class="radio-tekst"><span class="radio-tittel" id="ig-for-${v}-t">${GJELDER[v]}${v === 'alle' ? ' <span class="std">standard</span>' : ''}</span><span class="radio-hjelp" id="ig-for-${v}">${esc(hjelp)}</span></span></label>`).join('');
 const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
@@ -613,7 +614,7 @@ function mmGjeldende() {
   if (r.type === 'omrade') return { omrade: r.id, pakke: null };
   return { omrade: null, pakke: null };
 }
-/** Kolonnene: én per gruppe for virksomheter (Allment, Bransje, Særskilt, som i Altinn) og én for Privatperson med
+/** Kolonnene: én per gruppe for virksomheter (Allment, Bransje, Særskilt, som i Altinn) og én for Privatpersoner med
  *  Innbygger og Vergemål. Vergemål samles i én rad («Alle vergemålsområder») når virksomhetene også vises, så panelet
  *  får plass i høyden. Med bare Privatperson får Innbygger og Vergemål hver sin kolonne, med alle områdene. */
 function mmKolonner({ samle = true } = {}) {
@@ -627,7 +628,7 @@ function mmKolonner({ samle = true } = {}) {
   if (per.length && !org.length) {
     per.forEach((g) => kol.push({ tittel: g.navn, antall: g.omrader.length, under: [{ navn: null, omrader: g.omrader }] }));
   } else if (per.length) {
-    kol.push({ tittel: 'Privatperson', antall: per.reduce((n, g) => n + g.omrader.length, 0),
+    kol.push({ tittel: 'Privatpersoner', antall: per.reduce((n, g) => n + g.omrader.length, 0),
       under: per.map((g) => ({ navn: g.navn, omrader: g.omrader, samle: samle && g.navn === VERGEMAL && g.omrader.length > 1 })) });
   }
   return kol;
@@ -635,7 +636,8 @@ function mmKolonner({ samle = true } = {}) {
 const mmSamleTekst = (g) => (g === VERGEMAL ? 'Alle vergemålsområder' : 'Alle områdene i ' + g);
 const mmFold = (s) => String(s).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a');
 /** Siden for et nivå over områdene: Privatperson, Virksomheter eller en av gruppene i Altinn. */
-const nivaLenke = (navn) => '#/omrader?gruppe=' + encodeURIComponent(mmFold(navn));
+const nivaId = (navn) => mmFold(navn).replace(/^privatpersoner$/, 'privatperson'); // adressen har entall
+const nivaLenke = (navn) => '#/omrader?gruppe=' + encodeURIComponent(nivaId(navn));
 const mmTall = (n, en, flere) => `<span class="tall">${fmt(n)}<span class="skjult"> ${n === 1 ? en : flere}</span></span>`;
 
 /** Knappen i filterraden: antallet følger «Data for». Panelet tegnes på nytt hvis det står åpent. */
@@ -1339,10 +1341,13 @@ ${tilgangsfigur(u)}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
-  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatperson"><div class="todelt">
+  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
-${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatperson', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
+${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div></section>
+${folgInnlogget() || les(NOKLER.innloggingsboks, '') ? '' : `<section class="ogsa innlogging-boks" aria-labelledby="innlogging-t"><h2 id="innlogging-t">Få din egen side</h2>
+<p>Lagre favoritter, følg med på endringer og bygg egne tilgangsprofiler.</p>
+<p class="knapperad"><a class="knapp" href="#/roller/logg-inn">Logg inn eller registrer deg</a><button type="button" class="tf-lenkeknapp" data-skjul-innlogging>Ikke nå</button></p></section>`}
 ${forsideNytt(logg)}
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler på tilgangspakker, roller og tjenester</h2></div>
 <ul>
@@ -2563,7 +2568,7 @@ const ingenTreff = (hva) => `<p class="mer">Ingen ${hva} passer med filteret. Pr
 
 /** Områdene som telles i /api/meta: de som har minst én pakke med valgt «Data for». */
 const omraderMedPakker = () => tilstand.omrader.filter((o) => o.pakker.length);
-const OMRADE_HOVED = [['Organisasjon', 'Virksomheter'], ['Person', 'Privatperson']];
+const OMRADE_HOVED = [['Organisasjon', 'Virksomheter'], ['Person', 'Privatpersoner']];
 
 /** Områdene delt i gruppene i Altinn (Allment, Bransje, Innbygger …): [[gruppe, områder], …]. */
 const omradeGrupper = (omr) => [...new Set(omr.map((o) => o.gruppe))].sort((a, b) => a.localeCompare(b, 'nb')).map((g) => [g, omr.filter((o) => o.gruppe === g)]);
@@ -2571,7 +2576,7 @@ const omradeGrupper = (omr) => [...new Set(omr.map((o) => o.gruppe))].sort((a, b
 function omradeNiva(id) {
   for (const [gt, navn] of OMRADE_HOVED) {
     const omr = omraderMedPakker().filter((o) => o.gruppetype === gt);
-    if (omr.length && mmFold(navn) === id) return { navn, over: null, omr };
+    if (omr.length && nivaId(navn) === id) return { navn, over: null, omr };
     const g = omradeGrupper(omr).find(([n]) => mmFold(n) === id);
     if (g) return { navn: g[0], over: navn, omr: g[1] };
   }
@@ -3495,7 +3500,7 @@ async function visOm(rute, nr) {
   ].filter(Boolean);
   const nokler = [
     [NOKLER.tema, 'Valgt fargetema'], [NOKLER.temaFor, 'Fargetemaet du hadde før Ekstra tilgjengelig visning valgte Høy kontrast'],
-    [NOKLER.for, 'Data for: virksomheter (verdien virksomhet), privatperson (verdien person) eller alle (standard)'],
+    [NOKLER.for, 'Data for: virksomheter (verdien virksomhet), privatpersoner (verdien person) eller alle (standard)'],
     ['navigator-innlegg', 'Nyheter, tips og triks: et innlegg du skriver på, til det er lagret (bare for skribenter)'],
     ['navigator-folg-venter', 'Favoritten eller varselet du valgte før du logget inn (til du har logget inn)'],
     ['navigator-roller-nokkel', 'Ditt arbeidsområde: innloggingen i denne nettleseren (bare når du har logget inn)'],
@@ -3505,6 +3510,7 @@ async function visOm(rute, nr) {
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
     [NOKLER.kartBredde, 'Datakart: standard bredde (0) eller hele bredden (1, standard)'],
+    [NOKLER.innloggingsboks, 'Forsiden: at du har skjult boksen om innlogging'],
   ];
   $('#innhold').innerHTML = `<div class="inn om">
 <nav class="om-toc" aria-label="Innhold på siden"><p class="etikett"><span>Innhold</span></p>
@@ -3795,6 +3801,13 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-samtykke]')) { visSamtykke(true); $('#samtykke button').focus(); }
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
+    if (e.target.closest('[data-skjul-innlogging]')) {
+      lagre(NOKLER.innloggingsboks, 'skjult');
+      $('.innlogging-boks').remove();
+      $('.h1').focus({ preventScroll: true });
+      meld('Boksen er skjult.');
+      return;
+    }
     const va = e.target.closest('[data-vis-alle]');
     if (va) {
       // siden tegnes på nytt og knappen forsvinner: fokus går til den første raden som kom til

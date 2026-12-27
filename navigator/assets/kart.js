@@ -398,11 +398,11 @@ export class Kart {
    *  pakkene og tjenestene til alle områdene under. Bare i Oversikt. Id-ene er de samme som i #/omrader?gruppe=. */
   leggTilNivaaer(){
     const D = this.D, omr = D.th.map((t, k) => k).filter(k => D.th[k][3] >= 0);
-    const id = t => t.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a');
+    const id = t => t.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/^privatpersoner$/, 'privatperson'); // id-en har entall
     const legg = (navn, gt, ks) => { if (!ks.length) return; const k = D.th.push([navn, [navn], 0, -1]) - 1;
       this.niva[k] = ks; D.thg[k] = gt; D.id.th[k] = id(navn); this.IX.th.set(id(navn), k);
       this.aP0[k] = ks.flatMap(j => this.aP0[j]); this.aTx[k] = ks.flatMap(j => this.aTx[j]); };
-    [['Virksomheter', 'Organisasjon'], ['Privatperson', 'Person']].forEach(([navn, gt]) => {
+    [['Virksomheter', 'Organisasjon'], ['Privatpersoner', 'Person']].forEach(([navn, gt]) => {
       const her = omr.filter(k => D.thg[k] === gt);
       legg(navn, gt, her);
       D.gr.forEach((g, gi) => legg(g, gt, her.filter(k => D.th[k][3] === gi)));

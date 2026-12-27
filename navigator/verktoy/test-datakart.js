@@ -494,9 +494,9 @@ const grafen = (side) => side.evaluate(() => {
   await dataFor(side, 'person');
   await side.waitForFunction(() => [...document.querySelectorAll('.kart-lp-gruppe')].every((h) => /Innbygger|Vergemål/.test(h.textContent)));
   sjekk('Data for = Privatperson: bare områder for privatpersoner i pakkelisten', true);
-  sjekk('«Data for» heter Privatperson (verdien er fortsatt person)', await side.evaluate(() => {
+  sjekk('«Data for» heter Privatpersoner (verdien er fortsatt person)', await side.evaluate(() => {
     const b = document.querySelector('#innst-panel input[name="for"]:checked').closest('.radio').querySelector('.radio-tittel');
-    return b.textContent.trim() === 'Privatperson' && ![...document.querySelectorAll('#innst-panel .radio-tittel')].some((x) => x.textContent.trim() === 'Person');
+    return b.textContent.trim() === 'Privatpersoner' && ![...document.querySelectorAll('#innst-panel .radio-tittel')].some((x) => x.textContent.trim() === 'Person');
   }));
   const nPers = await antallPakker('person');
   await dataFor(side, 'virksomhet');
@@ -722,9 +722,12 @@ const grafen = (side) => side.evaluate(() => {
   await side.waitForSelector('#innhold .forside');
   await rolig(side);
   const bl = await side.$$eval('#hoyre .boks', (b) => b.map((x) => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
-  sjekk('oversikten: hele boksen Virksomheter og Privatperson er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
+  sjekk('oversikten: hele boksen Virksomheter og Privatpersoner er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
   sjekk('oversikten: boksene viser områder, pakker og enkelttilganger', (await side.$$eval('#hoyre .boks', (l) => l.map((b) => [...b.querySelectorAll('.smaa-tall div')].map((x) => x.querySelector('dt').textContent + (Number(x.querySelector('dd').textContent.replace(/\D/g, '')) > 0)).join()))).every((x) => x === 'Områdertrue,Pakkertrue,Enkelttilgangertrue'));
-  sjekk('oversikten: boksene heter Virksomheter og Privatperson, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatperson:1');
+  sjekk('forsiden: boksen om innlogging fører til innloggingen', await side.evaluate(() => /\/roller\/logg-inn$/.test(document.querySelector('.innlogging-boks a').getAttribute('href'))));
+  await side.click('[data-skjul-innlogging]');
+  sjekk('forsiden: «Ikke nå» skjuler boksen, husker valget og setter fokus på overskriften', await side.evaluate(() => !document.querySelector('.innlogging-boks') && localStorage.getItem('navigator-innloggingsboks') === 'skjult' && document.activeElement.className === 'h1'));
+  sjekk('oversikten: boksene heter Virksomheter og Privatpersoner, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatpersoner:1');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
     const synlig = (sel) => { const e = document.querySelector(sel); return !!e && e.checkVisibility(); };
@@ -743,10 +746,10 @@ const grafen = (side) => side.evaluate(() => {
     };
   });
   sjekk('forsiden: ingen venstrekolonne, menyknappen «Fullmaktsområder» først i filterraden, og høyremenyen til høyre, uten nøkkeltall', fs.modus && fs.venstre && fs.hoyre && fs.hoyreMeny && fs.utenTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.utenTall]));
-  sjekk('toppfeltet: velgeren Virksomheter | Privatperson | Alle med ikoner etter søkefeltet, ikke på forsiden, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatperson:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
+  sjekk('toppfeltet: velgeren Virksomheter | Privatpersoner | Alle med ikoner etter søkefeltet, ikke på forsiden, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatpersoner:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
   sjekk('forsiden: midtkolonnen deler bredden med høyremenyen, uten venstremeny (1440 px: 700–1000 piksler bred)', fs.bredde <= 1000 && fs.bredde > 700, String(fs.bredde));
   sjekk('forsiden: etikett, ingress og rekkefølge (snarveier og figuren i midten; velgeren med boksene og eksemplene i høyremenyen)', fs.etikett === 'Velkommen' && fs.ingress === FORSIDE_INGRESS
-    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort,forside-snarveier$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,forside-tips,ogsa,ogsa', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
+    && /^etikett,h1,slagord,ingress,ingress,forside-snarveier,kort,forside-snarveier$/.test(fs.rekkefolge) && fs.hoyreRekke === 'velg,ogsa,forside-tips,ogsa,ogsa', fs.rekkefolge + ' | ' + fs.hoyreRekke + ' | ' + fs.ingress);
   sjekk('forsiden: søkefeltet står i toppfeltet med samme tekst som på de andre sidene', fs.sokITopp && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokITopp, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Datakart, Enkelttilganger og Ditt arbeidsområde', fs.snarveier.length === 4 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Datakart #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Ditt arbeidsområde #/roller', JSON.stringify(fs.snarveier));
@@ -900,12 +903,12 @@ const grafen = (side) => side.evaluate(() => {
   // velgeren i toppfeltet: samme valg som «Data for» i Innstillinger, med egne tekster, figureksempler og eksempler for privatperson
   await side.focus('[data-velg-for="person"]');
   await side.keyboard.press('Enter');
-  await side.waitForFunction(() => /privatpersoner$/.test(document.querySelector('#innhold .etikett').textContent) && (document.querySelector('#hoyre .boks h3') || {}).textContent === 'Privatperson');
+  await side.waitForFunction(() => /privatpersoner$/.test(document.querySelector('#innhold .etikett').textContent) && (document.querySelector('#hoyre .boks h3') || {}).textContent === 'Privatpersoner');
   await rolig(side);
   const fp = await side.evaluate(() => ({ fokus: document.activeElement.dataset.velgFor, trykket: document.querySelector('[data-velg-for][aria-pressed="true"]').dataset.velgFor, innst: document.querySelector('#innst-panel input[name="for"]:checked').value, lagret: localStorage.getItem('navigator-for'),
     etikett: document.querySelector('#innhold .etikett').textContent, tekst: document.querySelector('#innhold .slagord').textContent + document.querySelector('#innhold .ingress').textContent,
     figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => adr(a.getAttribute('href'))), ikoner: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke > .rad-ik svg').length, eks: [...document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke')].map((a) => adr(a.getAttribute('href'))) }));
-  sjekk('forsiden: velgeren Privatperson setter «Data for», beholder fokus og bytter etikett og tekst', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.etikett === 'Løsningen viser data for privatpersoner' && !/virksomhet/i.test(fp.tekst) && /vergemål/.test(fp.tekst), JSON.stringify(fp));
+  sjekk('forsiden: velgeren Privatpersoner setter «Data for», beholder fokus og bytter etikett og tekst', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.etikett === 'Løsningen viser data for privatpersoner' && !/virksomhet/i.test(fp.tekst) && /vergemål/.test(fp.tekst), JSON.stringify(fp));
   sjekk('forsiden for privatperson: figuren og eksemplene viser bare til innhold for privatperson', fp.figur.includes('#/rolle/privatperson') && fp.figur.includes('#/pakke/innbygger-helsetjenester') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)) && fp.eks.length === 7 && fp.ikoner === 7 && !fp.eks.some((h) => /daglig-leder|virksomheten/.test(h)), JSON.stringify([fp.figur, fp.eks]));
   sjekk('forsiden: «E» i eksemplene og figuren har samme farge som teksten «Enkelttilganger»', await side.evaluate(() => { const f = (s) => getComputedStyle(document.querySelector(s)).color; return new Set(['.forside-eksempler .e-svg', '.tf-rute-k .e-svg', '.forside-eksempler li:last-child .hvor'].map(f)).size === 1; }));
   for (const h of [...new Set([...fp.figur, ...fp.eks])].filter((x) => /^#\/(pakke|tjeneste|rolle|eier)\//.test(x))) {
@@ -1018,7 +1021,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.evaluate(() => { location.hash = '#/omrader'; });
     await side.waitForSelector('[data-liste="omrader"] #liste-innhold .rad');
     const og = await side.$$eval('#liste-innhold .liste-gruppe h2', (h) => h.map((x) => x.textContent));
-    sjekk('#/omrader: gruppert Virksomheter og Privatperson', og.join('|') === 'Virksomheter|Privatperson', og.join('|'));
+    sjekk('#/omrader: gruppert Virksomheter og Privatpersoner', og.join('|') === 'Virksomheter|Privatpersoner', og.join('|'));
     await bilde(side, '15b-liste-omrader');
     await side.fill('#liste-q', 'skatt');
     await side.waitForFunction(() => adr() === '#/omrader?q=skatt');
@@ -1041,10 +1044,10 @@ const grafen = (side) => side.evaluate(() => {
         niva: [...document.querySelectorAll('#liste-innhold .liste-niva')].map((x) => x.textContent).join('|'), smuler: [...document.querySelectorAll('#smuler a')].map((a) => adr(a.getAttribute('href'))).join('|'),
         kart: adr(document.querySelector('#innhold .til-kart a')?.getAttribute('href')), hash: adr() })); };
     const antP = (l) => l.reduce((n, o) => n + o.pakker.length, 0), inn = omrData.filter((o) => o.gruppe === 'Innbygger');
-    const np = await nivaa('privatperson', 'Privatperson');
+    const np = await nivaa('privatperson', 'Privatpersoner');
     sjekk('#/omrader?gruppe=privatperson: alle områdene og pakkene under, delt i Innbygger og Vergemål', np.pakker === antP(omrData) && np.omr === omrData.length && np.niva === 'Innbygger|Vergemål' && np.kart === '#/datakart?valgt=omrade:privatperson', JSON.stringify(np));
     const ni = await nivaa('innbygger', 'Innbygger');
-    sjekk('#/omrader?gruppe=innbygger: bare Innbygger, og brødsmulene går via Privatperson', ni.pakker === antP(inn) && ni.omr === inn.length && ni.smuler === '#/|#/omrader|#/omrader?gruppe=privatperson', JSON.stringify(ni));
+    sjekk('#/omrader?gruppe=innbygger: bare Innbygger, og brødsmulene går via Privatpersoner', ni.pakker === antP(inn) && ni.omr === inn.length && ni.smuler === '#/|#/omrader|#/omrader?gruppe=privatperson', JSON.stringify(ni));
     const nu = await nivaa('finnesikke', 'Fullmaktsområder');
     sjekk('#/omrader?gruppe= ukjent: hele listen og ren adresse', nu.hash === '#/omrader' && nu.omr === 2, JSON.stringify(nu));
     // Datakart for et helt nivå: områdene er grenene, og et klikk på et område viser veien ned til pakkene
@@ -1055,7 +1058,7 @@ const grafen = (side) => side.evaluate(() => {
       return { hash: adr(), grener: document.querySelectorAll('.ov-graf .kart-g-gruppe.kart-g-o').length, ventet: ks.length, tj: o.F.n, tjVentet: new Set(ks.flatMap((k) => o.omrListe(k))).size,
         topp: adr(document.querySelector('.kart-g-omrade').getAttribute('href')), standard: !K.niva[o.standardOmrade()], tittel: document.querySelector('#ov-kl-t').textContent }; });
     sjekk('Datakart for Privatperson: ett tre med alle fullmaktsområdene og alle tjenestene under', dk.hash === '#/datakart?omrade=privatperson' && dk.grener === dk.ventet && dk.grener > 5 && dk.tj === dk.tjVentet && dk.topp === '#/omrader?gruppe=privatperson'
-      && dk.standard && dk.tittel === 'Privatperson · underinndelt etter fullmaktsområde', JSON.stringify(dk));
+      && dk.standard && dk.tittel === 'Privatpersoner · underinndelt etter fullmaktsområde', JSON.stringify(dk));
     await side.click('.ov-graf .kart-g-gruppe.kart-g-o');
     await side.waitForSelector('.ov-markert a[href^="/datakart?omrade="]');
     const dm = await side.evaluate(() => ({ hash: adr(), trykt: document.querySelectorAll('.kart-g-o[aria-pressed="true"]').length, ned: adr(document.querySelector('.ov-markert a[href^="/datakart?omrade="]').getAttribute('href')) }));
@@ -1166,7 +1169,7 @@ const grafen = (side) => side.evaluate(() => {
     await side.waitForSelector('[data-liste="pakker"] #liste-innhold .rad');
     await bilde(side, '15c-liste-pakker');
     const og2 = await side.$$eval('#liste-omrade optgroup', (g) => g.map((x) => x.label + ':' + x.children.length));
-    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Virksomheter og Privatperson', og2.length === 2 && /^Virksomheter:\d+$/.test(og2[0]) && /^Privatperson:\d+$/.test(og2[1]), og2.join('|'));
+    sjekk('#/pakker: områdene i nedtrekkslisten er gruppert i Virksomheter og Privatpersoner', og2.length === 2 && /^Virksomheter:\d+$/.test(og2[0]) && /^Privatpersoner:\d+$/.test(og2[1]), og2.join('|'));
     await side.selectOption('#liste-omrade', 'administrere-tilganger');
     await side.waitForFunction(() => adr() === '#/pakker?omrade=administrere-tilganger');
     const pf = await side.evaluate(() => ({ g: document.querySelectorAll('#liste-innhold .liste-gruppe').length, r: document.querySelectorAll('#liste-innhold .rad').length, status: document.querySelector('#liste-status').textContent }));
@@ -3180,8 +3183,8 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('megameny: klikk åpner panelet (aria-expanded=true) rett under filterraden, like bredt som innholdet, innenfor vinduet', p.utvidet === 'true' && p.panel.t >= p.linje.b && p.panel.t <= p.linje.b + 16 && p.panel.l === p.linje.l && p.panel.r === p.linje.r && p.panel.b <= p.vh && p.maks <= p.vh - p.panel.t, JSON.stringify([p.panel, p.linje, p.vh, p.maks]));
     sjekk('megameny: panelet legger seg over innholdet (siden flytter seg ikke), med et slør bak fra filterraden og ned', p.midt.t === midtFor.t && p.midt.l === midtFor.l && !!p.slor && p.slor.t <= p.linje.b + 1 && p.slor.b >= p.vh && p.slorFarge !== 'rgba(0, 0, 0, 0)', JSON.stringify([p.midt, midtFor, p.slor]));
     sjekk('megameny: ingen role="menu" eller menuitem (disclosure-mønsteret)', !p.meny);
-    sjekk('megameny: kolonnene Allment (7), Bransje (10), Særskilt (4) og Privatperson (25) som grupper med synlige overskrifter', p.kol.map((k) => `${k.tittel}:${k.antall}`).join('|') === 'Allment:7|Bransje:10|Særskilt:4|Privatperson:25' && p.kol.every((k) => k.rolle === 'group' && k.synlig), JSON.stringify(p.kol));
-    sjekk('megameny: Privatperson har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
+    sjekk('megameny: kolonnene Allment (7), Bransje (10), Særskilt (4) og Privatpersoner (25) som grupper med synlige overskrifter', p.kol.map((k) => `${k.tittel}:${k.antall}`).join('|') === 'Allment:7|Bransje:10|Særskilt:4|Privatpersoner:25' && p.kol.every((k) => k.rolle === 'group' && k.synlig), JSON.stringify(p.kol));
+    sjekk('megameny: Privatpersoner har Innbygger og Vergemål, og Vergemål er samlet i én rad «Alle vergemålsområder (15)»', p.kol[3] && p.kol[3].under.join('|') === 'Innbygger|Vergemål' && p.samle && p.samle[0] === 'BUTTON' && /^Alle vergemålsområder ?15/.test(p.samle[1]) && p.nOmr === 7 + 10 + 4 + 10 + 1, JSON.stringify([p.samle, p.nOmr]));
     sjekk('megameny: gjeldende område (Personale) har markørstrek, fet skrift, aria-current="location" og skjult «(du er her)»', p.her === 1 && /^Personale/.test(p.herTekst) && p.herFet >= 600 && p.herStrek && p.herSkjult === ' (du er her)', JSON.stringify([p.her, p.herTekst, p.herFet, p.herStrek]));
     sjekk('megameny: forhåndsvisningen viser gjeldende område med pakkene, gjeldende pakke (A-ordningen) med aria-current="page", «Åpne området» og en høflig live-region', p.forhTittel === 'Personale' && p.pakker === 9 && p.aktivPakke.startsWith('A-ordningen') && p.apne === '#/omrade/personale' && /mm-f-status/.test(p.live), JSON.stringify([p.forhTittel, p.pakker, p.aktivPakke, p.apne, p.live]));
     sjekk('megameny: bunnlinjen har tastaturhint, totaltallene og «Se alle i datakartet»', /Esc/.test(p.fot) && /46 områder · 223 pakker/.test(p.fot) && p.dk === 'Se alle i datakartet', p.fot);
@@ -3317,8 +3320,8 @@ const grafen = (side) => side.evaluate(() => {
     const gv = await gjelder('virksomhet');
     const gp = await gjelder('person');
     const ga = await gjelder('alle');
-    sjekk('megameny: «Data for» Virksomhet gir 21 områder uten Privatperson-kolonnen; Privatperson gir 25 med Innbygger og Vergemål; Alle gir 46', gv.antall === '21' && gv.k === 'Allment|Bransje|Særskilt' && /^21 områder · 147 pakker/.test(gv.fot)
-      && gp.antall === '25' && gp.k === 'Innbygger|Vergemål' && /^25 områder/.test(gp.fot) && ga.antall === '46' && ga.k === 'Allment|Bransje|Særskilt|Privatperson', JSON.stringify([gv, gp, ga]));
+    sjekk('megameny: «Data for» Virksomhet gir 21 områder uten Privatpersoner-kolonnen; Privatpersoner gir 25 med Innbygger og Vergemål; Alle gir 46', gv.antall === '21' && gv.k === 'Allment|Bransje|Særskilt' && /^21 områder · 147 pakker/.test(gv.fot)
+      && gp.antall === '25' && gp.k === 'Innbygger|Vergemål' && /^25 områder/.test(gp.fot) && ga.antall === '46' && ga.k === 'Allment|Bransje|Særskilt|Privatpersoner', JSON.stringify([gv, gp, ga]));
     // Synlig i Utforsk, skjult i Datakart, Om og Egne roller (der var venstremenyen også skjult)
     const synlig = {};
     for (const h of ['#/', '#/sok/lønn', '#/enkelttilganger', '#/rolle/daglig-leder', '#/datakart', '#/om', '#/roller']) {
@@ -3385,8 +3388,8 @@ const grafen = (side) => side.evaluate(() => {
     });
     await ms.keyboard.press('Escape');
     const g = Object.fromEntries(p10.k.map((x) => [x.g, x]));
-    sjekk('megameny 1024: midt og detalj står side om side; i panelet stables Særskilt under Allment (tre kolonner, samme rekkefølge i HTML), med overskriften synlig, innenfor vinduet', Math.abs(o10.midt.t - o10.hoyre.t) <= 4 && o10.hoyre.l > o10.midt.r && g['Særskilt'].l === g.Allment.l && g['Særskilt'].t > g.Allment.t && g['Særskilt'].hb <= p10.flate && g.Allment.l < g.Bransje.l && g.Bransje.l < g.Privatperson.l
-      && p10.rekke === 'Allment|Særskilt|Bransje|Privatperson' && p10.bunn && p10.rull <= 0 && o10.rull <= 0, JSON.stringify([o10.midt, o10.hoyre, p10]));
+    sjekk('megameny 1024: midt og detalj står side om side; i panelet stables Særskilt under Allment (tre kolonner, samme rekkefølge i HTML), med overskriften synlig, innenfor vinduet', Math.abs(o10.midt.t - o10.hoyre.t) <= 4 && o10.hoyre.l > o10.midt.r && g['Særskilt'].l === g.Allment.l && g['Særskilt'].t > g.Allment.t && g['Særskilt'].hb <= p10.flate && g.Allment.l < g.Bransje.l && g.Bransje.l < g.Privatpersoner.l
+      && p10.rekke === 'Allment|Særskilt|Bransje|Privatpersoner' && p10.bunn && p10.rull <= 0 && o10.rull <= 0, JSON.stringify([o10.midt, o10.hoyre, p10]));
     // 1 024 × 768 (vanlig bærbar, iPad liggende): Særskilt-overskriften er synlig uten å rulle i panelet
     await ms.setViewportSize({ width: 1024, height: 768 });
     await ms.click('#mm-knapp');
@@ -3524,7 +3527,7 @@ const grafen = (side) => side.evaluate(() => {
         pakke: (d.querySelector('.mm-d-pakke[aria-current="page"]') || {}).textContent || '', minRad: Math.min(...rader), rull: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
     sjekk('megameny mobil: dialog i fullskjerm (role=dialog, aria-modal, overskrift «Fullmaktsområder»), resten av siden inert og låst mot rulling, fokus i dialogen', d.rolle === 'dialog' && d.modal === 'true' && d.tittel === 'Fullmaktsområder' && d.full && d.fokusInne && d.inert && d.laas, JSON.stringify(d));
-    sjekk('megameny mobil: «Lukk», filterfelt med etikett, brikkene Allment, Bransje, Særskilt og Privatperson', d.lukk === 'Lukk' && d.felt === 'Filtrer 46 områder' && d.brikker === 'Allment|Bransje|Særskilt|Privatperson', JSON.stringify([d.lukk, d.felt, d.brikker]));
+    sjekk('megameny mobil: «Lukk», filterfelt med etikett, brikkene Allment, Bransje, Særskilt og Privatpersoner', d.lukk === 'Lukk' && d.felt === 'Filtrer 46 områder' && d.brikker === 'Allment|Bransje|Særskilt|Privatpersoner', JSON.stringify([d.lukk, d.felt, d.brikker]));
     sjekk('megameny mobil: gjeldende område (Personale) er foldet ut og markert (aria-current=location), gjeldende pakke har aria-current=page', d.her && /^Personale/.test(d.her[0]) && d.her[1] === 'true' && d.pakke.startsWith('A-ordningen'), JSON.stringify([d.her, d.pakke]));
     sjekk('megameny mobil: radene, brikkene og «Lukk» er minst 44 px, og ingenting ruller vannrett', d.minRad >= 44 && d.rull <= 0, String(d.minRad));
     const avvik = await mobilsjekk(ms);
@@ -3551,7 +3554,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.tap('#mm-dialog .mm-brikke[data-hopp="mm-dg-3"]');
     await ms.waitForTimeout(150);
     const hopp = await ms.evaluate(() => { const h = document.querySelector('#mm-dg-3 .mm-d-gtittel'), rull = document.querySelector('#mm-d-rull').getBoundingClientRect(); return { fokus: document.activeElement === h, topp: Math.round(h.getBoundingClientRect().top - rull.top), aktiv: document.querySelector('#mm-dialog .mm-brikke.aktiv').textContent }; });
-    sjekk('megameny mobil: brikken «Privatperson» hopper til gruppen og gir fokus til overskriften', hopp.fokus && hopp.topp < 40 && hopp.aktiv === 'Privatperson', JSON.stringify(hopp));
+    sjekk('megameny mobil: brikken «Privatpersoner» hopper til gruppen og gir fokus til overskriften', hopp.fokus && hopp.topp < 40 && hopp.aktiv === 'Privatpersoner', JSON.stringify(hopp));
     // Fokusfelle: Tab fra siste og Shift+Tab fra første går rundt i dialogen
     const felle = await ms.evaluate(() => {
       const d = document.querySelector('#mm-dialog');
@@ -4762,7 +4765,7 @@ const grafen = (side) => side.evaluate(() => {
       fokus: document.activeElement.value, apen: document.querySelector('#innst-knapp').getAttribute('aria-expanded'), boble: document.querySelector('#boble').checkVisibility(),
       detaljert: [document.querySelector('#detaljert-bryter').checked, document.querySelector('#detaljert-bryter').getAttribute('role')] }));
     sjekk('Innstillinger: «Data for» øverst, så «Detaljert visning» og «Ekstra tilgjengelig visning», så fargetema', panel.overskrifter.slice(0, 3).join('|') === 'Data for|Detaljert visning+Ekstra tilgjengelig visning|Fargetema', JSON.stringify(panel.overskrifter));
-    sjekk('«Data for»: Virksomheter, Privatperson og Alle (standard), med ikon og én kort forklaring hver', panel.valg.map((x) => x[0] + ':' + x[1]).join('|') === 'virksomhet:Virksomheter|person:Privatperson|alle:Alle standard' && panel.valg[2][2] && panel.valg.every((x) => x[3] && x[4] && x[4].split('.').length === 2) && panel.fokus === 'alle', JSON.stringify(panel));
+    sjekk('«Data for»: Virksomheter, Privatpersoner og Alle (standard), med ikon og én kort forklaring hver', panel.valg.map((x) => x[0] + ':' + x[1]).join('|') === 'virksomhet:Virksomheter|person:Privatpersoner|alle:Alle standard' && panel.valg[2][2] && panel.valg.every((x) => x[3] && x[4] && x[4].split('.').length === 2) && panel.fokus === 'alle', JSON.stringify(panel));
     sjekk('Innstillinger-knappen: et klikk åpner panelet (aria-expanded) og lukker boblen', panel.apen === 'true' && !panel.boble, JSON.stringify([panel.apen, panel.boble]));
     sjekk('«Detaljert visning» er på som standard, i Innstillinger (role="switch")', panel.detaljert.join() === 'true,switch', panel.detaljert.join());
     if (BILDER) await vs.screenshot({ path: path.join(BILDER, '80-innstillinger-data-for.png') });
@@ -5048,7 +5051,7 @@ const grafen = (side) => side.evaluate(() => {
     await es.keyboard.press('Escape');
     await es.click('#innst-knapp');
     const navnI = await es.evaluate(() => [...document.querySelectorAll('#ig-for input, #innst-panel .bryter input')].map((i) => [(i.getAttribute('aria-labelledby') || '').split(' ').map((x) => (document.getElementById(x) || {}).textContent).join(' ').trim(), !!document.getElementById(i.getAttribute('aria-describedby') || '-')]));
-    sjekk('Innstillinger: navnet på valgene og bryterne er bare etiketten, og forklaringen er beskrivelsen', navnI.map((x) => x[0]).join('|') === 'Virksomheter|Privatperson|Alle standard|Detaljert visning|Ekstra tilgjengelig visning|Full sidebredde' && navnI.every((x) => x[1]), JSON.stringify(navnI));
+    sjekk('Innstillinger: navnet på valgene og bryterne er bare etiketten, og forklaringen er beskrivelsen', navnI.map((x) => x[0]).join('|') === 'Virksomheter|Privatpersoner|Alle standard|Detaljert visning|Ekstra tilgjengelig visning|Full sidebredde' && navnI.every((x) => x[1]), JSON.stringify(navnI));
     await es.context().close();
 
     // forced-colors, lyst og mørkt: bryterne viser av og på, og ikonene har samme farge som teksten

@@ -1,22 +1,28 @@
 <?php
 /**
- * tilganger.no – svarene på nynorsk og engelsk. Siden ber om dem med ?sprak=nn eller ?sprak=en; uten er alt på bokmål og
+ * tilganger.no – svarene på nynorsk og engelsk. Siden ber om dem med ?sprak=nn, ?sprak=en eller ?sprak=en-GB (engelsk forbedret); uten er alt på bokmål og
  * ingenting her gjør noe. Navn og beskrivelser kommer fra Altinn (data/sprak-<språk>.json, laget av lag_sprak() i
  * verktoy/bygg-data-lib.php), etiketter og feilmeldinger fra api/ord-<språk>.json (laget av verktoy/sprak.py).
  */
 declare(strict_types=1);
 
-/** 'nn', 'en' eller null (bokmål). */
+/** 'nn', 'en', 'en-GB' eller null (bokmål). */
 function sprak(): ?string
 {
     static $l = false;
-    return $l === false ? $l = (in_array($_GET['sprak'] ?? null, ['nn', 'en'], true) ? $_GET['sprak'] : null) : $l;
+    return $l === false ? $l = (in_array($_GET['sprak'] ?? null, ['nn', 'en', 'en-GB'], true) ? $_GET['sprak'] : null) : $l;
+}
+
+/** Navnene fra Altinn: de to engelske utgavene har de samme. */
+function sprak_datafil(): string
+{
+    return datamappe() . '/sprak-' . substr((string) sprak(), 0, 2) . '.json';
 }
 
 /** Endres når noe av det språket bygger på, endres. Til ETag og hurtigbufferen. */
 function sprakversjon(): string
 {
-    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', datamappe() . '/sprak-' . sprak() . '.json']));
+    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', sprak_datafil()]));
 }
 
 /** [faste tekster, [mønster, oversettelse] for tekstene med {0}] */
@@ -46,7 +52,7 @@ function tr_tekst(string $t): string
     }
     static $mnd = ['januar' => 'January', 'februar' => 'February', 'mars' => 'March', 'april' => 'April', 'mai' => 'May', 'juni' => 'June', 'juli' => 'July',
         'august' => 'August', 'september' => 'September', 'oktober' => 'October', 'november' => 'November', 'desember' => 'December'];
-    if (sprak() === 'en' && preg_match('/^(\d{1,2})\. (\p{L}+) (\d{4})$/u', $t, $m) && isset($mnd[$m[2]])) {
+    if (str_starts_with((string) sprak(), 'en') && preg_match('/^(\d{1,2})\. (\p{L}+) (\d{4})$/u', $t, $m) && isset($mnd[$m[2]])) {
         return "$m[1] {$mnd[$m[2]]} $m[3]";
     }
     foreach ($monstre as [$m, $til]) {
@@ -61,7 +67,7 @@ function tr_tekst(string $t): string
 function sprak_navn(): array
 {
     static $n = null;
-    return $n ??= (json_decode((string) @file_get_contents(datamappe() . '/sprak-' . sprak() . '.json'), true) ?: [])
+    return $n ??= (json_decode((string) @file_get_contents(sprak_datafil()), true) ?: [])
         + ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
 }
 

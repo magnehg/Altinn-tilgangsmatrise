@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.23.1';
+const APPVERSJON = '0.24.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -55,7 +55,7 @@ const slett = (k) => { try { localStorage.removeItem(k); } catch { /* privat mod
 function norskDato(iso, medTid = false) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(iso || ''));
   if (!m) return String(iso || '');
-  const d = `${Number(m[3])}${adr.SPRAK === 'en' ? '' : '.'} ${MANEDER[Number(m[2]) - 1]} ${m[1]}`;
+  const d = `${Number(m[3])}${adr.SPRAK.startsWith('en') ? '' : '.'} ${MANEDER[Number(m[2]) - 1]} ${m[1]}`;
   return medTid && m[4] ? `${d} kl. ${m[4]}.${m[5]} (UTC)` : d;
 }
 
@@ -456,7 +456,7 @@ const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="ch
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
 /* ---------- språk ---------- */
 const SPRAKVALG = adr.SPRAK === 'nb' ? '' : '?sprak=' + adr.SPRAK;
-const SPRAKENE = [['nb', 'NO', 'Bokmål'], ['nn', 'NN', 'Nynorsk'], ['en', 'EN', 'English']];
+const SPRAKENE = [['nb', 'NO', 'Bokmål'], ['nn', 'NN', 'Nynorsk'], ['en', 'EN', 'English'], ['en-GB', 'EN+', 'English (improved)']];
 /** Språket velges med en informasjonskapsel, så serveren kan sende siden på riktig språk. Bare der side.php svarer. */
 function byttSprak(l) {
   if (l === adr.SPRAK) return;

@@ -2517,6 +2517,8 @@
  "Bokmål": null,
  "Nynorsk": null,
  "English": null,
+ "EN+": null,
+ "English (improved)": null,
  "<a href=\"#/om\">Om tjenesten</a> <a href=\"#/tips\">Nyheter, tips og triks</a> <a href=\"#/endringer\">Endringer</a> <a href=\"#/tilbakemelding\">Gi tilbakemelding</a>{0}{1}": "<a href=\"#/om\">About the service</a> <a href=\"#/tips\">News, tips and tricks</a> <a href=\"#/endringer\">Changes</a> <a href=\"#/tilbakemelding\">Give feedback</a>{0}{1}",
  "sprak={0}; path={1}; max-age={2}; samesite=lax": null,
  "Uten tema": "No theme",

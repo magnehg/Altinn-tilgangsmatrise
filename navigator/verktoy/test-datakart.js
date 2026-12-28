@@ -620,6 +620,31 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('.spor-kol .knapp');
   sjekk('Sporing: åtte pakker vises først, og «Vis alle» viser resten', forst === 8 && await synlige() === 41, `${forst}`);
 
+  // ---------- figurene på sidene for en tilgangspakke og en rolle ----------
+  await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+  await side.waitForSelector('.spor-pakke');
+  const figP = await side.evaluate(() => {
+    const s = document.querySelector('.spor'), svar = () => s.querySelector('.spor-svar').textContent, alle = svar();
+    s.querySelector('[data-hl="subscribe"]').click();
+    return { alle, valgt: svar(), paa: s.querySelectorAll('.spor-kol:last-child .spor-node:not(.av)').length, roller: s.querySelectorAll('.spor-kol-roller a[href*="rolle/"]').length, linjer: s.querySelectorAll('.spor-figur > svg path').length, brikker: document.querySelectorAll('#innhold .blokk ul.brikker').length };
+  });
+  sjekk('Figur på pakkesiden: roller, pakken og tjenester, og handlingen velger tjenester', /^10 roller .* 8 tjenester\.$/.test(figP.alle) && figP.valgt.includes(`i ${figP.paa} av 8 tjenester`) && figP.paa > 0 && figP.paa < 8 && figP.roller === 10 && figP.linjer === 18 && figP.brikker === 0, JSON.stringify(figP));
+  await side.evaluate(() => { location.hash = '#/rolle/daglig-leder'; });
+  await side.waitForSelector('.spor-rolle');
+  const figR = await side.evaluate(() => {
+    const s = document.querySelector('.spor'), n = [...s.querySelectorAll('button.spor-node')], inn = () => [...s.querySelectorAll('.spor-kol-inn a')].map((a) => a.getAttribute('href').split('/').slice(-2)[0]);
+    const synlige = n.filter((x) => !x.hidden).length;
+    s.querySelector('.spor-rolle > .spor-kol > .knapp').click();
+    const fokus = document.activeElement === n[8];
+    n[1].click();
+    const omr = [inn().length, parseInt(n[1].querySelector('.spor-roller').textContent, 10), inn()[0]];
+    n[n.length - 1].click();
+    const dir = [inn().length, inn()[0]];
+    s.querySelector('.spor-kol-inn .knapp').click();
+    return { synlige, alle: n.filter((x) => !x.hidden).length, n: n.length, fokus, omr, dir, liste: document.activeElement.id };
+  });
+  sjekk('Figur på rollesiden: områdene, pakkene i det valgte og direkte tilgang', figR.synlige === 9 && figR.alle === figR.n && figR.fokus && figR.omr[0] === figR.omr[1] && figR.omr[2] === 'pakke' && figR.dir[0] === 8 && figR.dir[1] === 'tjeneste' && figR.liste === 'rd-t', JSON.stringify(figR));
+
   // ---------- Om-siden ----------
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');
@@ -944,7 +969,11 @@ const grafen = (side) => side.evaluate(() => {
     await kp.locator('#innhold .rad').last().click();
     await kp.waitForFunction((t) => { const e = document.querySelector('#hoyre .panel-tittel'); return e && e.textContent !== t; }, tittel); await kp.waitForTimeout(200);
     const k1 = await les();
-    await kp.click('#hoyre [data-kort="alle"]'); await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
+    { // museklikk på stedet: kp.click() ruller selv siden når det må prøve på nytt
+      const r = await kp.locator('#hoyre [data-kort="alle"]').first().boundingBox();
+      await kp.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    }
+    await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
     const k2 = await les();
     sjekk('høyre kolonne: ruller med siden uten eget rullefelt, på linje med toppen, og kortet starter øverst i vinduet når en tjeneste langt nede velges, også etter «Alle data»',
       [k1, k2].every((k) => k.topp === 16 && k.rull === 'visible' && k.kant === 0 && k.y > 100 && k.bunn) && k1.y === k2.y, JSON.stringify([k1, k2]));
@@ -5149,7 +5178,7 @@ const grafen = (side) => side.evaluate(() => {
       const fc = await s.evaluate(() => {
         const g = (e) => getComputedStyle(e), spor = (id) => { const e = document.querySelector(`label:has(${id}) .bryter-spor`); return [g(e).backgroundColor, g(e.firstElementChild).backgroundColor]; };
         const ik = ['.mm-knapp-pil', '#innst-panel .lukk svg'].filter((q) => { const e = document.querySelector(q); return !e || g(e).stroke !== g(e.parentElement.closest('button, a')).color; })
-          .concat(['.mm-knapp .kloss', '#innst-knapp .kloss', '.brikke .kloss', '.sok-ikon'].filter((q) => { const e = document.querySelector(q); return !e || g(e).getPropertyValue('--k').trim() !== 'CanvasText'; }));
+          .concat(['.mm-knapp .kloss', '#innst-knapp .kloss', '.spor-node .kloss', '.spor-maal .kloss', '.sok-ikon'].filter((q) => { const e = document.querySelector(q); return !e || g(e).getPropertyValue('--k').trim() !== 'CanvasText'; }));
         return { pa: spor('#detaljert-bryter'), av: spor('#tilgjengelig-bryter'), ik };
       });
       sjekk(`forced-colors (${colorScheme}): bryterne skiller av og på med sporet, og knotten synes mot sporet`, fc.pa[0] !== fc.av[0] && fc.pa[0] !== fc.pa[1] && fc.av[0] !== fc.av[1], JSON.stringify(fc));

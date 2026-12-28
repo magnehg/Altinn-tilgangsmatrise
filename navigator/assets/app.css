@@ -1571,6 +1571,8 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 .spor-svar { margin-top: 14px; margin-bottom: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .spor-figur { position: relative; display: grid; grid-template-columns: minmax(0, 212px) minmax(0, 270px) minmax(0, 110px); column-gap: 28px; justify-content: space-between; margin-top: 16px; }
 .spor-figur:not(:has(.spor-kol-roller)) { grid-template-columns: minmax(0, 280px) minmax(0, 110px); }
+.spor-figur.spor-pakke { grid-template-columns: minmax(0, 220px) minmax(0, 100px) minmax(0, 270px); }
+.spor-figur.spor-rolle { grid-template-columns: minmax(0, 100px) minmax(0, 240px) minmax(0, 250px); }
 .spor-figur > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .spor-figur > svg path { fill: none; stroke: var(--l3); stroke-width: 1.5; }
 .spor-figur > svg path.paa { stroke: var(--accent); stroke-width: 2.4; }
@@ -1580,6 +1582,10 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 .spor-kol .knapp { align-self: flex-start; }
 .spor-kol-maal { justify-content: center; }
 .spor-node { min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--accent); border-radius: 8px; background: var(--accentSoft); color: var(--ink); font: inherit; font-size: 15px; line-height: 1.3; text-align: left; cursor: pointer; }
+a.spor-node { display: block; text-decoration: none; }
+a.spor-node:hover { text-decoration: underline; }
+.spor-node.spor-fast { cursor: default; }
+.spor-node span:not(.spor-ik) { min-width: 0; overflow-wrap: anywhere; }
 .spor-node[hidden], .spor .knapp[hidden] { display: none; }
 .spor-node.av { border-color: var(--l3); background: var(--surface); color: var(--muted); }
 .spor-node.spor-direkte { border-style: dashed; }
@@ -1597,7 +1603,11 @@ html.ekstra-tilgj .k-ogsa .k-rad .hvor { flex-basis: 100%; order: 3; text-align:
 .spor-maal { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; border-radius: 8px; background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; font-size: 15px; text-align: center; }
 @container (max-width: 579px) {
   .spor-figur:nth-child(n) { grid-template-columns: minmax(0, 1fr); }
-  .spor-figur > svg, .spor-kol-roller, .spor-kol-maal { display: none; }
+  .spor-figur > svg, .spor-kol-roller, .spor-kol-maal, .spor-pakke > .spor-kol, :is(.spor-valg, .spor-ingress):has(~ .spor-pakke) { display: none; }
+  .spor-pakke > .spor-kol-roller { display: flex; } /* rollene er lenker og står bare her */
+  .spor-rolle { row-gap: 16px; hyphens: auto; }
+  .spor-rolle > .spor-kol:not(.spor-kol-maal, .spor-kol-inn) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spor-rolle > .spor-kol > :is(h3, .knapp) { grid-column: 1 / -1; justify-self: start; }
   .spor-smal { display: block; }
   /* Telefonen holdes oppreist: liggende blir den bred nok til figuren (ikke de under 360 px). */
   @media (orientation: portrait) and (pointer: coarse) and (min-width: 360px) {

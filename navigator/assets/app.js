@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.24.1';
+const APPVERSJON = '0.25.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1415,6 +1415,7 @@ async function visPakke(rute, nr) {
   const { rader, rest } = begrens(d.tilganger);
   // Rollene som gir pakken automatisk (API-et sender aldri tekniske koblinger eller den interne Hovedadministrator-rollen her).
   const roller = d.roller.map((r) => `<li><a class="brikke" href="${lenke('rolle', r.id)}" title="${esc(rolleEtikett(r))}">${rolleIkon(r)}${esc(r.navn)}</a></li>`).join('');
+  const spor = sporPakke(d); // viser rollene som lenker, så brikkene trengs bare uten den
   const egenskaper = [pk.kanDelegeres ? 'Kan delegeres' : 'Kan ikke delegeres', pk.kanTildeles ? 'kan tildeles' : 'kan ikke tildeles'].join(' · ');
   const vo = d.vergemalsomrade;
   const hadm = hovedadminTekst(pk, d);
@@ -1435,16 +1436,18 @@ ${fakta([[d.antall.tjenester, d.antall.tjenester === 1 ? 'Tjeneste' : 'Tjenester
 <div id="nytt"></div>
 <div class="blokk"><h2 class="blokk-tittel">${vo ? 'Vergemålsområde' : 'Følger automatisk av roller'} <span class="tallmerke">${fmt(vo ? 1 : d.roller.length)}</span></h2>
 ${vo ? `<p class="tomt" style="margin:0 0 10px">Den som er oppnevnt som verge for vergemålsområdet «${esc(vo.navn)}» i Vergemålsregisteret, får tilgangspakken automatisk. Den kan ikke deles ut.</p>`
-    : roller ? `<p class="tomt" style="margin:0 0 10px">${esc(pakkeRolleTekst(d.roller))}</p><ul class="brikker">${roller}</ul>`
+    : roller ? `<p class="tomt" style="margin:0 0 10px">${esc(pakkeRolleTekst(d.roller))}</p>${spor ? '' : `<ul class="brikker">${roller}</ul>`}`
       : `<p class="tomt">${pakkeTomTekst(pk, d)}</p>`}
 ${hadm}${perBo}
 ${flereOpplysninger('pakke-flere', vo ? 4 : 3, `<p class="tomt" style="margin-top:10px;font-size:13px">${esc(egenskaper)} · <span class="mono">${esc(pk.urn)}</span>${vo ? ` · vergemålsområde <span class="mono">${esc(vo.urn)}</span>` : ''}</p>`)}</div>
+<div id="spor"></div>
 <section class="kort" aria-labelledby="tilg-t"><div class="kort-hode"><h2 id="tilg-t">Tilganger</h2><span class="sum"><span class="tallmerke">${pl(d.antall.tjenester, 'tjeneste', 'tjenester')}</span><span class="skjult"> · </span><span class="tallmerke">${pl(d.antall.tilganger, 'tilgang', 'tilganger')}</span></span>${forklaring}</div>
 ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('pakke', pk.id, t.tjeneste.id)}"${t.tjeneste.id === tjId ? ' aria-current="true"' : ''}>
 ${radInn('tjeneste', `${tjTekst(t.tjeneste)}${hlBrikker(t.handlinger)}`)}</a></li>`).join('')}</ul>${visFlere(rest, d.tilganger.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section>
 ${giVidere}</div>`;
+  if (spor) $('#spor').replaceWith(spor);
   fyllNytt(nr, 'pakke', pk.id);
   const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, href: lenke('omrade', d.omrade.id) }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel }] : [])]);
   const pos = tjId ? d.tilganger.findIndex((t) => t.tjeneste.id === tjId) : -1;
@@ -2250,6 +2253,119 @@ ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort
 const SPOR_MAKS = 8;
 /** En oppreist telefon (stiplet) som snus til liggende. */
 const SNU_TELEFON = '<svg aria-hidden="true" width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="23" height="42" rx="4" stroke-dasharray="3 4"></rect><rect x="29" y="26" width="40" height="23" rx="4" fill="var(--surface)"></rect><path d="M64 34v7M31 5c11-2 19 3 21 13M47 14l5 5 5-5"></path></svg>';
+const sporIk = (type) => h('span', { class: 'spor-ik', 'aria-hidden': 'true', html: typeKloss(type) });
+function sporSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}
+/** Tegner linjene i en figur. `par` er [fra, til, gjelder, stiplet]; de som gjelder, tegnes øverst. */
+function sporStreker(svg, figur, par) {
+  if (!svg.checkVisibility()) return;
+  const b = figur.getBoundingClientRect();
+  const pkt = (el, side) => { const q = el.getBoundingClientRect(); return [q[side] - b.left, q.top + q.height / 2 - b.top]; };
+  svg.innerHTML = [...par].sort((x, y) => x[2] - y[2]).map(([fra, til, paa, stiplet]) => {
+    const [x1, y1] = pkt(fra, 'right'), [x2, y2] = pkt(til, 'left'), m = (x1 + x2) / 2;
+    return `<path class="${paa ? 'paa' : ''}${stiplet ? ' direkte' : ''}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`;
+  }).join('');
+}
+/** Kortet rundt en figur, likt på sidene for tjenester, tilgangspakker og roller. */
+const sporKort = (tittel, ingress, smal, ...inn) => h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, tittel)),
+  h('p', { class: 'spor-ingress' }, ingress),
+  smal ? h('p', { class: 'spor-ingress spor-smal' }, smal) : null,
+  h('p', { class: 'spor-snu', html: `${SNU_TELEFON}<span>Snu telefonen for å se figuren.</span>` }), inn);
+/** Knapp som går til hele listen lenger ned på siden. */
+const sporTilListe = (id, tekst) => h('button', { type: 'button', class: 'knapp liten', onclick: () => { const t = $('#' + id); t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView(); } }, tekst);
+
+/** Figuren på siden for en tilgangspakke: hvem som får den, pakken og tjenestene. Boksene er lenker. Null når ingen får pakken,
+ *  eller innstillingene skjuler alle tjenestene. På smal plass vises bare hvem; tjenestene står i listen under. */
+function sporPakke(d) {
+  const pk = d.pakke, tj = d.tilganger, vo = d.vergemalsomrade;
+  const boks = (href, type, navn) => h('a', { class: 'spor-node', href }, sporIk(type), h('span', {}, navn));
+  const deles = !vo && !d.roller.length;
+  const hvem = vo ? [h('div', { class: 'spor-node spor-fast' }, sporIk('vergemal'), h('span', {}, vo.navn))]
+    : d.roller.length ? d.roller.map((r) => boks(lenke('rolle', r.id), rolleType(r) || 'rolle', r.navn))
+      : (pk.delegerbarAvHovedadministrator || d.delegerbarAvHovedadministrator) && pk.kanTildeles !== false ? [boks(lenke('pakke', 'hovedadministrator'), 'pakke', 'Hovedadministrator')] : [];
+  if (!hvem.length || !tj.length) return null;
+  if (deles) hvem[0].classList.add('spor-direkte');
+  const handlinger = kSorterHl([...new Set(tj.flatMap((t) => t.handlinger))]);
+  let hl = '';
+  const har = (t) => !hl || t.handlinger.includes(hl);
+  const segment = h('div', { class: 'segment', role: 'group', 'aria-label': 'Handling' },
+    ['', ...handlinger].map((x) => h('button', { type: 'button', 'data-hl': x, onclick: () => { hl = x; tegn(); } }, x ? hlNavn(x) : 'Alle')));
+  const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
+  const maal = h('div', { class: 'spor-maal' }, sporIk('pakke'), 'Pakken');
+  const el = new Map();
+  const tjListe = h('div', { class: 'spor-kol' });
+  const svg = sporSvg();
+  const figur = h('div', { class: 'spor-figur spor-pakke' }, svg,
+    h('div', { class: 'spor-kol spor-kol-roller' }, h('h3', {}, vo ? 'Vergemålsområde' : deles ? 'Kan deles ut av' : hvem.length === 1 ? 'Rolle' : 'Roller'), hvem),
+    h('div', { class: 'spor-kol spor-kol-maal' }, maal), tjListe);
+  const linjer = () => sporStreker(svg, figur, [...hvem.map((x) => [x, maal, true, deles]), ...[...el].map(([t, x]) => [maal, x, har(t)])]);
+  function tegn() {
+    const vis = [...tj.filter(har), ...tj.filter((t) => !har(t))].slice(0, tj.length <= SPOR_MAKS + 1 ? undefined : SPOR_MAKS); // de som gjelder, først
+    el.clear();
+    for (const t of vis) {
+      const x = h('a', { class: 'spor-node', href: lenke('pakke', pk.id, t.tjeneste.id) }, h('span', { class: 'spor-navn' }, sporIk('tjeneste'), h('span', {}, t.tjeneste.tittel)), h('span', { class: 'spor-hl', html: hlBrikker(t.handlinger) }));
+      x.classList.toggle('av', !har(t));
+      el.set(t, x);
+    }
+    tjListe.replaceChildren(h('h3', {}, 'Tjenester'), ...el.values(), ...(vis.length < tj.length ? [sporTilListe('tilg-t', `Se alle ${fmt(tj.length)} tjenester`)] : []));
+    for (const b of segment.children) b.setAttribute('aria-pressed', String(b.dataset.hl === hl));
+    const alle = pl(tj.length, 'tjeneste', 'tjenester');
+    svar.textContent = hl ? `Pakken gir lov til å ${hlSetning([hl])} i ${fmt(tj.filter(har).length)} av ${alle}.`
+      : vo ? `Vergen får pakken automatisk. Den gir tilgang til ${alle}.`
+        : deles ? `Ingen får pakken automatisk. Den må deles ut, og gir tilgang til ${alle}.`
+          : `${pl(hvem.length, 'rolle', 'roller')} får pakken automatisk. Den gir tilgang til ${alle}.`;
+    linjer();
+  }
+  tegn();
+  new ResizeObserver(linjer).observe(figur);
+  return sporKort('Slik får noen tilgangspakken', handlinger.length > 1 ? 'Velg en handling for å se hvilke tjenester den gjelder.' : 'Fra den som får pakken, til tjenestene den gir tilgang til.', '',
+    handlinger.length > 1 ? h('div', { class: 'spor-valg' }, segment) : null, svar, figur);
+}
+
+/** Figuren på siden for en rolle: rollen, fullmaktsområdene (og direkte tilgang) og innholdet i det som er valgt. Null når rollen ikke gir noe. */
+function sporRolle(d) {
+  const r = d.rolle, nt = d.antall.direkteTilganger;
+  const omr = new Map();
+  for (const p of d.pakker) omr.set(p.omrade, [...(omr.get(p.omrade) || []), p]);
+  const veier = [...omr].map(([id, l]) => ({ navn: tilstand.omradeNavn[id] || id, antall: l.length, type: 'pakke', inn: l.map((p) => [lenke('pakke', p.id), p.navn]) })).sort((a, b) => b.antall - a.antall);
+  const antallOmr = veier.length;
+  if (nt) veier.push({ navn: 'Direkte fra rollen', antall: nt, type: 'tjeneste', direkte: true, inn: d.direkteTilganger.map((t) => [lenke('tjeneste', t.tjeneste.id), t.tjeneste.tittel]) });
+  if (!veier.length) return null;
+  let valgt = veier[0], alle = antallOmr <= SPOR_MAKS + 1;
+  const tell = (v) => (v.direkte ? pl(v.antall, 'tjeneste', 'tjenester') : pl(v.antall, 'tilgangspakke', 'tilgangspakker'));
+  const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
+  const maal = h('div', { class: 'spor-maal' }, sporIk(rolleType(r) || 'rolle'), 'Rollen');
+  const el = new Map(veier.map((v) => [v, h('button', { type: 'button', class: `spor-node${v.direkte ? ' spor-direkte' : ''}`, onclick: () => { valgt = v; tegn(); } },
+    h('span', { class: 'spor-navn' }, v.direkte ? null : sporIk('omrade'), h('span', {}, v.navn)), h('span', { class: 'spor-roller' }, tell(v)))]));
+  const visAlle = h('button', { type: 'button', class: 'knapp liten', onclick: () => { alle = true; tegn(); el.get(veier[SPOR_MAKS]).focus(); } }, `Vis alle ${fmt(antallOmr)} fullmaktsområder`);
+  const innhold = h('div', { class: 'spor-kol spor-kol-inn' });
+  const svg = sporSvg();
+  const figur = h('div', { class: 'spor-figur spor-rolle' }, svg, h('div', { class: 'spor-kol spor-kol-maal' }, maal),
+    h('div', { class: 'spor-kol' }, h('h3', {}, antallOmr ? 'Fullmaktsområder' : 'Tilgang'), [...el.values()], visAlle), innhold);
+  let bokser = [];
+  const linjer = () => sporStreker(svg, figur, [...[...el].filter(([, x]) => !x.hidden).map(([v, x]) => [maal, x, v === valgt, v.direkte]), ...bokser.map((x) => [el.get(valgt), x, true, valgt.direkte])]);
+  function tegn() {
+    visAlle.hidden = alle;
+    veier.forEach((v, i) => {
+      const x = el.get(v);
+      x.hidden = !alle && !v.direkte && i >= SPOR_MAKS;
+      x.classList.toggle('av', v !== valgt);
+      x.setAttribute('aria-pressed', String(v === valgt));
+    });
+    const vis = valgt.direkte ? valgt.inn.slice(0, SPOR_MAKS) : valgt.inn; // et område har høyst rundt 20 pakker, direkte tilgang kan være flere hundre tjenester
+    bokser = vis.map(([href, navn]) => h('a', { class: 'spor-node', href }, h('span', { class: 'spor-navn' }, sporIk(valgt.type), h('span', {}, navn))));
+    innhold.replaceChildren(h('h3', {}, valgt.direkte ? 'Tjenester' : 'Tilgangspakker'), ...bokser, ...(vis.length < valgt.antall ? [sporTilListe('rd-t', `Se alle ${tell(valgt)}`)] : []));
+    svar.textContent = valgt.direkte ? `${r.navn} får ${tell(valgt)} direkte, uten tilgangspakke.` : `${r.navn} får ${tell(valgt)} i området ${valgt.navn}.`;
+    linjer();
+  }
+  tegn();
+  new ResizeObserver(linjer).observe(figur);
+  return sporKort('Dette får rollen automatisk', antallOmr ? 'Velg et fullmaktsområde for å se tilgangspakkene.' : 'Tjenestene rollen gir tilgang til.', '', svar, figur);
+}
+
 /** Figuren «Slik får noen tilgangen», eller null når verken pakker eller roller gir tjenesten. Rollene er knapper til venstre, og
  *  pakkene står i midten. Roller med direkte tilgang samles i én boks per sett med handlinger. På smal plass faller linjene og rollekolonnen
  *  bort (container query i app.css), og boksene viser rollene som tekst. */
@@ -2277,19 +2393,17 @@ function sporing(pakker, direkte) {
   } }, 'Nullstill');
   const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
   const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
-  const ik = (type) => h('span', { class: 'spor-ik', 'aria-hidden': 'true', html: typeKloss(type) });
-  const rolleEl = new Map(roller.map((r) => [r, node(r, ik(r.id === 'privatperson' ? 'privatperson' : 'rolle'), h('span', {}, r.navn))]));
+  const rolleEl = new Map(roller.map((r) => [r, node(r, sporIk(r.id === 'privatperson' ? 'privatperson' : 'rolle'), h('span', {}, r.navn))]));
   const utenRolle = (v) => (v.via || []).includes('vergemal') ? 'Følger av vergemålsområdet' : 'Følger ikke av noen rolle';
   const veiEl = new Map(veier.map((v) => {
-    const el = node(v, h('span', { class: 'spor-navn' }, v.direkte ? null : ik('pakke'), h('span', {}, v.navn)), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
+    const el = node(v, h('span', { class: 'spor-navn' }, v.direkte ? null : sporIk('pakke'), h('span', {}, v.navn)), h('span', { class: 'spor-hl', html: hlBrikker(v.handlinger) }),
       h('span', { class: `spor-roller${v.roller.length ? ' spor-smal' : ''}` }, v.roller.length ? (v.direkte ? '' : 'Følger av: ') + v.roller.map((r) => r.navn).join(', ') : utenRolle(v)));
     if (v.direkte) el.classList.add('spor-direkte');
     return [v, el];
   }));
-  const maal = h('div', { class: 'spor-maal' }, ik('tjeneste'), 'Tjenesten');
+  const maal = h('div', { class: 'spor-maal' }, sporIk('tjeneste'), 'Tjenesten');
   const visAlle = h('button', { type: 'button', class: 'knapp liten', onclick: () => { alle = true; tegn(); veiEl.get(veier[SPOR_MAKS]).focus(); } }, `Vis alle ${fmt(pakker.length)} tilgangspakker`);
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('aria-hidden', 'true');
+  const svg = sporSvg();
   const figur = h('div', { class: 'spor-figur' }, svg,
     roller.length ? h('div', { class: 'spor-kol spor-kol-roller' }, h('h3', {}, 'Roller'), [...rolleEl.values()]) : null,
     h('div', { class: 'spor-kol' }, h('h3', {}, 'Tilgangspakker'), [...veiEl.values()], visAlle),
@@ -2315,21 +2429,14 @@ function sporing(pakker, direkte) {
     return a + (pakker.length ? ` ${fmt(p.length)} av ${pl(pakker.length, 'tilgangspakke', 'tilgangspakker')} gir lov til det.` : '');
   };
   function linjer(t = treff()) {
-    if (!svg.checkVisibility()) return;
-    const b = figur.getBoundingClientRect();
-    const pkt = (el, side) => { const q = el.getBoundingClientRect(); return [q[side] - b.left, q.top + q.height / 2 - b.top]; };
     const ut = [];
-    const strek = (fra, til, v, paa) => {
-      const [x1, y1] = pkt(fra, 'right'), [x2, y2] = pkt(til, 'left'), m = (x1 + x2) / 2;
-      ut.push([paa, `<path class="${paa ? 'paa' : ''}${v.direkte ? ' direkte' : ''}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`]);
-    };
     for (const [v, el] of veiEl) {
       if (el.hidden) continue;
       const paa = t.v.includes(v);
-      for (const r of roller) if (har(v, r)) strek(rolleEl.get(r), el, v, paa && t.r.includes(r));
-      strek(el, maal, v, paa);
+      for (const r of roller) if (har(v, r)) ut.push([rolleEl.get(r), el, paa && t.r.includes(r), v.direkte]);
+      ut.push([el, maal, paa, v.direkte]);
     }
-    svg.innerHTML = ut.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''); // de som gjelder, tegnes øverst
+    sporStreker(svg, figur, ut);
   }
   function tegn() {
     const t = treff();
@@ -2346,10 +2453,7 @@ function sporing(pakker, direkte) {
   }
   tegn();
   new ResizeObserver(() => linjer()).observe(figur);
-  return h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, 'Slik får noen tilgangen')),
-    h('p', { class: 'spor-ingress' }, 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.'),
-    h('p', { class: 'spor-ingress spor-smal' }, 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.'),
-    h('p', { class: 'spor-snu', html: `${SNU_TELEFON}<span>Snu telefonen for å se figuren.</span>` }),
+  return sporKort('Slik får noen tilgangen', 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.', 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.',
     h('div', { class: 'spor-valg' }, handlinger.length > 1 ? segment : null, nullstill), svar, figur);
 }
 
@@ -2401,6 +2505,7 @@ ${hva ? `<p class="varsel">${ikon.info}<span>${hva}</span></p>` : ''}
 ${r.skjult ? '' : `<p class="til-kart">${d.pakker.length || d.antall.direkteTilganger || tilstand.for !== 'alle' ? kartLenke('rolle', r.id) : ''}${folgKnapper('rolle', r.id)}${rapportKnapp('rolle', r.id)}</p>`}
 ${fakta([[d.antall.pakker, 'Tilgangspakker'], [d.antall.direkteTilganger, 'Direkte tilganger'], [kilde, 'Kilde', true]])}
 <div id="nytt"></div>
+<div id="spor"></div>
 <section class="kort" aria-labelledby="rp-t"><div class="kort-hode"><h2 id="rp-t">Tilgangspakker som følger automatisk</h2><span class="sum">${tallmerker(pl(d.pakker.length, 'pakke', 'pakker'))}</span></div>
 ${d.pakker.length ? `<ul class="radliste">${d.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span>`)}</a></li>`).join('')}</ul>`
     : `<p class="mer">${perBo.length ? 'Tilgangspakkene gis for hvert konkursbo, se over.' : r.skjult ? 'Ingen. Dette er ikke noe man tildeles eller har.' : `Ingen tilgangspakker følger av ${rolleOrd(r)} med innstillingene du har valgt.`}</p>`}
@@ -2413,6 +2518,8 @@ ${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" hr
 <h2 class="panel-tittel panel-tittel-liten">${esc(r.navn)}</h2><div class="panel-id mono">${esc(r.urn || r.id)}</div>
 ${flereOpplysninger('rolle-flere', r.troligFeil ? 3 : 2, `<dl class="egenskaper"><div class="felt-rad"><dt>Hva det er</dt><dd>${esc(etikett)}</dd></div><div class="felt-rad"><dt>Kilde</dt><dd>${esc(kilde)}</dd></div>${r.troligFeil ? '<div class="felt-rad"><dt>Merknad</dt><dd>Trolig feil i tjenestens regel</dd></div>' : ''}</dl>`)}</div></div>`;
   tegnSmuler([r.skjult ? { tekst: SKJULT_SMULE[r.gruppe] || 'Koder i reglene' } : { tekst: 'Roller', href: '#/rolleliste' }, { tekst: r.navn }]);
+  const spor = r.skjult ? null : sporRolle(d);
+  if (spor) $('#spor').replaceWith(spor);
   fyllNytt(nr, 'rolle', r.id);
 }
 

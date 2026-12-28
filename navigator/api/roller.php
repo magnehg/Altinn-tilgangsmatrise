@@ -92,6 +92,7 @@ if (!defined('DATANAVIGATOR_API')) {
     exit;
 }
 
+require_once __DIR__ . '/sprak.php';
 require __DIR__ . '/innlogging.php';
 
 const R_INN_LEVETID = 1800;              // innloggingslenke: 30 min

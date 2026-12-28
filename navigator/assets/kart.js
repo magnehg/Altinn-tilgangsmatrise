@@ -2074,7 +2074,7 @@ export class Oversikt {
     const eNavn = (e) => (e >= 0 ? D.e[e][0] : 'Ukjent eier');
     const eiere = [...eS.keys()].sort((a, b) => eS.get(b).length - eS.get(a).length || ovSammenlign(eNavn(a), eNavn(b)));
     const maks = alle ? eiere.length : OV_EIERE, topp = eiere.slice(0, maks), andre = eiere.slice(maks);
-    const kol = topp.map((e) => ({ navn: OV_KORT[D.id.e[e]] || K.cut(eNavn(e), 34), trang: OV_TRANG[D.id.e[e]] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
+    const kol = topp.map((e) => ({ navn: OV_KORT[D.id.e[e]] || K.cut(eNavn(e).replace(/^(?:The )?(?:Norwegian )?(?=\p{Lu})/u, ''), 34), trang: OV_TRANG[D.id.e[e]] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
     if (az.includes('eiere')) kol.sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));   // etter navnet i kolonnen; «Andre» står sist
     if (andre.length) kol.push({ navn: 'Andre (' + andre.length + ')', full: 'Andre tjenesteeiere (' + andre.length + ')', id: null, nokkel: 'andre', eiere: andre, andre: true });
     const kolAv = new Map(); kol.forEach((c, j) => c.eiere.forEach((e) => kolAv.set(e, j)));

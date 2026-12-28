@@ -65,7 +65,7 @@ function osloTid(d) {
 const lagetTekst = (m) => 'Rapporten er laget ' + osloTid(new Date(m.laget || Date.now()));
 function norskDato(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(tekst(iso));
-  return m ? `${Number(m[3])}${globalThis.document?.documentElement.lang === 'en' ? '' : '.'} ${MANEDER[Number(m[2]) - 1]} ${m[1]}` : tekst(iso);
+  return m ? `${Number(m[3])}${globalThis.document?.documentElement.lang.startsWith('en') ? '' : '.'} ${MANEDER[Number(m[2]) - 1]} ${m[1]}` : tekst(iso);
 }
 
 /** Filnavn som navigatoren-<type>-<id>.<ext>, bare små bokstaver, tall og bindestrek. */

@@ -4526,7 +4526,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('handlingsikonene: opprette er et dokument med pluss (ulikt dokumentet for tjeneste), og hver handling har sitt eget ikon', op.d.includes('M11.4 9v5.4') && op.d !== op.dok && /opprette/.test(op.t) && op.n === op.ulike, JSON.stringify([op.t, op.n, op.ulike]));
     // Rad som lenke: tastaturfokus viser én boble med det ikonene sier, uten fokuserbare elementer inne i lenken
     await ls.goto(BASIS + '/#/pakke/a-ordning'); await ls.waitForSelector('#innhold .rad');
-    await ls.evaluate(() => { const l = [...document.querySelectorAll('#innhold a[href]')], i = l.indexOf(document.querySelector('#innhold a.rad')); l[i - 1].focus(); });
+    await ls.evaluate(() => { const l = [...document.querySelectorAll('#innhold :is(a[href], button)')].filter((x) => x.checkVisibility()), i = l.indexOf(document.querySelector('#innhold a.rad')); l[i - 1].focus(); });
     await ls.keyboard.press('Tab');
     const rf = await ls.evaluate(() => ({ rad: document.activeElement.matches('a.rad'), b: [...document.querySelectorAll('#boble:not([hidden]) .boble-linje')].map((x) => x.textContent), inni: document.querySelectorAll('a[href] [tabindex], button [tabindex]').length, navn: document.activeElement.querySelector('.enk-ikon').getAttribute('aria-label') }));
     await ls.keyboard.press('Escape');

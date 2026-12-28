@@ -663,6 +663,14 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('Om-siden: ti kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 10 && document.querySelectorAll('.om-seksjon').length === 10
     && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 5
     && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-innhold > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
+  for (const [bredde, klasse] of [[1280, 'bred'], [360, 'smal']]) {
+    const for_ = side.viewportSize();
+    await side.setViewportSize({ width: bredde, height: 900 });
+    const f = await side.evaluate(() => { const v = [...document.querySelectorAll('.om-figur svg')].filter((x) => x.checkVisibility()), r = v[0].getBoundingClientRect(), s = document.querySelector('#om-sammenheng').getBoundingClientRect();
+      return { klasse: v.map((x) => x.getAttribute('class')).join(), full: Math.abs(r.width - s.width) < 2, utenfor: [...v[0].querySelectorAll('text')].filter((t) => { const q = t.getBoundingClientRect(); return q.left < r.left || q.right > r.right; }).map((t) => t.textContent) }; });
+    sjekk(`Om-siden: figuren «Slik henger dataene sammen» fyller bredden og viser all teksten (${bredde} px)`, f.klasse === klasse && f.full && !f.utenfor.length, JSON.stringify(f));
+    await side.setViewportSize(for_);
+  }
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });

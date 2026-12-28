@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.26.0';
+const APPVERSJON = '0.26.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3698,14 +3698,17 @@ const OM_SOSIALE = {
   LinkedIn: ['https://www.linkedin.com/in/magnehg', 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z'],
   Facebook: ['https://www.facebook.com/profile.php?id=61596835476092', 'M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z'],
 };
-/** Figuren i «Slik henger dataene sammen». Høydeformat, så teksten kan leses på mobil uten å rulle sidelengs. */
+/** Figuren i «Slik henger dataene sammen»: liggende i full bredde, og stående på smal plass (app.css viser den ene). */
 function omSammenheng(a) {
-  const bokser = [['Fullmaktsområde', a.omrader, 0, 0], ['Rolle', a.roller, 200, 0], ['Tilgangspakke', a.pakker, 0, 130, 1], ['Tjeneste', a.tjenester, 0, 260, 1], ['Tjenesteeier', a.eiere, 0, 390], ['Enkelttilgang', a.enkelttilganger, 200, 390]];
-  const linjer = [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M280 390V306H164', 'gis enkeltvis', 288, 354]];
-  return `<div class="om-figur" data-fast="sammenheng"><svg viewBox="-2 -2 364 460" role="img" aria-label="Fullmaktsområder inneholder tilgangspakker, som gir handlinger på tjenester. Roller får tilgangspakker automatisk og kan gi tjenester direkte. Enkelttilgang gis for én tjeneste. Tjenesteeiere eier tjenestene.">
-<defs><marker id="om-pil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
-${linjer.map(([d, t, x, y, anker]) => `<path class="linje" d="${d}" marker-end="url(#om-pil)"/><text x="${x}" y="${y}" font-size="14"${anker ? ` text-anchor="${anker}"` : ''}>${t}</text>`).join('')}
-${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect${hoved ? ' class="hoved"' : ''} width="160" height="66" rx="9"/><text x="80" y="29" text-anchor="middle" font-size="17" font-weight="600">${t}</text><text x="80" y="51" text-anchor="middle" font-size="15">${fmt(n)}</text></g>`).join('')}</svg></div>`;
+  const tegn = (klasse, bredde, hoyde, w, bokser, linjer) => `<svg class="${klasse}" viewBox="-2 -2 ${bredde + 4} ${hoyde + 4}" role="img" aria-label="Fullmaktsområder inneholder tilgangspakker, som gir handlinger på tjenester. Roller får tilgangspakker automatisk og kan gi tjenester direkte. Enkelttilgang gis for én tjeneste. Tjenesteeiere eier tjenestene.">
+<defs><marker id="om-pil-${klasse}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+${linjer.map(([d, t, x, y, anker]) => `<path class="linje" d="${d}" marker-end="url(#om-pil-${klasse})"/><text x="${x}" y="${y}" font-size="14"${anker ? ` text-anchor="${anker}"` : ''}>${t}</text>`).join('')}
+${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect${hoved ? ' class="hoved"' : ''} width="${w}" height="66" rx="9"/><text x="${w / 2}" y="29" text-anchor="middle" font-size="17" font-weight="600">${t}</text><text x="${w / 2}" y="51" text-anchor="middle" font-size="15">${fmt(n)}</text></g>`).join('')}</svg>`;
+  return `<div class="om-figur" data-fast="sammenheng">${tegn('bred', 880, 326, 200,
+    [['Fullmaktsområde', a.omrader, 0, 0], ['Tilgangspakke', a.pakker, 340, 0, 1], ['Tjenesteeier', a.eiere, 680, 0], ['Rolle', a.roller, 0, 130], ['Tjeneste', a.tjenester, 680, 130, 1], ['Enkelttilgang', a.enkelttilganger, 340, 260]],
+    [['M200 22H336', 'inneholder', 267, 14, 'middle'], ['M200 152H262V46H336', 'får automatisk', 272, 108], ['M540 33H616V150H676', 'gir handlinger på', 606, 108, 'end'], ['M200 176H676', 'gir direkte', 440, 168, 'middle'], ['M780 66V126', 'eier', 790, 101], ['M540 293H780V200', 'gis enkeltvis', 770, 250, 'end']])}${tegn('smal', 360, 456, 160,
+    [['Fullmaktsområde', a.omrader, 0, 0], ['Rolle', a.roller, 200, 0], ['Tilgangspakke', a.pakker, 0, 130, 1], ['Tjeneste', a.tjenester, 0, 260, 1], ['Tjenesteeier', a.eiere, 0, 390], ['Enkelttilgang', a.enkelttilganger, 200, 390]],
+    [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M225 390V306H164', 'gis enkeltvis', 233, 354]])}</div>`;
 }
 /** Figuren i «Slik kommer dataene hit»: kallene til Altinn, det serveren gjør, og det nettstedet viser. */
 function omDataflyt(a, varsler) {

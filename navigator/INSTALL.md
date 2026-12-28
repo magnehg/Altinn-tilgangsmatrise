@@ -587,8 +587,12 @@ Alt som må flyttes, er **lagringsmappa** og **`hemmelighet`** i `konfig/roller.
 
 **Etter en uke:** slett lagringsmappa, `roller-flyttet.php` og de nedlastede kopiene. De har e-postadresser og hemmeligheter.
 
-Tekstene du har endret med «Rediger tekster», ligger i `lagring/tekster.json` og følger med. Tekstkatalogen de bruker, er ikke i git, så lag den etter hver ny utgave på egen server (`utrull.php` gjør det ikke):
+Tekstene du har endret med «Rediger tekster», ligger i `lagring/tekster.json` og følger med. Tekstkatalogen de bruker, og nynorsk og engelsk utgave er ikke i git, så lag dem etter hver ny utgave på egen server (`utrull.php` gjør det ikke):
 
 ```bash
 python3 navigator/verktoy/bygg-testutgave.py --tekster
+```
+
+```bash
+python3 navigator/verktoy/sprak.py
 ```

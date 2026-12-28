@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.22.1';
+const APPVERSJON = '0.23.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -55,7 +55,7 @@ const slett = (k) => { try { localStorage.removeItem(k); } catch { /* privat mod
 function norskDato(iso, medTid = false) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(iso || ''));
   if (!m) return String(iso || '');
-  const d = `${Number(m[3])}. ${MANEDER[Number(m[2]) - 1]} ${m[1]}`;
+  const d = `${Number(m[3])}${adr.SPRAK === 'en' ? '' : '.'} ${MANEDER[Number(m[2]) - 1]} ${m[1]}`;
   return medTid && m[4] ? `${d} kl. ${m[4]}.${m[5]} (UTC)` : d;
 }
 
@@ -185,6 +185,7 @@ function apiUrl(sti, { filtre = true, ekstra = {} } = {}) {
   const p = new URLSearchParams();
   if (filtre && tilstand.for !== 'alle') p.set('for', tilstand.for);
   for (const [k, v] of Object.entries(ekstra)) p.set(k, v);
+  if (adr.SPRAK !== 'nb') p.set('sprak', adr.SPRAK);
   const qs = p.toString();
   return adr.ROT + 'api/' + sti + (qs ? '?' + qs : '');
 }
@@ -453,7 +454,22 @@ const DATA_FOR = [
 const dataForValg = () => DATA_FOR.map(([v, hjelp]) => `<label class="radio data-valg"><input type="radio" name="for" value="${v}" aria-labelledby="ig-for-${v}-t" aria-describedby="ig-for-${v}"><span class="data-ik">${GF_SVG[v]}</span><span class="radio-tekst"><span class="radio-tittel" id="ig-for-${v}-t">${GJELDER[v]}${v === 'alle' ? ' <span class="std">standard</span>' : ''}</span><span class="radio-hjelp" id="ig-for-${v}">${esc(hjelp)}</span></span></label>`).join('');
 const bryterValg = (id, tittel, hjelp) => `<label class="bryter"><input type="checkbox" role="switch" id="${id}" aria-labelledby="${id}-t" aria-describedby="${id}-hjelp"><span class="bryter-spor" aria-hidden="true"><span></span></span>
 <span class="radio-tekst"><span class="radio-tittel" id="${id}-t">${tittel}</span><span class="radio-hjelp" id="${id}-hjelp">${hjelp}</span></span></label>`;
+/* ---------- språk ---------- */
+const SPRAKVALG = adr.SPRAK === 'nb' ? '' : '?sprak=' + adr.SPRAK;
+const SPRAKENE = [['nb', 'NO', 'Bokmål'], ['nn', 'NN', 'Nynorsk'], ['en', 'EN', 'English']];
+/** Språket velges med en informasjonskapsel, så serveren kan sende siden på riktig språk. Bare der side.php svarer. */
+function byttSprak(l) {
+  if (l === adr.SPRAK) return;
+  document.cookie = `sprak=${l}; path=${adr.ROT}; max-age=${l === 'nb' ? 0 : 31536000}; samesite=lax`;
+  location.reload();
+}
+const sprakLenker = () => (adr.ROT ? `<span class="sprak-valg" role="group" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<button type="button" lang="${l}" data-sprak="${l}" aria-pressed="${l === adr.SPRAK}">${navn}</button>`).join('')}</span>` : '');
 function byggInnstillinger() {
+  if (adr.ROT) {
+    $('#konto-knapp').insertAdjacentHTML('beforebegin', `<span class="innst-knapp sprak-velg" data-boble="Språk"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"></path></svg><span aria-hidden="true">${SPRAKENE.find(([l]) => l === adr.SPRAK)[1]}</span><select id="sprak-velg" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<option value="${l}" lang="${l}"${l === adr.SPRAK ? ' selected' : ''}>${navn}</option>`).join('')}</select></span>`);
+    $('#sprak-velg').addEventListener('change', (e) => byttSprak(e.target.value));
+    document.addEventListener('click', (e) => { const k = e.target.closest('[data-sprak]'); if (k) byttSprak(k.dataset.sprak); });
+  }
   $('#topp-velg').innerHTML = velgFor() + velgForListe();
   $('#hoyre').addEventListener('click', () => { if (kortPlass) kortPlass = $('#hoyre').getBoundingClientRect().top - $('.kolonner').getBoundingClientRect().top; }, true);
   new ResizeObserver(holdKort).observe($('#hoyre'));
@@ -461,6 +477,7 @@ function byggInnstillinger() {
   innstPanel.innerHTML = `<div class="innst-hode"><h2 id="innst-tittel">Innstillinger</h2>
 <button type="button" class="lukk" data-lukk-innst aria-label="Lukk innstillingene"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></div>
 <p class="innst-ingress">Endringer gjelder straks og lagres i denne nettleseren.</p>
+${adr.ROT ? `<div class="innst-gruppe innst-sprak">${sprakLenker()}</div>` : ''}
 <fieldset class="innst-gruppe" id="ig-for"><legend>Data for</legend>
 <div class="data-rad">${dataForValg()}</div>
 <p class="radio-hjelp data-merknad">Gjelder fullmaktsområder, pakker, søk og Figurer.</p></fieldset>
@@ -3037,7 +3054,7 @@ const hentEndringer = (valg) => api('endringer', valg);
 const innloggingsnokkel = () => les('navigator-roller-nokkel', '');
 async function innleggApi(metode = 'GET', id = '', kropp = undefined, rute = 'innlegg') {
   const n = innloggingsnokkel();
-  const svar = await fetch(adr.ROT + 'api/' + rute + (id ? '/' + encodeURIComponent(id) : ''), {
+  const svar = await fetch(adr.ROT + 'api/' + rute + (id ? '/' + encodeURIComponent(id) : '') + SPRAKVALG, {
     method: metode, headers: { Accept: 'application/json', ...(n ? { 'X-Nokkel': n } : {}), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp),
   });
   const d = await svar.json().catch(() => null);
@@ -3050,7 +3067,7 @@ const FOLG = { favoritt: ['Favoritt', 'Lagt til i favorittene.', 'Fjernet fra fa
 const folgInnlogget = () => innloggingsnokkel() !== '';
 const folgBuffer = { lofte: null, nokkel: null };
 async function folgApi(metode, kropp) {
-  const svar = await fetch(adr.ROT + 'api/konto/folger', { method: metode, headers: { Accept: 'application/json', 'X-Nokkel': innloggingsnokkel(), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp) });
+  const svar = await fetch(adr.ROT + 'api/konto/folger' + SPRAKVALG, { method: metode, headers: { Accept: 'application/json', 'X-Nokkel': innloggingsnokkel(), ...(kropp ? { 'Content-Type': 'application/json' } : {}) }, body: kropp && JSON.stringify(kropp) });
   const d = await svar.json().catch(() => null);
   if (!svar.ok || !d) throw Object.assign(new Error((d && d.feil) || `Serveren svarte ${svar.status}.`), { status: svar.status });
   if (metode !== 'GET') folgBuffer.lofte = Promise.resolve(d);
@@ -3207,7 +3224,7 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
-const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
+const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
 const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
   const dager = new Map();
@@ -3563,9 +3580,8 @@ async function visOm(rute, nr) {
     ['Koder i tjenestenes regler', (rg['intern-kode'] || 0) + (rg.ukjent || 0) + (rg.pakkekode || 0), `<p>Koder som står i reglene til enkelte tjenester, men som ingen kan ha. Id-ene for tilgangspakker brukt som rollekode er trolig feil i tjenestens regel.</p>${fastListe('koder', [...andreKoder, ...pakkekoder].map(kode))}`],
   ].filter(([, n]) => n);
   const seksjon = (id, innhold) => `<section id="om-${id}" class="om-seksjon" aria-labelledby="h-${id}"><h2 id="h-${id}" tabindex="-1"><span class="om-nr"></span><span data-om-tittel>${OM_DELER[id]}</span></h2><div class="om-innhold">${innhold}</div></section>`;
-  const kjede = ['Fullmaktsområde', 'Tilgangspakke', 'Tilgang', 'Tjeneste', 'Tjenesteeier'];
+  const kjede = [['omrader', 'Fullmaktsområde'], ['pakke', 'Tilgangspakke'], ['enkelt', 'Tilgang'], ['tjeneste', 'Tjeneste'], ['eier', 'Tjenesteeier']];
   // Ikonene i kjeden: rutenett = område, eske = tilgangspakke, nøkkel = tilgang, dokument = tjeneste, bygning = tjenesteeier.
-  const KJEDE_IKON = { Fullmaktsområde: 'omrader', Tilgangspakke: 'pakke', Tilgang: 'enkelt', Tjeneste: 'tjeneste', Tjenesteeier: 'eier' };
   const mangler = [
     km.tjenesterUtenRegler != null ? `${antall('uten-regler', km.tjenesterUtenRegler)} av ${antall('antall-tjenester', a.tjenester)} tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.` : null,
     ukjente.length ? `${felt('ukjente-koder', pl(ukjente.length, 'rollekode', 'rollekoder'))} i tjenestenes regler finnes ikke i rollelisten i Altinn.${rg.dodsbo ? ` ${fmt(rg.dodsbo)} av dem er roller i Digitalt dødsbo og vises med lesbart navn.` : ''}`
@@ -3598,9 +3614,9 @@ async function visOm(rute, nr) {
 <p class="etikett"><span>Brukerveiledning</span></p>
 <section id="om-ingress"><h1 class="h1" tabindex="-1"><span data-om-tittel>Om tjenesten</span></h1>
 <div class="om-innhold ingress"><p>tilganger.no viser hvordan tilganger henger sammen, fra fullmaktsområdet en tilgangspakke hører til, og helt fram til tjenesten og tjenesteeieren. Her står hva de ulike tilgangene er, og hva dataene ikke dekker.</p></div></section>
-<p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^Data hentet /, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^Data hentet /, ''))}.</span></p>
+<p class="varsel om-dato">${ikon.info}<span>Nettstedet ble sist generert ${esc(hentetTekst(m.generert).replace(/^\D+(?=\d)/, ''))}, basert på data hentet fra Altinn ${esc(hentetTekst(m.hentet).replace(/^\D+(?=\d)/, ''))}.</span></p>
 ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
-<ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map((k, i) => `<li>${i ? '<svg class="kjede-pil" aria-hidden="true" width="30" height="24" viewBox="0 0 30 24"><path d="M1 8.5h15V1.5L29 12 16 22.5v-7H1z"/></svg>' : ''}<span class="kjede-boks">${kloss(KJEDE_IKON[k], 'kl-lys')}<span>${k}</span></span></li>`).join('')}</ol>
+<ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map(([ik, k], i) => `<li>${i ? '<svg class="kjede-pil" aria-hidden="true" width="30" height="24" viewBox="0 0 30 24"><path d="M1 8.5h15V1.5L29 12 16 22.5v-7H1z"/></svg>' : ''}<span class="kjede-boks">${kloss(ik, 'kl-lys')}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
 <p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
 <p>tilganger.no er et privat initiativ fra ${nyttVinduLenke('https://magnehg.no', 'Magne Haagen Grøtting')}.</p>
@@ -3665,6 +3681,7 @@ function tegnOmInnhold() {
 /** Delene av Om-siden som er skrevet på nettstedet (tekster i api/innlegg, id «om-<del>»), i stedet for tekstene i visOm.
  *  Nye kapitler har id «om-ny-<bokstaver>» og står sist. Et slettet kapittel fra visOm er en tekst med skjult: true. */
 function fyllOm(d) {
+  if (adr.SPRAK !== 'nb') return; // kapitlene som er skrevet på nettstedet, er på bokmål
   const tekster = d.tekster || {};
   for (const x of Object.values(tekster).filter((t) => t.id.startsWith('om-ny-')).sort((a, b) => new Date(a.tid) - new Date(b.tid))) {
     $('#innhold .om-tilbake').before(h('section', { id: x.id, class: 'om-seksjon', 'aria-labelledby': `h-${x.id.slice(3)}` },
@@ -3769,7 +3786,7 @@ async function vis({ filterEndring = false } = {}) {
       for (const p of o.pakker) tilstand.pakkeOmrade[p.id] = o.id;
     }
     tegnOmrader();
-    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>${GTM ? ' <button type="button" data-samtykke>Informasjonskapsler</button>' : ''}`;
+    $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>${GTM ? ' <button type="button" data-samtykke>Informasjonskapsler</button>' : ''}${sprakLenker()}`;
   } catch (f) {
     if (nr !== tilstand.teller) return;
     midt.innerHTML = feilBoks(f, true);
@@ -4113,6 +4130,7 @@ vis();
 /* «Rediger tekster» (tekster.js) lastes bare når en tekst er endret, eller for skribenter. Prøves igjen etter inn- og utlogging. */
 let teksterFor = null;
 async function visTekster() {
+  if (adr.SPRAK !== 'nb') return; // de endrede tekstene er på bokmål
   const n = innloggingsnokkel();
   if (teksterFor === n) return;
   const forste = teksterFor === null;

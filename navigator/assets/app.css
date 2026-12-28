@@ -360,6 +360,20 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .topp .innst-knapp { margin: 0 -10px; }
 .innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }
+/* Språkvelgeren: en vanlig nedtrekksliste ligger usynlig over globusen. På smal skjerm står språkene i Innstillinger og bunnteksten. */
+.sprak-velg { width: auto; gap: 5px; padding: 0 8px; font-size: 14px; font-weight: 600; }
+.topp .sprak-velg { margin: 0 -8px; }
+.innst-knapp.sprak-velg svg { width: 22px; height: 22px; }
+.sprak-velg select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.sprak-velg:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.sprak-valg { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.sprak-valg button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); cursor: pointer; }
+.sprak-valg button:hover { text-decoration: underline; }
+.sprak-valg button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.innst-sprak { padding: 8px 0; }
+@media (min-width: 901px) { .innst-sprak { display: none; } .innst-sprak + .innst-gruppe { margin-top: 0; } }
+@media (max-width: 900px) { .topp .sprak-velg { display: none; } }
+@media (pointer: coarse) { .sprak-valg button { min-height: 44px; min-width: 44px; } }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */
 .innst-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .innst-panel {
@@ -579,12 +593,14 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .bunn-data button { padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); cursor: pointer; }
 .bunn-data :is(a, button):hover { text-decoration: underline; }
 .bunn-data a + :is(a, button)::before { content: ''; display: inline-block; height: 1em; margin-right: 12px; border-left: 1px solid var(--i2); vertical-align: -0.12em; }
+.bunn-data .sprak-valg { order: 3; flex-basis: 100%; font-family: inherit; }
+.bunn-data .sprak-valg button::before { display: none !important; }
 .bunn-data:empty { display: none; }
 .bunn .bunn-privat { text-align: right; }
 /* Uten plass til to spalter: under hverandre og sentrert. */
 @media (max-width: 1079px) {
   .bunn { grid-template-columns: minmax(0, 1fr); }
-  .bunn-data { justify-content: center; }
+  .bunn-data, .bunn-data .sprak-valg { justify-content: center; }
   .bunn .bunn-privat { text-align: center; }
 }
 @media (max-width: 760px) {

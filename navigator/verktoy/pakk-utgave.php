@@ -13,7 +13,7 @@ chdir($argv[2] ?? dirname(__DIR__, 2));
 $filer = [];
 foreach (explode("\0", rtrim((string) shell_exec('git ls-files -z -- navigator'), "\0")) as $f) {
     $rel = substr($f, strlen('navigator/'));
-    if (!preg_match('#^(data/|testutgave/|\.gitignore|INSTALL\.md|(apache-vhost|nginx)\.conf|konfig/utrulling\.|verktoy/(utrull(ing/|\.php)|installer-server|rapport-sjekk|test-|falsk-|tilgjengelighet|mobil|kartlegg-|tekstmaler|bygg-testutgave|pakk-utgave))#', $rel)) {
+    if (!preg_match('#^(data/|testutgave/|sprak/|\.gitignore|INSTALL\.md|(apache-vhost|nginx)\.conf|konfig/utrulling\.|verktoy/(utrull(ing/|\.php)|installer-server|rapport-sjekk|test-|falsk-|tilgjengelighet|mobil|kartlegg-|tekstmaler|sprak\.py|bygg-testutgave|pakk-utgave))#', $rel)) {
         $filer[$rel] = base64_encode((string) file_get_contents($f));
     }
 }
@@ -25,5 +25,15 @@ if ($kode !== 0) {
 }
 foreach (['assets/navigator-tekster.js', 'assets/navigator-tekstkilder.js'] as $rel) {
     $filer[$rel] = base64_encode((string) file_get_contents("navigator/$rel"));
+}
+// Nynorsk og engelsk (verktoy/sprak.py).
+$ut = [];
+exec('python3 navigator/verktoy/sprak.py 2>&1', $ut, $kode);
+if ($kode !== 0) {
+    fwrite(STDERR, "Språkutgavene kunne ikke lages:\n" . implode("\n", $ut) . "\n");
+    exit(1);
+}
+foreach (glob('navigator/{assets/{nn,en}/*.js,index-{nn,en}.html,api/ord-{nn,en}.json}', GLOB_BRACE) as $f) {
+    $filer[substr($f, strlen('navigator/'))] = base64_encode((string) file_get_contents($f));
 }
 echo gzencode(json_encode(['nr' => (int) ($argv[1] ?? 0), 'sha' => trim((string) shell_exec('git rev-parse HEAD')), 'filer' => $filer], JSON_THROW_ON_ERROR), 9);

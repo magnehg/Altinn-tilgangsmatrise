@@ -58,7 +58,7 @@ const UT_BRUK = 'Bruk: php utrull.php kjor [--tving] [--tillat-tilbakespoling] [
 // Filene en utgave må ha (relativt til utgaven). Kan erstattes med krevdeFiler i konfig.
 const UT_KREVDE_FILER = [
     'navigator/index.html', 'navigator/side.php', 'navigator/.htaccess', 'navigator/router.php', 'navigator/nginx.conf.eksempel',
-    'navigator/api/.htaccess', 'navigator/api/index.php', 'navigator/api/oppdater.php', 'navigator/api/roller.php', 'navigator/api/innlogging.php', 'navigator/api/innhold.php', 'navigator/api/om-tekst.json',
+    'navigator/api/.htaccess', 'navigator/api/index.php', 'navigator/api/oppdater.php', 'navigator/api/roller.php', 'navigator/api/innlogging.php', 'navigator/api/innhold.php', 'navigator/api/om-tekst.json', 'navigator/api/sprak.php',
     'navigator/api/github.php', 'navigator/api/utrulling.php', 'navigator/api/oppfrisk.php', 'navigator/assets/app.js', 'navigator/assets/adresse.js',
     'navigator/assets/app.css', 'navigator/assets/oppfrisk.js',
     'navigator/data/.htaccess', 'navigator/data/meta.json', 'navigator/konfig/.htaccess', 'navigator/verktoy/.htaccess',

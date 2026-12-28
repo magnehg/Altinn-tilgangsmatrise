@@ -10,7 +10,10 @@ declare(strict_types=1);
 const DATANAVIGATOR_SIDE = true;
 
 $rot = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/side.php'))), '/') . '/';
-$html = (string) file_get_contents(__DIR__ . '/index.html');
+// Språket er valgt i språkvelgeren (informasjonskapselen «sprak»). Uten valg, og for søkemotorer, er siden på bokmål.
+$sprak = in_array($_COOKIE['sprak'] ?? '', ['nn', 'en'], true) && is_file(__DIR__ . "/index-{$_COOKIE['sprak']}.html") ? '-' . $_COOKIE['sprak'] : '';
+header('Vary: Cookie');
+$html = (string) file_get_contents(__DIR__ . "/index$sprak.html");
 // index.html har adresser fra mappen den ligger i; siden kan ha en adresse lenger ned.
 $html = (string) preg_replace('/\b(href|src)="assets\//', '$1="' . htmlspecialchars($rot, ENT_QUOTES) . 'assets/', $html);
 // Forteller assets/adresse.js at serveren svarer på adressene. Sendes index.html uten side.php, brukes #-adressene.
@@ -40,7 +43,7 @@ try {
     } else {
         $side = s_side(data(), $sti, is_string($filter['q'] ?? null) ? $filter['q'] : '');
         $status = $side['status'] ?? 200;
-        $ut = s_fyll($html, $side, $basis, $rot);
+        $ut = $sprak === '' ? s_fyll($html, $side, $basis, $rot) : $html; // på de andre språkene tegner app.js hele siden
     }
 } catch (Throwable $e) {
     error_log('tilganger.no, side.php: ' . $e);

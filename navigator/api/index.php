@@ -57,6 +57,7 @@ if ((string) ini_get('serialize_precision') !== '-1' && function_exists('ini_set
 const DATAMAPPE = __DIR__ . '/../data';
 require_once __DIR__ . '/../verktoy/datamappe.php';
 require_once __DIR__ . '/../verktoy/statuser.php';
+require_once __DIR__ . '/sprak.php';
 
 /**
  * Mappen datafilene leses fra i denne forespørselen: data/ eller versjonsmappen som data/.aktiv peker på (se
@@ -180,23 +181,27 @@ function data(): array
     if ($data !== null) {
         return $data;
     }
-    $versjon = dataversjon();
-    $nokkel = 'datanavigator:' . $versjon;
+    // Bare når noe leses: endringer lagres i arbeidsområdene og sendes på e-post på bokmål.
+    $l = in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) ? sprak() : null;
+    $lag = static fn(): array => $l === null ? bygg_indekser() : sprak_data(bygg_indekser());
+    $versjon = dataversjon() . ($l === null ? '' : '-' . md5(sprakversjon()));
+    $nokkel = "datanavigator$l:" . $versjon;
     if (function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN)) {
         $hit = false;
         $v = apcu_fetch($nokkel, $hit);
         if ($hit && is_array($v)) {
             return $data = $v;
         }
-        $data = bygg_indekser();
+        $data = $lag();
         apcu_store($nokkel, $data, 86400);
         return $data;
     }
     if (!filcache_pa()) {
-        return $data = bygg_indekser();
+        return $data = $lag();
     }
     $mappe = DATAMAPPE . '/.cache';
-    $cachefil = $mappe . '/data-' . $versjon . '.ser';
+    $forled = $mappe . '/data' . ($l === null ? '' : '.' . $l) . '-';
+    $cachefil = $forled . $versjon . '.ser';
     $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
     clearstatcache();
     if (is_file($cachefil) && !is_link($cachefil) && @fileowner($cachefil) === $uid) {
@@ -205,9 +210,9 @@ function data(): array
             return $data = $v;
         }
     }
-    $data = bygg_indekser();
+    $data = $lag();
     if ((is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
-        foreach (glob($mappe . '/data-*.ser') ?: [] as $gammel) {
+        foreach (glob($forled . '*.ser') ?: [] as $gammel) {
             if ($gammel !== $cachefil) { // en samtidig forespørsel kan ha laget den for denne versjonen
                 @unlink($gammel); // eldre dataversjoner
             }
@@ -746,7 +751,7 @@ function rute_tjeneste(array $D, string $id): array
         'tjeneste' => ['id' => $id] + $t, 'eier' => $eier, 'gisAv' => ['pakker' => $pakker, 'roller' => $roller],
         // Handlingene tjenesten kan velges med som enkelttilgang i Egne roller (alle handlinger pakkene og rollene gir).
         'enkeltHandlinger' => empty($t['enkeltvis']) ? [] : r_enkelt_handlinger($D, $id),
-        'detaljer' => med_status($det['detaljer'] ?? []),
+        'detaljer' => sprak() === null ? med_status($det['detaljer'] ?? []) : sprak_detaljer($id, med_status($det['detaljer'] ?? [])),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
     if ($alle) {
@@ -1099,7 +1104,7 @@ function rute_kart(string $etag, bool $hode): void
         header('Cache-Control: public, max-age=300');
         return;
     }
-    send_tekst(200, $tekst, $hode, $etag);
+    send_tekst(200, sprak() === null ? $tekst : sprak_kart($tekst), $hode, $etag);
 }
 
 /* ---------- målsystemer (ArchiMate i Datakart) ---------- */
@@ -1242,6 +1247,9 @@ function objektnavn(array $D, string $type, string $id): ?string
 function endringer_med_lenker(array $D, array $logg): array
 {
     $eiere = array_column($D['eiere'], 'id', 'navn');
+    if (sprak() !== null) { // loggen har eiernavnene på bokmål
+        $eiere = array_column(json_decode((string) @file_get_contents(datamappe() . '/eiere.json'), true) ?: [], 'id', 'navn');
+    }
     return array_map(static function (array $x) use ($D, $eiere): array {
         $finnes = static fn(string $type, ?string $id): ?string => $id !== null && objektnavn($D, $type, $id) !== null ? $id : null;
         $x['id'] = $finnes($x['type'], $x['id']);
@@ -1257,7 +1265,7 @@ function endringer_med_lenker(array $D, array $logg): array
         } else {
             $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2]], $x['ref'] ?? []);
         }
-        return $x;
+        return sprak() === null ? $x : sprak_logg($D, $x);
     }, $logg);
 }
 
@@ -1377,7 +1385,7 @@ function kjor(): void
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|'
             . (@filemtime(__DIR__ . '/../verktoy/statuser.php') ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)
-            . ($navn === 'kart' ? '|' . kartversjon() : '')) . '"';
+            . (sprak() === null ? '' : '|' . sprakversjon()) . ($navn === 'kart' ? '|' . kartversjon() : '')) . '"';
         if (etag_treffer($etag, (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) {
             http_response_code(304);
             header('ETag: ' . $etag);
@@ -1411,9 +1419,9 @@ function kjor(): void
             header('Cache-Control: public, max-age=300');
             return;
         }
-        send_json(200, $svar, $hode, $etag);
+        send_json(200, sprak() === null ? $svar : sprak_svar($svar), $hode, $etag);
     } catch (ApiFeil $e) {
-        send_json($e->getCode(), ['feil' => $e->getMessage(), 'status' => $e->getCode()], $hode);
+        send_json($e->getCode(), ['feil' => tr_tekst($e->getMessage()), 'status' => $e->getCode()], $hode);
     } catch (Throwable $e) {
         error_log('tilganger.no-API: ' . $e);
         send_json(500, ['feil' => 'Intern feil.', 'status' => 500], $hode);

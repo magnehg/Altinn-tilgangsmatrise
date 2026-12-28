@@ -13,3 +13,10 @@ konfig/roller.php
 konfig/utrulling.php
 # Tekstkatalogen til «Rediger tekster» (verktoy/bygg-testutgave.py --tekster)
 assets/navigator-tekst*.js
+# Nynorsk og engelsk utgave (verktoy/sprak.py)
+assets/nn/
+assets/en/
+index-nn.html
+index-en.html
+api/ord-*.json
+verktoy/__pycache__/

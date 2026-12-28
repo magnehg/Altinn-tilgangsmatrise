@@ -1,0 +1,95 @@
+/* Nynorsk og engelsk: velgeren, sidene, API-et og eksporten. Lager språkutgavene først (sprak.py).
+ * Bruk: node test-sprak.js http://127.0.0.1:8765 */
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require('playwright');
+
+const NAV = path.join(__dirname, '..');
+const BASIS = (process.argv[2] || 'http://127.0.0.1:8765').replace(/\/$/, '');
+let ok = 0;
+const feil = [];
+const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); console.log(`  ${b ? 'ok  ' : 'FEIL'} ${navn}${b ? '' : ' – ' + info}`); };
+
+/** Id-er, koder og antall i et svar, uavhengig av rekkefølgen og navnene. */
+const form = (x, k = '', ut = []) => {
+  if (Array.isArray(x)) { ut.push(`${k}#${x.length}`); x.forEach((y) => form(y, k, ut)); }
+  else if (x && typeof x === 'object') for (const [a, y] of Object.entries(x)) form(y, a, ut);
+  else ut.push(typeof x !== 'string' || ['id', 'type', 'gruppetype', 'status', 'kat', 'eierId', 'urn', 'kode'].includes(k) ? `${k}=${x}` : k);
+  return ut;
+};
+const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).sort());
+
+(async () => {
+  execFileSync('python3', [path.join(__dirname, 'sprak.py')]);
+  for (const l of ['nn', 'en']) {
+    for (const f of fs.readdirSync(path.join(NAV, 'assets', l))) execFileSync('node', ['--input-type=module', '--check'], { input: fs.readFileSync(path.join(NAV, 'assets', l, f)) });
+  }
+  sjekk('kodekopiene er gyldig JavaScript', true);
+
+  // API-et
+  const hent = async (sti, l) => { const r = await fetch(`${BASIS}/api/${sti}${l ? (sti.includes('?') ? '&' : '?') + 'sprak=' + l : ''}`); return { s: r.status, j: await r.json() }; };
+  for (const sti of ['omrader', 'endringer', 'tjenester', 'rolleliste', 'enkelttilganger', 'pakke/a-ordning', 'tjeneste/ske-innrapportering-amelding', 'rolle/kontaktperson', 'eier/skatteetaten']) {
+    const [nb, nn, en] = await Promise.all([hent(sti), hent(sti, 'nn'), hent(sti, 'en')]);
+    sjekk(`api/${sti}: samme innhold på alle språk`, nb.s === 200 && lik(nb.j, nn.j) && lik(nb.j, en.j));
+  }
+  const navn = async (l) => (await hent('rolle/daglig-leder', l)).j.rolle.navn;
+  sjekk('navnene fra Altinn er på språket', [await navn(), await navn('nn'), await navn('en')].join() === 'Daglig leder,Dagleg leiar,Managing Director', [await navn(), await navn('nn'), await navn('en')].join());
+  sjekk('ukjent språk gir bokmål', await navn('de') === 'Daglig leder');
+  const borte = await hent('tjeneste/finnes-ikke', 'en');
+  sjekk('feilmeldingene er på språket', borte.s === 404 && borte.j.feil === 'Could not find the service.', JSON.stringify(borte));
+
+  // Sidene
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true });
+  const p = await c.newPage();
+  const jsfeil = [];
+  p.on('pageerror', (e) => jsfeil.push(p.url() + ' ' + e.message));
+  const lang = () => p.evaluate(() => document.documentElement.lang);
+  await p.goto(BASIS + '/rolle/daglig-leder');
+  await p.waitForSelector('#sprak-velg');
+  sjekk('uten valg er siden på bokmål, også med engelsk nettleser', await lang() === 'nb' && await p.locator('#sprak-velg').inputValue() === 'nb');
+  await Promise.all([p.waitForEvent('load'), p.selectOption('#sprak-velg', 'en')]);
+  await p.waitForSelector('#innhold h1:has-text("Managing Director")');
+  sjekk('engelsk valgt øverst: samme side på engelsk', await lang() === 'en' && new URL(p.url()).pathname.endsWith('/rolle/daglig-leder') && await p.locator('#sprak-velg').inputValue() === 'en');
+  sjekk('navnet i logoen er ikke oversatt', (await p.locator('.merke-navn').innerText()).trim() === 'tilganger.no');
+  const varsel = await p.locator('#innhold .varsel').first().innerText();
+  sjekk('setningen med tall er hel', /^Anyone listed as Managing Director in the business register automatically gets \d+ access packages and direct access to \d+ services in Altinn\.$/.test(varsel.trim()), varsel);
+
+  for (const sti of ['/', '/om', '/omrader', '/pakke/a-ordning', '/eier/skatteetaten', '/figurer', '/figurer?visning=eiere', '/figurer?visning=archimate', '/sammenlign?a=lonn&b=a-ordning', '/endringer', '/roller']) {
+    await p.goto(BASIS + (sti === '/roller' ? '/#/roller' : sti));
+    await p.waitForSelector('#innhold :is(h1, h2)');
+    await p.waitForTimeout(250);
+    sjekk(`${sti} på engelsk uten å bli for bred`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  sjekk('ingen JavaScript-feil', !jsfeil.length, jsfeil.join(' | '));
+
+  // Eksport: stilnavnene i ODF og Word må finnes i fila
+  await p.goto(BASIS + '/pakke/a-ordning');
+  const stiler = await p.evaluate(async (rot) => {
+    const R = await import(rot + '/assets/en/rapport.js');
+    const m = { type: 'pakke', id: 'x', typeNavn: 'T', tittel: 'X', ingress: 'I', felt: [['a', 'b']], kilder: [], seksjoner: [{ tittel: 'S', tekst: 't', merknad: 'm', kolonner: ['k'], rader: [['r']] }, { tittel: 'S2' }] };
+    const ut = {};
+    for (const [n, f] of [['ods', R.tilOds], ['odt', R.tilOdt]]) {
+      const t = new TextDecoder().decode(new Uint8Array(await new Blob([await f(m)]).arrayBuffer()));
+      const def = new Set([...t.matchAll(/style:name="([^"]*)"/g)].map((x) => x[1]));
+      ut[n] = [def.size, [...t.matchAll(/(?:table|text):style-name="([^"]*)"/g)].map((x) => x[1]).filter((x) => !def.has(x))];
+    }
+    return ut;
+  }, BASIS);
+  sjekk('ODS og ODT på engelsk bruker bare stiler som finnes', stiler.ods[0] > 2 && stiler.odt[0] > 5 && !stiler.ods[1].length && !stiler.odt[1].length, JSON.stringify(stiler));
+
+  // Bunnteksten, og mobil
+  await Promise.all([p.waitForEvent('load'), p.click('#bunn-data [data-sprak="nn"]')]);
+  await p.waitForSelector('#sprak-velg');
+  sjekk('nynorsk valgt i bunnteksten', await lang() === 'nn' && await p.locator('#bunn-data [data-sprak="nn"]').getAttribute('aria-pressed') === 'true');
+  await p.setViewportSize({ width: 390, height: 844 });
+  sjekk('mobil: velgeren er ikke i toppen', !(await p.locator('.sprak-velg').isVisible()));
+  await p.click('#innst-knapp');
+  await Promise.all([p.waitForEvent('load'), p.click('.innst-sprak [data-sprak="nb"]')]);
+  await p.waitForSelector('#sprak-velg', { state: 'attached' });
+  sjekk('mobil: tilbake til bokmål i Innstillinger, uten informasjonskapsel', await lang() === 'nb' && !(await c.cookies()).some((x) => x.name === 'sprak'));
+  await b.close();
+  console.log(`${ok} ok, ${feil.length} feil`);
+  process.exit(feil.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -451,7 +451,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_HTTPHEADER => ['User-Agent: ' . USER_AGENT, 'Accept: application/json'],
+            CURLOPT_HTTPHEADER => ['User-Agent: ' . USER_AGENT, 'Accept: application/json', ...(isset($j['sprak']) ? ['Accept-Language: ' . $j['sprak']] : [])],
             // '' = curl ber om alle komprimeringer den kan pakke ut (gzip, br …) og pakker ut selv; svaret blir det samme.
             CURLOPT_ENCODING => '',
             // urllib sitt tidsavbrudd gjelder hver nettoperasjon: tilkobling, og stillstand under lesing.
@@ -535,7 +535,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                     $svar[$i] = '';
                     // Et ikon som ikke finnes (4xx) gir tomt ikon som før; nettfeil, 5xx og 429 regnes som feilet henting.
                     if ($feil !== '' || $kode >= 500 || $kode === 429 || $kode < 400) {
-                        $harde[] = [$j['url'], $f];
+                        $harde[] = [$j['url'], $f, $i];
                     }
                 }
                 continue;
@@ -591,7 +591,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             } else {
                 logg_feil($valg, 'Feil ved henting: ' . $j['url'] . ' ' . $feil);
                 $svar[$i] = null;
-                $harde[] = [$j['url'], $feil];
+                $harde[] = [$j['url'], $feil, $i];
                 $fremdrift && $fremdrift(++$ferdige);
             }
         }
@@ -929,6 +929,117 @@ function sjekk_grunnlag(mixed $export, mixed $roles, mixed $rlist): void
     }
 }
 
+/** Språkene i språkvelgeren utenom bokmål. Navn og beskrivelser på dem står i data/sprak-nn.json og sprak-en.json. */
+const SPRAKENE = ['nn', 'en'];
+
+/** Kallene for pakkene og rollene på de andre språkene, i rekkefølgen sprak_svar() venter. */
+function sprakjobber(): array
+{
+    $ut = [];
+    foreach (SPRAKENE as $l) {
+        foreach (['accesspackages/export', 'roles'] as $sti) {
+            $ut[] = ['url' => AM . $sti, 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 60, 'sprak' => $l];
+        }
+    }
+    return $ut;
+}
+
+/**
+ * Det språkfilene trenger fra svarene: språk → ['pakker' => urn → [navn, beskrivelse, områdets navn, områdets beskrivelse],
+ * 'roller' => id → [navn, beskrivelse]]. Et språk som ikke ble hentet, mangler; da beholdes de forrige navnene (lag_sprak()).
+ */
+function sprak_svar(array $svar): array
+{
+    $ut = [];
+    foreach (SPRAKENE as $n => $l) {
+        [$export, $roles] = [$svar[2 * $n] ?? null, $svar[2 * $n + 1] ?? null];
+        if (!sann($export) || !er_liste($roles) || !$roles) {
+            continue;
+        }
+        $x = ['pakker' => [], 'roller' => []];
+        foreach (pakkeliste($export) as [, $a, $p]) {
+            $x['pakker'][$p['urn']] = [str_eller_tom(g($p, 'name')), str_eller_tom(g($p, 'description')), str_eller_tom(g($a, 'name')), str_eller_tom(g($a, 'description'))];
+        }
+        foreach ($roles as $r) {
+            $x['roller'][$r['id']] = [str_eller_tom(g($r, 'name')), str_eller_tom(g($r, 'description'))];
+        }
+        $ut[$l] = $x;
+    }
+    return $ut;
+}
+
+/**
+ * data/sprak-<språk>.json: navn og beskrivelser som er annerledes enn på bokmål, per id. API-et legger dem over dataene når
+ * siden vises på språket (api/sprak.php). Det som mangler, vises på bokmål.
+ *   omrader, pakker, roller: id → [navn, beskrivelse]; eiere: id → navn; tjenester: id → [tittel, beskrivelse, hva tilgangen gir]
+ * '' = som på bokmål. $gammel er forrige fil: pakkene, rollene og områdene derfra beholdes når Altinn ikke svarte på språket.
+ */
+function lag_sprak(string $l, array $data, array $altinn, array $rlist, ?array $gammel): array
+{
+    $ny = static fn(string $t, ?string $nb): string => ($t = py_strip($t)) !== '' && $t !== '-' && $t !== py_strip((string) $nb) ? $t : '';
+    $legg = static function (array &$til, string $id, array $t): void {
+        if (array_filter($t, static fn($x) => $x !== '')) {
+            $til[$id] = $t;
+        }
+    };
+    $ut = ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
+    $x = $altinn['sprak'][$l] ?? null;
+    if ($x === null) {
+        foreach (['omrader', 'pakker', 'roller'] as $f) {
+            $ut[$f] = is_array($gammel[$f] ?? null) ? $gammel[$f] : [];
+        }
+    } else {
+        $omr = array_column($data['omrader'], null, 'id');
+        $brukt = [];
+        foreach ($data['pakker'] as $p) {
+            $t = $x['pakker'][$p['urn']] ?? null;
+            if ($t === null) {
+                continue;
+            }
+            $legg($ut['pakker'], $p['id'], [$ny($t[0], $p['navn']), $ny($t[1], $p['beskrivelse'])]);
+            $o = $omr[$p['omrade']];
+            $brukt[py_strip($t[2])][$o['id']] = true;
+            $legg($ut['omrader'], $o['id'], [$ny($t[2], $o['navn']), $ny($t[3], $o['beskrivelse'])]);
+        }
+        // Altinn har gitt noen områder et annet områdes navn på nynorsk («Helse og omsorg» heter «Familie og fritid»).
+        foreach ($brukt as $ider) {
+            if (count($ider) > 1) {
+                $ut['omrader'] = array_diff_key($ut['omrader'], $ider);
+            }
+        }
+        $roller = array_column($data['roller'], null, 'id');
+        foreach ($altinn['roles'] as $r) {
+            $id = py_lower((string) eller(g($r, 'code'), $r['id']));
+            $t = $x['roller'][$r['id']] ?? null;
+            // Roller med vårt eget navn i dataene (marker_roller()) beholder det.
+            if ($t !== null && isset($roller[$id])) {
+                $legg($ut['roller'], $id, [$roller[$id]['navn'] === $r['name'] ? $ny($t[0], $r['name']) : '',
+                    $roller[$id]['beskrivelse'] === eller(g($r, 'desc'), '') ? $ny($t[1], $roller[$id]['beskrivelse']) : '']);
+            }
+        }
+    }
+    $paa = static fn(mixed $v): string => er_dikt($v) && is_string($t = g($v, $l)) ? $t : '';
+    $eiere = [];
+    foreach ($rlist as $r) {
+        $id = (string) $r['identifier'];
+        $t = $data['tjenester'][$id] ?? null;
+        if ($t === null) {
+            continue;
+        }
+        [$b, $h] = [g($r, 'description'), g($r, 'rightDescription')];
+        $legg($ut['tjenester'], $id, [$ny($paa(g($r, 'title')), $t['tittel']), $ny($paa($b), (string) nb($b)), $ny($paa($h), (string) nb($h))]);
+        $navn = $ny($paa(g(eller(g($r, 'hasCompetentAuthority'), []), 'name')), $t['eier']);
+        if ($navn !== '' && $t['eierId'] !== null) {
+            $eiere[$t['eierId']][$navn] = ($eiere[$t['eierId']][$navn] ?? 0) + 1;
+        }
+    }
+    foreach ($eiere as $id => $navn) {
+        arsort($navn);
+        $ut['eiere'][$id] = (string) array_key_first($navn);
+    }
+    return array_map(static fn($x) => dikt($x), $ut);
+}
+
 /** Henter alt fra Altinns åpne API-er. Gir [altinn, rules, rlist, extra]. */
 function hent_alt(?string $lagre, array $valg): array
 {
@@ -960,8 +1071,9 @@ function hent_alt(?string $lagre, array $valg): array
     krev_alle($harde, 'ikoner');
     $areas = sett_inn_ikoner($areas, $plass, $ikoner);
     $outroles = sett_sammen_roller($roles, $rpk);
+    logg($valg, 'Henter navn på nynorsk og engelsk …');
     $altinn = ['fetched' => gmdate('Y-m-d\TH:i:sP'), 'areas' => $areas, 'packages' => $packages,
-        'roles' => $outroles, 'resources' => dikt($R)];
+        'roles' => $outroles, 'resources' => dikt($R), 'sprak' => sprak_svar(hent_mange(sprakjobber(), $valg))];
     $ids = sorterte_nokler($R);
     $kjente = empty($valg['bare_endringer']) ? [] : uendrede_regler($valg['regellager'], $ids, $rlist, $valg);
     $hentes = array_values(array_filter($ids, static fn($i) => !isset($kjente[$i])));
@@ -2467,6 +2579,10 @@ function bygg_kjor(array $valg): array
             $gammel[$f] = json_decode((string) @file_get_contents(aktiv_datamappe($ut) . "/$f.json"), true);
         }
         $data['endringer'] = endringslogg($data, $gammel);
+        foreach (SPRAKENE as $l) {
+            $data["sprak-$l"] = lag_sprak($l, $data, $kilder[0], $kilder[2],
+                json_decode((string) @file_get_contents(aktiv_datamappe($ut) . "/sprak-$l.json"), true));
+        }
         $mappe = publiser($data, $ut, !empty($valg['versjonert']));
         $t2 = microtime(true);
         if (isset($valg['regellager'])) {

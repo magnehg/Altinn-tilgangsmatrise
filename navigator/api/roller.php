@@ -92,6 +92,7 @@ if (!defined('DATANAVIGATOR_API')) {
     exit;
 }
 
+require_once __DIR__ . '/sprak.php';
 require __DIR__ . '/innlogging.php';
 
 const R_INN_LEVETID = 1800;              // innloggingslenke: 30 min
@@ -2107,6 +2108,7 @@ function r_uten_skadet(callable $les): ?array
 
 function r_svar(int $status, array $innhold, bool $hode): void
 {
+    $innhold = sprak() === null ? $innhold : sprak_svar($innhold, ['feil', 'melding', 'merknad']);
     $t = (string) json_encode($innhold, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -2694,7 +2696,7 @@ function r_nytt_vis(): array
     $linjer = [];
     foreach ($folger === [] ? [] : r_varsel_logg(datamappe()) as [$x, $n]) {
         if (array_intersect_key($n, $folger)) {
-            $linjer[] = array_intersect_key($x, array_flip(['type', 'id', 'navn', 'kat', 'tekst', 'tid']));
+            $linjer[] = array_intersect_key(sprak() === null ? $x : sprak_logg(data(), $x + ['ref' => [], 'eierId' => null]), array_flip(['type', 'id', 'navn', 'kat', 'tekst', 'tid']));
         }
     }
     usort($linjer, fn($a, $b) => strtotime($b['tid']) <=> strtotime($a['tid']));

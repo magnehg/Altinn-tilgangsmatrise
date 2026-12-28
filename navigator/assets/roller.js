@@ -152,6 +152,7 @@ async function rapi(metode, sti, kropp, { ekstra = {}, deling = null, raa = fals
   if (deling) hoder['X-Delingslenke'] = deling;
   else if (nokkel()) hoder['X-Nokkel'] = nokkel();
   const p = new URLSearchParams(ekstra);
+  if (adr.SPRAK !== 'nb') p.set('sprak', adr.SPRAK);
   const opt = { method: metode, headers: hoder, cache: 'no-store' };
   if (metode !== 'GET') { hoder['Content-Type'] = 'application/json'; opt.body = JSON.stringify(kropp || {}); }
   let svar;

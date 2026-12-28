@@ -157,12 +157,17 @@ function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $fris
     $tot = (int) $k['tidPerKall'] + (int) $k['kallTidsavbrudd'];
     $jobb = static fn(string $url) => ['url' => $url, 'type' => 'json', 'raa' => true, 'forsok' => 2,
         'tidsavbrudd' => min(60, $tot), 'totaltid' => $tot];
-    $svar = hent_mange([$jobb(AM . 'accesspackages/export'), $jobb(AM . 'roles'), $jobb(RR . 'resourcelist')],
+    $svar = hent_mange([$jobb(AM . 'accesspackages/export'), $jobb(AM . 'roles'), $jobb(RR . 'resourcelist'),
+        ...array_map(static fn($j) => ['raa' => true, 'totaltid' => $tot] + $j, sprakjobber())],
         trinn_hentevalg($valg, $frist, $k), SAMTIDIGE, null, $harde, $utsatt);
+    // Nynorsk og engelsk stopper ikke runden: uten dem beholdes de forrige navnene.
+    $harde = array_values(array_filter($harde, static fn($x) => $x[2] < 3));
+    $utsatt = array_filter($utsatt, static fn($i) => $i < 3);
     if ($harde || $utsatt) {
         return $harde ?: [['grunnlaget', 'ikke ferdig før fristen']];
     }
     [$tExport, $tRoles, $tRlist] = $svar;
+    $sprak = sprak_svar(array_map(static fn($t) => $t === null ? null : dekod_svar($t), array_slice($svar, 3)));
     $export = dekod_svar($tExport);
     $roles = dekod_svar($tRoles);
     $rlist = dekod_svar($tRlist);
@@ -177,6 +182,7 @@ function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $fris
     trinn_skriv($A . '/grunnlag-export.txt', (string) $tExport);
     trinn_skriv($A . '/grunnlag-roles.txt', (string) $tRoles);
     trinn_skriv($A . '/grunnlag-rlist.txt', (string) $tRlist);
+    trinn_skriv($A . '/grunnlag-sprak.json', trinn_json($sprak));
     $r['fetched'] = gmdate('Y-m-d\TH:i:sP'); // som 'fetched' i hent_alt(): når grunnlaget ble hentet
     return [];
 }
@@ -285,7 +291,8 @@ function trinn_kilder(string $A, array $r, array $valg): array
     [$ikonjobber, $plass] = ikonjobber($areas);
     $areas = sett_inn_ikoner($areas, $plass, trinn_resultater($A, 'ikoner', count($ikonjobber)));
     $outroles = sett_sammen_roller($roles, $rpk);
-    $altinn = ['fetched' => $r['fetched'], 'areas' => $areas, 'packages' => $packages, 'roles' => $outroles, 'resources' => dikt($R)];
+    $altinn = ['fetched' => $r['fetched'], 'areas' => $areas, 'packages' => $packages, 'roles' => $outroles, 'resources' => dikt($R),
+        'sprak' => is_file($A . '/grunnlag-sprak.json') ? trinn_les_json($A . '/grunnlag-sprak.json') : []];
     $ids = sorterte_nokler($R);
     if ($ids !== trinn_les_json($A . '/jobber-regler.json')) {
         throw new ByggFeil('Tjenestelista i arbeidsmappa stemmer ikke med grunnlaget. Runden forkastes.');

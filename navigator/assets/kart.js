@@ -17,7 +17,7 @@
  */
 /** Kildene (D.rk) til rollene som hører til privatpersoner; alle andre roller hører til virksomheter. */
 import * as adr from './adresse.js';
-const PERSONKILDE = /^(Folkeregisteret|Brukertype|Domstolene|Vergemålsregisteret)/;
+const PERSONKILDE = ['Folkeregisteret', 'Brukertype i Altinn', 'Domstolene / Digitalt dødsbo', 'Vergemålsregisteret (Sivilrettsforvaltningen)'];
 /** Antall tjenester «+ N flere» folder ut om gangen under en gruppe i klyngegrafen. */
 const FOLD_N = 50;
 export class Kart {
@@ -78,10 +78,10 @@ export class Kart {
     const W = unfc(D.x.w), A = unfc(D.x.a), wu = dec(D.x.wu), au = dec(D.x.au);
     decSet(D.x.wi).forEach((si, k) => { this.WU[si] = W[wu[k]]; });
     decSet(D.x.ai).forEach((si, k) => { this.AU[si] = A[au[k]]; });
-    this.RL = D.p.findIndex(p => p[0] === 'Regnskapsfører lønn');
-    this.SKE = D.e.findIndex(e => e[0] === 'Skatteetaten');
-    this.AO = D.p.findIndex(p => p[0] === 'A-ordningen');
-    this.PERS = D.th.findIndex(t => t[0] === 'Personale');
+    this.RL = D.id.p.indexOf('regnskapsforer-lonn');
+    this.SKE = D.id.e.indexOf('skatteetaten');
+    this.AO = D.id.p.indexOf('a-ordning');
+    this.PERS = D.id.th.indexOf('personale');
     const pc = {}; D.p.forEach(p => { pc[p[0]] = (pc[p[0]] || 0) + 1; });
     this.pn = D.p.map(p => pc[p[0]] > 1 ? p[0] + ' (' + p[3] + ')' : p[0]);
     const rc = {}; D.r.forEach(r => { rc[r[0]] = (rc[r[0]] || 0) + 1; });
@@ -110,7 +110,7 @@ export class Kart {
     this.rPf = this.rP0.map(l => l.filter(pi => this.pOk[pi]));
     // Til søket: rollene som hører til utvalget (som rolle_gjelder i api/index.php), og tjenestene som enten gis av en pakke i
     // utvalget eller ikke er med i noen pakke (kartdataene har ikke availableForType).
-    this.rOk = D.r.map(r => !gt || PERSONKILDE.test(D.rk[r[4]]) === (gt === 'Person'));
+    this.rOk = D.r.map(r => !gt || PERSONKILDE.includes(D.rk[r[4]]) === (gt === 'Person'));
     this.sOk = this.sP0.map((l, si) => !gt || !l.length || this.sPf[si].length > 0);
     this.fv = (this.fv || 0) + 1; this.memo = {}; this.fmemo = null;
     if (stille) return;
@@ -1641,15 +1641,12 @@ const rolleKildeTekst = (k) => (k === 'Enhetsregisteret' ? 'Rolle i Enhetsregist
 const AM_ROLLEKILDER = new Set(['Enhetsregisteret', 'Folkeregisteret']);
 // fargetrinnene i rutenettet (antall tjenester i cellen)
 const OV_GRENSER = [[1, 2], [3, 9], [10, 29], [30, 69], [70, Infinity]];
-// korte navn på kolonnene (det fulle navnet står i forklaringsboblen og aria-label)
+// korte navn på kolonnene, etter id-en til eieren (det fulle navnet står i forklaringsboblen og aria-label)
 const OV_KORT = {
-  'Statistisk sentralbyrå': 'SSB', 'Direktoratet for forvaltning og økonomistyring': 'DFØ',
-  'Digitaliseringsdirektoratet': 'Digdir', 'Arbeids- og velferdsetaten (NAV)': 'NAV',
-  'Utdanningsdirektoratet': 'Udir', 'Statsforvalterens fellestjenester': 'Statsforvalteren', 'Direktoratet for byggkvalitet': 'DiBK',
-  'Direktoratet for samfunnssikkerhet og beredskap': 'DSB',
+  'statistisk-sentralbyra': 'SSB', 'direktoratet-for-forvaltning-og-okonomistyring': 'DFØ', digitaliseringsdirektoratet: 'Digdir', 'arbeids-og-velferdsetaten-nav': 'NAV', utdanningsdirektoratet: 'Udir', 'statsforvalterens-fellestjenester': 'Statsforvalteren', 'direktoratet-for-byggkvalitet': 'DiBK', 'direktoratet-for-samfunnssikkerhet-og-beredskap': 'DSB',
 };
 // kortnavn som bare brukes når kolonnene er for smale til navnet, også med orddeling
-const OV_TRANG = { 'Brønnøysundregistrene': 'Brreg.' };
+const OV_TRANG = { bronnoysundregistrene: 'Brreg.' };
 /* Orddeling i kolonnenavnene: myk bindestrek (U+00AD) ved sammensetningsgrensene. ENDELSER deles fra ordet foran, og
    inni (ved |) bare når kolonnen er for smal til hele endelsen (| først: endelsen deles bare fra ordet da); MIDTLEDD deles på begge sider inni et ord. */
 const SHY = '\u00AD';
@@ -2077,7 +2074,7 @@ export class Oversikt {
     const eNavn = (e) => (e >= 0 ? D.e[e][0] : 'Ukjent eier');
     const eiere = [...eS.keys()].sort((a, b) => eS.get(b).length - eS.get(a).length || ovSammenlign(eNavn(a), eNavn(b)));
     const maks = alle ? eiere.length : OV_EIERE, topp = eiere.slice(0, maks), andre = eiere.slice(maks);
-    const kol = topp.map((e) => ({ navn: OV_KORT[eNavn(e)] || K.cut(eNavn(e), 34), trang: OV_TRANG[eNavn(e)] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
+    const kol = topp.map((e) => ({ navn: OV_KORT[D.id.e[e]] || K.cut(eNavn(e).replace(/^(?:The )?(?:Norwegian )?(?=\p{Lu})/u, ''), 34), trang: OV_TRANG[D.id.e[e]] || '', full: eNavn(e), id: e >= 0 ? D.id.e[e] : null, nokkel: e >= 0 ? D.id.e[e] : 'ukjent', eiere: [e] }));
     if (az.includes('eiere')) kol.sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));   // etter navnet i kolonnen; «Andre» står sist
     if (andre.length) kol.push({ navn: 'Andre (' + andre.length + ')', full: 'Andre tjenesteeiere (' + andre.length + ')', id: null, nokkel: 'andre', eiere: andre, andre: true });
     const kolAv = new Map(); kol.forEach((c, j) => c.eiere.forEach((e) => kolAv.set(e, j)));

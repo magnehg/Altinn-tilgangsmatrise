@@ -969,7 +969,11 @@ const grafen = (side) => side.evaluate(() => {
     await kp.locator('#innhold .rad').last().click();
     await kp.waitForFunction((t) => { const e = document.querySelector('#hoyre .panel-tittel'); return e && e.textContent !== t; }, tittel); await kp.waitForTimeout(200);
     const k1 = await les();
-    await kp.click('#hoyre [data-kort="alle"]'); await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
+    { // museklikk på stedet: kp.click() ruller selv siden når det må prøve på nytt
+      const r = await kp.locator('#hoyre [data-kort="alle"]').first().boundingBox();
+      await kp.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    }
+    await kp.waitForSelector('#hoyre .alle-data'); await kp.waitForTimeout(200);
     const k2 = await les();
     sjekk('høyre kolonne: ruller med siden uten eget rullefelt, på linje med toppen, og kortet starter øverst i vinduet når en tjeneste langt nede velges, også etter «Alle data»',
       [k1, k2].every((k) => k.topp === 16 && k.rull === 'visible' && k.kant === 0 && k.y > 100 && k.bunn) && k1.y === k2.y, JSON.stringify([k1, k2]));

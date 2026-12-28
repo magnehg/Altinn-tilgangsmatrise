@@ -200,7 +200,7 @@ function data(): array
         return $data = $lag();
     }
     $mappe = DATAMAPPE . '/.cache';
-    $forled = $mappe . '/data' . ($l === null ? '' : '.' . strtr($l, '-', '_')) . '-'; // understrek: oppryddingen av «en-*» skal ikke ta en-GB
+    $forled = $mappe . '/data' . ($l === null ? '' : '.' . $l) . '-';
     $cachefil = $forled . $versjon . '.ser';
     $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
     clearstatcache();

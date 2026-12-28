@@ -16,9 +16,7 @@ assets/navigator-tekst*.js
 # Nynorsk og engelsk utgave (verktoy/sprak.py)
 assets/nn/
 assets/en/
-assets/en-GB/
 index-nn.html
 index-en.html
-index-en-GB.html
 api/ord-*.json
 verktoy/__pycache__/

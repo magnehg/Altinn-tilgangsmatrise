@@ -5,7 +5,7 @@
  * ikke til serveren og havner ikke i logger. Gamle #-lenker til de andre sidene sendes videre i nettleseren. */
 const STI = typeof document !== 'undefined' && !!document.querySelector('meta[name="adresser"][content="sti"]');
 /** Språket siden vises på: side.php velger det etter informasjonskapselen «sprak». */
-export const SPRAK = (typeof document !== 'undefined' && ['nn', 'en', 'en-GB'].find((l) => l === document.documentElement.lang)) || 'nb';
+export const SPRAK = (typeof document !== 'undefined' && ['nn', 'en'].find((l) => l === document.documentElement.lang)) || 'nb';
 /** Mappen nettstedet ligger i («/» eller «/mappe/»), eller '' med #-adresser. Settes foran api/ og assets/. */
 export const ROT = STI ? new URL('../', import.meta.url).pathname : '';
 // Holdes i takt med .htaccess, nginx.conf.eksempel og router.php (test-adresser.js sjekker det).

@@ -2626,5 +2626,22 @@
  "realiserer": "realises",
  "eksponerer": "exposes",
  "endring": "change",
- "endringer": "changes"
+ "endringer": "changes",
+ "Hovedadministrator": "Main administrator",
+ "Pakken": "The package",
+ "Kan deles ut av": "Can be given out by",
+ "Se alle {0} tjenester": "See all {0} services",
+ "Pakken gir lov til å {0} i {1} av {2}.": "The package gives permission to {0} in {1} of {2}.",
+ "Vergen får pakken automatisk.": "The guardian gets the package automatically.",
+ "Ingen får pakken automatisk. Den må deles ut.": "Nobody gets the package automatically. It has to be given out.",
+ "Den gir tilgang til {0}.": "It gives access to {0}.",
+ "Slik får noen tilgangspakken": "How someone gets the access package",
+ "Velg en handling for å se hvilke tjenester den gjelder.": "Choose an action to see which services it applies to.",
+ "Fra den som får pakken, til tjenestene den gir tilgang til.": "From whoever gets the package to the services it gives access to.",
+ "Vis alle {0} fullmaktsområder": "Show all {0} authorization areas",
+ "{0} får {1} direkte, uten tilgangspakke.": "{0} gets {1} directly, without an access package.",
+ "{0} får {1} i området {2}.": "{0} gets {1} in the {2} area.",
+ "Dette får rollen automatisk": "What the role gets automatically",
+ "Velg et fullmaktsområde for å se tilgangspakkene.": "Choose an authorization area to see its access packages.",
+ "Tjenestene rollen gir tilgang til.": "The services the role gives access to."
 }

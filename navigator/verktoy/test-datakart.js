@@ -620,6 +620,31 @@ const grafen = (side) => side.evaluate(() => {
   await side.click('.spor-kol .knapp');
   sjekk('Sporing: åtte pakker vises først, og «Vis alle» viser resten', forst === 8 && await synlige() === 41, `${forst}`);
 
+  // ---------- figurene på sidene for en tilgangspakke og en rolle ----------
+  await side.evaluate(() => { location.hash = '#/pakke/a-ordning'; });
+  await side.waitForSelector('.spor-pakke');
+  const fp = await side.evaluate(() => {
+    const s = document.querySelector('.spor'), svar = () => s.querySelector('.spor-svar').textContent, alle = svar();
+    s.querySelector('[data-hl="subscribe"]').click();
+    return { alle, valgt: svar(), paa: s.querySelectorAll('.spor-kol:last-child .spor-node:not(.av)').length, roller: s.querySelectorAll('.spor-kol-roller a[href*="rolle/"]').length, linjer: s.querySelectorAll('.spor-figur > svg path').length, brikker: document.querySelectorAll('#innhold .blokk ul.brikker').length };
+  });
+  sjekk('Figur på pakkesiden: roller, pakken og tjenester, og handlingen velger tjenester', /^10 roller .* 8 tjenester\.$/.test(fp.alle) && fp.valgt.includes(`i ${fp.paa} av 8 tjenester`) && fp.paa > 0 && fp.paa < 8 && fp.roller === 10 && fp.linjer === 18 && fp.brikker === 0, JSON.stringify(fp));
+  await side.evaluate(() => { location.hash = '#/rolle/daglig-leder'; });
+  await side.waitForSelector('.spor-rolle');
+  const fr = await side.evaluate(() => {
+    const s = document.querySelector('.spor'), n = [...s.querySelectorAll('button.spor-node')], inn = () => [...s.querySelectorAll('.spor-kol-inn a')].map((a) => a.getAttribute('href').split('/').slice(-2)[0]);
+    const synlige = n.filter((x) => !x.hidden).length;
+    s.querySelector('.spor-rolle > .spor-kol > .knapp').click();
+    const fokus = document.activeElement === n[8];
+    n[1].click();
+    const omr = [inn().length, parseInt(n[1].querySelector('.spor-roller').textContent, 10), inn()[0]];
+    n[n.length - 1].click();
+    const dir = [inn().length, inn()[0]];
+    s.querySelector('.spor-kol-inn .knapp').click();
+    return { synlige, alle: n.filter((x) => !x.hidden).length, n: n.length, fokus, omr, dir, liste: document.activeElement.id };
+  });
+  sjekk('Figur på rollesiden: områdene, pakkene i det valgte og direkte tilgang', fr.synlige === 9 && fr.alle === fr.n && fr.fokus && fr.omr[0] === fr.omr[1] && fr.omr[2] === 'pakke' && fr.dir[0] === 8 && fr.dir[1] === 'tjeneste' && fr.liste === 'rd-t', JSON.stringify(fr));
+
   // ---------- Om-siden ----------
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');

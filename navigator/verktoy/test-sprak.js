@@ -22,7 +22,7 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
 
 (async () => {
   execFileSync('python3', [path.join(__dirname, 'sprak.py')]);
-  for (const l of ['nn', 'en', 'en-GB']) {
+  for (const l of ['nn', 'en']) {
     for (const f of fs.readdirSync(path.join(NAV, 'assets', l))) execFileSync('node', ['--input-type=module', '--check'], { input: fs.readFileSync(path.join(NAV, 'assets', l, f)) });
   }
   sjekk('kodekopiene er gyldig JavaScript', true);
@@ -30,12 +30,11 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   // API-et
   const hent = async (sti, l) => { const r = await fetch(`${BASIS}/api/${sti}${l ? (sti.includes('?') ? '&' : '?') + 'sprak=' + l : ''}`); return { s: r.status, j: await r.json() }; };
   for (const sti of ['omrader', 'endringer', 'tjenester', 'rolleliste', 'enkelttilganger', 'pakke/a-ordning', 'tjeneste/ske-innrapportering-amelding', 'rolle/kontaktperson', 'eier/skatteetaten']) {
-    const [nb, ...andre] = await Promise.all([hent(sti), hent(sti, 'nn'), hent(sti, 'en'), hent(sti, 'en-GB')]);
-    sjekk(`api/${sti}: samme innhold på alle språk`, nb.s === 200 && andre.every((x) => lik(nb.j, x.j)));
+    const [nb, nn, en] = await Promise.all([hent(sti), hent(sti, 'nn'), hent(sti, 'en')]);
+    sjekk(`api/${sti}: samme innhold på alle språk`, nb.s === 200 && lik(nb.j, nn.j) && lik(nb.j, en.j));
   }
   const navn = async (l) => (await hent('rolle/daglig-leder', l)).j.rolle.navn;
   sjekk('navnene fra Altinn er på språket', [await navn(), await navn('nn'), await navn('en')].join() === 'Daglig leder,Dagleg leiar,Managing Director', [await navn(), await navn('nn'), await navn('en')].join());
-  sjekk('engelsk forbedret har de samme navnene fra Altinn', await navn('en-GB') === 'Managing Director');
   sjekk('ukjent språk gir bokmål', await navn('de') === 'Daglig leder');
   const borte = await hent('tjeneste/finnes-ikke', 'en');
   sjekk('feilmeldingene er på språket', borte.s === 404 && borte.j.feil === 'Could not find the service.', JSON.stringify(borte));
@@ -79,13 +78,6 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     return ut;
   }, BASIS);
   sjekk('ODS og ODT på engelsk bruker bare stiler som finnes', stiler.ods[0] > 2 && stiler.odt[0] > 5 && !stiler.ods[1].length && !stiler.odt[1].length, JSON.stringify(stiler));
-
-  // Engelsk forbedret
-  await p.goto(BASIS + '/rolle/daglig-leder');
-  await p.waitForSelector('#sprak-velg');
-  await Promise.all([p.waitForEvent('load'), p.selectOption('#sprak-velg', 'en-GB')]);
-  await p.waitForSelector('#innhold h1:has-text("Managing Director")');
-  sjekk('engelsk forbedret: egen utgave av siden', await lang() === 'en-GB' && await p.locator('#sprak-velg').inputValue() === 'en-GB' && await p.locator('script[src$="assets/en-GB/app.js"]').count() === 1);
 
   // Bunnteksten, og mobil
   await Promise.all([p.waitForEvent('load'), p.click('#bunn-data [data-sprak="nn"]')]);

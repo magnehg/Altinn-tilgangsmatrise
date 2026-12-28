@@ -33,7 +33,7 @@ if ($kode !== 0) {
     fwrite(STDERR, "Språkutgavene kunne ikke lages:\n" . implode("\n", $ut) . "\n");
     exit(1);
 }
-foreach (glob('navigator/{assets/{nn,en,en-GB}/*.js,index-{nn,en,en-GB}.html,api/ord-{nn,en,en-GB}.json}', GLOB_BRACE) as $f) {
+foreach (glob('navigator/{assets/{nn,en}/*.js,index-{nn,en}.html,api/ord-{nn,en}.json}', GLOB_BRACE) as $f) {
     $filer[substr($f, strlen('navigator/'))] = base64_encode((string) file_get_contents($f));
 }
 echo gzencode(json_encode(['nr' => (int) ($argv[1] ?? 0), 'sha' => trim((string) shell_exec('git rev-parse HEAD')), 'filer' => $filer], JSON_THROW_ON_ERROR), 9);

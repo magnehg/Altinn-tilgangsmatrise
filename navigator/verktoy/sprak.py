@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Språkpakkene: nynorsk, engelsk og engelsk forbedret (en-GB) utgave av grensesnittet.
+"""Språkpakkene: nynorsk og engelsk utgave av grensesnittet.
 
-    python3 navigator/verktoy/sprak.py            bygger assets/<språk>/, index-<språk>.html og api/ord-<språk>.json
+    python3 navigator/verktoy/sprak.py            bygger assets/nn/, assets/en/, index-nn.html, index-en.html og api/ord-*.json
     python3 navigator/verktoy/sprak.py --sjekk    feiler hvis en tekst mangler oversettelse, en plassholder er borte, eller
                                                   en oversettelse ikke er i bruk lenger
     python3 navigator/verktoy/sprak.py --mangler  skriver tekstene uten oversettelse (JSON: tekst → hvor den står)
@@ -21,10 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tekstmaler  # noqa: E402
 
 NAV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPRAK = {'nn': 'nn-NO', 'en': 'en-GB', 'en-GB': 'en-GB'}
-# «English (improved)»: en-GB.json har bare tekstene som er skrevet om. Resten kommer fra en.json.
-BYGGER_PA = {'en-GB': 'en'}
-SITAT = {'en': '“”', 'en-GB': '‘’'}  # for «» som koden setter rundt et navn
+SPRAK = {'nn': 'nn-NO', 'en': 'en-GB'}
+SITAT = {'en': '‘’'}  # for «» som koden setter rundt et navn
 # Filene med tekst, og modulene de importerer (relative adresser, så hver språkmappe må ha sin egen kopi).
 FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js']
 KOPIER = ['adresse.js']
@@ -296,15 +294,15 @@ def alle_tekster():
 
 
 def ordbok(l):
-    return {**(ordbok(BYGGER_PA[l]) if l in BYGGER_PA else {}), **json.loads(les('sprak', f'{l}.json'))}
+    return json.loads(les('sprak', f'{l}.json'))
 
 
 def lokal(kilde, l):
     """Språkkoden i sortering, datoer og lang-attributter."""
     land = SPRAK[l].split('-')[1]
-    if l[:2] == 'en':  # rollenavn har stor forbokstav også inne i en setning
+    if l == 'en':  # rollenavn har stor forbokstav også inne i en setning
         kilde = kilde.replace(".charAt(0).toLocaleLowerCase('nb')", '.charAt(0)')
-    kilde = kilde.replace('fo:language="nb" fo:country="NO"', f'fo:language="{l[:2]}" fo:country="{land}"')
+    kilde = kilde.replace('fo:language="nb" fo:country="NO"', f'fo:language="{l}" fo:country="{land}"')
     return re.sub(r"\bnb-NO\b|(?<!== ['\"])(?<!\[\[['\"])(?<=['\"])nb(?=['\"])", SPRAK[l], kilde)  # ikke sammenligninger og lista over språk
 
 

@@ -2517,8 +2517,6 @@
  "Bokmål": null,
  "Nynorsk": null,
  "English": null,
- "EN+": null,
- "English (improved)": null,
  "<a href=\"#/om\">Om tjenesten</a> <a href=\"#/tips\">Nyheter, tips og triks</a> <a href=\"#/endringer\">Endringer</a> <a href=\"#/tilbakemelding\">Gi tilbakemelding</a>{0}{1}": "<a href=\"#/om\">Om tenesta</a> <a href=\"#/tips\">Nyheiter, tips og triks</a> <a href=\"#/endringer\">Endringar</a> <a href=\"#/tilbakemelding\">Gi tilbakemelding</a>{0}{1}",
  "sprak={0}; path={1}; max-age={2}; samesite=lax": null,
  "Uten tema": "Utan tema",

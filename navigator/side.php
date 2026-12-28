@@ -11,7 +11,7 @@ const DATANAVIGATOR_SIDE = true;
 
 $rot = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/side.php'))), '/') . '/';
 // Språket er valgt i språkvelgeren (informasjonskapselen «sprak»). Uten valg, og for søkemotorer, er siden på bokmål.
-$sprak = in_array($_COOKIE['sprak'] ?? '', ['nn', 'en', 'en-GB'], true) && is_file(__DIR__ . "/index-{$_COOKIE['sprak']}.html") ? '-' . $_COOKIE['sprak'] : '';
+$sprak = in_array($_COOKIE['sprak'] ?? '', ['nn', 'en'], true) && is_file(__DIR__ . "/index-{$_COOKIE['sprak']}.html") ? '-' . $_COOKIE['sprak'] : '';
 header('Vary: Cookie');
 $html = (string) file_get_contents(__DIR__ . "/index$sprak.html");
 // index.html har adresser fra mappen den ligger i; siden kan ha en adresse lenger ned.

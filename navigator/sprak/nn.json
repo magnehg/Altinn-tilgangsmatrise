@@ -2655,5 +2655,6 @@
  "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {0} {1}] /Resources << /XObject << /B 5 0 R >> >> /Contents 4 0 R >>": null,
  "<< /Type /XObject /Subtype /Image /Width {0} /Height {1} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {2} >>\nstream": null,
  "<< /Title {0} /Producer {1} /CreationDate ({2}) >>": null,
- "xref\n0 {0}\n0000000000 65535 f \n{1}trailer\n<< /Size {2} /Root 1 0 R /Info 6 0 R >>\nstartxref\n{3}\n%%EOF": null
+ "xref\n0 {0}\n0000000000 65535 f \n{1}trailer\n<< /Size {2} /Root 1 0 R /Info 6 0 R >>\nstartxref\n{3}\n%%EOF": null,
+ "Hvem som står bak": "Kven som står bak"
 }

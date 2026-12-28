@@ -3690,10 +3690,10 @@ async function visRoller(rute, nr) {
 
 /* ---------- #/om: Om tjenesten ---------- */
 const OM_DELER = {
-  hva: 'Hva tilganger.no er', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
+  hva: 'Hva tilganger.no er', bak: 'Hvem som står bak', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
   'egne-roller': 'Ditt arbeidsområde', personvern: 'Personvern', lisenser: 'Lisenser',
 };
-/** Lenkene med merkeikon i «Hva tilganger.no er». */
+/** Lenkene med merkeikon i «Hvem som står bak». */
 const OM_SOSIALE = {
   LinkedIn: ['https://www.linkedin.com/in/magnehg', 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z'],
   Facebook: ['https://www.facebook.com/profile.php?id=61596835476092', 'M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z'],
@@ -3799,10 +3799,10 @@ async function visOm(rute, nr) {
 ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
 <ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map(([ik, k], i) => `<li>${i ? '<svg class="kjede-pil" aria-hidden="true" width="30" height="24" viewBox="0 0 30 24"><path d="M1 8.5h15V1.5L29 12 16 22.5v-7H1z"/></svg>' : ''}<span class="kjede-boks">${kloss(ik, 'kl-lys')}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
-<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
-<p>tilganger.no er utviklet som et privat initiativ fra Magne Haagen Grøtting.</p>
+<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>`)}
+${seksjon('bak', `<p>tilganger.no er utviklet som et privat initiativ fra Magne Haagen Grøtting.</p>
 <p>Les mer på ${nyttVinduLenke('https://magnehg.no', 'magnehg.no')} eller legg meg til på LinkedIn. Har du lyst til å følge med på andre ting jeg lager, kan du legge til Facebook-siden Grøtting fikser saken.</p>
-<p class="til-kart">${Object.entries(OM_SOSIALE).map(([navn, [url, d]]) => `<a class="kart-lenke" href="${url}" target="_blank" rel="noopener"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg><span>${navn}</span><span class="skjult"> (åpnes i nytt vindu)</span></a>`).join('')}</p>
+<p class="til-kart" data-fast="profiler">${Object.entries(OM_SOSIALE).map(([navn, [url, d]]) => `<a class="kart-lenke" href="${url}" target="_blank" rel="noopener"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg><span>${navn}</span><span class="skjult"> (åpnes i nytt vindu)</span></a>`).join('')}</p>
 <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
 ${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
 ${omSammenheng(a)}`)}

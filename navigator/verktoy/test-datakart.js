@@ -644,13 +644,33 @@ const grafen = (side) => side.evaluate(() => {
     return { synlige, alle: n.filter((x) => !x.hidden).length, n: n.length, fokus, omr, dir, liste: document.activeElement.id };
   });
   sjekk('Figur på rollesiden: områdene, pakkene i det valgte og direkte tilgang', figR.synlige === 9 && figR.alle === figR.n && figR.fokus && figR.omr[0] === figR.omr[1] && figR.omr[2] === 'pakke' && figR.dir[0] === 8 && figR.dir[1] === 'tjeneste' && figR.liste === 'rd-t', JSON.stringify(figR));
+  const ved = await side.evaluate(() => {
+    const b = [...document.querySelectorAll('.spor-rolle button.spor-node:not([hidden])')].pop();
+    b.click();
+    const midt = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }, inn = [...document.querySelectorAll('.spor-kol-inn .spor-node')];
+    return { avvik: Math.round(Math.abs(midt(b) - midt(inn[(inn.length - 1) >> 1]))), rollen: Math.round(Math.abs(midt(b) - midt(document.querySelector('.spor-rolle .spor-maal')))), n: inn.length };
+  });
+  sjekk('Figur på rollesiden: rollen og den midterste av pakkene står rett ved siden av området som er valgt', ved.n > 0 && ved.avvik <= 1 && ved.rollen <= 1, JSON.stringify(ved));
+  for (const [navn, start] of [['Last ned bilde', '\x89PNG'], ['Last ned PDF', '%PDF-1.4']]) {
+    const [fil] = await Promise.all([side.waitForEvent('download'), side.getByRole('button', { name: navn }).click()]);
+    const data = require('fs').readFileSync(await fil.path()), etter = await side.evaluate(() => [document.querySelectorAll('.spor-eksport, .spor-fil-tittel, .spor-til').length, document.querySelector('.spor-svg, .spor svg path') !== null]);
+    sjekk(`Figur: «${navn}» gir en fil med det som er valgt, og figuren er som før etterpå`, data.toString('latin1', 0, start.length) === start && data.length > 20000 && /^navigatoren-figur-daglig-leder-/.test(fil.suggestedFilename()) && etter[0] === 0 && etter[1], JSON.stringify([fil.suggestedFilename(), data.length, etter]));
+  }
 
   // ---------- Om-siden ----------
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');
-  sjekk('Om-siden: ni kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 9 && document.querySelectorAll('.om-seksjon').length === 9
+  sjekk('Om-siden: ti kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 10 && document.querySelectorAll('.om-seksjon').length === 10
     && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 5
     && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-innhold > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
+  for (const [bredde, klasse] of [[1280, 'bred'], [360, 'smal']]) {
+    const for_ = side.viewportSize();
+    await side.setViewportSize({ width: bredde, height: 900 });
+    const f = await side.evaluate(() => { const v = [...document.querySelectorAll('.om-figur svg')].filter((x) => x.checkVisibility()), r = v[0].getBoundingClientRect(), s = document.querySelector('#om-sammenheng').getBoundingClientRect();
+      return { klasse: v.map((x) => x.getAttribute('class')).join(), full: Math.abs(r.width - s.width) < 2, utenfor: [...v[0].querySelectorAll('text')].filter((t) => { const q = t.getBoundingClientRect(); return q.left < r.left || q.right > r.right; }).map((t) => t.textContent) }; });
+    sjekk(`Om-siden: figuren «Slik henger dataene sammen» fyller bredden og viser all teksten (${bredde} px)`, f.klasse === klasse && f.full && !f.utenfor.length, JSON.stringify(f));
+    await side.setViewportSize(for_);
+  }
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
@@ -1445,7 +1465,7 @@ const grafen = (side) => side.evaluate(() => {
     && /^tilganger.no viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva tilganger.no er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
     && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)
-    && [...document.querySelectorAll('#om-hva .kart-lenke')].map((x) => x.href).join() === 'https://www.linkedin.com/in/magnehg,https://www.facebook.com/profile.php?id=61596835476092'));
+    && [...document.querySelectorAll('#om-bak .kart-lenke')].map((x) => x.href).join() === 'https://www.linkedin.com/in/magnehg,https://www.facebook.com/profile.php?id=61596835476092'));
   const fav = await side.evaluate(async () => { const r = await fetch('/assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen i SVG (fire klosser i en rombe)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && fav.tekst.includes('M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && /#d97827/.test(fav.tekst) && /#6cb9ac/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil
@@ -3722,9 +3742,9 @@ const grafen = (side) => side.evaluate(() => {
       const alle = [...inn.querySelectorAll('.k-gis-rekke > .k-merke')], merker = alle;
       const hl = inn.querySelector('.k-gir .k-hl');
       return {
-        bryter: [...inn.querySelectorAll('.k-etikett .k-bryter button')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')).join(','),
+        bryter: [...inn.querySelectorAll('.panel > .k-bryter button')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')).join(','),
         gruppe: inn.querySelector('.k-bryter').getAttribute('role') + '|' + inn.querySelector('.k-bryter').getAttribute('aria-label'),
-        hoyreIEtikett: (() => { const e = inn.querySelector('.k-etikett').getBoundingClientRect(), b = inn.querySelector('.k-bryter').getBoundingClientRect(); return Math.abs(e.right - b.right) <= 2 && b.top < inn.querySelector('.panel').getBoundingClientRect().top; })(),
+        hoyreIBoksen: (() => { const e = inn.querySelector('.panel').getBoundingClientRect(), b = inn.querySelector('.k-bryter').getBoundingClientRect(); return e.right - b.right > 0 && e.right - b.right <= 32 && b.top > e.top && b.top - e.top <= 32; })(),
         status: (inn.querySelector('.k-topp .k-status') || {}).textContent || '', statusOver: inn.querySelector('.k-topp').getBoundingClientRect().bottom <= inn.querySelector('.panel-tittel').getBoundingClientRect().top,
         plasser: alle.map(typ), ikoner: merker.map(typ), navn: merker.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label'), m.dataset.boble]),
         ikke: /gjelder ikke/i.test(inn.textContent), hand: /M4 13\.5l2 1h5l3\.5/.test(inn.innerHTML), globus: !!inn.querySelector('svg:not(.kloss) ellipse'),
@@ -3749,7 +3769,7 @@ const grafen = (side) => side.evaluate(() => {
       };
     });
     const s = await kortet();
-    sjekk('detaljkort: bryteren «Sentrale | Alle» øverst til høyre i etikettraden (gruppe med aria-pressed), «Sentrale» som standard', s.bryter === 'Sentrale data:true,Alle data:false' && /^group\|/.test(s.gruppe) && s.hoyreIEtikett, JSON.stringify([s.bryter, s.gruppe, s.hoyreIEtikett]));
+    sjekk('detaljkort: bryteren «Sentrale | Alle» øverst til høyre i boksen (gruppe med aria-pressed), «Sentrale» som standard', s.bryter === 'Sentrale data:true,Alle data:false' && /^group\|/.test(s.gruppe) && s.hoyreIBoksen, JSON.stringify([s.bryter, s.gruppe, s.hoyreIBoksen]));
     sjekk('detaljkort: status i en pille over tittelen («Fullført», med «Status:» for skjermlesere), ingen avviksvarsel', s.status === 'Status: Fullført' && s.statusOver && s.avvik === null, JSON.stringify([s.status, s.avvik]));
     sjekk('detaljkort: ikonene for Arbeidsgiverkontroll er ID-kort, person og «E», i fast rekkefølge (ikke hånd)', s.ikoner.join(',') === 'er,privatperson,enkelt'
       && s.plasser.join(',') === 'er,privatperson,enkelt' && !s.hand && !s.globus, JSON.stringify([s.plasser, s.ikoner, s.hand, s.globus]));
@@ -4442,8 +4462,8 @@ const grafen = (side) => side.evaluate(() => {
       await ts.goto(BASIS + '/#/');
       await ts.waitForSelector('#forside-figur .tf-rute');
       const bg = await ts.evaluate(async () => { const c = getComputedStyle(document.body, '::before'), f = document.querySelector('body > .bunn').getBoundingClientRect();
-        return { maske: /bakgrunn\.svg/.test(c.maskImage), svg: new DOMParser().parseFromString(await (await fetch('/assets/bakgrunn.svg')).text(), 'image/svg+xml').documentElement.namespaceURI, bunn: Math.round(f.width) === document.documentElement.clientWidth }; });
-      sjekk(`bakgrunnsbildet [${tema}]: med i alle temaene unntatt Høy kontrast, og bunnteksten går over hele bredden`, bg.maske === (tema !== 'raster') && bg.svg === 'http://www.w3.org/2000/svg' && bg.bunn, JSON.stringify(bg));
+        return { bilde: (/bakgrunn(-\w+)?\.svg/.exec(c.backgroundImage) || [''])[0], svg: new DOMParser().parseFromString(await (await fetch('/assets/bakgrunn.svg')).text(), 'image/svg+xml').documentElement.namespaceURI, bunn: Math.round(f.width) === document.documentElement.clientWidth }; });
+      sjekk(`bakgrunnsbildet [${tema}]: med i alle temaene unntatt Høy kontrast, og bunnteksten går over hele bredden`, bg.bilde === ({ raster: '', petrol: 'bakgrunn.svg' }[tema] ?? `bakgrunn-${tema}.svg`) && bg.svg === 'http://www.w3.org/2000/svg' && bg.bunn, JSON.stringify(bg));
       const funn = await maalFigur(ts), brudd = funn.filter((x) => x.r + 0.005 < x.krav);
       sjekk(`figuren [${tema}]: kobber, piler, kanter og tekst har nok kontrast (${funn.length} ting målt)`, funn.length >= 30 && brudd.length === 0, brudd.map((x) => `${x.hva} ${x.r}:1 < ${x.krav}:1`).join(' | '));
       if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
@@ -4514,7 +4534,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('handlingsikonene: opprette er et dokument med pluss (ulikt dokumentet for tjeneste), og hver handling har sitt eget ikon', op.d.includes('M11.4 9v5.4') && op.d !== op.dok && /opprette/.test(op.t) && op.n === op.ulike, JSON.stringify([op.t, op.n, op.ulike]));
     // Rad som lenke: tastaturfokus viser én boble med det ikonene sier, uten fokuserbare elementer inne i lenken
     await ls.goto(BASIS + '/#/pakke/a-ordning'); await ls.waitForSelector('#innhold .rad');
-    await ls.evaluate(() => { const l = [...document.querySelectorAll('#innhold a[href]')], i = l.indexOf(document.querySelector('#innhold a.rad')); l[i - 1].focus(); });
+    await ls.evaluate(() => { const l = [...document.querySelectorAll('#innhold :is(a[href], button)')].filter((x) => x.checkVisibility()), i = l.indexOf(document.querySelector('#innhold a.rad')); l[i - 1].focus(); });
     await ls.keyboard.press('Tab');
     const rf = await ls.evaluate(() => ({ rad: document.activeElement.matches('a.rad'), b: [...document.querySelectorAll('#boble:not([hidden]) .boble-linje')].map((x) => x.textContent), inni: document.querySelectorAll('a[href] [tabindex], button [tabindex]').length, navn: document.activeElement.querySelector('.enk-ikon').getAttribute('aria-label') }));
     await ls.keyboard.press('Escape');

@@ -346,7 +346,7 @@ let server;
     }
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
-    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 10 && !ulike.length, ulike.map((id) => {
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 11 && !ulike.length, ulike.map((id) => {
       const k = ['begreper', 'tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
@@ -369,7 +369,7 @@ let server;
     sjekk('Om-siden: et felt kan fjernes i editoren', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')) && !/×/.test(await p.textContent('#om-hva')));
     for (const id of ['om-hva', 'om-lisenser']) { await p.click(`#${id} button:has-text("Slett")`); await p.waitForFunction((x) => !document.getElementById(x) && document.querySelector('.om-nytt'), id); }
     const toc = () => p.$$eval('.om-toc li', (l) => l.map((x) => x.textContent).join('|'));
-    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Slik henger dataene sammen\|2Slik kommer dataene hit\|3Enkelttilganger\|4Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('3. '), await toc());
+    sjekk('Om-siden: et slettet kapittel er borte, og de andre får nye numre', /^1Hvem som står bak\|2Slik henger dataene sammen\|3Slik kommer dataene hit\|4Enkelttilganger\|5Roller/.test(await toc()) && (await p.textContent('#om-enkelttilganger h2')).startsWith('4. '), await toc());
     await p.click('button:has-text("Hent tilbake «Hva")');
     await p.waitForSelector('#om-hva .tips-valg button');
     sjekk('Om-siden: et slettet kapittel kan hentes tilbake med teksten det hadde', !(await p.$('#om-hva .kjede')) && /Kjeden kan leses/.test(await p.textContent('#om-hva')));
@@ -378,7 +378,7 @@ let server;
     await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
     await p.click('.skriv-lagre button[type="submit"]');
     await p.waitForSelector('[id^=om-ny-] .tips-valg button');
-    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /9Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /10Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
     await bilde(p, 'INN5-om-kapitler');
     await p.click('[id^=om-ny-] button:has-text("Slett")');
     await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));

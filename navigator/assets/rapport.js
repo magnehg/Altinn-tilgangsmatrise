@@ -1021,7 +1021,15 @@ export function svgFraElement(rot, { utelat = '', tittel = '', pseudo = '' } = {
     while ((m = re.exec(node.textContent))) {
       rng.setStart(node, m.index); rng.setEnd(node, m.index + m[0].length);
       const r = rng.getBoundingClientRect();
-      if (r.width) ord.push({ t: m[0], r: rel(r) });
+      if (!r.width) continue;
+      if (rng.getClientRects().length < 2) { ord.push({ t: m[0], r: rel(r) }); continue; }
+      // ordet er delt på to linjer (for eksempel etter en bindestrek): ett stykke per linje
+      for (let i = m.index, fra = i, topp = null; i <= m.index + m[0].length; i++) {
+        let y = null;
+        if (i < m.index + m[0].length) { rng.setStart(node, i); rng.setEnd(node, i + 1); y = rng.getBoundingClientRect().top; }
+        if (topp !== null && (y === null || Math.abs(y - topp) > 2)) { rng.setStart(node, fra); rng.setEnd(node, i); ord.push({ t: rng.toString(), r: rel(rng.getBoundingClientRect()) }); fra = i; }
+        topp = y;
+      }
     }
     const linjer = [];
     for (const o of ord) {
@@ -1102,7 +1110,28 @@ export function svgFraElement(rot, { utelat = '', tittel = '', pseudo = '' } = {
     + `<title>${escXml(tittel || 'tilganger.no')}</title><desc>${escXml(BUNNTEKST)}</desc><defs><clipPath id="ramme"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ramme)">${ut.join('')}</g></svg>\n`;
 }
 /** PNG (bytes) av et SVG-bilde, tegnet på et lerret med dobbel oppløsning. */
-export async function pngFraSvg(svg, skala = 2) {
+export const pngFraSvg = async (svg, skala = 2) => (await bildeFraSvg(svg, skala, 'image/png')).bytes;
+/** PDF (bytes) med et SVG-bilde på én A4-side, eller en lengre side når bildet er høyere. Teksten i bildet står som tittel. */
+export async function pdfFraSvg(svg, tittel) {
+  const { bytes, b, h } = await bildeFraSvg(svg, 3, 'image/jpeg');
+  const marg = 36, bredde = PDF.b - 2 * marg, hoyde = bredde * h / b, side = Math.max(PDF.h, hoyde + 2 * marg);
+  const strom = `q ${tall(bredde)} 0 0 ${tall(hoyde)} ${marg} ${tall(side - marg - hoyde)} cm /B Do Q`;
+  const del = [], pos = [];
+  let lengde = 0;
+  const legg = (x) => { const d = typeof x === 'string' ? Uint8Array.from(x, (c) => c.charCodeAt(0) & 0xff) : x; del.push(d); lengde += d.length; };
+  const objekt = (...inn) => { pos.push(lengde); legg(`${pos.length} 0 obj\n`); inn.forEach(legg); legg('\nendobj\n'); };
+  legg('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  objekt(`<< /Type /Catalog /Pages 2 0 R /Lang (${document.documentElement.lang}) /ViewerPreferences << /DisplayDocTitle true >> >>`);
+  objekt('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  objekt(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.b} ${tall(side)}] /Resources << /XObject << /B 5 0 R >> >> /Contents 4 0 R >>`);
+  objekt(`<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`);
+  objekt(`<< /Type /XObject /Subtype /Image /Width ${b} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`, bytes, '\nendstream');
+  objekt(`<< /Title ${utf16Hex(tittel)} /Producer ${utf16Hex('tilganger.no')} /CreationDate (${pdfDato(new Date())}) >>`);
+  const xref = lengde;
+  legg(`xref\n0 ${pos.length + 1}\n0000000000 65535 f \n${pos.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${pos.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Uint8Array(await new Blob(del).arrayBuffer());
+}
+async function bildeFraSvg(svg, skala, mime) {
   const m = /width="(\d+)" height="(\d+)"/.exec(svg);
   const w = m ? Number(m[1]) : 1200;
   const h = m ? Number(m[2]) : 800;
@@ -1116,8 +1145,8 @@ export async function pngFraSvg(svg, skala = 2) {
   const g = c.getContext('2d');
   g.scale(skala, skala);
   g.drawImage(bilde, 0, 0, w, h);
-  const blob = await new Promise((ok, feil) => c.toBlob((b) => (b ? ok(b) : feil(new Error('Kunne ikke lage PNG.'))), 'image/png'));
-  return new Uint8Array(await blob.arrayBuffer());
+  const blob = await new Promise((ok, feil) => c.toBlob((b) => (b ? ok(b) : feil(new Error('Kunne ikke lage PNG.'))), mime, 0.93));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), b: c.width, h: c.height };
 }
 
 /* ---------- nedlasting ---------- */

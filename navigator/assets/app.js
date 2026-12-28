@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.25.1';
+const APPVERSJON = '0.26.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2022,8 +2022,9 @@ function tjenestePanel(d, ktx) {
   const bryter = h('span', { class: 'segment k-bryter', role: 'group', 'aria-label': 'Opplysninger om tjenesten' },
     [['sentrale', 'Sentrale data'], ['alle', 'Alle data']].map(([v, navn]) => h('button', { type: 'button', 'data-kort': v, 'aria-pressed': String(tilstand.kort === v), onclick: () => bytt(v) }, navn)));
   if (rest) rest.querySelector('button').addEventListener('click', () => bytt('alle', 'alle'));
+  panel.prepend(bryter);
   rot.append(...[
-    h('div', { class: 'etikett k-etikett' }, h('span', { class: 'k-etikett-t' }, h('span', { html: etikettLedd([['tjeneste', 'Tjeneste']]) }), pos), bryter),
+    ktx.utenTittel ? null : h('div', { class: 'etikett k-etikett' }, h('span', { class: 'k-etikett-t' }, h('span', { html: etikettLedd([['tjeneste', 'Tjeneste']]) }), pos)), // tjenestesiden har etiketten øverst
     panel, ogsa, andre, andreKoder, rest,
     alle ? alleDataEl(d, provIgjen) : null].filter(Boolean));
   return rot;
@@ -2259,21 +2260,70 @@ function sporSvg() {
   svg.setAttribute('aria-hidden', 'true');
   return svg;
 }
-/** Tegner linjene i en figur. `par` er [fra, til, gjelder, stiplet]; de som gjelder, tegnes øverst. */
+/** Tegner linjene i en figur. `par` er [fra, til, gjelder, stiplet]; de som gjelder, og de stiplede, tegnes øverst.
+ *  Linjer fra eller til samme boks får hvert sitt feste, så de ikke ligger oppå hverandre. */
 function sporStreker(svg, figur, par) {
   if (!svg.checkVisibility()) return;
-  const b = figur.getBoundingClientRect();
-  const pkt = (el, side) => { const q = el.getBoundingClientRect(); return [q[side] - b.left, q.top + q.height / 2 - b.top]; };
-  svg.innerHTML = [...par].sort((x, y) => x[2] - y[2]).map(([fra, til, paa, stiplet]) => {
-    const [x1, y1] = pkt(fra, 'right'), [x2, y2] = pkt(til, 'left'), m = (x1 + x2) / 2;
+  const b = figur.getBoundingClientRect(), midt = (el) => { const q = el.getBoundingClientRect(); return q.top + q.height / 2; };
+  const synlige = par.filter((x) => x[0].checkVisibility() && x[1].checkVisibility());
+  const pkt = (linje, ende) => {
+    const q = linje[ende].getBoundingClientRect(), felles = synlige.filter((x) => x[ende] === linje[ende]).sort((x, y) => midt(x[1 - ende]) - midt(y[1 - ende]));
+    const avstand = Math.min(7, (q.height - 20) / Math.max(1, felles.length - 1));
+    return [q[ende ? 'left' : 'right'] - b.left, midt(linje[ende]) - b.top + (felles.indexOf(linje) - (felles.length - 1) / 2) * avstand];
+  };
+  svg.innerHTML = [...synlige].sort((x, y) => x[2] - y[2] || !!x[3] - !!y[3]).map((linje) => {
+    const [x1, y1] = pkt(linje, 0), [x2, y2] = pkt(linje, 1), m = (x1 + x2) / 2, [, , paa, stiplet] = linje;
     return `<path class="${paa ? 'paa' : ''}${stiplet ? ' direkte' : ''}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`;
   }).join('');
 }
-/** Kortet rundt en figur, likt på sidene for tjenester, tilgangspakker og roller. */
-const sporKort = (tittel, ingress, smal, ...inn) => h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, tittel)),
-  h('p', { class: 'spor-ingress' }, ingress),
-  smal ? h('p', { class: 'spor-ingress spor-smal' }, smal) : null,
-  h('p', { class: 'spor-snu', html: `${SNU_TELEFON}<span>Snu telefonen for å se figuren.</span>` }), inn);
+/** Flytter en kolonne ned, så den midterste av boksene står rett ved siden av den som er valgt (anker). Uten anker: vanlig plass. */
+function sporVedSiden(svg, kol, anker, bokser) {
+  Object.assign(kol.style, { marginTop: '', justifyContent: '' });
+  if (!anker || !bokser.length || !svg.checkVisibility()) return;
+  kol.style.justifyContent = 'flex-start';
+  const midt = (el) => { const q = el.getBoundingClientRect(); return q.top + q.height / 2; };
+  kol.style.marginTop = `${Math.max(0, midt(anker) - midt(bokser[(bokser.length - 1) >> 1]))}px`;
+}
+/** Kortet rundt en figur, likt på sidene for tjenester, tilgangspakker og roller. tegn(true) gjør figuren klar til nedlasting,
+ *  og tegn(false) setter den tilbake. */
+function sporKort(tittel, ingress, smal, tegn, ...inn) {
+  const last = (format, navn) => h('button', { type: 'button', class: 'kart-lenke', onclick: (e) => lastNedSpor(kort, tegn, format, e.currentTarget) }, h('span', { class: 'ikon-boks', html: ikon.last }), h('span', {}, navn));
+  const kort = h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, tittel)),
+    h('p', { class: 'spor-ingress' }, ingress),
+    smal ? h('p', { class: 'spor-ingress spor-smal' }, smal) : null,
+    h('p', { class: 'spor-snu', html: `${SNU_TELEFON}<span>Snu telefonen for å se figuren.</span>` }), inn,
+    h('p', { class: 'til-kart spor-last' }, last('png', 'Last ned bilde'), last('pdf', 'Last ned PDF')));
+  return kort;
+}
+/** Laster ned figuren slik den er valgt nå: bare boksene og linjene som gjelder, i full bredde også på mobil. */
+async function lastNedSpor(kort, tegn, format, knapp) {
+  if (knapp.getAttribute('aria-busy') === 'true') return;
+  knapp.setAttribute('aria-busy', 'true');
+  try {
+    const R = await lastRapport();
+    if (!kort.isConnected) return;
+    const side = $('#innhold .h1').firstChild.textContent.trim(), svar = kort.querySelector('.spor-svar').textContent, y = scrollY;
+    const valg = [...kort.querySelectorAll('[aria-pressed="true"]:not([data-hl=""])')].map((e) => (e.querySelector('.spor-navn') || e).textContent);
+    const ekstra = [h('p', { class: 'spor-fil-tittel' }, side), h('p', { class: 'spor-fil-kilde' }, ['tilganger.no', hentetTekst(tilstand.meta && tilstand.meta.hentet)].filter(Boolean).join(' · '))];
+    let svg;
+    kort.classList.add('spor-eksport'); // alt til og med finally skjer i samme oppgave, så ingenting av dette vises på skjermen
+    kort.querySelector('.kort-hode').after(ekstra[0]);
+    kort.append(ekstra[1]);
+    try {
+      tegn(true);
+      for (const b of kort.querySelectorAll('[data-til]')) { ekstra.push(h('p', { class: 'spor-til' }, b.dataset.til)); b.after(ekstra[ekstra.length - 1]); }
+      svg = R.svgFraElement(kort, { tittel: `${side}. ${svar}` });
+    } finally {
+      for (const e of ekstra) e.remove();
+      kort.classList.remove('spor-eksport');
+      tegn(false);
+      window.scrollTo({ top: y, behavior: 'instant' });
+    }
+    const navn = R.filnavnFor({ type: 'figur', id: [side, ...valg].join(' ') }, format);
+    const r = await R.lastNedFil(navn, format === 'pdf' ? await R.pdfFraSvg(svg, side) : await R.pngFraSvg(svg), format === 'pdf' ? 'application/pdf' : 'image/png');
+    meld(r === 'lagret' ? `${navn} er lastet ned.` : r === 'avslatt' ? 'Nedlastingen ble avbrutt.' : 'Kunne ikke laste ned filen.');
+  } catch { meld('Kunne ikke laste ned filen.'); } finally { knapp.removeAttribute('aria-busy'); }
+}
 /** Knapp som går til hele listen lenger ned på siden. */
 const sporTilListe = (id, tekst) => h('button', { type: 'button', class: 'knapp liten', onclick: () => { const t = $('#' + id); t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView(); } }, tekst);
 
@@ -2311,6 +2361,8 @@ function sporPakke(d) {
       el.set(t, x);
     }
     tjListe.replaceChildren(h('h3', {}, 'Tjenester'), ...el.values(), ...(vis.length < tj.length ? [sporTilListe('tilg-t', `Se alle ${fmt(tj.length)} tjenester`)] : []));
+    const rest = tj.filter(har).length - vis.filter(har).length;
+    if (rest) tjListe.lastChild.dataset.til = `og ${fmt(rest)} til`;
     for (const b of segment.children) b.setAttribute('aria-pressed', String(b.dataset.hl === hl));
     const alle = pl(tj.length, 'tjeneste', 'tjenester');
     svar.textContent = hl ? `Pakken gir lov til å ${hlSetning([hl])} i ${fmt(tj.filter(har).length)} av ${alle}.`
@@ -2321,7 +2373,7 @@ function sporPakke(d) {
   }
   tegn();
   new ResizeObserver(linjer).observe(figur);
-  return sporKort('Slik får noen tilgangspakken', handlinger.length > 1 ? 'Velg en handling for å se hvilke tjenester den gjelder.' : 'Fra den som får pakken, til tjenestene den gir tilgang til.', '',
+  return sporKort('Slik får noen tilgangspakken', handlinger.length > 1 ? 'Velg en handling for å se hvilke tjenester den gjelder.' : 'Fra den som får pakken, til tjenestene den gir tilgang til.', '', linjer,
     handlinger.length > 1 ? h('div', { class: 'spor-valg' }, segment) : null, svar, figur);
 }
 
@@ -2346,7 +2398,11 @@ function sporRolle(d) {
   const figur = h('div', { class: 'spor-figur spor-rolle' }, svg, h('div', { class: 'spor-kol spor-kol-maal' }, maal),
     h('div', { class: 'spor-kol' }, h('h3', {}, antallOmr ? 'Fullmaktsområder' : 'Tilgang'), [...el.values()], visAlle), innhold);
   let bokser = [];
-  const linjer = () => sporStreker(svg, figur, [...[...el].filter(([, x]) => !x.hidden).map(([v, x]) => [maal, x, v === valgt, v.direkte]), ...bokser.map((x) => [el.get(valgt), x, true, valgt.direkte])]);
+  const linjer = () => {
+    sporVedSiden(svg, innhold, el.get(valgt), bokser);
+    sporVedSiden(svg, maal.parentElement, el.get(valgt), [maal]);
+    sporStreker(svg, figur, [...[...el].filter(([, x]) => !x.hidden).map(([v, x]) => [maal, x, v === valgt, v.direkte]), ...bokser.map((x) => [el.get(valgt), x, true, valgt.direkte])]);
+  };
   function tegn() {
     visAlle.hidden = alle;
     veier.forEach((v, i) => {
@@ -2358,12 +2414,13 @@ function sporRolle(d) {
     const vis = valgt.direkte ? valgt.inn.slice(0, SPOR_MAKS) : valgt.inn; // et område har høyst rundt 20 pakker, direkte tilgang kan være flere hundre tjenester
     bokser = vis.map(([href, navn]) => h('a', { class: 'spor-node', href }, h('span', { class: 'spor-navn' }, sporIk(valgt.type), h('span', {}, navn))));
     innhold.replaceChildren(h('h3', {}, valgt.direkte ? 'Tjenester' : 'Tilgangspakker'), ...bokser, ...(vis.length < valgt.antall ? [sporTilListe('rd-t', `Se alle ${tell(valgt)}`)] : []));
+    if (vis.length < valgt.antall) innhold.lastChild.dataset.til = `og ${fmt(valgt.antall - vis.length)} til`;
     svar.textContent = valgt.direkte ? `${r.navn} får ${tell(valgt)} direkte, uten tilgangspakke.` : `${r.navn} får ${tell(valgt)} i området ${valgt.navn}.`;
     linjer();
   }
   tegn();
   new ResizeObserver(linjer).observe(figur);
-  return sporKort('Dette får rollen automatisk', antallOmr ? 'Velg et fullmaktsområde for å se tilgangspakkene.' : 'Tjenestene rollen gir tilgang til.', '', svar, figur);
+  return sporKort('Dette får rollen automatisk', antallOmr ? 'Velg et fullmaktsområde for å se tilgangspakkene.' : 'Tjenestene rollen gir tilgang til.', '', linjer, svar, figur);
 }
 
 /** Figuren «Slik får noen tilgangen», eller null når verken pakker eller roller gir tjenesten. Rollene er knapper til venstre, og
@@ -2380,7 +2437,7 @@ function sporing(pakker, direkte) {
   const veier = [...pakker.map((p) => ({ ...p, roller: p.roller || [] })).sort((a, b) => b.roller.length - a.roller.length), ...grupper.values()];
   const roller = [...new Map(veier.flatMap((v) => v.roller).map((r) => [r.id, r])).values()]; // rekkefølgen følger veiene, så linjene krysser minst mulig
   const handlinger = kSorterHl([...new Set(veier.flatMap((v) => v.handlinger))]);
-  let hl = '', valgt = null, alle = pakker.length <= SPOR_MAKS + 1;
+  let hl = '', valgt = null, alle = pakker.length <= SPOR_MAKS + 1, apen0 = alle;
   const har = (v, r) => v.roller.some((x) => x.id === r.id);
 
   const segment = h('div', { class: 'segment', role: 'group', 'aria-label': 'Handling' },
@@ -2388,11 +2445,12 @@ function sporing(pakker, direkte) {
   const nullstill = h('button', { type: 'button', class: 'knapp liten', onclick: () => {
     const forrige = rolleEl.get(valgt) || veiEl.get(valgt);
     valgt = null;
+    ordne();
     tegn();
     [segment.querySelector('[aria-pressed="true"]'), forrige, visAlle].find((e) => e.isConnected && !e.hidden).focus(); // segmentet er ikke på siden når det bare er én handling
   } }, 'Nullstill');
   const svar = h('p', { class: 'spor-svar', 'aria-live': 'polite' });
-  const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; tegn(); } }, inn);
+  const node = (x, ...inn) => h('button', { type: 'button', class: 'spor-node', onclick: () => { valgt = valgt === x ? null : x; if (rolleEl.has(x)) ordne(); tegn(); } }, inn);
   const rolleEl = new Map(roller.map((r) => [r, node(r, sporIk(r.id === 'privatperson' ? 'privatperson' : 'rolle'), h('span', {}, r.navn))]));
   const utenRolle = (v) => (v.via || []).includes('vergemal') ? 'Følger av vergemålsområdet' : 'Følger ikke av noen rolle';
   const veiEl = new Map(veier.map((v) => {
@@ -2409,6 +2467,11 @@ function sporing(pakker, direkte) {
     h('div', { class: 'spor-kol' }, h('h3', {}, 'Tilgangspakker'), [...veiEl.values()], visAlle),
     h('div', { class: 'spor-kol spor-kol-maal' }, maal));
 
+  /** Med en rolle valgt står veiene den gir, øverst i kolonnen, så de kan flyttes ned til rollen (sporVedSiden). */
+  const ordne = () => {
+    const forst = rolleEl.has(valgt) ? veier.filter((v) => har(v, valgt)) : [];
+    for (const v of [...forst, ...veier.filter((x) => !forst.includes(x))]) visAlle.before(veiEl.get(v));
+  };
   /** Veiene og rollene som gjelder med handlingen og boksen som er valgt. */
   const treff = () => {
     const v = veier.filter((x) => (!hl || x.handlinger.includes(hl)) && (!valgt || x === valgt || (rolleEl.has(valgt) && har(x, valgt))));
@@ -2429,6 +2492,9 @@ function sporing(pakker, direkte) {
     return a + (pakker.length ? ` ${fmt(p.length)} av ${pl(pakker.length, 'tilgangspakke', 'tilgangspakker')} gir lov til det.` : '');
   };
   function linjer(t = treff()) {
+    const anker = rolleEl.get(valgt) || veiEl.get(valgt);
+    if (!veiEl.has(valgt)) sporVedSiden(svg, visAlle.parentElement, rolleEl.get(valgt), veier.filter((v) => rolleEl.has(valgt) && har(v, valgt)).map((v) => veiEl.get(v))); // en valgt pakke blir stående der den er
+    sporVedSiden(svg, maal.parentElement, anker, [maal]);
     const ut = [];
     for (const [v, el] of veiEl) {
       if (el.hidden) continue;
@@ -2453,7 +2519,7 @@ function sporing(pakker, direkte) {
   }
   tegn();
   new ResizeObserver(() => linjer()).observe(figur);
-  return sporKort('Slik får noen tilgangen', 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.', 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.',
+  return sporKort('Slik får noen tilgangen', 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.', 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.', (fil) => { if (fil) { apen0 = alle; alle = true; } else alle = apen0; tegn(); },
     h('div', { class: 'spor-valg' }, handlinger.length > 1 ? segment : null, nullstill), svar, figur);
 }
 
@@ -3624,22 +3690,25 @@ async function visRoller(rute, nr) {
 
 /* ---------- #/om: Om tjenesten ---------- */
 const OM_DELER = {
-  hva: 'Hva tilganger.no er', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
+  hva: 'Hva tilganger.no er', bak: 'Hvem som står bak', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
   'egne-roller': 'Ditt arbeidsområde', personvern: 'Personvern', lisenser: 'Lisenser',
 };
-/** Lenkene med merkeikon i «Hva tilganger.no er». */
+/** Lenkene med merkeikon i «Hvem som står bak». */
 const OM_SOSIALE = {
   LinkedIn: ['https://www.linkedin.com/in/magnehg', 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z'],
   Facebook: ['https://www.facebook.com/profile.php?id=61596835476092', 'M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z'],
 };
-/** Figuren i «Slik henger dataene sammen». Høydeformat, så teksten kan leses på mobil uten å rulle sidelengs. */
+/** Figuren i «Slik henger dataene sammen»: liggende i full bredde, og stående på smal plass (app.css viser den ene). */
 function omSammenheng(a) {
-  const bokser = [['Fullmaktsområde', a.omrader, 0, 0], ['Rolle', a.roller, 200, 0], ['Tilgangspakke', a.pakker, 0, 130, 1], ['Tjeneste', a.tjenester, 0, 260, 1], ['Tjenesteeier', a.eiere, 0, 390], ['Enkelttilgang', a.enkelttilganger, 200, 390]];
-  const linjer = [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M280 390V306H164', 'gis enkeltvis', 288, 354]];
-  return `<div class="om-figur" data-fast="sammenheng"><svg viewBox="-2 -2 364 460" role="img" aria-label="Fullmaktsområder inneholder tilgangspakker, som gir handlinger på tjenester. Roller får tilgangspakker automatisk og kan gi tjenester direkte. Enkelttilgang gis for én tjeneste. Tjenesteeiere eier tjenestene.">
-<defs><marker id="om-pil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
-${linjer.map(([d, t, x, y, anker]) => `<path class="linje" d="${d}" marker-end="url(#om-pil)"/><text x="${x}" y="${y}" font-size="14"${anker ? ` text-anchor="${anker}"` : ''}>${t}</text>`).join('')}
-${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect${hoved ? ' class="hoved"' : ''} width="160" height="66" rx="9"/><text x="80" y="29" text-anchor="middle" font-size="17" font-weight="600">${t}</text><text x="80" y="51" text-anchor="middle" font-size="15">${fmt(n)}</text></g>`).join('')}</svg></div>`;
+  const tegn = (klasse, bredde, hoyde, w, bokser, linjer) => `<svg class="${klasse}" viewBox="-2 -2 ${bredde + 4} ${hoyde + 4}" role="img" aria-label="Fullmaktsområder inneholder tilgangspakker, som gir handlinger på tjenester. Roller får tilgangspakker automatisk og kan gi tjenester direkte. Enkelttilgang gis for én tjeneste. Tjenesteeiere eier tjenestene.">
+<defs><marker id="om-pil-${klasse}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+${linjer.map(([d, t, x, y, anker]) => `<path class="linje" d="${d}" marker-end="url(#om-pil-${klasse})"/><text x="${x}" y="${y}" font-size="14"${anker ? ` text-anchor="${anker}"` : ''}>${t}</text>`).join('')}
+${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect${hoved ? ' class="hoved"' : ''} width="${w}" height="66" rx="9"/><text x="${w / 2}" y="29" text-anchor="middle" font-size="17" font-weight="600">${t}</text><text x="${w / 2}" y="51" text-anchor="middle" font-size="15">${fmt(n)}</text></g>`).join('')}</svg>`;
+  return `<div class="om-figur" data-fast="sammenheng">${tegn('bred', 880, 326, 200,
+    [['Fullmaktsområde', a.omrader, 0, 0], ['Tilgangspakke', a.pakker, 340, 0, 1], ['Tjenesteeier', a.eiere, 680, 0], ['Rolle', a.roller, 0, 130], ['Tjeneste', a.tjenester, 680, 130, 1], ['Enkelttilgang', a.enkelttilganger, 340, 260]],
+    [['M200 22H336', 'inneholder', 267, 14, 'middle'], ['M200 152H262V46H336', 'får automatisk', 272, 108], ['M540 33H616V150H676', 'gir handlinger på', 606, 108, 'end'], ['M200 176H676', 'gir direkte', 440, 168, 'middle'], ['M780 66V126', 'eier', 790, 101], ['M540 293H780V200', 'gis enkeltvis', 770, 250, 'end']])}${tegn('smal', 360, 456, 160,
+    [['Fullmaktsområde', a.omrader, 0, 0], ['Rolle', a.roller, 200, 0], ['Tilgangspakke', a.pakker, 0, 130, 1], ['Tjeneste', a.tjenester, 0, 260, 1], ['Tjenesteeier', a.eiere, 0, 390], ['Enkelttilgang', a.enkelttilganger, 200, 390]],
+    [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M225 390V306H164', 'gis enkeltvis', 233, 354]])}</div>`;
 }
 /** Figuren i «Slik kommer dataene hit»: kallene til Altinn, det serveren gjør, og det nettstedet viser. */
 function omDataflyt(a, varsler) {
@@ -3733,10 +3802,10 @@ async function visOm(rute, nr) {
 ${seksjon('hva', `<p>Tilganger deles inn i tilgangspakker. En pakke hører til ett fullmaktsområde og gir handlinger (for eksempel Les eller Skriv) i en rekke tjenester. Hver tjeneste eies av en tjenesteeier. tilganger.no følger denne kjeden:</p>
 <ol class="kjede" data-fast="kjede" aria-label="Kjeden">${kjede.map(([ik, k], i) => `<li>${i ? '<svg class="kjede-pil" aria-hidden="true" width="30" height="24" viewBox="0 0 30 24"><path d="M1 8.5h15V1.5L29 12 16 22.5v-7H1z"/></svg>' : ''}<span class="kjede-boks">${kloss(ik, 'kl-lys')}<span>${k}</span></span></li>`).join('')}</ol>
 <p>Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).</p>
-<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>
-<p>tilganger.no er utviklet som et privat initiativ fra Magne Haagen Grøtting.</p>
+<p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.</p>`)}
+${seksjon('bak', `<p>tilganger.no er utviklet som et privat initiativ fra Magne Haagen Grøtting.</p>
 <p>Les mer på ${nyttVinduLenke('https://magnehg.no', 'magnehg.no')} eller legg meg til på LinkedIn. Har du lyst til å følge med på andre ting jeg lager, kan du legge til Facebook-siden Grøtting fikser saken.</p>
-<p class="til-kart">${Object.entries(OM_SOSIALE).map(([navn, [url, d]]) => `<a class="kart-lenke" href="${url}" target="_blank" rel="noopener"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg><span>${navn}</span><span class="skjult"> (åpnes i nytt vindu)</span></a>`).join('')}</p>
+<p class="til-kart" data-fast="profiler">${Object.entries(OM_SOSIALE).map(([navn, [url, d]]) => `<a class="kart-lenke" href="${url}" target="_blank" rel="noopener"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg><span>${navn}</span><span class="skjult"> (åpnes i nytt vindu)</span></a>`).join('')}</p>
 <p>Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>`)}
 ${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
 ${omSammenheng(a)}`)}

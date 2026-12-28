@@ -378,7 +378,7 @@ let server;
     await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
     await p.click('.skriv-lagre button[type="submit"]');
     await p.waitForSelector('[id^=om-ny-] .tips-valg button');
-    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /9Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /10Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
     await bilde(p, 'INN5-om-kapitler');
     await p.click('[id^=om-ny-] button:has-text("Slett")');
     await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));

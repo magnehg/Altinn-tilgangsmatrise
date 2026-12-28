@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.23.0';
+const APPVERSJON = '0.23.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2248,6 +2248,8 @@ ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort
 
 /* ---------- sporing: rolle → tilgangspakke → tjeneste, på siden for en tjeneste ---------- */
 const SPOR_MAKS = 8;
+/** En oppreist telefon (stiplet) som snus til liggende. */
+const SNU_TELEFON = '<svg aria-hidden="true" width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="23" height="42" rx="4" stroke-dasharray="3 4"></rect><rect x="29" y="26" width="40" height="23" rx="4" fill="var(--surface)"></rect><path d="M64 34v7M31 5c11-2 19 3 21 13M47 14l5 5 5-5"></path></svg>';
 /** Figuren «Slik får noen tilgangen», eller null når verken pakker eller roller gir tjenesten. Rollene er knapper til venstre, og
  *  pakkene står i midten. Roller med direkte tilgang samles i én boks per sett med handlinger. På smal plass faller linjene og rollekolonnen
  *  bort (container query i app.css), og boksene viser rollene som tekst. */
@@ -2347,6 +2349,7 @@ function sporing(pakker, direkte) {
   return h('section', { class: 'kort spor', 'aria-labelledby': 'spor-t' }, h('div', { class: 'kort-hode' }, h('h2', { id: 'spor-t' }, 'Slik får noen tilgangen')),
     h('p', { class: 'spor-ingress' }, 'Velg en handling, en rolle eller en tilgangspakke for å følge veien.'),
     h('p', { class: 'spor-ingress spor-smal' }, 'Figuren trenger en bredere skjerm. Her vises veiene som en liste.'),
+    h('p', { class: 'spor-snu', html: `${SNU_TELEFON}<span>Snu telefonen for å se figuren.</span>` }),
     h('div', { class: 'spor-valg' }, handlinger.length > 1 ? segment : null, nullstill), svar, figur);
 }
 

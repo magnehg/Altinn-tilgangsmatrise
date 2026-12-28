@@ -84,11 +84,21 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   await p.waitForSelector('#sprak-velg');
   sjekk('nynorsk valgt i bunnteksten', await lang() === 'nn' && await p.locator('#bunn-data [data-sprak="nn"]').getAttribute('aria-pressed') === 'true');
   await p.setViewportSize({ width: 390, height: 844 });
-  sjekk('mobil: velgeren er ikke i toppen', !(await p.locator('.sprak-velg').isVisible()));
+  const midt = async (v) => { const r = await p.locator(v).boundingBox(); return r.y + r.height / 2; };
+  sjekk('mobil: velgeren står på linje med søkefeltet', await p.locator('.topp .sprak-velg').isVisible() && Math.abs(await midt('.topp .sprak-velg') - await midt('.sok-boks')) <= 2);
   await p.click('#innst-knapp');
   await Promise.all([p.waitForEvent('load'), p.click('.innst-sprak [data-sprak="nb"]')]);
   await p.waitForSelector('#sprak-velg', { state: 'attached' });
   sjekk('mobil: tilbake til bokmål i Innstillinger, uten informasjonskapsel', await lang() === 'nb' && !(await c.cookies()).some((x) => x.name === 'sprak'));
+
+  // «Snu telefonen» på siden for en tjeneste: oppreist telefon får figuren av en telefon, liggende får selve figuren
+  const t = await (await b.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })).newPage();
+  const synlig = () => t.evaluate(() => ['.spor-snu', '.spor-smal', '.spor-figur > svg'].map((v) => document.querySelector(v).checkVisibility()).join());
+  await t.goto(`${BASIS}/tjeneste/ske-arbeidsgiverkontroll`); await t.waitForSelector('.spor');
+  const oppreist = await synlig();
+  const snudd = [];
+  for (const width of [667, 844]) { await t.setViewportSize({ width, height: 375 }); await t.waitForFunction(() => document.querySelector('.spor-figur > svg path')); snudd.push(await synlig()); }
+  sjekk('mobil: «Snu telefonen» når den er oppreist, og figuren når den ligger', oppreist === 'true,false,false' && snudd.every((x) => x === 'false,false,true'), JSON.stringify([oppreist, snudd]));
   await b.close();
   console.log(`${ok} ok, ${feil.length} feil`);
   process.exit(feil.length ? 1 : 0);

@@ -1444,7 +1444,8 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('Om-siden har ikke slagordet, men «tilganger.no» i ingressen og avsnittet om privat initiativ', await side.evaluate(() => !document.querySelector('#innhold .slagord')
     && /^tilganger.no viser/.test(document.querySelector('#innhold .ingress').textContent) && /Hva tilganger.no er/.test(document.querySelector('#innhold').innerText)
     && /privat initiativ fra Magne Haagen Grøtting/.test(document.querySelector('#innhold .om-tekst').innerText) && /Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet\./.test(document.querySelector('#innhold .om-tekst').innerText)
-    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)));
+    && !!document.querySelector('#innhold .om-tekst a[href="https://magnehg.no"][target="_blank"][rel="noopener"]') && !/\(magnehg\.no\)/.test(document.body.innerText)
+    && [...document.querySelectorAll('#om-hva .kart-lenke')].map((x) => x.href).join() === 'https://www.linkedin.com/in/magnehg,https://www.facebook.com/profile.php?id=61596835476092'));
   const fav = await side.evaluate(async () => { const r = await fetch('/assets/favicon.svg'); return { status: r.status, type: r.headers.get('content-type') || '', tekst: await r.text() }; });
   sjekk('favicon.svg finnes og er logoen i SVG (fire klosser i en rombe)', fav.status === 200 && /svg/.test(fav.type) && /<svg/.test(fav.tekst) && fav.tekst.includes('M32 48L13.81 37.5L32 27L50.19 37.5L32 37.5Z') && /#d97827/.test(fav.tekst) && /#6cb9ac/.test(fav.tekst), fav.status + ' ' + fav.type);
   // den gamle oversikten (index.html i roten) åpnes som fil

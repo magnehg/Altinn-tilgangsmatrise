@@ -779,7 +779,6 @@
  "Kjeden": "Kjeda",
  "Kjeden kan leses begge veier. Fra en tilgangspakke ser du tjenestene den gir tilgang til. Fra en tjeneste ser du alle tilgangspakkene som gir tilgang til den, og rollene tilgangen følger direkte av («Gis også av»).": "Kjeda kan lesast begge vegar. Frå ein tilgangspakke ser du tenestene han gir tilgang til. Frå ei teneste ser du alle tilgangspakkane som gir tilgang til henne, og rollene tilgangen følgjer direkte av («Blir òg gitt av»).",
  "Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester, for eksempel fagsystemer og andre løsninger utenfor Altinn.": "Tilgangsstyringa i Altinn kan òg styre tilgang til eksterne tenester, til dømes fagsystem og andre løysingar utanfor Altinn.",
- "tilganger.no er et privat initiativ fra {0}.": "tilganger.no er eit privat initiativ frå {0}.",
  "Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.": "Tenesta har inga tilknyting til Altinn eller Digitaliseringsdirektoratet.",
  "Magne Haagen Grøtting": "Magne Haagen Grøtting",
  "En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.": "Ei teneste kan nåast via ein tilgangspakke, direkte frå ei rolle eller som enkelttilgang.",
@@ -2643,5 +2642,8 @@
 "Tjenestene rollen gir tilgang til.": "Tenestene rolla gir tilgang til.",
 "Vergen får pakken automatisk. Den gir tilgang til {0}.": "Verja får pakken automatisk. Han gir tilgang til {0}.",
 "Ingen får pakken automatisk. Den må deles ut, og gir tilgang til {0}.": "Ingen får pakken automatisk. Han må delast ut, og gir tilgang til {0}.",
-"{0} får pakken automatisk. Den gir tilgang til {1}.": "{0} får pakken automatisk. Han gir tilgang til {1}."
+"{0} får pakken automatisk. Den gir tilgang til {1}.": "{0} får pakken automatisk. Han gir tilgang til {1}.",
+"tilganger.no er utviklet som et privat initiativ fra Magne Haagen Grøtting.": "tilganger.no er utvikla som eit privat initiativ frå Magne Haagen Grøtting.",
+"Les mer på {0} eller legg meg til på LinkedIn. Har du lyst til å følge med på andre ting jeg lager, kan du legge til Facebook-siden Grøtting fikser saken.": "Les meir på {0} eller legg meg til på LinkedIn. Har du lyst til å følgje med på andre ting eg lagar, kan du leggje til Facebook-sida Grøtting fikser saken.",
+"M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z": null
 }

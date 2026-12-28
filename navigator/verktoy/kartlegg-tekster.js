@@ -51,6 +51,8 @@ function navnFraAltinn(ut) {
 /** Tekster i grensesnittet som med vilje ikke kan redigeres: [tekst, begrunnelse]. */
 const UNNTAK = [
   ['ArchiMate', 'produktnavnet (The Open Group) på knappen for ArchiMate-visningen i Datakart skrives alltid slik; ett ord med to store bokstaver'],
+  ['LinkedIn', 'merkenavnet på knappen på Om-siden'],
+  ['Facebook', 'merkenavnet på knappen på Om-siden'],
 ];
 /** Datoer er data (se bygg-testutgave.py). */
 const DATO = /^\d{1,2}\. [a-z]{3,9}( \d{4})?$/;

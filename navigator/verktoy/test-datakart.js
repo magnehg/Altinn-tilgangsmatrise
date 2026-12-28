@@ -5174,7 +5174,7 @@ const grafen = (side) => side.evaluate(() => {
       const fc = await s.evaluate(() => {
         const g = (e) => getComputedStyle(e), spor = (id) => { const e = document.querySelector(`label:has(${id}) .bryter-spor`); return [g(e).backgroundColor, g(e.firstElementChild).backgroundColor]; };
         const ik = ['.mm-knapp-pil', '#innst-panel .lukk svg'].filter((q) => { const e = document.querySelector(q); return !e || g(e).stroke !== g(e.parentElement.closest('button, a')).color; })
-          .concat(['.mm-knapp .kloss', '#innst-knapp .kloss', '.brikke .kloss', '.sok-ikon'].filter((q) => { const e = document.querySelector(q); return !e || g(e).getPropertyValue('--k').trim() !== 'CanvasText'; }));
+          .concat(['.mm-knapp .kloss', '#innst-knapp .kloss', '.spor-node .kloss', '.spor-maal .kloss', '.sok-ikon'].filter((q) => { const e = document.querySelector(q); return !e || g(e).getPropertyValue('--k').trim() !== 'CanvasText'; }));
         return { pa: spor('#detaljert-bryter'), av: spor('#tilgjengelig-bryter'), ik };
       });
       sjekk(`forced-colors (${colorScheme}): bryterne skiller av og på med sporet, og knotten synes mot sporet`, fc.pa[0] !== fc.av[0] && fc.pa[0] !== fc.pa[1] && fc.av[0] !== fc.av[1], JSON.stringify(fc));

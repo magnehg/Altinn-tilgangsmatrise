@@ -18,13 +18,15 @@ body {
   overflow-wrap: break-word;
   display: flex; flex-direction: column; min-height: 100vh; /* bunnteksten står nederst også på korte sider */
 }
-/* Bakgrunnsbildet er en maske som får farge fra temaet. Høy kontrast har ingen bakgrunn.
+/* Bakgrunnsbildet, med ett bilde per tema. Ikke som maske: Safari ser bort fra den når telefonen tar bilde av hele siden, og
+ * da dekker fargen alt. Høyden er begrenset av samme grunn (vinduet blir da like høyt som siden). Høy kontrast har ingen bakgrunn.
  * ::before, ikke background-attachment: fixed, som iOS ikke støtter. */
 html:not([data-tema="raster"]) body::before {
-  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: var(--accent); mask: url(bakgrunn.svg) center top / cover no-repeat;
+  content: ''; position: fixed; inset: 0; max-height: 1600px; z-index: -1; pointer-events: none;
+  background: url(bakgrunn.svg) center top / cover no-repeat;
 }
-html[data-tema="petrol"] body::before { background: #0f4c5c; }
+html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
+html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 a { color: var(--accent); }
 a:hover { color: var(--ink); }
 button { font: inherit; color: inherit; }
@@ -1410,7 +1412,7 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
    (html.ekstra-tilgj), som også gir «?»-knappen. */
 .k-etikett { align-items: center; flex-wrap: wrap; }
 .k-etikett-t { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.k-bryter { margin-left: auto; text-transform: none; letter-spacing: normal; padding: 2px; }
+.k-bryter { float: right; margin: 0 0 10px 12px; padding: 2px; }
 .k-bryter button { min-height: 30px; height: auto; padding: 0 12px; font-size: 13px; }
 .k-blaing { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .k-bla { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 6px; color: var(--accentInk); }
@@ -1598,8 +1600,22 @@ a.spor-node:hover { text-decoration: underline; }
 .spor-node.av .spor-ik { opacity: .45; }
 .spor-maal .kloss { --k: #8fd6c7; --surface: #fff; --skygge: #0b1614; }
 .spor-hl { display: block; margin-top: 4px; }
+.spor-hl .k-hl { justify-content: flex-start; }
 .spor-roller { display: block; margin-top: 4px; font-size: 15px; }
 :is(.spor-smal, .spor-snu) { display: none; }
+.spor-last { padding-bottom: 0; }
+.spor-last [aria-busy="true"] { opacity: .6; }
+/* Figuren mens bildet lages (lastNedSpor): fast bredde, og bare det som gjelder */
+.spor.spor-eksport { width: 760px; max-width: none; }
+.spor-eksport > :is(.spor-ingress, .spor-snu, .spor-valg, .spor-last), .spor-eksport .knapp, .spor-eksport .spor-node.av:not([aria-pressed="true"]) { display: none; }
+.spor-eksport .spor-node[aria-pressed="true"] { box-shadow: none; outline: 2.5px solid var(--ink); }
+/* et bilde har ingen forklaring å holde over, så handlingene står med tekst */
+.spor-eksport .k-hl { flex-wrap: wrap; gap: 2px 12px; }
+.spor-eksport .k-hl > span { display: inline-flex; align-items: center; gap: 5px; }
+.spor-eksport .k-tekst { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 12.5px; }
+.spor-fil-tittel { margin-top: 16px; margin-bottom: 0; font-family: var(--font-serif); font-size: 24px; line-height: 1.25; }
+.spor-fil-kilde { margin-top: 20px; margin-bottom: 0; font-size: 13px; color: var(--muted); }
+.spor-til { margin: 0; font-size: 15px; color: var(--muted); }
 .spor-maal { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; border-radius: 8px; background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; font-size: 15px; text-align: center; }
 @container (max-width: 579px) {
   .spor-figur:nth-child(n) { grid-template-columns: minmax(0, 1fr); }

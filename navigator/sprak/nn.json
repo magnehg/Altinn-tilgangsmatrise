@@ -2632,9 +2632,6 @@
 "Kan deles ut av": "Kan delast ut av",
 "Se alle {0} tjenester": "Sjå alle {0} tenester",
 "Pakken gir lov til å {0} i {1} av {2}.": "Pakken gir lov til å {0} i {1} av {2}.",
-"Vergen får pakken automatisk.": "Verja får pakken automatisk.",
-"Ingen får pakken automatisk. Den må deles ut.": "Ingen får pakken automatisk. Han må delast ut.",
-"Den gir tilgang til {0}.": "Han gir tilgang til {0}.",
 "Slik får noen tilgangspakken": "Slik får nokon tilgangspakken",
 "Velg en handling for å se hvilke tjenester den gjelder.": "Vel ei handling for å sjå kva tenester ho gjeld.",
 "Fra den som får pakken, til tjenestene den gir tilgang til.": "Frå den som får pakken, til tenestene han gir tilgang til.",
@@ -2643,5 +2640,8 @@
 "{0} får {1} i området {2}.": "{0} får {1} i området {2}.",
 "Dette får rollen automatisk": "Dette får rolla automatisk",
 "Velg et fullmaktsområde for å se tilgangspakkene.": "Vel eit fullmaktsområde for å sjå tilgangspakkane.",
-"Tjenestene rollen gir tilgang til.": "Tenestene rolla gir tilgang til."
+"Tjenestene rollen gir tilgang til.": "Tenestene rolla gir tilgang til.",
+"Vergen får pakken automatisk. Den gir tilgang til {0}.": "Verja får pakken automatisk. Han gir tilgang til {0}.",
+"Ingen får pakken automatisk. Den må deles ut, og gir tilgang til {0}.": "Ingen får pakken automatisk. Han må delast ut, og gir tilgang til {0}.",
+"{0} får pakken automatisk. Den gir tilgang til {1}.": "{0} får pakken automatisk. Han gir tilgang til {1}."
 }

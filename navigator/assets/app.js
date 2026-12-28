@@ -2314,7 +2314,9 @@ function sporPakke(d) {
     for (const b of segment.children) b.setAttribute('aria-pressed', String(b.dataset.hl === hl));
     const alle = pl(tj.length, 'tjeneste', 'tjenester');
     svar.textContent = hl ? `Pakken gir lov til å ${hlSetning([hl])} i ${fmt(tj.filter(har).length)} av ${alle}.`
-      : (vo ? 'Vergen får pakken automatisk.' : deles ? 'Ingen får pakken automatisk. Den må deles ut.' : `${pl(hvem.length, 'rolle', 'roller')} får pakken automatisk.`) + ` Den gir tilgang til ${alle}.`;
+      : vo ? `Vergen får pakken automatisk. Den gir tilgang til ${alle}.`
+        : deles ? `Ingen får pakken automatisk. Den må deles ut, og gir tilgang til ${alle}.`
+          : `${pl(hvem.length, 'rolle', 'roller')} får pakken automatisk. Den gir tilgang til ${alle}.`;
     linjer();
   }
   tegn();

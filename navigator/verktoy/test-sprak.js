@@ -84,7 +84,8 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   await p.waitForSelector('#sprak-velg');
   sjekk('nynorsk valgt i bunnteksten', await lang() === 'nn' && await p.locator('#bunn-data [data-sprak="nn"]').getAttribute('aria-pressed') === 'true');
   await p.setViewportSize({ width: 390, height: 844 });
-  sjekk('mobil: velgeren er ikke i toppen', !(await p.locator('.sprak-velg').isVisible()));
+  const midt = async (v) => { const r = await p.locator(v).boundingBox(); return r.y + r.height / 2; };
+  sjekk('mobil: velgeren står på linje med søkefeltet', await p.locator('.topp .sprak-velg').isVisible() && Math.abs(await midt('.topp .sprak-velg') - await midt('.sok-boks')) <= 2);
   await p.click('#innst-knapp');
   await Promise.all([p.waitForEvent('load'), p.click('.innst-sprak [data-sprak="nb"]')]);
   await p.waitForSelector('#sprak-velg', { state: 'attached' });

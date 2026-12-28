@@ -360,7 +360,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .topp .innst-knapp { margin: 0 -10px; }
 .innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }
-/* Språkvelgeren: en vanlig nedtrekksliste ligger usynlig over globusen. På smal skjerm står språkene i Innstillinger og bunnteksten. */
+/* Språkvelgeren: en vanlig nedtrekksliste ligger usynlig over globusen. Språkene står også i bunnteksten, og i Innstillinger på smal skjerm. */
 .sprak-velg { width: auto; gap: 5px; padding: 0 8px; font-size: 14px; font-weight: 600; }
 .topp .sprak-velg { margin: 0 -8px; }
 .innst-knapp.sprak-velg svg { width: 22px; height: 22px; }
@@ -372,7 +372,13 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .sprak-valg button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .innst-sprak { padding: 8px 0; }
 @media (min-width: 901px) { .innst-sprak { display: none; } .innst-sprak + .innst-gruppe { margin-top: 0; } }
-@media (max-width: 900px) { .topp .sprak-velg { display: none; } }
+@media (min-width: 800px) and (max-width: 849px) { .merke-beta { display: none; } }
+/* Søkefeltet står alene på linje 2 under 800 px, og globusen står til høyre for det. */
+@media (max-width: 799px) {
+  .topp-indre { position: relative; }
+  .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
+  .topp .sok { margin-right: 66px; }
+}
 @media (pointer: coarse) { .sprak-valg button { min-height: 44px; min-width: 44px; } }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */
 .innst-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

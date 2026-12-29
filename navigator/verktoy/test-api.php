@@ -157,12 +157,21 @@ sjekk('policyfilen feiler én gang: neste forsøk prøver den på nytt og lykkes
 sjekk('404 godtas som tomt', $regler('finnes-ikke', []) === null && $harde === []);
 sjekk('403 prøves på nytt og teller som feil', $regler('a', ['avvis' => '/policy']) === null && count($harde) === 1 && str_contains($harde[0][1], '403')
     && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 2, json_encode($harde));
-$reg = [['identifier' => 'a'], ['identifier' => 'b'], ['identifier' => 'c']];
-Navigatoren\Bygg\lagre_regellager("$svar/lager.json", ['fetched' => gmdate('c')], ['a' => ['x' => ['read']], 'b' => [], 'c' => []], $reg);
+$reg = [['identifier' => 'a'], ['identifier' => 'b'], ['identifier' => 'c'], ['identifier' => 'd']];
+Navigatoren\Bygg\lagre_regellager("$svar/lager.json", ['fetched' => gmdate('c'), 'resources' => ['a' => 1, 'b' => 1, 'c' => 1, 'd' => 1],
+    'packages' => [['urn' => 'p1'], ['urn' => 'p2']], 'roles' => [['id' => 'r', 'pk' => ['p1']]], 'areas' => [['iconUrl' => 'https://i', 'icon' => 'data:x']]],
+    ['a' => ['x' => ['read']], 'b' => [], 'c' => []], $reg, ['P1' => [['id' => 'a']], 'P2' => []]);
 $reg[2]['title'] = 'Ny';
-file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
-sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
-    Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
+file_put_contents("$svar/styring.json", '{"endret": ["b"], "endretPakke": ["p2"]}');
+$lager = Navigatoren\Bygg\endringer_siden("$svar/lager.json", $stille);
+sjekk('endringssjekk: bare tjenestene som verken står i endringslisten eller har ny post i registeret, gjenbrukes (null = ingen policy)',
+    Navigatoren\Bygg\uendrede_regler($lager, ['a', 'b', 'c', 'd', 'ny'], $reg, $stille) === ['a' => ['x' => ['read']], 'd' => null]);
+$pakke = static fn(string $n): array => [[], [], ['id' => strtoupper($n), 'urn' => $n]];
+sjekk('endringssjekk: pakker i endringslisten hentes, resten gjenbrukes',
+    Navigatoren\Bygg\uendrede_lister($lager, [$pakke('p1'), $pakke('p2')], [['id' => 'r'], ['id' => 'ny']], ['https://i', 'https://ny'])
+    === ['pakker' => ['[{"id":"a"}]'], 'roller' => ['[{"urn":"p1"}]'], 'ikoner' => ['data:x']]);
+sjekk('endringssjekk: en ny pakke gjør at alle rollene hentes',
+    Navigatoren\Bygg\uendrede_lister($lager, [$pakke('p1'), $pakke('p2'), $pakke('p3')], [['id' => 'r']], [])['roller'] === []);
 
 /** Logoen (fire klosser i en rombe): alle delene, og ingen klasser fra tidligere logoer. */
 function har_logo(string $html): bool

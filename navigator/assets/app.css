@@ -582,6 +582,9 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .om-tekst dd ul { margin-top: 10px; columns: 3 230px; column-gap: 28px; font-size: 16px; }
 .om-tekst dd li { break-inside: avoid; }
 .om-tekst dd li + li { margin-top: 4px; }
+.om-tekst li:has(> .om-ik) { display: flex; gap: 8px; margin-left: -22px; }
+.om-ik { flex: none; height: 1lh; display: grid; place-items: center; }
+.om-ik .kloss { width: 20px; height: 20px; }
 /* korte begreper: begrepet til venstre og forklaringen til høyre når det er plass */
 .om-tekst :is(dd dl, dl:has(> dt > code)) { display: grid; grid-template-columns: fit-content(18em) minmax(0, 1fr); gap: 6px 24px; font-size: 16px; }
 .om-tekst :is(dd dl, dl:has(> dt > code)) dt { margin: 0; padding: 0; border: 0; }
@@ -592,9 +595,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .kontakt-kall h3 { margin: 18px 0 0; }
 .om-tekst .om-flyt ul { margin-top: 8px; list-style: disc; }
 .om-tekst .om-flyt ul > li { margin: 4px 0 0; }
-.om-tekst .om-kall { list-style: none; padding: 0; margin-top: 8px; }
-.om-kall li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
-.om-kall i { grid-column: 1 / -1; height: 6px; min-width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .om-tekst li + li { margin-top: 8px; }
 .om-tekst code { overflow-wrap: anywhere; }
 .om-tilbake { margin-top: 48px; }

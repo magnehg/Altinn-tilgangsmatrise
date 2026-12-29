@@ -661,7 +661,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/om/mangler'; });
   await side.waitForSelector('#om-mangler');
   sjekk('Om-siden: ti kapitler med to figurer, uten tabeller, rollene som begrepsliste og kjente mangler som punktliste', await side.evaluate(() => document.querySelectorAll('.om-toc li').length === 10 && document.querySelectorAll('.om-seksjon').length === 10
-    && !!document.querySelector('#om-sammenheng svg') && document.querySelectorAll('#om-dataflyt .om-kall li').length === 6
+    && !!document.querySelector('#om-sammenheng svg') && document.querySelector('#om-dataflyt').textContent.includes('ca. 10–20 kall')
     && !document.querySelector('.om-tekst table') && document.querySelectorAll('#om-roller .om-innhold > dl > dt').length === 9 && document.querySelectorAll('#om-mangler li').length > 2));
   for (const [bredde, klasse] of [[1280, 'bred'], [360, 'smal']]) {
     const for_ = side.viewportSize();
@@ -673,6 +673,10 @@ const grafen = (side) => side.evaluate(() => {
   }
   // Rollenavnene fra dataene under «Roller og tilgangspakker» (som «Organisasjonsledd i offentlig sektor», en registrering i
   // Enhetsregisteret) er ikke sektorfilteret som ble fjernet: de (.om-rollenavn) tas ut før sjekken.
+  sjekk('Om: punktene med pakker og roller har ikon i stedet for prikk', await side.evaluate(() => {
+    const p = [...document.querySelectorAll('.om-tekst dd li:has(> a)')];
+    return p.length > 30 && p.every((li) => li.querySelectorAll('.om-ik svg').length === 1 && getComputedStyle(li).display === 'flex');
+  }));
   const omAlt = await side.evaluate(() => { const c = document.querySelector('.om-tekst').cloneNode(true); c.querySelectorAll('.om-rollenavn').forEach((e) => e.remove()); return c.textContent; });
   sjekk('Om-siden: ingen sektor', !/sektor|offentlig og privat|forslagsliste|navigator-sektor/i.test(omAlt),
     (omAlt.match(/.{0,40}(sektor|offentlig og privat|forslagsliste).{0,40}/i) || [''])[0]);

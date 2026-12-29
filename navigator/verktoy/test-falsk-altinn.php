@@ -19,6 +19,7 @@
  *                                               pakke-API-et (stort fall, for maksFall)
  *      {"regelfeil": ["<id>", …]}               policy/rules for disse gir alltid 500, men policyfilen (/policy) finnes
  *      {"endret": ["<id>", …]}                  tjenestene i listen over endringer (resource/updated); ellers er den tom
+ *      {"endretPakke": ["<urn>", …]}           pakkene i den samme listen
  * Alle kall skrives i <svarmappe>/kall.logg.
  */
 declare(strict_types=1);
@@ -124,8 +125,9 @@ foreach ((array) ($styring['feil'] ?? []) as $tekst => $antall) {
 $fil = "$mappe/" . sha1($sti);
 if (str_contains($sti, '/resource/updated?')) {
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['links' => ['next' => null], 'data' => array_map(static fn($id) => ['subjectUrn' => 'urn:altinn:rolecode:dagl',
-        'resourceUrn' => 'urn:altinn:resource:' . $id, 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endret'] ?? [])]);
+    echo json_encode(['links' => ['next' => null], 'data' => [...array_map(static fn($id) => ['subjectUrn' => 'urn:altinn:rolecode:dagl',
+        'resourceUrn' => 'urn:altinn:resource:' . $id, 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endret'] ?? []),
+        ...array_map(static fn($urn) => ['subjectUrn' => $urn, 'resourceUrn' => 'urn:altinn:resource:finnes-ikke', 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endretPakke'] ?? [])]]);
     return true;
 }
 if (preg_match('~/resource/([^/]+)/policy(/rules)?\z~', $sti, $m) && in_array(rawurldecode($m[1]), $styring['regelfeil'] ?? [], true)) {

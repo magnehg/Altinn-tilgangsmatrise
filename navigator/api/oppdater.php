@@ -17,8 +17,8 @@
  * ?status=1 (med nøkkel) viser siste kjøring: start, slutt, varighet, om den lyktes, antall og neste tidligste start.
  * ?tving=1 (med nøkkel) starter en full henting nå, og ?tving=endring en endringssjekk (men aldri to kjøringer samtidig).
  *
- * Tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time 06–02. En endringssjekk henter alt unntatt
- * policy-reglene for tjenestene som ikke er endret (uendrede_regler() i bygg-data-lib.php). Etter en full henting som
+ * Tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time 06–02. En endringssjekk henter bare
+ * listene og det som er endret siden forrige kjøring (endringer_siden() i bygg-data-lib.php). Etter en full henting som
  * feilet, er neste kjøring en endringssjekk, og så prøves full igjen. Pingen kan komme så ofte den
  * vil; siden starter noe bare når en ny time i planen har begynt. Er 'minsteAvstand' satt i konfig, gjelder den i stedet
  * for planen, og alle hentinger er fulle.

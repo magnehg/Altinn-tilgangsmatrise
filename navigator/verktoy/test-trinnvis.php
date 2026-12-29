@@ -433,6 +433,7 @@ sjekk('etter en feilet runde ventes det (ventEtterFeil)', ($r['json']['status'] 
 /* ---------- feil 500 på policy/rules og endringssjekk ---------- */
 echo "\nPolicyfilen som reserve, og endringssjekk\n";
 $konfig($standard);
+$antallKall = static fn(): int => count(file("$TMP/svar/kall.logg"));
 $regelkall = static fn(): int => count(preg_grep('~/policy/rules$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES)));
 $lagret = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-regler.json"), true);
 sjekk('reglene fra siste vellykkede runde er lagret (0600)', count($lagret['regler'] ?? []) > 1500 && (fileperms("$TMP/lagring/oppdatering-regler.json") & 0777) === 0600);
@@ -446,12 +447,13 @@ $avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER);
 sjekk('40 tjenester der policy/rules alltid gir 500: runden lykkes med byte-like data fra policyfilene', ($st['lyktes'] ?? null) === true && !$avvik
     && ($st['sisteFullforteRunde']['feiledePing'] ?? null) === 0 && str_contains(substr(loggtekst(), $fra), 'er lest fra policyfilen'), implode(', ', $avvik) . json_encode($st));
 $for = $regelkall();
+$forAlle = $antallKall();
 styr([]);
 [$r] = ping('?tving=endring');
 [, $st] = ping_til_ferdig();
-$uten = count(preg_grep('~/policy/rules$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES))) - $for;
-sjekk('endringssjekk uten endringer: bare tjenestene uten regler hentes på nytt, og dataene er byte-like', ($st['lyktes'] ?? null) === true && $uten < 1800
-    && $uten < $for / 5 && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), "$uten kall " . json_encode($st));
+$uten = $antallKall() - $forAlle;
+sjekk('endringssjekk uten endringer: bare de 8 faste kallene, og dataene er byte-like', ($st['lyktes'] ?? null) === true && $uten === 8
+    && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), "$uten kall " . json_encode($st));
 // Én tjeneste får nye regler og står i endringslisten; en annen får ny tittel i tjenesteregisteret.
 $svarfil = static fn(string $url): string => "$TMP/svar/" . sha1(substr($url, strlen('https:/')));
 $rfil = $svarfil(regel_url($ider[50]));
@@ -468,20 +470,31 @@ foreach ($liste as $x) {
     }
 }
 file_put_contents($lfil, json_encode($liste, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+// En pakke mister den siste tjenesten sin.
+$pakke = null;
+foreach (Navigatoren\Bygg\pakkeliste(json_decode((string) file_get_contents($svarfil(Navigatoren\Bygg\AM . 'accesspackages/export')), true)) as $t) {
+    $pfil = $svarfil(Navigatoren\Bygg\pakke_url($t));
+    $gammelPakke = (string) file_get_contents($pfil);
+    if (count($innhold = json_decode($gammelPakke)) > 5) {
+        $pakke = $t[2]['urn'];
+        file_put_contents($pfil, json_encode(array_slice($innhold, 0, -1), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        break;
+    }
+}
 foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis' => $standard] as $modus => $cfg) {
     copy("$TMP/lagring/oppdatering-regler.json", "$TMP/regler-for.json");
     $konfig($cfg);
-    styr(['endret' => [$ider[50]]]);
-    $for = $regelkall();
+    styr(['endret' => [$ider[50]], 'endretPakke' => [$pakke]]);
+    $for = $antallKall();
     ping('?tving=endring');
     $modus === 'trinnvis' && ping_til_ferdig();
-    $n = $regelkall() - $for;
+    $n = $antallKall() - $for;
     exec('rm -rf ' . escapeshellarg("$TMP/fasit-ny") . '; env NAVIGATOREN_TEST_ALTINN=' . escapeshellarg($TEST_ALTINN) . ' ' . implode(' ', array_map('escapeshellarg',
         [PHP_BINARY, __DIR__ . '/bygg-data.php', '--ut', "$TMP/fasit-ny"])) . ' >/dev/null 2>&1');
     $avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-ny", $FILER);
     $ny = json_decode((string) file_get_contents(aktiv_datamappe("$KOPI/data") . '/tjenester.json'), true);
-    sjekk("endringssjekk ($modus): nye regler og ny tittel kommer med, bare to regelkall mer, og dataene er som en full henting", !$avvik
-        && $n === $uten + 2 && ($ny[$tittelId]['tittel'] ?? '') === 'Ny tittel fra testen', "$n kall, uten endringer $uten; " . implode(', ', $avvik));
+    sjekk("endringssjekk ($modus): nye regler, ny tittel og endret pakke kommer med, bare tre kall mer, og dataene er som en full henting", !$avvik
+        && $n === $uten + 3 && ($ny[$tittelId]['tittel'] ?? '') === 'Ny tittel fra testen', "$n kall, uten endringer $uten; " . implode(', ', $avvik));
     copy("$TMP/regler-for.json", "$TMP/lagring/oppdatering-regler.json"); // så begge modusene starter fra det samme
 }
 sjekk('status: en endringssjekk endrer ikke tidspunktet for siste fulle henting', is_string(status()['sisteFulle'] ?? null)
@@ -491,7 +504,7 @@ $for = $regelkall();
 ping('?tving=endring');
 ping_til_ferdig();
 sjekk('endringssjekk uten lagrede regler henter alle', $regelkall() - $for > 1800 && is_file("$TMP/lagring/oppdatering-regler.json"));
-[file_put_contents($rfil, $gammel[0]), file_put_contents($lfil, $gammel[1])];
+[file_put_contents($pfil, $gammelPakke), file_put_contents($rfil, $gammel[0]), file_put_contents($lfil, $gammel[1])];
 styr([]);
 ping('?tving=1');
 ping_til_ferdig();

@@ -19,6 +19,8 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     const tekst = (v) => p.locator(v).innerText();
     await p.goto(B + '/');
     await p.click('nav.forside-snarveier a:has-text("Slå opp virksomhet")');
+    await p.waitForSelector('#v-felt');
+    sjekk('menyen: «Slå opp virksomhet» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
     await p.fill('#v-felt', 'eksempel');
     await p.waitForSelector('.v-treff a');
     sjekk('søket viser treff mens man skriver', await p.locator('.v-treff a').count() === 2 && (await tekst('.v-treff')).includes('Eksempel Handel AS'));
@@ -46,6 +48,11 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.waitForFunction(() => /skole/.test(document.querySelector('#v-navn')?.textContent || ''));
     sjekk('underenhet: tilgangen er arvet, og visningen huskes', (await tekst('.v-kort >> nth=0')).includes('Tilgang arvet fra overordnet enhet') && (await tekst('#v-side')).includes('Tilgangene er arvet fra overordnet enhet, Prøvevik kommune.') && await p.locator('.v-tre .v-her').isVisible());
     await p.goBack(); await p.waitForFunction(() => document.querySelector('#v-navn')?.textContent === 'Prøvevik kommune');
+    await p.goto(B + '/'); await p.click('.topp-velg [data-velg-for="person"]');
+    sjekk('Privatpersoner valgt: ikke i menyen eller på forsiden', await p.waitForFunction(() => document.querySelector('#vb-virksomhet').hidden && !document.querySelector('nav.forside-snarveier a[href$="virksomhet"]')).then(() => true, () => false) && !(await p.isVisible('#vb-virksomhet')));
+    await p.goto(B + '/virksomhet'); await p.waitForSelector('#v-felt');
+    sjekk('… men den vises når man står på siden', await p.isVisible('#vb-virksomhet'));
+    await p.click('.topp-velg [data-velg-for="alle"]'); await p.waitForTimeout(300);
     await p.goto(B + '/virksomhet/944444444'); await p.waitForSelector('.v-kort');
     sjekk('konkurs: varsel, og HTML i et navn vises som tekst', (await tekst('#v-side')).includes('Konkurs. Tilgangene kan være endret.') && (await tekst('.v-kort')).includes('Berit <b>Bo</b>'));
     await p.goto(B + '/virksomhet/977777777'); await p.waitForSelector('#v-side [data-prov-igjen], #v-side button');

@@ -3926,7 +3926,7 @@ function visKontakt() {
 <p>Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.</p>
 <h2>Hvor ofte</h2>
 <div class="kontakt-kall">${ALTINN_KALL}</div>
-<p>Besøkende på tilganger.no utløser ingen kall.</p>
+<p>Antall besøk på tilganger.no påvirker ikke antall kall.</p>
 <h2>Slik kjenner du oss igjen</h2>
 <p>Alle kallene har denne avsenderen i User-Agent:</p>
 <p><code>${BRUKERAGENT}</code></p>

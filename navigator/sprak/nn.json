@@ -2682,7 +2682,6 @@
  "Hva vi henter": "Kva vi hentar",
  "Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.": "Berre opne opplysningar om tilgangspakkar, roller og tenester. Vi loggar ikkje inn, hentar ingen personopplysningar og endrar ingenting.",
  "Hvor ofte": "Kor ofte",
- "Besøkende på tilganger.no utløser ingen kall.": "Besøkjande på tilganger.no utløyser ingen kall.",
  "Slik kjenner du oss igjen": "Slik kjenner du oss igjen",
  "Alle kallene har denne avsenderen i User-Agent:": "Alle kalla har denne avsendaren i User-Agent:",
  "Ingen tilgangspakke": "Ingen tilgangspakke",
@@ -2698,5 +2697,6 @@
  "Da henter vi alt på nytt.": "Då hentar vi alt på nytt.",
  "Høyst 10 kall samtidig": "Høgst 10 kall samtidig",
  "Det er ingen fast pause mellom kallene. Ber API-et oss om å vente (429), halverer vi antallet samtidige kall og venter så lenge det ber om, i høyst ett minutt.": "Det er ingen fast pause mellom kalla. Ber API-et oss om å vente (429), halverer vi talet på samtidige kall og ventar så lenge det ber om, i høgst eitt minutt.",
- "Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.": "Finst det ein betre måte å hente dataa på enn mange enkeltkall, til dømes ei samla fil, bruker vi gjerne den. Sei også frå om du ønskjer færre kall eller andre tidspunkt."
+ "Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.": "Finst det ein betre måte å hente dataa på enn mange enkeltkall, til dømes ei samla fil, bruker vi gjerne den. Sei også frå om du ønskjer færre kall eller andre tidspunkt.",
+ "Antall besøk på tilganger.no påvirker ikke antall kall.": "Talet på besøk på tilganger.no påverkar ikkje talet på kall."
 }

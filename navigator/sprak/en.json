@@ -2682,7 +2682,6 @@
  "Hva vi henter": "What we fetch",
  "Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.": "Only open information about access packages, roles and services. We do not log in, fetch any personal data or change anything.",
  "Hvor ofte": "How often",
- "Besøkende på tilganger.no utløser ingen kall.": "Visitors to tilganger.no do not trigger any requests.",
  "Slik kjenner du oss igjen": "How to recognize us",
  "Alle kallene har denne avsenderen i User-Agent:": "All requests carry this sender in User-Agent:",
  "Ingen tilgangspakke": "No access package",
@@ -2698,5 +2697,6 @@
  "Da henter vi alt på nytt.": "We then fetch everything again.",
  "Høyst 10 kall samtidig": "At most 10 calls at a time",
  "Det er ingen fast pause mellom kallene. Ber API-et oss om å vente (429), halverer vi antallet samtidige kall og venter så lenge det ber om, i høyst ett minutt.": "There is no fixed delay between calls. If the API asks us to wait (429), we halve the number of simultaneous calls and wait as long as it asks, up to one minute.",
- "Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.": "If there is a better way to fetch the data than many single calls, such as one combined file, we would gladly use it. Let us know, too, if you would like fewer calls or different times."
+ "Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.": "If there is a better way to fetch the data than many single calls, such as one combined file, we would gladly use it. Let us know, too, if you would like fewer calls or different times.",
+ "Antall besøk på tilganger.no påvirker ikke antall kall.": "The number of visits to tilganger.no does not affect the number of calls."
 }

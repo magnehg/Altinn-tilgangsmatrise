@@ -20,7 +20,7 @@ export async function vis(rot, nr, x) {
   const punkter = (...l) => l.filter(Boolean).map(esc).join(' · ');
   const omrade = (o) => `<span class="v-omrade">${o.ikon ? `<i style="--i:url('${esc(o.ikon)}')"></i>` : ''}<span>${esc(o.navn)}</span></span>`;
 
-  rot.innerHTML = `<article class="inn virk"><h1 class="h1" tabindex="-1">Slå opp virksomhet</h1>
+  rot.innerHTML = `<article class="inn virk"><h1 class="h1" tabindex="-1">Finn virksomhet</h1>
 <p class="ingress">Se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.</p>
 <form class="v-sok" role="search" aria-label="Virksomheter"><label for="v-felt">Navn eller organisasjonsnummer</label><input id="v-felt" class="felt" type="search" autocomplete="off" spellcheck="false" maxlength="100"><div id="v-treff" role="status"></div></form>
 <div id="v-side"></div></article>`;

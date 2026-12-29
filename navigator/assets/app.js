@@ -351,7 +351,7 @@ function lesRute() {
   const lm = /^(omrader|pakker|tjenester|rolleliste)(?:\?(.*))?$/s.exec(hs);
   if (lm) return { type: 'liste', side: lm[1], q: lm[2] || '' };
   const nm = /^endringer(?:\?(.*))?$/s.exec(hs);
-  if (nm) return { type: 'endringer', q: nm[1] || '' };
+  if (nm) return { type: 'endringer', q: nm[1] || '', del: new URLSearchParams(nm[1]).get('dag') };
   const sm = /^sammenlign(?:\?(.*))?$/s.exec(hs);
   if (sm) return { type: 'sammenlign', q: sm[1] || '' };
   const pm = /^pakkestatus(?:\?(.*))?$/s.exec(hs);
@@ -1345,7 +1345,7 @@ async function visStart(nr) {
 <a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Figurer</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen, og sammenlign pakker.</span></a>
 <a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
 <a class="snarvei" href="#/rolleliste">${kloss('rolle')}<span class="snarvei-navn">Roller</span>${ikon.hoyre}<span class="snarvei-om">Se hvilke pakker hver rolle gir.</span></a>${tilstand.for === 'person' ? '' : `
-<a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
+<a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Finn virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 <a class="snarvei" href="#/roller/min-side">${$('#konto-knapp > svg').outerHTML}<span class="snarvei-navn">Din side</span>${ikon.hoyre}<span class="snarvei-om">Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.</span></a>
 </nav>
 <div class="forside-kol"><div>
@@ -3398,7 +3398,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Slå opp virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Finn virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, «:: » begrep med
@@ -3476,21 +3476,30 @@ function endrTekst(x) {
 /** Linjen under navnet. Delene er HTML. */
 const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
-/** Forsiden: siste endringer og tips i samme boks. */
+const kortDato = (dag) => norskDato(dag).replace(/ \d{4}$/, '');
+/** Én dag i loggen på én linje: «2 nye tjenester · 5 pakker og 3 tjenester endret». Det som er endret flere ganger, telles én gang. */
+function dagensEndringer(linjer) {
+  const antall = (test) => new Set(linjer.filter(test).map((x) => x.id ?? x.navn)).size;
+  const endret = (type) => antall((x) => x.type === type && x.kat !== 'ny' && x.kat !== 'borte');
+  const [nye, borte] = ['ny', 'borte'].map((kat) => antall((x) => x.kat === kat));
+  const [p, t, r, e, o] = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade'].map(endret);
+  const rest = [p && pl(p, 'pakke', 'pakker'), t && pl(t, 'tjeneste', 'tjenester'), r && pl(r, 'rolle', 'roller'),
+    e && pl(e, 'tjenesteeier', 'tjenesteeiere'), o && pl(o, 'fullmaktsområde', 'fullmaktsområder')].filter(Boolean);
+  return [nye && pl(nye, 'ny tjeneste', 'nye tjenester'), borte && `${pl(borte, 'tjeneste', 'tjenester')} fjernet`,
+    rest.length && `${new Intl.ListFormat(adr.SPRAK).format(rest)} endret`].filter(Boolean).join(' · ');
+}
+/** Forsiden: siste endringer dag for dag, og tips, i samme boks. */
 function forsideNytt(logg) {
-  const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
+  const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${kortDato(dag)}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
-  const poster = samleEndringer(logg.filter((x) => ENDR_STANDARD.includes(x.kat))).slice(0, 4);
+  const dager = new Map();
+  for (const x of logg) if (ENDR_STANDARD.includes(x.kat)) { const dag = osloDag.format(new Date(x.tid)); dager.set(dag, [...(dager.get(dag) || []), x]); }
   const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
-      const x = p.linjer[0];
-      return rad(objektIkon(x.type, x.id), p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), esc(postTittel(p)),
-        [OBJEKTTYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
-    }), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li><a class="ogsa-lenke" href="#/endringer?dag=${dag}"><span class="navn"><span>${kortDato(dag)}</span>${endrUnder(dagensEndringer(l))}</span></a></li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
@@ -3932,7 +3941,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging.</p>
-<h3>Slå opp virksomhet</h3>
+<h3>Finn virksomhet</h3>
 <p>Viser navnene på dem som har en rolle i virksomheten. De er offentlige og hentes fra Enhetsregisteret når du slår opp. Vi lagrer dem ikke, og Google Analytics får ikke vite hvem du slår opp.</p>
 <h3>Ditt arbeidsområde</h3>
 <p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Logger du inn på Min side, lagres adressen, favorittene og varslene dine i en slik fil. Den slettes etter 12 måneder uten innlogging, hvis du ikke har varsler på eller er med i et arbeidsområde.</p>
@@ -3992,7 +4001,7 @@ async function visVirksomhet(rute, nr) {
   const m = await virksomhetMod;
   if (nr !== tilstand.teller) return;
   $('#hoyre').innerHTML = '';
-  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Slå opp virksomhet' }]);
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Finn virksomhet' }]);
   await m.vis($('#innhold'), rute.id, { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder: () => nr === tilstand.teller });
 }
 /** Punkter i ordlistene som er en lenke til en pakke eller rolle, får ikonet for det i stedet for prikk. «Andre registreringer»
@@ -4177,8 +4186,8 @@ async function vis({ filterEndring = false } = {}) {
   const smal = matchMedia('(max-width: 900px)').matches;
   kortPlass = sammePakke && rute.tj ? Math.max(0, 16 - $('.kolonner').getBoundingClientRect().top) : 0;
   holdKort();
-  if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
-    const hd = $('#h-' + CSS.escape(rute.del));
+  if (['om', 'tips', 'endringer'].includes(rute.type) && rute.del) {
+    const hd = $((rute.type === 'endringer' ? '#d-' : '#h-') + CSS.escape(rute.del));
     if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {

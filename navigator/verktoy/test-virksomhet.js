@@ -18,9 +18,9 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     const navn = () => p.textContent('#v-navn');
     const tekst = (v) => p.locator(v).innerText();
     await p.goto(B + '/');
-    await p.click('nav.forside-snarveier a:has-text("Slå opp virksomhet")');
+    await p.click('nav.forside-snarveier a:has-text("Finn virksomhet")');
     await p.waitForSelector('#v-felt');
-    sjekk('menyen: «Virksomheter» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l[3].textContent === 'Virksomheter' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
+    sjekk('menyen: «Finn virksomhet» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l[3].textContent === 'Finn virksomhet' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
     await p.fill('#v-felt', 'eksempel');
     await p.waitForSelector('.v-treff a');
     sjekk('søket viser treff mens man skriver', await p.locator('.v-treff a').count() === 2 && (await tekst('.v-treff')).includes('Eksempel Handel AS'));

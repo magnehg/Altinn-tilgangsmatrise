@@ -2674,7 +2674,6 @@
  "Ingen kjøringer er logget ennå.": "Ingen køyringar er logga enno.",
  "Vises bare for deg som driver nettstedet. De siste 1000 kjøringene blir lagret.": "Blir berre vist for deg som driv nettstaden. Dei siste 1000 køyringane blir lagra.",
  "Bare den som driver nettstedet, kan se denne siden.": "Berre den som driv nettstaden, kan sjå denne sida.",
- "Slå opp virksomhet": "Slå opp verksemd",
  "Se hva rollene i Enhetsregisteret gir tilgang til, person for person.": "Sjå kva rollene i Einingsregisteret gir tilgang til, person for person.",
  "Viser navnene på dem som har en rolle i virksomheten. De er offentlige og hentes fra Enhetsregisteret når du slår opp. Vi lagrer dem ikke, og Google Analytics får ikke vite hvem du slår opp.": "Viser namna på dei som har ei rolle i verksemda. Dei er offentlege og blir henta frå Einingsregisteret når du slår opp. Vi lagrar dei ikkje, og Google Analytics får ikkje vite kven du slår opp.",
  "Ser du «tilganger.no» i loggen, er det serveren vår som henter åpne data fra Altinn og Enhetsregisteret. Vi vil gjerne høre fra deg hvis vi bør gjøre det annerledes.": "Ser du «tilganger.no» i loggen, er det serveren vår som hentar opne data frå Altinn og Einingsregisteret. Vi vil gjerne høyre frå deg dersom vi bør gjere det annleis.",
@@ -2785,7 +2784,10 @@
  "Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.": "Lagre favorittar, bygg tilgangsprofilar og bli varsla om endringar.",
  "(max-width: 700px)": null,
  "Søk i Altinn-tilganger": "Søk i Altinn-tilgangar",
- "Virksomheter</a>": "Verksemder</a>",
  "Organisasjonsnummer <a class=\"mono\" href=\"{0}\">{1}</a>": "Organisasjonsnummer <a class=\"mono\" href=\"{0}\">{1}</a>",
- "Tjenesteeier i Altinn": "Tenesteeigar i Altinn"
+ "Tjenesteeier i Altinn": "Tenesteeigar i Altinn",
+ "Finn virksomhet": "Finn verksemd",
+ "{0} fjernet": "{0} fjerna",
+ "{0} endret": "{0} endra",
+ "Finn virksomhet</a>": "Finn verksemd</a>"
 }

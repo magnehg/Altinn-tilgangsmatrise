@@ -3537,7 +3537,7 @@ const grafen = (side) => side.evaluate(() => {
       await ms.setViewportSize({ width, height: 900 });
       delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('#innhold .snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
     }
-    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 5), delt.join(' | '));
+    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 6), delt.join(' | '));
     // «Full bredde» på en bred skjerm: forsiden holder seg samlet, lister stopper på 1840 px, og figurene bruker hele skjermen
     await ms.setViewportSize({ width: 2560, height: 1000 });
     await ms.evaluate(() => document.documentElement.classList.add('full-bredde'));

@@ -39,7 +39,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     sjekk('tallet på kortet er de forskjellige tjenestene i det', tall[0] === tall[1], tall);
 
     await p.goto(B + '/virksomhet/911111111'); await p.waitForSelector('.v-kart');
-    sjekk('kartet: foretak ved siden av daglig leder, underenheter samlet etter område, revisor utenfor', await p.locator('.v-grener .v-fold').count() === 2 && (await tekst('.v-utenfor')).includes('Eksempel Revisjon AS') && (await tekst('.v-grener > :first-child')).includes('Prøvevik Havn KF'));
+    sjekk('kartet: foretak ved siden av daglig leder, underenheter samlet etter område, revisor utenfor', await p.locator('.v-grener .v-fold').count() === 2 && (await tekst('.v-utenfor')).includes('Eksempel Revisjon AS') && (await tekst('.v-grener > :first-child')).includes('Prøvevik Havn KF') && await p.locator('.v-grener > :first-child > .v-boks').count() === 1);
     await p.click('[data-visning="liste"]');
     sjekk('listen: samme enheter, og fokus blir på valget', await p.locator('.v-tre .v-enheter a').count() === 12 && await p.evaluate(() => document.activeElement.dataset.visning === 'liste'));
     await p.click('.v-tre .v-fold summary >> nth=0'); await p.locator('.v-enheter a').first().click();
@@ -51,7 +51,16 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.goto(B + '/virksomhet/977777777'); await p.waitForSelector('#v-side [data-prov-igjen], #v-side button');
     sjekk('oppslaget feiler: søket står, med «Prøv igjen»', await p.isVisible('#v-felt') && (await tekst('#v-side')).includes('svarer ikke'), await tekst('#v-side'));
     await p.fill('#v-felt', 'eks'); await p.waitForSelector('.v-treff');
-    sjekk('nytt søk fjerner det gamle', (await p.innerHTML('#v-side')) === '');
+    sjekk('nytt søk fjerner det gamle', !(await p.isVisible('#v-side')));
+    await p.goto(B + '/virksomhet'); await p.waitForSelector('#v-felt'); await p.fill('#v-felt', 'eksempel'); await p.locator('.v-treff a').first().click(); await p.waitForSelector('.v-kort');
+    const der = await navn();
+    await p.fill('#v-felt', der); await p.locator(`.v-treff a:has-text("${der}")`).click();
+    sjekk('samme virksomhet kan velges igjen etter et nytt søk', await p.isVisible('#v-navn') && !(await p.locator('.v-treff').count()));
+    await p.goBack(); 
+    sjekk('Tilbake viser søket og treffene', await p.waitForSelector('.v-treff a').then(() => true, () => false) && await p.inputValue('#v-felt') === der, await p.inputValue('#v-felt'));
+    await p.route('**/api/virksomhet/922222222*', async (r) => { await new Promise((k) => setTimeout(k, 700)); await r.continue(); });
+    await p.goto(B + '/virksomhet/922222222'); await p.waitForSelector('#v-felt'); await p.fill('#v-felt', ''); await p.type('#v-felt', 'eksempel rev', { delay: 100 }); await p.waitForTimeout(400);
+    sjekk('et nytt søk mens oppslaget pågår: ingenting går tapt', await p.inputValue('#v-felt') === 'eksempel rev' && !(await p.isVisible('#v-side')) && await p.evaluate(() => document.activeElement.id === 'v-felt'), await p.inputValue('#v-felt'));
     sjekk('ingen feil i konsollen', !konsoll.length, konsoll);
 
     // Bredder og temaer: ingen sideveis rulling, store nok trykkflater på mobil.

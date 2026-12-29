@@ -54,7 +54,11 @@ let privatSett = false;
 /** Om denne innlastingen har vist en slik side. Da lastes ikke Google Analytics i den: utkast ligger i minnet, og nettleseren husker adressen. */
 export const harVistPrivat = () => privatSett;
 let sist = '';
-const merk = () => { sist = naa(); privatSett ||= privat(sist); };
+const merk = () => {
+  sist = naa(); privatSett ||= privat(sist);
+  // en lenke åpnet i ny fane har med adressen til denne siden, og der kan Google Analytics være lastet
+  document.querySelector('meta[name="referrer"]')?.setAttribute('content', privat(sist) ? 'strict-origin' : 'same-origin');
+};
 const meldFra = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 /** Skriver adressen uten å tegne siden på nytt. */
 export function skriv(h, { nytt = false, tilstand = history.state } = {}) {

@@ -2776,5 +2776,8 @@
  "De kan gi tilgangen videre til sine ansatte.": "They can pass the access on to their employees.",
  "Enhetsregisteret svarer ikke akkurat nå. Prøv igjen om litt.": "The business register is not responding right now. Try again shortly.",
  "Fant ikke virksomheten i Enhetsregisteret.": "Could not find the organization in the business register.",
- "Du har søkt mange ganger på kort tid. Prøv igjen senere.": "You have searched many times in a short time. Try again later."
+ "Du har søkt mange ganger på kort tid. Prøv igjen senere.": "You have searched many times in a short time. Try again later.",
+ "virksomhet": "organization",
+ "virksomheter": "organizations",
+ "Underenheten er slettet i Enhetsregisteret.": "The sub-unit has been deleted from the business register."
 }

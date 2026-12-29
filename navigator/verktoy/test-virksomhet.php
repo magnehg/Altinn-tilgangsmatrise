@@ -28,6 +28,8 @@ if (PHP_SAPI === 'cli-server') {
         $nr = (string) (966666600 + $i);
         $under[$nr] = $enhet($nr, "PRØVEVIK KOMMUNE SKOLE $i", 'BEDR', 'Underenhet til næringsdrivende', $i < 9 ? '85.201' : '86.211', ['overordnetEnhet' => '911111111']);
     }
+    $under['988888888'] = ['slettedato' => '2026-01-01'] + array_diff_key($under['966666601'], ['overordnetEnhet' => 1]);
+    $enheter['955555556'] = ['organisasjonsnummer' => '955555556', 'navn' => 'PRØVEVIK EIENDOM KF'] + $enheter['955555555'];
     $roller = [
         '911111111' => [$person('KONT', 'Kari', 'Prøve', '1970-01-02'), $person('DAGL', 'Ola', 'Eksempel', '1980-03-04'), $firma('REVI', '933333333', 'EKSEMPEL REVISJON AS')],
         '922222222' => [$person('LEDE', 'Kari', 'Prøve', '1970-01-02'), $person('DAGL', 'Kari', 'Prøve', '1970-01-02'), $person('MEDL', 'Ola', 'Eksempel', '1980-03-04'), $person('MEDL', 'Ola', 'Eksempel', '1999-09-09'),
@@ -104,7 +106,7 @@ function hent(string $sti): array
 $finn = static fn(array $l, string $felt, mixed $v): array => array_values(array_filter($l, static fn($x) => ($x[$felt] ?? null) === $v));
 
 [$s, $d, $hoder] = hent('?q=' . rawurlencode('prøvevik'));
-sjekk('søk på navn: enheter og underenheter, og navnene er ikke med store bokstaver', $s === 200 && count($d['treff']) === 7 && $d['treff'][0]['navn'] === 'Prøvevik kommune' && $d['treff'][6]['underenhet'] === true, $d);
+sjekk('søk på navn: enheter og underenheter, og navnene er ikke med store bokstaver', $s === 200 && count($d['treff']) === 8 && $d['treff'][0]['navn'] === 'Prøvevik kommune' && $d['treff'][7]['underenhet'] === true, $d);
 sjekk('svarene lagres ikke', str_contains(strtolower($hoder), 'cache-control: no-store'), $hoder);
 sjekk('søk på nummer, også med mellomrom', hent('?q=' . rawurlencode('911 111 111'))[1]['treff'][0]['nr'] === '911111111' && hent('?q=966666601')[1]['treff'][0]['underenhet'] === true);
 $kall = count(file("$TMP/kall.log"));
@@ -131,10 +133,11 @@ sjekk('alle tjenestene har tittel, og ingen fra Testdepartementet', !array_diff(
 [, $k] = hent('/911111111');
 sjekk('kommunen: kontaktpersonen får rollen for kommuner', $finn($k['hvem'], 'navn', 'Kari Prøve')[0]['roller'] === ['kontaktperson-kommune'], $k['hvem']);
 sjekk('revisor er en virksomhet med nummer', $finn($k['hvem'], 'navn', 'Eksempel Revisjon AS')[0]['nr'] === '933333333');
-sjekk('underenheter med område, og foretaket for seg', $k['antallUnder'] === 12 && count($k['under']) === 12 && count(array_unique(array_column($k['under'], 'omrade'))) === 2 && array_column($k['barn'], 'navn') === ['Prøvevik Havn KF'], [$k['barn'], $k['under'][0]]);
+sjekk('underenheter med område, og foretaket for seg', $k['antallUnder'] === 12 && count($k['under']) === 12 && count(array_unique(array_column($k['under'], 'omrade'))) === 2 && array_column($k['barn'], 'navn') === ['Prøvevik Havn KF', 'Prøvevik Eiendom KF'], [$k['barn'], $k['under'][0]]);
 sjekk('tom signatur: registeret oppgir den ikke', $k['signatur'] === null);
 [, $u] = hent('/966666601');
 sjekk('underenhet: svaret gjelder enheten over, med underenheten som valgt', $u['nr'] === '911111111' && $u['valgt']['nr'] === '966666601' && $u['roller'] === $k['roller'], $u['valgt'] ?? $u);
+sjekk('slettet underenhet: si at den er slettet', ($x = hent('/988888888'))[0] === 404 && str_contains($x[1]['feil'], 'er slettet'), $x[3]);
 sjekk('foretaket peker på kommunen', hent('/955555555')[1]['over']['nr'] === '911111111');
 [, $b] = hent('/944444444');
 sjekk('konkurs: bostyrer er med', $b['konkurs'] === true && $b['hvem'][0]['roller'] === ['bostyrer'], $b['hvem']);

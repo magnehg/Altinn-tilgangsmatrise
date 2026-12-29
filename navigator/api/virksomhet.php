@@ -282,8 +282,8 @@ function v_virksomhet(array $D, string $nr): array
     if (!$s['enhet'] && $s['valgt']) {
         $valgt = $s['valgt'];
         $over = (string) ($valgt['overordnetEnhet'] ?? '');
-        if (!preg_match('/^\d{9}\z/', $over)) {
-            throw new ApiFeil('Fant ikke virksomheten i Enhetsregisteret.', 404);
+        if (!preg_match('/^\d{9}\z/', $over)) { // registeret fjerner koblingen når underenheten slettes
+            throw new ApiFeil('Underenheten er slettet i Enhetsregisteret.', 404);
         }
         $s = v_hent($alt($over));
     }

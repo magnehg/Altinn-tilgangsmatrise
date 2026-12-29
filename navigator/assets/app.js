@@ -193,6 +193,7 @@ function apiUrl(sti, { filtre = true, ekstra = {} } = {}) {
 }
 async function api(sti, valg) {
   const url = apiUrl(sti, valg);
+  if (valg?.fersk) buffer.delete(url);
   if (!buffer.has(url)) {
     const lov = fetch(url, { headers: { Accept: 'application/json' } }).then(async (svar) => {
       let data = null;
@@ -4148,7 +4149,8 @@ async function vis({ filterEndring = false } = {}) {
       if (pt && smal && !pil) $('#hoyre').scrollIntoView({ block: 'start' }); // hele kolonnen, så «Tjeneste N av M» over tittelen synes
     } else {
       const hd = $('#v-navn') || $('#innhold .h1, #innhold .feil-tittel');
-      if (hd) { hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
+      if (hd && document.activeElement?.id !== 'v-felt') { // et nytt søk kan være begynt mens oppslaget pågikk
+        hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
     }
   }
   tilstand.forsteVisning = false;

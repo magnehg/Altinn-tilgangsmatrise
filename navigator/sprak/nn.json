@@ -2776,5 +2776,8 @@
  "De kan gi tilgangen videre til sine ansatte.": "Dei kan gi tilgangen vidare til sine tilsette.",
  "Enhetsregisteret svarer ikke akkurat nå. Prøv igjen om litt.": "Einingsregisteret svarar ikkje akkurat no. Prøv igjen om litt.",
  "Fant ikke virksomheten i Enhetsregisteret.": "Fann ikkje verksemda i Einingsregisteret.",
- "Du har søkt mange ganger på kort tid. Prøv igjen senere.": "Du har søkt mange gonger på kort tid. Prøv igjen seinare."
+ "Du har søkt mange ganger på kort tid. Prøv igjen senere.": "Du har søkt mange gonger på kort tid. Prøv igjen seinare.",
+ "virksomhet": "verksemd",
+ "virksomheter": "verksemder",
+ "Underenheten er slettet i Enhetsregisteret.": "Undereininga er sletta i Einingsregisteret."
 }

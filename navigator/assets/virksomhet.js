@@ -4,6 +4,7 @@
 const VISNINGER = [['kart', 'Samlet'], ['liste', 'Liste']];
 const MANGE = 10; // flere underenheter enn dette samles etter område
 let visning = 'kart';
+let sistSok = ''; // så Tilbake fra en virksomhet viser treffene igjen
 
 /** Tegner siden. x er hjelperne fra app.js, nr er organisasjonsnummeret i adressen (eller ingenting: bare søket). */
 export async function vis(rot, nr, x) {
@@ -47,7 +48,15 @@ export async function vis(rot, nr, x) {
     }
   };
   // Et nytt søk gjelder en annen virksomhet: den forrige skal ikke stå igjen under treffene.
-  felt.addEventListener('input', () => { runde++; aapne = false; $('#v-side').innerHTML = ''; treff.innerHTML = ''; clearTimeout(venter); venter = setTimeout(sok, 300); });
+  felt.addEventListener('input', () => { sistSok = felt.value; runde++; aapne = false; $('#v-side').hidden = true; treff.innerHTML = ''; clearTimeout(venter); venter = setTimeout(sok, 300); });
+  // Treffet er virksomheten siden alt står på: adressen endres ikke, så den vises igjen her.
+  treff.addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (!nr || !a || !a.pathname.endsWith('/' + nr) && !a.hash.endsWith('/' + nr) || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    treff.innerHTML = '';
+    $('#v-side').hidden = false;
+    $('#v-navn')?.focus();
+  });
   $('.v-sok').addEventListener('submit', (e) => {
     e.preventDefault();
     const a = treff.querySelectorAll('a');
@@ -55,19 +64,19 @@ export async function vis(rot, nr, x) {
     else if (a.length) a[0].focus();
     else { aapne = true; clearTimeout(venter); sok(); }
   });
-  if (!nr) return;
+  if (!nr) { felt.value = sistSok; sok(); return; }
 
   const side = $('#v-side');
   side.innerHTML = '<p class="henter">Henter fra Enhetsregisteret …</p>';
   let d;
-  try { d = await api('virksomhet/' + encodeURIComponent(nr), { filtre: false }); } catch (f) {
+  try { d = await api('virksomhet/' + encodeURIComponent(nr), { filtre: false, fersk: true }); } catch (f) {
     if (gjelder() && side.isConnected) side.innerHTML = feilBoks(f);
     return;
   }
-  if (!gjelder() || side.innerHTML === '') return; // et nytt søk er begynt
+  if (!gjelder()) return;
   const { tilgang: T, valgt } = d;
   const denne = valgt || d;
-  felt.value = denne.navn;
+  if (!side.hidden) felt.value = denne.navn; // ellers er et nytt søk begynt
 
   /** Alt rollene gir til sammen: pakkene, tjenestene i alt, og dem som bare følger direkte av rollen. */
   const sum = (roller) => {
@@ -128,7 +137,8 @@ export async function vis(rot, nr, x) {
       ...[['Daglig leder', 'daglig-leder'], ['Innehaver', 'innehaver'], ['Bostyrer', 'bostyrer']].map(([t, id]) => (hvem(id).length ? rute(`<b>${t}</b><p>${hvem(id).join(', ')}</p>`) : '')),
       d.under.length ? rute(`<b>${antallUnder()}</b>${underenheter()}${kuttet()}`, 'v-bred') : '',
     ].join('');
-    const barn = [...d.barn].sort((a, b) => sorter(a.navn, b.navn)).map((b) => rute(`${til(b)}<small>${punkter(b.form, b.sted)}</small>`)).join('');
+    const foretak = [...d.barn].sort((a, b) => sorter(a.navn, b.navn)).map((b) => `${til(b)}<small>${punkter(b.form, b.sted)}</small>`);
+    const barn = foretak.length > 1 ? rute(`<b>${pl(foretak.length, 'virksomhet', 'virksomheter')}</b><ul class="v-enheter">${foretak.map((f) => `<li>${f}</li>`).join('')}</ul>`, 'v-bred') : foretak.map((f) => rute(f)).join('');
     const utenfor = ['revisor', 'regnskapsforer'].flatMap((id) => hvem(id).map((n) => rute(`<small>${esc(T.roller[id].navn)}</small><b>${n}</b>`, 'v-stiplet'))).join('');
     return `<div class="v-kart"><div class="v-ledd">${d.over ? rute(`${til(d.over)}<small>${esc(d.over.form)}</small>`) : ''}${rute(`${selv()}<small>${esc(d.form)}</small>`, 'v-hoved')}</div>
 ${barn && egen ? `<div class="v-grener"><div class="v-ledd">${barn}</div><div class="v-ledd">${egen}</div></div>` : barn || egen ? `<div class="v-ledd v-neste">${barn}${egen}</div>` : ''}${utenfor ? `<div class="v-utenfor"><small>Utenfor virksomheten</small>${utenfor}</div>` : ''}</div>`;

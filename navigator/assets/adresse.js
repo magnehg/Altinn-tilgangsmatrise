@@ -9,7 +9,7 @@ export const SPRAK = (typeof document !== 'undefined' && ['nn', 'en'].find((l) =
 /** Mappen nettstedet ligger i («/» eller «/mappe/»), eller '' med #-adresser. Settes foran api/ og assets/. */
 export const ROT = STI ? new URL('../', import.meta.url).pathname : '';
 // Holdes i takt med .htaccess, nginx.conf.eksempel og router.php (test-adresser.js sjekker det).
-export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om', 'kontakt'];
+export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om', 'virksomhet', 'kontakt'];
 const MED_SPORRING = ['omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer'];
 // Siden Figurer het Datakart til 0.21.0: koden bruker fortsatt #/datakart, nettleseren viser /figurer, og begge adressene virker.
 const RUTE = new RegExp(`^#/(${SIDER.join('|')})(?=[/?]|$)`);
@@ -48,8 +48,8 @@ export const naa = () => (STI ? inn(location.href) || '#/' : inn(location.hash))
 /** Hel adresse til å dele. */
 export const hel = (h) => location.origin + (STI ? ut(h) : location.pathname + h);
 
-/** Sider med nøkler eller egne data, også når lenken er skrevet feil eller limt inn i søket. Google Analytics leser adressen og skal aldri se dem. */
-const privat = (h) => !(/^#\/?$/.test(h) || RUTE.test(h)) || /roller(\/|%2F)/i.test(h + location.hash);
+/** Sider med nøkler eller egne data, og hvem noen har slått opp, også når lenken er skrevet feil eller limt inn i søket. Google Analytics leser adressen og skal aldri se dem. */
+const privat = (h) => !(/^#\/?$/.test(h) || RUTE.test(h)) || /^#\/virksomhet\/./.test(h) || /roller(\/|%2F)/i.test(h + location.hash);
 let privatSett = false;
 /** Om denne innlastingen har vist en slik side. Da lastes ikke Google Analytics i den: utkast ligger i minnet, og nettleseren husker adressen. */
 export const harVistPrivat = () => privatSett;

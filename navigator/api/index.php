@@ -23,6 +23,7 @@
  * Enkelttilganger: hver tjeneste har feltet enkeltvis (true når tjenesten kan delegeres enkeltvis, i tillegg til via
  *   tilgangspakker). Lister med tjenester (pakke, eier, rolle, søk, enkelttilganger) tar enkeltvis=1 for å vise bare
  *   slike tjenester (enkeltvis=0: bare dem som ikke kan). Altinn avgjør hva den enkelte faktisk får delegert.
+ *   GET /api/virksomhet?q=… og /api/virksomhet/{nr}   oppslag i Enhetsregisteret, aldri i hurtigbuffer (api/virksomhet.php)
  * Egne roller og skreddersydde tilgangspakker (lagring, innlogging med e-post, skriving): se api/roller.php
  *   (rutene /api/konto…, /api/arbeidsomrade… og /api/delt).
  *   GET|POST /api/oppdater?nokkel=…   henter dataene på nytt i bakgrunnen (kalles av en ekstern tjeneste; se api/oppdater.php)
@@ -1320,20 +1321,20 @@ function endringer_med_lenker(array $D, array $logg): array
 
 /* ---------- utsending ---------- */
 
-function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null): void
+function send_json(int $status, mixed $innhold, bool $hode, ?string $etag = null, string $buffer = 'public, max-age=300'): void
 {
     $tekst = (string) json_encode($innhold, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-    send_tekst($status, $tekst, $hode, $etag);
+    send_tekst($status, $tekst, $hode, $etag, $buffer);
 }
 
 /** Sender ferdig JSON-tekst med felles hoder (Cache-Control og ETag bare for 200). */
-function send_tekst(int $status, string $tekst, bool $hode, ?string $etag = null): void
+function send_tekst(int $status, string $tekst, bool $hode, ?string $etag = null, string $buffer = 'public, max-age=300'): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     if ($status === 200) {
-        header('Cache-Control: public, max-age=300');
+        header('Cache-Control: ' . $buffer);
         if ($etag !== null) {
             header('ETag: ' . $etag);
         }
@@ -1431,6 +1432,11 @@ function kjor(): void
         }
         if (in_array($navn, ['meta', 'omrader', 'sok', 'kart', 'enkelttilganger', 'tjenester', 'rolleliste', 'malsystemer', 'endringer'], true) && $arg !== null) {
             throw new ApiFeil('Ukjent rute.', 404);
+        }
+        if ($navn === 'virksomhet') {
+            require_once __DIR__ . '/virksomhet.php';
+            send_json(200, rute_virksomhet(data(), $arg), $hode, null, 'no-store'); // navn på personer: ikke i noen hurtigbuffer
+            return;
         }
         $etag = '"' . md5(generert() . '|' . INDEKSVERSJON . '|' . (@filemtime(__FILE__) ?: 0) . '|'
             . (@filemtime(__DIR__ . '/../verktoy/statuser.php') ?: 0) . '|' . ($_SERVER['REQUEST_URI'] ?? '') . '|' . rute() . '|' . http_build_query($_GET)

@@ -60,6 +60,9 @@ jobs:
       - name: Innlogging og Min side (test-innlogging.php)
         run: php navigator/verktoy/test-innlogging.php 8795
 
+      - name: Slå opp virksomhet (test-virksomhet.php)
+        run: php navigator/verktoy/test-virksomhet.php 8841
+
       - name: E-post med SMTP (test-smtp.php)
         run: php navigator/verktoy/test-smtp.php 8781
 
@@ -121,6 +124,9 @@ jobs:
 
       - name: Egne roller i nettleseren (test-roller.js)
         run: node navigator/verktoy/test-roller.js 8796 "$RUNNER_TEMP/bilder-roller"
+
+      - name: Slå opp virksomhet i nettleseren (test-virksomhet.js)
+        run: node navigator/verktoy/test-virksomhet.js 8843
 
       - name: Skjermbilder ved feil
         if: failure()

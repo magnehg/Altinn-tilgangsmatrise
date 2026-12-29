@@ -36,6 +36,8 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.goto('about:blank'); await p.goto(B + a); await klar(); await p.waitForTimeout(200);
     sjekk(`feilskrevet eller limt inn i søket: ${a.slice(0, 22)}`, !(await lastet()), p.url());
   }
+  await p.goto('about:blank'); await p.goto(B + '/virksomhet/999999999'); await klar(); await p.waitForTimeout(200);
+  sjekk('oppslag på én virksomhet: Google får ikke vite hvem', !(await lastet()) && !google.some((u) => u.includes('999999999')), google.join());
   await p.goto(B + '/#/roller'); await klar(); const fane = await k.newPage(); await fane.goto(B + '/om'); await fane.waitForFunction(() => window.gtmKjorte);
   await p.goto(B + '/pakke/a-ordning'); await p.waitForFunction(() => window.gtmKjorte);
   await fane.click('[data-samtykke]'); await Promise.all([p.waitForEvent('load'), fane.click('#samtykke button:has-text("Nei takk")')]); await klar(); await p.waitForTimeout(200);

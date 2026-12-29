@@ -893,6 +893,7 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
   .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 6px; font-size: 14px; white-space: nowrap; }
 }
 @media (max-width: 640px) { .vb-lang { display: none; } .vb-kort { display: inline; } }
+@media (min-width: 901px) and (max-width: 1220px) { .vb-lang, .visning-valg svg { display: none; } .vb-kort { display: inline; } } /* plass til brødsmulene på samme linje */
 @media (max-width: 480px) { .visning-valg svg { display: none; } .visning-valg { white-space: normal; text-align: center; } } /* bryter ved stor tekstavstand (WCAG 1.4.12) */
 /* smal skjerm: kontolinjen i Ditt arbeidsområde («Ikke innlogget» / «Logg inn», arbeidsområdet) deler raden under navnet
    med tannhjulet, som står til høyre. Rekkefølgen er den samme som i HTML, så fokus følger det man ser. */

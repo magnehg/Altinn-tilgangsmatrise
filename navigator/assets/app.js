@@ -1296,8 +1296,8 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren (to tredeler) ved siden av tallene, og siste endringer
- * og nyhetene i én boks. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
+/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren og boksen med siste endringer
+ * og nyhetene (to tredeler) ved siden av tallene. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
 /** Søkefeltet finnes ett sted: på forsiden står det under overskriften, ellers i toppfeltet. */
 function plasserSok(paaForsiden) {
   const sok = $('.sok');
@@ -1351,7 +1351,7 @@ async function visStart(nr) {
 <div class="forside-kol"><div>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur()}</div>
-<div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
+${forsideNytt(logg)}
 </div><div class="forside-hoyre">
 <section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
 ${boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
@@ -1359,8 +1359,8 @@ ${boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en anne
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
-</div></div>
-${forsideNytt(logg)}`;
+<div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
+</div></div>`;
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 

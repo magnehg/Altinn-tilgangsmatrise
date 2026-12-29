@@ -639,7 +639,7 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .bunn p { margin: 0; text-wrap: balance; }
 /* To linjer: når dataene er hentet og versjonen, og under dem lenkene med strek mellom. Linjehøyden er den samme som i
    .bunn-privat, så de to linjene på hver side står på linje. */
-.bunn-data { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.bunn-data { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 12px; }
 .bunn-data::before { content: ''; order: 1; flex-basis: 100%; }
 .bunn-data span { font-family: var(--font-mono); font-size: 14px; }
 .bunn-data :is(a, button) { order: 2; text-decoration: none; }
@@ -991,7 +991,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .forside-kol { grid-template-columns: minmax(0, 1fr); }
   .forside-kol > :first-child { grid-column: auto; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   nav.forside-snarveier { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
@@ -1114,11 +1114,11 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 @container (max-width: 170px) { .forside-hoyre .boks .smaa-tall { column-gap: 10px; } }
 @container (max-width: 142px) { .forside-hoyre .boks .smaa-tall { flex-direction: column; } }
 @media (max-width: 380px) { .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 16px; } }
-.nytt-boks { margin-top: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.nytt-boks { overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .nytt-boks .ogsa { margin-top: 0; background: none; border: 0; border-radius: 0; }
 #forside-tips { border-top: 1px solid var(--l3); }
 @media (min-width: 901px) { /* side om side, delt av en strek; under hverandre på smal skjerm */
-  .nytt-boks { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .nytt-boks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #forside-tips { border-top: 0; border-left: 1px solid var(--l3); }
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }

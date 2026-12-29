@@ -472,8 +472,8 @@ foreach ($liste as $x) {
 file_put_contents($lfil, json_encode($liste, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 // En pakke mister den siste tjenesten sin.
 $pakke = null;
-foreach (Navigatoren\Bygg\pakkeliste(json_decode((string) file_get_contents($svarfil(Navigatoren\Bygg\AM . 'accesspackages/export')), true)) as $t) {
-    $pfil = $svarfil(Navigatoren\Bygg\pakke_url($t));
+foreach (pakkeliste(json_decode((string) file_get_contents($svarfil(AM . 'accesspackages/export')), true)) as $t) {
+    $pfil = $svarfil(pakke_url($t));
     $gammelPakke = (string) file_get_contents($pfil);
     if (count($innhold = json_decode($gammelPakke)) > 5) {
         $pakke = $t[2]['urn'];

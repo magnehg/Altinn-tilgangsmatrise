@@ -773,7 +773,7 @@ const grafen = (side) => side.evaluate(() => {
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside');
   await rolig(side);
-  const bl = await side.$$eval('#innhold .boks', (b) => b.map((x) => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
+  const bl = await side.$$eval('#innhold .boks', (b) => b.map((x) => { x.scrollIntoView({ block: 'center' }); const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
   sjekk('oversikten: hele boksen Virksomheter og Privatpersoner er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
   sjekk('oversikten: boksene viser områder, pakker og enkelttilganger', (await side.$$eval('#innhold .boks', (l) => l.map((b) => [...b.querySelectorAll('.smaa-tall div')].map((x) => x.querySelector('dt').textContent + (Number(x.querySelector('dd').textContent.replace(/\D/g, '')) > 0)).join()))).every((x) => x === 'Områdertrue,Pakkertrue,Enkelttilgangertrue'));
   sjekk('oversikten: boksene heter Virksomheter og Privatpersoner, med ikon', (await side.$$eval('#innhold .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatpersoner:1');
@@ -1718,7 +1718,7 @@ const grafen = (side) => side.evaluate(() => {
   await br.goto(BASIS + '/#/'); await br.reload();
   await apneFigur(br);
   await rolig(br);
-  const f0 = await br.evaluate(() => { const r = document.querySelector('#forside-figur').getBoundingClientRect(); return { bryter: !!document.querySelector('#forside-figur [data-bredde], #forside-figur .kort-hode'), bredde: Math.round(r.width), lagret: localStorage.getItem('navigator-figur-bredde') }; });
+  const f0 = await br.evaluate(() => { const r = document.querySelector('#forside-figur .tf').getBoundingClientRect(); return { bryter: !!document.querySelector('#forside-figur [data-bredde], #forside-figur .kort-hode'), bredde: Math.round(r.width), lagret: localStorage.getItem('navigator-figur-bredde') }; });
   sjekk('forsiden: figuren har standard bredde uten hoderad og bryter, og den gamle nøkkelen er ryddet bort', !f0.bryter && f0.bredde <= 1000 && f0.lagret === null, JSON.stringify(f0));
   await br.click('#innst-knapp');
   await br.click('#nullstill');
@@ -4627,6 +4627,7 @@ const grafen = (side) => side.evaluate(() => {
     for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .k-slik .k-enkelt', 9], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .k-slik .k-enkelt', 2],
       ['#/enkelttilganger?eier=skatteetaten', 'Enkelttilganger', '#enk-liste .rad', 100], ['#/tjenester?eier=skatteetaten', 'Tjenester', '#liste-innhold .rad', 100], ['#/eier/skatteetaten', 'tjenesteeieren', '#innhold .rad', 100], ['#/sok/skatt', 'søket', '#innhold .rad', 10], ['#/rolle/kontaktperson', 'rollesiden', '#innhold .rad', 1]]) {
       await ls.goto(BASIS + '/' + hash); await ls.reload();
+      if (hash === '#/') await apneFigur(ls);
       await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);
     }
     await ls.goto(BASIS + '/#/'); await apneFigur(ls);

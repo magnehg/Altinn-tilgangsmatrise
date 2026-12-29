@@ -736,6 +736,7 @@ export function lagApi({ hent }) {
         case 'tjenester': ut = ruteTjenester(D, P); break;
         case 'rolleliste': ut = ruteRolleliste(D, P); break;
         case 'endringer': ut = ruteEndringer(D, P, (await hent('endringer')).logg); break;
+        case 'virksomhet': throw new ApiFeil('Oppslag i Enhetsregisteret virker bare på tilganger.no.', 503); // trenger en server
         default: throw new ApiFeil('Ukjent rute.', 404);
       }
       return { status: 200, json: JSON.stringify(somPhp(structuredClone(ut))) };

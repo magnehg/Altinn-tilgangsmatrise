@@ -155,9 +155,10 @@ function s_side(array $D, string $sti, string $q): array
         'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => i_endringer($D)],
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
-        'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
+        'virksomhet' => ['Slå opp virksomhet', 'Søk opp en virksomhet og se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.', fn() => ''],
+        'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn og Enhetsregisteret, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
     ];
-    if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true))) {
+    if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true) && !($type === 'virksomhet' && preg_match('/^\d{9}\z/', $id)))) {
         return ['status' => 404, 'sti' => $sti, 'tittel' => 'Fant ikke siden', 'beskrivelse' => 'Siden finnes ikke.', 'html' => ''];
     }
     [$tittel, $om, $innhold] = $faste[$type];
@@ -165,7 +166,7 @@ function s_side(array $D, string $sti, string $q): array
         return i_om($D) + ['sti' => 'om', 'beskrivelse' => $om];
     }
     // et avsnitt på Om-siden eller et innlegg (/om/…, /tips/…) er samme side
-    return ['sti' => $type, 'skjul' => $type === 'tips' && in_array(explode('/', $id)[0], ['ny', 'rediger'], true),
+    return ['sti' => $type, 'skjul' => $type === 'virksomhet' && $id !== '' || $type === 'tips' && in_array(explode('/', $id)[0], ['ny', 'rediger'], true),
         'tittel' => $tittel, 'tekst' => $om, 'beskrivelse' => $om, 'html' => $innhold()];
 }
 
@@ -226,7 +227,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
 
 function s_sitemap(array $D, string $basis): string
 {
-    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'kontakt'];
+    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'virksomhet', 'kontakt'];
     foreach ($D['omradeliste'] as $o) {
         $l[] = s_sti('omrade', $o['id']);
     }

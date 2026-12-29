@@ -24,7 +24,7 @@ NAV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRAK = {'nn': 'nn-NO', 'en': 'en-GB'}
 SITAT = {'en': '‘’'}  # for «» som koden setter rundt et navn
 # Filene med tekst, og modulene de importerer (relative adresser, så hver språkmappe må ha sin egen kopi).
-FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js']
+FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js', 'virksomhet.js']
 KOPIER = ['adresse.js']
 
 INLINE = re.compile(r'</?(?:a|strong|b|em|code|br)\b[^>]*>|<span data-fast=[^>]*>', re.I)
@@ -272,7 +272,7 @@ def php_feil(kilde):
 
 def server_tekster():
     """Tekstene fra serveren: feilmeldingene i api/, og sprak/server.json med det som ellers står i svarene (etiketter, statuser, loggen)."""
-    for navn in ('index.php', 'roller.php', 'innlogging.php'):
+    for navn in ('index.php', 'roller.php', 'innlogging.php', 'virksomhet.php'):
         for t, linje in php_feil(les('api', navn)):
             yield t, f'api/{navn}:{linje}'
     for t in json.loads(les('sprak', 'server.json')):

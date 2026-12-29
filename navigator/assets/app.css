@@ -28,7 +28,7 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .tl-dato, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .virk, .tl-dato, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
@@ -945,8 +945,7 @@ html.full-bredde body:not(.kart-modus, .forside-modus) .kolonner { max-width: 18
 }
 .snarvei:nth-child(1) { border-radius: 9px 0 0 0; }
 .snarvei:nth-child(2) { border-radius: 0 9px 0 0; }
-.snarvei:nth-child(3) { border-radius: 0 0 0 9px; }
-.snarvei:nth-child(4) { border-radius: 0 0 9px 0; }
+.snarvei:nth-child(5) { grid-column: 1 / -1; border-radius: 0 0 9px 9px; }
 .snarvei:nth-child(even) { border-left: 1px solid var(--l3); }
 .snarvei:nth-child(n + 3) { border-top: 1px solid var(--l3); }
 .snarvei svg { stroke: var(--accent); }

@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.27.1';
+const APPVERSJON = '0.28.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -193,6 +193,7 @@ function apiUrl(sti, { filtre = true, ekstra = {} } = {}) {
 }
 async function api(sti, valg) {
   const url = apiUrl(sti, valg);
+  if (valg?.fersk) buffer.delete(url);
   if (!buffer.has(url)) {
     const lov = fetch(url, { headers: { Accept: 'application/json' } }).then(async (svar) => {
       let data = null;
@@ -361,6 +362,7 @@ function lesRute() {
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
   if (hs === 'kontakt') return { type };
+  if (type === 'virksomhet') return { type, id: a || null };
   if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
@@ -1365,6 +1367,7 @@ ${forsideTekst()}
 <a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Figurer</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen, og sammenlign pakker.</span></a>
 <a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
 <a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
+<a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur(u)}</div>
@@ -3353,7 +3356,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Slå opp virksomhet'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, «:: » begrep med
@@ -3624,15 +3627,16 @@ ${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a clas
 }
 
 /* ---------- #/datakart: oversikten og nettverkskartet (kart.js lastes første gang) ---------- */
+/** Laster en stilfil i assets/. Klar også når den ikke finnes, så siden vises uten den. */
+const lastStil = (fil) => new Promise((ok) => {
+  const l = h('link', { rel: 'stylesheet', href: adr.ROT + 'assets/' + fil });
+  l.addEventListener('load', ok);
+  l.addEventListener('error', ok);
+  document.head.append(l);
+});
 function lastKart() {
   if (!kart.mod) {
-    const css = new Promise((ok) => {
-      const l = h('link', { rel: 'stylesheet', href: adr.ROT + 'assets/kart.css' });
-      l.addEventListener('load', ok);
-      l.addEventListener('error', ok);
-      document.head.append(l);
-    });
-    kart.mod = Promise.all([import('./kart.js'), css]).then(([m]) => m);
+    kart.mod = Promise.all([import('./kart.js'), lastStil('kart.css')]).then(([m]) => m);
     kart.mod.catch(() => { kart.mod = null; });
   }
   return kart.mod;
@@ -3888,6 +3892,8 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging.</p>
+<h3>Slå opp virksomhet</h3>
+<p>Viser navnene på dem som har en rolle i virksomheten. De er offentlige og hentes fra Enhetsregisteret når du slår opp. Vi lagrer dem ikke, og Google Analytics får ikke vite hvem du slår opp.</p>
 <h3>Ditt arbeidsområde</h3>
 <p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Logger du inn på Min side, lagres adressen, favorittene og varslene dine i en slik fil. Den slettes etter 12 måneder uten innlogging, hvis du ikke har varsler på eller er med i et arbeidsområde.</p>
 <p>Når innlogging med passord, Google, Microsoft eller Facebook er slått på, lagres passordet bare som en kode som ikke kan leses tilbake. Fra Google, Microsoft og Facebook får vi e-postadressen din og en id. Id-en lagres også bare som en kode, og slettes når du kobler fra.</p>
@@ -3918,22 +3924,36 @@ function visKontakt() {
   $('#innhold').innerHTML = `<div class="inn kontakt"><article class="om-tekst">
 <p class="etikett"><span>For deg som eier et API</span></p>
 <h1 class="h1" tabindex="-1">Slik bruker vi API-et ditt</h1>
-<p class="ingress">Ser du «tilganger.no» i loggen, er det serveren vår som henter åpne data fra Altinn. Vi vil gjerne høre fra deg hvis vi bør gjøre det annerledes.</p>
+<p class="ingress">Ser du «tilganger.no» i loggen, er det serveren vår som henter åpne data fra Altinn og Enhetsregisteret. Vi vil gjerne høre fra deg hvis vi bør gjøre det annerledes.</p>
 <h2>Kontakt</h2>
 <p>Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.</p>
 <p class="til-kart"><a class="kart-lenke" href="#/tilbakemelding">Skriv til oss</a></p>
 <p>tilganger.no drives av Magne Haagen Grøtting. Les mer på ${nyttVinduLenke('https://magnehg.no', 'magnehg.no')}.</p>
 <h2>Hva vi henter</h2>
-<p>Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.</p>
-<h2>Hvor ofte</h2>
+<p><strong>Fra Altinn:</strong> bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.</p>
+<p><strong>Fra Enhetsregisteret:</strong> opplysningene om en virksomhet når noen slår den opp, med navnene på dem som har en rolle. Vi lagrer dem ikke. Et søk gir 2 kall, og et oppslag gir opptil 14.</p>
+<h2>Hvor ofte vi spør Altinn</h2>
 <div class="kontakt-kall">${ALTINN_KALL}</div>
-<p>Antall besøk på tilganger.no påvirker ikke antall kall.</p>
+<p>Antall besøk på tilganger.no påvirker ikke antall kall til Altinn.</p>
 <h2>Slik kjenner du oss igjen</h2>
 <p>Alle kallene har denne avsenderen i User-Agent:</p>
 <p><code>${BRUKERAGENT}</code></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten', href: '#/om' }, { tekst: 'Kontakt' }]);
+}
+/** #/virksomhet: oppslag i Enhetsregisteret (virksomhet.js lastes første gang). */
+let virksomhetMod = null;
+async function visVirksomhet(rute, nr) {
+  if (!virksomhetMod) {
+    virksomhetMod = Promise.all([import('./virksomhet.js'), lastStil('virksomhet.css')]).then(([m]) => m);
+    virksomhetMod.catch(() => { virksomhetMod = null; });
+  }
+  const m = await virksomhetMod;
+  if (nr !== tilstand.teller) return;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Slå opp virksomhet' }]);
+  await m.vis($('#innhold'), rute.id, { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder: () => nr === tilstand.teller });
 }
 /** Punkter i ordlistene som er en lenke til en pakke eller rolle, får ikonet for det i stedet for prikk. «Andre registreringer»
  *  (navn-er-relasjon) er forhold mellom virksomheter, ikke roller. */
@@ -4038,7 +4058,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
-  document.body.classList.toggle('om-modus', rute.type === 'om' || rute.type === 'kontakt');
+  document.body.classList.toggle('om-modus', ['om', 'kontakt', 'virksomhet'].includes(rute.type));
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
@@ -4085,6 +4105,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'sok') await visSok(rute, nr);
     else if (rute.type === 'om') await visOm(rute, nr);
     else if (rute.type === 'kontakt') visKontakt();
+    else if (rute.type === 'virksomhet') await visVirksomhet(rute, nr);
     else if (rute.type === 'datakart') await visDatakart(rute, nr);
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);
@@ -4127,8 +4148,9 @@ async function vis({ filterEndring = false } = {}) {
       } else if (pt) pt.focus({ preventScroll: true });
       if (pt && smal && !pil) $('#hoyre').scrollIntoView({ block: 'start' }); // hele kolonnen, så «Tjeneste N av M» over tittelen synes
     } else {
-      const hd = $('#innhold .h1, #innhold .feil-tittel');
-      if (hd) { hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
+      const hd = $('#v-navn') || $('#innhold .h1, #innhold .feil-tittel');
+      if (hd && document.activeElement?.id !== 'v-felt') { // et nytt søk kan være begynt mens oppslaget pågikk
+        hd.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } // en ny side starter alltid øverst
     }
   }
   tilstand.forsteVisning = false;

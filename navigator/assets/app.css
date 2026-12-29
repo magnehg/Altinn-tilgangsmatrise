@@ -1110,7 +1110,9 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 @container (max-width: 170px) { .forside-hoyre .boks .smaa-tall { column-gap: 10px; } }
 @container (max-width: 142px) { .forside-hoyre .boks .smaa-tall { flex-direction: column; } }
 @media (max-width: 380px) { .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 16px; } }
-.forside-kol .ogsa { margin-top: 0; background: var(--surface); border-color: var(--l3); }
+.nytt-boks { margin-top: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.nytt-boks .ogsa { margin-top: 0; background: none; border: 0; border-radius: 0; }
+#forside-tips { border-top: 1px solid var(--l3); }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
 /* #/endringer og #/tips */

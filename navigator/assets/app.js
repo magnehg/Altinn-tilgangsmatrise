@@ -1296,8 +1296,8 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren og siste endringer (to tredeler) ved siden av tallene
- * og nyhetene. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
+/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren (to tredeler) ved siden av tallene, og siste endringer
+ * og nyhetene i én boks. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
 /** Søkefeltet finnes ett sted: på forsiden står det under overskriften, ellers i toppfeltet. */
 function plasserSok(paaForsiden) {
   const sok = $('.sok');
@@ -1328,7 +1328,6 @@ async function visStart(nr) {
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div>${d.enkelt === undefined ? '' : `<div><dt>Enkelttilganger</dt><dd>${fmt(d.enkelt)}</dd></div>`}</dl></div>`;
   const tallboks = (g, ik, tittel, tekst) => `<a class="uten-boks" href="#/tjenester?vis=1&gjelder=${g}">${kloss(ik)}<span class="snarvei-navn">${tittel}</span><span class="uten-tall"><b>${fmt(u[g].enkelttilganger)}</b> <span>Enkelttilganger</span></span><span class="snarvei-om">${tekst}</span></a>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
-  const nytt = forsideNytt(logg);
   $('#hoyre').innerHTML = '';
   if ($('.forside-topp')) $('.forside-topp p').outerHTML = `<p>${forsideTekst()}</p>`; // søkefeltet blir stående: «Data for» kan endres mens man søker
   else {
@@ -1352,7 +1351,6 @@ async function visStart(nr) {
 <div class="forside-kol"><div>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur()}</div>
-${nytt.endringer}
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div><div class="forside-hoyre">
 <section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
@@ -1361,8 +1359,8 @@ ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakk
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
-${nytt.tips}
-</div></div>`;
+</div></div>
+${forsideNytt(logg)}`;
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -3478,7 +3476,7 @@ function endrTekst(x) {
 /** Linjen under navnet. Delene er HTML. */
 const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
-/** Forsiden: tips og siste endringer i hver sin boks. */
+/** Forsiden: siste endringer og tips i samme boks. */
 function forsideNytt(logg) {
   const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
@@ -3488,12 +3486,11 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
   const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return { tips: '<div id="forside-tips"></div>',
-    endringer: boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
       const x = p.linjer[0];
       return rad(objektIkon(x.type, x.id), p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), esc(postTittel(p)),
         [OBJEKTTYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
-    }), '#/endringer', 'Alle endringer') };
+    }), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });

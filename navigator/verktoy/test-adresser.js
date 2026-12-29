@@ -5,6 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { SIDER } = require('./adresse-hjelp');
+const { tekstUtenFlate } = require('./tekstflate');
 
 const BASIS = (process.argv[2] || 'http://127.0.0.1:8765').replace(/\/$/, '');
 const ROT = new URL(BASIS + '/').pathname;
@@ -122,6 +123,15 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     sjekk(`${h.replace(/\/hemmelig.*/, '/…')} beholder # og står i roten`, (await sti()).startsWith(ROT + '#/'), await sti());
   }
   sjekk('ingen nøkler er sendt til serveren i en adresse', !sendt.some((u) => u.split('#')[0].includes('hemmelig')));
+  for (const bredde of [1280, 390]) {
+    await p.setViewportSize({ width: bredde, height: 900 });
+    const fri = [];
+    for (const side of ['', 'om', 'tips', 'endringer', 'omrader', 'enkelttilganger', 'figurer', 'pakke/a-ordning', 'tjeneste/ske-arbeidsgiverkontroll', 'rolle/daglig-leder']) {
+      await p.goto(BASIS + '/' + side, { waitUntil: 'networkidle' });
+      for (const t of await tekstUtenFlate(p)) fri.push(`/${side}: ${t}`);
+    }
+    sjekk(`ingen tekst ligger rett på bakgrunnsbildet (${bredde} px)`, !fri.length, fri.join(' | '));
+  }
   await nettleser.close();
   const uventet = konsoll.filter((x) => !/hemmelig|\/api\//.test(x));
   sjekk('ingen JavaScript-feil eller manglende filer', uventet.length === 0, uventet.join(' | '));

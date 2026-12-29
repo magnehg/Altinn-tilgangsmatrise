@@ -28,10 +28,11 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .tl-dato, .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .tl-dato, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
+.inn.r-side { box-shadow: 0 22px 12px 10px var(--tekstflate); } /* ligger helt inntil menylinjen, så skyggen skal ikke gå opp på den */
 a { color: var(--accent); }
 a:hover { color: var(--ink); }
 button { font: inherit; color: inherit; }
@@ -385,6 +386,9 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .topp-indre { position: relative; }
   .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
   .topp .sok { margin-right: 66px; }
+  /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
+  .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }
+  .roller-modus .topp .merke { margin-right: 66px; }
 }
 @media (pointer: coarse) { .sprak-valg button { min-height: 44px; min-width: 44px; } }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */

@@ -32,6 +32,7 @@
 const { chromium } = require('playwright');
 const { medAdr, adrN } = require('./adresse-hjelp');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
+const { tekstUtenFlate } = require('./tekstflate');
 const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
@@ -68,6 +69,8 @@ const bilde = async (side, navn, helside = true) => {
   const brudd = await tilgjengelighet(side);
   tilgjSjekket++;
   sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
+  const fri = await tekstUtenFlate(side);
+  sjekk(`flate bak teksten: ${navn}`, !fri.length, fri.join(' | '));
   if (!BILDER) return;
   await side.waitForTimeout(500); // innfadingen er ferdig
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
@@ -1487,6 +1490,8 @@ let server;
       const avvik = [];
       for (const hash of ['#/roller', '#/roller/logg-inn']) { await ms.goto(BASIS + '/' + hash); await klar(ms); const a = await mobilsjekk(ms); if (a.length) avvik.push(`${hash}: ${beskrivMobil(a)}`); }
       sjekk(`mobil ${enhet}: forsiden og innloggingen i Egne roller (kontolinjen ligger under visningsvalgene)`, avvik.length === 0, avvik.join(' || '));
+      const oppaa = await ms.evaluate(() => { const [g, i] = ['.topp .sprak-velg', '.topp .innst-knapp:not(.sprak-velg):not([hidden])'].map((v) => [...document.querySelectorAll(v)].find((x) => x.checkVisibility()).getBoundingClientRect()); return g.left < i.right && g.right > i.left && g.top < i.bottom && g.bottom > i.top; });
+      sjekk(`mobil ${enhet}: globusen ligger ikke oppå innstillingene`, !oppaa);
       if (enhet === 'iPhone 13') await bilde(ms, 'RS40-mobil-forside', false);
       await km.close();
     }

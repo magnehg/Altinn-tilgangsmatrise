@@ -1514,7 +1514,7 @@ function feltVerdi(x) {
     case 'id': return h('span', { class: 'id-rad' }, h('code', { class: 'mono' }, brytbar(v)), kopierKnapp(String(v), 'Kopier id'));
     case 'eier': {
       const navn = v.id ? h('a', { href: lenke('eier', v.id) }, v.navn || v.id) : h('span', {}, v.navn || 'Ukjent');
-      const under = [v.orgnr ? ['Org.nr.', adr.orgnr(v.orgnr)] : null, v.kode ? ['Kode', v.kode] : null].filter(Boolean);
+      const under = [v.orgnr ? ['Org.nr.', h('a', { href: lenke('virksomhet', v.orgnr) }, adr.orgnr(v.orgnr))] : null, v.kode ? ['Kode', v.kode] : null].filter(Boolean);
       return h('div', { class: 'eier-verdi' }, h('span', { class: 'med-ikon' }, ikonEl('bygg'), navn),
         under.length ? h('span', { class: 'eier-under' }, under.map(([l, t], n) => [n ? ' · ' : '', l + ' ', h('span', { class: 'mono' }, t)])) : null);
     }
@@ -2577,7 +2577,7 @@ async function visEier(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span class="et-ledd">${etikettIkon('eier')}<span>Tjenesteeier</span></span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
-${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(adr.orgnr(e.orgnr))}</span></p>` : ''}
+${e.orgnr ? `<p class="ingress">Organisasjonsnummer <a class="mono" href="${lenke('virksomhet', e.orgnr)}">${esc(adr.orgnr(e.orgnr))}</a></p>` : ''}
 <p class="til-kart">${kartLenke('eier', e.id)}${folgKnapper('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
 ${fakta([[d.antall.tjenester, 'Tjenester'],
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}

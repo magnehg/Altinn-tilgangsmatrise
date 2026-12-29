@@ -109,7 +109,7 @@ export async function vis(rot, nr, x) {
   };
   const kortene = (virksomhet) => d.hvem.map((p, i) => [p, i]).filter(([p, i]) => !!p.nr === virksomhet && harKort(i)).sort((a, b) => gir[b[1]].alle - gir[a[1]].alle || sorter(a[0].navn, b[0].navn)).map(([p, i]) => kort(p, i)).join('');
 
-  const fakta = () => `<dl class="v-fakta"><div><dt>Organisasjonsform</dt><dd>${esc(valgt ? 'Underenhet' : d.form)}</dd></div><div><dt>Bransje</dt><dd>${denne.naring.map((n) => `<span>${esc(n.navn)} <small>(${esc(n.kode)})</small></span>`).join('') || 'Ikke registrert'}</dd></div>${denne.ansatte ? `<div><dt>Ansatte</dt><dd>${fmt(denne.ansatte)}</dd></div>` : ''}</dl>`;
+  const fakta = () => `<dl class="v-fakta"><div><dt>Organisasjonsform</dt><dd>${esc(valgt ? 'Underenhet' : d.form)}</dd></div><div><dt>Bransje</dt><dd>${denne.naring.map((n) => `<span>${esc(n.navn)} <small>(${esc(n.kode)})</small></span>`).join('') || 'Ikke registrert'}</dd></div>${denne.ansatte ? `<div><dt>Ansatte</dt><dd>${fmt(denne.ansatte)}</dd></div>` : ''}${d.eier.length ? `<div><dt>Tjenesteeier i Altinn</dt><dd>${d.eier.map((e) => `<span><a href="${lenke('eier', e.id)}">${esc(e.navn)}</a> <small>(${pl(e.tjenester, 'tjeneste', 'tjenester')})</small></span>`).join('')}</dd></div>` : ''}</dl>`;
   const rolleliste = () => `<h3>Roller</h3>${d.roller.length ? `<dl class="v-rolleliste">${d.roller.map((r) => `<div><dt>${kloss('rolle')}<span>${esc(r.navn)}</span></dt><dd>${r.hvem.map((i) => {
     const p = d.hvem[i];
     return `<span>${harKort(i) ? `<button type="button" class="v-lenke" data-til="${i}">${esc(p.navn)}</button>` : p.nr ? til(p) : esc(p.navn)}</span>`;

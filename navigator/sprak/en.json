@@ -2740,7 +2740,6 @@
  "virksomheter": "organizations",
  "Underenheten er slettet i Enhetsregisteret.": "The sub-unit has been deleted from the business register.",
  "Ditt arbeidsområde</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">": "Your workspace</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">",
- "Slå opp": "Look up",
  "Status på pakkene": "Package status",
  "har ingen tjenester": "have no services",
  "har ingen tjenester ennå": "have no services yet",
@@ -2785,5 +2784,8 @@
  "Din side": "Your page",
  "Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.": "Save favourites, build access profiles and get notified of changes.",
  "(max-width: 700px)": null,
- "Søk i Altinn-tilganger": "Search Altinn access"
+ "Søk i Altinn-tilganger": "Search Altinn access",
+ "Virksomheter</a>": "Businesses</a>",
+ "Organisasjonsnummer <a class=\"mono\" href=\"{0}\">{1}</a>": "Organization number <a class=\"mono\" href=\"{0}\">{1}</a>",
+ "Tjenesteeier i Altinn": "Service owner in Altinn"
 }

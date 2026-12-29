@@ -2740,7 +2740,6 @@
  "virksomheter": "verksemder",
  "Underenheten er slettet i Enhetsregisteret.": "Undereininga er sletta i Einingsregisteret.",
  "Ditt arbeidsområde</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">": "Ditt arbeidsområde</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">",
- "Slå opp": "Slå opp",
  "Status på pakkene": "Status på pakkane",
  "har ingen tjenester": "har ingen tenester",
  "har ingen tjenester ennå": "har ingen tenester enno",
@@ -2785,5 +2784,8 @@
  "Din side": "Di side",
  "Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.": "Lagre favorittar, bygg tilgangsprofilar og bli varsla om endringar.",
  "(max-width: 700px)": null,
- "Søk i Altinn-tilganger": "Søk i Altinn-tilgangar"
+ "Søk i Altinn-tilganger": "Søk i Altinn-tilgangar",
+ "Virksomheter</a>": "Verksemder</a>",
+ "Organisasjonsnummer <a class=\"mono\" href=\"{0}\">{1}</a>": "Organisasjonsnummer <a class=\"mono\" href=\"{0}\">{1}</a>",
+ "Tjenesteeier i Altinn": "Tenesteeigar i Altinn"
 }

@@ -36,6 +36,7 @@
  *   GET    /api/konto/folger                       favoritter og varsler: {hyppighet, punkter:[{type, id, navn, favoritt, varsel}]}
  *   PUT    /api/konto/folger                       {type, id, favoritt?, varsel?} og/eller {hyppighet: daglig|ukentlig} → som GET
  *   GET    /api/konto/nytt                         siste endringer i det kontoen følger: {folger, linjer}
+ *   GET    /api/konto/kall                         bare for den første skribenten: kall mot Altinn og treff per kjøring, nyeste først
  *   (passord, Google, Microsoft og Facebook: se innlogging.php)
  *   POST   /api/konto/varsler-av                   {token} fra e-posten: slår av alle varsler, uten innlogging
  *   GET    /api/eposter                            tekstene i e-postene løsningen sender, med eksempelverdier
@@ -2248,6 +2249,10 @@ function r_rute(array $d, string $m, bool $hode): array
             r_metode($m, ['POST']);
             return r_varsler_av();
         }
+        if ($n === 2 && $d[1] === 'kall') {
+            r_metode($m, ['GET']);
+            return r_kallogg();
+        }
         if ($n === 2 && $d[1] === 'nytt') {
             r_metode($m, ['GET']);
             return r_nytt_vis();
@@ -2529,10 +2534,25 @@ function r_konto_vis(): array
         }
     }
     usort($ws, fn($a, $b) => sammenlign_norsk($a['navn'], $b['navn']));
+    return [200, ['epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'arbeidsomrader' => $ws, 'innlogging' => r_innlogging_vis($k)]
+        + (r_driver($k) ? ['bruk' => r_bruk($k['id'])] : [])];
+}
+
+/** Er kontoen den som driver nettstedet, altså den første skribenten i konfig? */
+function r_driver(array $k): bool
+{
     $drift = array_key_first((array) rk()['skribenter']);
     $drift = is_int($drift) ? rk()['skribenter'][$drift] : $drift;
-    return [200, ['epost' => $k['epost'], 'kallenavn' => $k['kallenavn'] ?? '', 'arbeidsomrader' => $ws, 'innlogging' => r_innlogging_vis($k)]
-        + (strtolower(trim((string) $drift)) === $k['epost'] ? ['bruk' => r_bruk($k['id'])] : [])];
+    return strtolower(trim((string) $drift)) === $k['epost'];
+}
+
+/** Loggen over kall mot Altinn og treff (oppd_kallogg() i oppdater.php). */
+function r_kallogg(): array
+{
+    if (!r_driver(r_innlogget())) {
+        throw new RFeil('Bare den som driver nettstedet, kan se denne siden.', 403, 'ikke-drift');
+    }
+    return [200, ['kjoringer' => json_decode((string) @file_get_contents(rsti('oppdatering-kall.json')), true) ?: []]];
 }
 
 /** Tall for driftsansvarlig (den første skribenten) på Min side: hva andre har lagret, og e-postadressen til eierne som har laget profiler. Aldri navn på eller innhold i arbeidsområdene. */

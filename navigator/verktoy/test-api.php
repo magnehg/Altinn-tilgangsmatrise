@@ -98,6 +98,16 @@ foreach ([['2026-12-26 02:00', 'endring'], ['2026-12-26 04:00', 'full'], ['2026-
     sjekk("siste fulle henting 25.12. kl. 04.10, nå $na: $type", oppd_type(['sisteFulle' => $oslo('2026-12-25 04:10')], $plan, $oslo($na)) === $type);
 }
 sjekk('etter dagens fulle henting er resten av døgnet endringssjekker', oppd_type(['sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-27 02:59')) === 'endring');
+foreach (['2026-12-26', '2026-07-01'] as $dag) {
+    $ro = array_values(array_filter(range(6, 23), static fn($t) => oppd_type(['sisteFulle' => $oslo("$dag 04:10")], $plan, $oslo("$dag $t:01")) === 'roller'));
+    sjekk("rollesjekk $dag kl. 07, 09, 11, 13, 15 og 17, norsk tid", $ro === [7, 9, 11, 13, 15, 17], json_encode($ro));
+}
+sjekk('etter en rollesjekk som feilet: endringssjekk', oppd_type(['lyktes' => false, 'sisteType' => 'roller', 'sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-26 07:40')) === 'endring');
+$av = static fn(array $pk, array $regler): array => Navigatoren\Bygg\svaravtrykk(['areas' => [], 'packages' => [['id' => 'p', 'res' => $pk]], 'roles' => [['id' => 'r', 'pk' => ['x']]]], $regler, [['identifier' => 'a']]);
+sjekk('treff: rekkefølgen teller ikke, men endret, nytt og borte gjør det, og uten forrige kjøring er det ingen tall',
+    Navigatoren\Bygg\treff($av(['a', 'b'], ['a' => ['x' => ['read', 'write']]]), $av(['b', 'a'], ['a' => ['x' => ['write', 'read']]])) === ['lister' => 0, 'pakker' => 0, 'roller' => 0, 'ikoner' => 0, 'regler' => 0]
+    && Navigatoren\Bygg\treff($av(['a'], ['ny' => [], 'c' => ['x' => ['read']]]), $av(['b', 'a'], ['borte' => [], 'c' => []])) === ['lister' => 0, 'pakker' => 1, 'roller' => 0, 'ikoner' => 0, 'regler' => 3]
+    && Navigatoren\Bygg\treff($av([], []), null) === null);
 sjekk('uten tidligere kjøring: full henting med en gang', oppd_type([], $plan, time()) === 'full' && oppd_neste([], $plan) === 0);
 $feilet = ['lyktes' => false, 'sisteType' => 'full', 'sisteFulle' => $oslo('2026-12-25 04:10')];
 sjekk('etter en full henting som feilet: endringssjekk, og så full igjen', oppd_type($feilet, $plan, $oslo('2026-12-26 04:40')) === 'endring'

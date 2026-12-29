@@ -402,7 +402,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
+    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'kall', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
@@ -3765,6 +3765,7 @@ ${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect
 const BRUKERAGENT = 'tilganger.no/1.0 (+https://tilganger.no/kontakt)';
 /** Kallene serveren gjør til Altinn, i «Slik kommer dataene hit» og på kontaktsiden. */
 const ALTINN_KALL = `<h3>Hver time: ca. 10–20 kall</h3><p>Lister over pakker, roller, tjenester og endringer, og det som er endret siden sist.</p>
+<h3>Annenhver time fra 07 til 17: ca. 170 kall</h3><p>Da sjekker vi også hvilke pakker hver rolle gir. Pakkene sjekker vi hver time, med ett samlet kall.</p>
 <h3>Hver natt klokken 04: flere tusen kall</h3><p>Da henter vi alt på nytt.</p>
 <h3>Høyst 10 kall samtidig</h3><p>Det er ingen fast pause mellom kallene. Ber API-et oss om å vente (429), halverer vi antallet samtidige kall og venter så lenge det ber om, i høyst ett minutt.</p>`;
 function omDataflyt(varsler) {

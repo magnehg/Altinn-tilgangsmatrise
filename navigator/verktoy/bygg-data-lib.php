@@ -402,6 +402,7 @@ function altinn_url(string $url): string
  * 'raa' => true (svaret gis som tekst, '' for tom kropp, etter at JSON-en er sjekket; null som ellers for 400 og 404).
  * Med $valg['frist'] (microtime) startes ingen kall etter fristen, og heller ingen nye forsøk; jobbene som da ikke er
  * ferdige, står i $utsatt (indeksene) og har null i svaret. Kall som allerede går, får gå ferdig (høyst totaltid).
+ * Med 'kropp' (JSON) sendes kallet som POST.
  * Med 'reserve' (policy-reglene) hentes policyfilen (XACML) derfra når kallet gir 5xx: Altinns policy/rules svarer fast
  * med feil 500 for rundt 100 tjenester der policyfilen er i orden. Svarer heller ikke den, gjelder feilen som ellers, og neste
  * forsøk prøver begge på nytt.
@@ -444,7 +445,9 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 [$grense, $kuttet] = [$igjen, true];
             }
         }
-        $ch = curl_init(altinn_url(empty($reserve[$i]) ? $j['url'] : $j['reserve']));
+        $url = empty($reserve[$i]) ? $j['url'] : $j['reserve'];
+        kallteller($url);
+        $ch = curl_init(altinn_url($url));
         $id = spl_object_id($ch);
         unset($venteTid[$id]);
         curl_setopt_array($ch, [
@@ -468,6 +471,10 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 return strlen($linje);
             },
         ]);
+        if (isset($j['kropp'])) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $j['kropp']);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['User-Agent: ' . USER_AGENT, 'Accept: application/json', 'Content-Type: application/json']);
+        }
         curl_multi_add_handle($mh, $ch);
         $aktive[spl_object_id($ch)] = [$ch, $i, $n, $kuttet];
     };
@@ -605,6 +612,25 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     }
     sort($utsatt);
     return $svar;
+}
+
+/** Teller kallene til Altinn (også nye forsøk) per kategori. Uten $url gir den tallene og begynner på nytt. */
+function kallteller(?string $url = null): array
+{
+    static $n = [];
+    if ($url === null) {
+        [$ut, $n] = [$n, []];
+        return $ut;
+    }
+    $kat = match (true) {
+        str_starts_with($url, AM . 'accesspackages/package/'), $url === RR . 'bysubjects' => 'pakker',
+        str_starts_with($url, AM . 'roles/') => 'roller',
+        str_ends_with($url, '/policy'), str_ends_with($url, '/policy/rules') => 'regler',
+        str_starts_with($url, AM), str_starts_with($url, RR) => 'lister',
+        default => 'ikoner',
+    };
+    $n[$kat] = ($n[$kat] ?? 0) + 1;
+    return $n;
 }
 
 /** Tolker et svar fra hent_mange med 'raa' => true slik hent_mange ellers ville gjort: null, '' (tom kropp) gir [], ellers JSON. */
@@ -770,6 +796,42 @@ function lagre_regellager(string $fil, array $altinn, array $rules, array $rlist
         'ikoner' => (object) array_filter(array_column($altinn['areas'], 'icon', 'iconUrl'))]));
 }
 
+/** Avtrykk av svarene i de samme kategoriene som kallteller(). Rekkefølgen i et svar har ikke noe å si. */
+function svaravtrykk(array $altinn, array $rules, array $rlist): array
+{
+    $m = static fn(mixed $v): string => md5((string) json_encode($v));
+    $ut = ['lister' => [], 'pakker' => [], 'roller' => [], 'ikoner' => array_map($m, array_column($altinn['areas'], 'icon', 'iconUrl')), 'regler' => []];
+    foreach (avtrykk($rlist) as $id => $a) {
+        $ut['lister']["tjeneste:$id"] = $a;
+    }
+    foreach ($altinn['packages'] as $p) {
+        $ut['lister']['pakke:' . $p['id']] = $m(array_diff_key($p, ['res' => 1]));
+        $ut['pakker'][$p['id']] = $m(sortert($p['res']));
+    }
+    foreach ($altinn['roles'] as $r) {
+        $ut['lister']['rolle:' . $r['id']] = $m(array_diff_key($r, ['pk' => 1]));
+        $ut['roller'][$r['id']] = $m(sortert($r['pk']));
+    }
+    foreach ($rules as $id => $r) {
+        $r = array_map(sortert(...), (array) $r);
+        ksort($r);
+        $ut['regler'][$id] = $m($r);
+    }
+    return $ut;
+}
+
+/** Treff per kategori: svar som er nye, borte eller annerledes enn i forrige kjøring. null når det ikke finnes noen forrige. */
+function treff(array $ny, mixed $for): ?array
+{
+    if (!is_array($for)) {
+        return null;
+    }
+    foreach ($ny as $kat => $a) {
+        $ny[$kat] = count(array_diff_assoc($a, $for[$kat] ?? [])) + count(array_diff_key($for[$kat] ?? [], $a));
+    }
+    return $ny;
+}
+
 function les_regellager(string $fil): ?array
 {
     $l = json_decode((string) @file_get_contents($fil), true);
@@ -778,7 +840,7 @@ function les_regellager(string $fil): ?array
 
 /**
  * Endringssjekk: svarene fra forrige kjøring, med det som står i Altinns liste over endrede koblinger (resource/updated)
- * siden da i 'endret' (urn → true, både tjenester og pakker). Mangler lageret eller listen, er svaret null, og da hentes alt.
+ * siden da i 'endret' (urn → true, både tjenester og pakker), og pakkene som har fått andre tjenester. Mangler lageret eller listen, er svaret null, og da hentes alt.
  */
 function endringer_siden(string $fil, array $valg): ?array
 {
@@ -802,7 +864,37 @@ function endringer_siden(string $fil, array $valg): ?array
         }
         $url = g(g($svar, 'links'), 'next');
     }
+    $l['endret'] += endrede_pakker($l, $valg);
     return $l;
+}
+
+/**
+ * Pakkene som har andre tjenester enn sist, urn → true. Ett samlet oppslag (resource/bysubjects) i stedet for ett kall per
+ * pakke; det gir bare id-ene, så de endrede pakkene hentes enkeltvis etterpå. Svarer det ikke, gjelder listen over endringer.
+ */
+function endrede_pakker(array $l, array $valg): array
+{
+    if (count($l['pakkeurner'] ?? []) !== count($l['pakker'] ?? [])) {
+        return []; // lagret av en eldre utgave
+    }
+    $svar = hent_mange([['url' => RR . 'bysubjects', 'kropp' => (string) json_encode($l['pakkeurner']), 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 60]], $valg)[0];
+    if (!er_liste(g($svar, 'data'))) {
+        logg($valg, 'Merk: det samlede oppslaget for pakkene kunne ikke hentes; bruker bare listen over endringer.');
+        return [];
+    }
+    $na = [];
+    foreach ($svar['data'] as $x) {
+        $na[$x['subject']['urn']] = array_column($x['resources'], 'value');
+    }
+    $endret = [];
+    foreach (array_combine($l['pakkeurner'], $l['pakker']) as $urn => $tekst) {
+        $R = [];
+        if (sortert(array_unique(legg_til_pakketjenester($R, dekod_svar($tekst)))) !== sortert(array_unique($na[$urn] ?? []))) {
+            $endret[$urn] = true;
+        }
+    }
+    logg($valg, sprintf('Endringssjekk: %d av %d pakker har fått andre tjenester.', count($endret), count($l['pakker'])));
+    return $endret;
 }
 
 /**
@@ -829,8 +921,8 @@ function uendrede_regler(?array $l, array $ids, array $rlist, array $valg): arra
 
 /**
  * Svarene som ikke er endret siden forrige kjøring, indeks → svar for pakkene ($pk), rollene og ikonene. Altinn sier ikke fra
- * når en rolle får andre pakker eller et ikon tegnes om på samme adresse; det kommer med den fulle hentingen kl. 04. Er det
- * kommet en ny pakke eller tatt bort en, hentes alle rollene.
+ * når en rolle får andre pakker eller et ikon tegnes om på samme adresse; rollene hentes derfor i rollesjekken, og alt
+ * kl. 04. Er det kommet en ny pakke eller tatt bort en, hentes alle rollene.
  */
 function uendrede_lister(?array $l, array $pk, array $roles, array $ikonurler): array
 {
@@ -1120,6 +1212,9 @@ function hent_alt(?string $lagre, array $valg): array
     $pk = pakkeliste($export);
     [$jobber, $plass] = ikonjobber(omrader_fra($pk));
     $lager = empty($valg['bare_endringer']) ? null : endringer_siden($valg['regellager'], $valg);
+    if ($lager && !empty($valg['alle_roller'])) {
+        $lager['roller'] = [];
+    }
     $kjent = uendrede_lister($lager, $pk, $roles, array_column($jobber, 'url'));
     logg($valg, 'Henter tjenester per pakke …');
     $pres = hent_resten(array_map(static fn($t) => ['url' => pakke_url($t), 'type' => 'json', 'forsok' => 4, 'tidsavbrudd' => 60], $pk),
@@ -2647,15 +2742,20 @@ function bygg_kjor(array $valg): array
         }
         $mappe = publiser($data, $ut, !empty($valg['versjonert']));
         $t2 = microtime(true);
+        $treff = null;
         if (isset($valg['regellager'])) {
             try {
                 lagre_regellager($valg['regellager'], ...$kilder);
+                $avtrykk = svaravtrykk(...array_slice($kilder, 0, 3));
+                $fil = dirname($valg['regellager']) . '/oppdatering-avtrykk.json';
+                $treff = treff($avtrykk, json_decode((string) @file_get_contents($fil), true));
+                trinn_skriv($fil, (string) json_encode($avtrykk));
             } catch (ByggFeil $e) {
                 logg_feil($valg, 'Merk: ' . $e->getMessage() . ' Neste endringssjekk henter mer enn nødvendig.');
             }
         }
         logg($valg, sprintf('Skrev %s: %s', $ut, json_skriv_luftig($data['meta']['antall'])));
-        return ['ut' => $ut, 'mappe' => $mappe, 'antall' => $data['meta']['antall'], 'advarsler' => $advarsler,
+        return ['ut' => $ut, 'mappe' => $mappe, 'antall' => $data['meta']['antall'], 'advarsler' => $advarsler, 'treff' => $treff,
             'tid_henting' => $t1 - $t0, 'tid_bygg' => $t2 - $t1];
     } finally {
         flock($las, LOCK_UN);

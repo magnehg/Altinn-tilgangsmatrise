@@ -12,7 +12,8 @@
  *   5. regler     policy-reglene for hver tjeneste (rundt 3 400 kall: tjenesteregisteret pluss tjenestene
  *                 fra pakkene; det tyngste)
  *   6. bygg       sammenstilling, kontroller, maksFall og bytte av data/.aktiv, i et eget ping
- * En endringssjekk tar uendrede svar fra forrige kjøring og henter bare resten i trinn 2–5 (oftest ingen til noen få).
+ * En endringssjekk tar uendrede svar fra forrige kjøring og henter bare resten i trinn 2–5 (oftest ingen til noen få). En
+ * rollesjekk gjør det samme, men henter alle rollene.
  * Hvert ping arbeider i høyst tidPerKall sekunder. Kall som går når fristen nås, får gå ferdig, men ingen kall (heller
  * ikke et nytt forsøk) varer forbi start + tidPerKall + kallTidsavbrudd ('slutt' i hent_mange); et kall som blir kuttet
  * der, tas i neste ping. Et ping varer altså høyst tidPerKall + kallTidsavbrudd sekunder pluss lagring.
@@ -75,7 +76,7 @@ function trinn_forkast(string $A): void
     }
 }
 
-/** Starter en ny runde i en tom arbeidsmappe. $type: 'full' eller 'endring' (bare reglene som er endret, hentes). */
+/** Starter en ny runde i en tom arbeidsmappe. $type: 'full', 'endring' eller 'roller' (se oppd_type() i api/oppdater.php). */
 function trinn_ny_runde(string $A, string $type = 'full'): array
 {
     trinn_forkast($A);
@@ -162,7 +163,7 @@ function trinn_hentevalg(array $valg, float $frist, array $k): array
 function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $frist): array
 {
     // Listen over endringer først, mens pinget har god tid: uten den hentes alt.
-    $lager = ($r['type'] ?? 'full') === 'endring' ? endringer_siden($valg['regellager'], ['frist' => null] + trinn_hentevalg($valg, $frist, $k)) : null;
+    $lager = ($r['type'] ?? 'full') !== 'full' ? endringer_siden($valg['regellager'], ['frist' => null] + trinn_hentevalg($valg, $frist, $k)) : null;
     // Deretter det tyngste: tjenesteregisteret (rundt 10 MB) kan få hele pinget pluss ett vanlig kalls tid.
     $tot = (int) $k['tidPerKall'] + (int) $k['kallTidsavbrudd'];
     $jobb = static fn(string $url) => ['url' => $url, 'type' => 'json', 'raa' => true, 'forsok' => 2,
@@ -189,6 +190,9 @@ function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $fris
     trinn_skriv($A . '/jobber-ikoner.json', trinn_json(array_map(static fn($j) => $j['url'], $ikonjobber)));
     trinn_skriv($A . '/ressurs-ider.json', trinn_json(ressurs_ider($rlist)));
     if ($lager) {
+        if ($r['type'] === 'roller') {
+            $lager['roller'] = [];
+        }
         foreach (uendrede_lister($lager, $pk, $roles, array_column($ikonjobber, 'url')) as $trinn => $bit) {
             trinn_skriv_bit("$A/$trinn-00000-000.json", $bit);
         }
@@ -278,7 +282,7 @@ function trinn_forbered_regler(string $A, array $r, array $valg): void
     $pres = array_map(static fn($t) => dekod_svar($t), trinn_resultater($A, 'pakker', $antall));
     $ids = regel_ider(trinn_les_json($A . '/ressurs-ider.json'), $pres);
     unset($pres);
-    if (($r['type'] ?? 'full') === 'endring') {
+    if (($r['type'] ?? 'full') !== 'full') {
         $lager = is_file($A . '/endret.json') ? les_regellager($valg['regellager']) : null; // uten listen over endringer hentes alle
         if ($lager) {
             $lager['endret'] = array_fill_keys(trinn_les_json($A . '/endret.json'), true);
@@ -366,6 +370,10 @@ function trinn_arbeid(string $A, array $r, array $k, array $valg): array
         [$utfall, $melding, $res, $harde] = trinn_steg($A, $r, $k, $valg, $hentet);
     } catch (ByggFeil $e) {
         [$utfall, $melding, $res, $harde] = ['feilet', $e->getMessage(), null, []];
+    }
+    // shortcut: kallene i et ping som blir drept, telles ikke; lagre tallene per bit hvis loggen må være nøyaktig
+    foreach (kallteller() as $kat => $n) {
+        $r['kall'][$kat] = ($r['kall'][$kat] ?? 0) + $n;
     }
     if ($hentet) {
         $r['tidHenting'] = round((float) $r['tidHenting'] + microtime(true) - $t0, 1);

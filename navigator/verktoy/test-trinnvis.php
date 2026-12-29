@@ -452,7 +452,7 @@ styr([]);
 [$r] = ping('?tving=endring');
 [, $st] = ping_til_ferdig();
 $uten = $antallKall() - $forAlle;
-sjekk('endringssjekk uten endringer: bare de 8 faste kallene, og dataene er byte-like', ($st['lyktes'] ?? null) === true && $uten === 8
+sjekk('endringssjekk uten endringer: bare de 9 faste kallene, og dataene er byte-like', ($st['lyktes'] ?? null) === true && $uten === 9
     && !sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER), "$uten kall " . json_encode($st));
 // Én tjeneste får nye regler og står i endringslisten; en annen får ny tittel i tjenesteregisteret.
 $svarfil = static fn(string $url): string => "$TMP/svar/" . sha1(substr($url, strlen('https:/')));
@@ -483,8 +483,9 @@ foreach (pakkeliste(json_decode((string) file_get_contents($svarfil(AM . 'access
 }
 foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis' => $standard] as $modus => $cfg) {
     copy("$TMP/lagring/oppdatering-regler.json", "$TMP/regler-for.json");
+    copy("$TMP/lagring/oppdatering-avtrykk.json", "$TMP/avtrykk-for.json");
     $konfig($cfg);
-    styr(['endret' => [$ider[50]], 'endretPakke' => [$pakke]]);
+    styr(['endret' => [$ider[50]]]); // pakken finnes bare med det samlede oppslaget
     $for = $antallKall();
     ping('?tving=endring');
     $modus === 'trinnvis' && ping_til_ferdig();
@@ -495,8 +496,40 @@ foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis
     $ny = json_decode((string) file_get_contents(aktiv_datamappe("$KOPI/data") . '/tjenester.json'), true);
     sjekk("endringssjekk ($modus): nye regler, ny tittel og endret pakke kommer med, bare tre kall mer, og dataene er som en full henting", !$avvik
         && $n === $uten + 3 && ($ny[$tittelId]['tittel'] ?? '') === 'Ny tittel fra testen', "$n kall, uten endringer $uten; " . implode(', ', $avvik));
+    $kl = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-kall.json"), true)[0];
+    sjekk("loggen over kall ($modus): riktig antall kall og treff per kategori", $kl['type'] === 'endring' && $kl['lyktes'] && array_sum($kl['kall']) === $n
+        && $kl['kall']['pakker'] === 2 && $kl['kall']['regler'] === 2 && $kl['treff']['pakker'] === 1 && $kl['treff']['regler'] === 1 && $kl['treff']['lister'] === 1
+        && $kl['treff']['roller'] === 0 && $kl['treff']['ikoner'] === 0, json_encode($kl));
+    copy("$TMP/avtrykk-for.json", "$TMP/lagring/oppdatering-avtrykk.json");
     copy("$TMP/regler-for.json", "$TMP/lagring/oppdatering-regler.json"); // så begge modusene starter fra det samme
 }
+// En rolle mister den siste pakken sin. Bare rollesjekken finner det.
+$rolle = null;
+foreach ($alleRoller = json_decode((string) file_get_contents($svarfil(AM . 'roles')), true) as $x) {
+    $gammelRolle = (string) @file_get_contents($rofil = $svarfil(rolle_url($x)));
+    if (count($innhold = json_decode($gammelRolle, true) ?: []) > 5) {
+        file_put_contents($rofil, json_encode(array_slice($innhold, 0, -1)));
+        break;
+    }
+}
+$styrt = ['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis' => $standard];
+foreach ($styrt as $modus => $cfg) {
+    $konfig($cfg);
+    styr([]);
+    foreach (['endring' => 0, 'roller' => 1] as $type => $treff) {
+        ping("?tving=$type");
+        $modus === 'trinnvis' && ping_til_ferdig();
+        $kl = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-kall.json"), true)[0];
+        sjekk("$type ($modus): " . ($treff ? 'alle rollene hentes, og den endrede rollen er et treff' : 'finner ikke at en rolle har mistet en pakke'), $kl['type'] === $type && $kl['lyktes']
+            && ($kl['treff']['roller'] ?? null) === $treff && ($kl['kall']['roller'] ?? 0) === ($treff ? count($alleRoller) : 0) && ($kl['kall']['pakker'] ?? 0) < 3, json_encode($kl));
+    }
+    $modus === 'samlet' && file_put_contents($rofil, $gammelRolle);
+    if ($modus === 'samlet') {
+        ping('?tving=roller');
+        file_put_contents($rofil, json_encode(array_slice($innhold, 0, -1)));
+    }
+}
+file_put_contents($rofil, $gammelRolle);
 sjekk('status: en endringssjekk endrer ikke tidspunktet for siste fulle henting', is_string(status()['sisteFulle'] ?? null)
     && strtotime(status()['sisteFulle']) < strtotime(status()['sisteVellykkede']), json_encode(status()));
 unlink("$TMP/lagring/oppdatering-regler.json");

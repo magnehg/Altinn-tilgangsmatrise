@@ -2795,5 +2795,6 @@
  "{0} satt til «{1}»": "{0} set to ‘{1}’",
  "endret enkelttilgang eller synlighet for {0}": "changed single right or visibility for {0}",
  "endringer hos {0}": "changes to {0}",
- "{0} andre": "{0} others"
+ "{0} andre": "{0} others",
+ "Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)": "Whether you have seen the figure on the front page: it is open on your first visit (1 once shown)"
 }

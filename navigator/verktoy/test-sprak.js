@@ -63,6 +63,14 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     sjekk(`${sti} på engelsk uten å bli for bred`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   const dagene = (l) => p.context().addCookies([{ name: 'sprak', value: l, url: BASIS }]).then(() => p.goto(BASIS + '/')).then(() => p.waitForSelector('.endr-dagen')).then(() => p.locator('.endr-dagen').allInnerTexts()).then((t) => t.join(' '));
+  {
+    // Rettet nynorsk i beskrivelsene (api/rettet-nn.json) legges over teksten fra Altinn; navnet er som i Altinn.
+    const fra = require('../data/sprak-nn.json').pakker, rettet = require('../api/rettet-nn.json');
+    const [id, [navn, om]] = Object.entries(fra).find(([, t]) => t[0] && rettet[t[1]]);
+    const { j } = await hent('pakke/' + id, 'nn');
+    const x = j.pakke || j;
+    sjekk('nynorsk: beskrivelsen er den rettede, og navnet er som i Altinn', x.beskrivelse === rettet[om] && x.navn === navn, JSON.stringify([id, x.navn, x.beskrivelse]));
+  }
   await p.goto(BASIS + '/'); await p.waitForSelector('.endr-dagen');
   const [paaEn, paaNn] = [await p.locator('.endr-dagen').allInnerTexts().then((t) => t.join(' ')), await dagene('nn')];
   sjekk('siste endringer på forsiden er oversatt, også «og» i oppramsinger', /services?/.test(paaEn) && !/ tjenester? | og /.test(paaEn) && /tenester?/.test(paaNn) && !/ tjenester? | and /.test(paaNn), [paaEn, paaNn].join(' | '));

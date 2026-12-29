@@ -837,9 +837,13 @@ const grafen = (side) => side.evaluate(() => {
     };
   });
   {
-    const synes = () => side.isVisible('#forside-figur .tf-rute'), lukket = !await synes();
-    await side.click('#forside-figur > summary');
-    sjekk('forsiden: figuren er en lukket linje som åpnes med et klikk', lukket && await synes());
+    const fk = await nettleser.newContext(), fp = await fk.newPage(), synes = async () => { await fp.waitForSelector('#forside-figur'); return fp.isVisible('#forside-figur .tf-rute'); };
+    await fp.goto(BASIS + '/'); const forste = await synes();
+    await fp.reload(); const andre = await synes();
+    await fp.click('#forside-figur > summary'); const klikk = await synes();
+    sjekk('forsiden: figuren står åpen ved første besøk, og er en lukket linje som åpnes med et klikk etterpå', forste && !andre && klikk, [forste, andre, klikk].join());
+    await fk.close();
+    await apneFigur(side);
     const f = await figurSjekk(side);
     sjekk('figuren: tre spørsmål som overskrifter i én rad og innholdet under, venstre mot høyre', f.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && f.sp.every((x) => x.tag === 'H3' && x.y === f.sp[0].y)
       && f.x.every((k) => k.length === 2) && Math.max(...f.x[0]) < Math.min(...f.x[1]) && Math.max(...f.x[1]) < Math.min(...f.x[2]), JSON.stringify([f.sp, f.x]));
@@ -1702,8 +1706,8 @@ const grafen = (side) => side.evaluate(() => {
     await es.goto(BASIS + '/'); await es.waitForSelector('#forside-endr-t');
     const dager = await es.evaluate(() => [...document.querySelectorAll('[aria-labelledby="forside-endr-t"] li')].map((x) => [...x.children].map((y) => y.textContent).join(': ')).join(' | '));
     sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste og 1 tjeneste satt til «Fullført»: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
-    await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2) a'); await es.waitForSelector('#endr-liste section');
-    sjekk('forsiden: en dag i siste endringer åpner den dagen i loggen', await es.waitForFunction(() => document.activeElement.id === 'd-2026-11-29', null, { timeout: 5000 }).then(() => true, () => false), es.url());
+    await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2)', { force: true }); await es.waitForSelector('#endr-liste section');
+    sjekk('forsiden: hele listen med siste endringer er én lenke til Endringer', new URL(es.url()).pathname === '/endringer', es.url());
     await es.goto(BASIS + '/#/pakke/regnskapsforer-lonn'); await es.waitForSelector('#nytt li');
     sjekk('Nytt og endringer: hver rad har ikon', await es.evaluate(() => { const n = document.querySelectorAll('#nytt li > time').length; return n > 0 && document.querySelectorAll('#nytt .nytt-rad > .rad-ik svg').length === n; }));
     sjekk('Nytt og endringer: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));

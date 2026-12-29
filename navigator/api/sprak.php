@@ -16,7 +16,7 @@ function sprak(): ?string
 /** Endres når noe av det språket bygger på, endres. Til ETag og hurtigbufferen. */
 function sprakversjon(): string
 {
-    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', datamappe() . '/sprak-' . sprak() . '.json']));
+    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', __DIR__ . '/rettet-' . sprak() . '.json', datamappe() . '/sprak-' . sprak() . '.json']));
 }
 
 /** [faste tekster, [mønster, oversettelse] for tekstene med {0}] */
@@ -61,8 +61,20 @@ function tr_tekst(string $t): string
 function sprak_navn(): array
 {
     static $n = null;
-    return $n ??= (json_decode((string) @file_get_contents(datamappe() . '/sprak-' . sprak() . '.json'), true) ?: [])
-        + ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
+    if ($n === null) {
+        $n = (json_decode((string) @file_get_contents(datamappe() . '/sprak-' . sprak() . '.json'), true) ?: [])
+            + ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
+        // Rettet språk i beskrivelsene, med teksten fra Altinn som nøkkel: endrer etaten teksten, vises den nye. Navnene står som i Altinn.
+        $rettet = json_decode((string) @file_get_contents(__DIR__ . '/rettet-' . sprak() . '.json'), true) ?: [];
+        foreach ($rettet ? ['omrader', 'pakker', 'roller', 'tjenester'] : [] as $f) {
+            foreach ($n[$f] as $id => $t) {
+                foreach ($t as $i => $x) {
+                    $n[$f][$id][$i] = $i > 0 ? $rettet[$x] ?? $x : $x;
+                }
+            }
+        }
+    }
+    return $n;
 }
 
 /** Dataene fra bygg_indekser() med navn og beskrivelser på språket. */

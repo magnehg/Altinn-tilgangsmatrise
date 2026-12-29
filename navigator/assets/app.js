@@ -22,6 +22,7 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
+  figurVist: 'navigator-figur-vist', // figuren på forsiden står åpen til den er vist ved ett besøk
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
@@ -351,7 +352,7 @@ function lesRute() {
   const lm = /^(omrader|pakker|tjenester|rolleliste)(?:\?(.*))?$/s.exec(hs);
   if (lm) return { type: 'liste', side: lm[1], q: lm[2] || '' };
   const nm = /^endringer(?:\?(.*))?$/s.exec(hs);
-  if (nm) return { type: 'endringer', q: nm[1] || '', del: new URLSearchParams(nm[1]).get('dag') };
+  if (nm) return { type: 'endringer', q: nm[1] || '' };
   const sm = /^sammenlign(?:\?(.*))?$/s.exec(hs);
   if (sm) return { type: 'sammenlign', q: sm[1] || '' };
   const pm = /^pakkestatus(?:\?(.*))?$/s.exec(hs);
@@ -1233,6 +1234,7 @@ function initVindusbredde() {
   window.addEventListener('resize', sett);
 }
 
+let figurApen = !les(NOKLER.figurVist, ''); // gjelder til siden lastes på nytt, eller til brukeren åpner eller lukker
 /** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden: Hvem gir? Hva gis? Hva gir det? Den som er oppført med en
  *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
@@ -1348,7 +1350,7 @@ async function visStart(nr) {
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Finn virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 <a class="snarvei" href="#/roller/min-side">${$('#konto-knapp > svg').outerHTML}<span class="snarvei-navn">Din side</span>${ikon.hoyre}<span class="snarvei-om">Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.</span></a>
 </nav>
-<details class="kort forside-figur" id="forside-figur"${$('#forside-figur')?.open ? ' open' : ''}><summary><span class="tf-kort" aria-hidden="true">${['register', 'pakke', 'tjenester'].map((k) => kloss(k)).join(ikon.hoyre)}</span><span><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2><span class="tf-under">Hvem gir, hva gis, og hva gir det?</span></span>${ikon.apne}</summary>
+<details class="kort forside-figur" id="forside-figur"${figurApen ? ' open' : ''}><summary><span class="tf-kort" aria-hidden="true">${['register', 'pakke', 'tjenester'].map((k) => kloss(k)).join(ikon.hoyre)}</span><span><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2><span class="tf-under">Hvem gir, hva gis, og hva gir det?</span></span>${ikon.apne}</summary>
 ${tilgangsfigur()}</details>
 <div class="forside-kol"><div>
 ${forsideNytt(logg)}
@@ -1361,6 +1363,8 @@ ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomh
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div></div>`;
+  $('#forside-figur').addEventListener('toggle', (e) => { figurApen = e.target.open; });
+  lagre(NOKLER.figurVist, '1');
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -3509,7 +3513,7 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
   const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><a href="#/endringer?dag=${dag}">${kortDato(dag)}</a>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
@@ -3908,6 +3912,7 @@ async function visOm(rute, nr) {
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester tilgangsprofilen gir» vises alfabetisk eller tematisk'],
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
+    [NOKLER.figurVist, 'Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)'],
     [NOKLER.kartBredde, 'Figurer: standard bredde (0) eller hele bredden (1, standard)'],
   ];
   $('#innhold').innerHTML = `<div class="inn om">
@@ -4196,8 +4201,8 @@ async function vis({ filterEndring = false } = {}) {
   const smal = matchMedia('(max-width: 900px)').matches;
   kortPlass = sammePakke && rute.tj ? Math.max(0, 16 - $('.kolonner').getBoundingClientRect().top) : 0;
   holdKort();
-  if (['om', 'tips', 'endringer'].includes(rute.type) && rute.del) {
-    const hd = $((rute.type === 'endringer' ? '#d-' : '#h-') + CSS.escape(rute.del));
+  if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
+    const hd = $('#h-' + CSS.escape(rute.del));
     if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {

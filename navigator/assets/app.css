@@ -1138,9 +1138,13 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
-.endr-dagen { padding: 2px 0 12px; }
-.endr-dagen > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-.endr-dagen > a + .endr-under { color: var(--ink); }
+.endr-dagen { padding: 12px 0; }
+.endr-dagen > strong { font-weight: 600; }
+.endr-dagen > strong + .endr-under { color: var(--ink); }
+/* hele listen er trykkflate for «Alle endringer» */
+[aria-labelledby="forside-endr-t"] { position: relative; }
+[aria-labelledby="forside-endr-t"]:hover { background: var(--l1); }
+[aria-labelledby="forside-endr-t"] > p > a::after { content: ''; position: absolute; inset: 0; }
 .endr-dagen > .endr-under + .endr-under { margin-top: 4px; }
 /* #/endringer og #/tips */
 .endr-linje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 0; font-size: 15px; color: var(--muted); position: relative; }

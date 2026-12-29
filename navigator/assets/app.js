@@ -22,11 +22,11 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
-  innloggingsboks: 'navigator-innloggingsboks', // «Ikke nå» i boksen om innlogging på forsiden
+  innloggingsboks: 'navigator-innloggingsboks', // krysset i boksen om innlogging på forsiden
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.29.0';
+const APPVERSJON = '0.29.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1367,15 +1367,15 @@ ${tilgangsfigur()}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
-  $('#hoyre').innerHTML = `<div class="inn forside-hoyre"><section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
+  $('#hoyre').innerHTML = `<div class="inn forside-hoyre">${folgInnlogget() || les(NOKLER.innloggingsboks, '') ? '' : `<section class="innlogging-boks" aria-labelledby="innlogging-t"><div><h2 id="innlogging-t">Få din egen side</h2>
+<p>Lagre favoritter, bli varslet om endringer og bygg egne tilgangsprofiler.</p></div>${kloss('arbeid')}
+<p class="knapperad"><a class="knapp" href="#/roller/logg-inn">Logg inn eller registrer deg</a></p><button type="button" class="lukk" data-skjul-innlogging aria-label="Skjul boksen"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></section>`}
+<section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
-${folgInnlogget() || les(NOKLER.innloggingsboks, '') ? '' : `<section class="ogsa innlogging-boks" aria-labelledby="innlogging-t"><h2 id="innlogging-t">Få din egen side</h2>
-<p>Lagre favoritter, følg med på endringer og bygg egne tilgangsprofiler.</p>
-<p class="knapperad"><a class="knapp" href="#/roller/logg-inn">Logg inn eller registrer deg</a><button type="button" class="tf-lenkeknapp" data-skjul-innlogging>Ikke nå</button></p></section>`}
 ${forsideNytt(logg)}
 <section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler på tilgangspakker, roller og tjenester</h2></div>
 <ul>

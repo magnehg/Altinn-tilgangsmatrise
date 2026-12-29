@@ -26,7 +26,8 @@
   "ukjente-koder": "<span>15 rollekoder</span>",
   "pakkekoder": "<span>2</span>",
   "liste-pakkekoder": "<span><code class=\"mono\">rapportering-statistikk</code>, <code class=\"mono\">regnskap-okonomi-rapport</code></span>",
-  "liste-koder": "<span><code class=\"mono\">dibk</code>, <code class=\"mono\">oed</code>, <code class=\"mono\">oed:<wbr>proxy</code>, <code class=\"mono\">urn:<wbr>altinn:<wbr>digitaltdodsbo:<wbr>superadmin</code>, <code class=\"mono\">dsb</code>, <code class=\"mono\">rpkrt</code>, <code class=\"mono\">brg</code>, <code class=\"mono\">sens01</code>, <code class=\"mono\">apiadnuf</code></span>"
+  "liste-koder": "<span><code class=\"mono\">dibk</code>, <code class=\"mono\">oed</code>, <code class=\"mono\">oed:<wbr>proxy</code>, <code class=\"mono\">urn:<wbr>altinn:<wbr>digitaltdodsbo:<wbr>superadmin</code>, <code class=\"mono\">dsb</code>, <code class=\"mono\">rpkrt</code>, <code class=\"mono\">brg</code>, <code class=\"mono\">sens01</code>, <code class=\"mono\">apiadnuf</code></span>",
+  "uten-gruppe": "<span>442</span>"
  },
  "kapitler": [
   {
@@ -67,7 +68,7 @@
   {
    "id": "om-mangler",
    "tittel": "Kjente mangler",
-   "html": "<ul><li><span data-fast=\"uten-regler\"></span> av <span data-fast=\"antall-tjenester\"></span> tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.</li><li><span data-fast=\"ukjente-koder\"></span> i tjenestenes regler finnes ikke i rollelisten i Altinn. 4 av dem er roller i Digitalt dødsbo og vises med lesbart navn. <span data-fast=\"pakkekoder\"></span> er id-er for tilgangspakker brukt som rollekode (<span data-fast=\"liste-pakkekoder\"></span>), trolig feil i tjenestens regel. Resten er interne koder eller koder ingen kan ha (<span data-fast=\"liste-koder\"></span>). Disse vises ikke som roller, bare under «Alle» i detaljkortet for tjenesten.</li><li>Tilgangspakker per rolle er hentet for én organisasjonsform (variant KOMM). For noen roller gir andre organisasjonsformer andre pakker; for eksempel står tilgangspakken Forretningsforer eiendom ikke på rollen Forretningsfører, og to tilgangspakker for norskregistrerte utenlandske foretak (NUF) står ikke på noen rolle.</li></ul>"
+   "html": "<ul><li><span data-fast=\"uten-regler\"></span> av <span data-fast=\"antall-tjenester\"></span> tjenester har ingen policy-regler i kildene. For dem vet vi ikke hvilke pakker og roller som gir hvilke handlinger.</li><li><span data-fast=\"ukjente-koder\"></span> i tjenestenes regler finnes ikke i rollelisten i Altinn. 4 av dem er roller i Digitalt dødsbo og vises med lesbart navn. <span data-fast=\"pakkekoder\"></span> er id-er for tilgangspakker brukt som rollekode (<span data-fast=\"liste-pakkekoder\"></span>), trolig feil i tjenestens regel. Resten er interne koder eller koder ingen kan ha (<span data-fast=\"liste-koder\"></span>). Disse vises ikke som roller, bare under «Alle» i detaljkortet for tjenesten.</li><li><span data-fast=\"uten-gruppe\"></span> tjenester har verken målgruppe eller tilgangspakke. De står i en egen liste: <a href=\"#/tjenester?gjelder=ingen\">Mangler opplysninger</a>.</li><li>Tilgangspakker per rolle er hentet for én organisasjonsform (variant KOMM). For noen roller gir andre organisasjonsformer andre pakker; for eksempel står tilgangspakken Forretningsforer eiendom ikke på rollen Forretningsfører, og to tilgangspakker for norskregistrerte utenlandske foretak (NUF) står ikke på noen rolle.</li></ul>"
   },
   {
    "id": "om-egne-roller",

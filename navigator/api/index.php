@@ -75,7 +75,7 @@ const DETALJFIL = 'tjenester-detaljer';
 // Datakart: ferdig serialisert JSON som sendes som den er.
 const KARTFIL = 'kart';
 // Økes når strukturen i de bufrede indeksene endres, så gamle cachefiler ikke brukes.
-const INDEKSVERSJON = 10;
+const INDEKSVERSJON = 11;
 // Petrol er standard. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -391,6 +391,11 @@ function mangler_gruppe(array $t): bool
     return ($t['grupper'] ?? []) === [];
 }
 
+function gjelder_begge(array $t): bool
+{
+    return count($t['grupper']) > 1;
+}
+
 /** Gruppene i roller.json som hører til privatpersoner; alle andre roller hører til virksomheter. */
 const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
 
@@ -628,7 +633,8 @@ function utvalg(array $D, array $f): array
         $omrader += $n > 0 ? 1 : 0;
     }
     // Enkelttilganger: tjenester som kan delegeres enkeltvis, med valgt «Gjelder for» (som /api/enkelttilganger).
-    // enkelttilgangerPer: tallene i boksene på forsiden, uansett «Data for». utenGruppe: de som ikke kan knyttes til noen gruppe.
+    // enkelttilgangerPer: tallene i boksene på forsiden, uansett «Data for». begge: de som telles i begge. ingen: de som ikke
+    // kan knyttes til noen gruppe.
     $delegerbare = array_filter($D['tjenester'], static fn($t) => !empty($t['enkeltvis']));
     $enkelt = static fn(?string $g): int => count(array_filter($delegerbare, static fn($t) => $g === null || in_array($g, $t['grupper'], true)));
     return [
@@ -636,7 +642,8 @@ function utvalg(array $D, array $f): array
         'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
         'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt($f['gruppe']),
         'enkelttilgangerPer' => ['Organisasjon' => $enkelt('Organisasjon'), 'Person' => $enkelt('Person')],
-        'utenGruppe' => ['tjenester' => count(array_filter($D['tjenester'], 'mangler_gruppe')), 'enkelttilganger' => count(array_filter($delegerbare, 'mangler_gruppe'))],
+        'begge' => ['tjenester' => count(array_filter($D['tjenester'], 'gjelder_begge')), 'enkelttilganger' => count(array_filter($delegerbare, 'gjelder_begge'))],
+        'ingen' => ['tjenester' => count(array_filter($D['tjenester'], 'mangler_gruppe')), 'enkelttilganger' => count(array_filter($delegerbare, 'mangler_gruppe'))],
     ];
 }
 
@@ -1009,13 +1016,20 @@ function rute_enkelttilganger(array $D): array
 /**
  * GET /api/tjenester: tjenestene gruppert per tjenesteeier (alfabetisk), til listen bak nøkkeltallet Tjenester.
  * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller).
- * utenGruppe=1 gir bare tjenestene uten både målgruppe og tilgangspakke, uansett for=.
+ * gruppe=ingen gir bare tjenestene uten både målgruppe og tilgangspakke, og gruppe=begge dem som gjelder både virksomheter
+ * og privatpersoner, uansett for=.
  * antallPakker teller pakkene som vises og gir tjenesten.
  */
 function rute_tjenester(array $D): array
 {
     $f = filtre();
-    $bareUten = bryter('utenGruppe');
+    $gruppe = param('gruppe');
+    if (!in_array($gruppe, ['', 'begge', 'ingen'], true)) {
+        throw new ApiFeil('Ugyldig verdi for «gruppe». Bruk begge eller ingen.', 400);
+    }
+    if ($gruppe !== '') {
+        $f['gruppe'] = null;
+    }
     $iPakker = [];
     foreach ($D['omradeliste'] as $o) {
         if ($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) {
@@ -1035,7 +1049,7 @@ function rute_tjenester(array $D): array
     $antall = ['tjenester' => 0, 'enkeltvis' => 0];
     foreach ($D['tjenester'] as $tid => $t) {
         $tid = (string) $tid;
-        if ($bareUten ? !mangler_gruppe($t) : $f['gruppe'] !== null && !isset($iPakker[$tid])) {
+        if (($gruppe === 'ingen' && !mangler_gruppe($t)) || ($gruppe === 'begge' && !gjelder_begge($t)) || ($f['gruppe'] !== null && !isset($iPakker[$tid]))) {
             continue;
         }
         $e = !empty($t['enkeltvis']);

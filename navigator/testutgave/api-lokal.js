@@ -244,6 +244,7 @@ export function lagApi({ hent }) {
       regler: !regler.length, tittel: n(t.tittel) === n(tid) }).filter(([, v]) => v).map(([k]) => k);
   }
   const manglerGruppe = (t) => !(t.grupper || []).length;
+  const gjelderBegge = (t) => t.grupper.length > 1;
   const tjenesteGjelder = (t, gruppe) => gruppe === null || manglerGruppe(t) || t.grupper.includes(gruppe);
   /** rolle_gjelder i index.php: om rollen hører til valgt gruppe (for=). */
   const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
@@ -301,7 +302,8 @@ export function lagApi({ hent }) {
       for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
       omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
       enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: enkelt('Person') },
-      utenGruppe: { tjenester: [...D.tjenester.values()].filter(manglerGruppe).length, enkelttilganger: delegerbare.filter(manglerGruppe).length },
+      begge: { tjenester: [...D.tjenester.values()].filter(gjelderBegge).length, enkelttilganger: delegerbare.filter(gjelderBegge).length },
+      ingen: { tjenester: [...D.tjenester.values()].filter(manglerGruppe).length, enkelttilganger: delegerbare.filter(manglerGruppe).length },
     };
   }
   function ruteMeta(D, P) {
@@ -586,10 +588,12 @@ export function lagApi({ hent }) {
     };
   }
 
-  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises, med utenGruppe=1 dem uten målgruppe og pakke. */
+  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises, med gruppe=begge|ingen dem som gjelder begge eller ingen. */
   function ruteTjenester(D, P) {
     const f = P.filtre();
-    const bareUten = P.bryter('utenGruppe');
+    const gruppe = P.param('gruppe');
+    if (!['', 'begge', 'ingen'].includes(gruppe)) throw new ApiFeil('Ugyldig verdi for «gruppe». Bruk begge eller ingen.', 400);
+    if (gruppe) f.gruppe = null;
     const iPakker = new Map();
     for (const o of D.omradeliste) {
       if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
@@ -602,7 +606,7 @@ export function lagApi({ hent }) {
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if (bareUten ? !manglerGruppe(t) : f.gruppe !== null && !iPakker.has(tid)) continue;
+      if ((gruppe === 'ingen' && !manglerGruppe(t)) || (gruppe === 'begge' && !gjelderBegge(t)) || (f.gruppe !== null && !iPakker.has(tid))) continue;
       const e = sann(t.enkeltvis);
       antall.tjenester++;
       antall.enkeltvis += e ? 1 : 0;

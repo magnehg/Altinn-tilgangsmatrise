@@ -2661,7 +2661,6 @@
  "Målgruppe": "Målgruppe",
  "Regler": "Reglar",
  "Om listen": "Om lista",
- "{0} uten målgruppe og tilgangspakke i Altinn.": "{0} utan målgruppe og tilgangspakke i Altinn.",
  "Mangler beskrivelse i Altinn.": "Manglar skildring i Altinn.",
  "Virksomhet, Privatperson (fra pakkene)": "Verksemd, Privatperson (frå pakkane)",
  "Privatperson (fra pakkene)": "Privatperson (frå pakkane)",
@@ -2670,7 +2669,16 @@
  "Både virksomheter og privatpersoner": "Både verksemder og privatpersonar",
  "Kan ikke knyttes til noen av dem": "Kan ikkje knytast til nokon av dei",
  "Tjenester som verken har oppgitt målgruppe eller tilgangspakke i Altinn.": "Tenester som verken har oppgitt målgruppe eller tilgangspakke i Altinn.",
- "Hvorfor står de her?": "Kvifor står dei her?",
- "Vi kan ikke se om tjenestene gjelder for virksomheter eller privatpersoner. Derfor er de ikke med i listene for dem.": "Vi kan ikkje sjå om tenestene gjeld for verksemder eller privatpersonar. Derfor er dei ikkje med i listene for dei.",
- "Med «Data for» viser listen tjenestene i pakkene som vises.": "Med «Data for» viser lista tenestene i pakkane som blir viste."
+ "Med «Data for» viser listen tjenestene i pakkene som vises.": "Med «Data for» viser lista tenestene i pakkane som blir viste.",
+ "Gjelder begge": "Gjeld begge",
+ "Er med i tallet for både virksomheter og privatpersoner.": "Er med i talet for både verksemder og privatpersonar.",
+ "Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.": "Har verken målgruppe eller tilgangspakke, og er ikkje med i tala over.",
+ "<strong>Målgruppen er oppgitt:</strong> tjenesten står under virksomheter, privatpersoner eller begge.": "<strong>Målgruppa er oppgitt:</strong> tenesta står under verksemder, privatpersonar eller begge.",
+ "<strong>Bare tilgangspakken er oppgitt:</strong> tjenesten står der pakken hører hjemme, merket «fra pakkene».": "<strong>Berre tilgangspakken er oppgitt:</strong> tenesta står der pakken høyrer heime, merkt «frå pakkane».",
+ "<strong>Ingen av delene er oppgitt:</strong> tjenesten står under <a href=\"#/tjenester?gjelder=ingen\">Mangler opplysninger</a>, og ikke i listene for virksomheter eller privatpersoner.": "<strong>Ingen av delane er oppgitt:</strong> tenesta står under <a href=\"#/tjenester?gjelder=ingen\">Manglar opplysningar</a>, og ikkje i listene for verksemder eller privatpersonar.",
+ "<strong>Bare beskrivelsen mangler:</strong> tjenesten står på vanlig plass, med et tomt kort som ikon.": "<strong>Berre skildringa manglar:</strong> tenesta står på vanleg plass, med eit tomt kort som ikon.",
+ "Tjenester som gjelder både virksomheter og privatpersoner. De er med i listene for begge.": "Tenester som gjeld både verksemder og privatpersonar. Dei er med i listene for begge.",
+ "Slik plasserer vi tjenestene": "Slik plasserer vi tenestene",
+ "{0} tjenester har verken målgruppe eller tilgangspakke. De står i en egen liste: <a href=\"#/tjenester?gjelder=ingen\">Mangler opplysninger</a>.": "{0} tenester har verken målgruppe eller tilgangspakke. Dei står i ei eiga liste: <a href=\"#/tjenester?gjelder=ingen\">Manglar opplysningar</a>.",
+ "Ugyldig verdi for «gruppe». Bruk begge eller ingen.": "Ugyldig verdi for «gruppe». Bruk begge eller ingen."
 }

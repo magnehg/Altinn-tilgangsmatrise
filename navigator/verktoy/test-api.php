@@ -679,16 +679,23 @@ sjekk('for=person/virksomhet: enkelttilgangene som er merket med gruppen eller e
 $utenG = array_map('strval', array_keys(array_diff_key($gfT, $gr)));
 sort($utenG);
 foreach (['', '&for=person', '&for=virksomhet'] as $g) {
-    sjekk("tjenester?utenGruppe=1$g: bare dem uten målgruppe og tilgangspakke", $utenG !== [] && $ider('/api/tjenester?utenGruppe=1' . $g) === $utenG);
+    sjekk("tjenester?gruppe=ingen$g: bare dem uten målgruppe og tilgangspakke", $utenG !== [] && $ider('/api/tjenester?gruppe=ingen' . $g) === $utenG);
 }
 sjekk('meta har enkelttilgangene per gruppe, og tallet på dem som mangler gruppe', $m['utvalg']['enkelttilgangerPer'] === ['Organisasjon' => $vv, 'Person' => $vp]
-    && $m['utvalg']['utenGruppe'] === ['tjenester' => count($utenG), 'enkelttilganger' => count($enkI(null))], json_encode($m['utvalg']['utenGruppe'] ?? null));
+    && $m['utvalg']['ingen'] === ['tjenester' => count($utenG), 'enkelttilganger' => count($enkI(null))], json_encode($m['utvalg']['ingen'] ?? null));
 // Filteret «Mangler»: likt på alle språk, og beskrivelsen mangler når den er tom eller lik tittelen
 $radM = fn(string $q) => array_column(array_merge(...array_column(hent('GET', '/api/tjenester' . $q)['json']['eiere'] ?? [], 'tjenester')), 'mangler', 'id');
 $mNb = $radM('');
 sjekk('mangler: målgruppe og beskrivelse som i datafilene, og likt på engelsk', $mNb == $radM('?sprak=en')
     && count(array_filter($mNb, fn($x) => in_array('malgruppe', $x, true))) === count(array_filter($gfT, fn($t) => empty($t['gjelderFor'])))
     && array_filter($gfT, fn($t, $id) => trim((string) ($t['beskrivelse'] ?? '')) === '' && !in_array('beskrivelse', $mNb[$id], true), ARRAY_FILTER_USE_BOTH) === []);
+$beggeG = array_map('strval', array_keys(array_filter($gr, fn($x, $id) => count($x) > 1 && isset($gfT[$id]), ARRAY_FILTER_USE_BOTH)));
+sort($beggeG);
+sjekk('tjenester?gruppe=begge: dem som gjelder begge, uansett for=', $beggeG !== [] && $ider('/api/tjenester?gruppe=begge') === $beggeG && $ider('/api/tjenester?gruppe=begge&for=person') === $beggeG
+    && $m['utvalg']['begge']['tjenester'] === count($beggeG));
+$uv = $m['utvalg'];
+sjekk('tallene på forsiden går opp: virksomhet + person - begge + ingen = alle enkelttilganger', $vv + $vp - $uv['begge']['enkelttilganger'] + $uv['ingen']['enkelttilganger'] === $uv['enkelttilganger']);
+sjekk('tjenester?gruppe=tull gir 400', hent('GET', '/api/tjenester?gruppe=tull')['status'] === 400);
 $utenBeskr = array_filter($gfT, fn($t, $id) => trim((string) ($t['beskrivelse'] ?? '')) === '' && isset($gr[$id]), ARRAY_FILTER_USE_BOTH);
 sjekk('en tjeneste som bare mangler beskrivelse, er ikke blant dem som mangler opplysninger', $utenBeskr !== [] && array_intersect(array_map('strval', array_keys($utenBeskr)), $utenG) === []);
 sjekk('meta utvalg følger for= (som /api/enkelttilganger)', (hent('GET', '/api/meta?for=person')['json']['utvalg']['enkelttilganger'] ?? -1) === $vp);

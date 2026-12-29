@@ -1099,19 +1099,28 @@ const grafen = (side) => side.evaluate(() => {
       }
     }
     await dataFor(side, 'alle');
-    // Tjenester uten målgruppe og tilgangspakke: boksen på forsiden og listen har samme tall, og ingen av dem er i en pakke
+    // Boksene «Gjelder begge» og «Mangler opplysninger» på forsiden: listen bak har samme tall, og summen av boksene er alle enkelttilganger
+    const tekstTall = (t) => Number(String(t).replace(/[^\d]/g, ''));
+    const boksTall = {};
+    for (const [g, navn, rad] of [['begge', 'Gjelder begge', /./], ['ingen', 'Mangler opplysninger', /Gjelder for: Ikke oppgitt[\s\S]*Ingen pakker/]]) {
+      await side.evaluate(() => { location.hash = '#/'; });
+      await side.waitForSelector('.uten-boks');
+      const b = side.locator('.uten-boks', { hasText: navn });
+      boksTall[g] = tekstTall(await b.locator('b').textContent());
+      await b.click();
+      await side.waitForSelector('[data-liste="tjenester"] .enk-gruppe');
+      const l = await side.evaluate(() => ({ h1: document.querySelector('h1').textContent, rader: [...document.querySelectorAll('#liste-innhold .rad')].map((x) => x.textContent) }));
+      sjekk(`boksen «${navn}» og listen bak har samme tall`, boksTall[g] > 0 && l.h1 === navn && l.rader.length === boksTall[g] && l.rader.every((x) => rad.test(x)), JSON.stringify([boksTall[g], l.h1, l.rader.length]));
+    }
     await side.evaluate(() => { location.hash = '#/'; });
     await side.waitForSelector('.uten-boks');
-    const forstTall = (t) => Number((/^[\d\u00a0 ]+/.exec(t || '') || ['-1'])[0].replace(/\D/g, ''));
-    const mn = forstTall(await side.textContent('.uten-boks .snarvei-om'));
-    await side.click('.uten-boks');
-    await side.waitForSelector('[data-liste="tjenester"] .enk-gruppe');
-    const ml = await side.evaluate(() => { const r = [...document.querySelectorAll('#liste-innhold .rad')].map((x) => x.textContent);
-      return { h1: document.querySelector('h1').textContent, status: document.querySelector('#liste-status').textContent, rader: r.length, uten: r.every((x) => /Gjelder for: Ikke oppgitt/.test(x) && /Ingen pakker/.test(x)) }; });
-    sjekk('boksen «Mangler opplysninger» og listen har samme tall, og alle er uten målgruppe og pakke', mn > 0 && ml.h1 === 'Mangler opplysninger' && forstTall(ml.status) === mn && ml.rader === mn && ml.uten, JSON.stringify({ mn, ...ml }));
+    const toBokser = (await side.$$eval('.forside-hoyre .boks .smaa-tall div:last-child dd', (l) => l.map((x) => x.textContent))).map(tekstTall);
+    sjekk('forsiden: virksomheter + privatpersoner - begge + mangler = 1 700 enkelttilganger', toBokser.length === 2 && toBokser[0] + toBokser[1] - boksTall.begge + boksTall.ingen === 1700, JSON.stringify({ toBokser, boksTall }));
+    await side.evaluate(() => { location.hash = '#/tjenester'; });
+    await side.waitForSelector('#liste-gjelder');
     // «Gjelder for» og «Mangler» snevrer inn listen, og «Alle» går tilbake til hele listen
     await side.selectOption('#liste-gjelder', 'begge');
-    await side.waitForFunction(() => document.querySelector('h1').textContent === 'Tjenester' && document.querySelectorAll('#liste-innhold .rad').length);
+    await side.waitForFunction(() => document.querySelector('h1').textContent === 'Gjelder begge' && document.querySelectorAll('#liste-innhold .rad').length);
     const nB = await side.$$eval('#liste-innhold .rad', (l) => l.length);
     await side.selectOption('#liste-mangler', 'beskrivelse');
     await side.waitForFunction(() => /gjelder=begge/.test(adr()) && /mangler=beskrivelse/.test(adr()));

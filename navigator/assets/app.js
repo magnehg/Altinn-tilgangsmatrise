@@ -1353,6 +1353,7 @@ async function visStart(nr) {
   const p = del('Person');
   const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}"><span>${tittel}</span></a></h3><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div>${d.enkelt === undefined ? '' : `<div><dt>Enkelttilganger</dt><dd>${fmt(d.enkelt)}</dd></div>`}</dl></div>`;
+  const tallboks = (g, ik, tittel, tekst) => `<a class="uten-boks" href="#/tjenester?vis=1&gjelder=${g}">${kloss(ik)}<span class="snarvei-navn">${tittel}</span><span class="uten-tall"><b>${fmt(u[g].enkelttilganger)}</b> <span>Enkelttilganger</span></span><span class="snarvei-om">${tekst}</span></a>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
   $('#innhold').innerHTML = `<div class="inn forside">
 ${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
@@ -1373,7 +1374,8 @@ ${tilgangsfigur(u)}</div>
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
-<a class="uten-boks" href="#/tjenester?gjelder=ingen">${kloss('tom')}<span class="snarvei-navn">Mangler opplysninger</span>${ikon.hoyre}<span class="snarvei-om">${pl(u.utenGruppe.tjenester, 'tjeneste', 'tjenester')} uten målgruppe og tilgangspakke i Altinn.</span></a></section>
+${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
+${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
 ${folgInnlogget() || les(NOKLER.innloggingsboks, '') ? '' : `<section class="ogsa innlogging-boks" aria-labelledby="innlogging-t"><h2 id="innlogging-t">Få din egen side</h2>
 <p>Lagre favoritter, følg med på endringer og bygg egne tilgangsprofiler.</p>
 <p class="knapperad"><a class="knapp" href="#/roller/logg-inn">Logg inn eller registrer deg</a><button type="button" class="tf-lenkeknapp" data-skjul-innlogging>Ikke nå</button></p></section>`}
@@ -2690,7 +2692,7 @@ ${etikettLinje(['enkelt', 'Enkelttilganger'], filterLedd())}
 <h1 class="h1" tabindex="-1">Enkelttilganger</h1>
 <p class="ingress">En enkelttilgang er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Tjenester som tjenesteeieren har merket som delegerbare, kan velges og delegeres hver for seg. De kan i tillegg inngå i tilgangspakker.</p>
 ${fakta([[d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.ikkeEnkeltvis, 'Kan ikke delegeres enkeltvis'], [eiere.filter((e) => e.tjenester.some((t) => t.enkeltvis)).length, 'Tjenesteeiere med enkelttilganger']])}
-${tilstand.for === 'alle' || !tilstand.meta.utvalg.utenGruppe.enkelttilganger ? '' : `<p class="mer mangler">${pl(tilstand.meta.utvalg.utenGruppe.enkelttilganger, 'enkelttilgang', 'enkelttilganger')} mangler både målgruppe og tilgangspakke, og er ikke med her. <a href="#/tjenester?vis=1&gjelder=ingen">Vis dem</a></p>`}
+${tilstand.for === 'alle' || !tilstand.meta.utvalg.ingen.enkelttilganger ? '' : `<p class="mer mangler">${pl(tilstand.meta.utvalg.ingen.enkelttilganger, 'enkelttilgang', 'enkelttilganger')} mangler både målgruppe og tilgangspakke, og er ikke med her. <a href="#/tjenester?vis=1&gjelder=ingen">Vis dem</a></p>`}
 <form class="enk-filter" role="search" aria-label="Filtrer enkelttilganger" data-enk-filter>
 <div class="enk-felt"><label for="enk-q">Søk i tjenestene</label><input id="enk-q" class="felt" type="search" autocomplete="off" spellcheck="false" placeholder="Tittel eller id" value="${esc(f.q)}"></div>
 <div class="enk-felt"><label for="enk-eier">Tjenesteeier</label><select id="enk-eier" class="felt"><option value="">Alle tjenesteeiere</option>${eiere.map((e) => `<option value="${esc(e.id)}"${e.id === f.eier ? ' selected' : ''}>${esc(e.navn)}</option>`).join('')}</select></div>
@@ -2734,6 +2736,12 @@ ${tilstand.for === 'alle' || !tilstand.meta.utvalg.utenGruppe.enkelttilganger ? 
  * det samme som /api/meta teller med samme «Data for». */
 const GJELDER_VALG = [['', 'Alle'], ['virksomhet', 'Virksomheter'], ['person', 'Privatpersoner'], ['begge', 'Både virksomheter og privatpersoner'], ['ingen', 'Kan ikke knyttes til noen av dem']];
 const MANGLER_VALG = [['', 'Vis alle'], ['malgruppe', 'Målgruppe'], ['beskrivelse', 'Beskrivelse'], ['regler', 'Regler'], ['tittel', 'Tittel']];
+/** Valgene som er egne lister, med egne tall, uansett «Data for». */
+const EGNE_LISTER = ['begge', 'ingen'];
+const PLASSERING = `<ul class="plassering"><li><strong>Målgruppen er oppgitt:</strong> tjenesten står under virksomheter, privatpersoner eller begge.</li>
+<li><strong>Bare tilgangspakken er oppgitt:</strong> tjenesten står der pakken hører hjemme, merket «fra pakkene».</li>
+<li><strong>Ingen av delene er oppgitt:</strong> tjenesten står under <a href="#/tjenester?gjelder=ingen">Mangler opplysninger</a>, og ikke i listene for virksomheter eller privatpersoner.</li>
+<li><strong>Bare beskrivelsen mangler:</strong> tjenesten står på vanlig plass, med et tomt kort som ikon.</li></ul>`;
 /** Filteret «Gjelder for»: oppgitt målgruppe eller gruppen til tilgangspakkene tjenesten er i. */
 const passerGjelder = (g, valg) => !valg || (valg === 'ingen' ? !g.length : valg === 'begge' ? g.length > 1 : g.includes(valg === 'person' ? 'Person' : 'Organisasjon'));
 const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis', 'gjelder', 'mangler'], rolleliste: ['q', 'gruppe'] };
@@ -2907,13 +2915,13 @@ function listeSide(side, d, f) {
         velgHtml('liste-vis', 'Vis', [['alle', 'Alle tjenester'], ['1', 'Kan delegeres enkeltvis'], ['0', 'Kan ikke delegeres enkeltvis']], f.vis),
         velgHtml('liste-gjelder', 'Gjelder for', GJELDER_VALG, f.gjelder),
         velgHtml('liste-mangler', 'Mangler', MANGLER_VALG, f.mangler)];
-      if (f.gjelder === 'ingen') {
+      if (EGNE_LISTER.includes(f.gjelder)) {
+        const [h1, ingress] = f.gjelder === 'ingen' ? ['Mangler opplysninger', 'Tjenester som verken har oppgitt målgruppe eller tilgangspakke i Altinn.']
+          : ['Gjelder begge', 'Tjenester som gjelder både virksomheter og privatpersoner. De er med i listene for begge.'];
         return {
-          etikett: 'Tjenester', h1: 'Mangler opplysninger', smule: 'Mangler opplysninger', sti: [{ tekst: 'Tjenester', href: '#/tjenester' }], sokNavn: 'Søk i tjenestene',
-          ingress: 'Tjenester som verken har oppgitt målgruppe eller tilgangspakke i Altinn.',
+          etikett: 'Tjenester', h1, smule: h1, sti: [{ tekst: 'Tjenester', href: '#/tjenester' }], sokNavn: 'Søk i tjenestene', ingress,
           fakta: [[d.antall.tjenester, 'Tjenester'], [d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.eiere, 'Tjenesteeiere']],
-          felt, tegn: () => enkListe(d, f),
-          om: ['Om listen', 'Hvorfor står de her?', '<p>Vi kan ikke se om tjenestene gjelder for virksomheter eller privatpersoner. Derfor er de ikke med i listene for dem.</p>'],
+          felt, tegn: () => enkListe(d, f), om: ['Om listen', 'Slik plasserer vi tjenestene', PLASSERING],
         };
       }
       return {
@@ -2925,7 +2933,8 @@ function listeSide(side, d, f) {
         om: ['Om tjenestene', 'Hva er en tjeneste?', `<p>En tjeneste er et skjema, en løsning eller et API som en tjenesteeier har registrert i Altinn.</p>
 <p>Tilgang til en tjeneste gis med tilgangspakker, som enkelttilgang eller direkte av en rolle. Tallet ved hver tjeneste er antall pakker som gir den${alle ? '' : ' med innstillingene dine'}.</p>
 ${alle ? '' : '<p>Med «Data for» viser listen tjenestene i pakkene som vises.</p>'}
-<p><a href="#/enkelttilganger">Se tjenestene som kan delegeres enkeltvis</a></p>`],
+<p><a href="#/enkelttilganger">Se tjenestene som kan delegeres enkeltvis</a></p>
+<h3 class="panel-tittel-liten plassering-t">Slik plasserer vi tjenestene</h3>${PLASSERING}`],
       };
     }
     default: {
@@ -2956,7 +2965,7 @@ ${alle ? '' : '<p>Med «Data for» viser listen tjenestene i pakkene som vises.<
 const LISTE_IKON = { omrader: 'omrade', pakker: 'pakke', tjenester: 'tjeneste', rolleliste: 'rolle' };
 async function visListe(rute, nr) {
   const side = rute.side;
-  const d = side === 'tjenester' ? await api('tjenester', listeFilter(side, rute.q).gjelder === 'ingen' ? { filtre: false, ekstra: { utenGruppe: 1 } } : undefined) : side === 'rolleliste' ? await api('rolleliste') : null;
+  const d = side === 'tjenester' ? await api('tjenester', EGNE_LISTER.includes(listeFilter(side, rute.q).gjelder) ? { filtre: false, ekstra: { gruppe: listeFilter(side, rute.q).gjelder } } : undefined) : side === 'rolleliste' ? await api('rolleliste') : null;
   const f = listeFilter(side, rute.q);
   if (d && f.gruppe === 'dodsbo') d.dodsbo = await Promise.all(d.andre.filter((r) => r.gruppe === 'dodsbo').map((r) => api('rolle/' + encodeURIComponent(r.id))));
   if (nr !== tilstand.teller) return;
@@ -2967,7 +2976,7 @@ async function visListe(rute, nr) {
     adr.skriv(listeHash(side, f));
   }
   $('#innhold').innerHTML = `<div class="inn liste-side" data-liste="${side}">
-${etikettLinje([LISTE_IKON[side], s.etikett], ...(f.gjelder === 'ingen' ? [] : [filterLedd()]))}
+${etikettLinje([LISTE_IKON[side], s.etikett], ...(EGNE_LISTER.includes(f.gjelder) ? [] : [filterLedd()]))}
 <h1 class="h1" tabindex="-1">${esc(s.h1)}</h1>
 <p class="ingress">${esc(s.ingress)}</p>
 ${s.lenker ? `<p class="til-kart">${s.lenker}</p>\n` : ''}${fakta(s.fakta)}
@@ -2988,7 +2997,7 @@ ${s.felt.join('\n')}
     if (nr !== tilstand.teller) return; // brukeren har gått videre før søket ventet ferdig
     const forGjelder = f.gjelder;
     for (const k of LISTE_FELT[side]) { const el = $('#liste-' + k); if (el) f[k] = el.value; }
-    if (f.gjelder !== forGjelder && [f.gjelder, forGjelder].includes('ingen')) { adr.gaa(listeHash(side, f)); return; } // egen liste, med egne tall
+    if (f.gjelder !== forGjelder && [f.gjelder, forGjelder].some((x) => EGNE_LISTER.includes(x))) { adr.gaa(listeHash(side, f)); return; } // egen liste, med egne tall
     adr.skriv(listeHash(side, f));
     oppdaterBryter();
     tegn();
@@ -3799,6 +3808,7 @@ async function visOm(rute, nr) {
       + ' Disse vises ikke som roller, bare under «Alle» i detaljkortet for tjenesten.' : null,
     km.tjenesterUtenRegisterpost ? `${antall('uten-registerpost', km.tjenesterUtenRegisterpost)} tjenester finnes bare i pakke-API-et og ikke i tjenesteregisterets ressursliste. For dem viser vi bare feltene pakke-API-et har.` : null,
     km.ukjentePakkerIRegler && km.ukjentePakkerIRegler.length ? `${felt('ukjente-pakker', pl(km.ukjentePakkerIRegler.length, 'pakke', 'pakker'))} i reglene finnes ikke i pakkeeksporten: ${felt('liste-ukjente-pakker', km.ukjentePakkerIRegler.map(kode).join(', '))}.` : null,
+    m.utvalg.ingen.tjenester ? `${antall('uten-gruppe', m.utvalg.ingen.tjenester)} tjenester har verken målgruppe eller tilgangspakke. De står i en egen liste: <a href="#/tjenester?gjelder=ingen">Mangler opplysninger</a>.` : null,
     km.tjenesterUtenEier ? `${antall('uten-eier', km.tjenesterUtenEier)} tjenester mangler tjenesteeier.` : null,
     'Tilgangspakker per rolle er hentet for én organisasjonsform (variant KOMM). For noen roller gir andre organisasjonsformer andre pakker; for eksempel står tilgangspakken Forretningsforer eiendom ikke på rollen Forretningsfører, og to tilgangspakker for norskregistrerte utenlandske foretak (NUF) står ikke på noen rolle.',
   ].filter(Boolean);

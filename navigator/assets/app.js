@@ -2998,13 +2998,13 @@ const STATUSMAL = [['tomme', 'har ingen tjenester', 'har ingen tjenester ennå']
 const STATUSORDNE = [['', 'Flest tjenester det gjelder'], ['andel', 'Størst andel'], ['alfabetisk', 'Alfabetisk']];
 const STATUS_FORST = 10;
 async function visPakkestatus(rute, nr) {
-  const [d, m] = await Promise.all([api('tjenester'), api('malsystemer', { filtre: false })]);
+  // med=status: egen adresse, så nettleseren ikke gjenbruker et svar fra før statusen kom med
+  const [d, m] = await Promise.all([api('tjenester'), api('malsystemer', { filtre: false, ekstra: { med: 'status' } })]);
   if (nr !== tilstand.teller) return;
   const p = new URLSearchParams(rute.q || '');
   const gyldig = (valg, v, ellers) => (valg.some(([x]) => x === v) ? v : ellers);
   let mal = gyldig(STATUSMAL, p.get('vis'), 'beskrivelse');
   let ordne = gyldig(STATUSORDNE, p.get('ordne'), '');
-  let alle = false;
   const pakker = new Map(omraderMedPakker().flatMap((o) => o.pakker.map((x) => [x.id, { id: x.id, navn: x.navn, omrade: o.navn, antall: x.antallTjenester, beskrivelse: 0, ut: 0, utvikling: 0, skjulte: 0 }])));
   for (const t of d.eiere.flatMap((e) => e.tjenester)) {
     for (const x of t.pakker.map((id) => pakker.get(id)).filter(Boolean)) {
@@ -3020,20 +3020,21 @@ ${etikettLinje(['pakke', 'Status på pakkene'], filterLedd())}
 <h1 class="h1" tabindex="-1">Status på pakkene</h1>
 <p class="ingress">Velg et mål for å se hvilke pakker det gjelder.</p>
 <div class="ps-mal" role="group" aria-label="Velg mål">${STATUSMAL.map(([v, tekst]) => `<button type="button" data-ps="${v}"><b>${fmt(gjelder(v).length)}</b> <span>${tekst}</span></button>`).join('')}</div>
-<div class="ps-valg"><h2 id="ps-tittel" role="status"></h2>${velgHtml('ps-ordne', 'Ordne etter', STATUSORDNE, ordne)}</div>
+<div class="ps-valg"><h2 id="ps-tittel" tabindex="-1"><span aria-live="polite"></span></h2>${velgHtml('ps-ordne', 'Ordne etter', STATUSORDNE, ordne)}</div>
 <div id="ps-liste"></div>
-<button type="button" class="knapp ps-flere" id="ps-flere"></button>
+<button type="button" class="knapp ps-flere" id="ps-flere" aria-controls="ps-liste"></button>
 </div>`;
   const tegn = () => {
     const tomme = mal === 'tomme';
     const vis = gjelder(mal).sort((a, b) => (tomme || ordne === 'alfabetisk' ? 0 : ordne === 'andel' ? b[mal] / b.antall - a[mal] / a.antall : b[mal] - a[mal]) || a.navn.localeCompare(b.navn, 'nb'));
     document.querySelectorAll('[data-ps]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.ps === mal)));
-    $('#ps-tittel').textContent = `${fmt(vis.length)} av ${pl(rader.length, 'pakke', 'pakker')} ${STATUSMAL.find(([v]) => v === mal)[2]}`;
-    $('#ps-ordne').disabled = tomme; // uten tjenester er det bare navnene å ordne etter
-    $('#ps-liste').innerHTML = vis.length ? `<div class="kort ps-liste"><ul class="radliste">${vis.slice(0, alle ? vis.length : STATUS_FORST).map((x) => `<li><a class="rad" href="${lenke('pakke', x.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(x.navn)}</span><span class="rad-under">${esc(x.omrade)}</span></span>${
+    $('#ps-tittel span').textContent = `${fmt(vis.length)} av ${pl(rader.length, 'pakke', 'pakker')} ${STATUSMAL.find(([v]) => v === mal)[2]}`;
+    $('#ps-ordne').parentElement.hidden = tomme; // uten tjenester er det bare navnene å ordne etter
+    $('#ps-liste').innerHTML = vis.length ? `<div class="kort ps-liste"><ul class="radliste">${vis.slice(0, tilstand.visAlle ? vis.length : STATUS_FORST).map((x) => `<li><a class="rad" href="${lenke('pakke', x.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(x.navn)}</span><span class="rad-under">${esc(x.omrade)}</span></span>${
       tomme ? '' : `<span class="ps-stolpe" aria-hidden="true"><i style="width:${(x[mal] / x.antall) * 100}%"></i></span>`}<span class="liste-tall">${tomme ? '0 tjenester' : `<b>${fmt(x[mal])}</b> av ${pl(x.antall, 'tjeneste', 'tjenester')}`}</span>`)}</a></li>`).join('')}</ul></div>` : '';
     $('#ps-flere').hidden = vis.length <= STATUS_FORST;
-    $('#ps-flere').textContent = alle ? 'Vis færre' : `Vis alle ${fmt(vis.length)}`;
+    $('#ps-flere').setAttribute('aria-expanded', String(tilstand.visAlle));
+    $('#ps-flere').textContent = tilstand.visAlle ? 'Vis færre' : `Vis alle ${fmt(vis.length)}`;
   };
   tegn();
   const endre = () => {
@@ -3041,9 +3042,13 @@ ${etikettLinje(['pakke', 'Status på pakkene'], filterLedd())}
     adr.skriv('#/pakkestatus' + (q ? '?' + q : ''));
     tegn();
   };
-  $('.ps-mal').addEventListener('click', (e) => { const k = e.target.closest('[data-ps]'); if (k) { mal = k.dataset.ps; alle = false; endre(); } });
+  $('.ps-mal').addEventListener('click', (e) => { const k = e.target.closest('[data-ps]'); if (k) { mal = k.dataset.ps; tilstand.visAlle = false; endre(); } });
   $('#ps-ordne').addEventListener('change', (e) => { ordne = e.target.value; endre(); });
-  $('#ps-flere').addEventListener('click', () => { alle = !alle; tegn(); if (!alle) $('#ps-tittel').scrollIntoView({ block: 'center' }); });
+  $('#ps-flere').addEventListener('click', () => {
+    tilstand.visAlle = !tilstand.visAlle;
+    tegn();
+    (tilstand.visAlle ? document.querySelectorAll('#ps-liste a')[STATUS_FORST] : $('#ps-tittel')).focus(); // til den første nye raden, eller tilbake til toppen av listen
+  });
   $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om målene</span></p><div class="panel">
 <h2 class="panel-tittel panel-tittel-liten">Hva betyr målene?</h2>
 <p>Tallene er regnet ut fra tjenesteregisteret i Altinn, og følger «Data for».</p>

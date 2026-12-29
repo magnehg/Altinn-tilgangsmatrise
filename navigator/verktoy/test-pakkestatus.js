@@ -33,7 +33,9 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     let r = await rader();
     sjekk('de ti første, flest først, og med riktig antall', r.length === 10 && r.every((x, i) => x[1] <= x[2] && (!i || r[i - 1][1] >= x[1])) && r[0][1] === Math.max(...fasit.map((x) => x.v[1])), r);
     await p.click('#ps-flere'); r = await rader();
-    sjekk('«Vis alle» viser alle, og kan slås av igjen', r.length === ventet[1] && await p.textContent('#ps-flere') === 'Vis færre', r.length);
+    sjekk('«Vis alle» viser alle, og kan slås av igjen', r.length === ventet[1] && await p.textContent('#ps-flere') === 'Vis færre' && await p.getAttribute('#ps-flere', 'aria-expanded') === 'true', r.length);
+    sjekk('… og fokus går til den første nye raden', await p.evaluate(() => [...document.querySelectorAll('.ps-liste a')].indexOf(document.activeElement)) === 10);
+    sjekk('overskriften over listen er en overskrift for skjermlesere', await p.getByRole('heading', { level: 2, name: /^\d+ av \d+ pakker/ }).count() === 1);
     await p.selectOption('#ps-ordne', 'andel'); r = await rader();
     sjekk('størst andel først, og valget står i adressen', r.every((x, i) => !i || r[i - 1][1] / r[i - 1][2] >= x[1] / x[2]) && p.url().endsWith('/pakkestatus?ordne=andel'), p.url());
     await p.selectOption('#ps-ordne', 'alfabetisk'); r = await rader();
@@ -46,7 +48,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.goBack(); await klar();
     sjekk('raden åpner pakken, og Tilbake gir samme visning', p.url().includes('vis=ut') && await p.getAttribute('[data-ps="ut"]', 'aria-pressed') === 'true', p.url());
     await p.click('[data-ps="tomme"]');
-    sjekk('pakker uten tjenester: ingen stolpe, og bare navnene å ordne etter', !(await p.locator('.ps-stolpe').count()) && await p.isDisabled('#ps-ordne'));
+    sjekk('pakker uten tjenester: ingen stolpe, og bare navnene å ordne etter', !(await p.locator('.ps-stolpe').count()) && !(await p.isVisible('#ps-ordne')));
     await p.goto(B + '/pakkestatus?vis=tull&ordne=tull'); await klar();
     sjekk('ugyldige verdier i adressen gir standardvisningen', await p.getAttribute('[data-ps="beskrivelse"]', 'aria-pressed') === 'true' && await p.inputValue('#ps-ordne') === '');
     const alle = await tall(), sum = [0, 0, 0, 0, 0];

@@ -2216,7 +2216,8 @@ async function visTjeneste(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 ${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn, d.eier.id && lenke('eier', d.eier.id)]] : []))}
 <h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
-${t.beskrivelse ? `<p class="ingress">${esc(t.beskrivelse)}</p>` : ''}
+${t.beskrivelse ? `<p class="ingress"${d.paaBokmaal ? ' lang="nb"' : ''}>${esc(t.beskrivelse)}</p>` : ''}
+${d.paaBokmaal ? `<p class="sprak-info">${ikon.info}<span>Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.</span></p>` : ''}
 ${t.synlig === false ? `<p class="varsel">${ikon.info}<span>Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</span></p>` : ''}
 <p class="til-kart">${kartLenke('tjeneste', t.id)}${folgKnapper('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger'], [t.enkeltvis ? 'Ja' : 'Nei', 'Kan delegeres enkeltvis', true, t.enkeltvis ? '#/enkelttilganger' : null]])}

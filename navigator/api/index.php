@@ -793,6 +793,9 @@ function rute_tjeneste(array $D, string $id): array
         'detaljer' => sprak() === null ? med_status($det['detaljer'] ?? []) : sprak_detaljer($id, med_status($det['detaljer'] ?? [])),
         'detaljkilde' => $det['kilde'] ?? 'ingen',
     ];
+    if (sprak() !== null && sprak_mangler($id, (string) $t['beskrivelse'])) {
+        $ut['paaBokmaal'] = true;
+    }
     if ($alle) {
         $ut['raa'] = ['kilde' => $det['kilde'] ?? 'ingen', 'post' => $det['raa'] ?? null, 'regler' => $det['regler'] ?? null];
     }

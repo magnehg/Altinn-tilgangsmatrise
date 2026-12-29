@@ -105,6 +105,12 @@ function sprak_data(array $D): array
     return $D;
 }
 
+/** Vises beskrivelsen på bokmål fordi etaten ikke har lagt den inn på språket? Korte tekster kan være like på nynorsk, og noen er engelske på alle språk. */
+function sprak_mangler(string $id, string $bokmaal): bool
+{
+    return (sprak_navn()['tjenester'][$id][1] ?? '') === '' && preg_match_all('/\p{L}+/u', $bokmaal) > 3 && !preg_match('/\b(the|this|and|of|to)\b/i', $bokmaal);
+}
+
 /** Tjenestedetaljene (feltene i tjenester-detaljer.json) på språket; etikettene tas av sprak_svar(). */
 function sprak_detaljer(string $id, array $felt): array
 {

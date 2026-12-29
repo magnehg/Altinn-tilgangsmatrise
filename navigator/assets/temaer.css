@@ -144,17 +144,17 @@
   --valgt: #3d5069; --valgt-tekst: #f7f1e3;
 }
 
-/* Toppfeltet, snarveiene og innloggingsboksen på forsiden: temaets egen mørke fargekombinasjon. Søket og innstillingspanelet i toppfeltet får
+/* Toppfeltet, snarveiene og søkeknappen på forsiden: temaets egen mørke fargekombinasjon. Søket og innstillingspanelet i toppfeltet får
  * temaets vanlige farger tilbake i selektorene over. --fokus-topp er fokusrammen rundt søkefeltet. */
-[data-tema="petrol"] :is(.topp, nav.forside-snarveier, .innlogging-boks) {
+[data-tema="petrol"] :is(.topp, nav.forside-snarveier, .forside-sok > .knapp) {
   --fokus-topp: #8fd6c7; --surface: #0b3b3c; --ink: #f2faf7; --text2: #d5e6e1; --muted: #b9d0ca; --accent: #8fd6c7; --accentInk: #a9e3d6; --accentSoft: #164b4b; --i2: #7fa7a0; --l1: #124546; --l3: #2f6562; --l5: #5d8f89; --ab2: #5d8f89; --ok: #f2a65a;
 }
-[data-tema="kontrollrom"] :is(.topp, nav.forside-snarveier, .innlogging-boks) {
+[data-tema="kontrollrom"] :is(.topp, nav.forside-snarveier, .forside-sok > .knapp) {
   --fokus-topp: #5fd3ef; --surface: #0d3247; --ink: #eef7fb; --text2: #cfe3ee; --muted: #abc9d9; --accent: #5fd3ef; --accentInk: #97e4f6; --accentSoft: #164860; --i2: #7ea5b8; --l1: #123c54; --l3: #275a75; --l5: #4d8099; --ab2: #4d8099; --ok: #f5c56f;
 }
-[data-tema="raster"] :is(.topp, nav.forside-snarveier, .innlogging-boks) {
+[data-tema="raster"] :is(.topp, nav.forside-snarveier, .forside-sok > .knapp) {
   --valgt: #2e2e2e; --fokus-topp: #ffd400; --surface: #0a0a0a; --ink: #ffffff; --text2: #f2f2f2; --muted: #d9d9d9; --accent: #ffd400; --accentInk: #ffd400; --accentSoft: #333333; --i2: #bdbdbd; --l1: #1f1f1f; --l3: #6b6b6b; --l5: #ffffff; --ab2: #ffd400; --ok: #ffd400;
 }
-[data-tema="kartotek"] :is(.topp, nav.forside-snarveier, .innlogging-boks) {
+[data-tema="kartotek"] :is(.topp, nav.forside-snarveier, .forside-sok > .knapp) {
   --fokus-topp: #a9c2ea; --surface: #1d3454; --ink: #f7f1e3; --text2: #dfdccf; --muted: #c5c9cf; --accent: #a9c2ea; --accentInk: #c3d5f2; --accentSoft: #2f4a73; --i2: #8fa2c0; --l1: #28426a; --l3: #46618c; --l5: #7089b0; --ab2: #7089b0; --ok: #f0b98a;
 }

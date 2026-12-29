@@ -22,13 +22,12 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
-  innloggingsboks: 'navigator-innloggingsboks', // krysset i boksen om innlogging på forsiden
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.29.1';
+const APPVERSJON = '0.30.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
-const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
+const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
 // Valgene i «Data for». Etikettene på sidene (gruppeNavn) og feltet «Gjelder for» er i entall: de sier hva pakken er for.
 const GJELDER = { alle: 'Alle', person: 'Privatpersoner', virksomhet: 'Virksomheter' };
@@ -1297,39 +1296,17 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden har samme toppfelt og filterrad som de andre sidene. Høyremenyen har «Velg hva du vil se» (samme valg som
- * «Data for» i Innstillinger) med boksene Virksomheter og Privatperson og eksempler. Etiketten, teksten, figuren og
- * eksemplene er forskjellige for virksomheter og privatperson; Alle bruker tekstene for virksomheter. */
-const FORSIDE_ETIKETT = {
-  virksomhet: 'Løsningen viser data for virksomheter',
-  person: 'Løsningen viser data for privatpersoner',
-  alle: 'Velkommen',
-};
+/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren (to tredeler) ved siden av tallene, og siste endringer
+ * og nyhetene i én boks. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
+/** Søkefeltet finnes ett sted: på forsiden står det under overskriften, ellers i toppfeltet. */
+function plasserSok(paaForsiden) {
+  const sok = $('.sok');
+  if (paaForsiden) $('.forside-sok').prepend(sok); else if (!sok.matches('.topp *')) $('.merke').after(sok);
+}
 const forsideTekst = () => (tilstand.for === 'person'
-  ? `<p class="slagord">tilganger.no skaper oversikt over Altinn-tilganger for privatpersoner</p>
-<p class="ingress">tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn. Her ser du hvilke tilgangspakker en privatperson får automatisk, hvilke som kan gis videre til andre, og hvilke som gjelder vergemål. Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Figurer.</p>`
-  : `<p class="slagord">Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten</p>
-<p class="ingress">tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn.</p>
-<ul class="ingress">
-<li>Full oversikt over alle tjenester. Løsningen oppdateres med ferske data fra Altinn hver time.</li>
-<li>Hver enkelt tilgang og tilgangspakke beskrives i detalj og visualiseres i Figurer.</li>
-<li>Du kan bygge tilgangsprofiler for ulike typer brukere i din egen virksomhet, og eksportere dataene i et rikt utvalg formater for videre bruk.</li>
-</ul>`);
+  ? 'Se hvilke tilganger en privatperson har i Altinn, og hvilke som kan gis videre til andre. Bli varslet om endringer.'
+  : 'Se alle tilganger og tjenester i Altinn. Slå opp en virksomhet, bygg egne tilgangsprofiler og bli varslet om endringer.');
 const objektIkon = (type, id) => radIkon(type === 'rolle' ? (id === 'privatperson' ? id : 'er') : type, true);
-const eksempel = (type, id, navn, hvor, href = lenke(type, id)) => `<li><a class="ogsa-lenke" href="${href}">${objektIkon(type, id)}<span class="navn">${navn}</span><span class="hvor">${hvor}</span>${ikon.hoyre}</a></li>`;
-const forsideEksempler = () => (tilstand.for === 'person' ? [
-  eksempel('pakke', 'innbygger-helsetjenester', 'Helsetjenester', 'Tilgangspakke'),
-  eksempel('pakke', 'innbygger-skatteforhold-privatpersoner', 'Skatteforhold for privatpersoner', 'Tilgangspakke'),
-  eksempel('pakke', 'vergemal-nav-pensjon', 'Nav - Pensjon', 'Vergemål'),
-  eksempel('tjeneste', 'ske-informasjon-vraking', 'Informasjon om vraking av kjøretøy', 'Tjeneste'),
-  eksempel('rolle', 'privatperson', 'Privatperson', 'Rolle'),
-] : [
-  eksempel('pakke', 'ordinaer-post-til-virksomheten', 'Ordinær post til virksomheten', 'Tilgangspakke'),
-  eksempel('pakke', 'post-til-virksomheten-med-taushetsbelagt-innhold', 'Post til virksomheten med taushetsbelagt innhold', 'Tilgangspakke'),
-  eksempel('tjeneste', 'straffesak-forsendelse', 'Straffesak Forsendelse', 'Tjeneste'),
-  eksempel('tjeneste', 'nav_tiltak_arbeidstrening', 'Avtale om arbeidstrening', 'Tjeneste'),
-  eksempel('rolle', 'daglig-leder', 'Daglig leder', 'Rolle'),
-]).join('\n');
 /** Velgeren i toppfeltet: de samme tre valgene som «Data for» i Innstillinger. */
 /** På smal skjerm: ett ikon som åpner nettleserens egen nedtrekksliste. */
 const velgForListe = () => `<div class="velg-liste"><span id="velg-for-ikon"></span>${ikon.apne}<select id="velg-for-liste" aria-label="Velg hva du vil se">${DATA_FOR.map(([v]) => `<option value="${v}">${GJELDER[v]}</option>`).join('')}</select></div>`;
@@ -1351,39 +1328,39 @@ async function visStart(nr) {
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div>${d.enkelt === undefined ? '' : `<div><dt>Enkelttilganger</dt><dd>${fmt(d.enkelt)}</dd></div>`}</dl></div>`;
   const tallboks = (g, ik, tittel, tekst) => `<a class="uten-boks" href="#/tjenester?vis=1&gjelder=${g}">${kloss(ik)}<span class="snarvei-navn">${tittel}</span><span class="uten-tall"><b>${fmt(u[g].enkelttilganger)}</b> <span>Enkelttilganger</span></span><span class="snarvei-om">${tekst}</span></a>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
-  $('#innhold').innerHTML = `<div class="inn forside">
-${etikettLinje([tilstand.for, FORSIDE_ETIKETT[tilstand.for]])}
-<h1 class="h1" tabindex="-1">Få oversikt!</h1>
-${forsideTekst()}
+  $('#hoyre').innerHTML = '';
+  if ($('.forside-topp')) $('.forside-topp p').outerHTML = `<p>${forsideTekst()}</p>`; // søkefeltet blir stående: «Data for» kan endres mens man søker
+  else {
+    $('#innhold').innerHTML = `<div class="inn forside">
+<div class="forside-topp"><h1 class="h1" tabindex="-1">Få oversikt!</h1>
+<p>${forsideTekst()}</p>
+<div class="forside-sok"><button type="button" class="knapp" data-sok>Søk</button></div></div>
+<div id="forside-rest"></div>
+</div>`;
+    plasserSok(true);
+  }
+  $('#forside-rest').innerHTML = `
 <nav class="forside-snarveier" aria-label="Snarveier">
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${kloss('omrader')}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
 <a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Figurer</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen, og sammenlign pakker.</span></a>
 <a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
-<a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>${tilstand.for === 'person' ? '' : `
+<a class="snarvei" href="#/rolleliste">${kloss('rolle')}<span class="snarvei-navn">Roller</span>${ikon.hoyre}<span class="snarvei-om">Se hvilke pakker hver rolle gir.</span></a>${tilstand.for === 'person' ? '' : `
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
+<a class="snarvei" href="#/roller/min-side">${$('#konto-knapp > svg').outerHTML}<span class="snarvei-navn">Din side</span>${ikon.hoyre}<span class="snarvei-om">Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.</span></a>
 </nav>
+<div class="forside-kol"><div>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur()}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
-</div>`;
-  // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
-  $('#hoyre').innerHTML = `<div class="inn forside-hoyre">${folgInnlogget() || les(NOKLER.innloggingsboks, '') ? '' : `<section class="innlogging-boks" aria-labelledby="innlogging-t"><div><h2 id="innlogging-t">Få din egen side</h2>
-<p>Lagre favoritter, bli varslet om endringer og bygg egne tilgangsprofiler.</p></div>${kloss('arbeid')}
-<p class="knapperad"><a class="knapp" href="#/roller/logg-inn">Logg inn eller registrer deg</a></p><button type="button" class="lukk" data-skjul-innlogging aria-label="Skjul boksen"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg></button></section>`}
+</div><div class="forside-hoyre">
 <section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
 ${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
 ${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
-${forsideNytt(logg)}
-<section class="ogsa forside-eksempler" aria-labelledby="forside-eks-t"><div class="ogsa-hode"><h2 id="forside-eks-t">Eksempler på tilgangspakker, roller og tjenester</h2></div>
-<ul>
-${forsideEksempler()}
-${eksempel('eier', 'skatteetaten', 'Skatteetaten', 'Tjenesteeier')}
-${eksempel('enkelt', '', 'Tjenester som kan delegeres enkeltvis', 'Enkelttilganger', '#/enkelttilganger')}
-</ul></section>
-</div>`;
+</div></div>
+${forsideNytt(logg)}`;
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -3499,7 +3476,7 @@ function endrTekst(x) {
 /** Linjen under navnet. Delene er HTML. */
 const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
-/** Forsiden: tips og siste endringer i hver sin boks. */
+/** Forsiden: siste endringer og tips i samme boks. */
 function forsideNytt(logg) {
   const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${norskDato(dag).replace(/ \d{4}$/, '')}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
@@ -3509,12 +3486,11 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
   const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return '<div id="forside-tips"></div>'
-    + boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', poster.map((p) => {
       const x = p.linjer[0];
       return rad(objektIkon(x.type, x.id), p.linjer.length > 1 || x.id === null ? '#/endringer' : lenke(x.type, x.id), esc(postTittel(p)),
         [OBJEKTTYPE[x.type], p.tekst && p.kat !== 'ny' ? p.tekst : ENDR_NAVN[p.kat]].join(' · '), p.dag);
-    }), '#/endringer', 'Alle endringer');
+    }), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
@@ -3914,7 +3890,6 @@ async function visOm(rute, nr) {
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
     [NOKLER.kartBredde, 'Figurer: standard bredde (0) eller hele bredden (1, standard)'],
-    [NOKLER.innloggingsboks, 'Forsiden: at du har skjult boksen om innlogging'],
   ];
   $('#innhold').innerHTML = `<div class="inn om">
 <nav class="om-toc" aria-label="Innhold på siden"><p class="etikett"><span>Innhold</span></p>
@@ -4128,6 +4103,7 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
   document.body.classList.toggle('forside-modus', rute.type === 'start');
+  if (rute.type !== 'start') plasserSok(false);
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
   const konto = folgInnlogget() ? 'Min side' : 'Logg inn';
   $('#konto-knapp').dataset.boble = konto;
@@ -4151,13 +4127,14 @@ async function vis({ filterEndring = false } = {}) {
     $('#bunn-data').innerHTML = `<span>${esc(hentetTekst(tilstand.meta.hentet))}</span> <span>Versjon ${APPVERSJON}</span> <a href="#/om">Om tjenesten</a> <a href="#/tips">Nyheter, tips og triks</a> <a href="#/endringer">Endringer</a> <a href="#/tilbakemelding">Gi tilbakemelding</a>${GTM ? ' <button type="button" data-samtykke>Informasjonskapsler</button>' : ''}${sprakLenker()}`;
   } catch (f) {
     if (nr !== tilstand.teller) return;
+    plasserSok(false);
     midt.innerHTML = feilBoks(f, true);
     midt.removeAttribute('aria-busy');
     return;
   }
   if (!sammePakke && !filterEndring && !sammeOm && !sammeKart && !(rute.type === 'datakart' && (iNettverk(rute) ? kart.inst : kart.ov))) {
     // innholdet fra side.php står til siden er klar
-    if (!(tilstand.forsteVisning && midt.querySelector('.inn'))) midt.innerHTML = skjelett(3);
+    if (!(tilstand.forsteVisning && midt.querySelector('.inn'))) { plasserSok(false); midt.innerHTML = skjelett(3); }
     // side.php har satt disse for siden som ble lastet; de gjelder ikke den neste
     if (!tilstand.forsteVisning) document.querySelectorAll('link[rel="canonical"], meta[name="robots"]').forEach((e) => e.remove());
     $('#hoyre').innerHTML = '';
@@ -4184,6 +4161,7 @@ async function vis({ filterEndring = false } = {}) {
     else await visStart(nr);
   } catch (f) {
     if (nr !== tilstand.teller) return;
+    plasserSok(false);
     midt.innerHTML = feilBoks(f, true);
     $('#hoyre').innerHTML = '';
     tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: f.status === 404 || f.status === 400 ? 'Ikke funnet' : 'Feil' }]);
@@ -4265,13 +4243,7 @@ function initHandlinger() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-samtykke]')) { visSamtykke(true); $('#samtykke button').focus(); }
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }
-    if (e.target.closest('[data-skjul-innlogging]')) {
-      lagre(NOKLER.innloggingsboks, 'skjult');
-      $('.innlogging-boks').remove();
-      $('.h1').focus({ preventScroll: true });
-      meld('Boksen er skjult.');
-      return;
-    }
+    if (e.target.closest('[data-sok]')) { if (!sokAlle()) sokFelt.focus(); return; }
     const va = e.target.closest('[data-vis-alle]');
     if (va) {
       // siden tegnes på nytt og knappen forsvinner: fokus går til den første raden som kom til
@@ -4305,10 +4277,19 @@ function initHandlinger() {
 
 /* ---------- søk ---------- */
 const sokFelt = $('#sok-felt');
+const SMAL = matchMedia('(max-width: 700px)');
 /* Plassholderen i søkefeltet. */
 function settPlassholder(type) {
   sokFelt.placeholder = type === 'datakart' ? 'Søk i kartet: pakker, tjenester, eiere, roller og områder'
-    : 'Søk i pakker, tjenester, roller og eiere';
+    : type === 'start' && SMAL.matches ? 'Søk i Altinn-tilganger' : 'Søk i pakker, tjenester, roller og eiere';
+}
+/** Siden med alle treff. Søket må ha minst to tegn. */
+function sokAlle() {
+  const q = sokFelt.value.trim();
+  if (q.length < 2) return false;
+  clearTimeout(sokTimer);
+  gaTil(lenke('sok', q));
+  return true;
 }
 const sokPanel = $('#sok-panel');
 const sokListe = $('#sok-liste');
@@ -4446,9 +4427,8 @@ function initSok() {
       if (!sokPanel.hidden) settAktiv(aktiv < 0 ? -1 : aktiv - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const q = sokFelt.value.trim();
       if (!sokPanel.hidden && aktiv >= 0) gaTil(sokValg()[aktiv].dataset.href);
-      else if (q.length >= 2) { clearTimeout(sokTimer); gaTil(lenke('sok', q)); }
+      else sokAlle();
     } else if (e.key === 'Escape') {
       if (!sokPanel.hidden) { e.preventDefault(); lukkSok(); } else if (sokFelt.value) { e.preventDefault(); sokFelt.value = ''; }
     }

@@ -1517,8 +1517,8 @@ let server;
   await side.click('#vb-liste');
   await side.waitForFunction(() => adr() === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
-  // Forsiden har søkefeltet i toppfeltet, som de andre sidene i Utforsk.
-  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.topp-indre > .sok') && (await side.isVisible('.omrader, .omradevelger')) && !(await side.isVisible('#roller-konto')));
+  // Forsiden har søkefeltet under overskriften.
+  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.forside-sok > .sok') && (await side.isVisible('.omrader, .omradevelger')) && !(await side.isVisible('#roller-konto')));
   // Snarveiene på forsiden endres i andre arbeider: bruk en områdelenke i innholdet om den finnes, ellers områdemenyen
   // (megamenyen «Fullmaktsområder» i nyere utgaver av index.html).
   if (await side.locator('#innhold a[href^="/omrade/"]').count()) await side.locator('#innhold a[href^="/omrade/"]').first().click();

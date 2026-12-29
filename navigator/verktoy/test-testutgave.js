@@ -182,7 +182,7 @@ let nettleser;
   await side.keyboard.press('Escape');
   sjekk('Utforsk: Esc lukker megamenyen og gir fokus til knappen', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp')));
   await gaa(side, '#/');
-  sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#hoyre .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
+  sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#innhold .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
   sjekk('navn, logo, tittel, bunntekst og merket «Beta»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   const maler = await side.evaluate(async () => (await import('./assets/navigator-tekster.js')).MALER.map((m) => m.k));
   sjekk('Rediger tekster: datoer kan ikke redigeres (én endring ville truffet hele måneden)', maler.length > 100 && !maler.includes('app.mal.553229237c'));
@@ -757,13 +757,10 @@ let nettleser;
   const rollerPaaOversikt = noklerOversikt.filter(([k]) => k.startsWith('roller.'));
   sjekk('Rediger tekster: på oversikten brukes ingen nøkler fra roller-tekster.js', rollerPaaOversikt.length === 0, JSON.stringify(rollerPaaOversikt.slice(0, 5)));
   const harTekst = (t) => noklerOversikt.some(([, x]) => x === t);
-  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Se alle tilganger og tjenester i Altinn, bygg egne tilgangsprofiler for virksomheten', 'Nyheter, tips og triks', 'Velkommen', 'Bygg egne tilgangsprofiler for virksomheten.'];
+  const oversiktTekster = ['Finn tjenester som kan gis én og én.', 'Enkelttilganger', 'Virksomheter', 'Nyheter, tips og triks', 'Din side', 'Se hvilke pakker hver rolle gir.'];
   sjekk('Rediger tekster: snarveier og overskrifter på oversikten kan redigeres', oversiktTekster.every(harTekst), oversiktTekster.filter((t) => !harTekst(t)).join(', '));
   sjekk('Rediger tekster: banneret øverst kan redigeres', await side.evaluate(() => { const b = document.querySelector('#tu-banner'); return !!b.dataset.tuTekst || !!b.querySelector('[data-tu-tekst]'); }));
-  // introteksten på forsiden (brukerens egen tekst) står i app.js og kan redigeres som én tekst
-  const forsideIngress = await side.evaluate(() => { const p = document.querySelector('#innhold .forside ul.ingress li:last-child'); return p ? [p.textContent, p.dataset.tuTekst || ''] : ['', '']; });
-  sjekk('Rediger tekster: introteksten på forsiden er den nye og kan redigeres', harTekst('tilganger.no er et verktøy for å visualisere tilgangsstyringen i Altinn.')
-    && /formater for videre bruk\.$/.test(forsideIngress[0]) && !/vsualiseres/.test(forsideIngress[0]) && harTekst(forsideIngress[0]) && !!forsideIngress[1], JSON.stringify(forsideIngress).slice(0, 200));
+  sjekk('Rediger tekster: introteksten på forsiden kan redigeres', harTekst('Se alle tilganger og tjenester i Altinn. Slå opp en virksomhet, bygg egne tilgangsprofiler og bli varslet om endringer.'));
   // figuren «Slik fungerer tilgangsstyringen i Altinn» (skissen F-3): spørsmålene, boksene og forklaringene kan redigeres,
   // også teksten for pilene (.tf-flyt, skjult på bred skjerm). «Tilgangsstyrer» er navnet på en pakke fra Altinn og kan ikke redigeres.
   const figurTekster = ['Hvem gir?', 'Hva gis?', 'Hva gir det?', 'Enhetsregisteret', 'Rolle knyttet til en virksomhet', 'Tilgangspakke', 'Automatisk', 'Tilgangspakker følger automatisk', 'Flere tjenester', 'Én tjeneste', 'Gir én enkelttilgang direkte'];
@@ -1265,7 +1262,7 @@ print(json.dumps([a, b]))
   for (const bredde of [700, 390, 360]) {
     const kE = await nyKontekst({ id: EIER, eier: true }, { width: bredde, height: 800 });
     const me = lytt(await kE.newPage(), 'mobil-eier');
-    await me.goto(BASIS + '/#/');
+    await me.goto(BASIS + '/#/pakker'); // på forsiden står søkefeltet i innholdet
     await klar(me);
     await me.waitForSelector('#tu-rediger:not([hidden])', { state: 'attached', timeout: 20000 });
     if (bredde < 600) {

@@ -975,10 +975,15 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 .forside-figur { margin-top: 12px; border-radius: 10px; }
 .forside-om { grid-template-columns: minmax(0, 1fr); margin: 12px 0 0; }
 .forside-om .snarvei { border-radius: 9px; }
-.forside-hoyre .innlogging-boks { margin-bottom: 12px; padding-bottom: 18px; }
+.innlogging-boks { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin-bottom: 12px; padding: 18px 48px 18px 20px; background: var(--surface); color: var(--ink); border: 1px solid var(--l3); border-radius: 10px; }
 .innlogging-boks h2 { margin: 0; font-size: 18px; font-weight: 600; }
-.innlogging-boks p { margin: 4px 0 0; }
-.innlogging-boks .knapperad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 12px; }
+.innlogging-boks p { margin: 4px 0 0; color: var(--text2); }
+.innlogging-boks .kloss { width: 72px; height: 72px; --skygge: #0b1614; }
+.innlogging-boks .knapperad { grid-column: 1 / -1; margin-top: 12px; }
+.innlogging-boks .knapp, .innlogging-boks .knapp:hover { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.innlogging-boks .knapp:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+.innlogging-boks .lukk { position: absolute; top: 4px; right: 4px; }
+.innlogging-boks .lukk svg { stroke: var(--muted); }
 .forside-eksempler { margin-top: 32px; }
 .forside-eksempler h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-eksempler ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 24px; }

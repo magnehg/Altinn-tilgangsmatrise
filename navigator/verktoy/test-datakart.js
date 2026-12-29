@@ -777,9 +777,9 @@ const grafen = (side) => side.evaluate(() => {
   const bl = await side.$$eval('#hoyre .boks', (b) => b.map((x) => { const r = x.getBoundingClientRect(), e = document.elementFromPoint(r.right - 20, r.bottom - 12); return (e && e.closest('a') || { getAttribute: () => '' }).getAttribute('href'); }).map((h) => adr(h)));
   sjekk('oversikten: hele boksen Virksomheter og Privatpersoner er en lenke til fullmaktsområdene i gruppen', bl.join() === '#/omrader?gruppe=virksomheter,#/omrader?gruppe=privatperson', bl.join());
   sjekk('oversikten: boksene viser områder, pakker og enkelttilganger', (await side.$$eval('#hoyre .boks', (l) => l.map((b) => [...b.querySelectorAll('.smaa-tall div')].map((x) => x.querySelector('dt').textContent + (Number(x.querySelector('dd').textContent.replace(/\D/g, '')) > 0)).join()))).every((x) => x === 'Områdertrue,Pakkertrue,Enkelttilgangertrue'));
-  sjekk('forsiden: boksen om innlogging står rett under velgeren og fører til innloggingen', await side.evaluate(() => document.querySelector('.innlogging-boks').previousElementSibling.matches('.velg') && /\/roller\/logg-inn$/.test(document.querySelector('.innlogging-boks a').getAttribute('href'))));
+  sjekk('forsiden: boksen om innlogging står øverst i sidemenyen og fører til innloggingen', await side.evaluate(() => document.querySelector('.forside-hoyre').firstElementChild.matches('.innlogging-boks') && /\/roller\/logg-inn$/.test(document.querySelector('.innlogging-boks a').getAttribute('href'))));
   await side.click('[data-skjul-innlogging]');
-  sjekk('forsiden: «Ikke nå» skjuler boksen, husker valget og setter fokus på overskriften', await side.evaluate(() => !document.querySelector('.innlogging-boks') && localStorage.getItem('navigator-innloggingsboks') === 'skjult' && document.activeElement.className === 'h1'));
+  sjekk('forsiden: krysset skjuler boksen, husker valget og setter fokus på overskriften', await side.evaluate(() => !document.querySelector('.innlogging-boks') && localStorage.getItem('navigator-innloggingsboks') === 'skjult' && document.activeElement.className === 'h1'));
   sjekk('oversikten: boksene heter Virksomheter og Privatpersoner, med ikon', (await side.$$eval('#hoyre .boks h3', (h) => h.map((x) => x.textContent + ':' + x.querySelectorAll('svg').length))).join(',') === 'Virksomheter:1,Privatpersoner:1');
   // ---------- forsiden etter skissen F01: uten områdeliste og detaljkolonne, søk i innholdet, figuren og eksemplene ----------
   const fs = await side.evaluate(() => {
@@ -4493,11 +4493,11 @@ const grafen = (side) => side.evaluate(() => {
       legg('--kobberInk mot --bg', kf(rgb(v('--kobberInk')), rgb(v('--bg'))), 4.5);
       for (const e of f.querySelectorAll('.tf-pil')) legg('pil ' + e.className, kf(rgb(getComputedStyle(e).borderTopColor), flate), 3);
       for (const e of f.querySelectorAll('.tf-ik')) legg('siden på klossen', kf(rgb(getComputedStyle(e.querySelector('.kl-v')).fill), flate), 3);
-      for (const e of document.querySelectorAll('nav.forside-snarveier .kloss')) legg('kloss i snarveien', kf(rgb(getComputedStyle(e.querySelector('.kl-v')).fill), rgb(bak(e))), 3);
+      for (const e of document.querySelectorAll(':is(nav.forside-snarveier, .innlogging-boks) .kloss')) legg('kloss i snarveien', kf(rgb(getComputedStyle(e.querySelector('.kl-v')).fill), rgb(bak(e))), 3);
       const e0 = f.querySelector('.tf-rute-k .e-svg'), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; f.append(ok);
       legg('«E» i enkelttilgangen', getComputedStyle(e0).color === getComputedStyle(ok).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); ok.remove();
       // Toppfeltet og snarveiene har egne, mørke farger i alle temaene.
-      for (const e of document.querySelectorAll('#forside-figur .tf-rute *, .topp .merke *, .topp .topp-velg *, nav.forside-snarveier *, body > .bunn *')) {
+      for (const e of document.querySelectorAll('#forside-figur .tf-rute *, .topp .merke *, .topp .topp-velg *, nav.forside-snarveier *, .innlogging-boks *, body > .bunn *')) {
         if (!e.checkVisibility() || e.closest('.skjult') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
         legg('tekst «' + e.textContent.trim().slice(0, 30) + '»', kf(rgb(getComputedStyle(e).color), rgb(bak(e))), 4.5);
       }

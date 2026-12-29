@@ -537,8 +537,6 @@
  "En tilgangspakke gir tilgang til mange tjenester på én gang. Tjenesteeieren bestemmer hvilke pakker tjenesten er med i.": "Ein tilgangspakke gir tilgang til mange tenester på éin gong. Tenesteeigaren avgjer kva pakkar tenesta er med i.",
  "Noen pakker følger automatisk av en rolle, for eksempel daglig leder i Enhetsregisteret. Andre må deles ut av den som har tilgang til å gi dem videre.": "Nokre pakkar følgjer automatisk av ei rolle, til dømes dagleg leiar i Einingsregisteret. Andre må delast ut av den som har tilgang til å gi dei vidare.",
  "Tallet ved hver pakke er antall tjenester pakken gir.": "Talet ved kvar pakke er kor mange tenester pakken gir.",
- "Alle tjenestene i tjenesteregisteret, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.": "Alle tenestene i tenesteregisteret, grupperte per tenesteeigar. Tenester som kan delegerast enkeltvis, er merkte.",
- "Tjenestene som gis av tilgangspakkene som vises med innstillingene dine, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.": "Tenestene som blir gitt av tilgangspakkane som blir viste med innstillingane dine, grupperte per tenesteeigar. Tenester som kan delegerast enkeltvis, er merkte.",
  "Av disse kan delegeres enkeltvis": "Av desse kan delegerast enkeltvis",
  "Om tjenestene": "Om tenestene",
  "Hva er en tjeneste?": "Kva er ei teneste?",
@@ -2698,5 +2696,12 @@
  "Svarer API-et 429, halverer vi antallet samtidige kall og følger Retry-After, i høyst ett minutt.": "Svarar API-et 429, halverer vi talet på samtidige kall og følgjer Retry-After, i høgst eitt minutt.",
  "Besøkende på tilganger.no utløser ingen kall.": "Besøkjande på tilganger.no utløyser ingen kall.",
  "Slik kjenner du oss igjen": "Slik kjenner du oss igjen",
- "Alle kallene har denne avsenderen i User-Agent:": "Alle kalla har denne avsendaren i User-Agent:"
+ "Alle kallene har denne avsenderen i User-Agent:": "Alle kalla har denne avsendaren i User-Agent:",
+ "Ingen tilgangspakke": "Ingen tilgangspakke",
+ "Tall og tegn": "Tal og teikn",
+ "Tjenesteeier: {0}": "Tenesteeigar: {0}",
+ "<a href=\"{0}\">Tilgangspakken {1}</a>": null,
+ "Ordne etter": "Ordne etter",
+ "Alle tjenestene i tjenesteregisteret. Tjenester som kan delegeres enkeltvis, er merket.": "Alle tenestene i tenesteregisteret. Tenester som kan delegerast enkeltvis, er merkte.",
+ "Tjenestene som gis av tilgangspakkene som vises med innstillingene dine. Tjenester som kan delegeres enkeltvis, er merket.": "Tenestene som blir gitt av tilgangspakkane som er viste med innstillingane dine. Tenester som kan delegerast enkeltvis, er merkte."
 }

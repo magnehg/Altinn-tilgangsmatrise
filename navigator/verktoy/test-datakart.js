@@ -1122,6 +1122,17 @@ const grafen = (side) => side.evaluate(() => {
     await side.selectOption('#liste-gjelder', 'begge');
     await side.waitForFunction(() => document.querySelector('h1').textContent === 'Gjelder begge' && document.querySelectorAll('#liste-innhold .rad').length);
     const nB = await side.$$eval('#liste-innhold .rad', (l) => l.length);
+    // «Ordne etter»: samme tjenester gruppert etter pakke (én tjeneste kan stå under flere) og forbokstav
+    const ordnet = () => side.evaluate(() => ({ h2: [...document.querySelectorAll('#liste-innhold h2')].map((e) => e.textContent), idAntall: new Set([...document.querySelectorAll('#liste-innhold .rad')].map((e) => adr(e.href))).size, status: document.querySelector('#liste-status').textContent }));
+    const etterEier = await ordnet();
+    await side.selectOption('#liste-ordne', 'pakke');
+    const etterPakke = await ordnet();
+    await side.selectOption('#liste-ordne', 'alfabetisk');
+    const etterBokstav = await ordnet();
+    const norsk = (l) => JSON.stringify(l) === JSON.stringify([...l].sort(new Intl.Collator('nb').compare));
+    sjekk('tjenester ordnet etter eier, pakke og forbokstav har de samme tjenestene', etterEier.idAntall > 0 && etterPakke.idAntall === etterEier.idAntall && etterBokstav.idAntall === etterEier.idAntall && etterPakke.status === etterEier.status, JSON.stringify([etterEier.idAntall, etterPakke.idAntall, etterBokstav.idAntall]));
+    sjekk('gruppene er tilgangspakker eller bokstaver, i norsk rekkefølge', norsk(etterPakke.h2.filter((x) => x !== 'Ingen tilgangspakke')) && etterBokstav.h2.filter((x) => x !== 'Tall og tegn').every((x) => x.length === 1) && norsk(etterBokstav.h2.filter((x) => x !== 'Tall og tegn')), JSON.stringify(etterBokstav.h2));
+    await side.selectOption('#liste-ordne', '');
     await side.selectOption('#liste-mangler', 'beskrivelse');
     await side.waitForFunction(() => /gjelder=begge/.test(adr()) && /mangler=beskrivelse/.test(adr()));
     const nBM = await side.$$eval('#liste-innhold .rad', (l) => l.length);

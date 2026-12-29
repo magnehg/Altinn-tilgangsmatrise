@@ -2660,22 +2660,35 @@ const GF_KORT = (g, grupper) => (g && g.length ? g.map((k) => GJELDER_FOR[k] || 
   : !grupper.length ? 'Ikke oppgitt' : grupper.length > 1 ? 'Virksomhet, Privatperson (fra pakkene)' : grupper[0] === 'Person' ? 'Privatperson (fra pakkene)' : 'Virksomhet (fra pakkene)');
 /** Folding for søk i listene: små bokstaver, æ/ø/å som a/o/a. */
 const fold = (x) => String(x).toLowerCase().replace(/æ/g, 'a').replace(/ø/g, 'o').replace(/å/g, 'a');
+/** Tjenestene i grupper etter tilgangspakke (en tjeneste står under hver pakke som gir den) eller forbokstav. */
+function ordnet(tj, etter, pakkenavn) {
+  const norsk = new Intl.Collator('nb').compare;
+  const m = new Map();
+  for (const t of [...tj].sort((a, b) => norsk(a.tittel, b.tittel))) {
+    const nokler = etter === 'pakke' ? (t.pakker.length ? t.pakker : ['']) : [/^\p{L}/u.test(t.tittel) ? t.tittel[0].toUpperCase() : ''];
+    for (const k of nokler) m.set(k, [...(m.get(k) || []), t]);
+  }
+  return [...m].map(([k, l]) => ({ id: etter === 'pakke' ? k : '', navn: !k ? (etter === 'pakke' ? 'Ingen tilgangspakke' : 'Tall og tegn') : etter === 'pakke' ? pakkenavn[k] : k, sist: !k, tj: l }))
+    .sort((a, b) => a.sist - b.sist || norsk(a.navn, b.navn));
+}
 /** tilganger: listen er over enkelttilganger («E» foran navnet), ellers over tjenester (dokument foran, «E» etter navnet). */
 function enkListe(d, f, tilganger = false) {
   const nq = fold(f.q.trim());
   const sok = nq.length >= 2 ? nq : '';
   const passer = (t) => passerGjelder(t.grupper, f.gjelder) && (!f.mangler || t.mangler.includes(f.mangler)) && (f.vis === 'alle' || (f.vis === '1') === t.enkeltvis)
     && (!sok || fold(t.tittel).includes(sok) || fold(t.id).includes(sok));
-  const grupper = d.eiere.filter((e) => !f.eier || e.id === f.eier)
-    .map((e) => ({ e, tj: e.tjenester.filter(passer) })).filter((g) => g.tj.length);
-  const n = grupper.reduce((s, g) => s + g.tj.length, 0);
+  const eiere = d.eiere.filter((e) => !f.eier || e.id === f.eier)
+    .map((e) => ({ id: e.id, navn: e.navn, tj: e.tjenester.filter(passer) })).filter((g) => g.tj.length);
+  const n = eiere.reduce((s, g) => s + g.tj.length, 0);
+  const eierTil = new Map(eiere.flatMap((g) => g.tj.map((t) => [t, g.navn])));
+  const grupper = f.ordne ? ordnet([...eierTil.keys()], f.ordne, d.pakker) : eiere;
   const apen = !!sok || !!f.eier || grupper.length <= 3;
   const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn(tilganger && t.enkeltvis ? 'enkelt' : t.mangler?.includes('beskrivelse') ? 'tom' : 'tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${sok ? uthev(t.tittel, f.q.trim()) : esc(t.tittel)}${enkMerke(t.enkeltvis && !tilganger)}</span>
-<span class="rad-under mono">${esc(t.id)}</span><span class="rad-under">Gjelder for: ${esc(GF_KORT(t.gjelderFor, t.grupper))}${t.synlig === false ? ' · merket som ikke synlig i tjenesteregisteret' : ''}</span></span>
+<span class="rad-under mono">${esc(t.id)}</span>${f.ordne ? `<span class="rad-under">Tjenesteeier: ${esc(eierTil.get(t))}</span>` : ''}<span class="rad-under">Gjelder for: ${esc(GF_KORT(t.gjelderFor, t.grupper))}${t.synlig === false ? ' · merket som ikke synlig i tjenesteregisteret' : ''}</span></span>
 <span class="enk-status">${t.enkeltvis ? '' : '<span class="merkelapp ikke-enkeltvis">Ikke enkeltvis</span>'}<span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></span>`)}</a></li>`;
-  const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.e.navn)}</h2><span class="sum">${tallmerker(pl(g.tj.length, 'tjeneste', 'tjenester'))}</span></summary>
-<ul class="radliste">${g.tj.map(rad).join('')}</ul>${g.e.id ? `<p class="mer"><a href="${lenke('eier', g.e.id)}">Alle tjenester fra ${esc(g.e.navn)}</a></p>` : ''}</details>`).join('');
-  const status = n ? `${pl(n, 'tjeneste', 'tjenester')} hos ${pl(grupper.length, 'tjenesteeier', 'tjenesteeiere')}` : 'Ingen tjenester passer med filteret.';
+  const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.navn)}</h2><span class="sum">${tallmerker(pl(g.tj.length, 'tjeneste', 'tjenester'))}</span></summary>
+<ul class="radliste">${g.tj.map(rad).join('')}</ul>${!g.id ? '' : f.ordne ? `<p class="mer"><a href="${lenke('pakke', g.id)}">Tilgangspakken ${esc(g.navn)}</a></p>` : `<p class="mer"><a href="${lenke('eier', g.id)}">Alle tjenester fra ${esc(g.navn)}</a></p>`}</details>`).join('');
+  const status = n ? `${pl(n, 'tjeneste', 'tjenester')} hos ${pl(eiere.length, 'tjenesteeier', 'tjenesteeiere')}` : 'Ingen tjenester passer med filteret.';
   return { html: html || `<p class="mer">Ingen tjenester passer med filteret. Prøv et annet søk${f.eier ? ' eller alle tjenesteeiere' : ''}.${tipsGjelderFor()}</p>`, status, n };
 }
 async function visEnkelttilganger(rute, nr) {
@@ -2736,6 +2749,7 @@ ${tilstand.for === 'alle' || !tilstand.meta.utvalg.ingen.enkelttilganger ? '' : 
  * høyrepanel «Om …». Filteret står i adressen (#/pakker?q=…&omrade=…), så adressen kan deles. Tallet på siden er det
  * det samme som /api/meta teller med samme «Data for». */
 const GJELDER_VALG = [['', 'Alle'], ['virksomhet', 'Virksomheter'], ['person', 'Privatpersoner'], ['begge', 'Både virksomheter og privatpersoner'], ['ingen', 'Kan ikke knyttes til noen av dem']];
+const ORDNE_VALG = [['', 'Tjenesteeier'], ['pakke', 'Tilgangspakke'], ['alfabetisk', 'Alfabetisk']];
 const MANGLER_VALG = [['', 'Vis alle'], ['malgruppe', 'Målgruppe'], ['beskrivelse', 'Beskrivelse'], ['regler', 'Regler'], ['tittel', 'Tittel']];
 /** Valgene som er egne lister, med egne tall, uansett «Data for». */
 const EGNE_LISTER = ['begge', 'ingen'];
@@ -2745,7 +2759,7 @@ const PLASSERING = `<ul class="plassering"><li><strong>Målgruppen er oppgitt:</
 <li><strong>Bare beskrivelsen mangler:</strong> tjenesten står på vanlig plass, med et spørsmålstegn som ikon.</li></ul>`;
 /** Filteret «Gjelder for»: oppgitt målgruppe eller gruppen til tilgangspakkene tjenesten er i. */
 const passerGjelder = (g, valg) => !valg || (valg === 'ingen' ? !g.length : valg === 'begge' ? g.length > 1 : g.includes(valg === 'person' ? 'Person' : 'Organisasjon'));
-const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis', 'gjelder', 'mangler'], rolleliste: ['q', 'gruppe'] };
+const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis', 'gjelder', 'mangler', 'ordne'], rolleliste: ['q', 'gruppe'] };
 function listeFilter(side, q) {
   const p = new URLSearchParams(q || '');
   const f = {};
@@ -2915,7 +2929,8 @@ function listeSide(side, d, f) {
         velgHtml('liste-eier', 'Tjenesteeier', [['', 'Alle tjenesteeiere'], ...eiere.map((e) => [e.id, e.navn])], f.eier),
         velgHtml('liste-vis', 'Vis', [['alle', 'Alle tjenester'], ['1', 'Kan delegeres enkeltvis'], ['0', 'Kan ikke delegeres enkeltvis']], f.vis),
         velgHtml('liste-gjelder', 'Gjelder for', GJELDER_VALG, f.gjelder),
-        velgHtml('liste-mangler', 'Mangler', MANGLER_VALG, f.mangler)];
+        velgHtml('liste-mangler', 'Mangler', MANGLER_VALG, f.mangler),
+        velgHtml('liste-ordne', 'Ordne etter', ORDNE_VALG, f.ordne)];
       if (EGNE_LISTER.includes(f.gjelder)) {
         const [h1, ingress] = f.gjelder === 'ingen' ? ['Mangler opplysninger', 'Tjenester som verken har oppgitt målgruppe eller tilgangspakke i Altinn.']
           : ['Gjelder begge', 'Tjenester som gjelder både virksomheter og privatpersoner. De er med i listene for begge.'];
@@ -2927,8 +2942,8 @@ function listeSide(side, d, f) {
       }
       return {
         etikett: tittel, h1: tittel, smule: tittel, sokNavn: 'Søk i tjenestene',
-        ingress: alle ? 'Alle tjenestene i tjenesteregisteret, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.'
-          : 'Tjenestene som gis av tilgangspakkene som vises med innstillingene dine, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.',
+        ingress: alle ? 'Alle tjenestene i tjenesteregisteret. Tjenester som kan delegeres enkeltvis, er merket.'
+          : 'Tjenestene som gis av tilgangspakkene som vises med innstillingene dine. Tjenester som kan delegeres enkeltvis, er merket.',
         fakta: [[d.antall.tjenester, tittel], [d.antall.enkeltvis, alle ? 'Kan delegeres enkeltvis' : 'Av disse kan delegeres enkeltvis'], [d.antall.eiere, 'Tjenesteeiere']],
         felt, tegn: () => enkListe(d, f),
         om: ['Om tjenestene', 'Hva er en tjeneste?', `<p>En tjeneste er et skjema, en løsning eller et API som en tjenesteeier har registrert i Altinn.</p>

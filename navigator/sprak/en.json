@@ -537,8 +537,6 @@
  "En tilgangspakke gir tilgang til mange tjenester på én gang. Tjenesteeieren bestemmer hvilke pakker tjenesten er med i.": "An access package gives access to many services at once. The service owner decides which packages a service is included in.",
  "Noen pakker følger automatisk av en rolle, for eksempel daglig leder i Enhetsregisteret. Andre må deles ut av den som har tilgang til å gi dem videre.": "Some packages come automatically with a role, for example managing director in the business register. Others have to be given out by someone with the access needed to pass them on.",
  "Tallet ved hver pakke er antall tjenester pakken gir.": "The number next to each package is how many services it gives access to.",
- "Alle tjenestene i tjenesteregisteret, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.": "Every service in the service registry, grouped by service owner. Services that can be delegated as single rights are marked.",
- "Tjenestene som gis av tilgangspakkene som vises med innstillingene dine, gruppert per tjenesteeier. Tjenester som kan delegeres enkeltvis, er merket.": "The services provided by the access packages that match your settings, grouped by service owner. Services that can be delegated as single rights are marked.",
  "Av disse kan delegeres enkeltvis": "Of these, can be delegated as single rights",
  "Om tjenestene": "About the services",
  "Hva er en tjeneste?": "What is a service?",
@@ -2698,5 +2696,12 @@
  "Svarer API-et 429, halverer vi antallet samtidige kall og følger Retry-After, i høyst ett minutt.": "If the API responds with 429, we halve the number of simultaneous requests and follow Retry-After, for up to one minute.",
  "Besøkende på tilganger.no utløser ingen kall.": "Visitors to tilganger.no do not trigger any requests.",
  "Slik kjenner du oss igjen": "How to recognize us",
- "Alle kallene har denne avsenderen i User-Agent:": "All requests carry this sender in User-Agent:"
+ "Alle kallene har denne avsenderen i User-Agent:": "All requests carry this sender in User-Agent:",
+ "Ingen tilgangspakke": "No access package",
+ "Tall og tegn": "Numbers and symbols",
+ "Tjenesteeier: {0}": "Service owner: {0}",
+ "<a href=\"{0}\">Tilgangspakken {1}</a>": "<a href=\"{0}\">The {1} access package</a>",
+ "Ordne etter": "Arrange by",
+ "Alle tjenestene i tjenesteregisteret. Tjenester som kan delegeres enkeltvis, er merket.": "Every service in the service registry. Services that can be delegated as single rights are marked.",
+ "Tjenestene som gis av tilgangspakkene som vises med innstillingene dine. Tjenester som kan delegeres enkeltvis, er merket.": "The services provided by the access packages that match your settings. Services that can be delegated as single rights are marked."
 }

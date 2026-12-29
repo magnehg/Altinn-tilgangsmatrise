@@ -1018,11 +1018,12 @@ function rute_enkelttilganger(array $D): array
  * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller).
  * gruppe=ingen gir bare tjenestene uten både målgruppe og tilgangspakke, og gruppe=begge dem som gjelder både virksomheter
  * og privatpersoner, uansett for=.
- * antallPakker teller pakkene som vises og gir tjenesten.
+ * pakker er pakkene som vises og gir tjenesten (id-er, med navnene i «pakker» øverst), og antallPakker teller dem.
  */
 function rute_tjenester(array $D): array
 {
     $f = filtre();
+    $navn = [];
     $gruppe = param('gruppe');
     if (!in_array($gruppe, ['', 'begge', 'ingen'], true)) {
         throw new ApiFeil('Ugyldig verdi for «gruppe». Bruk begge eller ingen.', 400);
@@ -1041,7 +1042,8 @@ function rute_tjenester(array $D): array
                 continue;
             }
             foreach (array_keys(pakke_tilganger($D, $p)) as $tid) {
-                $iPakker[(string) $tid] = ($iPakker[(string) $tid] ?? 0) + 1;
+                $iPakker[(string) $tid][] = $pid;
+                $navn[$pid] = $p['navn'];
             }
         }
     }
@@ -1058,7 +1060,7 @@ function rute_tjenester(array $D): array
         $gid = $t['eierId'] ?? '';
         $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
         $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => $e,
-            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'grupper' => $t['grupper'], 'mangler' => $t['mangler'], 'antallPakker' => $iPakker[$tid] ?? 0];
+            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'grupper' => $t['grupper'], 'mangler' => $t['mangler'], 'antallPakker' => count($iPakker[$tid] ?? []), 'pakker' => $iPakker[$tid] ?? []];
     }
     $grupper = array_values($grupper);
     usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));
@@ -1070,6 +1072,7 @@ function rute_tjenester(array $D): array
     return [
         'filter' => ['for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' }],
         'antall' => $antall,
+        'pakker' => (object) $navn,
         'eiere' => $grupper,
     ];
 }

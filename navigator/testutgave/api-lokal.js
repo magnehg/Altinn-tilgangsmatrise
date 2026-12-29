@@ -594,13 +594,14 @@ export function lagApi({ hent }) {
     const gruppe = P.param('gruppe');
     if (!['', 'begge', 'ingen'].includes(gruppe)) throw new ApiFeil('Ugyldig verdi for «gruppe». Bruk begge eller ingen.', 400);
     if (gruppe) f.gruppe = null;
+    const navn = {};
     const iPakker = new Map();
     for (const o of D.omradeliste) {
       if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
       for (const pid of o.pakker) {
         const p = D.pakker.get(pid);
         if (!pakkeSynlig(D, p, f)) continue;
-        for (const tid of pakkeTilganger(D, p).keys()) iPakker.set(tid, (iPakker.get(tid) || 0) + 1);
+        for (const tid of pakkeTilganger(D, p).keys()) { iPakker.set(tid, [...(iPakker.get(tid) || []), pid]); navn[pid] = p.navn; }
       }
     }
     const grupper = new Map();
@@ -613,14 +614,14 @@ export function lagApi({ hent }) {
       const gid = t.eierId ?? '';
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
-        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, mangler: t.mangler, antallPakker: iPakker.get(tid) || 0,
+        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, mangler: t.mangler, antallPakker: (iPakker.get(tid) || []).length, pakker: iPakker.get(tid) || [],
       });
     }
     const liste = [...grupper.values()];
     liste.sort((a, b) => (Number(a.id === null) - Number(b.id === null)) || sammenlignNorsk(a.navn, b.navn));
     for (const g of liste) g.tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
     antall.eiere = liste.length;
-    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, eiere: liste };
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, pakker: navn, eiere: liste };
   }
   /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
   function ruteEndringer(D, P, logg) {

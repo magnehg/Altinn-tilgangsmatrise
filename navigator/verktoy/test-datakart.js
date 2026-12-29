@@ -3507,9 +3507,9 @@ const grafen = (side) => side.evaluate(() => {
     const delt = [];
     for (const width of [1110, 1090, 1070, 710]) {
       await ms.setViewportSize({ width, height: 900 });
-      delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('.snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
+      delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('#innhold .snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
     }
-    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('.snarvei-navn').length === 5), delt.join(' | '));
+    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 5), delt.join(' | '));
     // Bredder: 1 440 (60/40, panelet like bredt som innholdet) og 1 024 (Særskilt under Allment)
     await ms.setViewportSize({ width: 1440, height: 900 });
     await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });

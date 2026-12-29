@@ -37,7 +37,8 @@
  *     for= filtreres i klienten (feltet thg i svaret), men valideres som ellers (ugyldig verdi gir 400).
  *   GET /api/malsystemer  målsystemet for hver tjeneste der tjenesteregisteret oppgir det (resourceReferences med
  *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
- *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] } }. for= valideres, men filtrerer ikke.
+ *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] }, status: { <id>: 'utvikling' | 'ut' } }.
+ *     status er tjenestene under utvikling og på vei ut (avviklet, trukket tilbake eller nedlagt), til «Status på pakkene». for= valideres, men filtrerer ikke.
  *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json).
  *     for= tar bort endringer på det som bare gjelder den andre gruppen; er det ikke oppgitt hvem noe gjelder for, er det med.
  * Felles parametre:
@@ -76,7 +77,7 @@ const DETALJFIL = 'tjenester-detaljer';
 // Datakart: ferdig serialisert JSON som sendes som den er.
 const KARTFIL = 'kart';
 // Økes når strukturen i de bufrede indeksene endres, så gamle cachefiler ikke brukes.
-const INDEKSVERSJON = 11;
+const INDEKSVERSJON = 12;
 // Petrol er standard. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -1161,6 +1162,8 @@ function rute_kart(string $etag, bool $hode): void
 
 /** Referansetypene i tjenesteregisteret som peker på et målsystem: app-id i Altinn 3 og API-scope i Maskinporten. */
 const MALSYSTEMTYPER = ['ApplicationId', 'MaskinportenScope'];
+/** Statusene som telles i «Status på pakkene» (navnene står i verktoy/statuser.php). */
+const STATUSGRUPPER = ['UnderDevelopment' => 'utvikling', 'Deprecated' => 'ut', 'Withdrawn' => 'ut', 'Discontinued' => 'ut'];
 
 /**
  * Målsystemene per tjeneste, hentet fra feltet resourceReferences i tjenesteregisterposten (felt i tjenester-detaljer.json).
@@ -1200,10 +1203,15 @@ function malsystemer(array $D): array
     $alle = json_decode($tekst, true, 512, JSON_THROW_ON_ERROR);
     unset($tekst);
     $tj = [];
+    $status = [];
     $antall = ['tjenester' => 0, 'app' => 0, 'scope' => 0, 'uten' => 0];
     foreach ($D['tjenester'] as $tid => $_) {
         $tid = (string) $tid;
         $antall['tjenester']++;
+        $s = $alle[$tid]['felt']['status'] ?? null;
+        if (is_string($s) && isset(STATUSGRUPPER[$s])) {
+            $status[$tid] = STATUSGRUPPER[$s];
+        }
         $refs = $alle[$tid]['felt']['resourceReferences'] ?? null;
         $liste = [];
         foreach (is_array($refs) ? $refs : [] as $r) {
@@ -1227,7 +1235,7 @@ function malsystemer(array $D): array
         }
     }
     unset($alle);
-    $ut = ['antall' => $antall, 'tjenester' => $tj];
+    $ut = ['antall' => $antall, 'tjenester' => $tj, 'status' => $status];
     if ($apcu) {
         apcu_store('datanavigator-malsystemer:' . $versjon, $ut, 86400);
     } elseif (filcache_pa() && (is_dir($mappe) || @mkdir($mappe, 0700)) && !is_link($mappe) && @fileowner($mappe) === $uid) {
@@ -1249,7 +1257,7 @@ function rute_malsystemer(array $D): array
 {
     filtre(); // for= valideres som på de andre rutene (ugyldig verdi gir 400), men målsystemene filtreres ikke
     $m = malsystemer($D);
-    return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester']]; // {} også når ingen har målsystem
+    return ['antall' => $m['antall'], 'tjenester' => (object) $m['tjenester'], 'status' => (object) $m['status']]; // {} også når ingen har målsystem
 }
 
 /** Endringsloggen (nyeste først). Tom på data bygget før loggen fantes. for= tar bort det som bare gjelder den andre gruppen:

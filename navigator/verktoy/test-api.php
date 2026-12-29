@@ -1058,6 +1058,7 @@ sjekk('malsystemer: et Maskinporten-scope (advokatregister-bulk)', ($msTj['advok
 $kIds = array_flip(kart_dec_ids(hent('GET', '/api/kart')['json'] ?? []));
 sjekk('malsystemer: alle tjenestene finnes i kartdataene', $kIds && !array_diff_key($msTj, $kIds), implode(', ', array_slice(array_keys(array_diff_key($msTj, $kIds)), 0, 3)));
 sjekk('malsystemer: «Gjelder for» endrer ikke svaret (kartet filtrerer selv)', hent('GET', '/api/malsystemer?for=person')['kropp'] === $x['kropp'] && hent('GET', '/api/malsystemer?for=virksomhet')['kropp'] === $x['kropp']);
+sjekk('malsystemer: status er bare utvikling og ut, for tjenester som finnes', count($ms['status'] ?? []) > 100 && !array_diff($ms['status'], ['utvikling', 'ut']) && !array_diff_key($ms['status'], $kIds), json_encode(array_count_values($ms['status'] ?? [])));
 sjekk('malsystemer: ugyldig for= gir 400', hent('GET', '/api/malsystemer?for=barn')['status'] === 400);
 sjekk('/api/malsystemer/x gir 404', hent('GET', '/api/malsystemer/x')['status'] === 404);
 sjekk('POST /api/malsystemer gir 405', hent('POST', '/api/malsystemer')['status'] === 405);

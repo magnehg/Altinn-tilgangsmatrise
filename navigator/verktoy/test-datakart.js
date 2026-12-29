@@ -1214,7 +1214,7 @@ const grafen = (side) => side.evaluate(() => {
     const velgPakke = async (felt, id) => { await side.fill(felt, await pakkenavn(id)); await side.click(`${felt}-liste [data-id="${id}"]`); };
     await side.evaluate(() => { location.hash = '#/pakker'; });
     await side.waitForSelector('.til-kart a[href="/sammenlign"]');
-    sjekk('listen over tilgangspakker lenker til Figurer og sammenligningen', await side.evaluate(() => [...document.querySelectorAll('.til-kart a')].map((a) => a.getAttribute('href')).join() === '/figurer,/sammenlign'));
+    sjekk('listen over tilgangspakker lenker til Figurer, sammenligningen og Status på pakkene', await side.evaluate(() => [...document.querySelectorAll('.til-kart a')].map((a) => a.getAttribute('href')).join() === '/figurer,/sammenlign,/pakkestatus'));
     await side.evaluate((a) => { location.hash = '#/pakke/' + a; }, PA);
     await side.waitForSelector('a[href="/sammenlign?a=' + PA + '"]');
     await side.click('a[href="/sammenlign?a=' + PA + '"]');

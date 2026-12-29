@@ -56,14 +56,22 @@ def detaljdel(tid: str) -> str:
 MALSYSTEMTYPER = ('ApplicationId', 'MaskinportenScope')
 
 
+STATUSGRUPPER = {'UnderDevelopment': 'utvikling', 'Deprecated': 'ut', 'Withdrawn': 'ut', 'Discontinued': 'ut'}
+
+
 def malsystemer(tjenester: dict, detaljer: dict) -> dict:
     """Svaret på GET /api/malsystemer: målsystemene (app-id og Maskinporten-scope i resourceReferences) per tjeneste.
     Samme utregning som malsystemer() i api/index.php; test-testutgave-api.js sammenligner de to."""
     tj = {}
+    status = {}
     antall = {'tjenester': 0, 'app': 0, 'scope': 0, 'uten': 0}
     for tid in tjenester:
         antall['tjenester'] += 1
-        refs = ((detaljer.get(tid) or {}).get('felt') or {}).get('resourceReferences')
+        felt = (detaljer.get(tid) or {}).get('felt') or {}
+        s = felt.get('status')
+        if isinstance(s, str) and s in STATUSGRUPPER:
+            status[tid] = STATUSGRUPPER[s]
+        refs = felt.get('resourceReferences')
         liste = []
         for r in refs if isinstance(refs, list) else []:
             typ = r.get('referenceType') if isinstance(r, dict) else None
@@ -78,7 +86,7 @@ def malsystemer(tjenester: dict, detaljer: dict) -> dict:
             antall['scope'] += 'MaskinportenScope' in typer
         else:
             antall['uten'] += 1
-    return {'antall': antall, 'tjenester': tj}
+    return {'antall': antall, 'tjenester': tj, 'status': status}
 
 
 def skriv(sti: str, tekst: str) -> None:

@@ -650,11 +650,15 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .bunn-data .sprak-valg button::before { display: none !important; }
 .bunn-data:empty { display: none; }
 .bunn .bunn-privat { text-align: right; }
+.bunn-knapper { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.bunn-knapper a { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); font-weight: 500; text-decoration: none; }
+.bunn-knapper a:hover { background: var(--accentSoft); }
 /* Uten plass til to spalter: under hverandre og sentrert. */
 @media (max-width: 1079px) {
   .bunn { grid-template-columns: minmax(0, 1fr); }
   .bunn-data, .bunn-data .sprak-valg { justify-content: center; }
   .bunn .bunn-privat { text-align: center; }
+  .bunn-knapper { justify-content: center; }
 }
 @media (max-width: 760px) {
   .bunn { padding-block: 16px 20px; line-height: 24px; row-gap: 4px; }
@@ -1013,7 +1017,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .smuler a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .smuler .smule-hjem { min-height: 44px; min-width: 44px; margin: 0 -13px; } /* ikonet på linje med margen, uten luft fra trykkflaten */
   .smuler, .smuler ol { row-gap: 0; }
-  .bunn-data :is(a, button), .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .bunn-data :is(a, button), .bunn-knapper a, .innst-fot a { display: inline-flex; align-items: center; min-height: 44px; }
   /* søkeforslagene */
   #sok-liste [role="option"] { min-height: 44px; }
   .sok-utvalg .tf-lenkeknapp { min-width: 44px; min-height: 44px; }

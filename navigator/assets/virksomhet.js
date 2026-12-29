@@ -1,6 +1,8 @@
 /* tilganger.no – #/virksomhet: slå opp en virksomhet i Enhetsregisteret og se hva rollene der gir i Altinn, person for person.
  * Lastes av app.js første gang siden åpnes. Dataene kommer fra api/virksomhet.php, som henter dem for hvert oppslag. */
 
+import { orgnr } from './adresse.js';
+
 const VISNINGER = [['kart', 'Samlet'], ['liste', 'Liste']];
 const MANGE = 10; // flere underenheter enn dette samles etter område
 let visning = 'kart';
@@ -13,7 +15,6 @@ export async function vis(rot, nr, x) {
   const spraak = document.documentElement.lang || 'nb';
   const liste = new Intl.ListFormat(spraak);
   const sorter = new Intl.Collator(spraak).compare;
-  const orgnr = (n) => n.replace(/(...)(...)(...)/, '$1\u00a0$2\u00a0$3');
   const adresse = (n) => lenke('virksomhet', n);
   const til = (e, attr = '') => `<a class="v-lenke" href="${adresse(e.nr)}"${attr}>${esc(e.navn)}</a>`;
   const punkter = (...l) => l.filter(Boolean).map(esc).join(' · ');

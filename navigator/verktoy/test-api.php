@@ -486,6 +486,10 @@ $s = hent('GET', '/api/sok?q=sykefravaer&type=pakke')['json'];
 sjekk('diakritikk-tolerant (sykefravaer → Sykefravær)', ($s[0]['id'] ?? '') === 'sykefravaer');
 $s = hent('GET', '/api/sok?q=' . rawurlencode('regnskapsfører') . '&type=rolle')['json'];
 sjekk('type=rolle gir bare roller', count($s) >= 1 && count(array_filter($s, fn($x) => $x['type'] !== 'rolle')) === 0);
+foreach (['974761076', '974 761 076', "974\u{a0}761\u{a0}076"] as $q) {
+    $s = hent('GET', '/api/sok?q=' . rawurlencode($q))['json'];
+    sjekk("søk: org.nr. «$q» gir Skatteetaten, med nummeret som 974 761 076", ($s[0]['navn'] ?? '') === 'Skatteetaten' && str_ends_with($s[0]['undertekst'], "org.nr. 974\u{a0}761\u{a0}076"), json_encode($s[0] ?? null));
+}
 $s = hent('GET', '/api/sok?q=hovedadm')['json'];
 sjekk('søk på «hovedadm» gir tilgangspakken Hovedadministrator, ikke den interne rollen', in_array(['pakke', 'hovedadministrator'], array_map(fn($x) => [$x['type'], $x['id']], $s), true)
     && count(array_filter($s, fn($x) => $x['type'] === 'rolle')) === 0, json_encode(array_map(fn($x) => $x['type'] . ':' . $x['id'], $s)));

@@ -533,7 +533,8 @@ export function lagApi({ hent }) {
         // med for= teller bare tjenestene i utvalget, og eiere uten slike vises ikke
         const n = f.gruppe === null ? e.tjenester.length : e.tjenester.filter((tid) => tjenesteGjelder(D.tjenester.get(String(tid)) || {}, f.gruppe)).length;
         if (n === 0 && f.gruppe !== null) continue;
-        legg('eier', e.id, e.navn, n + (n === 1 ? ' tjeneste' : ' tjenester') + (sann(e.orgnr) ? ' · org.nr. ' + e.orgnr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr)));
+        const nr = sann(e.orgnr) ? String(e.orgnr).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1\u00a0$2\u00a0$3') : '';
+        legg('eier', e.id, e.navn, n + (n === 1 ? ' tjeneste' : ' tjenester') + (sann(e.orgnr) ? ' · org.nr. ' + nr : ''), rang(e.navn, e.orgnr === null || e.orgnr === undefined ? '' : String(e.orgnr), nr));
       }
     }
     if (type === 'alle' || type === 'tjeneste') {

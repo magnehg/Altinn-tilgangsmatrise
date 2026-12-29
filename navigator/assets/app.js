@@ -25,7 +25,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.30.0';
+const APPVERSJON = '0.30.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1514,7 +1514,7 @@ function feltVerdi(x) {
     case 'id': return h('span', { class: 'id-rad' }, h('code', { class: 'mono' }, brytbar(v)), kopierKnapp(String(v), 'Kopier id'));
     case 'eier': {
       const navn = v.id ? h('a', { href: lenke('eier', v.id) }, v.navn || v.id) : h('span', {}, v.navn || 'Ukjent');
-      const under = [v.orgnr ? ['Org.nr.', v.orgnr] : null, v.kode ? ['Kode', v.kode] : null].filter(Boolean);
+      const under = [v.orgnr ? ['Org.nr.', adr.orgnr(v.orgnr)] : null, v.kode ? ['Kode', v.kode] : null].filter(Boolean);
       return h('div', { class: 'eier-verdi' }, h('span', { class: 'med-ikon' }, ikonEl('bygg'), navn),
         under.length ? h('span', { class: 'eier-under' }, under.map(([l, t], n) => [n ? ' · ' : '', l + ' ', h('span', { class: 'mono' }, t)])) : null);
     }
@@ -2577,7 +2577,7 @@ async function visEier(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span class="et-ledd">${etikettIkon('eier')}<span>Tjenesteeier</span></span></p>
 <h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
-${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(e.orgnr)}</span></p>` : ''}
+${e.orgnr ? `<p class="ingress">Organisasjonsnummer <span class="mono">${esc(adr.orgnr(e.orgnr))}</span></p>` : ''}
 <p class="til-kart">${kartLenke('eier', e.id)}${folgKnapper('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
 ${fakta([[d.antall.tjenester, 'Tjenester'],
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}

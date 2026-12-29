@@ -928,7 +928,8 @@ function rute_sok(array $D): array
             if ($n === 0 && $f['gruppe'] !== null) {
                 continue;
             }
-            $legg('eier', $e['id'], $e['navn'], $n . ($n === 1 ? ' tjeneste' : ' tjenester') . ($e['orgnr'] ? ' · org.nr. ' . $e['orgnr'] : ''), $rang($e['navn'], (string) $e['orgnr']));
+            $orgnr = preg_replace('/^(\d{3})(\d{3})(\d{3})$/', "$1\u{a0}$2\u{a0}$3", (string) $e['orgnr']); // 974 761 076, som på sidene; begge skrivemåtene gir treff
+            $legg('eier', $e['id'], $e['navn'], $n . ($n === 1 ? ' tjeneste' : ' tjenester') . ($orgnr ? ' · org.nr. ' . $orgnr : ''), $rang($e['navn'], (string) $e['orgnr'], $orgnr));
         }
     }
     if ($type === 'alle' || $type === 'tjeneste') {

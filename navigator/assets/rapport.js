@@ -15,6 +15,8 @@
  * Testutgaven (claude.ai) bytter nedlastingen (TESTUTGAVE_NEDLASTER) med lastNedFil fra tilkobling.js; se
  * testutgave/patcher.py. */
 
+import { orgnr } from './adresse.js';
+
 const TESTUTGAVE_NEDLASTER = null;
 /** Merknad under nedlastingsknappene (testutgaven setter en, se testutgave/patcher.py). */
 const NEDLASTING_MERKNAD = null;
@@ -209,7 +211,7 @@ export function modellOmrade(o, x) {
 export function feltTekst(f) {
   const v = f.verdi;
   switch (f.type) {
-    case 'eier': return [v.navn || v.id || 'Ukjent', v.orgnr ? 'org.nr. ' + v.orgnr : '', v.kode ? 'kode ' + v.kode : ''].filter(Boolean).join(', ');
+    case 'eier': return [v.navn || v.id || 'Ukjent', v.orgnr ? 'org.nr. ' + orgnr(v.orgnr) : '', v.kode ? 'kode ' + v.kode : ''].filter(Boolean).join(', ');
     case 'kode': return f.tekst || (v && (v.tekst || v.kode)) || '';
     case 'kodeliste': return (v || []).map((k) => k.tekst || k.kode).join(', ');
     case 'ja-nei': return f.tekst || jaNei(v);
@@ -258,7 +260,7 @@ export function modellTjeneste(d, x) {
 
 export function modellEier(d, x) {
   const e = d.eier;
-  const felt = [['Organisasjonsnummer', e.orgnr || 'Ikke oppgitt'], ['Tjenester', fmt(d.antall.tjenester)]];
+  const felt = [['Organisasjonsnummer', e.orgnr ? orgnr(e.orgnr) : 'Ikke oppgitt'], ['Tjenester', fmt(d.antall.tjenester)]];
   felt.push(['Kan delegeres enkeltvis', fmt(d.tjenester.filter((t) => t.enkeltvis).length)], ['Utvalg', x.utvalg]);
   return grunn('eier', x, {
     id: e.id, typeNavn: 'Tjenesteeier', tittel: e.navn, ingress: `Tjenestene ${e.navn} eier i Altinn, med antall tilgangspakker som gir hver tjeneste og om tjenesten kan delegeres enkeltvis.`,

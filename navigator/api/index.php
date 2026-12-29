@@ -75,7 +75,7 @@ const DETALJFIL = 'tjenester-detaljer';
 // Datakart: ferdig serialisert JSON som sendes som den er.
 const KARTFIL = 'kart';
 // Økes når strukturen i de bufrede indeksene endres, så gamle cachefiler ikke brukes.
-const INDEKSVERSJON = 7;
+const INDEKSVERSJON = 8;
 // Petrol er standard. Samme rekkefølge som temavelgeren.
 const STANDARDTEMA = 'petrol';
 const TEMAER = [
@@ -142,10 +142,14 @@ function bygg_indekser(): array
             }
         }
     }
+    $mangler = [];
+    foreach ($d['tjenester'] as $tid => $t) {
+        $mangler[$tid] = tjeneste_mangler((string) $tid, $t, $d['tilganger'][$tid] ?? []);
+    }
     return [
         'meta' => $d['meta'], 'omradeliste' => $d['omrader'], 'omrader' => $omr, 'pakker' => $pak,
         'roller' => $rol, 'tjenester' => $d['tjenester'], 'eiere' => $eie, 'tilganger' => $d['tilganger'],
-        'perPakke' => $perPakke, 'perRolle' => $perRolle,
+        'perPakke' => $perPakke, 'perRolle' => $perRolle, 'mangler' => $mangler,
     ];
 }
 
@@ -359,6 +363,36 @@ function tjeneste_gjelder(array $t, ?string $gruppe): bool
     $person = array_intersect($g, ['PrivatePerson', 'SelfRegisteredUser']) !== [];
     $org = array_diff($g, ['PrivatePerson', 'SelfRegisteredUser']) !== [];
     return $gruppe === 'Person' ? $person : $org;
+}
+
+/**
+ * Om tjenesten er merket med valgt gruppe. Tjenester uten availableForType plasseres ikke i noen gruppe. De telles i
+ * merknadene og står i listen #/tjenester?mangler=…, og ellers der pakken, rollen eller eieren gir dem.
+ */
+function tjeneste_merket(array $t, ?string $gruppe): bool
+{
+    return $gruppe === null || (!empty($t['gjelderFor']) && tjeneste_gjelder($t, $gruppe));
+}
+
+/**
+ * De vesentlige opplysningene tjenesten mangler i Altinn: malgruppe, beskr(ivelse), regel (hvem som får den) og navn
+ * (tittelen er bare id-en). Regnes i bygg_indekser(), før oversettelsene legges over.
+ */
+function tjeneste_mangler(string $tid, array $t, array $regler): array
+{
+    $n = static fn(?string $s): string => mb_strtolower(trim((string) $s));
+    return array_keys(array_filter([
+        'malgruppe' => empty($t['gjelderFor']),
+        'beskr' => in_array($n($t['beskrivelse'] ?? ''), ['', $n($t['tittel']), $n($tid)], true),
+        'regel' => $regler === [],
+        'navn' => $n($t['tittel']) === $n($tid),
+    ]));
+}
+
+/** Antall av tjenestene (id-er) som mangler vesentlige opplysninger. */
+function antall_mangler(array $D, array $ider): int
+{
+    return count(array_filter($ider, static fn($tid) => $D['mangler'][$tid] !== []));
 }
 
 /** Gruppene i roller.json som hører til privatpersoner; alle andre roller hører til virksomheter. */
@@ -598,15 +632,18 @@ function utvalg(array $D, array $f): array
         $omrader += $n > 0 ? 1 : 0;
     }
     // Enkelttilganger: tjenester som kan delegeres enkeltvis, med valgt «Gjelder for» (som /api/enkelttilganger).
-    // enkelttilgangerPer: tallene i boksene på forsiden, uansett «Data for». Tjenester uten «Gjelder for» telles bare for
-    // virksomhet der, så tallet for person er de registeret sier gjelder privatpersoner. Listene viser dem i begge.
+    // enkelttilgangerPer: tallene i boksene på forsiden, uansett «Data for». mangler: tjenestene i sammenhengen (alle, eller
+    // dem i pakkene for valgt gruppe) som mangler vesentlige opplysninger, og enkelttilgangene uten målgruppe.
     $delegerbare = array_filter($D['tjenester'], static fn($t) => !empty($t['enkeltvis']));
-    $enkelt = static fn(?string $g): int => count(array_filter($delegerbare, static fn($t) => tjeneste_gjelder($t, $g)));
+    $enkelt = static fn(?string $g): int => count(array_filter($delegerbare, static fn($t) => tjeneste_merket($t, $g)));
+    $her = $f['gruppe'] === null ? $D['tjenester'] : array_intersect_key($D['tjenester'], $iPakker);
+    $uten = array_filter($her, static fn($t) => empty($t['gjelderFor']));
     return [
         'for' => match ($f['gruppe']) { 'Person' => 'person', 'Organisasjon' => 'virksomhet', default => 'alle' },
-        'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker),
+        'omrader' => $omrader, 'pakker' => $pakker, 'tjenester' => count($D['tjenester']), 'tjenesterIPakker' => count($iPakker) - ($f['gruppe'] === null ? 0 : count($uten)),
         'pakketilganger' => $tilganger, 'roller' => antall_roller($D, $f['gruppe']), 'enkelttilganger' => $enkelt($f['gruppe']),
-        'enkelttilgangerPer' => ['Organisasjon' => $enkelt('Organisasjon'), 'Person' => count(array_filter($delegerbare, static fn($t) => !empty($t['gjelderFor']) && tjeneste_gjelder($t, 'Person')))],
+        'enkelttilgangerPer' => ['Organisasjon' => $enkelt('Organisasjon'), 'Person' => $enkelt('Person')],
+        'mangler' => ['tjenester' => antall_mangler($D, array_keys($her)), 'malgruppe' => count($uten), 'enkelttilganger' => count(array_intersect_key($uten, $delegerbare))],
     ];
 }
 
@@ -618,13 +655,14 @@ function rute_omrader(array $D): array
         if ($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) {
             continue;
         }
-        $pakker = [];
+        $pakker = $iOmradet = [];
         foreach ($o['pakker'] as $pid) {
             $p = $D['pakker'][$pid];
             if (!pakke_synlig($D, $p, $f)) {
                 continue;
             }
             $t = pakke_tilganger($D, $p);
+            $iOmradet += $t;
             $pakker[] = [
                 'id' => $pid, 'navn' => $p['navn'], 'antallTjenester' => count($t),
                 'antallTilganger' => array_sum(array_map('count', $t)),
@@ -632,7 +670,8 @@ function rute_omrader(array $D): array
         }
         $ut[] = [
             'id' => $o['id'], 'navn' => $o['navn'], 'gruppe' => $o['gruppe'], 'gruppetype' => $o['gruppetype'],
-            'beskrivelse' => $o['beskrivelse'], 'ikon' => $o['ikon'], 'pakker' => $pakker,
+            'beskrivelse' => $o['beskrivelse'], 'ikon' => $o['ikon'], 'pakker' => $pakker, 
+            'unikeTjenester' => count($iOmradet), 'mangler' => antall_mangler($D, array_keys($iOmradet)),
         ];
     }
     return $ut;
@@ -693,7 +732,8 @@ function rute_pakke(array $D, string $id): array
         'vergemalsomrade' => $vm,
         'perKonkursbo' => $perBo,
         'tilganger' => $tilganger,
-        'antall' => ['tjenester' => count($tilganger), 'tilganger' => $antall, 'roller' => count($roller)],
+        'antall' => ['tjenester' => count($tilganger), 'tilganger' => $antall, 'roller' => count($roller),
+            'mangler' => antall_mangler($D, array_column(array_column($tilganger, 'tjeneste'), 'id'))],
         'synligMedFiltre' => pakke_synlig($D, $p, $f),
     ];
 }
@@ -912,7 +952,7 @@ function rute_sok(array $D): array
 /**
  * GET /api/enkelttilganger: tjenestene gruppert per tjenesteeier (alfabetisk), med enkeltvis.
  * Standard enkeltvis=1 (bare tjenester som kan delegeres enkeltvis). q søker i tittel og id (minst 2 tegn), eier= er en
- * eier-id. Følger for= (etter availableForType; tjenester uten den passer med begge).
+ * eier-id. Følger for= (etter availableForType; tjenester uten den er bare med uten for=).
  */
 function rute_enkelttilganger(array $D): array
 {
@@ -937,7 +977,7 @@ function rute_enkelttilganger(array $D): array
     $antall = ['tjenester' => 0, 'enkeltvis' => 0, 'ikkeEnkeltvis' => 0];
     foreach ($D['tjenester'] as $tid => $t) {
         $tid = (string) $tid;
-        if (!tjeneste_gjelder($t, $f['gruppe'])) {
+        if (!tjeneste_merket($t, $f['gruppe'])) {
             continue;
         }
         if ($eier !== '' && $t['eierId'] !== $eier) {
@@ -978,20 +1018,29 @@ function rute_enkelttilganger(array $D): array
 
 /**
  * GET /api/tjenester: tjenestene gruppert per tjenesteeier (alfabetisk), til listen bak nøkkeltallet Tjenester.
- * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller).
+ * Uten for= kommer alle tjenester. Med for= kommer tjenestene i pakkene som vises (det tjenesterIPakker i utvalg teller),
+ * uten dem som ikke har oppgitt målgruppe. mangler=1 gir bare dem som mangler vesentlige opplysninger, også uten målgruppe;
+ * pakke= og omrade= avgrenser til tjenestene der.
  * antallPakker teller pakkene som vises og gir tjenesten.
  */
 function rute_tjenester(array $D): array
 {
     $f = filtre();
+    $bareMangler = bryter('mangler');
+    $pakke = strtolower(param('pakke') === '' ? '' : sjekk_id(param('pakke')));
+    $omrade = strtolower(param('omrade') === '' ? '' : sjekk_id(param('omrade')));
+    if (($pakke !== '' && !isset($D['pakker'][$pakke])) || ($omrade !== '' && !isset($D['omrader'][$omrade]))) {
+        throw new ApiFeil('Fant ikke tilgangspakken eller fullmaktsområdet.', 404);
+    }
+    $avgrenset = $f['gruppe'] !== null || $pakke !== '' || $omrade !== '';
     $iPakker = [];
     foreach ($D['omradeliste'] as $o) {
-        if ($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) {
+        if (($f['gruppe'] !== null && $o['gruppetype'] !== $f['gruppe']) || ($omrade !== '' && $o['id'] !== $omrade)) {
             continue;
         }
         foreach ($o['pakker'] as $pid) {
             $p = $D['pakker'][$pid];
-            if (!pakke_synlig($D, $p, $f)) {
+            if (!pakke_synlig($D, $p, $f) || ($pakke !== '' && $pid !== $pakke)) {
                 continue;
             }
             foreach (array_keys(pakke_tilganger($D, $p)) as $tid) {
@@ -1003,7 +1052,11 @@ function rute_tjenester(array $D): array
     $antall = ['tjenester' => 0, 'enkeltvis' => 0];
     foreach ($D['tjenester'] as $tid => $t) {
         $tid = (string) $tid;
-        if ($f['gruppe'] !== null && !isset($iPakker[$tid])) {
+        if ($avgrenset && !isset($iPakker[$tid])) {
+            continue;
+        }
+        $m = $D['mangler'][$tid];
+        if ($bareMangler ? $m === [] : $f['gruppe'] !== null && in_array('malgruppe', $m, true)) {
             continue;
         }
         $e = !empty($t['enkeltvis']);
@@ -1012,7 +1065,7 @@ function rute_tjenester(array $D): array
         $gid = $t['eierId'] ?? '';
         $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
         $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'enkeltvis' => $e,
-            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'antallPakker' => $iPakker[$tid] ?? 0];
+            'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'antallPakker' => $iPakker[$tid] ?? 0, 'mangler' => $m];
     }
     $grupper = array_values($grupper);
     usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));

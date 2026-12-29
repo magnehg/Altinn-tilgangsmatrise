@@ -1099,6 +1099,20 @@ const grafen = (side) => side.evaluate(() => {
       }
     }
     await dataFor(side, 'alle');
+    // Tjenester som mangler opplysninger: merknaden i pakken fører til listen for samme pakke, og tallene er like
+    const tallI = (t) => Number((/^[\d\u00a0 ]+/.exec(t || '') || ['-1'])[0].replace(/\D/g, ''));
+    await side.evaluate(() => { location.hash = '#/pakke/ansvarlig-revisor'; });
+    await side.waitForSelector('.mer.mangler a');
+    const mn = tallI(await side.textContent('.mer.mangler'));
+    await side.click('.mer.mangler a');
+    await side.waitForSelector('[data-liste="tjenester"] .enk-gruppe');
+    const ml = await side.evaluate(() => ({ h1: document.querySelector('h1').textContent, status: document.querySelector('#liste-status').textContent, rader: document.querySelectorAll('#liste-innhold .rad').length,
+      mangler: [...document.querySelectorAll('#liste-innhold .rad')].every((r) => /Mangler: [a-zåæø]/.test(r.textContent)), smuler: document.querySelector('.smuler').textContent, ingress: document.querySelector('.ingress').textContent }));
+    sjekk('merknaden på pakkesiden og listen «Mangler opplysninger» har samme tall, og hver rad sier hva som mangler', mn > 0 && ml.h1 === 'Mangler opplysninger' && tallI(ml.status) === mn && ml.rader === mn && ml.mangler
+      && /Ansvarlig revisor/.test(ml.smuler) && /«Ansvarlig revisor»/.test(ml.ingress), JSON.stringify({ mn, ...ml }));
+    await side.selectOption('#liste-mangler', 'beskr');
+    await side.waitForFunction(() => /mangler=beskr/.test(adr()) && /pakke=ansvarlig-revisor/.test(adr()));
+    sjekk('«Mangler: Beskrivelse» filtrerer listen', await side.$$eval('#liste-innhold .rad', (l, n) => l.length > 0 && l.length < n && l.every((r) => /beskrivelse/.test(r.textContent)), mn));
     // Områder: gruppert Virksomheter / Privatperson, søk i navn, lenke til området
     await side.evaluate(() => { location.hash = '#/omrader'; });
     await side.waitForSelector('[data-liste="omrader"] #liste-innhold .rad');

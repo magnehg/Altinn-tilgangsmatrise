@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.28.1';
+const APPVERSJON = '0.29.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -128,6 +128,7 @@ const ikon = {
   favoritt: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"></path></svg>',
   varsel: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5 V11 a6 6 0 0 1 12 0 V16.5 L19.5 18.5 H4.5 Z"></path><path d="M10 21 h4"></path></svg>',
   sammenlign: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 H19 M15 4 L19 8 L15 12 M20 16 H5 M9 12 L5 16 L9 20"></path></svg>',
+  stolper: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 3.5h11M2.5 8h7.5M2.5 12.5h4"/></svg>',
   skriv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9 V3 H17 V9 M7 17 H4 V9 H20 V17 H17 M7 14 H17 V21 H7 Z"></path></svg>',
 };
 
@@ -354,6 +355,8 @@ function lesRute() {
   if (nm) return { type: 'endringer', q: nm[1] || '' };
   const sm = /^sammenlign(?:\?(.*))?$/s.exec(hs);
   if (sm) return { type: 'sammenlign', q: sm[1] || '' };
+  const pm = /^pakkestatus(?:\?(.*))?$/s.exec(hs);
+  if (pm) return { type: 'pakkestatus', q: pm[1] || '' };
   const deler = hs.split('/').map((d) => { try { return decodeURIComponent(d); } catch { return d; } });
   const [type, a, b] = deler;
   if (type === 'pakke' && a) return { type, id: a, tj: b || null };
@@ -1235,40 +1238,27 @@ function initVindusbredde() {
  *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
  *  (aria-hidden); det de sier, står i «.tf-flyt» (bare for skjermlesere). */
-function tilgangsfigur(u) {
+function tilgangsfigur() {
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
-  // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
+  // Teksten følger «Data for».
   const forPerson = tilstand.for === 'person';
-  const giver = forPerson
-    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
-    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
-  const styrer = forPerson
-    ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>`
-    : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`;
-  const pakke = forPerson
-    ? `<a href="${lenke('pakke', 'innbygger-helsetjenester')}">Helsetjenester</a>`
-    : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
+  const del = (kl, ik, navn, tekst = '', flyt = []) => `<div class="${kl}">${ik}<div><p class="tf-navn">${navn}</p>${tekst && `<p class="tf-tekst">${tekst}</p>`}${flyt.length ? `<ul class="tf-flyt">${flyt.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div></div>`;
   return `<figure class="tilgangsfigur">
 <div class="tf"${TF_SMAL.matches ? ' inert' : ''}><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${kloss('register', 'tf-ik')}${giver}
-<ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${kloss('styrer', 'tf-ik')}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
-<ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}${pil('tf-p-opp')}
+${del('tf-giver tf-rolle', kloss('register', 'tf-ik'), forPerson ? 'Folkeregisteret' : 'Enhetsregisteret', forPerson ? 'Rolle knyttet til en privatperson' : 'Rolle knyttet til en virksomhet', ['Tilgangspakker følger automatisk'])}
+${del('tf-giver tf-styrer', kloss('styrer', 'tf-ik'), forPerson ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>` : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`, 'Gir tilgang til andre', ['Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte'])}
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuelt</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
-<div class="tf-hva tf-hva-p">${kloss('pakke', 'tf-ik')}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
-<p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
-<p class="tf-eller">eller</p>
-<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div>
+${del('tf-hva tf-hva-p', kloss('pakke', 'tf-ik'), '<a href="#/pakker">Tilgangspakke</a>', 'Samler tjenester som hører sammen')}
+${del('tf-hva tf-hva-e', `<span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span>`, '<a href="#/enkelttilganger">Enkelttilgang</a>', 'Gjelder bare én tjeneste')}
 ${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res">${kloss('tjenester', 'tf-ik')}<p class="tf-navn">Tjenestene som inngår</p>
-<ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
-<div class="tf-res tf-res-ett">${kloss('tjeneste', 'tf-ik')}<p class="tf-navn">Én enkelt tjeneste</p></div>
+${del('tf-res', kloss('tjenester', 'tf-ik'), 'Flere tjenester')}
+${del('tf-res tf-res-ett', kloss('tjeneste', 'tf-ik'), 'Én tjeneste')}
 </div></div>
 <button type="button" class="tf-stor" aria-haspopup="dialog" aria-label="Vis større: figuren Slik fungerer tilgangsstyringen i Altinn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5L14 14M7 5.2v3.6M5.2 7h3.6"></path></svg>Vis større</button>
-<figcaption><p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
+<figcaption>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester.</figcaption>
 </figure>`;
 }
 /** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
@@ -1291,7 +1281,6 @@ function visFigurStor(knapp) {
   const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
   f.inert = false;
   // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
-  for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
   apneDialog('Slik fungerer tilgangsstyringen i Altinn', 'Figuren', f, knapp);
 }
 
@@ -1374,7 +1363,7 @@ ${forsideTekst()}
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
-${tilgangsfigur(u)}</div>
+${tilgangsfigur()}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.
@@ -2917,7 +2906,7 @@ function listeSide(side, d, f) {
       return {
         etikett: 'Tilgangspakker', h1: 'Tilgangspakker', smule: 'Tilgangspakker', sokNavn: 'Søk i tilgangspakkene',
         ingress: 'En tilgangspakke gir tilgang til en samling tjenester. Tilgangspakker i Altinn kan deles ut, eller følge automatisk av en rolle.',
-        lenker: `<a class="kart-lenke" href="#/datakart">${ikon.kart}<span>Vis som figur</span></a>${sammenlignLenke('', 'Sammenlign to tilgangspakker')}`,
+        lenker: `<a class="kart-lenke" href="#/datakart">${ikon.kart}<span>Vis som figur</span></a>${sammenlignLenke('', 'Sammenlign to tilgangspakker')}${PAKKESTATUS_LENKE}`,
         fakta: [[om.reduce((s, o) => s + o.pakker.length, 0), 'Tilgangspakker'], [om.length, 'Fullmaktsområder'], [u.tjenesterIPakker, 'Tjenester i pakkene']],
         felt: [sokFeltHtml('liste-q', 'Søk i pakkene', 'Navn på pakken', f.q),
           velgGruppertHtml('liste-omrade', 'Fullmaktsområde', [['', 'Alle fullmaktsområder']],
@@ -2944,7 +2933,7 @@ function listeSide(side, d, f) {
         return {
           etikett: 'Tjenester', h1, smule: h1, sti: [{ tekst: 'Tjenester', href: '#/tjenester' }], sokNavn: 'Søk i tjenestene', ingress,
           fakta: [[d.antall.tjenester, 'Tjenester'], [d.antall.enkeltvis, 'Kan delegeres enkeltvis'], [d.antall.eiere, 'Tjenesteeiere']],
-          felt, tegn: () => enkListe(d, f), om: ['Om listen', 'Slik plasserer vi tjenestene', PLASSERING],
+          felt, tegn: () => enkListe(d, f), om: ['Om listen', 'Slik plasserer vi tjenestene', PLASSERING], lenker: PAKKESTATUS_LENKE,
         };
       }
       return {
@@ -2952,7 +2941,7 @@ function listeSide(side, d, f) {
         ingress: alle ? 'Alle tjenestene i tjenesteregisteret. Tjenester som kan delegeres enkeltvis, er merket.'
           : 'Tjenestene som gis av tilgangspakkene som vises med innstillingene dine. Tjenester som kan delegeres enkeltvis, er merket.',
         fakta: [[d.antall.tjenester, tittel], [d.antall.enkeltvis, alle ? 'Kan delegeres enkeltvis' : 'Av disse kan delegeres enkeltvis'], [d.antall.eiere, 'Tjenesteeiere']],
-        felt, tegn: () => enkListe(d, f),
+        felt, tegn: () => enkListe(d, f), lenker: PAKKESTATUS_LENKE,
         om: ['Om tjenestene', 'Hva er en tjeneste?', `<p>En tjeneste er et skjema, en løsning eller et API som en tjenesteeier har registrert i Altinn.</p>
 <p>Tilgang til en tjeneste gis med tilgangspakker, som enkelttilgang eller direkte av en rolle. Tallet ved hver tjeneste er antall pakker som gir den${alle ? '' : ' med innstillingene dine'}.</p>
 ${alle ? '' : '<p>Med «Data for» viser listen tjenestene i pakkene som vises.</p>'}
@@ -2983,6 +2972,78 @@ ${alle ? '' : '<p>Med «Data for» viser listen tjenestene i pakkene som vises.<
       };
     }
   }
+}
+
+/* ---------- Status på pakkene: #/pakkestatus ----------
+ * Fem mål på tjenestene i pakkene som vises med «Data for». Mål og rekkefølge står i adressen, så den kan deles. */
+const PAKKESTATUS_LENKE = `<a class="kart-lenke" href="#/pakkestatus">${ikon.stolper}<span>Status på pakkene</span></a>`;
+/** [verdi i adressen, teksten på knappen, teksten i overskriften] */
+const STATUSMAL = [['tomme', 'har ingen tjenester', 'har ingen tjenester ennå'], ['beskrivelse', 'har tjenester uten beskrivelse', 'har tjenester uten beskrivelse'],
+  ['ut', 'har tjenester på vei ut', 'har tjenester som er avviklet, trukket tilbake eller nedlagt'], ['utvikling', 'har tjenester under utvikling', 'har tjenester under utvikling'],
+  ['skjulte', 'har skjulte tjenester', 'har tjenester som ikke er synlige i Altinn']];
+const STATUSORDNE = [['', 'Flest tjenester det gjelder'], ['andel', 'Størst andel'], ['alfabetisk', 'Alfabetisk']];
+const STATUS_FORST = 10;
+async function visPakkestatus(rute, nr) {
+  // med=status: egen adresse, så nettleseren ikke gjenbruker et svar fra før statusen kom med
+  const [d, m] = await Promise.all([api('tjenester'), api('malsystemer', { filtre: false, ekstra: { med: 'status' } })]);
+  if (nr !== tilstand.teller) return;
+  const p = new URLSearchParams(rute.q || '');
+  const gyldig = (valg, v, ellers) => (valg.some(([x]) => x === v) ? v : ellers);
+  let mal = gyldig(STATUSMAL, p.get('vis'), 'beskrivelse');
+  let ordne = gyldig(STATUSORDNE, p.get('ordne'), '');
+  const pakker = new Map(omraderMedPakker().flatMap((o) => o.pakker.map((x) => [x.id, { id: x.id, navn: x.navn, omrade: o.navn, antall: x.antallTjenester, beskrivelse: 0, ut: 0, utvikling: 0, skjulte: 0 }])));
+  for (const t of d.eiere.flatMap((e) => e.tjenester)) {
+    for (const x of t.pakker.map((id) => pakker.get(id)).filter(Boolean)) {
+      if (t.mangler.includes('beskrivelse')) x.beskrivelse++;
+      if (t.synlig === false) x.skjulte++;
+      if (m.status[t.id]) x[m.status[t.id]]++;
+    }
+  }
+  const rader = [...pakker.values()];
+  const gjelder = (v) => rader.filter((x) => (v === 'tomme' ? !x.antall : x[v]));
+  $('#innhold').innerHTML = `<div class="inn liste-side">
+${etikettLinje(['pakke', 'Status på pakkene'], filterLedd())}
+<h1 class="h1" tabindex="-1">Status på pakkene</h1>
+<p class="ingress">Velg et mål for å se hvilke pakker det gjelder.</p>
+<div class="ps-mal" role="group" aria-label="Velg mål">${STATUSMAL.map(([v, tekst]) => `<button type="button" data-ps="${v}"><b>${fmt(gjelder(v).length)}</b> <span>${tekst}</span></button>`).join('')}</div>
+<div class="ps-valg"><h2 id="ps-tittel" tabindex="-1"><span aria-live="polite"></span></h2>${velgHtml('ps-ordne', 'Ordne etter', STATUSORDNE, ordne)}</div>
+<div id="ps-liste"></div>
+<button type="button" class="knapp ps-flere" id="ps-flere" aria-controls="ps-liste"></button>
+</div>`;
+  const tegn = () => {
+    const tomme = mal === 'tomme';
+    const vis = gjelder(mal).sort((a, b) => (tomme || ordne === 'alfabetisk' ? 0 : ordne === 'andel' ? b[mal] / b.antall - a[mal] / a.antall : b[mal] - a[mal]) || a.navn.localeCompare(b.navn, 'nb'));
+    document.querySelectorAll('[data-ps]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.ps === mal)));
+    $('#ps-tittel span').textContent = `${fmt(vis.length)} av ${pl(rader.length, 'pakke', 'pakker')} ${STATUSMAL.find(([v]) => v === mal)[2]}`;
+    $('#ps-ordne').parentElement.hidden = tomme; // uten tjenester er det bare navnene å ordne etter
+    $('#ps-liste').innerHTML = vis.length ? `<div class="kort ps-liste"><ul class="radliste">${vis.slice(0, tilstand.visAlle ? vis.length : STATUS_FORST).map((x) => `<li><a class="rad" href="${lenke('pakke', x.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(x.navn)}</span><span class="rad-under">${esc(x.omrade)}</span></span>${
+      tomme ? '' : `<span class="ps-stolpe" aria-hidden="true"><i style="width:${(x[mal] / x.antall) * 100}%"></i></span>`}<span class="liste-tall">${tomme ? '0 tjenester' : `<b>${fmt(x[mal])}</b> av ${pl(x.antall, 'tjeneste', 'tjenester')}`}</span>`)}</a></li>`).join('')}</ul></div>` : '';
+    $('#ps-flere').hidden = vis.length <= STATUS_FORST;
+    $('#ps-flere').setAttribute('aria-expanded', String(tilstand.visAlle));
+    $('#ps-flere').textContent = tilstand.visAlle ? 'Vis færre' : `Vis alle ${fmt(vis.length)}`;
+  };
+  tegn();
+  const endre = () => {
+    const q = new URLSearchParams({ ...(mal === 'beskrivelse' ? {} : { vis: mal }), ...(ordne ? { ordne } : {}) }).toString();
+    adr.skriv('#/pakkestatus' + (q ? '?' + q : ''));
+    tegn();
+  };
+  $('.ps-mal').addEventListener('click', (e) => { const k = e.target.closest('[data-ps]'); if (k) { mal = k.dataset.ps; tilstand.visAlle = false; endre(); } });
+  $('#ps-ordne').addEventListener('change', (e) => { ordne = e.target.value; endre(); });
+  $('#ps-flere').addEventListener('click', () => {
+    tilstand.visAlle = !tilstand.visAlle;
+    tegn();
+    (tilstand.visAlle ? document.querySelectorAll('#ps-liste a')[STATUS_FORST] : $('#ps-tittel')).focus(); // til den første nye raden, eller tilbake til toppen av listen
+  });
+  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om målene</span></p><div class="panel">
+<h2 class="panel-tittel panel-tittel-liten">Hva betyr målene?</h2>
+<p>Tallene er regnet ut fra tjenesteregisteret i Altinn, og følger «Data for».</p>
+<p><strong>På vei ut:</strong> tjenesteeieren har oppgitt at tjenesten er avviklet, trukket tilbake eller nedlagt.</p>
+<p><strong>Under utvikling:</strong> tjenesteeieren har oppgitt at tjenesten ikke er ferdig.</p>
+<p><strong>Skjulte:</strong> tjenesten er merket som «ikke synlig» i tjenesteregisteret.</p>
+<p>Mange tjenester har ikke oppgitt noen status. De telles ikke som avvik.</p>
+<p><a href="#/tjenester?mangler=beskrivelse">Se tjenestene som mangler beskrivelse</a></p></div></div>`;
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Tilgangspakker', href: '#/pakker' }, { tekst: 'Status på pakkene' }]);
 }
 
 const LISTE_IKON = { omrader: 'omrade', pakker: 'pakke', tjenester: 'tjeneste', rolleliste: 'rolle' };
@@ -3360,7 +3421,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Slå opp virksomhet'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Slå opp virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, «:: » begrep med
@@ -4114,6 +4175,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);
     else if (rute.type === 'liste') await visListe(rute, nr);
+    else if (rute.type === 'pakkestatus') await visPakkestatus(rute, nr);
     else if (rute.type === 'sammenlign') await visSammenlign(rute, nr);
     else if (rute.type === 'endringer') await visEndringer(rute, nr);
     else if (rute.type === 'tips') await visTips(rute, nr);

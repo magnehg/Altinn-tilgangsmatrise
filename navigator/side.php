@@ -155,6 +155,7 @@ function s_side(array $D, string $sti, string $q): array
         'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => i_endringer($D)],
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
+        'pakkestatus' => ['Status på pakkene', 'Se hvilke tilgangspakker i Altinn som har tjenester uten beskrivelse, tjenester på vei ut eller ingen tjenester.', fn() => ''],
         'virksomhet' => ['Slå opp virksomhet', 'Søk opp en virksomhet og se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.', fn() => ''],
         'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn og Enhetsregisteret, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
     ];
@@ -227,7 +228,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
 
 function s_sitemap(array $D, string $basis): string
 {
-    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'virksomhet', 'kontakt'];
+    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'virksomhet', 'pakkestatus', 'kontakt'];
     foreach ($D['omradeliste'] as $o) {
         $l[] = s_sti('omrade', $o['id']);
     }

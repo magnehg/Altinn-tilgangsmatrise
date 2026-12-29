@@ -835,25 +835,23 @@ const grafen = (side) => side.evaluate(() => {
       navn: syn('.tf-navn').map((e) => e.textContent), ikoner: syn('.tf-ik').length, x: ['.tf-giver', '.tf-hva', '.tf-res'].map((s) => syn(s).map((e) => Math.round(r(e).left))),
       lenker: syn('.tf-rute a, .tf-rute button').map((a) => [a.textContent.trim(), a.matches('button') ? 'meny:' + a.getAttribute('aria-controls') + ':' + a.getAttribute('aria-expanded') : adr(a.getAttribute('href'))].join(' > ')),
       piler: syn('.tf-pil').length, pilerSkjult: [...f.querySelectorAll('.tf-pil, .tf-ik')].every((e) => e.getAttribute('aria-hidden') === 'true'),
-      flyt: syn('.tf-flyt li').map((l) => l.textContent), chips: syn('.tf-chips li').map((l) => l.textContent).join(','), tekst: syn('.tf-tekst, .tf-liten, figcaption').length, chipsFast: f.querySelector('.tf-chips').getAttribute('translate'),
+      flyt: syn('.tf-flyt li').map((l) => l.textContent), ramme: ['borderTopWidth', 'borderTopColor', 'borderTopLeftRadius'].every((k) => getComputedStyle(f.parentElement)[k] === getComputedStyle(document.querySelector('.forside-om'))[k]),
       ut: syn('.tf-rute *').filter((e) => r(e).right > fr.right + 1 || r(e).left < fr.left - 1).length, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      figcaption: (f.querySelector('figcaption a') || {}).textContent,
     };
   });
   {
     const f = await figurSjekk(side);
     sjekk('figuren: tre spørsmål som overskrifter i én rad og innholdet under, venstre mot høyre', f.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && f.sp.every((x) => x.tag === 'H3' && x.y === f.sp[0].y)
       && f.x.every((k) => k.length === 2) && Math.max(...f.x[0]) < Math.min(...f.x[1]) && Math.max(...f.x[1]) < Math.min(...f.x[2]), JSON.stringify([f.sp, f.x]));
-    sjekk('figuren: Enhetsregisteret og Tilgangsstyrer i hver sin rad, med seks ikoner og fem piler', f.navn.join('|') === 'Enhetsregisteret|Tilgangsstyrer|Tilgangspakke|Enkelttilgang|Tjenestene som inngår|Én enkelt tjeneste' && f.ikoner === 6 && f.piler === 5, JSON.stringify(f));
-    sjekk('figuren: lenker til rollen, tilgangsstyreren, pakken, fullmaktsområdene og enkelttilgangene', f.lenker.length === 5 && f.lenker.slice(0, 4).join('|') === 'daglig leder > #/rolle/daglig-leder|Tilgangsstyrer > #/pakke/tilgangsstyrer|Ansettelsesforhold > #/pakke/ansettelsesforhold|223 pakker i 46 områder – åpner fullmaktsområdene > meny:mm-panel:false'
-      && /^1.700 tjenester kan gis enkeltvis > #\/enkelttilganger$/.test(f.lenker[4]), JSON.stringify(f.lenker));
+    sjekk('figuren: Enhetsregisteret og Tilgangsstyrer i hver sin rad, med seks ikoner og fem piler', f.navn.join('|') === 'Enhetsregisteret|Tilgangsstyrer|Tilgangspakke|Enkelttilgang|Flere tjenester|Én tjeneste' && f.ikoner === 6 && f.piler === 5, JSON.stringify(f));
+    sjekk('figuren: lenker til tilgangsstyreren, tilgangspakkene og enkelttilgangene', f.lenker.join('|') === 'Tilgangsstyrer > #/pakke/tilgangsstyrer|Tilgangspakke > #/pakker|Enkelttilgang > #/enkelttilganger', JSON.stringify(f.lenker));
     sjekk('figuren: piler og ikoner er pynt (aria-hidden), og det pilene sier, står som tekst for skjermlesere', f.pilerSkjult && f.flyt.join('|') === 'Tilgangspakker følger automatisk|Gir en hel tilgangspakke|Gir én enkelttilgang direkte', JSON.stringify(f.flyt));
-    sjekk('figuren: handlingene Les, Skriv og Signer er Altinn-navn (translate="no"), og lenken under figuren er med', f.chips === 'Les,Skriv,Signer' && f.chipsFast === 'no' && f.figcaption === 'Se tjenestene som kan gis som enkelttilgang');
+    sjekk('figuren: samme ramme som de andre boksene', f.ramme);
     sjekk('figuren: på bred skjerm er den ikke et bilde, og ingenting går ut over figuren', !f.bilde[0] && f.bilde[1] === 0 && f.ut === 0 && f.rull <= 0, JSON.stringify([f.bilde, f.ut, f.rull]));
   }
   {
     // Uten venstremeny, med høyremenyen ved siden av: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
-    // Med «Data for: Privatperson»: egne eksempler.
+    // Med «Data for: Privatperson»: egen tekst.
     const fk2 = await nettleser.newContext({ viewport: { width: 1100, height: 900 } });
     const f2 = await fk2.newPage();
     let ut2 = 0;
@@ -865,9 +863,9 @@ const grafen = (side) => side.evaluate(() => {
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
     await dataFor(f2, 'person');
-    await f2.waitForSelector('#forside-figur a[href="/rolle/privatperson"]');
+    await f2.waitForSelector('#forside-figur a[href="/pakke/innbygger-tilgangsstyring-privatperson"]');
     const fpg = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
-    sjekk('figuren: med «Data for: Privatperson» er eksemplene for privatperson, uten merknad, og ingenting går utenfor', /Folkeregisteret ?Rolle knyttet til en privatperson/.test(fpg[0]) && !/Enhetsregisteret|gjelder virksomheter/.test(fpg[0]) && fpg[1] === 0, JSON.stringify(fpg[1]));
+    sjekk('figuren: med «Data for: Privatperson» er teksten for privatperson, uten merknad, og ingenting går utenfor', /Folkeregisteret ?Rolle knyttet til en privatperson/.test(fpg[0]) && !/Enhetsregisteret|gjelder virksomheter/.test(fpg[0]) && fpg[1] === 0, JSON.stringify(fpg[1]));
     await dataFor(f2, 'alle');
     await fk2.close();
   }
@@ -962,7 +960,7 @@ const grafen = (side) => side.evaluate(() => {
     etikett: document.querySelector('#innhold .etikett').textContent, tekst: document.querySelector('#innhold .slagord').textContent + document.querySelector('#innhold .ingress').textContent,
     figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => adr(a.getAttribute('href'))), ikoner: document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke > .rad-ik svg').length, eks: [...document.querySelectorAll('#hoyre .forside-eksempler .ogsa-lenke')].map((a) => adr(a.getAttribute('href'))) }));
   sjekk('forsiden: velgeren Privatpersoner setter «Data for», beholder fokus og bytter etikett og tekst', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.etikett === 'Løsningen viser data for privatpersoner' && !/virksomhet/i.test(fp.tekst) && /vergemål/.test(fp.tekst), JSON.stringify(fp));
-  sjekk('forsiden for privatperson: figuren og eksemplene viser bare til innhold for privatperson', fp.figur.includes('#/rolle/privatperson') && fp.figur.includes('#/pakke/innbygger-helsetjenester') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)) && fp.eks.length === 7 && fp.ikoner === 7 && !fp.eks.some((h) => /daglig-leder|virksomheten/.test(h)), JSON.stringify([fp.figur, fp.eks]));
+  sjekk('forsiden for privatperson: figuren og eksemplene viser bare til innhold for privatperson', fp.figur.includes('#/pakke/innbygger-tilgangsstyring-privatperson') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)) && fp.eks.length === 7 && fp.ikoner === 7 && !fp.eks.some((h) => /daglig-leder|virksomheten/.test(h)), JSON.stringify([fp.figur, fp.eks]));
   sjekk('forsiden: «E» i eksemplene og figuren har samme farge som teksten «Enkelttilganger»', await side.evaluate(() => { const f = (s) => getComputedStyle(document.querySelector(s)).color; return new Set(['.forside-eksempler .e-svg', '.tf-rute-k .e-svg', '.forside-eksempler li:last-child .hvor'].map(f)).size === 1; }));
   for (const h of [...new Set([...fp.figur, ...fp.eks])].filter((x) => /^#\/(pakke|tjeneste|rolle|eier)\//.test(x))) {
     const [, type, id] = /^#\/(\w+)\/(.+)$/.exec(h);
@@ -3522,11 +3520,6 @@ const grafen = (side) => side.evaluate(() => {
     await ms.keyboard.press('Escape');
     sjekk('megameny: på forsiden (uten gjeldende område) viser forhåndsvisningen en veiledning, og ingen rad ser valgt ut', intro.t === 'Velg et område' && intro.vist === 0 && intro.her === 0, JSON.stringify(intro));
     sjekk('megameny: «Se alle i Figurer» har minst 24 px trykkflate', intro.dk >= 24, String(intro.dk));
-    await ms.click('#forside-figur .tf-lenkeknapp');
-    await ms.waitForSelector('#mm-panel:not([hidden])');
-    const fig = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('#forside-figur .tf-lenkeknapp').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
-    await ms.keyboard.press('Escape');
-    sjekk('megameny: «223 pakker i 46 områder» i figuren åpner menyen, og Esc gir fokus tilbake', fig.fokus && fig.utvidet === 'true' && fig.b && await ms.evaluate(() => document.activeElement.matches('#forside-figur .tf-lenkeknapp')), JSON.stringify(fig));
     await ms.click('[data-apne-omrader]');
     await ms.waitForSelector('#mm-panel:not([hidden])');
     const fsx = await ms.evaluate(() => ({ fokus: document.activeElement.matches('#mm-panel .mm-omr'), utvidet: document.querySelector('[data-apne-omrader]').getAttribute('aria-expanded'), b: document.querySelector('#mm-panel').getBoundingClientRect().bottom <= innerHeight }));
@@ -4668,7 +4661,7 @@ const grafen = (side) => side.evaluate(() => {
       const st = await ms.evaluate(() => {
         const f = document.querySelector('#forside-figur'), r = (s) => f.querySelector(s).getBoundingClientRect();
         const syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
-        return { venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: syn('.tf-pil'), bilde: f.querySelector('.tf').inert && f.querySelector('.tf-stor').checkVisibility(), tekst: syn('.tf-tekst, .tf-liten, figcaption'), navn: syn('.tf-navn'),
+        return { venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: syn('.tf-pil'), bilde: f.querySelector('.tf').inert && f.querySelector('.tf-stor').checkVisibility(), tekst: syn('.tf-tekst, figcaption'), navn: syn('.tf-navn'),
           rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           bryter: !!f.querySelector('#figur-bredde'), tema: document.documentElement.dataset.tema };
       });
@@ -4686,7 +4679,7 @@ const grafen = (side) => side.evaluate(() => {
     await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
     const etterStor = await ms.evaluate(() => document.activeElement.matches('.tf-stor'));
     await ms.click('.tf-stor'); await ms.click('.tf-dialog .lukk'); await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
-    sjekk('figuren [390 px]: «Vis større» åpner hele figuren med lenker, Esc og Lukk lukker, og fokus går tilbake', !stor.inert && stor.lenker >= 4 && stor.rull && stor.side <= 0 && stor.innenfor && etterStor && tilgjStor.length === 0, JSON.stringify(stor) + etterStor + beskrivBrudd(tilgjStor));
+    sjekk('figuren [390 px]: «Vis større» åpner hele figuren med lenker, Esc og Lukk lukker, og fokus går tilbake', !stor.inert && stor.lenker === 3 && stor.rull && stor.side <= 0 && stor.innenfor && etterStor && tilgjStor.length === 0, JSON.stringify(stor) + etterStor + beskrivBrudd(tilgjStor));
     const topp = {};
     for (const w of [1440, 1150, 1149, 1100, 1080, 1079, 900, 800, 756, 700, 390]) { await ms.setViewportSize({ width: w, height: 844 }); await ms.waitForTimeout(100);
       topp[w] = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), midt = ['.merke', '.sok', '.topp-velg', '#innst-knapp'].map((s) => r(s).top + r(s).height / 2);

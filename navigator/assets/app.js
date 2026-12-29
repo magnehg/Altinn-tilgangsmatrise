@@ -1238,40 +1238,27 @@ function initVindusbredde() {
  *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
  *  (aria-hidden); det de sier, står i «.tf-flyt» (bare for skjermlesere). */
-function tilgangsfigur(u) {
+function tilgangsfigur() {
   const pil = (kl, innhold = '') => `<span class="tf-pil ${kl}" aria-hidden="true">${innhold}</span>`;
-  // Eksemplene og tallene følger «Data for»: egne eksempler for privatperson, ellers virksomheter.
+  // Teksten følger «Data for».
   const forPerson = tilstand.for === 'person';
-  const giver = forPerson
-    ? `<p class="tf-navn">Folkeregisteret</p><p class="tf-tekst">Rolle knyttet til en privatperson</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'privatperson')}">privatperson</a></p>`
-    : `<p class="tf-navn">Enhetsregisteret</p><p class="tf-tekst">Rolle knyttet til en virksomhet</p><p class="tf-liten tf-pille">For eksempel <a href="${lenke('rolle', 'daglig-leder')}">daglig leder</a></p>`;
-  const styrer = forPerson
-    ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>`
-    : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`;
-  const pakke = forPerson
-    ? `<a href="${lenke('pakke', 'innbygger-helsetjenester')}">Helsetjenester</a>`
-    : `<a href="${lenke('pakke', 'ansettelsesforhold')}">Ansettelsesforhold</a>`;
+  const del = (kl, ik, navn, tekst = '', flyt = []) => `<div class="${kl}">${ik}<div><p class="tf-navn">${navn}</p>${tekst && `<p class="tf-tekst">${tekst}</p>`}${flyt.length ? `<ul class="tf-flyt">${flyt.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div></div>`;
   return `<figure class="tilgangsfigur">
 <div class="tf"${TF_SMAL.matches ? ' inert' : ''}><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
-<div class="tf-giver tf-rolle">${kloss('register', 'tf-ik')}${giver}
-<ul class="tf-flyt"><li>Tilgangspakker følger automatisk</li></ul></div>
-<div class="tf-giver tf-styrer">${kloss('styrer', 'tf-ik')}<p class="tf-navn">${styrer}</p><p class="tf-tekst">${forPerson ? 'Manuell tildeling av tilganger til privatperson' : 'Manuell tildeling av tilganger til virksomhet'}</p>
-<ul class="tf-flyt"><li>Gir en hel tilgangspakke</li><li>Gir én enkelttilgang direkte</li></ul></div>
-${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuell<br>tildeling</span>')}${pil('tf-p-opp')}
+${del('tf-giver tf-rolle', kloss('register', 'tf-ik'), forPerson ? 'Folkeregisteret' : 'Enhetsregisteret', forPerson ? 'Rolle knyttet til en privatperson' : 'Rolle knyttet til en virksomhet', ['Tilgangspakker følger automatisk'])}
+${del('tf-giver tf-styrer', kloss('styrer', 'tf-ik'), forPerson ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>` : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`, 'Gir tilgang til andre', ['Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte'])}
+${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuelt</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
-<div class="tf-hva tf-hva-p">${kloss('pakke', 'tf-ik')}<div><p class="tf-navn">Tilgangspakke</p><p class="tf-tekst">For eksempel ${pakke}</p>
-<p class="tf-liten tf-pille"><button type="button" class="tf-lenkeknapp" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${fmt(u.pakker)} pakker i ${fmt(u.omrader)} områder<span class="skjult"> – åpner fullmaktsområdene</span></button></p></div></div>
-<p class="tf-eller">eller</p>
-<div class="tf-hva tf-hva-e"><span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span><div><p class="tf-navn">Enkelttilgang</p><p class="tf-tekst"><a href="#/enkelttilganger">${fmt(u.enkelttilganger)} tjenester kan gis enkeltvis</a></p></div></div>
+${del('tf-hva tf-hva-p', kloss('pakke', 'tf-ik'), '<a href="#/pakker">Tilgangspakke</a>', 'Samler tjenester som hører sammen')}
+${del('tf-hva tf-hva-e', `<span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span>`, '<a href="#/enkelttilganger">Enkelttilgang</a>', 'Gjelder bare én tjeneste')}
 ${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
-<div class="tf-res">${kloss('tjenester', 'tf-ik')}<p class="tf-navn">Tjenestene som inngår</p>
-<ul class="tf-chips" aria-label="Handlinger" translate="no"><li>Les</li><li>Skriv</li><li>Signer</li></ul></div>
-<div class="tf-res tf-res-ett">${kloss('tjeneste', 'tf-ik')}<p class="tf-navn">Én enkelt tjeneste</p></div>
+${del('tf-res', kloss('tjenester', 'tf-ik'), 'Flere tjenester')}
+${del('tf-res tf-res-ett', kloss('tjeneste', 'tf-ik'), 'Én tjeneste')}
 </div></div>
 <button type="button" class="tf-stor" aria-haspopup="dialog" aria-label="Vis større: figuren Slik fungerer tilgangsstyringen i Altinn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5L14 14M7 5.2v3.6M5.2 7h3.6"></path></svg>Vis større</button>
-<figcaption><p>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester. <a href="#/enkelttilganger">Se tjenestene som kan gis som enkelttilgang</a>.</p></figcaption>
+<figcaption>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester.</figcaption>
 </figure>`;
 }
 /** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
@@ -1294,7 +1281,6 @@ function visFigurStor(knapp) {
   const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
   f.inert = false;
   // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
-  for (const b of f.querySelectorAll('.tf-lenkeknapp')) b.replaceWith(b.firstChild);
   apneDialog('Slik fungerer tilgangsstyringen i Altinn', 'Figuren', f, knapp);
 }
 
@@ -1377,7 +1363,7 @@ ${forsideTekst()}
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
-${tilgangsfigur(u)}</div>
+${tilgangsfigur()}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div>`;
   // Høyremenyen: velgeren og boksene Virksomheter og Privatperson, og eksempler.

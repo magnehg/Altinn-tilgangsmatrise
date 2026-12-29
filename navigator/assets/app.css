@@ -1113,6 +1113,10 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .nytt-boks { margin-top: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .nytt-boks .ogsa { margin-top: 0; background: none; border: 0; border-radius: 0; }
 #forside-tips { border-top: 1px solid var(--l3); }
+@media (min-width: 901px) { /* side om side, delt av en strek; under hverandre på smal skjerm */
+  .nytt-boks { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  #forside-tips { border-top: 0; border-left: 1px solid var(--l3); }
+}
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
 /* #/endringer og #/tips */

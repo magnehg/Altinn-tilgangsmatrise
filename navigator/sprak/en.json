@@ -2290,7 +2290,6 @@
  "Utvalg og visning": "Selection and view",
  "Utforsk</a>\n      <a class=\"visning-valg\" id=\"vb-kart\" href=\"#/datakart\">": "Explore</a>\n      <a class=\"visning-valg\" id=\"vb-kart\" href=\"#/datakart\">",
  "Figurer</a>\n      <a class=\"visning-valg\" id=\"vb-roller\" href=\"#/roller\">": "Figures</a>\n      <a class=\"visning-valg\" id=\"vb-roller\" href=\"#/roller\">",
- "Ditt arbeidsområde</a>": "Your workspace</a>",
  "tilganger.no er et privat initiativ fra <a href=\"https://magnehg.no\" target=\"_blank\" rel=\"noopener\">Magne Haagen Grøtting": "tilganger.no is a private initiative by <a href=\"https://magnehg.no\" target=\"_blank\" rel=\"noopener\">Magne Haagen Grøtting",
  "tilganger.no trenger JavaScript.": "tilganger.no needs JavaScript.",
  "Datafilen {0}.json mangler. Kjør verktoy/bygg-data.php.": "The data file {0}.json is missing. Run verktoy/bygg-data.php.",
@@ -2779,5 +2778,7 @@
  "Du har søkt mange ganger på kort tid. Prøv igjen senere.": "You have searched many times in a short time. Try again later.",
  "virksomhet": "organization",
  "virksomheter": "organizations",
- "Underenheten er slettet i Enhetsregisteret.": "The sub-unit has been deleted from the business register."
+ "Underenheten er slettet i Enhetsregisteret.": "The sub-unit has been deleted from the business register.",
+ "Ditt arbeidsområde</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">": "Your workspace</a>\n      <a class=\"visning-valg\" id=\"vb-virksomhet\" href=\"#/virksomhet\">",
+ "Slå opp": "Look up"
 }

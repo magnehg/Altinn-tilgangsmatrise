@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.28.0';
+const APPVERSJON = '0.28.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -398,6 +398,9 @@ function oppdaterBryter() {
   const liste = $('#vb-liste');
   const kartV = $('#vb-kart');
   const roller = $('#vb-roller');
+  const slaaOpp = $('#vb-virksomhet');
+  slaaOpp.removeAttribute('aria-current');
+  slaaOpp.hidden = tilstand.for === 'person' && rute.type !== 'virksomhet'; // gjelder bare virksomheter
   roller.removeAttribute('aria-current');
   if (rute.type === 'roller') {
     liste.href = '#/';
@@ -422,7 +425,8 @@ function oppdaterBryter() {
   liste.removeAttribute('aria-current');
   kartV.removeAttribute('aria-current');
   // «page» bare når lenken peker på siden som vises; ellers markerer «true» at man står i denne delen.
-  (iKart || rute.type === 'sammenlign' ? kartV : liste).setAttribute('aria-current', iKart || rute.type === 'start' ? 'page' : 'true');
+  const iOppslag = rute.type === 'virksomhet';
+  (iOppslag ? slaaOpp : iKart || rute.type === 'sammenlign' ? kartV : liste).setAttribute('aria-current', iKart || rute.type === 'start' || iOppslag && !rute.id ? 'page' : 'true');
 }
 
 /* ---------- tema ---------- */
@@ -1366,8 +1370,8 @@ ${forsideTekst()}
 <button type="button" class="snarvei" data-apne-omrader aria-controls="${MM_SMAL.matches ? 'mm-dialog' : 'mm-panel'}" aria-expanded="false"${MM_SMAL.matches ? ' aria-haspopup="dialog"' : ''}>${kloss('omrader')}<span class="snarvei-navn">Fullmaktsområder</span>${ikon.apne}<span class="snarvei-om">Finn pakkene etter fagområde eller livsområde.</span></button>
 <a class="snarvei" href="#/datakart">${kloss('datakart')}<span class="snarvei-navn">Figurer</span>${ikon.hoyre}<span class="snarvei-om">Se hvordan pakker, tjenester og eiere henger sammen, og sammenlign pakker.</span></a>
 <a class="snarvei" href="#/enkelttilganger">${kloss('enkelt')}<span class="snarvei-navn">Enkelttilganger</span>${ikon.hoyre}<span class="snarvei-om">Finn tjenester som kan gis én og én.</span></a>
-<a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>
-<a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>
+<a class="snarvei" href="#/roller">${kloss('arbeid')}<span class="snarvei-navn">Ditt arbeidsområde</span>${ikon.hoyre}<span class="snarvei-om">Bygg egne tilgangsprofiler for virksomheten.</span></a>${tilstand.for === 'person' ? '' : `
+<a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Slå opp virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 </nav>
 <div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
 ${tilgangsfigur(u)}</div>

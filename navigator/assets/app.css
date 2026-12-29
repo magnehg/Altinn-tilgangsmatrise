@@ -652,6 +652,7 @@ body:has(.samtykke) { padding-bottom: 150px; }
   display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 14px; border-radius: 6px;
   font-size: 15px; color: var(--text2); text-decoration: none;
 }
+.visning-valg[hidden], .vb-kort { display: none; }
 .visning-valg:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .visning-valg[aria-current], .visning-valg[aria-current]:hover { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
 .til-kart { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; }
@@ -891,7 +892,9 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
   .visning { display: flex; width: 100%; box-sizing: border-box; }
   .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 6px; font-size: 14px; white-space: nowrap; }
 }
-@media (max-width: 400px) { .visning-valg svg { display: none; } .visning-valg { white-space: normal; text-align: center; } } /* bryter ved stor tekstavstand (WCAG 1.4.12) */
+@media (max-width: 640px) { .vb-lang { display: none; } .vb-kort { display: inline; } }
+@media (min-width: 901px) and (max-width: 1220px) { .vb-lang, .visning-valg svg { display: none; } .vb-kort { display: inline; } } /* plass til brødsmulene på samme linje */
+@media (max-width: 480px) { .visning-valg svg { display: none; } .visning-valg { white-space: normal; text-align: center; } } /* bryter ved stor tekstavstand (WCAG 1.4.12) */
 /* smal skjerm: kontolinjen i Ditt arbeidsområde («Ikke innlogget» / «Logg inn», arbeidsområdet) deler raden under navnet
    med tannhjulet, som står til høyre. Rekkefølgen er den samme som i HTML, så fokus følger det man ser. */
 @media (max-width: 900px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 260px; min-width: 0; justify-content: flex-end; } }

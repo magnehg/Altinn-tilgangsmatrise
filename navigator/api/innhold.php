@@ -16,6 +16,7 @@ const I_SIDER = [
     'endringer' => ['#/endringer', 'Endringer'], 'enkelttilganger' => ['#/enkelttilganger', 'Enkelttilganger'], 'omrader' => ['#/omrader', 'Fullmaktsområder'], 'pakker' => ['#/pakker', 'Tilgangspakker'],
     'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
+    'kontakt' => ['#/kontakt', 'Kontakt'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 ];
 const I_KATEGORIER = [ // som ENDRINGER i app.js; «tekst» vises ikke før den velges
     'ny' => 'Ny tjeneste', 'borte' => 'Fjernede tjenester', 'status' => 'Satt i produksjon og ny status', 'enkelt' => 'Enkelttilgang og synlighet',
@@ -30,7 +31,7 @@ function i_e(?string $t): string
 /** «#/pakke/x» → «{rot}pakke/x». Sidene med hemmelige nøkler beholder # (se assets/adresse.js). */
 function i_adresser(string $html): string
 {
-    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|tips|om)[/?"])~', '~href="#/"~', '~href="#/~'],
+    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|tips|om|kontakt)[/?"])~', '~href="#/"~', '~href="#/~'],
         ['href="{rot}', 'href="{rot}"', 'href="{rot}#/'], $html);
 }
 
@@ -167,6 +168,11 @@ function i_tall(array $meta): array
 }
 
 /** @return array{tittel:string,html:string} Kapitlene på Om-siden, med det som er endret på nettstedet (som fyllOm i app.js). */
+function i_kontakt(): string
+{
+    return i_adresser((string) json_decode((string) file_get_contents(__DIR__ . '/om-tekst.json'), true, 512, JSON_THROW_ON_ERROR)['kontakt']);
+}
+
 function i_om(array $D): array
 {
     $grunn = json_decode((string) file_get_contents(__DIR__ . '/om-tekst.json'), true, 512, JSON_THROW_ON_ERROR);

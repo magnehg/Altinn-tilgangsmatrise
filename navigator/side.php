@@ -155,6 +155,7 @@ function s_side(array $D, string $sti, string $q): array
         'endringer' => ['Endringer', 'Hva som er nytt, endret og fjernet blant tilgangspakker, roller og tjenester i Altinn.', fn() => i_endringer($D)],
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
+        'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
     ];
     if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true))) {
         return ['status' => 404, 'sti' => $sti, 'tittel' => 'Fant ikke siden', 'beskrivelse' => 'Siden finnes ikke.', 'html' => ''];
@@ -225,7 +226,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
 
 function s_sitemap(array $D, string $basis): string
 {
-    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om'];
+    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'kontakt'];
     foreach ($D['omradeliste'] as $o) {
         $l[] = s_sti('omrade', $o['id']);
     }

@@ -223,6 +223,8 @@ sjekk('1 700 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger']
 sjekk('4 temaer med petrol først', count($m['temaer'] ?? []) === 4 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
     && in_array('Høy kontrast', array_column($m['temaer'], 'navn'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
+preg_match("/^const USER_AGENT = '([^']+)'/m", (string) file_get_contents(__DIR__ . '/bygg-data-lib.php'), $ua);
+sjekk('avsenderen (User-Agent) er den kontaktsiden oppgir', isset($ua[1]) && str_contains((string) file_get_contents(__DIR__ . '/../assets/app.js'), "BRUKERAGENT = '{$ua[1]}'"));
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
 sjekk('kjente mangler: 26 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 26 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
 sjekk('kjente mangler: ingen tjenester bare i pakke-API-et eller uten registerpost', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0
@@ -428,6 +430,7 @@ sjekk('ingen tellere av skjulte tjenester', !isset($e['antall']['skjulte']) && !
 sjekk('Skatteetaten har org.nr.', ($e['eier']['orgnr'] ?? '') === '974761076', (string) ($e['eier']['orgnr'] ?? ''));
 sjekk('A-melding i eierlisten med 7 pakker og enkeltvis', in_array(['id' => 'ske-innrapportering-amelding', 'tittel' => 'Innrapportering A-melding', 'enkeltvis' => true, 'antallPakker' => 7], $e['tjenester'], true));
 sjekk('ukjent eier gir 404', hent('GET', '/api/eier/ingen-slik-eier')['status'] === 404);
+$gfT = json_decode((string) file_get_contents(__DIR__ . '/../data' . '/tjenester.json'), true);
 // «Data for» gjelder også tjenestene på siden til tjenesteeieren og de direkte tilgangene på rollesiden
 foreach (['person', 'virksomhet'] as $g) {
     $x = hent('GET', '/api/eier/skatteetaten?for=' . $g)['json'];
@@ -436,10 +439,10 @@ foreach (['person', 'virksomhet'] as $g) {
     $b = array_column($treff[0]['tjenester'] ?? [], 'id');
     sort($a);
     sort($b);
-    sjekk("eier (for=$g): bare tjenestene som gjelder, de samme som i /api/enkelttilganger", $a !== [] && $a === $b && count($a) < $x['eier']['antallTjenester']
+    $iB = array_filter(array_diff($a, $b), fn($id) => !empty($gfT[$id]['gjelderFor']));
+    sjekk("eier (for=$g): tjenestene som i /api/enkelttilganger, og i tillegg bare dem som ikke har målgruppe", $a !== [] && array_diff($b, $a) === [] && $iB === [] && count($a) < $x['eier']['antallTjenester']
         && $x['antall']['tjenester'] === count($a), json_encode([count($a), count($b), $x['eier']['antallTjenester'] ?? null]));
 }
-$gfT = json_decode((string) file_get_contents(__DIR__ . '/../data' . '/tjenester.json'), true);
 $bareVirk = fn($id) => ($gfT[$id]['gjelderFor'] ?? []) !== [] && array_intersect($gfT[$id]['gjelderFor'], ['PrivatePerson', 'SelfRegisteredUser']) === [];
 $dA = hent('GET', '/api/rolle/daglig-leder')['json'];
 $dP = hent('GET', '/api/rolle/daglig-leder?for=person')['json'];
@@ -626,7 +629,7 @@ sjekk('datafila: 1 700 av 1 986 tjenester kan delegeres enkeltvis, 1 644 også s
 $x = hent('GET', '/api/enkelttilganger');
 $et = $x['json'];
 sjekk('status 200 og form', $x['status'] === 200 && har_nokler($et, ['filter', 'antall', 'eiere']) && har_nokler($et['eiere'][0] ?? null, ['id', 'navn', 'tjenester'])
-    && har_nokler($et['eiere'][0]['tjenester'][0] ?? null, ['id', 'tittel', 'type', 'enkeltvis', 'synlig', 'gjelderFor', 'antallPakker']));
+    && har_nokler($et['eiere'][0]['tjenester'][0] ?? null, ['id', 'tittel', 'type', 'enkeltvis', 'synlig', 'gjelderFor', 'grupper', 'antallPakker']));
 $alleT = array_merge(...array_map(fn($g) => $g['tjenester'], $et['eiere'] ?? [['tjenester' => []]]));
 sjekk('standard enkeltvis=1: 1 700 tjenester, alle enkeltvis, 286 ikke', ($et['antall']['tjenester'] ?? 0) === 1700 && count($alleT) === 1700
     && count(array_filter($alleT, fn($t) => $t['enkeltvis'] !== true)) === 0 && ($et['antall']['ikkeEnkeltvis'] ?? 0) === 286, json_encode($et['antall'] ?? null));
@@ -647,12 +650,56 @@ foreach (['enkeltvis=x', 'enkeltvis[]=1', 'q=a', 'eier=finnes-ikke', 'eier=%3Cx%
     sjekk("ugyldig $qq gir " . ($qq === 'eier=finnes-ikke' ? '404' : '400'), $st === ($qq === 'eier=finnes-ikke' ? 404 : 400), (string) $st);
 }
 sjekk('/api/enkelttilganger/x gir 404', hent('GET', '/api/enkelttilganger/x')['status'] === 404);
-$vp = hent('GET', '/api/enkelttilganger?for=person')['json']['antall']['tjenester'] ?? 0;
-$vv = hent('GET', '/api/enkelttilganger?for=virksomhet')['json']['antall']['tjenester'] ?? 0;
-$uten = count(array_filter($a3, fn($t) => $t['enkeltvis'] && ($t['gjelderFor'] ?? []) === []));
-sjekk('for=person/virksomhet følger availableForType; tjenester uten den er med i begge', $vp < 1700 && $vv < 1700 && $vp >= $uten && $vv >= $uten && $vp + $vv >= 1700,
-    "$vp / $vv / uten $uten");
-sjekk('meta har enkelttilgangene for virksomhet og person; de uten «Gjelder for» telles ikke for person', $m['utvalg']['enkelttilgangerPer'] === ['Organisasjon' => $vv, 'Person' => $vp - $uten]);
+// Gruppene regnet ut fra datafilene: oppgitt målgruppe eller tilgangspakke. Tjenester uten noen av delene er for seg.
+$gr = [];
+$omrG = array_column(json_decode((string) file_get_contents(__DIR__ . '/../data/omrader.json'), true), 'gruppetype', 'id');
+foreach (json_decode((string) file_get_contents(__DIR__ . '/../data/pakker.json'), true) as $p) {
+    foreach ($p['tjenester'] as $tid) {
+        $gr[$tid][$omrG[$p['omrade']]] = true;
+    }
+}
+foreach ($gfT as $tid => $t) {
+    foreach ($t['gjelderFor'] ?? [] as $x) {
+        $gr[$tid][in_array($x, ['PrivatePerson', 'SelfRegisteredUser'], true) ? 'Person' : 'Organisasjon'] = true;
+    }
+}
+$enkI = function (?string $g) use ($gfT, $gr): array {
+    $ut = array_map('strval', array_keys(array_filter($gfT, fn($t, $id) => !empty($t['enkeltvis']) && ($g === null ? !isset($gr[$id]) : isset($gr[$id][$g])), ARRAY_FILTER_USE_BOTH)));
+    sort($ut);
+    return $ut;
+};
+$ider = function (string $sti): array {
+    $ut = array_column(array_merge(...array_column(hent('GET', $sti)['json']['eiere'] ?? [], 'tjenester')), 'id');
+    sort($ut);
+    return $ut;
+};
+$vpI = $ider('/api/enkelttilganger?for=person');
+$vvI = $ider('/api/enkelttilganger?for=virksomhet');
+$vp = count($vpI);
+$vv = count($vvI);
+sjekk('for=person/virksomhet: enkelttilgangene som er merket med gruppen eller er i en pakke for den', $vpI !== [] && $vpI === $enkI('Person') && $vvI === $enkI('Organisasjon'), "$vp / $vv");
+$utenG = array_map('strval', array_keys(array_diff_key($gfT, $gr)));
+sort($utenG);
+foreach (['', '&for=person', '&for=virksomhet'] as $g) {
+    sjekk("tjenester?gruppe=ingen$g: bare dem uten målgruppe og tilgangspakke", $utenG !== [] && $ider('/api/tjenester?gruppe=ingen' . $g) === $utenG);
+}
+sjekk('meta har enkelttilgangene per gruppe, og tallet på dem som mangler gruppe', $m['utvalg']['enkelttilgangerPer'] === ['Organisasjon' => $vv, 'Person' => $vp]
+    && $m['utvalg']['ingen'] === ['tjenester' => count($utenG), 'enkelttilganger' => count($enkI(null))], json_encode($m['utvalg']['ingen'] ?? null));
+// Filteret «Mangler»: likt på alle språk, og beskrivelsen mangler når den er tom eller lik tittelen
+$radM = fn(string $q) => array_column(array_merge(...array_column(hent('GET', '/api/tjenester' . $q)['json']['eiere'] ?? [], 'tjenester')), 'mangler', 'id');
+$mNb = $radM('');
+sjekk('mangler: målgruppe og beskrivelse som i datafilene, og likt på engelsk', $mNb == $radM('?sprak=en')
+    && count(array_filter($mNb, fn($x) => in_array('malgruppe', $x, true))) === count(array_filter($gfT, fn($t) => empty($t['gjelderFor'])))
+    && array_filter($gfT, fn($t, $id) => trim((string) ($t['beskrivelse'] ?? '')) === '' && !in_array('beskrivelse', $mNb[$id], true), ARRAY_FILTER_USE_BOTH) === []);
+$beggeG = array_map('strval', array_keys(array_filter($gr, fn($x, $id) => count($x) > 1 && isset($gfT[$id]), ARRAY_FILTER_USE_BOTH)));
+sort($beggeG);
+sjekk('tjenester?gruppe=begge: dem som gjelder begge, uansett for=', $beggeG !== [] && $ider('/api/tjenester?gruppe=begge') === $beggeG && $ider('/api/tjenester?gruppe=begge&for=person') === $beggeG
+    && $m['utvalg']['begge']['tjenester'] === count($beggeG));
+$uv = $m['utvalg'];
+sjekk('tallene på forsiden går opp: virksomhet + person - begge + ingen = alle enkelttilganger', $vv + $vp - $uv['begge']['enkelttilganger'] + $uv['ingen']['enkelttilganger'] === $uv['enkelttilganger']);
+sjekk('tjenester?gruppe=tull gir 400', hent('GET', '/api/tjenester?gruppe=tull')['status'] === 400);
+$utenBeskr = array_filter($gfT, fn($t, $id) => trim((string) ($t['beskrivelse'] ?? '')) === '' && isset($gr[$id]), ARRAY_FILTER_USE_BOTH);
+sjekk('en tjeneste som bare mangler beskrivelse, er ikke blant dem som mangler opplysninger', $utenBeskr !== [] && array_intersect(array_map('strval', array_keys($utenBeskr)), $utenG) === []);
 sjekk('meta utvalg følger for= (som /api/enkelttilganger)', (hent('GET', '/api/meta?for=person')['json']['utvalg']['enkelttilganger'] ?? -1) === $vp);
 
 echo "listene bak nøkkeltallene (/api/tjenester og /api/rolleliste)\n";
@@ -663,7 +710,8 @@ foreach (['' => 'alle', '?for=person' => 'person', '?for=virksomhet' => 'virksom
     $rader = array_merge([], ...array_map(fn($g) => $g['tjenester'], $tj['eiere'] ?? []));
     $forventet = $gf === 'alle' ? ($u['tjenester'] ?? -1) : ($u['tjenesterIPakker'] ?? -1);
     sjekk("tjenester ($gf): status 200, form og samme tall som nøkkeltallet ($forventet)", $x['status'] === 200 && har_nokler($tj, ['filter', 'antall', 'eiere'])
-        && har_nokler($rader[0] ?? null, ['id', 'tittel', 'enkeltvis', 'synlig', 'gjelderFor', 'antallPakker'])
+        && har_nokler($rader[0] ?? null, ['id', 'tittel', 'enkeltvis', 'synlig', 'gjelderFor', 'grupper', 'mangler', 'antallPakker', 'pakker'])
+        && array_filter($rader, fn($t) => count($t['pakker']) !== $t['antallPakker'] || array_diff($t['pakker'], array_keys($tj['pakker']))) === []
         && ($tj['antall']['tjenester'] ?? -2) === $forventet && count($rader) === $forventet && count(array_unique(array_column($rader, 'id'))) === $forventet
         && ($tj['antall']['enkeltvis'] ?? -1) === count(array_filter($rader, fn($t) => $t['enkeltvis'])) && ($tj['antall']['eiere'] ?? -1) === count($tj['eiere'] ?? [])
         && ($tj['filter']['for'] ?? '') === $gf, json_encode([$tj['antall'] ?? null, $forventet]));

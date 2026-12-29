@@ -77,7 +77,7 @@ const sorterHl = (l) => [...l].sort((a, b) => {
 });
 const sammenlign = (a, b) => String(a).localeCompare(String(b), 'nb');
 const ikon = {
-  mappe: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  mappe: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M11.5 19L29.5 19 34.5 25 59.5 25 59.5 57 11.5 57Z"/><path d="M10 18L28 18 33 24 58 24 58 56 10 56Z"/><path d="M8.5 17L26.5 17 31.5 23 56.5 23 56.5 55 8.5 55Z"/><path d="M7 16L25 16 30 22 55 22 55 54 7 54Z"/><path d="M5.5 15L23.5 15 28.5 21 53.5 21 53.5 53 5.5 53Z"/></g><path class="kl-flate" d="M4 14L22 14 27 20 52 20 52 52 4 52Z"/><path class="kl-hull" d="M4 26.5H52V29.5H4Z"/></svg>',
   lenke: '<svg aria-hidden="true" class="kloss " width="22" height="22" viewBox="0 0 64 64"><g class="kl-side"><g transform="rotate(-38 34 33)"><path class="" d="M14 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM14 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M34 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM34 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 32.5 32)"><path class="" d="M12.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM12.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M32.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM32.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 31 31)"><path class="" d="M11 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM11 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M31 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM31 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 29.5 30)"><path class="" d="M9.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM9.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M29.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM29.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g><g class="kl-flate"><g transform="rotate(-38 28 29)"><path class="" d="M8 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM8 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M28 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM28 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g></svg>',
   pluss: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   kryss: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -96,11 +96,11 @@ const ikon = {
   info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   varsel: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
   skjold: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
-  klokke: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-  stjerne: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z"/></svg>',
-  tannhjul: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+  klokke: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M11.5 35a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M10 34a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M8.5 33a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M7 32a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M5.5 31a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/></g><path class="kl-flate" d="M4 30a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path class="kl-hull" d="M26.3 14.5H30.7V28.6L40.4 36.2L37.6 39.8L26.3 31Z"/></svg>',
+  stjerne: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M36 9L43.2 26.1 61.7 27.7 47.6 39.8 51.9 57.8 36 48.2 20.1 57.8 24.4 39.8 10.3 27.7 28.8 26.1Z"/><path d="M34.5 8L41.7 25.1 60.2 26.7 46.1 38.8 50.4 56.8 34.5 47.2 18.6 56.8 22.9 38.8 8.8 26.7 27.3 25.1Z"/><path d="M33 7L40.2 24.1 58.7 25.7 44.6 37.8 48.9 55.8 33 46.2 17.1 55.8 21.4 37.8 7.3 25.7 25.8 24.1Z"/><path d="M31.5 6L38.7 23.1 57.2 24.7 43.1 36.8 47.4 54.8 31.5 45.2 15.6 54.8 19.9 36.8 5.8 24.7 24.3 23.1Z"/><path d="M30 5L37.2 22.1 55.7 23.7 41.6 35.8 45.9 53.8 30 44.2 14.1 53.8 18.4 35.8 4.3 23.7 22.8 22.1Z"/></g><path class="kl-flate" d="M28.5 4L35.7 21.1 54.2 22.7 40.1 34.8 44.4 52.8 28.5 43.2 12.6 52.8 16.9 34.8 2.8 22.7 21.3 21.1Z"/></svg>',
+  tannhjul: document.querySelector('#innst-knapp svg')?.outerHTML || '', // samme tannhjul som i toppen
 };
-const ik = (navn) => h('span', { class: 'r-ik', 'aria-hidden': 'true', html: ikon[navn] });
+const ik = (navn) => h('span', { class: 'r-ik', 'aria-hidden': 'true', html: ikon[navn] || C.kloss(navn, 'kl-lys') });
 function knapp(tekst, { klasse = 'sekundar', ikon: i = null, onclick = null, id = null, type = 'button', disabled = false, aria = null, ...rest } = {}) {
   return h('button', { type, class: 'knapp r-knapp ' + klasse, id, onclick, disabled, 'aria-label': aria, ...rest }, i ? ik(i) : null, h('span', {}, tekst));
 }
@@ -246,8 +246,8 @@ async function loggUt() {
 function wsLinje(ws, aktiv, lesemodus = false) {
   const fane = (id, tekst, href, i) => h('a', { href, class: 'r-fane', 'aria-current': aktiv === id ? 'page' : null }, ik(i), h('span', {}, tekst));
   const faner = lesemodus
-    ? [fane('roller', T.fane.roller, rlenke('delt', S.delt), 'liste')]
-    : [fane('roller', T.fane.roller, rlenke(ws.arbeidsomrade.id), 'liste'), fane('logg', T.fane.logg, rlenke(ws.arbeidsomrade.id, 'logg'), 'klokke'),
+    ? [fane('roller', T.fane.roller, rlenke('delt', S.delt), 'arbeid')]
+    : [fane('roller', T.fane.roller, rlenke(ws.arbeidsomrade.id), 'arbeid'), fane('logg', T.fane.logg, rlenke(ws.arbeidsomrade.id, 'logg'), 'klokke'),
       fane('favoritter', T.fane.favoritter, rlenke('favoritter'), 'stjerne'),
       fane('innstillinger', T.fane.innstillinger, rlenke(ws.arbeidsomrade.id, 'innstillinger'), 'tannhjul')];
   return h('div', { class: 'r-wslinje' },

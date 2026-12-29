@@ -179,6 +179,14 @@ export function lagApi({ hent }) {
     // Utfasede roller og tjenester som er tatt ut av dataene; brukes av Egne roller til å fjerne dem stille fra eldre lagrede valg.
     const fj = d.fjernede && typeof d.fjernede === 'object' && !Array.isArray(d.fjernede) ? d.fjernede : {};
     const fjernede = { roller: new Set((fj.roller || []).map((x) => mbLower(String(x)))), tjenester: new Set((fj.tjenester || []).map(String)) };
+    // t.grupper: som bygg_indekser i index.php (oppgitt målgruppe og gruppen til tilgangspakkene)
+    const grupper = new Map([...tjenester.keys()].map((tid) => [tid, new Set()]));
+    for (const o of d.omrader) for (const pid of o.pakker) for (const tid of pak.get(pid).tjenester) grupper.get(String(tid))?.add(o.gruppetype);
+    for (const [tid, t] of tjenester) {
+      for (const x of t.gjelderFor || []) grupper.get(tid).add(['PrivatePerson', 'SelfRegisteredUser'].includes(x) ? 'Person' : 'Organisasjon');
+      t.grupper = [...grupper.get(tid)];
+      t.mangler = tjenesteMangler(tid, t, tilganger.get(tid) || []);
+    }
     const D = { meta: d.meta, fjernede, omradeliste: d.omrader, omrader: omr, pakker: pak, roller: rol, tjenester, eiere: eie, tilganger, perPakke, perRolle };
     return D;
   }
@@ -229,12 +237,15 @@ export function lagApi({ hent }) {
 
   /* ----- felles oppslag ----- */
   const enkeltvisPasser = (t, ev) => ev === null || sann(t.enkeltvis) === ev;
-  function tjenesteGjelder(t, gruppe) {
-    const g = Array.isArray(t.gjelderFor) ? t.gjelderFor : [];
-    if (gruppe === null || !g.length) return true;
-    const pers = ['PrivatePerson', 'SelfRegisteredUser'];
-    return gruppe === 'Person' ? g.some((x) => pers.includes(x)) : g.some((x) => !pers.includes(x));
+  /** tjeneste_mangler i index.php. */
+  function tjenesteMangler(tid, t, regler) {
+    const n = (s) => String(s ?? '').trim().toLowerCase();
+    return Object.entries({ malgruppe: !(t.gjelderFor || []).length, beskrivelse: ['', n(t.tittel), n(tid)].includes(n(t.beskrivelse)),
+      regler: !regler.length, tittel: n(t.tittel) === n(tid) }).filter(([, v]) => v).map(([k]) => k);
   }
+  const manglerGruppe = (t) => !(t.grupper || []).length;
+  const gjelderBegge = (t) => t.grupper.length > 1;
+  const tjenesteGjelder = (t, gruppe) => gruppe === null || manglerGruppe(t) || t.grupper.includes(gruppe);
   /** rolle_gjelder i index.php: om rollen hører til valgt gruppe (for=). */
   const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
   function rolleGjelder(r, gruppe) {
@@ -286,11 +297,13 @@ export function lagApi({ hent }) {
     }
     const tjenester = D.tjenester.size, roller = antallRoller(D, f.gruppe);
     const delegerbare = [...D.tjenester.values()].filter((t) => sann(t.enkeltvis));
-    const enkelt = (g) => delegerbare.filter((t) => tjenesteGjelder(t, g)).length;
+    const enkelt = (g) => delegerbare.filter((t) => g === null || t.grupper.includes(g)).length;
     return {
       for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
       omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
-      enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: delegerbare.filter((t) => (t.gjelderFor || []).length && tjenesteGjelder(t, 'Person')).length },
+      enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: enkelt('Person') },
+      begge: { tjenester: [...D.tjenester.values()].filter(gjelderBegge).length, enkelttilganger: delegerbare.filter(gjelderBegge).length },
+      ingen: { tjenester: [...D.tjenester.values()].filter(manglerGruppe).length, enkelttilganger: delegerbare.filter(manglerGruppe).length },
     };
   }
   function ruteMeta(D, P) {
@@ -425,7 +438,7 @@ export function lagApi({ hent }) {
     const eier = t.eierId !== null && t.eierId !== undefined ? { id: t.eierId, navn: t.eier } : null;
     const det = await tjenestedetaljer(id);
     const ut = {
-      tjeneste: { id, ...t }, eier, gisAv: { pakker, roller },
+      tjeneste: { id, ...t, grupper: undefined, mangler: undefined }, eier, gisAv: { pakker, roller },
       enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id) : [],
       detaljer: medStatus((det && det.detaljer) ?? []),
       detaljkilde: (det && det.kilde) ?? 'ingen',
@@ -548,7 +561,7 @@ export function lagApi({ hent }) {
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0, ikkeEnkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if (!tjenesteGjelder(t, f.gruppe)) continue;
+      if (f.gruppe !== null && !t.grupper.includes(f.gruppe)) continue;
       if (eier !== '' && t.eierId !== eier) continue;
       if (nq !== '' && !norm(t.tittel).includes(nq) && !norm(tid).includes(nq)) continue;
       const e = sann(t.enkeltvis);
@@ -559,7 +572,7 @@ export function lagApi({ hent }) {
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
         id: tid, tittel: t.tittel, type: t.type, enkeltvis: e, synlig: t.synlig ?? null,
-        gjelderFor: t.gjelderFor ?? [], antallPakker: antallPakker(D, tid),
+        gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, antallPakker: antallPakker(D, tid),
       });
     }
     const liste = [...grupper.values()];
@@ -575,36 +588,40 @@ export function lagApi({ hent }) {
     };
   }
 
-  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises. */
+  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises, med gruppe=begge|ingen dem som gjelder begge eller ingen. */
   function ruteTjenester(D, P) {
     const f = P.filtre();
+    const gruppe = P.param('gruppe');
+    if (!['', 'begge', 'ingen'].includes(gruppe)) throw new ApiFeil('Ugyldig verdi for «gruppe». Bruk begge eller ingen.', 400);
+    if (gruppe) f.gruppe = null;
+    const navn = {};
     const iPakker = new Map();
     for (const o of D.omradeliste) {
       if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
       for (const pid of o.pakker) {
         const p = D.pakker.get(pid);
         if (!pakkeSynlig(D, p, f)) continue;
-        for (const tid of pakkeTilganger(D, p).keys()) iPakker.set(tid, (iPakker.get(tid) || 0) + 1);
+        for (const tid of pakkeTilganger(D, p).keys()) { iPakker.set(tid, [...(iPakker.get(tid) || []), pid]); navn[pid] = p.navn; }
       }
     }
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if (f.gruppe !== null && !iPakker.has(tid)) continue;
+      if ((gruppe === 'ingen' && !manglerGruppe(t)) || (gruppe === 'begge' && !gjelderBegge(t)) || (f.gruppe !== null && !iPakker.has(tid))) continue;
       const e = sann(t.enkeltvis);
       antall.tjenester++;
       antall.enkeltvis += e ? 1 : 0;
       const gid = t.eierId ?? '';
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
-        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], antallPakker: iPakker.get(tid) || 0,
+        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, mangler: t.mangler, antallPakker: (iPakker.get(tid) || []).length, pakker: iPakker.get(tid) || [],
       });
     }
     const liste = [...grupper.values()];
     liste.sort((a, b) => (Number(a.id === null) - Number(b.id === null)) || sammenlignNorsk(a.navn, b.navn));
     for (const g of liste) g.tjenester.sort((a, b) => sammenlignNorsk(a.tittel, b.tittel));
     antall.eiere = liste.length;
-    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, eiere: liste };
+    return { filter: { for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle' }, antall, pakker: navn, eiere: liste };
   }
   /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
   function ruteEndringer(D, P, logg) {

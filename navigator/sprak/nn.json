@@ -2788,6 +2788,12 @@
  "Tjenesteeier i Altinn": "Tenesteeigar i Altinn",
  "Finn virksomhet": "Finn verksemd",
  "{0} fjernet": "{0} fjerna",
- "{0} endret": "{0} endra",
- "Finn virksomhet</a>": "Finn verksemd</a>"
+ "Finn virksomhet</a>": "Finn verksemd</a>",
+ "Hvem gir, hva gis, og hva gir det?": "Kven gir, kva blir gitt, og kva gir det?",
+ "endringer i {0}": "endringar i {0}",
+ "endret tilgang til {0}": "endra tilgang til {0}",
+ "{0} satt til «{1}»": "{0} sett til «{1}»",
+ "endret enkelttilgang eller synlighet for {0}": "endra enkelttilgang eller synlegheit for {0}",
+ "endringer hos {0}": "endringar hos {0}",
+ "{0} andre": "{0} andre"
 }

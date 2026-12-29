@@ -2788,6 +2788,12 @@
  "Tjenesteeier i Altinn": "Service owner in Altinn",
  "Finn virksomhet": "Find organization",
  "{0} fjernet": "{0} removed",
- "{0} endret": "{0} changed",
- "Finn virksomhet</a>": "Find organization</a>"
+ "Finn virksomhet</a>": "Find organization</a>",
+ "Hvem gir, hva gis, og hva gir det?": "Who gives, what is given, and what does it provide?",
+ "endringer i {0}": "changes to {0}",
+ "endret tilgang til {0}": "changed access to {0}",
+ "{0} satt til «{1}»": "{0} set to ‘{1}’",
+ "endret enkelttilgang eller synlighet for {0}": "changed single right or visibility for {0}",
+ "endringer hos {0}": "changes to {0}",
+ "{0} andre": "{0} others"
 }

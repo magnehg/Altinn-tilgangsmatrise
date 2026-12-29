@@ -982,9 +982,21 @@ nav.forside-snarveier .snarvei:hover { background: var(--l1); }
 .snarvei:hover .snarvei-navn { text-decoration: underline; text-underline-offset: 0.18em; }
 .forside-kol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .forside-kol > :first-child { grid-column: span 2; }
-.forside-figur { margin-top: 0; border-radius: 10px; }
+.forside-figur { margin-top: 12px; border-radius: 10px; }
+.forside-figur > summary { display: flex; align-items: center; gap: 14px; min-height: 64px; box-sizing: border-box; padding: 10px 18px; border-radius: 10px; list-style: none; cursor: pointer; }
+.forside-figur > summary::-webkit-details-marker { display: none; }
+.forside-figur > summary:hover { background: var(--l1); }
+.forside-figur > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.forside-figur > summary > svg { flex: none; margin-left: auto; stroke: var(--accent); }
+.forside-figur[open] > summary > svg { transform: rotate(180deg); }
+.forside-figur .tf-tittel { padding: 0; }
+.tf-under { font-size: 15px; color: var(--muted); }
+.tf-kort { display: flex; flex: none; align-items: center; gap: 8px; }
+.tf-kort svg { stroke: var(--muted); }
+.tf-kort .kloss { width: 36px; height: 36px; stroke: none; }
+@media (max-width: 560px) { .forside-figur > summary { padding: 10px 14px; } .tf-kort > :not(:nth-child(3)) { display: none; } }
 @media (min-width: 561px) { .forside-figur .tilgangsfigur { padding: 32px 20px 36px; } .forside-figur .tf-rute { row-gap: 2.6em; } } /* luft */
-.forside-kol > div { display: grid; grid-template: auto 1fr / minmax(0, 1fr); gap: 12px; }
+.forside-kol > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .forside-kol > .forside-hoyre { grid-template-rows: auto auto; } /* kolonnene slutter på samme høyde: den korteste strekkes */
 .forside-hoyre .velg { display: grid; grid-template: auto 1fr 1fr / minmax(0, 1fr); }
 .forside-hoyre :is(.uten-boks, .snarvei) { align-content: center; }
@@ -1126,6 +1138,10 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
+.endr-dagen { padding: 2px 0 12px; }
+.endr-dagen > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.endr-dagen > a + .endr-under { color: var(--ink); }
+.endr-dagen > .endr-under + .endr-under { margin-top: 4px; }
 /* #/endringer og #/tips */
 .endr-linje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 0; font-size: 15px; color: var(--muted); position: relative; }
 .endr-filter summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--l3); border-radius: 8px; color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }

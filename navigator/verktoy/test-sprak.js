@@ -62,6 +62,11 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     await p.waitForTimeout(250);
     sjekk(`${sti} på engelsk uten å bli for bred`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  const dagene = (l) => p.context().addCookies([{ name: 'sprak', value: l, url: BASIS }]).then(() => p.goto(BASIS + '/')).then(() => p.waitForSelector('.endr-dagen')).then(() => p.locator('.endr-dagen').allInnerTexts()).then((t) => t.join(' '));
+  await p.goto(BASIS + '/'); await p.waitForSelector('.endr-dagen');
+  const [paaEn, paaNn] = [await p.locator('.endr-dagen').allInnerTexts().then((t) => t.join(' ')), await dagene('nn')];
+  sjekk('siste endringer på forsiden er oversatt, også «og» i oppramsinger', /services?/.test(paaEn) && !/ tjenester? | og /.test(paaEn) && /tenester?/.test(paaNn) && !/ tjenester? | and /.test(paaNn), [paaEn, paaNn].join(' | '));
+  await dagene('en');
   sjekk('ingen JavaScript-feil', !jsfeil.length, jsfeil.join(' | '));
 
   // Eksport: stilnavnene i ODF og Word må finnes i fila

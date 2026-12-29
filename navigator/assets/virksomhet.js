@@ -13,7 +13,7 @@ export async function vis(rot, nr, x) {
   const { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder } = x;
   const $ = (v) => rot.querySelector(v);
   const spraak = document.documentElement.lang || 'nb';
-  const liste = new Intl.ListFormat(spraak);
+  const liste = new Intl.ListFormat([spraak, 'no']);
   const sorter = new Intl.Collator(spraak).compare;
   const adresse = (n) => lenke('virksomhet', n);
   const til = (e, attr = '') => `<a class="v-lenke" href="${adresse(e.nr)}"${attr}>${esc(e.navn)}</a>`;

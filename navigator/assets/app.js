@@ -1296,7 +1296,7 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden: overskrift og søk øverst, seks ruter, og under dem figuren og boksen med siste endringer
+/* Forsiden: overskrift og søk øverst, seks ruter, figuren som en linje som kan åpnes, og boksen med siste endringer
  * og nyhetene (to tredeler) ved siden av tallene. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
 /** Søkefeltet finnes ett sted: på forsiden står det under overskriften, ellers i toppfeltet. */
 function plasserSok(paaForsiden) {
@@ -1348,9 +1348,9 @@ async function visStart(nr) {
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Finn virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 <a class="snarvei" href="#/roller/min-side">${$('#konto-knapp > svg').outerHTML}<span class="snarvei-navn">Din side</span>${ikon.hoyre}<span class="snarvei-om">Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.</span></a>
 </nav>
+<details class="kort forside-figur" id="forside-figur"${$('#forside-figur')?.open ? ' open' : ''}><summary><span class="tf-kort" aria-hidden="true">${['register', 'pakke', 'tjenester'].map((k) => kloss(k)).join(ikon.hoyre)}</span><span><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2><span class="tf-under">Hvem gir, hva gis, og hva gir det?</span></span>${ikon.apne}</summary>
+${tilgangsfigur()}</details>
 <div class="forside-kol"><div>
-<div class="kort forside-figur" id="forside-figur"><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2>
-${tilgangsfigur()}</div>
 ${forsideNytt(logg)}
 </div><div class="forside-hoyre">
 <section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
@@ -3477,16 +3477,26 @@ function endrTekst(x) {
 const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
 const endrDetaljer = (x, ...foran) => { const [tekst, rest] = endrTekst(x); return endrUnder(...foran, tekst) + rest; };
 const kortDato = (dag) => norskDato(dag).replace(/ \d{4}$/, '');
-/** Én dag i loggen på én linje: «2 nye tjenester · 5 pakker og 3 tjenester endret». Det som er endret flere ganger, telles én gang. */
+/** Én dag i loggen, sammenfattet: hva som skjedde, og hos hvilke tjenesteeiere. Det som er endret flere ganger, telles én gang. */
 function dagensEndringer(linjer) {
+  const liste = new Intl.ListFormat(adr.SPRAK === 'en' ? 'en-GB' : 'no'); // «no», for sprak.py bytter «nb» med «nn», og uten nynorsk i nettleseren blir det «and»
   const antall = (test) => new Set(linjer.filter(test).map((x) => x.id ?? x.navn)).size;
-  const endret = (type) => antall((x) => x.type === type && x.kat !== 'ny' && x.kat !== 'borte');
-  const [nye, borte] = ['ny', 'borte'].map((kat) => antall((x) => x.kat === kat));
-  const [p, t, r, e, o] = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade'].map(endret);
-  const rest = [p && pl(p, 'pakke', 'pakker'), t && pl(t, 'tjeneste', 'tjenester'), r && pl(r, 'rolle', 'roller'),
-    e && pl(e, 'tjenesteeier', 'tjenesteeiere'), o && pl(o, 'fullmaktsområde', 'fullmaktsområder')].filter(Boolean);
-  return [nye && pl(nye, 'ny tjeneste', 'nye tjenester'), borte && `${pl(borte, 'tjeneste', 'tjenester')} fjernet`,
-    rest.length && `${new Intl.ListFormat(adr.SPRAK).format(rest)} endret`].filter(Boolean).join(' · ');
+  const [nye, borte, enkelt, pakker, tilgang, roller, eiere] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere'].map((kat) => antall((x) => x.kat === kat));
+  const statuser = [...new Set(linjer.filter((x) => x.kat === 'status').map((x) => x.tekst))].map((s) => [s, antall((x) => x.kat === 'status' && x.tekst === s)]); // «Ny status: Fullført»
+  const hva = liste.format([
+    nye && pl(nye, 'ny tjeneste', 'nye tjenester'),
+    borte && `${pl(borte, 'tjeneste', 'tjenester')} fjernet`,
+    pakker && `endringer i ${pl(pakker, 'pakke', 'pakker')}`,
+    tilgang && `endret tilgang til ${pl(tilgang, 'tjeneste', 'tjenester')}`,
+    ...statuser.map(([s, n]) => `${pl(n, 'tjeneste', 'tjenester')} satt til «${s.replace(/^.*?: /, '')}»`),
+    enkelt && `endret enkelttilgang eller synlighet for ${pl(enkelt, 'tjeneste', 'tjenester')}`,
+    roller && `endringer i ${pl(roller, 'rolle', 'roller')}`,
+    eiere && `endringer hos ${pl(eiere, 'tjenesteeier', 'tjenesteeiere')}`,
+  ].filter(Boolean));
+  const per = new Map();
+  for (const { eier } of linjer) if (eier) per.set(eier, (per.get(eier) || 0) + 1);
+  const hvem = [...per].sort((a, b) => b[1] - a[1]).map(([navn]) => navn);
+  return [hva[0].toUpperCase() + hva.slice(1), liste.format(hvem.length > 3 ? [...hvem.slice(0, 2), `${fmt(hvem.length - 2)} andre`] : hvem)];
 }
 /** Forsiden: siste endringer dag for dag, og tips, i samme boks. */
 function forsideNytt(logg) {
@@ -3499,7 +3509,7 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
   const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li><a class="ogsa-lenke" href="#/endringer?dag=${dag}"><span class="navn"><span>${kortDato(dag)}</span>${endrUnder(dagensEndringer(l))}</span></a></li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><a href="#/endringer?dag=${dag}">${kortDato(dag)}</a>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });

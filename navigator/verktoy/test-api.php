@@ -98,6 +98,16 @@ foreach ([['2026-12-26 02:00', 'endring'], ['2026-12-26 04:00', 'full'], ['2026-
     sjekk("siste fulle henting 25.12. kl. 04.10, nå $na: $type", oppd_type(['sisteFulle' => $oslo('2026-12-25 04:10')], $plan, $oslo($na)) === $type);
 }
 sjekk('etter dagens fulle henting er resten av døgnet endringssjekker', oppd_type(['sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-27 02:59')) === 'endring');
+foreach (['2026-12-26', '2026-07-01'] as $dag) {
+    $ro = array_values(array_filter(range(6, 23), static fn($t) => oppd_type(['sisteFulle' => $oslo("$dag 04:10")], $plan, $oslo("$dag $t:01")) === 'roller'));
+    sjekk("rollesjekk $dag kl. 07, 09, 11, 13, 15 og 17, norsk tid", $ro === [7, 9, 11, 13, 15, 17], json_encode($ro));
+}
+sjekk('etter en rollesjekk som feilet: endringssjekk', oppd_type(['lyktes' => false, 'sisteType' => 'roller', 'sisteFulle' => $oslo('2026-12-26 04:10')], $plan, $oslo('2026-12-26 07:40')) === 'endring');
+$av = static fn(array $pk, array $regler): array => Navigatoren\Bygg\svaravtrykk(['areas' => [], 'packages' => [['id' => 'p', 'res' => $pk]], 'roles' => [['id' => 'r', 'pk' => ['x']]]], $regler, [['identifier' => 'a']]);
+sjekk('treff: rekkefølgen teller ikke, men endret, nytt og borte gjør det, og uten forrige kjøring er det ingen tall',
+    Navigatoren\Bygg\treff($av(['a', 'b'], ['a' => ['x' => ['read', 'write']]]), $av(['b', 'a'], ['a' => ['x' => ['write', 'read']]])) === ['lister' => 0, 'pakker' => 0, 'roller' => 0, 'ikoner' => 0, 'regler' => 0]
+    && Navigatoren\Bygg\treff($av(['a'], ['ny' => [], 'c' => ['x' => ['read']]]), $av(['b', 'a'], ['borte' => [], 'c' => []])) === ['lister' => 0, 'pakker' => 1, 'roller' => 0, 'ikoner' => 0, 'regler' => 3]
+    && Navigatoren\Bygg\treff($av([], []), null) === null);
 sjekk('uten tidligere kjøring: full henting med en gang', oppd_type([], $plan, time()) === 'full' && oppd_neste([], $plan) === 0);
 $feilet = ['lyktes' => false, 'sisteType' => 'full', 'sisteFulle' => $oslo('2026-12-25 04:10')];
 sjekk('etter en full henting som feilet: endringssjekk, og så full igjen', oppd_type($feilet, $plan, $oslo('2026-12-26 04:40')) === 'endring'
@@ -157,12 +167,21 @@ sjekk('policyfilen feiler én gang: neste forsøk prøver den på nytt og lykkes
 sjekk('404 godtas som tomt', $regler('finnes-ikke', []) === null && $harde === []);
 sjekk('403 prøves på nytt og teller som feil', $regler('a', ['avvis' => '/policy']) === null && count($harde) === 1 && str_contains($harde[0][1], '403')
     && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 2, json_encode($harde));
-$reg = [['identifier' => 'a'], ['identifier' => 'b'], ['identifier' => 'c']];
-Navigatoren\Bygg\lagre_regellager("$svar/lager.json", ['fetched' => gmdate('c')], ['a' => ['x' => ['read']], 'b' => [], 'c' => []], $reg);
+$reg = [['identifier' => 'a'], ['identifier' => 'b'], ['identifier' => 'c'], ['identifier' => 'd']];
+Navigatoren\Bygg\lagre_regellager("$svar/lager.json", ['fetched' => gmdate('c'), 'resources' => ['a' => 1, 'b' => 1, 'c' => 1, 'd' => 1],
+    'packages' => [['urn' => 'p1'], ['urn' => 'p2']], 'roles' => [['id' => 'r', 'pk' => ['p1']]], 'areas' => [['iconUrl' => 'https://i', 'icon' => 'data:x']]],
+    ['a' => ['x' => ['read']], 'b' => [], 'c' => []], $reg, ['P1' => [['id' => 'a']], 'P2' => []]);
 $reg[2]['title'] = 'Ny';
-file_put_contents("$svar/styring.json", '{"endret": ["b"]}');
-sjekk('endringssjekk: bare tjenesten som verken står i endringslisten eller har ny post i registeret, gjenbrukes',
-    Navigatoren\Bygg\uendrede_regler("$svar/lager.json", ['a', 'b', 'c'], $reg, $stille) === ['a' => ['x' => ['read']]]);
+file_put_contents("$svar/styring.json", '{"endret": ["b"], "endretPakke": ["p2"]}');
+$lager = Navigatoren\Bygg\endringer_siden("$svar/lager.json", $stille);
+sjekk('endringssjekk: bare tjenestene som verken står i endringslisten eller har ny post i registeret, gjenbrukes (null = ingen policy)',
+    Navigatoren\Bygg\uendrede_regler($lager, ['a', 'b', 'c', 'd', 'ny'], $reg, $stille) === ['a' => ['x' => ['read']], 'd' => null]);
+$pakke = static fn(string $n): array => [[], [], ['id' => strtoupper($n), 'urn' => $n]];
+sjekk('endringssjekk: pakker i endringslisten hentes, resten gjenbrukes',
+    Navigatoren\Bygg\uendrede_lister($lager, [$pakke('p1'), $pakke('p2')], [['id' => 'r'], ['id' => 'ny']], ['https://i', 'https://ny'])
+    === ['pakker' => ['[{"id":"a"}]'], 'roller' => ['[{"urn":"p1"}]'], 'ikoner' => ['data:x']]);
+sjekk('endringssjekk: en ny pakke gjør at alle rollene hentes',
+    Navigatoren\Bygg\uendrede_lister($lager, [$pakke('p1'), $pakke('p2'), $pakke('p3')], [['id' => 'r']], [])['roller'] === []);
 
 /** Logoen (fire klosser i en rombe): alle delene, og ingen klasser fra tidligere logoer. */
 function har_logo(string $html): bool

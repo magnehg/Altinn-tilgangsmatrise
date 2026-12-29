@@ -15,10 +15,13 @@
  * I trinnvis modus trenger lenken ingen nøkkel: https://<vert>/api/oppdater gjør ett trinn når noe står for tur (202
  * {"status":"trinn"}), og ellers ingenting (204). Bare valgene status, tving og kode krever nøkkelen da.
  * ?status=1 (med nøkkel) viser siste kjøring: start, slutt, varighet, om den lyktes, antall og neste tidligste start.
- * ?tving=1 (med nøkkel) starter en full henting nå, og ?tving=endring en endringssjekk (men aldri to kjøringer samtidig).
+ * ?tving=1 (med nøkkel) starter en full henting nå, ?tving=endring en endringssjekk og ?tving=roller en
+ * rollesjekk (men aldri to kjøringer samtidig).
  *
- * Tidsplan (norsk tid): full henting kl. 04, og endringssjekk hver time 06–02. En endringssjekk henter alt unntatt
- * policy-reglene for tjenestene som ikke er endret (uendrede_regler() i bygg-data-lib.php). Etter en full henting som
+ * Tidsplan (norsk tid): full henting kl. 04, rollesjekk kl. 07, 09, 11, 13, 15 og 17, og endringssjekk de andre timene 06–02.
+ * En rollesjekk er en endringssjekk som også henter pakkene for hver rolle (rundt 155 kall til), for det finnes ikke noe
+ * samlet oppslag for dem. En endringssjekk henter bare
+ * listene og det som er endret siden forrige kjøring (endringer_siden() i bygg-data-lib.php). Etter en full henting som
  * feilet, er neste kjøring en endringssjekk, og så prøves full igjen. Pingen kan komme så ofte den
  * vil; siden starter noe bare når en ny time i planen har begynt. Er 'minsteAvstand' satt i konfig, gjelder den i stedet
  * for planen, og alle hentinger er fulle.
@@ -222,8 +225,9 @@ function oppd_neste_i_planen(int $t): int
 }
 
 /**
- * 'full' når ingen full henting har lyktes siden siste kl. 04 (norsk tid), ellers 'endring'. Feilet forrige kjøring og
- * var full, blir det en endringssjekk først, så én tjeneste som feiler, ikke stopper alt nytt til den er rettet.
+ * 'full' når ingen full henting har lyktes siden siste kl. 04 (norsk tid), ellers 'roller' i oddetallstimene 07–17 og
+ * 'endring' i de andre. Feilet forrige kjøring og var full eller en rollesjekk, blir det en endringssjekk først, så ett
+ * kall som feiler, ikke stopper alt nytt til det er rettet.
  */
 function oppd_type(array $s, array $k, int $na): string
 {
@@ -231,21 +235,46 @@ function oppd_type(array $s, array $k, int $na): string
         return 'full';
     }
     // Har ingen full henting lyktes ennå, finnes det ingen regler å gjenbruke, og da er det full som gjelder.
-    if (($s['lyktes'] ?? null) === false && ($s['sisteType'] ?? '') === 'full' && isset($s['sisteFulle'])) {
+    if (($s['lyktes'] ?? null) === false && in_array($s['sisteType'] ?? '', ['full', 'roller'], true) && isset($s['sisteFulle'])) {
         return 'endring';
     }
-    $fire = (new DateTimeImmutable('@' . $na))->setTimezone(new DateTimeZone('Europe/Oslo'))->setTime(4, 0);
+    $oslo = (new DateTimeImmutable('@' . $na))->setTimezone(new DateTimeZone('Europe/Oslo'));
+    $fire = $oslo->setTime(4, 0);
     if ($fire->getTimestamp() > $na) {
         $fire = $fire->modify('-1 day');
     }
-    return (int) ($s['sisteFulle'] ?? 0) < $fire->getTimestamp() ? 'full' : 'endring';
+    if ((int) ($s['sisteFulle'] ?? 0) < $fire->getTimestamp()) {
+        return 'full';
+    }
+    return in_array((int) $oslo->format('G'), [7, 9, 11, 13, 15, 17], true) ? 'roller' : 'endring';
+}
+
+function oppd_typenavn(string $type): string
+{
+    return ['full' => 'full henting', 'roller' => 'rollesjekk'][$type] ?? 'endringssjekk';
 }
 
 /** Typen denne hentingen skal ha: det ?tving ber om, ellers det planen sier. */
 function oppd_onsket_type(array $s, array $k): string
 {
     $tving = $_GET['tving'] ?? '';
-    return empty($tving) ? oppd_type($s, $k, time()) : ($tving === 'endring' ? 'endring' : 'full');
+    return empty($tving) ? oppd_type($s, $k, time()) : (in_array($tving, ['endring', 'roller'], true) ? $tving : 'full');
+}
+
+/**
+ * Legger en kjøring øverst i loggen over kall og treff, som den som driver nettstedet, ser på Min side (r_kallogg() i roller.php).
+ * Kalles med låsen holdt.
+ */
+function oppd_kallogg(string $type, bool $lyktes, array $kall, ?array $treff): void
+{
+    $fil = oppd_sti('oppdatering-kall.json');
+    $l = json_decode((string) @file_get_contents($fil), true);
+    $rad = ['slutt' => oppd_tid(time()), 'type' => $type, 'lyktes' => $lyktes, 'kall' => (object) $kall, 'treff' => $treff];
+    try {
+        \Navigatoren\Bygg\trinn_skriv($fil, (string) json_encode(array_slice([$rad, ...(is_array($l) ? $l : [])], 0, 1000)));
+    } catch (Throwable $e) {
+        r_feillogg('loggen over kall kan ikke skrives: ' . $e->getMessage());
+    }
 }
 
 /** Reglene fra forrige vellykkede kjøring (se lagre_regellager() i bygg-data-lib.php). */
@@ -378,7 +407,7 @@ function oppd_jobb(array $k, string $type): void
     $s = array_replace($s, ['kjorer' => true, 'sisteType' => $type, 'sisteStart' => $start, 'sisteSlutt' => null, 'varighetSek' => null]);
     oppd_skriv_status($s);
     $testmodus = is_string($k['testFraMappe']) && $k['testFraMappe'] !== '';
-    oppd_logg($k, 'Start: ' . ($type === 'full' ? 'full henting' : 'endringssjekk') . ($testmodus ? ' (testmodus: leser lagrede rådata)' : '') . '.');
+    oppd_logg($k, 'Start: ' . oppd_typenavn($type) . ($testmodus ? ' (testmodus: leser lagrede rådata)' : '') . '.');
     // Stopper prosessen uten unntak (minnegrense, tidsavbrudd i PHP), skal statusen ikke bli stående på «kjører».
     // Halvferdige mapper ryddes av neste kjøring (rydd_ut i bygget). Ved SIGKILL kjører ikke dette; da retter
     // oppd_rett_avbrutt() statusen ved neste kall.
@@ -402,7 +431,8 @@ function oppd_jobb(array $k, string $type): void
             'ut' => DATAMAPPE,
             'versjonert' => true,
             'regellager' => oppd_regellager(),
-            'bare_endringer' => $type === 'endring',
+            'bare_endringer' => $type !== 'full',
+            'alle_roller' => $type === 'roller',
             'maks_fall' => (float) $k['maksFall'],
             'logg' => static function (string $t) use ($k): void {
                 oppd_logg($k, '  ' . $t);
@@ -443,6 +473,7 @@ function oppd_jobb(array $k, string $type): void
     }
     oppd_skriv_status($s);
     $ferdig = true;
+    oppd_kallogg($type, $lyktes, \Navigatoren\Bygg\kallteller(), $r['treff'] ?? null);
     oppd_logg($k, ($lyktes ? 'Slutt. ' : 'FEIL. ') . $melding . sprintf(' Varighet %.1f s.', microtime(true) - $t0));
     if (!$lyktes) {
         error_log('tilganger.no-oppdatering: ' . $melding);
@@ -507,6 +538,7 @@ function oppd_trinn_avslutt(array $k, array $r, bool $lyktes, string $melding, ?
         $s['antall'] = $res['antall'];
     }
     oppd_skriv_status($s);
+    oppd_kallogg($r['type'] ?? 'full', $lyktes, $r['kall'] ?? [], $res['treff'] ?? null);
     // Grensen per adresse for besøksdrevet oppdatering (api/oppfrisk.php) trengs ikke etter runden.
     @unlink(oppd_sti('oppfrisk-adresser.json'));
 }
@@ -665,7 +697,7 @@ function oppd_trinnvis(array $k, string $metode, int $neste, mixed $las, bool $t
             return;
         }
         $ny = true;
-        oppd_logg($k, sprintf('Start: ny trinnvis runde %s, %s (tidPerKall %d s, kallTidsavbrudd %d s)%s.', $r['id'], $type === 'full' ? 'full henting' : 'endringssjekk', $k['tidPerKall'], $k['kallTidsavbrudd'],
+        oppd_logg($k, sprintf('Start: ny trinnvis runde %s, %s (tidPerKall %d s, kallTidsavbrudd %d s)%s.', $r['id'], oppd_typenavn($type), $k['tidPerKall'], $k['kallTidsavbrudd'],
             $besok ? ', startet av et besøk' : ''));
     }
     oppd_svar_og_fortsett(202, $besok ? ['status' => 'trinn']

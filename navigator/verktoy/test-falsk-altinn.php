@@ -19,6 +19,7 @@
  *                                               pakke-API-et (stort fall, for maksFall)
  *      {"regelfeil": ["<id>", …]}               policy/rules for disse gir alltid 500, men policyfilen (/policy) finnes
  *      {"endret": ["<id>", …]}                  tjenestene i listen over endringer (resource/updated); ellers er den tom
+ *      {"endretPakke": ["<urn>", …]}           pakkene i den samme listen
  * Alle kall skrives i <svarmappe>/kall.logg.
  */
 declare(strict_types=1);
@@ -122,10 +123,27 @@ foreach ((array) ($styring['feil'] ?? []) as $tekst => $antall) {
     }
 }
 $fil = "$mappe/" . sha1($sti);
+if (str_ends_with($sti, '/resource/bysubjects') && count(glob("$mappe/*")) > 100) { // test-api.php har bare noen få svar: 404
+    // Laget av svarene per pakke, slik at en endret pakke også er endret her. Som hos Altinn mangler pakker uten tjenester.
+    require_once __DIR__ . '/bygg-data-lib.php';
+    $fila = static fn(string $url): mixed => json_decode((string) file_get_contents("$mappe/" . sha1(substr($url, strlen('https:/')))), true);
+    $spurt = json_decode((string) file_get_contents('php://input'), true);
+    $data = [];
+    foreach (Navigatoren\Bygg\pakkeliste($fila(Navigatoren\Bygg\AM . 'accesspackages/export')) as $t) {
+        $res = in_array($t[2]['urn'], $spurt, true) ? $fila(Navigatoren\Bygg\pakke_url($t)) : [];
+        if ($res) {
+            $data[] = ['subject' => ['urn' => $t[2]['urn']], 'resources' => array_map(static fn($r) => ['value' => $r['refId'] ?? $r['id']], array_reverse($res))];
+        }
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['links' => (object) [], 'data' => $data]);
+    return true;
+}
 if (str_contains($sti, '/resource/updated?')) {
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['links' => ['next' => null], 'data' => array_map(static fn($id) => ['subjectUrn' => 'urn:altinn:rolecode:dagl',
-        'resourceUrn' => 'urn:altinn:resource:' . $id, 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endret'] ?? [])]);
+    echo json_encode(['links' => ['next' => null], 'data' => [...array_map(static fn($id) => ['subjectUrn' => 'urn:altinn:rolecode:dagl',
+        'resourceUrn' => 'urn:altinn:resource:' . $id, 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endret'] ?? []),
+        ...array_map(static fn($urn) => ['subjectUrn' => $urn, 'resourceUrn' => 'urn:altinn:resource:finnes-ikke', 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endretPakke'] ?? [])]]);
     return true;
 }
 if (preg_match('~/resource/([^/]+)/policy(/rules)?\z~', $sti, $m) && in_array(rawurldecode($m[1]), $styring['regelfeil'] ?? [], true)) {

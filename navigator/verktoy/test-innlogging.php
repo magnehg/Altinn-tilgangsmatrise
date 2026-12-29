@@ -180,6 +180,9 @@ $egen = kall('POST', 'konto/inn', ['token' => siste_token('drift@eksempel.no'), 
 $b = kall('GET', 'konto', null, $egen);
 sjekk('driftsansvarlig ser antallet andre har lagret og eierens adresse, men ikke sitt eget eller navn på profiler', $r['s'] === 201 && $b['bruk']['arbeidsomrader'] === 2 && $b['bruk']['medProfiler'] === 1
     && $b['bruk']['profiler'] === 1 && array_column($b['bruk']['eiere'], 'epost') === ['eier@eksempel.no'] && !str_contains(json_encode($b['bruk']), 'hemmelig'), [$r['s'], $b]);
+$r = kall('GET', 'konto/kall', null, $egen);
+sjekk('loggen over kall: driftsansvarlig får den, også tom', $r['s'] === 200 && $r['kjoringer'] === [], $r);
+sjekk('… og ingen andre', kall('GET', 'konto/kall', null, $eier['nokkel'])['s'] === 403 && kall('GET', 'konto/kall', null, $n)['s'] === 403 && kall('GET', 'konto/kall')['s'] === 401);
 sjekk('andre ser det ikke, heller ikke de andre skribentene', !isset(kall('GET', 'konto', null, $eier['nokkel'])['bruk']) && !isset(kall('GET', 'konto', null, $n)['bruk']));
 
 $r = kall('PUT', 'konto/kallenavn', ['kallenavn' => '  Skogtrollet '], $eier['nokkel']);

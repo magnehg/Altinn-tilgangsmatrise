@@ -82,7 +82,7 @@ return [
     'oppdatering' => [
         // Lag f.eks. med: php -r 'echo bin2hex(random_bytes(32)), "\n";'
         'nokkel' => '',
-        // Tidsplanen er fast (norsk tid): full henting kl. 04 og endringssjekk hver time 06–02. Settes minsteAvstand,
+        // Tidsplanen er fast (norsk tid): full henting kl. 04, og endringssjekk hver time 06–02 (kl. 07, 09, 11, 13, 15 og 17 med alle rollene). Settes minsteAvstand,
         // gjelder den i stedet: sekunder mellom to vellykkede, fulle hentinger.
         // 'minsteAvstand' => 21600,
         'ventEtterFeil' => 1800,  // sekunder før et nytt forsøk etter en feilet henting

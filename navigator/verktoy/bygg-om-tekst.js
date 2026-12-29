@@ -16,7 +16,7 @@ const FIL = path.join(__dirname, '..', 'api', 'om-tekst.json');
     const adr = await import(document.querySelector('script[type=module]').src.replace('app.js', 'adresse.js'));
     const rot = document.querySelector('#innhold .om-tekst').cloneNode(true);
     rot.querySelectorAll('.om-figur').forEach((e) => { const t = e.querySelector('svg').getAttribute('aria-label'); e.innerHTML = '<p></p>'; e.firstChild.textContent = t; });
-    rot.querySelectorAll('svg, .skjult, .om-kall b, .om-kall i').forEach((e) => e.remove());
+    rot.querySelectorAll('svg, .skjult, .om-ik').forEach((e) => e.remove());
     rot.querySelectorAll('a[href]').forEach((a) => { a.setAttribute('href', adr.lagret(a)); a.removeAttribute('target'); });
     rot.querySelectorAll('[style]').forEach((e) => e.removeAttribute('style'));
     const fast = {};
@@ -34,7 +34,7 @@ const FIL = path.join(__dirname, '..', 'api', 'om-tekst.json');
   ut.kontakt = await p.evaluate(async () => {
     const adr = await import(document.querySelector('script[type=module]').src.replace('app.js', 'adresse.js'));
     const rot = document.querySelector('#innhold .om-tekst').cloneNode(true);
-    rot.querySelectorAll('svg, .skjult, .etikett, .ingress, h1, .om-kall i').forEach((e) => e.remove());
+    rot.querySelectorAll('svg, .skjult, .etikett, .ingress, h1').forEach((e) => e.remove());
     rot.querySelectorAll('a[href]').forEach((a) => { a.setAttribute('href', adr.lagret(a)); a.removeAttribute('target'); });
     return rot.innerHTML.trim();
   });

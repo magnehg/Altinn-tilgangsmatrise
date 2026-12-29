@@ -12,6 +12,8 @@
  *   5. regler     policy-reglene for hver tjeneste (rundt 3 400 kall: tjenesteregisteret pluss tjenestene
  *                 fra pakkene; det tyngste)
  *   6. bygg       sammenstilling, kontroller, maksFall og bytte av data/.aktiv, i et eget ping
+ * En endringssjekk tar uendrede svar fra forrige kjøring og henter bare resten i trinn 2–5 (oftest ingen til noen få). En
+ * rollesjekk gjør det samme, men henter alle rollene.
  * Hvert ping arbeider i høyst tidPerKall sekunder. Kall som går når fristen nås, får gå ferdig, men ingen kall (heller
  * ikke et nytt forsøk) varer forbi start + tidPerKall + kallTidsavbrudd ('slutt' i hent_mange); et kall som blir kuttet
  * der, tas i neste ping. Et ping varer altså høyst tidPerKall + kallTidsavbrudd sekunder pluss lagring.
@@ -74,7 +76,7 @@ function trinn_forkast(string $A): void
     }
 }
 
-/** Starter en ny runde i en tom arbeidsmappe. $type: 'full' eller 'endring' (bare reglene som er endret, hentes). */
+/** Starter en ny runde i en tom arbeidsmappe. $type: 'full', 'endring' eller 'roller' (se oppd_type() i api/oppdater.php). */
 function trinn_ny_runde(string $A, string $type = 'full'): array
 {
     trinn_forkast($A);
@@ -96,6 +98,12 @@ function trinn_biter(string $A, string $trinn): array
     $f = glob($A . '/' . $trinn . '-*.json') ?: [];
     sort($f);
     return $f;
+}
+
+/** Lagrer en ferdig bit (indeks → svar): indeksene på første linje, svarene på andre. */
+function trinn_skriv_bit(string $fil, array $bit): void
+{
+    trinn_skriv($fil, trinn_json(array_keys($bit)) . "\n" . trinn_json($bit) . "\n");
 }
 
 /** Indeksene som er ferdige i et trinn (leser bare første linje i hver bit). */
@@ -149,11 +157,14 @@ function trinn_hentevalg(array $valg, float $frist, array $k): array
 
 /**
  * Trinn 1: grunnlaget. Lagrer svarene som tekst, sjekker dem som hent_alt() gjør, og lager jobblistene for trinn 2–4.
+ * I en endringssjekk lagres svarene som ikke er endret, som ferdige biter, så trinnene bare henter resten.
  * Gir [] når alt er hentet, ellers lista over kall som feilet for godt.
  */
 function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $frist): array
 {
-    // Første arbeid i pinget: tjenesteregisteret (rundt 10 MB) kan få hele pinget pluss ett vanlig kalls tid.
+    // Listen over endringer først, mens pinget har god tid: uten den hentes alt.
+    $lager = ($r['type'] ?? 'full') !== 'full' ? endringer_siden($valg['regellager'], ['frist' => null] + trinn_hentevalg($valg, $frist, $k)) : null;
+    // Deretter det tyngste: tjenesteregisteret (rundt 10 MB) kan få hele pinget pluss ett vanlig kalls tid.
     $tot = (int) $k['tidPerKall'] + (int) $k['kallTidsavbrudd'];
     $jobb = static fn(string $url) => ['url' => $url, 'type' => 'json', 'raa' => true, 'forsok' => 2,
         'tidsavbrudd' => min(60, $tot), 'totaltid' => $tot];
@@ -178,7 +189,16 @@ function trinn_grunnlag(string $A, array &$r, array $k, array $valg, float $fris
     [$ikonjobber] = ikonjobber(omrader_fra($pk));
     trinn_skriv($A . '/jobber-ikoner.json', trinn_json(array_map(static fn($j) => $j['url'], $ikonjobber)));
     trinn_skriv($A . '/ressurs-ider.json', trinn_json(ressurs_ider($rlist)));
-    unset($export, $roles, $rlist, $pk);
+    if ($lager) {
+        if ($r['type'] === 'roller') {
+            $lager['roller'] = [];
+        }
+        foreach (uendrede_lister($lager, $pk, $roles, array_column($ikonjobber, 'url')) as $trinn => $bit) {
+            trinn_skriv_bit("$A/$trinn-00000-000.json", $bit);
+        }
+        trinn_skriv($A . '/endret.json', trinn_json(array_keys($lager['endret'])));
+    }
+    unset($export, $roles, $rlist, $pk, $lager);
     trinn_skriv($A . '/grunnlag-export.txt', (string) $tExport);
     trinn_skriv($A . '/grunnlag-roles.txt', (string) $tRoles);
     trinn_skriv($A . '/grunnlag-rlist.txt', (string) $tRlist);
@@ -238,8 +258,7 @@ function trinn_liste(string $A, string $trinn, array &$r, array $k, array $valg,
             }
         }
         if ($lagre) {
-            trinn_skriv(sprintf('%s/%s-%05d-%03d.json', $A, $trinn, $r['ping'], $bitnr++),
-                trinn_json(array_keys($lagre)) . "\n" . trinn_json($lagre) . "\n");
+            trinn_skriv_bit(sprintf('%s/%s-%05d-%03d.json', $A, $trinn, $r['ping'], $bitnr++), $lagre);
             foreach ($lagre as $i => $_) {
                 $ferdige[$i] = true;
             }
@@ -257,21 +276,25 @@ function trinn_liste(string $A, string $trinn, array &$r, array $k, array $valg,
  * Ved overgangen til «regler»: tjenestene det skal hentes regler for (som i hent_alt()). I en endringsrunde lagres
  * reglene som ikke er endret, som en ferdig bit, så trinnet bare henter resten.
  */
-function trinn_forbered_regler(string $A, array $r, array $valg, array $hentevalg): void
+function trinn_forbered_regler(string $A, array $r, array $valg): void
 {
     $antall = count(trinn_les_json($A . '/jobber-pakker.json'));
     $pres = array_map(static fn($t) => dekod_svar($t), trinn_resultater($A, 'pakker', $antall));
     $ids = regel_ider(trinn_les_json($A . '/ressurs-ider.json'), $pres);
     unset($pres);
-    if (($r['type'] ?? 'full') === 'endring') {
-        $kjente = uendrede_regler($valg['regellager'], $ids, dekod_svar((string) file_get_contents($A . '/grunnlag-rlist.txt')), $hentevalg);
+    if (($r['type'] ?? 'full') !== 'full') {
+        $lager = is_file($A . '/endret.json') ? les_regellager($valg['regellager']) : null; // uten listen over endringer hentes alle
+        if ($lager) {
+            $lager['endret'] = array_fill_keys(trinn_les_json($A . '/endret.json'), true);
+        }
+        $kjente = uendrede_regler($lager, $ids, dekod_svar((string) file_get_contents($A . '/grunnlag-rlist.txt')), $valg);
         $bit = [];
         foreach ($ids as $n => $id) {
-            if (isset($kjente[$id])) {
+            if (array_key_exists($id, $kjente)) {
                 $bit[$n] = $kjente[$id];
             }
         }
-        trinn_skriv($A . '/regler-00000-000.json', trinn_json(array_keys($bit)) . "\n" . trinn_json($bit) . "\n");
+        trinn_skriv_bit($A . '/regler-00000-000.json', $bit);
     }
     trinn_skriv($A . '/jobber-regler.json', trinn_json($ids));
 }
@@ -348,6 +371,10 @@ function trinn_arbeid(string $A, array $r, array $k, array $valg): array
     } catch (ByggFeil $e) {
         [$utfall, $melding, $res, $harde] = ['feilet', $e->getMessage(), null, []];
     }
+    // shortcut: kallene i et ping som blir drept, telles ikke; lagre tallene per bit hvis loggen må være nøyaktig
+    foreach (kallteller() as $kat => $n) {
+        $r['kall'][$kat] = ($r['kall'][$kat] ?? 0) + $n;
+    }
     if ($hentet) {
         $r['tidHenting'] = round((float) $r['tidHenting'] + microtime(true) - $t0, 1);
     }
@@ -418,8 +445,7 @@ function trinn_steg(string $A, array &$r, array $k, array $valg, bool &$hentet):
             }
             $neste = TRINN[array_search($t, TRINN, true) + 1];
             if ($neste === 'regler') {
-                // Uten frist: er den nettopp passert, ville endringslisten ikke blitt hentet, og alle reglene hentet på nytt. 'slutt' gjelder.
-                trinn_forbered_regler($A, $r, $valg, ['frist' => null] + trinn_hentevalg($valg, $frist, $k));
+                trinn_forbered_regler($A, $r, $valg);
             }
             logg($valg, sprintf('Trinnet %s er ferdig (%d svar).', $t, $r['antall'][$t] ?? 0));
             $r['trinn'] = $neste;

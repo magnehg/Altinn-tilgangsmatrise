@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.27.0';
+const APPVERSJON = '0.27.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -402,7 +402,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
+    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'kall', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {
@@ -3764,17 +3764,14 @@ ${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect
 /** Avsenderen API-ene ser (User-Agent). Holdes i takt med USER_AGENT i verktoy/bygg-data-lib.php (test-api.php sjekker det). */
 const BRUKERAGENT = 'tilganger.no/1.0 (+https://tilganger.no/kontakt)';
 /** Kallene serveren gjør til Altinn, i «Slik kommer dataene hit» og på kontaktsiden. */
-function altinnKall(m) {
-  const a = m.antall, k = m.kall || { roller: 155, regler: 2260 }; // shortcut: tall for data hentet før 0.27.0, tas bort når meta.kall alltid finnes
-  const time = [['Lister over pakker, roller, tjenester og endringer', 8], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', k.roller], ['Ikoner til fullmaktsområdene', a.omrader]];
-  const liste = (l) => l.map(([t, n]) => `<li><span>${t}</span> <b>${fmt(n)}</b><i style="width:${Math.min(100, n / k.regler * 100)}%"></i></li>`).join('');
-  return `<h3>Hver time: ca. ${fmt(Math.round(time.reduce((n, x) => n + x[1], 0) / 10) * 10)} kall</h3><ul class="om-kall">${liste(time)}<li><span>Reglene for tjenester som er endret eller mangler regler</span> <b>1 per tjeneste</b></li></ul>
-<h3>I tillegg hver natt klokken 04</h3><ul class="om-kall">${liste([['Reglene for alle tjenestene', k.regler]])}</ul>`;
-}
-function omDataflyt(m, varsler) {
+const ALTINN_KALL = `<h3>Hver time: ca. 10–20 kall</h3><p>Lister over pakker, roller, tjenester og endringer, og det som er endret siden sist.</p>
+<h3>Annenhver time fra 07 til 17: ca. 170 kall</h3><p>Da sjekker vi også hvilke pakker hver rolle gir. Pakkene sjekker vi hver time, med ett samlet kall.</p>
+<h3>Hver natt klokken 04: flere tusen kall</h3><p>Da henter vi alt på nytt.</p>
+<h3>Høyst 10 kall samtidig</h3><p>Det er ingen fast pause mellom kallene. Ber API-et oss om å vente (429), halverer vi antallet samtidige kall og venter så lenge det ber om, i høyst ett minutt.</p>`;
+function omDataflyt(varsler) {
   const punkter = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   return `<ol class="om-flyt" data-fast="dataflyt">
-<li>${altinnKall(m)}</li>
+<li>${ALTINN_KALL}</li>
 <li class="hoved"><h3>Serveren vår</h3>${punkter(['Setter dataene sammen', varsler ? 'Stopper og varsler om avvik hvis noe feiler eller tallene faller uventet mye' : 'Stopper hvis noe feiler eller tallene faller uventet mye', 'Bytter ut alt på én gang og noterer hva som er endret'])}</li>
 <li><h3>tilganger.no</h3>${punkter(['Utforsk, søk og Figurer', 'Oppdateringer og varsler', 'Ditt arbeidsområde'])}</li></ol>`;
 }
@@ -3869,7 +3866,7 @@ ${seksjon('bak', `<p>tilganger.no er utviklet som et privat initiativ fra Magne 
 ${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
 ${omSammenheng(a)}`)}
 ${seksjon('dataflyt', `<p>Serveren henter alt fra de åpne API-ene til Altinn. Nettleseren din henter dem bare fra tilganger.no. Alt hentes på nytt hver natt klokken 04, og ellers ser serveren etter endringer hver time.</p>
-${omDataflyt(m, innlegg && innlegg.varslerDrift)}
+${omDataflyt(innlegg && innlegg.varslerDrift)}
 <p>Går noe galt, viser siden de forrige dataene. tilganger.no henter ingen opplysninger om hvem som har tilganger.</p>
 <p>Eier du et API vi henter fra? <a href="#/kontakt">Se hvordan vi bruker det, og hvordan du når oss</a>.</p>`)}
 ${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
@@ -3912,28 +3909,25 @@ ${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mo
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten' }]);
   tegnOmInnhold();
+  settOmIkoner();
   if (innlegg) fyllOm(innlegg);
   else hentInnlegg().then((d) => { if (nr === tilstand.teller) fyllOm(d); }).catch(() => {});
 }
 /** #/kontakt: siden User-Agent viser til, for dem som eier API-ene vi henter fra. */
-async function visKontakt(nr) {
-  const m = await api('meta', { filtre: false });
-  if (nr !== tilstand.teller) return;
+function visKontakt() {
   $('#innhold').innerHTML = `<div class="inn kontakt"><article class="om-tekst">
 <p class="etikett"><span>For deg som eier et API</span></p>
 <h1 class="h1" tabindex="-1">Slik bruker vi API-et ditt</h1>
 <p class="ingress">Ser du «tilganger.no» i loggen, er det serveren vår som henter åpne data fra Altinn. Vi vil gjerne høre fra deg hvis vi bør gjøre det annerledes.</p>
 <h2>Kontakt</h2>
-<p>Foreslå gjerne færre kall, andre tidspunkter eller en bedre måte å hente dataene på.</p>
+<p>Finnes det en bedre måte å hente dataene på enn mange enkeltkall, for eksempel en samlet fil, bruker vi gjerne den. Si også fra om du ønsker færre kall eller andre tidspunkter.</p>
 <p class="til-kart"><a class="kart-lenke" href="#/tilbakemelding">Skriv til oss</a></p>
 <p>tilganger.no drives av Magne Haagen Grøtting. Les mer på ${nyttVinduLenke('https://magnehg.no', 'magnehg.no')}.</p>
 <h2>Hva vi henter</h2>
 <p>Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.</p>
 <h2>Hvor ofte</h2>
-<div class="kontakt-kall">${altinnKall(m)}</div>
-<ul><li>Vi gjør høyst 10 kall samtidig.</li>
-<li>Svarer API-et 429, halverer vi antallet samtidige kall og følger Retry-After, i høyst ett minutt.</li>
-<li>Besøkende på tilganger.no utløser ingen kall.</li></ul>
+<div class="kontakt-kall">${ALTINN_KALL}</div>
+<p>Antall besøk på tilganger.no påvirker ikke antall kall.</p>
 <h2>Slik kjenner du oss igjen</h2>
 <p>Alle kallene har denne avsenderen i User-Agent:</p>
 <p><code>${BRUKERAGENT}</code></p>
@@ -3941,6 +3935,16 @@ async function visKontakt(nr) {
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten', href: '#/om' }, { tekst: 'Kontakt' }]);
 }
+/** Punkter i ordlistene som er en lenke til en pakke eller rolle, får ikonet for det i stedet for prikk. «Andre registreringer»
+ *  (navn-er-relasjon) er forhold mellom virksomheter, ikke roller. */
+function settOmIkoner() {
+  fjernOmIkoner();
+  for (const a of document.querySelectorAll('#innhold .om-tekst dd li > a:only-child')) {
+    const type = a.closest('[data-fast="navn-er-relasjon"]') ? 'virksomhet' : (/^#\/(pakke|rolle)\//.exec(adr.lagret(a)) || [])[1];
+    if (type) a.before(h('span', { class: 'om-ik', html: typeKloss(type) }));
+  }
+}
+const fjernOmIkoner = () => document.querySelectorAll('#innhold .om-ik').forEach((e) => e.remove());
 /** Innholdslisten og kapittelnumrene, etter kapitlene som står på siden. */
 function tegnOmInnhold() {
   const { del } = lesRute();
@@ -3993,13 +3997,14 @@ function fyllOm(d) {
     const { endret } = x || {};
     const navn = tittel.textContent;
     del.append(h('p', { class: 'tips-valg' },
-      knapp('Rediger', navn, () => rediger({ objekter: {}, ...x, id: del.id, tittel: navn, html: innhold.innerHTML, fast }, endret)),
+      knapp('Rediger', navn, () => { fjernOmIkoner(); rediger({ objekter: {}, ...x, id: del.id, tittel: navn, html: innhold.innerHTML, fast }, endret); }),
       del.id === 'om-ingress' ? null : knapp('Slett', navn, () => {
         if (del.id.startsWith('om-ny-')) { if (confirm(`Slette kapittelet «${navn}»? Det kan ikke angres.`)) lagre('DELETE', del.id, { endret }, 'Kapittelet er slettet.'); return; }
         if (confirm(`Slette kapittelet «${navn}»? Du kan hente det tilbake nederst på siden.`)) lagre('PUT', del.id, { tittel: navn, tekst: x ? x.tekst : '', skjult: true, endret }, 'Kapittelet er slettet.');
       })));
   }
   tegnOmInnhold();
+  settOmIkoner();
   if (!d.kanSkrive) return;
   $('#innhold .om-tilbake').before(h('p', { class: 'tips-valg om-nytt' },
     knapp('Nytt kapittel', '', () => {
@@ -4079,7 +4084,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'eier') await visEier(rute, nr);
     else if (rute.type === 'sok') await visSok(rute, nr);
     else if (rute.type === 'om') await visOm(rute, nr);
-    else if (rute.type === 'kontakt') await visKontakt(nr);
+    else if (rute.type === 'kontakt') visKontakt();
     else if (rute.type === 'datakart') await visDatakart(rute, nr);
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);

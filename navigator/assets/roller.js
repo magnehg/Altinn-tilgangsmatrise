@@ -10,6 +10,7 @@
  *   #/roller/mine                     mine arbeidsområder (RS06)
  *   #/roller/favoritter               favoritter og e-postvarsler
  *   #/roller/varsler-av/{token}       slå av alle varsler (lenke i e-posten, uten innlogging)
+ *   #/roller/kall                     kall mot Altinn og treff per kjøring (bare den som driver nettstedet)
  *   #/eposter                         tekstene i e-postene løsningen sender
  *   #/tilbakemelding[/{token}]        tilbakemelding til driftsansvarlig, og bekreftelsen av e-postadressen
  *   #/roller/{aid}                    rolleoversikt (RS07, tom: RS08)
@@ -280,6 +281,7 @@ export async function vis(deler, ctx) {
     if (a === 'min-side') return await visMinSide();
     if (a === 'retur') return await visRetur(b, c);
     if (a === 'favoritter') return await visFavoritter();
+    if (a === 'kall') return await visKall();
     if (a === 'varsler-av') return visVarslerAv(b);
     if (a === 'tilbakemelding') return await visTilbakemelding(b);
     if (a === 'eposter') return await visEposter();
@@ -710,6 +712,7 @@ async function visMinSide() {
         k.bruk ? kort('r-ms-bruk', T.msBruk, h('dl', { class: 'r-ms-tall' }, Object.entries(T.msBrukTall).map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, String(k.bruk[n]))))),
           k.bruk.eiere.length ? h('ul', { class: 'r-ms-liste' }, k.bruk.eiere.map((e) => h('li', {}, ik('konto'), h('div', {}, [e.kallenavn, e.epost || T.msBrukUkjent].filter(Boolean).join(' · '),
             h('span', { class: 'r-mini' }, T.msBrukEier(e.profiler, new Date(e.endret).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' }))))))) : null, avsnitt(T.msBrukHjelp, 'r-mini')) : null,
+        k.bruk ? kort('r-ms-drift', T.msDrift, h('p', {}, h('a', { href: rlenke('kall') }, T.klTittel))) : null,
         k.innlogging ? innloggingKort(k, kort) : null,
         kort('r-ms-konto', T.msKonto, avsnitt(T.innloggetSom(k.epost), 'r-tekst'),
           h('form', { class: 'r-ms-kallenavn', novalidate: true, onsubmit: async (e) => {
@@ -723,6 +726,41 @@ async function visMinSide() {
             } catch (f) { visFeil(feil, f); }
           } }, kallenavnFelt(k.kallenavn), h('button', { type: 'submit', class: 'knapp r-knapp sekundar' }, h('span', {}, T.kallenavnLagre))), feil, h('div', { class: 'r-knapperad' }, knapp(T.loggUt, { onclick: loggUt }), knapp(T.fjernMinEpost, { klasse: 'fare', id: 'r-fjern-epost', onclick: fjernKonto })), avsnitt(T.fjernEpostHjelp, 'r-mini')))));
 }
+/* ---------- kall mot Altinn (bare den som driver nettstedet) ---------- */
+async function visKall() {
+  C.tittel(T.klTittel);
+  if (!nokkel()) return visLoggInn(T.ikkeInnloggetFeil, true);
+  let alle;
+  try { alle = (await rapi('GET', 'konto/kall')).kjoringer; } catch (f) { if (f.status !== 401) throw f; glemLokalt(); if (gyldig()) return visLoggInn(T.ikkeInnloggetFeil, true); return; }
+  if (!gyldig()) return;
+  settKonto('inne');
+  const kat = Object.keys(T.klKat);
+  const sum = (o) => kat.reduce((s, x) => s + (o[x] || 0), 0);
+  const celle = (n, t) => h('td', {}, n.toLocaleString('nb-NO'), h('span', { class: 'r-mini' + (t ? ' r-kl-treff' : '') }, t === null ? '–' : T.klTreff(t)));
+  const rad = (navn, under, { kall, treff }) => h('tr', {}, h('th', { scope: 'row' }, navn, h('span', { class: 'r-mini' }, under)),
+    celle(sum(kall), treff && sum(treff)), kat.map((x) => celle(kall[x] || 0, treff && treff[x])));
+  const tabell = (id, tittel, rader) => h('div', { class: 'r-tabellramme', tabindex: '0', role: 'region', 'aria-label': tittel }, h('table', { class: 'r-loggtabell r-kl', id }, h('caption', { class: 'skjult' }, tittel),
+    h('thead', {}, h('tr', {}, h('td', {}), [T.klSum, ...Object.values(T.klKat)].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', {}, rader)));
+  const uke = alle.filter((x) => Date.now() - Date.parse(x.slutt) < 7 * 864e5);
+  /** Summen av kall eller treff for flere kjøringer, eller null når ingen av dem har tall. */
+  const samlet = (l, felt) => { const m = l.filter((x) => x[felt]); return m.length ? Object.fromEntries(kat.map((x) => [x, m.reduce((s, y) => s + (y[felt][x] || 0), 0)])) : null; };
+  const typer = Object.keys(T.klType).map((t) => [t, uke.filter((x) => x.type === t)]).filter(([, l]) => l.length);
+  const kjoring = (x) => rad(new Date(x.slutt).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Oslo' }),
+    T.klType[x.type] + (x.lyktes ? '' : ` · ${T.klFeilet}`), x);
+  const flere = alle.length > 50 ? knapp(T.klVisAlle(alle.length), { klasse: 'sekundar', id: 'r-kl-alle', onclick: () => {
+    const nye = alle.slice(50).map(kjoring);
+    document.querySelector('#r-kl-logg tbody').append(...nye);
+    flere.remove();
+    nye[0].tabIndex = -1;
+    nye[0].focus();
+  } }) : null;
+  sett(smuler([{ tekst: T.msTittel, href: rlenke('min-side') }, { tekst: T.klTittel }]),
+    h('h1', { class: 'h1', tabindex: '-1' }, T.klTittel), avsnitt(T.klIngress, 'ingress r-ingress'),
+    alle.length ? [typer.length ? [h('h2', { class: 'r-h2' }, T.klUke), tabell('r-kl-uke', T.klUke, typer.map(([t, l]) => rad(T.klType[t], T.klGanger(l.length), { kall: samlet(l, 'kall'), treff: samlet(l, 'treff') })))] : null,
+      h('h2', { class: 'r-h2' }, T.klKjoringer), tabell('r-kl-logg', T.klKjoringer, alle.slice(0, 50).map(kjoring)), flere] : avsnitt(T.klTom, 'r-tekst'),
+    avsnitt(T.klHjelp, 'r-mini'));
+}
+
 /** Kortet «Innlogging»: passord og koblingene. Tegnes på nytt etter hver endring. */
 function innloggingKort(k, kort) {
   const boks = h('div', {});

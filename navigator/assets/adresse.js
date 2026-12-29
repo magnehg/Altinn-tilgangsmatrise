@@ -9,7 +9,7 @@ export const SPRAK = (typeof document !== 'undefined' && ['nn', 'en'].find((l) =
 /** Mappen nettstedet ligger i («/» eller «/mappe/»), eller '' med #-adresser. Settes foran api/ og assets/. */
 export const ROT = STI ? new URL('../', import.meta.url).pathname : '';
 // Holdes i takt med .htaccess, nginx.conf.eksempel og router.php (test-adresser.js sjekker det).
-export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om'];
+export const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om', 'kontakt'];
 const MED_SPORRING = ['omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer'];
 // Siden Figurer het Datakart til 0.21.0: koden bruker fortsatt #/datakart, nettleseren viser /figurer, og begge adressene virker.
 const RUTE = new RegExp(`^#/(${SIDER.join('|')})(?=[/?]|$)`);

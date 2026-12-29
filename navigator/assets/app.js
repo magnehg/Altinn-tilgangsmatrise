@@ -94,7 +94,7 @@ const KLOSS = {
   pakke: '<path class="kl-v" d="M5.02 41L32 56.58L32 30.34L5.02 14.76Z"></path><path class="kl-h" d="M58.98 41L32 56.58L32 30.34L58.98 14.76Z"></path><path class="kl-t" d="M32 -0.82L58.98 14.76L32 30.34L5.02 14.76Z"></path><path class="kl-v" d="M42.3 5.13L48.69 8.82L21.7 24.39L15.31 20.71Z"></path><path class="kl-v" d="M15.31 20.71L21.7 24.39L21.7 32.59L15.31 28.91Z"></path>',
   tjenester: '<path class="kl-v" d="M26.83 23.78L56.31 40.8L56.31 11.95L26.83 -5.08Z"></path><path class="kl-h" d="M59.2 39.14L56.31 40.8L56.31 11.95L59.2 10.28Z"></path><path class="kl-t" d="M29.72 -6.74L59.2 10.28L56.31 11.95L26.83 -5.08Z"></path><g transform="matrix(6.41 3.7 0 7.4 41.57 32.3)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M18.18 32.48L47.66 49.5L47.66 20.64L18.18 3.62Z"></path><path class="kl-h" d="M50.55 47.84L47.66 49.5L47.66 20.64L50.55 18.97Z"></path><path class="kl-t" d="M21.07 1.95L50.55 18.97L47.66 20.64L18.18 3.62Z"></path><g transform="matrix(6.41 3.7 0 7.4 32.92 40.99)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g><path class="kl-v" d="M9.53 41.17L39.01 58.19L39.01 29.33L9.53 12.31Z"></path><path class="kl-h" d="M41.89 56.53L39.01 58.19L39.01 29.33L41.89 27.67Z"></path><path class="kl-t" d="M12.42 10.65L41.89 27.67L39.01 29.33L9.53 12.31Z"></path><g transform="matrix(6.41 3.7 0 7.4 24.27 49.69)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
   // en tjeneste uten beskrivelse: tittelen står der, resten av kortet er tomt
-  tom: '<path class="kl-v" d="M9.68 37.05L46.33 58.21L46.33 22.33L9.68 1.17Z"></path><path class="kl-h" d="M49.92 56.14L46.33 58.21L46.33 22.33L49.92 20.26Z"></path><path class="kl-t" d="M13.27 -0.9L49.92 20.26L46.33 22.33L9.68 1.17Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.01 47.63)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path></g>',
+  tom: '<path class="kl-v" d="M9.68 37.05L46.33 58.21L46.33 22.33L9.68 1.17Z"></path><path class="kl-h" d="M49.92 56.14L46.33 58.21L46.33 22.33L49.92 20.26Z"></path><path class="kl-t" d="M13.27 -0.9L49.92 20.26L46.33 22.33L9.68 1.17Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.01 47.63)"><path class="kl-hull" d="M-1.06 -2.52A1.06 1.06 0 1 1 0.55 -1.61Q0.33 -1.46 0.33 -1.27V-1.16H-0.33V-1.36Q-0.33 -1.83 0.18 -2.12A0.44 0.44 0 1 0 -0.42 -2.52ZM-0.35 -0.89H0.35V-0.32H-0.35Z"></path></g>',
   tjeneste: '<path class="kl-v" d="M9.68 37.05L46.33 58.21L46.33 22.33L9.68 1.17Z"></path><path class="kl-h" d="M49.92 56.14L46.33 58.21L46.33 22.33L49.92 20.26Z"></path><path class="kl-t" d="M13.27 -0.9L49.92 20.26L46.33 22.33L9.68 1.17Z"></path><g transform="matrix(7.97 4.6 0 9.2 28.01 47.63)"><path class="kl-hull" d="M-2.05-3.65H2.05V-2.95H-2.05Z"></path><path class="kl-strek" d="M-1.75-2.15H1.6M-1.75-1.4H1.75M-1.75-.65H.6"></path></g>',
   styrer: '<path class="kl-v" d="M6.1 33.44L47.53 57.36L47.53 20.56L6.1 -3.36Z"></path><path class="kl-h" d="M53.1 54.14L47.53 57.36L47.53 20.56L53.1 17.34Z"></path><path class="kl-t" d="M11.68 -6.58L53.1 17.34L47.53 20.56L6.1 -3.36Z"></path><g transform="matrix(7.97 4.6 0 9.2 26.81 45.4)"><circle class="kl-hull" cx="-1.15" cy="-2.65" r=".62"></circle><path class="kl-hull" d="M-2.2-.75V-.95A1.05 1.05 0 0 1-.1-.95V-.75Z"></path></g><g transform="matrix(7.97 4.6 0 9.2 25.62 46.09)"><path class="kl-hull" fill-rule="evenodd" d="M1.35-3.55A.85.85 0 1 1 1.349-3.55ZM1.35-3A.3.3 0 1 0 1.351-3ZM1.08-2.05H1.62V-1.65H2.1V-1.2H1.62V-.9H2.1V-.45H1.08Z"></path></g>',
   virksomhet: '<path class="kl-v" d="M11.15 50L32 62.04L32 26.78L11.15 14.74Z"></path><path class="kl-h" d="M52.85 50L32 62.04L32 26.78L52.85 14.74Z"></path><path class="kl-t" d="M32 2.7L52.85 14.74L32 26.78L11.15 14.74Z"></path><g transform="matrix(7.45 4.3 0 8.6 21.57 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 47.85)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 38.39)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 4.3 0 8.6 21.57 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g><g transform="matrix(7.45 -4.3 0 8.6 42.43 29.36)"><rect class="kl-hull" x="-0.95" y="-0.62" width="0.7" height="0.62" rx=".08"></rect><rect class="kl-hull" x="0.25" y="-0.62" width="0.7" height="0.62" rx=".08"></rect></g>',
@@ -360,6 +360,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
+  if (hs === 'kontakt') return { type };
   if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
   // En sti som ikke finnes (f.eks. #/finnesikke), gir «Fant ikke», ikke oversikten. Tom sti og bare spørrestreng gir oversikten.
@@ -2741,7 +2742,7 @@ const EGNE_LISTER = ['begge', 'ingen'];
 const PLASSERING = `<ul class="plassering"><li><strong>Målgruppen er oppgitt:</strong> tjenesten står under virksomheter, privatpersoner eller begge.</li>
 <li><strong>Bare tilgangspakken er oppgitt:</strong> tjenesten står der pakken hører hjemme, merket «fra pakkene».</li>
 <li><strong>Ingen av delene er oppgitt:</strong> tjenesten står under <a href="#/tjenester?gjelder=ingen">Mangler opplysninger</a>, og ikke i listene for virksomheter eller privatpersoner.</li>
-<li><strong>Bare beskrivelsen mangler:</strong> tjenesten står på vanlig plass, med et tomt kort som ikon.</li></ul>`;
+<li><strong>Bare beskrivelsen mangler:</strong> tjenesten står på vanlig plass, med et spørsmålstegn som ikon.</li></ul>`;
 /** Filteret «Gjelder for»: oppgitt målgruppe eller gruppen til tilgangspakkene tjenesten er i. */
 const passerGjelder = (g, valg) => !valg || (valg === 'ingen' ? !g.length : valg === 'begge' ? g.length > 1 : g.includes(valg === 'person' ? 'Person' : 'Organisasjon'));
 const LISTE_FELT = { omrader: ['q', 'gruppe'], pakker: ['q', 'omrade'], tjenester: ['q', 'eier', 'vis', 'gjelder', 'mangler'], rolleliste: ['q', 'gruppe'] };
@@ -3745,12 +3746,20 @@ ${bokser.map(([t, n, x, y, hoved]) => `<g transform="translate(${x} ${y})"><rect
     [['M80 66V126', 'inneholder', 88, 102], ['M220 66V163H164', 'får automatisk', 228, 128], ['M340 66V280H164', 'gir direkte', 332, 226, 'end'], ['M80 196V256', 'gir handlinger på', 88, 232], ['M80 390V330', 'eier', 88, 366], ['M225 390V306H164', 'gis enkeltvis', 233, 354]])}</div>`;
 }
 /** Figuren i «Slik kommer dataene hit»: kallene til Altinn, det serveren gjør, og det nettstedet viser. */
-function omDataflyt(a, varsler) {
-  // Tallene uten eget felt i meta er runde: de telles i hentingen og endrer seg lite.
-  const kall = [['Lister over pakker, roller og tjenester', 3], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', 130, true], ['Ikoner til fullmaktsområdene', a.omrader], ['Reglene for hver tjeneste', 3400, true]];
+/** Avsenderen API-ene ser (User-Agent). Holdes i takt med USER_AGENT i verktoy/bygg-data-lib.php (test-api.php sjekker det). */
+const BRUKERAGENT = 'tilganger.no/1.0 (+https://tilganger.no/kontakt)';
+/** Kallene serveren gjør til Altinn, i «Slik kommer dataene hit» og på kontaktsiden. */
+function altinnKall(m) {
+  const a = m.antall, k = m.kall || { roller: 155, regler: 2260 }; // shortcut: tall for data hentet før 0.27.0, tas bort når meta.kall alltid finnes
+  const time = [['Lister over pakker, roller, tjenester og endringer', 8], ['Tjenestene i hver tilgangspakke', a.pakker], ['Tilgangspakkene til hver rolle', k.roller], ['Ikoner til fullmaktsområdene', a.omrader]];
+  const liste = (l) => l.map(([t, n]) => `<li><span>${t}</span> <b>${fmt(n)}</b><i style="width:${Math.min(100, n / k.regler * 100)}%"></i></li>`).join('');
+  return `<h3>Hver time: ca. ${fmt(Math.round(time.reduce((n, x) => n + x[1], 0) / 10) * 10)} kall</h3><ul class="om-kall">${liste(time)}<li><span>Reglene for tjenester som er endret eller mangler regler</span> <b>1 per tjeneste</b></li></ul>
+<h3>I tillegg hver natt klokken 04</h3><ul class="om-kall">${liste([['Reglene for alle tjenestene', k.regler]])}</ul>`;
+}
+function omDataflyt(m, varsler) {
   const punkter = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   return `<ol class="om-flyt" data-fast="dataflyt">
-<li><h3>Altinn: kall i en full henting</h3><ul class="om-kall">${kall.map(([t, n, ca]) => `<li><span>${t}</span> <b>${ca ? `ca. ${fmt(n)}` : fmt(n)}</b><i style="width:${n / 34}%"></i></li>`).join('')}</ul></li>
+<li>${altinnKall(m)}</li>
 <li class="hoved"><h3>Serveren vår</h3>${punkter(['Setter dataene sammen', varsler ? 'Stopper og varsler om avvik hvis noe feiler eller tallene faller uventet mye' : 'Stopper hvis noe feiler eller tallene faller uventet mye', 'Bytter ut alt på én gang og noterer hva som er endret'])}</li>
 <li><h3>tilganger.no</h3>${punkter(['Utforsk, søk og Figurer', 'Oppdateringer og varsler', 'Ditt arbeidsområde'])}</li></ol>`;
 }
@@ -3845,8 +3854,9 @@ ${seksjon('bak', `<p>tilganger.no er utviklet som et privat initiativ fra Magne 
 ${seksjon('sammenheng', `<p>En tjeneste kan nås via en tilgangspakke, direkte fra en rolle eller som enkelttilgang.</p>
 ${omSammenheng(a)}`)}
 ${seksjon('dataflyt', `<p>Serveren henter alt fra de åpne API-ene til Altinn. Nettleseren din henter dem bare fra tilganger.no. Alt hentes på nytt hver natt klokken 04, og ellers ser serveren etter endringer hver time.</p>
-${omDataflyt(a, innlegg && innlegg.varslerDrift)}
-<p>Går noe galt, viser siden de forrige dataene. tilganger.no henter ingen opplysninger om hvem som har tilganger.</p>`)}
+${omDataflyt(m, innlegg && innlegg.varslerDrift)}
+<p>Går noe galt, viser siden de forrige dataene. tilganger.no henter ingen opplysninger om hvem som har tilganger.</p>
+<p>Eier du et API vi henter fra? <a href="#/kontakt">Se hvordan vi bruker det, og hvordan du når oss</a>.</p>`)}
 ${seksjon('enkelttilganger', `<p>En <strong>enkelttilgang</strong> (enkeltrettighet) er tilgang til én bestemt tjeneste, gitt enkeltvis i stedet for gjennom en hel tilgangspakke. Når du gir noen fullmakt i Altinn, kan du velge slike tjenester hver for seg. De samme tjenestene kan i tillegg være med i tilgangspakker eller følge direkte av roller, for eksempel i Enhetsregisteret.</p>
 <p>Om en tjeneste kan delegeres enkeltvis, bestemmer tjenesteeieren (feltet <code class="mono kodeord">delegable</code> i tjenesteregisteret). <span data-fast="antall-enkelt">${fmt(a.enkelttilganger)}</span> av <span data-fast="antall-tjenester">${fmt(a.tjenester)}</span> tjenester kan delegeres enkeltvis, og <span data-fast="antall-ikke-enkelt">${fmt(a.tjenester - a.enkelttilganger)}</span> kan ikke det. Listen <a href="#/enkelttilganger">Enkelttilganger</a> viser dem gruppert per tjenesteeier, med søk og filter. På hver tjeneste står det «Kan delegeres enkeltvis» eller ikke.</p>
 <p><strong>Altinn bestemmer hva den enkelte faktisk får.</strong> tilganger.no viser hva som er registrert, for alle tjenester og pakker, også dem du selv ikke har tilgang til. Hva du kan se og delegere i Altinn, avhenger av rollene du har i Enhetsregisteret, tilgangspakkene og enkelttilgangene du har fått, og av reglene til tjenesteeieren.</p>`)}
@@ -3889,6 +3899,32 @@ ${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mo
   tegnOmInnhold();
   if (innlegg) fyllOm(innlegg);
   else hentInnlegg().then((d) => { if (nr === tilstand.teller) fyllOm(d); }).catch(() => {});
+}
+/** #/kontakt: siden User-Agent viser til, for dem som eier API-ene vi henter fra. */
+async function visKontakt(nr) {
+  const m = await api('meta', { filtre: false });
+  if (nr !== tilstand.teller) return;
+  $('#innhold').innerHTML = `<div class="inn kontakt"><article class="om-tekst">
+<p class="etikett"><span>For deg som eier et API</span></p>
+<h1 class="h1" tabindex="-1">Slik bruker vi API-et ditt</h1>
+<p class="ingress">Ser du «tilganger.no» i loggen, er det serveren vår som henter åpne data fra Altinn. Vi vil gjerne høre fra deg hvis vi bør gjøre det annerledes.</p>
+<h2>Kontakt</h2>
+<p>Foreslå gjerne færre kall, andre tidspunkter eller en bedre måte å hente dataene på.</p>
+<p class="til-kart"><a class="kart-lenke" href="#/tilbakemelding">Skriv til oss</a></p>
+<p>tilganger.no drives av Magne Haagen Grøtting. Les mer på ${nyttVinduLenke('https://magnehg.no', 'magnehg.no')}.</p>
+<h2>Hva vi henter</h2>
+<p>Bare åpne opplysninger om tilgangspakker, roller og tjenester. Vi logger ikke inn, henter ingen personopplysninger og endrer ingenting.</p>
+<h2>Hvor ofte</h2>
+<div class="kontakt-kall">${altinnKall(m)}</div>
+<ul><li>Vi gjør høyst 10 kall samtidig.</li>
+<li>Svarer API-et 429, halverer vi antallet samtidige kall og følger Retry-After, i høyst ett minutt.</li>
+<li>Besøkende på tilganger.no utløser ingen kall.</li></ul>
+<h2>Slik kjenner du oss igjen</h2>
+<p>Alle kallene har denne avsenderen i User-Agent:</p>
+<p><code>${BRUKERAGENT}</code></p>
+</article></div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten', href: '#/om' }, { tekst: 'Kontakt' }]);
 }
 /** Innholdslisten og kapittelnumrene, etter kapitlene som står på siden. */
 function tegnOmInnhold() {
@@ -3982,7 +4018,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
-  document.body.classList.toggle('om-modus', rute.type === 'om');
+  document.body.classList.toggle('om-modus', rute.type === 'om' || rute.type === 'kontakt');
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
@@ -4028,6 +4064,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'eier') await visEier(rute, nr);
     else if (rute.type === 'sok') await visSok(rute, nr);
     else if (rute.type === 'om') await visOm(rute, nr);
+    else if (rute.type === 'kontakt') await visKontakt(nr);
     else if (rute.type === 'datakart') await visDatakart(rute, nr);
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
     else if (rute.type === 'enkelttilganger') await visEnkelttilganger(rute, nr);

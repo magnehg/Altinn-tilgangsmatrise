@@ -179,7 +179,7 @@ const OVRIGE_ETIKETTER = [
     'authorizationReference' => 'Autorisasjonsreferanse', 'spatial' => 'Geografisk dekning', 'produces' => 'Produserer',
     'thematicAreas' => 'Tematiske områder',
 ];
-const USER_AGENT = 'datanavigator-bygg/1.0';
+const USER_AGENT = 'tilganger.no/1.0 (+https://tilganger.no/kontakt)'; // siden forklarer bruken til dem som eier API-ene; vises også i app.js (BRUKERAGENT)
 const SAMTIDIGE = 10; // samtidige kall mot Altinn
 const MINSTE_MINNE = 256 * 1024 * 1024; // memory_limit bygget trenger (toppen er rundt 160 MB)
 const TOTALTID = 300; // sekunder: øvre grense for ett kall (tjenesteregisteret er rundt 10 MB)
@@ -1729,6 +1729,7 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
         // Alle «rollene» i roller.json, fordelt på gruppe, står i rollegrupper.
         'antall' => ['omrader' => count($omrader), 'pakker' => count($pakker), 'roller' => $telles, 'tilganger' => $par,
             'tjenester' => count($tjenester), 'eiere' => count($eierliste), 'enkelttilganger' => $enkelttilganger],
+        'kall' => ['roller' => count($altinn['roles']), 'regler' => count((array) $altinn['resources'])], // kall i en henting, vises på Om-siden og /kontakt
         'rollegrupper' => $rollegrupper,
         'handlinger' => dikt($handlinger),
         'kildebeskrivelser' => array_map(static fn($x) => ['url' => $x[0], 'beskrivelse' => $x[1]], KILDEBESKRIVELSER),

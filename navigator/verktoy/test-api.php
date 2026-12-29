@@ -223,6 +223,8 @@ sjekk('1 700 enkelttilganger i meta og utvalg', ($m['antall']['enkelttilganger']
 sjekk('4 temaer med petrol først', count($m['temaer'] ?? []) === 4 && ($m['temaer'][0]['id'] ?? '') === 'petrol'
     && in_array('Høy kontrast', array_column($m['temaer'], 'navn'), true));
 sjekk('standardTema petrol', ($m['standardTema'] ?? '') === 'petrol');
+preg_match("/^const USER_AGENT = '([^']+)'/m", (string) file_get_contents(__DIR__ . '/bygg-data-lib.php'), $ua);
+sjekk('avsenderen (User-Agent) er den kontaktsiden oppgir', isset($ua[1]) && str_contains((string) file_get_contents(__DIR__ . '/../assets/app.js'), "BRUKERAGENT = '{$ua[1]}'"));
 sjekk('kildebeskrivelser for 6 endepunkter', count($m['kildebeskrivelser'] ?? []) === 6 && har_nokler($m['kildebeskrivelser'][0], ['url', 'beskrivelse']));
 sjekk('kjente mangler: 26 uten regler, 0 uten eier', ($m['kjenteMangler']['tjenesterUtenRegler'] ?? -1) === 26 && ($m['kjenteMangler']['tjenesterUtenEier'] ?? -1) === 0);
 sjekk('kjente mangler: ingen tjenester bare i pakke-API-et eller uten registerpost', ($m['kjenteMangler']['tjenesterBareIPakkeApi'] ?? -1) === 0

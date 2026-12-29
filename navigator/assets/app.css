@@ -586,9 +586,13 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .om-tekst :is(dd dl, dl:has(> dt > code)) { display: grid; grid-template-columns: fit-content(18em) minmax(0, 1fr); gap: 6px 24px; font-size: 16px; }
 .om-tekst :is(dd dl, dl:has(> dt > code)) dt { margin: 0; padding: 0; border: 0; }
 @media (max-width: 640px) { .om-tekst :is(dd dl, dl:has(> dt > code)) { display: block; } .om-tekst :is(dd dl, dl:has(> dt > code)) dd { margin-bottom: 10px; } }
+.om-flyt h3 + ul + h3 { margin-top: 18px !important; }
+.kontakt { max-width: 880px; margin: 0 auto; }
+.kontakt h2 { margin: 36px 0 0; }
+.kontakt-kall h3 { margin: 18px 0 0; }
 .om-tekst .om-flyt ul { margin-top: 8px; list-style: disc; }
 .om-tekst .om-flyt ul > li { margin: 4px 0 0; }
-.om-tekst .om-flyt .om-kall { list-style: none; padding: 0; }
+.om-tekst .om-kall { list-style: none; padding: 0; margin-top: 8px; }
 .om-kall li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
 .om-kall i { grid-column: 1 / -1; height: 6px; min-width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .om-tekst li + li { margin-top: 8px; }

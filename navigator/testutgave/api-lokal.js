@@ -179,6 +179,14 @@ export function lagApi({ hent }) {
     // Utfasede roller og tjenester som er tatt ut av dataene; brukes av Egne roller til å fjerne dem stille fra eldre lagrede valg.
     const fj = d.fjernede && typeof d.fjernede === 'object' && !Array.isArray(d.fjernede) ? d.fjernede : {};
     const fjernede = { roller: new Set((fj.roller || []).map((x) => mbLower(String(x)))), tjenester: new Set((fj.tjenester || []).map(String)) };
+    // t.grupper: som bygg_indekser i index.php (oppgitt målgruppe og gruppen til tilgangspakkene)
+    const grupper = new Map([...tjenester.keys()].map((tid) => [tid, new Set()]));
+    for (const o of d.omrader) for (const pid of o.pakker) for (const tid of pak.get(pid).tjenester) grupper.get(String(tid))?.add(o.gruppetype);
+    for (const [tid, t] of tjenester) {
+      for (const x of t.gjelderFor || []) grupper.get(tid).add(['PrivatePerson', 'SelfRegisteredUser'].includes(x) ? 'Person' : 'Organisasjon');
+      t.grupper = [...grupper.get(tid)];
+      t.mangler = tjenesteMangler(tid, t, tilganger.get(tid) || []);
+    }
     const D = { meta: d.meta, fjernede, omradeliste: d.omrader, omrader: omr, pakker: pak, roller: rol, tjenester, eiere: eie, tilganger, perPakke, perRolle };
     return D;
   }
@@ -229,20 +237,14 @@ export function lagApi({ hent }) {
 
   /* ----- felles oppslag ----- */
   const enkeltvisPasser = (t, ev) => ev === null || sann(t.enkeltvis) === ev;
-  function tjenesteGjelder(t, gruppe) {
-    const g = Array.isArray(t.gjelderFor) ? t.gjelderFor : [];
-    if (gruppe === null || !g.length) return true;
-    const pers = ['PrivatePerson', 'SelfRegisteredUser'];
-    return gruppe === 'Person' ? g.some((x) => pers.includes(x)) : g.some((x) => !pers.includes(x));
-  }
-  const tjenesteMerket = (t, gruppe) => gruppe === null || ((t.gjelderFor || []).length > 0 && tjenesteGjelder(t, gruppe));
   /** tjeneste_mangler i index.php. */
-  function tjenesteMangler(D, tid, t) {
+  function tjenesteMangler(tid, t, regler) {
     const n = (s) => String(s ?? '').trim().toLowerCase();
-    return Object.entries({ malgruppe: !(t.gjelderFor || []).length, beskr: ['', n(t.tittel), n(tid)].includes(n(t.beskrivelse)),
-      regel: !(D.tilganger.get(tid) || []).length, navn: n(t.tittel) === n(tid) }).filter(([, v]) => v).map(([k]) => k);
+    return Object.entries({ malgruppe: !(t.gjelderFor || []).length, beskrivelse: ['', n(t.tittel), n(tid)].includes(n(t.beskrivelse)),
+      regler: !regler.length, tittel: n(t.tittel) === n(tid) }).filter(([, v]) => v).map(([k]) => k);
   }
-  const antallMangler = (D, ider) => [...ider].filter((tid) => tjenesteMangler(D, tid, D.tjenester.get(tid)).length).length;
+  const manglerGruppe = (t) => !(t.grupper || []).length;
+  const tjenesteGjelder = (t, gruppe) => gruppe === null || manglerGruppe(t) || t.grupper.includes(gruppe);
   /** rolle_gjelder i index.php: om rollen hører til valgt gruppe (for=). */
   const PERSONROLLER = ['folkeregisteret', 'vergemal', 'brukertype', 'dodsbo'];
   function rolleGjelder(r, gruppe) {
@@ -294,14 +296,12 @@ export function lagApi({ hent }) {
     }
     const tjenester = D.tjenester.size, roller = antallRoller(D, f.gruppe);
     const delegerbare = [...D.tjenester.values()].filter((t) => sann(t.enkeltvis));
-    const enkelt = (g) => delegerbare.filter((t) => tjenesteMerket(t, g)).length;
-    const her = f.gruppe === null ? [...D.tjenester.keys()] : [...iPakker];
-    const uten = her.map((tid) => D.tjenester.get(tid)).filter((t) => !(t.gjelderFor || []).length);
+    const enkelt = (g) => delegerbare.filter((t) => g === null || t.grupper.includes(g)).length;
     return {
       for: f.gruppe === 'Person' ? 'person' : f.gruppe === 'Organisasjon' ? 'virksomhet' : 'alle',
-      omrader, pakker, tjenester, tjenesterIPakker: iPakker.size - (f.gruppe === null ? 0 : uten.length), pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
+      omrader, pakker, tjenester, tjenesterIPakker: iPakker.size, pakketilganger: tilganger, roller, enkelttilganger: enkelt(f.gruppe),
       enkelttilgangerPer: { Organisasjon: enkelt('Organisasjon'), Person: enkelt('Person') },
-      mangler: { tjenester: antallMangler(D, her), malgruppe: uten.length, enkelttilganger: uten.filter((t) => sann(t.enkeltvis)).length },
+      utenGruppe: { tjenester: [...D.tjenester.values()].filter(manglerGruppe).length, enkelttilganger: delegerbare.filter(manglerGruppe).length },
     };
   }
   function ruteMeta(D, P) {
@@ -324,18 +324,16 @@ export function lagApi({ hent }) {
     const ut = [];
     for (const o of D.omradeliste) {
       if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
-      const pakker = [], iOmradet = new Set();
+      const pakker = [];
       for (const pid of o.pakker) {
         const p = D.pakker.get(pid);
         if (!pakkeSynlig(D, p, f)) continue;
         const t = pakkeTilganger(D, p);
-        for (const tid of t.keys()) iOmradet.add(tid);
         let n = 0;
         for (const h of t.values()) n += h.length;
         pakker.push({ id: pid, navn: p.navn, antallTjenester: t.size, antallTilganger: n });
       }
-      ut.push({ id: o.id, navn: o.navn, gruppe: o.gruppe, gruppetype: o.gruppetype, beskrivelse: o.beskrivelse, ikon: o.ikon, pakker,
-        unikeTjenester: iOmradet.size, mangler: antallMangler(D, iOmradet) });
+      ut.push({ id: o.id, navn: o.navn, gruppe: o.gruppe, gruppetype: o.gruppetype, beskrivelse: o.beskrivelse, ikon: o.ikon, pakker });
     }
     return ut;
   }
@@ -385,7 +383,7 @@ export function lagApi({ hent }) {
     return {
       pakke: p, omrade: { id: o.id, navn: o.navn, gruppetype: o.gruppetype }, roller,
       delegerbarAvHovedadministrator: sann(p.delegerbarAvHovedadministrator), kanGiVidere: giVidere, vergemalsomrade: vm, perKonkursbo: perBo, tilganger,
-      antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length, mangler: antallMangler(D, tilganger.map((t) => t.tjeneste.id)) }, synligMedFiltre: pakkeSynlig(D, p, f),
+      antall: { tjenester: tilganger.length, tilganger: antall, roller: roller.length }, synligMedFiltre: pakkeSynlig(D, p, f),
     };
   }
   /** Hvordan en pakke gis (pakke_via i index.php): 'er' (rolle i Enhetsregisteret, også alle NUF-pakkene, id som slutter på
@@ -438,7 +436,7 @@ export function lagApi({ hent }) {
     const eier = t.eierId !== null && t.eierId !== undefined ? { id: t.eierId, navn: t.eier } : null;
     const det = await tjenestedetaljer(id);
     const ut = {
-      tjeneste: { id, ...t }, eier, gisAv: { pakker, roller },
+      tjeneste: { id, ...t, grupper: undefined, mangler: undefined }, eier, gisAv: { pakker, roller },
       enkeltHandlinger: sann(t.enkeltvis) ? enkeltHandlinger(D, id) : [],
       detaljer: medStatus((det && det.detaljer) ?? []),
       detaljkilde: (det && det.kilde) ?? 'ingen',
@@ -561,7 +559,7 @@ export function lagApi({ hent }) {
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0, ikkeEnkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if (!tjenesteMerket(t, f.gruppe)) continue;
+      if (f.gruppe !== null && !t.grupper.includes(f.gruppe)) continue;
       if (eier !== '' && t.eierId !== eier) continue;
       if (nq !== '' && !norm(t.tittel).includes(nq) && !norm(tid).includes(nq)) continue;
       const e = sann(t.enkeltvis);
@@ -572,7 +570,7 @@ export function lagApi({ hent }) {
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
         id: tid, tittel: t.tittel, type: t.type, enkeltvis: e, synlig: t.synlig ?? null,
-        gjelderFor: t.gjelderFor ?? [], antallPakker: antallPakker(D, tid),
+        gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, antallPakker: antallPakker(D, tid),
       });
     }
     const liste = [...grupper.values()];
@@ -588,34 +586,30 @@ export function lagApi({ hent }) {
     };
   }
 
-  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises; mangler=1, pakke= og omrade=. */
+  /** Som rute_tjenester i index.php: uten for= alle tjenester, med for= tjenestene i pakkene som vises, med utenGruppe=1 dem uten målgruppe og pakke. */
   function ruteTjenester(D, P) {
     const f = P.filtre();
-    const bareMangler = P.bryter('mangler');
-    const [pakke, omrade] = ['pakke', 'omrade'].map((k) => (P.param(k) === '' ? '' : sjekkId(P.param(k)).toLowerCase()));
-    if ((pakke && !D.pakker.has(pakke)) || (omrade && !D.omradeliste.some((o) => o.id === omrade))) throw new ApiFeil('Fant ikke tilgangspakken eller fullmaktsområdet.', 404);
+    const bareUten = P.bryter('utenGruppe');
     const iPakker = new Map();
     for (const o of D.omradeliste) {
-      if ((f.gruppe !== null && o.gruppetype !== f.gruppe) || (omrade && o.id !== omrade)) continue;
+      if (f.gruppe !== null && o.gruppetype !== f.gruppe) continue;
       for (const pid of o.pakker) {
         const p = D.pakker.get(pid);
-        if (!pakkeSynlig(D, p, f) || (pakke && pid !== pakke)) continue;
+        if (!pakkeSynlig(D, p, f)) continue;
         for (const tid of pakkeTilganger(D, p).keys()) iPakker.set(tid, (iPakker.get(tid) || 0) + 1);
       }
     }
     const grupper = new Map();
     const antall = { tjenester: 0, enkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
-      if ((f.gruppe !== null || pakke || omrade) && !iPakker.has(tid)) continue;
-      const mangler = tjenesteMangler(D, tid, t);
-      if (bareMangler ? !mangler.length : f.gruppe !== null && mangler.includes('malgruppe')) continue;
+      if (bareUten ? !manglerGruppe(t) : f.gruppe !== null && !iPakker.has(tid)) continue;
       const e = sann(t.enkeltvis);
       antall.tjenester++;
       antall.enkeltvis += e ? 1 : 0;
       const gid = t.eierId ?? '';
       if (!grupper.has(gid)) grupper.set(gid, { id: t.eierId ?? null, navn: sann(t.eier) ? t.eier : 'Ukjent eier', tjenester: [] });
       grupper.get(gid).tjenester.push({
-        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], antallPakker: iPakker.get(tid) || 0, mangler,
+        id: tid, tittel: t.tittel, enkeltvis: e, synlig: t.synlig ?? null, gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, mangler: t.mangler, antallPakker: iPakker.get(tid) || 0,
       });
     }
     const liste = [...grupper.values()];

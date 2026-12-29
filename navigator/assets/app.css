@@ -253,7 +253,7 @@ a.brikke:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 /* «Uten regel» og «Uten handlinger» (tekst: det finnes ikke noe ikon å vise) */
 .hl.ingen, .k-hl-ingen { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px dashed var(--l6); border-radius: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .mer { padding: 12px 20px 16px; font-size: 15px; color: var(--muted); border-top: 1px solid var(--l2); margin: 0; }
-:is(.fakta, .r-side) + .mer.mangler, .mer.mangler:has(+ .enk-filter), .mer.mangler:has(+ .kort) { padding: 12px 0 0; border-top: 0; }
+.mer.mangler { padding: 12px 0 0; border-top: 0; }
 
 /* forside */
 .todelt { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 28px; }
@@ -896,6 +896,8 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
 
 /* Innstillinger → Full sidebredde: ingen grense på 1440 piksler */
 html.full-bredde .topp-indre, html.full-bredde .side { max-width: none; }
+/* Full bredde, side for side: figurene bruker hele skjermen, lister og detaljsider stopper på 1840 px, og forsiden og Om har sine egne grenser. */
+html.full-bredde body:not(.kart-modus, .forside-modus) .kolonner { max-width: 1840px; margin-inline: auto; }
 
 /* Bryteren «Standard bredde | Hele bredden» ved Datakart (html() i kart.js).
    Uavhengig av «Full sidebredde»: med hele-bredde går bare grafen ut over sidens bredde, 16 piksler fra vinduskanten.
@@ -997,7 +999,7 @@ nav.forside-snarveier .snarvei { grid-template-columns: 56px minmax(0, 1fr) 16px
 /* forsiden: eksemplene står i høyremenyen. Midtkolonnen med figuren trenger mer bredde enn på de andre sidene, så
    høyremenyen står ved siden av fra ca. 1 100 px og under innholdet på smalere skjerm. */
 .forside-modus .midt { flex-basis: 640px; }
-.forside-modus .kolonner { gap: 12px; } /* samme luft mellom alle boksene på forsiden */
+.forside-modus .kolonner { gap: 12px; max-width: 1572px; margin-inline: auto; } /* samme luft mellom alle boksene; med «Full bredde» på en bred skjerm holder kolonnene seg samlet (1000 + 12 + 560) */
 .velg { margin: 0 0 28px; }
 /* Velgeren i toppfeltet. Under 1100 px vises bare ikonene, og under 361 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
 .topp-velg { flex: none; }

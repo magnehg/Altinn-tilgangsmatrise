@@ -1099,20 +1099,24 @@ const grafen = (side) => side.evaluate(() => {
       }
     }
     await dataFor(side, 'alle');
-    // Tjenester som mangler opplysninger: merknaden i pakken fører til listen for samme pakke, og tallene er like
-    const tallI = (t) => Number((/^[\d\u00a0 ]+/.exec(t || '') || ['-1'])[0].replace(/\D/g, ''));
-    await side.evaluate(() => { location.hash = '#/pakke/ansvarlig-revisor'; });
-    await side.waitForSelector('.mer.mangler a');
-    const mn = tallI(await side.textContent('.mer.mangler'));
-    await side.click('.mer.mangler a');
+    // Tjenester uten målgruppe og tilgangspakke: boksen på forsiden og listen har samme tall, og ingen av dem er i en pakke
+    await side.evaluate(() => { location.hash = '#/'; });
+    await side.waitForSelector('.uten-boks');
+    const forstTall = (t) => Number((/^[\d\u00a0 ]+/.exec(t || '') || ['-1'])[0].replace(/\D/g, ''));
+    const mn = forstTall(await side.textContent('.uten-boks .snarvei-om'));
+    await side.click('.uten-boks');
     await side.waitForSelector('[data-liste="tjenester"] .enk-gruppe');
-    const ml = await side.evaluate(() => ({ h1: document.querySelector('h1').textContent, status: document.querySelector('#liste-status').textContent, rader: document.querySelectorAll('#liste-innhold .rad').length,
-      mangler: [...document.querySelectorAll('#liste-innhold .rad')].every((r) => /Mangler: [a-zåæø]/.test(r.textContent)), smuler: document.querySelector('.smuler').textContent, ingress: document.querySelector('.ingress').textContent }));
-    sjekk('merknaden på pakkesiden og listen «Mangler opplysninger» har samme tall, og hver rad sier hva som mangler', mn > 0 && ml.h1 === 'Mangler opplysninger' && tallI(ml.status) === mn && ml.rader === mn && ml.mangler
-      && /Ansvarlig revisor/.test(ml.smuler) && /«Ansvarlig revisor»/.test(ml.ingress), JSON.stringify({ mn, ...ml }));
-    await side.selectOption('#liste-mangler', 'beskr');
-    await side.waitForFunction(() => /mangler=beskr/.test(adr()) && /pakke=ansvarlig-revisor/.test(adr()));
-    sjekk('«Mangler: Beskrivelse» filtrerer listen', await side.$$eval('#liste-innhold .rad', (l, n) => l.length > 0 && l.length < n && l.every((r) => /beskrivelse/.test(r.textContent)), mn));
+    const ml = await side.evaluate(() => { const r = [...document.querySelectorAll('#liste-innhold .rad')].map((x) => x.textContent);
+      return { h1: document.querySelector('h1').textContent, status: document.querySelector('#liste-status').textContent, rader: r.length, uten: r.every((x) => /Gjelder for: Ikke oppgitt/.test(x) && /Ingen pakker/.test(x)) }; });
+    sjekk('boksen «Mangler opplysninger» og listen har samme tall, og alle er uten målgruppe og pakke', mn > 0 && ml.h1 === 'Mangler opplysninger' && forstTall(ml.status) === mn && ml.rader === mn && ml.uten, JSON.stringify({ mn, ...ml }));
+    // «Gjelder for» og «Mangler» snevrer inn listen, og «Alle» går tilbake til hele listen
+    await side.selectOption('#liste-gjelder', 'begge');
+    await side.waitForFunction(() => document.querySelector('h1').textContent === 'Tjenester' && document.querySelectorAll('#liste-innhold .rad').length);
+    const nB = await side.$$eval('#liste-innhold .rad', (l) => l.length);
+    await side.selectOption('#liste-mangler', 'beskrivelse');
+    await side.waitForFunction(() => /gjelder=begge/.test(adr()) && /mangler=beskrivelse/.test(adr()));
+    const nBM = await side.$$eval('#liste-innhold .rad', (l) => l.length);
+    sjekk('tjenestelisten: «Både virksomheter og privatpersoner» og «Mangler: Beskrivelse» snevrer inn, og står i adressen', nB > 0 && nBM > 0 && nBM < nB, `${nB} ${nBM}`);
     // Områder: gruppert Virksomheter / Privatperson, søk i navn, lenke til området
     await side.evaluate(() => { location.hash = '#/omrader'; });
     await side.waitForSelector('[data-liste="omrader"] #liste-innhold .rad');
@@ -3510,6 +3514,19 @@ const grafen = (side) => side.evaluate(() => {
       delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('#innhold .snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
     }
     sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 5), delt.join(' | '));
+    // «Full bredde» på en bred skjerm: forsiden holder seg samlet, lister stopper på 1840 px, og figurene bruker hele skjermen
+    await ms.setViewportSize({ width: 2560, height: 1000 });
+    await ms.evaluate(() => document.documentElement.classList.add('full-bredde'));
+    const kol = () => ms.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return { bredde: Math.round(b('.kolonner').width), luft: Math.round(b('#hoyre').left - b('#innhold').right) }; });
+    const fbF = await kol();
+    await ms.evaluate(() => { location.hash = '#/tjenester'; });
+    await ms.waitForSelector('[data-liste="tjenester"]');
+    const fbL = await kol();
+    await ms.evaluate(() => { location.hash = '#/datakart'; });
+    await ms.waitForSelector('.kart-modus .kolonner');
+    const fbK = await kol();
+    sjekk('full bredde på 2560 px: forsiden samlet, lister til 1840 px, figurene i hele bredden', fbF.bredde === 1572 && fbF.luft === 12 && fbL.bredde === 1840 && fbK.bredde > 2400, JSON.stringify({ fbF, fbL, fbK }));
+    await ms.evaluate(() => { document.documentElement.classList.remove('full-bredde'); location.hash = '#/'; });
     // Bredder: 1 440 (60/40, panelet like bredt som innholdet) og 1 024 (Særskilt under Allment)
     await ms.setViewportSize({ width: 1440, height: 900 });
     await ms.evaluate(() => { location.hash = '#/pakke/a-ordning/ske-arbeidsgiverkontroll'; });

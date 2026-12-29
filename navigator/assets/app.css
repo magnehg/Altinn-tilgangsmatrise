@@ -585,6 +585,10 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .om-tekst li:has(> .om-ik) { display: flex; gap: 8px; margin-left: -22px; }
 .om-ik { flex: none; height: 1lh; display: grid; place-items: center; }
 .om-ik .kloss { width: 20px; height: 20px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .om-tekst dd li:has(> .om-ik) { align-items: center; margin-top: 0; }
+  .om-ik + a { display: flex; align-items: center; min-height: 44px; }
+}
 /* korte begreper: begrepet til venstre og forklaringen til høyre når det er plass */
 .om-tekst :is(dd dl, dl:has(> dt > code)) { display: grid; grid-template-columns: fit-content(18em) minmax(0, 1fr); gap: 6px 24px; font-size: 16px; }
 .om-tekst :is(dd dl, dl:has(> dt > code)) dt { margin: 0; padding: 0; border: 0; }

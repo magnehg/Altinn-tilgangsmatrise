@@ -1313,18 +1313,18 @@ const velgForListe = () => `<div class="velg-liste"><span id="velg-for-ikon"></s
 const velgFor = () => `<div class="segment velg-for" role="group" aria-label="Velg hva du vil se">${DATA_FOR.map(([v, hjelp]) => `<button type="button" data-velg-for="${v}" data-boble="${hjelp}" data-boble-knapp>${kloss(v === 'virksomhet' || v === 'person' ? v : 'alle')}<span>${GJELDER[v]}</span></button>`).join('')}</div>`;
 async function visStart(nr) {
   // Loggen er et tillegg: feiler den, vises forsiden likevel.
-  const logg = await hentEndringer().catch(() => []);
+  // Boksene viser alltid tallene for begge gruppene, uansett «Data for».
+  const [logg, alle] = await Promise.all([hentEndringer().catch(() => []), api('omrader', { filtre: false })]);
   if (nr !== tilstand.teller) return;
   const meta = tilstand.meta;
   const u = meta.utvalg;
-  const alle = tilstand.omrader;
   const del = (gt) => {
     const o = alle.filter((x) => x.gruppetype === gt);
     return { omrader: o.length, pakker: o.reduce((n, x) => n + x.pakker.length, 0), enkelt: u.enkelttilgangerPer?.[gt] };
   };
   const v = del('Organisasjon');
   const p = del('Person');
-  const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}"><span>${tittel}</span></a></h3><p>${tekst}</p>
+  const boks = (ik, tittel, d, tekst) => `<div class="boks"><h3>${kloss(ik)}<a href="${nivaLenke(tittel)}" data-gruppe="${ik}"><span>${tittel}</span></a></h3><p>${tekst}</p>
 <dl class="smaa-tall"><div><dt>Områder</dt><dd>${fmt(d.omrader)}</dd></div><div><dt>Pakker</dt><dd>${fmt(d.pakker)}</dd></div>${d.enkelt === undefined ? '' : `<div><dt>Enkelttilganger</dt><dd>${fmt(d.enkelt)}</dd></div>`}</dl></div>`;
   const tallboks = (g, ik, tittel, tekst) => `<a class="uten-boks" href="#/tjenester?vis=1&gjelder=${g}">${kloss(ik)}<span class="snarvei-navn">${tittel}</span><span class="uten-tall"><b>${fmt(u[g].enkelttilganger)}</b> <span>Enkelttilganger</span></span><span class="snarvei-om">${tekst}</span></a>`;
   // «Fullmaktsområder» åpner menyen over fullmaktsområdene (panelet under filterraden, dialogen på smal skjerm).
@@ -1354,8 +1354,8 @@ ${tilgangsfigur()}</div>
 <div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div><div class="forside-hoyre">
 <section class="velg" aria-label="Virksomheter og privatpersoner"><div class="todelt">
-${tilstand.for === 'person' ? '' : boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
-${tilstand.for === 'virksomhet' ? '' : boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
+${boks('virksomhet', 'Virksomheter', v, 'Pakker for å handle på vegne av en virksomhet. Delt etter fagområde og bransje.')}
+${boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en annen privatperson, også som verge. Delt etter livsområde og etat.')}
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
@@ -4240,6 +4240,11 @@ function visSamtykke(fraBunn) {
 }
 
 function initHandlinger() {
+  // Boksen for den andre gruppen på forsiden: «Data for» følger med, ellers ville siden den åpner vært tom. Før lenken følges.
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('a[data-gruppe]')?.dataset.gruppe;
+    if (g && tilstand.for !== 'alle' && tilstand.for !== g) { tilstand.for = g; lagre(NOKLER.for, g); }
+  }, true);
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-samtykke]')) { visSamtykke(true); $('#samtykke button').focus(); }
     if (e.target.closest('[data-prov-igjen]')) { buffer.clear(); tilstand.meta = null; vis(); }

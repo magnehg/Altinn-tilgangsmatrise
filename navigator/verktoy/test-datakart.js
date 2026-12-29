@@ -947,14 +947,23 @@ const grafen = (side) => side.evaluate(() => {
   await side.fill('#sok-felt', '');
   await side.evaluate(() => { location.hash = '#/'; });
   await side.waitForSelector('#innhold .forside');
+  await rolig(side);
+  const alleBokser = await side.$$eval('#innhold .boks', (l) => l.map((b) => b.textContent.replace(/\s+/g, ' ')).join('|'));
   await dataFor(side, 'virksomhet');
-  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 1 && document.querySelector('.forside-sok > .sok'));
-  const enBoks = await side.evaluate(() => { const b = document.querySelector('#innhold .boks'), t = document.querySelector('#innhold .todelt'); return { navn: b.querySelector('h3').textContent, full: Math.abs(b.getBoundingClientRect().width - t.getBoundingClientRect().width) <= 2 }; });
-  sjekk('forsiden: «Data for» Virksomheter viser bare den boksen, i full bredde, og søkefeltet blir stående', enBoks.navn === 'Virksomheter' && enBoks.full, JSON.stringify(enBoks));
+  await rolig(side);
+  const boksene = () => side.$$eval('#innhold .boks', (l) => l.map((b) => b.textContent.replace(/\s+/g, ' ')).join('|'));
+  const kunVirk = await boksene();
+  sjekk('forsiden: begge boksene vises med de samme tallene når «Data for» er Virksomheter, og søkefeltet blir stående', await side.isVisible('.forside-sok > .sok') && kunVirk === alleBokser && kunVirk.split('|').length === 2, kunVirk + ' / ' + alleBokser);
+  await side.click('#innhold .boks a[data-gruppe="person"]');
+  await side.waitForFunction(() => /Privatpersoner/.test((document.querySelector('#innhold .h1') || {}).textContent) && !document.querySelector('#innhold[aria-busy]'));
+  sjekk('forsiden: boksen Privatpersoner åpner områdene for privatpersoner, og «Data for» følger med', await side.evaluate(() => localStorage.getItem('navigator-for') === 'person' && document.querySelector('[data-velg-for="person"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#innhold a[href*="omrade/"]').length > 0));
+  await side.evaluate(() => { location.hash = '#/'; });
+  await side.waitForSelector('#innhold .forside');
+  await dataFor(side, 'virksomhet');
   // velgeren i toppfeltet: samme valg som «Data for» i Innstillinger, med egne tekster, figureksempler og eksempler for privatperson
   await side.focus('[data-velg-for="person"]');
   await side.keyboard.press('Enter');
-  await side.waitForFunction(() => (document.querySelector('#innhold .boks h3') || {}).textContent === 'Privatpersoner');
+  await side.waitForFunction(() => /privatperson/.test((document.querySelector('.forside-topp p') || {}).textContent) && document.querySelectorAll('nav.forside-snarveier .snarvei').length === 5);
   await rolig(side);
   const fp = await side.evaluate(() => ({ fokus: document.activeElement.dataset.velgFor, trykket: document.querySelector('[data-velg-for][aria-pressed="true"]').dataset.velgFor, innst: document.querySelector('#innst-panel input[name="for"]:checked').value, lagret: localStorage.getItem('navigator-for'),
     tekst: document.querySelector('.forside-topp p').textContent, ruter: document.querySelectorAll('nav.forside-snarveier .snarvei').length, hel: Math.abs(document.querySelector('nav.forside-snarveier').getBoundingClientRect().right - document.querySelector('nav.forside-snarveier .snarvei:last-child').getBoundingClientRect().right) < 1,
@@ -1000,7 +1009,8 @@ const grafen = (side) => side.evaluate(() => {
       [k1, k2].every((k) => k.topp === 16 && k.rull === 'visible' && k.kant === 0 && k.y > 100 && k.bunn) && k1.y === k2.y, JSON.stringify([k1, k2]));
     await kp.evaluate(() => localStorage.removeItem('navigator-kort')); await kp.close();
   }
-  await side.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 2);
+  await side.waitForFunction(() => document.querySelectorAll('nav.forside-snarveier .snarvei').length === 6);
+  await rolig(side);
   await side.click('.forside-snarveier a[href="/enkelttilganger"]');
   await side.waitForSelector('#enk-liste .enk-gruppe');
   await rolig(side);
@@ -4960,7 +4970,7 @@ const grafen = (side) => side.evaluate(() => {
     // velg Virksomheter med tastaturet: skjermlesermeldingen og fokus
     await vs.keyboard.press('ArrowUp'); await vs.keyboard.press('ArrowUp');
     const sagt = await meldt(vs, '^Viser bare innhold for virksomheter\\.$');
-    await vs.waitForFunction(() => document.querySelectorAll('#innhold .boks').length === 1);
+    await rolig(vs);
     const etterValg = await vs.evaluate(() => ({ fokus: document.activeElement.value, apen: !document.querySelector('#innst-panel').hidden }));
     await vs.keyboard.press('Escape');
     const b1 = await vs.evaluate(() => ({ fokus: document.activeElement.id, boble: document.querySelector('#boble').checkVisibility(), lagret: localStorage.getItem('navigator-for') }));
@@ -5222,7 +5232,7 @@ const grafen = (side) => side.evaluate(() => {
         return { vises: k.every((e) => e.checkVisibility()), liste: document.querySelector('#velg-for-liste').checkVisibility() && document.querySelector('#velg-for-liste').value === localStorage.getItem('navigator-for') && new Set(['.topp-velg', '#konto-knapp', '#innst-knapp'].map((q) => Math.round(r(document.querySelector(q)).top))).size === 1, linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
           delt: [...document.querySelectorAll('#innhold .boks h3 span:last-child')].some((e) => r(e).height > parseFloat(getComputedStyle(e).lineHeight) * 1.5), rull: document.documentElement.scrollWidth - innerWidth };
       });
-      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde >= 530) && m.liste === (bredde < 530) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === (f === 'alle' ? 2 : 1) && !m.delt && m.rull <= 0, JSON.stringify(m));
+      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde >= 530) && m.liste === (bredde < 530) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === 2 && !m.delt && m.rull <= 0, JSON.stringify(m));
       await s.context().close();
     }
 

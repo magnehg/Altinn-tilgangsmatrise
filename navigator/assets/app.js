@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.32.3';
+const APPVERSJON = '0.32.4';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3543,7 +3543,7 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const dager = new Map();
   for (const x of logg) if (ENDR_STANDARD.includes(x.kat)) { const dag = osloDag.format(new Date(x.tid)); dager.set(dag, [...(dager.get(dag) || []), x]); }
-  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span>`, '', t.tid)), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 6).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span>`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
   return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;

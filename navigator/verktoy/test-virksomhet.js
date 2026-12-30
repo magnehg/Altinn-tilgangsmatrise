@@ -20,7 +20,6 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.goto(B + '/');
     await p.click('nav.forside-snarveier a:has-text("Finn virksomhet")');
     await p.waitForSelector('#v-felt');
-    sjekk('menyen: «Finn virksomhet» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l[3].textContent === 'Finn virksomhet' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
     await p.fill('#v-felt', 'eksempel');
     await p.waitForSelector('.v-treff a');
     sjekk('søket viser treff mens man skriver', await p.locator('.v-treff a').count() === 2 && (await tekst('.v-treff')).includes('Eksempel Handel AS'));
@@ -49,9 +48,9 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     sjekk('underenhet: tilgangen er arvet, og visningen huskes', (await tekst('.v-kort >> nth=0')).includes('Tilgang arvet fra overordnet enhet') && (await tekst('#v-side')).includes('Tilgangene er arvet fra overordnet enhet, Prøvevik kommune.') && await p.locator('.v-tre .v-her').isVisible());
     await p.goBack(); await p.waitForFunction(() => document.querySelector('#v-navn')?.textContent === 'Prøvevik kommune');
     await p.goto(B + '/'); await p.click('.topp-velg [data-velg-for="person"]');
-    sjekk('Privatpersoner valgt: ikke i menyen eller på forsiden', await p.waitForFunction(() => document.querySelector('#vb-virksomhet').hidden && !document.querySelector('nav.forside-snarveier a[href$="virksomhet"]')).then(() => true, () => false) && !(await p.isVisible('#vb-virksomhet')));
+    sjekk('Privatpersoner valgt: ikke på forsiden', await p.waitForFunction(() => !document.querySelector('nav.forside-snarveier a[href$="virksomhet"]')).then(() => true, () => false));
     await p.goto(B + '/virksomhet'); await p.waitForSelector('#v-felt');
-    sjekk('… men den vises når man står på siden', await p.isVisible('#vb-virksomhet'));
+    sjekk('… men siden kan åpnes direkte', await p.isVisible('#v-felt'));
     await p.click('.topp-velg [data-velg-for="alle"]'); await p.waitForTimeout(300);
     await p.goto(B + '/eier/skatteetaten'); await p.click('#innhold .ingress a'); await p.waitForSelector('.v-fakta');
     sjekk('nummeret på siden for tjenesteeieren åpner oppslaget, som sier at den er tjenesteeier og lenker tilbake', p.url().endsWith('/virksomhet/974761076') && /Tjenesteeier i Altinn\s*Skatteetaten \(\d+ tjenester\)/.test(await tekst('.v-fakta')) && (await p.getAttribute('.v-fakta a', 'href')).endsWith('/eier/skatteetaten'), await tekst('.v-fakta'));

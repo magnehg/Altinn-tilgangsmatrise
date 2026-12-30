@@ -1141,7 +1141,7 @@ function oppdater(g, n) {
 export class Datakart {
   /**
    * rot: elementet kartet tegnes i. sokBoks: der søketreffene tegnes (i nettstedets søkepanel).
-   * opt: { for; sokFelt; apneSok(); lukkSok(); meld(tekst); endret() }
+   * opt: { for; sokFelt; apneSok(); lukkSok(); meld(tekst) }
    */
   constructor(rot, data, opt) {
     const t0 = performance.now();
@@ -1245,7 +1245,6 @@ export class Datakart {
     const dt = performance.now() - t0, m = this.maaling;
     if (!m.antall) m.forste = dt;
     m.siste = dt; m.antall++; if (m.antall > 1 && dt > m.maks) m.maks = dt;
-    if (this.opt.endret) this.opt.endret();
   }
   skrivHash() {
     const h = this.K.hashStr(), mal = '#/datakart' + (h ? '?' + h : '');
@@ -1745,7 +1744,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 function amNy() { return { W: AM_W, H: 0, lag: [], rammer: [], bokser: [], linjer: [], tekster: [], forklaring: '' }; }
 
 export class Oversikt {
-  /** rot: elementet visningene tegnes i. opt: { for; meld(tekst); endret(); rapport(knapp): «Skriv ut og last ned» (app.js);
+  /** rot: elementet visningene tegnes i. opt: { for; meld(tekst); rapport(knapp): «Skriv ut og last ned» (app.js);
    *  enk: { tekst, svg, merke } for «E» i treet og etter navnene i listene; lukkBoble() } */
   constructor(rot, data, opt) {
     this.rot = rot;
@@ -1802,23 +1801,6 @@ export class Oversikt {
   omrSti(ti) { const id = this.K.D.id.th[ti]; return this.K.niva[ti] ? '#/omrader?gruppe=' + ovEnc(id) : ovSti('omrade', id); }
   /** Hva klyngeoversikten er delt inn etter: et nivå over områdene deles i fullmaktsområder der et område deles i pakker. */
   inndeling() { const S = this.S; return S.ui === 'e' ? 'leverandør' : S.ui === 'y' ? 'ressurstype' : this.K.niva[S.ti] ? 'fullmaktsområde' : 'pakke'; }
-  /** Adressen i listevisningen for det som vises: den markerte pakken, tjenesteeieren eller tjenesten, ellers området. */
-  listeHref() {
-    const S = this.S, D = this.K.D;
-    if (S.vis === 'archimate') { const M = this.amModell(S.ut); return M.ok ? M.utforsk : '#/'; }
-    if (S.vis !== 'klynge' || S.ti < 0) return '#/';
-    if (S.mm.length) {
-      // én rolle: rollen; ellers pakken når bare én av pakkene ligger i området, og ellers området
-      if (S.mm.length === 1 && S.mm[0][0] === 'r') return ovSti('rolle', D.id.r[Number(S.mm[0].slice(2))]);
-      const her = this.pakkerHer();
-      return her.length === 1 ? ovSti('pakke', D.id.p[her[0]]) : ovSti('omrade', D.id.th[S.ti]);
-    }
-    const t = S.mk[0], i = Number(S.mk.slice(2));
-    if (t === 'p') return ovSti('pakke', D.id.p[i]);
-    if (t === 'e') return ovSti('eier', D.id.e[i]);
-    if (t === 's') return ovSti('tjeneste', D.id.s[i]);
-    return this.omrSti(t === 't' ? i : S.ti);
-  }
   /** «Standard bredde» (false) eller «Hele bredden» (true). Samme valg som for nettverkskartet. */
   settBredde(hel, stille) {
     hel = !!hel;
@@ -2029,7 +2011,6 @@ export class Oversikt {
     const mal = '#/datakart' + (this.hash() ? '?' + this.hash() : '');
     if (!/^#\/datakart(\?|$)/.test(adr.naa()) || adr.naa() === mal) return;
     adr.skriv(mal, { nytt: !!push });
-    if (this.opt.endret) this.opt.endret();
   }
   /** Nytt valg. ny = egen visning (nytt punkt i nettleserens historikk, så Tilbake virker); ellers skrives adressen bare om. */
   gaa(patch, ny) {

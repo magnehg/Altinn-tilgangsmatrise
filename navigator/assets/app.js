@@ -373,7 +373,7 @@ function lesRute() {
   return { type: 'start' };
 }
 
-/* ---------- Utforsk | Datakart | Ditt arbeidsområde ---------- */
+/* ---------- Datakart ---------- */
 // inst = nettverkskartet (Datakart, skjult bak nettverk=1), ov = klyngeoversikten og «Hvem eier hva» (Oversikt)
 const kart = { mod: null, inst: null, nokkel: null, filtre: null, seksjon: null, ov: null, oFiltre: null, oSeksjon: null };
 /** Nettverkskartet vises bare med nettverk=1 i adressen (#/datakart?…&nettverk=1); ellers viser #/datakart oversikten. */
@@ -387,50 +387,11 @@ const kartAktiv = () => !!kart.inst && iNettverk();
 function kartHref(type, id) {
   return '#/datakart?valgt=' + encodeURIComponent(type + ':' + id).replace(/%3A/gi, ':');
 }
-/** Adressen til Datakart slik det sist ble vist (oversikten). */
 /** Visningene i Figurer og sammenligningen lenker til hverandre med det som sist var valgt. */
 let sistSammenlignet = '#/sammenlign';
 const visningsadresse = (vis) => { const o = kart.ov, q = o && o.S ? o.hashFor({ ...o.S, vis }) : vis === 'klynge' ? '' : 'visning=' + vis; return '#/datakart' + (q ? '?' + q : ''); };
-const kartAdresse = () => '#/datakart' + (kart.ov && kart.ov.hash() ? '?' + kart.ov.hash() : '');
 const kartLenke = (type, id, tekst = 'Vis som figur') => `<a class="kart-lenke" href="${esc(kartHref(type, id))}">${ikon.kart}<span>${esc(tekst)}</span></a>`;
 const kartLenkeEl = (type, id, tekst = 'Vis som figur') => h('a', { class: 'kart-lenke', href: kartHref(type, id) }, ikonEl('kart'), h('span', {}, tekst));
-/** Oppdaterer bryteren «Utforsk | Datakart | Ditt arbeidsområde» slik at Utforsk og Datakart beholder det valgte. */
-function oppdaterBryter() {
-  const rute = lesRute();
-  const iKart = rute.type === 'datakart';
-  const liste = $('#vb-liste');
-  const kartV = $('#vb-kart');
-  const roller = $('#vb-roller');
-  const slaaOpp = $('#vb-virksomhet');
-  slaaOpp.removeAttribute('aria-current');
-  slaaOpp.hidden = tilstand.for === 'person' && rute.type !== 'virksomhet'; // gjelder bare virksomheter
-  roller.removeAttribute('aria-current');
-  if (rute.type === 'roller') {
-    liste.href = '#/';
-    kartV.href = kartAdresse();
-    liste.removeAttribute('aria-current');
-    kartV.removeAttribute('aria-current');
-    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'kall', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
-    return;
-  }
-  if (iKart) {
-    const k = iNettverk(rute) ? kart.inst : kart.ov;
-    liste.href = k ? k.listeHref() : '#/';
-    kartV.href = adr.naa() || '#/datakart';
-  } else {
-    // I Utforsk fører knappen alltid tilbake til forsiden (fra kartet beholder den det valgte, se over).
-    liste.href = '#/';
-    // (søket har ingen egen visning i oversikten: fra søkesiden går knappen dit Datakart sist var)
-    const valg = rute.type === 'pakke' ? (rute.tj ? ['tjeneste', rute.tj] : ['pakke', rute.id])
-      : ['tjeneste', 'rolle', 'eier', 'omrade'].includes(rute.type) ? [rute.type, rute.id] : null;
-    kartV.href = valg ? kartHref(valg[0], valg[1]) : kartAdresse();
-  }
-  liste.removeAttribute('aria-current');
-  kartV.removeAttribute('aria-current');
-  // «page» bare når lenken peker på siden som vises; ellers markerer «true» at man står i denne delen.
-  const iOppslag = rute.type === 'virksomhet';
-  (iOppslag ? slaaOpp : iKart || rute.type === 'sammenlign' ? kartV : liste).setAttribute('aria-current', iKart || rute.type === 'start' || iOppslag && !rute.id ? 'page' : 'true');
-}
 
 /* ---------- tema ---------- */
 const temaNavn = (id) => (TEMAER.find(([t]) => t === id) || [id, id])[1];
@@ -2706,7 +2667,6 @@ ${tilstand.for === 'alle' || !tilstand.meta.utvalg.ingen.enkelttilganger ? '' : 
     f.eier = $('#enk-eier').value;
     f.vis = $('#enk-vis').value;
     adr.skriv(enkHash(f));
-    oppdaterBryter();
     tegn();
   };
   const skjema = $('[data-enk-filter]');
@@ -3065,7 +3025,6 @@ ${s.felt.join('\n')}
     for (const k of LISTE_FELT[side]) { const el = $('#liste-' + k); if (el) f[k] = el.value; }
     if (f.gjelder !== forGjelder && [f.gjelder, forGjelder].some((x) => EGNE_LISTER.includes(x))) { adr.gaa(listeHash(side, f)); return; } // egen liste, med egne tall
     adr.skriv(listeHash(side, f));
-    oppdaterBryter();
     tegn();
   };
   const skjema = $('[data-liste-filter]');
@@ -3731,7 +3690,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -3763,7 +3722,7 @@ async function visNettverk(rute, nr) {
       rot);
     midt.replaceChildren(kart.seksjon);
     kart.inst = new mod.Datakart(rot, structuredClone(data), {
-      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), sokUtvalg: sokUtvalgHtml, apneSok, lukkSok, meld, endret: oppdaterBryter, flagg: 'nettverk=1',
+      for: tilstand.for, sokFelt, sokBoks: $('#kart-sok'), sokUtvalg: sokUtvalgHtml, apneSok, lukkSok, meld, flagg: 'nettverk=1',
     });
     kart.filtre = tilstand.for;
     if (navigator.webdriver) window.__datakart = kart.inst; // bare for røyktesten (verktoy/test-datakart.js, Playwright)
@@ -4135,7 +4094,6 @@ async function vis({ filterEndring = false } = {}) {
   $('#konto-tekst').textContent = konto;
   settPlassholder(rute.type === 'datakart' && !iNettverk(rute) ? 'oversikt' : rute.type);
   if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
-  oppdaterBryter();
   tegnInnstillinger();
   const midt = $('#innhold');
   midt.setAttribute('aria-busy', 'true');
@@ -4224,7 +4182,6 @@ async function vis({ filterEndring = false } = {}) {
   }
   tilstand.forsteVisning = false;
   tilstand.forrige = rute;
-  oppdaterBryter();
   if (GTM) statistikk();
 }
 

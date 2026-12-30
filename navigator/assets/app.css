@@ -411,9 +411,8 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .topp-indre { position: relative; }
   .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
   .topp .sok { margin-right: 66px; }
-  /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under filterraden */
-  .forside-modus .topp .sprak-velg { top: calc(100% + 58px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
-  @media (pointer: coarse) { .forside-modus .topp .sprak-velg { top: calc(100% + 68px); } }
+  /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under toppfeltet */
+  .forside-modus .topp .sprak-velg { top: calc(100% + 4px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
   /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
   .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }
   .roller-modus .topp .merke { margin-right: 66px; }
@@ -677,17 +676,6 @@ body:has(.samtykke) { padding-bottom: 150px; }
 }
 [data-felt="resourceReferences"] .tabell td:first-child { white-space: nowrap; }
 
-/* ---------- Liste | Datakart ---------- */
-.visning { display: inline-flex; flex: none; padding: 3px; background: var(--surface); border: 1px solid var(--l5); border-radius: 8px; }
-.visning-valg {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 14px; border-radius: 6px;
-  font-size: 15px; color: var(--text2); text-decoration: none;
-}
-.visning-valg[hidden] { display: none; }
-.visning-valg:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
-.visning-valg[aria-current], .visning-valg[aria-current]:hover { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
-/* På forsiden er man ikke inne i Utforsk ennå: samme utseende som ved mouseover */
-.forside-modus .visning-valg[aria-current], .forside-modus .visning-valg[aria-current]:hover { background: none; color: var(--ink); font-weight: inherit; box-shadow: inset 0 0 0 1px var(--ab2); }
 .til-kart { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; }
 .kart-lenke {
   display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 10px;
@@ -864,9 +852,6 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
 .topp-indre > .verktoy { margin-left: auto; }
 @media (min-width: 901px) { .topp-indre > .roller-konto:not([hidden]) + .verktoy { margin-left: 0; } }
 
-.filter-hoyre { display: flex; justify-content: flex-end; margin-left: auto; min-width: 0; }
-@media (max-width: 700px) { .filter-hoyre { flex: 1 1 auto; } }
-
 /* «Data for» i Innstillinger: ett kort per valg, med ikon, navn og forklaring */
 .data-rad { display: grid; gap: 6px; clear: both; }
 .data-valg { align-items: center; min-height: 52px; padding: 8px 12px; border: 1px solid var(--l5); }
@@ -909,15 +894,6 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
   html.kompakt .flere-knapp[aria-expanded="false"] + .flere-innhold { display: none; }
 }
 
-/* smal skjerm: visningsvalgene deler bredden («Ditt arbeidsområde» er lang) */
-@media (max-width: 520px) {
-  .filter-hoyre { flex-basis: 100%; }
-  .visning { display: flex; width: 100%; box-sizing: border-box; }
-  .visning-valg { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 6px; font-size: 14px; white-space: nowrap; }
-}
-@media (min-width: 901px) and (max-width: 1220px) { .visning-valg svg { display: none; } } /* plass til brødsmulene på samme linje */
-@media (max-width: 660px) { .visning-valg svg { display: none; } }
-@media (max-width: 480px) { .visning-valg { padding: 0 3px; font-size: 13px; letter-spacing: -0.01em; white-space: normal; text-align: center; } } /* bryter ved stor tekstavstand (WCAG 1.4.12) */
 /* smal skjerm: kontolinjen i Ditt arbeidsområde («Ikke innlogget» / «Logg inn», arbeidsområdet) deler raden under navnet
    med tannhjulet, som står til høyre. Rekkefølgen er den samme som i HTML, så fokus følger det man ser. */
 @media (max-width: 900px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 260px; min-width: 0; justify-content: flex-end; } }
@@ -1022,11 +998,12 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   nav.forside-snarveier .snarvei { min-height: 0; padding: 12px; }
   nav.forside-snarveier .snarvei:nth-child(5):last-child { grid-column: auto; }
 }
+@media (max-width: 360px) { .forside-topp { padding-top: 32px; } } /* overskriften går under globusen */
 /* ---------- berøringsskjerm (mobil og nettbrett) ---------- */
 /* Med grov peker (finger) får knapper, faner, brikker og lenker som står alene minst 44 × 44 px trykkflate.
    Lenker i løpende tekst er unntatt. Med mus og styreflate (fin peker) er alt som før. */
 @media (pointer: coarse) {
-  .knapp, .segment button, .visning-valg, .kart-lenke, .innst-knapp, .flere-knapp, .mm-knapp,
+  .knapp, .segment button, .kart-lenke, .innst-knapp, .flere-knapp, .mm-knapp,
   .bredde-valg button { min-height: 44px; }
   .knapp, .knapp.liten { height: auto; }
   a.brikke.liten, button.brikke.liten { min-height: 44px; }
@@ -1055,7 +1032,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .velg-for button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 40px; padding: 0 12px; white-space: nowrap; }
 .velg-for .kloss { width: 28px; height: 28px; flex: none; }
 .segment.velg-for { background: none; border-color: transparent; }
-:is(.visning-valg[aria-current], .mm-knapp[aria-expanded="true"]) .kloss { --k: #8fd6c7; --surface: #fff; --skygge: #0b1614; }
+.mm-knapp[aria-expanded="true"] .kloss { --k: #8fd6c7; --surface: #fff; --skygge: #0b1614; }
 .velg-for button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: none; }
 [data-tema="raster"] .velg-for button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (max-width: 1149px) {
@@ -1270,15 +1247,12 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 }
 @media (max-width: 640px) { .endr-dag > ul > li, .endr-dag .nytt-flere li { grid-template-columns: minmax(0, 1fr); } .endr-dag .endr-nye { columns: 1; } }
 
-/* Visningsvalgene (Utforsk, Datakart, Ditt arbeidsområde) står i linjen under toppfeltet, til høyre for brødsmulene */
-
 /* ---------- fullmaktsområdene: megamenyen (skissen F6, megameny-koden i app.js) ----------
    Knappen står først i filterraden, foran brødsmulene, adskilt med en tynn strek. Panelet legger seg rett under filterraden,
    over innholdet (position: absolute, så siden ikke flytter seg), med et slør bak. Kolonnene får like stor bredde; under
    1100 px stables Særskilt under Allment (byggPanel() i app.js setter den rekkefølgen i HTML også, så tastaturet følger
    den). Hver rad er minst 30 px høy, 44 px med grov peker. Under 900 px er menyen en dialog i fullskjerm.
-   Brødsmulene deler raden med knappen og visningsvalgene: de starter på 12rem og vokser til tekstens bredde, og en lang
-   sti brytes inne i brødsmulene i stedet for at visningsvalgene får en egen linje. */
+   Brødsmulene deler raden med knappen, og en lang sti brytes inne i brødsmulene. */
 /* Lyst felt i temaets farge i full bredde under toppen. border-image maler utenfor boksen uten å gi vannrett rulling. */
 .filterlinje { position: relative; padding-top: 8px; padding-bottom: 8px; border: 0; border-image: linear-gradient(var(--l1) calc(100% - 1px), var(--l3) 0) fill 0 / 0 / 0 100vw; }
 .omradevelger { display: flex; align-items: center; flex: none; }
@@ -1486,11 +1460,12 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
   .mm-kolonner { background: Canvas; }
   .tf-lenkeknapp { color: LinkText; }
 }
-/* Egne roller har ingen brødsmuler og ingen fullmaktsområder i filterraden */
-.roller-modus .omradevelger { display: none; }
+/* Egne roller har ingen brødsmuler og ingen fullmaktsområder: hele filterraden skjules */
+.roller-modus .filterlinje { display: none; }
 /* Forsiden har en egen rute for fullmaktsområdene: knappen skjules, men panelet den åpner, står her */
 .forside-modus .mm-knapp { display: none; }
 .forside-modus .omradevelger { display: contents; }
+.forside-modus .filterlinje { padding: 0; border-image: none; }
 @media print { .omradevelger, .mm-panel, .mm-slor, .mm-dialog { display: none !important; } }
 
 /* ---------- detaljkortet for tjenesten: «Sentrale | Alle» ---------- */

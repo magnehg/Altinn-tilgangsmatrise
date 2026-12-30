@@ -201,8 +201,6 @@ let server;
   sjekk('forsiden har slagordet «Skaper oversikt over virksomhetens Altinn-tilganger»', (await tekst(side, '#innhold .slagord')) === 'Skaper oversikt over virksomhetens Altinn-tilganger');
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden har ingen lenke til claude.ai', await side.evaluate(() => ![...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/'))));
-  const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.innerText.trim() + (a.getAttribute('aria-current') ? '*' : '')));
-  sjekk('toppfeltet: Utforsk / Figurer / Ditt arbeidsområde / Finn virksomhet, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Figurer|Ditt arbeidsområde*|Finn virksomhet', topp.join('|'));
   // Områdevelgeren heter .omradevelger i nyere utgaver av index.html (.omrader før); begge godtas, men den må finnes og være skjult.
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.omrader, .omradevelger'].every((s) => { const e = document.querySelector(s); return !!e && !e.checkVisibility(); }) && !document.querySelector('.nokkeltall')));
   sjekk('toppfeltet sier «Ikke innlogget»', /Ikke innlogget/.test(await tekst(side, '#roller-konto')));
@@ -933,14 +931,14 @@ let server;
   sjekk('PDF: utskriftsdokument med rollen og tjenestene', /Samlet tilgang/.test(pdf) && /Skoleleder/.test(pdf) && /nav_syfo_dialog/.test(pdf));
   await side.click('#r-vis-kart');
   // Datakart viser klyngeoversikten: området med flest av rollens pakker, med alle pakkene der markert
-  const kartTilstand = () => side.evaluate(() => ({ hash: adr(), vb: document.querySelector('#vb-kart').getAttribute('aria-current'),
+  const kartTilstand = () => side.evaluate(() => ({ hash: adr(),
     trykket: [...document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]')].map((g) => g.getAttribute('aria-label').replace(/^Tilgangspakke: ([^,]+),.*$/, '$1')).sort(),
     mk: (document.querySelector('.ov-markert:not([hidden])') || {}).textContent || '', ogsa: (document.querySelector('.ov-ogsa .ov-ogsa-t') || {}).textContent || '',
     lenker: [...document.querySelectorAll('.ov-ogsa a')].map((a) => a.textContent) }));
   await side.waitForFunction(() => document.querySelectorAll('#ov-rot .kart-g-gruppe[aria-pressed="true"]').length === 2, null, { timeout: 15000 });
   await side.waitForTimeout(300);
   let kt = await kartTilstand();
-  sjekk('«Vis som figur» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle' && kt.vb === 'page'
+  sjekk('«Vis som figur» åpner klyngeoversikten med begge rollens pakker markert', kt.hash === '#/datakart?omrade=oppvekst-og-utdanning&merk=pakke:sfo-leder&merk=pakke:skoleleder&fra=rolle'
     && kt.trykket.join() === 'SFO-leder,Skoleleder' && /^Markert:? Tilgangspakker i området fra tilgangsprofilen \(2\): SFO-leder og Skoleleder/.test(kt.mk) && !kt.ogsa, JSON.stringify(kt));
   await bilde(side, 'RS12b-datakart-rollens-pakker');
   await side.goBack();
@@ -1489,7 +1487,7 @@ let server;
       lytt(ms, 'mobil uten nøkkel');
       const avvik = [];
       for (const hash of ['#/roller', '#/roller/logg-inn']) { await ms.goto(BASIS + '/' + hash); await klar(ms); const a = await mobilsjekk(ms); if (a.length) avvik.push(`${hash}: ${beskrivMobil(a)}`); }
-      sjekk(`mobil ${enhet}: forsiden og innloggingen i Egne roller (kontolinjen ligger under visningsvalgene)`, avvik.length === 0, avvik.join(' || '));
+      sjekk(`mobil ${enhet}: forsiden og innloggingen i Egne roller (kontolinjen ligger ikke oppå navnet)`, avvik.length === 0, avvik.join(' || '));
       const oppaa = await ms.evaluate(() => { const [g, i] = ['.topp .sprak-velg', '.topp .innst-knapp:not(.sprak-velg):not([hidden])'].map((v) => [...document.querySelectorAll(v)].find((x) => x.checkVisibility()).getBoundingClientRect()); return g.left < i.right && g.right > i.left && g.top < i.bottom && g.bottom > i.top; });
       sjekk(`mobil ${enhet}: globusen ligger ikke oppå innstillingene`, !oppaa);
       if (enhet === 'iPhone 13') await bilde(ms, 'RS40-mobil-forside', false);
@@ -1514,7 +1512,7 @@ let server;
   sjekk('pakken er slettet', /\(0\)/.test(await tekst(side, '#r-skr-t')));
 
   // ---------- Utforsk fortsatt i orden, og logg ut ----------
-  await side.click('#vb-liste');
+  await side.click('.merke');
   await side.waitForFunction(() => adr() === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
   // Forsiden har søkefeltet under overskriften.
@@ -1565,10 +1563,10 @@ let server;
   await gaa(f5, '#/roller/favoritter');
   sjekk('stjernen og «hver mandag» er lagret', await f5.isChecked('input[value=ukentlig]') && await f5.locator('#r-folger [aria-pressed=true]').count() === 2);
   await gaa(f5, '#/tilbakemelding');
-  sjekk('tilbakemelding: innlogget trenger ikke skrive adressen, og «Ditt arbeidsområde» er ikke markert', await f5.locator('#r-epost').count() === 0 && await f5.getAttribute('#vb-roller', 'aria-current') === null);
+  sjekk('tilbakemelding: innlogget trenger ikke skrive adressen', await f5.locator('#r-epost').count() === 0);
   await gaa(f5, '#/eposter');
   await f5.click('#r-eposter summary >> nth=0');
-  sjekk('e-postene vi sender: åtte tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 8 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')) && await f5.getAttribute('#vb-roller', 'aria-current') === null);
+  sjekk('e-postene vi sender: åtte tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 8 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')));
   await k5.close();
   const k6 = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
   const g6 = await k6.newPage();

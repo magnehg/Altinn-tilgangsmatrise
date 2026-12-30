@@ -22,7 +22,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
   await p.click('[data-samtykke]'); await p.click('#samtykke button:has-text("Ja")'); await p.waitForFunction(() => window.gtmKjorte);
   const lag = await p.evaluate(() => dataLayer.map((x) => (x.event || [...x].slice(0, 2).join(' '))));
   sjekk('ja laster Tag Manager én gang, uten annonsesamtykke og uten CSP-feil', google.length === 1 && lag.join() === 'consent default,gtm.js' && await p.evaluate(() => dataLayer[0][2].ad_storage === 'denied') && !konsoll.length, JSON.stringify([google, lag, konsoll]));
-  await p.click('#vb-roller'); await p.waitForFunction(() => location.hash.startsWith('#/roller')); await klar(); await p.waitForTimeout(200);
+  await p.evaluate(() => { location.hash = '#/roller'; }); await p.waitForFunction(() => location.hash.startsWith('#/roller')); await klar(); await p.waitForTimeout(200);
   sjekk('Ditt arbeidsområde åpnes uten Tag Manager', !(await lastet()) && await p.evaluate(() => location.pathname + location.search) === '/', p.url());
   await p.goto(B + '/'); await klar(); await p.waitForFunction(() => window.gtmKjorte);
   await p.evaluate(() => { location.hash = '#/roller/delt/hemmelig123'; }); await p.waitForTimeout(1500); await klar();
@@ -30,7 +30,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
   await p.goBack(); await klar(); await p.waitForFunction(() => window.gtmKjorte); await p.goForward(); await p.waitForTimeout(1500); await klar();
   sjekk('det samme med Fram', !(await lastet()) && !(await p.evaluate(() => sessionStorage.sett || '')).includes('hemmelig'));
   sjekk('ingen forespørsel til Google fra en side med nøkkel', !google.some((u) => /roller|hemmelig/.test(u)), google.join());
-  await p.click('#vb-liste'); await klar(); await p.waitForTimeout(300);
+  await p.click('.merke'); await klar(); await p.waitForTimeout(300);
   sjekk('etter en privat side lastes ikke Tag Manager i samme innlasting (utkast og adresser ligger i minnet)', !(await lastet()));
   for (const a of ['/#//roller/delt/hemmelig123', '/#roller/delt/hemmelig123', '/#/Roller/delt/hemmelig123', '/#/pakke/../roller/delt/hemmelig123', '/sok?q=' + encodeURIComponent(B + '/#/roller/delt/hemmelig123')]) {
     await p.goto('about:blank'); await p.goto(B + a); await klar(); await p.waitForTimeout(200);
@@ -38,7 +38,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
   }
   await p.goto('about:blank'); await p.goto(B + '/virksomhet/999999999'); await klar(); await p.waitForTimeout(200);
   sjekk('oppslag på én virksomhet: Google får ikke vite hvem', !(await lastet()) && !google.some((u) => u.includes('999999999')), google.join());
-  { const [ny] = await Promise.all([k.waitForEvent('page'), p.click('#vb-liste, .smuler a', { modifiers: ['Control'] })]);
+  { const [ny] = await Promise.all([k.waitForEvent('page'), p.click('.smuler a', { modifiers: ['Control'] })]);
     await ny.waitForFunction(() => window.gtmKjorte);
     sjekk('… heller ikke fra en lenke åpnet i ny fane', !(await ny.evaluate(() => document.referrer)).includes('999999999'), await ny.evaluate(() => document.referrer)); await ny.close(); }
   await p.goto(B + '/#/roller'); await klar(); const fane = await k.newPage(); await fane.goto(B + '/om'); await fane.waitForFunction(() => window.gtmKjorte);

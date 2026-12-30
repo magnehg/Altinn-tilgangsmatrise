@@ -730,7 +730,7 @@ let nettleser;
   await side.fill('#r-velg-sok', '');
 
   // ---------- Rediger tekster ----------
-  await gaa(side, '#/');
+  await gaa(side, '#/tjenester');
   await side.click('#tu-rediger');
   sjekk('Rediger tekster: bryteren er på', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'true');
   await side.waitForSelector('#vb-liste[data-tu-tekst]', { timeout: 5000 });

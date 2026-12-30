@@ -814,12 +814,12 @@ const grafen = (side) => side.evaluate(() => {
         await lp.goto(BASIS + '/' + h);
         await lp.waitForSelector(h === '#/' ? '#innhold .boks' : '#liste-innhold .rad', { state: 'attached' });
         await rolig(lp);
-        // Søkefeltet står i innholdet på forsiden, så på smal skjerm er toppfeltet og filterraden lavere der.
-        maal[h] = await lp.evaluate((smal) => JSON.stringify([...(smal ? [] : ['.topp', '.filterlinje']), '.merke', '.verktoy', '.topp-velg', '.visning'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, ...(s === '.visning' ? [b.right] /* «Utforsk» har fet skrift bare når den er valgt */ : [b.left, b.width]), ...(smal ? [] : [b.top]), b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); })), w < 900);
+        // Søkefeltet står i innholdet på forsiden, så på smal skjerm er toppfeltet lavere der.
+        maal[h] = await lp.evaluate((smal) => JSON.stringify([...(smal ? [] : ['.topp']), '.merke', '.verktoy', '.topp-velg'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, b.width, ...(smal ? [] : [b.top]), b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); })), w < 900);
       }
       if (maal['#/'] !== maal['#/tjenester']) avvik.push(w + ' ' + maal['#/'] + ' / ' + maal['#/tjenester']);
     }
-    sjekk('forsiden: samme toppfelt og filterrad som de andre sidene (1440, 1100, 760 og 390 px)', avvik.length === 0, avvik.join('; '));
+    sjekk('forsiden: samme toppfelt som de andre sidene (1440, 1100, 760 og 390 px)', avvik.length === 0, avvik.join('; '));
     await lk.close();
   }
   // ---------- figuren på forsiden: tre spørsmål, og veien fra registeret og fra tilgangsstyreren i to rader ----------
@@ -985,7 +985,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk(`forsiden for privatperson: ${h} finnes`, sv);
   }
   await side.click('[data-velg-for="alle"]');
-  sjekk('forsiden: «Utforsk» er ikke fremhevet som valgt, men har samme ramme som ved mouseover', await side.evaluate(() => { const [u, f] = ['#vb-liste', '#vb-kart'].map((q) => getComputedStyle(document.querySelector(q))); return document.body.classList.contains('forside-modus') && u.backgroundColor === f.backgroundColor && u.fontWeight === f.fontWeight && u.boxShadow !== 'none' && f.boxShadow === 'none'; }));
+  sjekk('forsiden: menyen «Utforsk | Figurer | …» vises ikke, og raden har ingen høyde (rutene er menyen)', await side.isHidden('.visning') && await side.evaluate(() => document.querySelector('.filterlinje').getBoundingClientRect().height === 0));
   const vm = await side.evaluate(async () => {
     document.body.classList.remove('forside-modus'); // på de andre sidene er den valgte fylt
     const gm = document.documentElement.dataset.tema, ut = {};
@@ -3728,7 +3728,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('brødsmuler mobil: ingen på forsiden', await ms.isHidden('#smuler'));
     for (const w of [320, 390, 600, 700]) {
       await ms.setViewportSize({ width: w, height: 800 });
-      sjekk(`forsiden ${w} px: globusen står fritt under filterraden, uten å dekke menyen eller overskriften`, await ms.evaluate(() => { const r = (q) => { const e = document.querySelector(q), o = document.createRange(); o.selectNodeContents(e); return (q === '.visning' ? e : o).getBoundingClientRect(); }, g = document.querySelector('.topp .sprak-velg').getBoundingClientRect(); return g.right <= innerWidth && ['.visning', '#innhold .h1'].every((q) => { const x = r(q); return g.left >= x.right || g.right <= x.left || g.top >= x.bottom - 1 || g.bottom <= x.top + 12; }) && r('.visning').left >= 0; }));
+      sjekk(`forsiden ${w} px: globusen står fritt under toppfeltet, uten å dekke logoen eller overskriften`, await ms.evaluate(() => { const r = (q) => { const e = document.querySelector(q), o = document.createRange(); o.selectNodeContents(e); return o.getBoundingClientRect(); }, g = document.querySelector('.topp .sprak-velg').getBoundingClientRect(); return g.right <= innerWidth && ['.merke', '#innhold .h1'].every((q) => { const x = r(q); return g.left >= x.right || g.right <= x.left || g.top >= x.bottom - 1 || g.bottom <= x.top + 12; }); }));
     }
     await ms.setViewportSize(ENHETER['iPhone 13'].viewport);
     await ms.goto(BASIS + '/#/pakke/a-ordning'); await ms.waitForSelector('body:not(.forside-modus) #innhold:not([aria-busy]) .h1');

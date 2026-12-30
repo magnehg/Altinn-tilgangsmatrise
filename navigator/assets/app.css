@@ -417,10 +417,9 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .topp-indre { position: relative; }
   .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
   .topp .sok { margin-right: 66px; }
-  /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under filterraden */
-  .forside-modus .topp .sprak-velg { top: calc(100% + 58px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
+  /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under toppfeltet */
+  .forside-modus .topp .sprak-velg { top: calc(100% + 4px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
   .forside-modus .sprak-velg[open] > summary { background: none; }
-  @media (pointer: coarse) { .forside-modus .topp .sprak-velg { top: calc(100% + 68px); } }
   /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
   .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }
   .roller-modus .topp .merke { margin-right: 66px; }
@@ -693,8 +692,6 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .visning-valg[hidden] { display: none; }
 .visning-valg:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ab2); }
 .visning-valg[aria-current], .visning-valg[aria-current]:hover { background: var(--valgt); color: var(--valgt-tekst); font-weight: 600; }
-/* På forsiden er man ikke inne i Utforsk ennå: samme utseende som ved mouseover */
-.forside-modus .visning-valg[aria-current], .forside-modus .visning-valg[aria-current]:hover { background: none; color: var(--ink); font-weight: inherit; box-shadow: inset 0 0 0 1px var(--ab2); }
 .til-kart { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; }
 .kart-lenke {
   display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 10px;
@@ -1023,7 +1020,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   nav.forside-snarveier { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .forside-topp { padding: 12px 0 28px; }
+  .forside-topp { padding: 24px 0 28px; }
   .forside-topp p { font-size: 17px; }
   nav.forside-snarveier { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   nav.forside-snarveier .snarvei { min-height: 0; padding: 12px; }
@@ -1498,6 +1495,9 @@ html.mm-laas, html.mm-laas body { overflow: hidden; }
 /* Forsiden har en egen rute for fullmaktsområdene: knappen skjules, men panelet den åpner, står her */
 .forside-modus .mm-knapp { display: none; }
 .forside-modus .omradevelger { display: contents; }
+/* Forsiden har rutene som meny. Raden blir stående uten høyde, for menyen over fullmaktsområdene åpnes fra den. */
+.forside-modus .visning { display: none; }
+.forside-modus .filterlinje { min-height: 0; padding-block: 0; border-image: none; }
 @media print { .omradevelger, .mm-panel, .mm-slor, .mm-dialog { display: none !important; } }
 
 /* ---------- detaljkortet for tjenesten: «Sentrale | Alle» ---------- */

@@ -3551,8 +3551,8 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const UKEDAGER = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag']; // nettleserne mangler nynorsk
 const ukedag = (iso) => UKEDAGER[new Date(iso.slice(0, 10)).getUTCDay()];
-/** «30. des 2026», og hele måneden for skjermlesere. */
-const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (...)(\S*) (.*)$/, '<b>$1</b> <span aria-hidden="true">$2 $4</span><span class="skjult">$2$3 $4</span>')}`;
+/** «onsdag 30 des 2026» som et kalenderblad, og hele måneden for skjermlesere. */
+const tlDato = (iso) => `<span class="tl-ukedag">${ukedag(iso)}</span> ${norskDato(iso).replace(/^(\d+)\.? (...)(\S*) (.*)$/, '<b>$1</b> <span aria-hidden="true">$2 $4</span><span class="skjult">$2$3 $4</span>')}`;
 const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
   const dager = new Map();

@@ -1241,7 +1241,9 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tl-post { position: relative; display: grid; grid-template-columns: 92px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
 .tl-post::before { content: ''; position: absolute; left: 127px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
-.tl .tl-dato { align-self: start; margin: 0; scroll-margin-top: 20px; padding: 6px 6px 7px; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); box-shadow: none; font: 400 14px/1.25 var(--font-sans); text-align: right; color: var(--muted); }
+.tl .tl-dato { align-self: start; margin: 0; scroll-margin-top: 20px; padding-bottom: 7px; overflow: hidden; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); font: 400 14px/1.25 var(--font-sans); text-align: center; color: var(--muted); }
+.tl-ukedag { display: block; margin-bottom: 3px; padding: 4px 0; background: var(--accent); color: var(--surface); font-weight: 600; }
+[data-tips] .tl-ukedag { background: var(--ok); }
 .tl-dato:focus, .tl-dato:focus b { color: var(--accent); outline-offset: 4px; }
 .tl-dato b { display: block; font: 700 24px/1.2 var(--font-mono); color: var(--ink); }
 .tl-punkt { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--surface); font-weight: 700; }
@@ -1272,13 +1274,14 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .graf-prikk { top: var(--y); width: 10px; height: 10px; margin: -7px 0 0 -7px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
 .graf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; }
 .graf-flate:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 4px; }
-@media (forced-colors: active) { .tl-punkt, .endr-pille { border: 1px solid; } }
+@media (forced-colors: active) { .tl-punkt, .tl-ukedag, .endr-pille { border: 1px solid; } }
 @media (max-width: 640px) {
   .tl-post { grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; }
   .tl-post::before { left: 21px; }
   .tl-punkt { grid-area: 1 / 1; }
-  .tl .tl-dato { grid-area: 1 / 2; place-self: center start; padding: 5px 12px; text-align: left; }
-  .tl-dato b { display: inline; font-size: 20px; }
+  .tl .tl-dato { grid-area: 1 / 2; place-self: center start; display: flex; align-items: center; gap: 5px; padding: 0 12px 0 0; }
+  .tl-ukedag { margin: 0 4px 0 0; padding: 8px 12px; }
+  .tl-dato b { font: inherit; font-weight: 700; }
   .tl-post > .kort { grid-column: 2; }
   .tl .endr-dag > ul > li { grid-template-columns: 22px minmax(0, 1fr); padding: 14px; }
   .tl .endr-pille { grid-column: 2; justify-self: start; }

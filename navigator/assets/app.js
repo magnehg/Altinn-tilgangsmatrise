@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.31.1';
+const APPVERSJON = '0.31.2';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -476,6 +476,17 @@ function byttSprak(l) {
   document.cookie = `sprak=${l}; path=${adr.ROT}; max-age=${l === 'nb' ? 0 : 31536000}; samesite=lax`;
   location.reload();
 }
+/** Rekkefølgen er språk, konto, innstillinger på alle sidene (kontoen står i #roller-konto i Ditt arbeidsområde). På smal skjerm
+ *  står språket under de andre, og da også etter dem, så Tab følger det man ser. */
+const SPRAK_UNDER = window.matchMedia('(max-width: 799px)');
+function plasserSprak() {
+  const velger = $('#sprak-velg');
+  if (!velger) return;
+  if (SPRAK_UNDER.matches) { if ($('.verktoy').lastElementChild !== velger) $('.verktoy').append(velger); return; }
+  const etter = $(lesRute().type === 'roller' ? '#topp-velg' : '#konto-knapp');
+  if (velger.nextElementSibling !== etter) etter.before(velger);
+}
+SPRAK_UNDER.addEventListener('change', plasserSprak);
 const sprakLenker = () => (adr.ROT ? `<span class="sprak-valg" role="group" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<button type="button" lang="${l}" data-sprak="${l}" aria-pressed="${l === adr.SPRAK}">${navn}</button>`).join('')}</span>` : '');
 function byggInnstillinger() {
   if (adr.ROT) {
@@ -3434,7 +3445,7 @@ function innleggHtml(tekst, objekter = {}) {
       return gjem(navn ? `<a href="${esc(href)}" ${data}>${esc(egen || navn)}</a>` : `<span ${data}>${esc(egen || id)}</span>`);
     })
     .replace(/`([^`]+)`/g, (alt, k) => gjem(`<code class="mono kodeord">${esc(k)}</code>`))
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (alt, navn, url) => gjem(`<a class="ekstern" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(navn)}<span class="skjult"> (åpnes i nytt vindu)</span></a>`)))
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (alt, navn, url) => gjem(`<a class="ekstern" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(navn)}<span class="skjult" lang="nb"> (åpnes i nytt vindu)</span></a>`)))
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/_(.+?)_/g, '<em>$1</em>')
     .replace(/\u0001(\d+)\u0001/g, tilbake);
   let dl = false;
@@ -4145,9 +4156,7 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('forside-modus', rute.type === 'start');
   if (rute.type !== 'start') plasserSok(false);
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
-  // Rekkefølgen er språk, konto, innstillinger på alle sidene. Kontoen står i #roller-konto i Ditt arbeidsområde.
-  const velger = $('#sprak-velg'), etter = $(rute.type === 'roller' ? '#topp-velg' : '#konto-knapp');
-  if (velger && velger.nextElementSibling !== etter) etter.before(velger);
+  plasserSprak();
   const konto = folgInnlogget() ? 'Min side' : 'Logg inn';
   $('#konto-knapp').dataset.boble = konto;
   $('#konto-tekst').textContent = konto;
@@ -4214,6 +4223,7 @@ async function vis({ filterEndring = false } = {}) {
   tegnFolg();
   const under = rute.type === 'tips' && rute.del ? $('#h-' + CSS.escape(rute.del)) : rute.type === 'pakke' && rute.tj ? $('#hoyre .panel-tittel') : null;
   document.title = [under, $('#innhold .h1, #innhold .feil h1')].map((e) => e && e.textContent.trim()).filter(Boolean).concat('tilganger.no').join(' – ');
+  $('title').lang = !under && $('#innhold .h1 [lang="no"], #innhold .h1[lang="no"]') ? 'no' : ''; // et tjenestenavn på bokmål på en annen språkversjon
   const bla = tilstand.bla;
   tilstand.bla = null;
   // Fokus: flytt til ny overskrift ved navigasjon (ikke ved første visning eller filterendring).

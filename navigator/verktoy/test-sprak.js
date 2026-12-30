@@ -100,14 +100,16 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     const vises = Object.keys(t).filter((x) => t[x].synlig !== false), bokmaal = vises.filter((x) => !(en[x] || [])[0] && /[æøå]/i.test(t[x].tittel) && t[x].tittel !== t[x].eier);
     const andre = new Set(vises.filter((x) => (en[x] || [])[0]).map((x) => en[x][0])), navn = bokmaal.map((x) => t[x].tittel).filter((x) => !andre.has(x));
     const steder = [['/tjeneste/' + bokmaal[0], '#innhold .til-kart'], ['/pakke/a-ordning', '.rad-tittel'], ['/sok?q=søknad', '.rad-tittel'], ['/endringer', '.tl-dato'], ['/rolle/daglig-leder', '.rad-tittel'],
-      ['/figurer?omrade=forhold-ved-virksomheten', '.kart-g-tjeneste'], ['/figurer?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '.ov-tj'], ['/figurer?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten', '.am-boks']];
+      ['/figurer?omrade=forhold-ved-virksomheten', '.kart-g-tjeneste'], ['/figurer?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '.ov-tj'], ['/figurer?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten', '.am-boks'], ['/figurer?visning=archimate&utsnitt=eier:statistisk-sentralbyra', '.am-boks']];
     const umerket = [];
     let merket = 0;
     for (const [sti, klar] of steder) {
       await p.goto(BASIS + sti); await p.waitForSelector(klar, { state: 'attached' });
       const r = await p.evaluate((l) => {
         const er = new Set(l), alle = [...document.querySelectorAll('main *')].filter((e) => er.has(e.textContent.trim()) && ![...e.children].some((b) => b.textContent.trim() === e.textContent.trim()));
-        return [alle.length, alle.filter((e) => e.closest('[lang]').getAttribute('lang') !== 'no').map((e) => e.outerHTML.slice(0, 150))];
+        // … og ikke i et navn på lenken (aria-label), eller inni en setning uten merking («Diagrammet som tekst»)
+        const inni = [...document.querySelectorAll('main [aria-label]')].filter((e) => l.some((n) => e.getAttribute('aria-label').startsWith(n))).concat([...document.querySelectorAll('.am-tekst li')].filter((e) => !e.querySelector('[lang="no"]') && l.some((n) => e.textContent.includes(') ' + n + ', '))));
+        return [alle.length + document.querySelectorAll('.am-tekst li [lang="no"]').length, inni.map((e) => e.outerHTML.slice(0, 200)).concat(alle.filter((e) => e.closest('[lang]').getAttribute('lang') !== 'no').map((e) => e.outerHTML.slice(0, 150)))];
       }, navn);
       merket += r[0]; umerket.push(...r[1].map((x) => sti + ' ' + x));
     }
@@ -144,6 +146,16 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   sjekk('nynorsk valgt i bunnteksten', await lang() === 'nn' && await p.locator('#bunn-data [data-sprak="nn"]').getAttribute('aria-pressed') === 'true');
   await p.setViewportSize({ width: 390, height: 844 });
   const midt = async (v) => { const r = await p.locator(v).boundingBox(); return r.y + r.height / 2; };
+  {
+    const plass = [];
+    for (const u of ['/tjenester', '/#/roller', '/']) {
+      await p.goto('about:blank'); await p.goto(BASIS + u); await p.waitForSelector('#innhold:not([aria-busy]) .h1');
+      plass.push(await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), g = r('#sprak-velg'), i = r('#innst-knapp'); return [Math.round(g.left), Math.round(i.left), Math.round(i.top), g.top >= i.bottom, document.querySelector('.verktoy').lastElementChild.id].join(); }));
+    }
+    sjekk('mobil: språket og innstillingene står på samme sted på alle sidene, med språket sist', new Set(plass).size === 1 && plass[0].endsWith('true,sprak-velg'), plass.join(' | '));
+    await p.goto(BASIS + '/sok?q=l%C3%B8nn'); await p.waitForSelector('.rad-under');
+    sjekk('søket: målgruppen for pakkene er på nynorsk', await p.evaluate(() => { const l = [...document.querySelectorAll('.rad-under')].map((e) => e.textContent); return l.some((x) => x.endsWith(' · Verksemd')) && !l.some((x) => x.endsWith(' · Virksomhet')); }));
+  }
   sjekk('mobil: velgeren står på linje med søkefeltet', await p.locator('.topp .sprak-velg').isVisible() && Math.abs(await midt('.topp .sprak-velg') - await midt('.sok-boks')) <= 2);
   await p.click('#innst-knapp');
   await Promise.all([p.waitForEvent('load'), p.click('.innst-sprak [data-sprak="nb"]')]);

@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.32.0';
+const APPVERSJON = '0.32.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3707,12 +3707,14 @@ async function visEndringer(rute, nr) {
   boks.addEventListener('change', oppdater);
   boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open && !FILTER_HOYRE.matches) { boks.open = false; $('summary', boks).focus(); } });
   for (const [knapp, paa] of [['alle', true], ['ingen', false]]) $(`[data-endr-${knapp}]`).addEventListener('click', () => { for (const b of bokser) b.checked = paa; oppdater(); });
-  $('#hoyre').innerHTML = `<div class="inn"><div id="endr-filter-plass"><p class="etikett"><span>Filter</span></p></div><p class="etikett"><span>Om endringene</span></p><div class="panel">
+  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om endringene</span></p><div class="panel" id="endr-om">
 <p>tilganger.no sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget. Listen følger «Data for» i Innstillinger.</p>
 <p>Her står de 1000 siste endringene. Hele historikken til en tjeneste, pakke eller rolle står på siden til den.</p>
 <p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
-<p><a href="#/tips">Nyheter, tips og triks</a></p></div></div>`;
+<p><a href="#/tips">Nyheter, tips og triks</a></p></div><div id="endr-filter-plass"><p class="etikett"><span>Filter</span></p></div></div>`;
   plasserEndringsfilter();
+  const jevner = new ResizeObserver(jevnEndringer);
+  for (const id of ['#endr-om', '#endr-graf', '#endr-filter-plass']) jevner.observe($(id));
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
 }
 /** Filteret på Endringer står åpent i høyrekolonnen når det er plass til den, og ellers som en knapp over listen. */
@@ -3724,6 +3726,17 @@ function plasserEndringsfilter() {
   if (FILTER_HOYRE.matches) $('#endr-filter-plass').append(boks); else $('.endr-linje').prepend(boks);
 }
 FILTER_HOYRE.addEventListener('change', plasserEndringsfilter);
+/** Grafen og «Om endringene» slutter på samme linje: den korteste av dem forlenges. */
+function jevnEndringer() {
+  const om = $('#endr-om'), graf = $('#endr-graf'), hoyre = $('#hoyre');
+  if (!om || !graf) return;
+  for (const el of [om, graf]) el.style.removeProperty('--ekstra');
+  if (!FILTER_HOYRE.matches) return;
+  const bunn = (el, kolonne) => el.getBoundingClientRect().bottom - kolonne.getBoundingClientRect().top; // høyrekolonnen kan være festet mens siden rulles
+  const d = graf.hidden ? 0 : bunn(om, hoyre) - bunn(graf, $('.midt'));
+  if (Math.abs(d) > 0.5) (d > 0 ? graf : om).style.setProperty('--ekstra', `${Math.abs(d)}px`);
+  hoyre.style.setProperty('--hoyde', `${hoyre.offsetHeight}px`);
+}
 async function visTips(rute, nr) {
   if (rute.skriv) innleggBuffer.lofte = null; // det som redigeres, må være det siste
   const d = await hentInnlegg();

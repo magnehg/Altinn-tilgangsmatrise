@@ -1171,9 +1171,12 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .endr-valg { display: flex; gap: 18px; margin: 4px 0 0; border-top: 1px solid var(--l2); }
 .endr-valg button { min-height: 44px; }
 /* i høyrekolonnen står filteret åpent (plasserEndringsfilter i app.js) */
-#endr-filter-plass { display: none; }
+#endr-filter-plass { display: none; margin-top: 24px; }
+#endr-om { padding-bottom: calc(24px + var(--ekstra, 0px)); }
 .hoyre .endr-filter summary { display: none; }
-.hoyre .endr-panel { position: static; width: auto; margin-bottom: 24px; box-shadow: none; }
+.hoyre .endr-panel { position: static; width: auto; box-shadow: none; }
+/* er kolonnen høyere enn vinduet, stopper den med filteret synlig */
+.hoyre:has(#endr-om) { top: min(16px, calc(100vh - var(--hoyde, 0px) - 16px)); }
 .endr-hopp { position: absolute; right: 0; top: 0; padding: 11px 16px; background: var(--surface); border-radius: 8px; }
 .endr-hopp:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 901px) { #endr-filter-plass { display: block; } }
@@ -1264,7 +1267,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .graf-hode, .graf-akse { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 15px; color: var(--muted); }
 .graf h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
 .graf output { color: var(--ink); font-weight: 600; }
-.graf-flate { position: relative; height: 110px; margin: 14px 0 6px; border-block: 1px solid var(--l3); }
+.graf-flate { position: relative; height: calc(110px + var(--ekstra, 0px)); margin: 14px 0 6px; border-block: 1px solid var(--l3); }
 .graf-flate svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .graf-fyll { fill: var(--accent); opacity: 0.1; }
 .graf-linje { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

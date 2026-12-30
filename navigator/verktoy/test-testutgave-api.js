@@ -136,6 +136,7 @@ function forskjell(a, b, sti = '') {
   for (const v of ['', 'versjon=begge', 'versjon=2', 'a2=1', 'for=person']) legg('kart', v);
   for (const v of ['', 'for=virksomhet', 'sektor=privat']) legg('malsystemer', v);
   legg('endringer', ''); legg('endringer', 'for=barn'); legg('endringer', 'for=person'); legg('endringer', 'for=virksomhet'); legg('endringer/x', '');
+  for (const o of ['tjeneste:ske-innrapportering-amelding', 'pakke:a-ordning', 'rolle:daglig-leder', 'eier:skatteetaten', 'eier:digitale-helgeland', 'omrade:skatt-avgift-regnskap-og-toll', 'pakke:finnes-ikke', 'x', 'x:y', 'pakke:']) legg('endringer', 'objekt=' + encodeURIComponent(o));
   // Feil og ugyldige verdier
   for (const [s, q] of [
     ['meta', 'versjon=4'], ['meta', 'versjon[]=2'], ['meta', 'a2=kanskje'], ['meta', 'for=barn'], ['meta', 'enkeltvis=kanskje'], ['omrader', 'versjon=x&for=y'],

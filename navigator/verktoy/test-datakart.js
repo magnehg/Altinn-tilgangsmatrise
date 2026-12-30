@@ -1680,7 +1680,7 @@ const grafen = (side) => side.evaluate(() => {
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());
   await br.keyboard.press('Escape'); ef.push(await br.isVisible('.endr-panel'), await br.evaluate(() => document.activeElement.tagName));
   sjekk('Endringer: filteret er lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
-  // lenkene i endringsloggen og «Nytt og endringer» på siden til en pakke
+  // lenkene i endringsloggen og «Historikk» på siden til en pakke
   {
     const es = await bk.newPage();
     const tid = '2026-12-01T10:00:00+00:00';
@@ -1712,8 +1712,11 @@ const grafen = (side) => side.evaluate(() => {
     await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2)', { force: true }); await es.waitForSelector('#endr-liste section');
     sjekk('forsiden: hele listen med siste endringer er én lenke til Endringer', new URL(es.url()).pathname === '/endringer', es.url());
     await es.goto(BASIS + '/#/pakke/regnskapsforer-lonn'); await es.waitForSelector('#nytt li');
-    sjekk('Nytt og endringer: hver rad har ikon', await es.evaluate(() => { const n = document.querySelectorAll('#nytt li > time').length; return n > 0 && document.querySelectorAll('#nytt .nytt-rad > .rad-ik svg').length === n; }));
-    sjekk('Nytt og endringer: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));
+    sjekk('Historikk: hver rad har ikon', await es.evaluate(() => { const n = document.querySelectorAll('#nytt li > time').length; return n > 0 && document.querySelectorAll('#nytt .nytt-rad > .rad-ik svg').length === n; }));
+    sjekk('Historikk: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));
+    await es.goto(BASIS + '/#/tjeneste/ske-innrapportering-amelding'); await es.waitForFunction(() => document.querySelector('#nytt-t')?.textContent === 'Historikk');
+    const hist = await es.$$eval('#nytt li', (l) => l.map((x) => x.textContent.trim()));
+    sjekk('Historikk på siden til en tjeneste: datoene fra Altinn, nyeste først', /Sist oppdatert i Altinn/.test(hist.at(-2)) && /^15\. desember 2025\s*Registrert i Altinn$/.test(hist.at(-1)), hist.join(' | '));
     await es.close();
   }
   // figuren på forsiden har ingen egen bryter; et gammelt lagret valg ryddes bort. «Nullstill» gjelder kartet.

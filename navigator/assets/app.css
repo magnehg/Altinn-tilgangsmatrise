@@ -1184,6 +1184,10 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .endr-dag summary { min-height: 44px; display: list-item; padding: 10px 0; box-sizing: border-box; color: var(--accent); font-weight: 600; cursor: pointer; }
 .endr-dag details li { padding: 5px 0; }
 .endr-under a { font-weight: 400; }
+.for-naa p { margin: 8px 0 4px; font-size: 15px; }
+.for-naa dl { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; font-size: 15px; }
+.for-naa dt { color: var(--muted); }
+.for-naa dd { margin: 0; white-space: pre-line; overflow-wrap: break-word; }
 .nytt-rad { display: flex; gap: 12px; }
 .nytt-rad > div { min-width: 0; }
 .nytt-flere { border-top: 1px solid var(--l2); }

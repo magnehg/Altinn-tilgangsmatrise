@@ -2481,7 +2481,8 @@ function navneliste(array $navn): string
 
 /**
  * Teksten i en linje i endringsloggen («Lagt til: A, B. Tatt ut: C») og objektene den nevner, så navnene kan bli lenker.
- * $deler: ledetekst → [[type, id, navn], …]. Objektene som ikke får plass i teksten («og 3 til»), kommer sist.
+ * $deler: ledetekst → [[type, id, navn], …]. Objektene som ikke får plass i teksten («og 3 til»), kommer sist. Hvert objekt
+ * får «+» (lagt til, gis nå av), «-» (tatt ut, gis ikke lenger av) eller «» bakerst, så siden til objektet kan si det samme.
  * @return array{0:string,1:array}
  */
 function endringstekst(array $deler): array
@@ -2489,6 +2490,7 @@ function endringstekst(array $deler): array
     $tekst = $vist = $rest = [];
     foreach (array_filter($deler) as $hva => $l) {
         $tekst[] = $hva . ' ' . navneliste(array_column($l, 2));
+        $l = array_map(static fn(array $o): array => [...$o, ['Lagt til:' => '+', 'Gis nå av' => '+', 'Tatt ut:' => '-', 'Gis ikke lenger av' => '-'][$hva] ?? ''], $l);
         $n = count($l) - 5 > 1 ? 5 : count($l); // som navneliste()
         array_push($vist, ...array_slice($l, 0, $n));
         array_push($rest, ...array_slice($l, $n));
@@ -2496,15 +2498,64 @@ function endringstekst(array $deler): array
     return [implode('. ', $tekst), array_merge($vist, $rest)];
 }
 
+/** Feltene som ikke gir egen linje under «Endret:»: de har sine egne linjer i loggen, eller er bare interne numre og datoer. */
+const IKKE_LOGGET = ['identifier', 'title', 'status', 'delegable', 'visible', 'version', 'versionId', 'createdAt', 'updatedAt', 'authorizationReference'];
+
+/** Et felt fra tjenestedetaljene som tekst, til «før» og «nå» i endringsloggen. */
+function felttekst(mixed $f): string
+{
+    $v = $f['verdi'] ?? '';
+    return match (true) {
+        is_string($f['tekst'] ?? null) => $f['tekst'],
+        is_string($v) => $v,
+        isset($v['navn']) => $v['navn'],
+        isset($v['rader']) => implode("\n", array_map(static fn($r) => implode(' · ', array_filter((array) $r, static fn($c) => is_string($c) && $c !== '')), $v['rader'])),
+        is_array($v) && array_is_list($v) && array_filter($v, 'is_string') === $v => implode(', ', $v),
+        default => (string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    };
+}
+
+/**
+ * Feltene som er endret på hver tjeneste: id → [[felt, etikett, før, nå], …]. Sammenligner Altinns egne verdier, så en
+ * endring i hvordan vi viser dem, ikke blir en endring i loggen. Den gamle detaljfila (12 MB) deles i tekst og leses én
+ * tjeneste om gangen, for hele fila som PHP-array bruker over 100 MB.
+ */
+function feltendringer(array $ny, string $gammelfil): array
+{
+    $ut = [];
+    $gammel = (string) @file_get_contents($gammelfil);
+    foreach (preg_split('/,(?="[^"]+":\{"kilde":)/', substr($gammel, 1, -1)) ?: [] as $bit) {
+        $g = json_decode('{' . $bit . '}', true);
+        $id = is_array($g) ? array_key_first($g) : null;
+        if ($id === null || !isset($ny[$id])) {
+            continue;
+        }
+        [$n, $g] = [json_decode((string) json_encode($ny[$id]), true), $g[$id]];
+        [$nd, $gd] = [array_column($n['detaljer'] ?? [], null, 'felt'), array_column($g['detaljer'] ?? [], null, 'felt')];
+        foreach (array_diff_key($nd + $gd, array_flip(IKKE_LOGGET)) as $felt => $f) {
+            $verdi = static fn(array $d, array $det): mixed => $felt === 'regler' ? $det['regler']['verdi'] ?? null : $d['felt'][$felt] ?? null;
+            [$for, $naa] = [felttekst($gd[$felt] ?? null), felttekst($nd[$felt] ?? null)];
+            // Bare en annen rekkefølge, eller noe som ikke vises, er ingen endring.
+            if ($verdi($n, $nd) != $verdi($g, $gd) && sortert(preg_split('/\n|, /', $for)) !== sortert(preg_split('/\n|, /', $naa))) {
+                // Kontaktpunkter kan være navn og e-post til personer. Det som er tatt bort, skal ikke bli stående i loggen.
+                $ut[$id][] = $felt === 'contactPoints' ? [$felt, $f['etikett']] : [$felt, $f['etikett'], $for, $naa];
+            }
+        }
+    }
+    return $ut;
+}
+
 /**
  * Endringsloggen (data/endringer.json): sammenligner de nye dataene med de forrige og legger linjene øverst i loggen.
  *   status  statuskoden per tjeneste, så neste sammenligning slipper å lese detaljfila (12 MB)
  *   logg    [{tid, kat, type, id, navn, eier, tekst, ref}], nyeste først. Det som er fjernet, beholder id-en (API-et gir null for det som ikke finnes).
- *           ref: [[type, id, navn], …], objektene teksten nevner (mangler i linjer fra før 0.11.0)
+ *           ref: [[type, id, navn, «+», «-» eller «»], …], objektene teksten nevner (mangler i linjer fra før 0.11.0)
+ *           endr: [[hva, før, nå], …], det som sto før og det som står nå (fra 0.32.0). Uten før og nå for kontaktpunkter.
+ * $felt er feltendringer(). Loggen beholder alle linjer.
  * $gammel er de forrige datafilene (navn → innhold). Mangler de, beholdes loggen uten nye linjer, så første bygg ikke
  * melder alt som nytt.
  */
-function endringslogg(array $ny, array $gammel): array
+function endringslogg(array $ny, array $gammel, array $felt = []): array
 {
     $status = [];
     foreach ($ny['tjenester-detaljer'] as $id => $d) {
@@ -2522,9 +2573,9 @@ function endringslogg(array $ny, array $gammel): array
         }
     }
     $nye = [];
-    $legg = static function (string $kat, string $type, int|string|null $id, string $navn, ?string $eier, string $tekst, array $ref = []) use (&$nye, $ny): void {
+    $legg = static function (string $kat, string $type, int|string|null $id, string $navn, ?string $eier, string $tekst, array $ref = [], array $endr = []) use (&$nye, $ny): void {
         $nye[] = ['tid' => $ny['meta']['hentet'], 'kat' => $kat, 'type' => $type, 'id' => $id === null ? null : (string) $id,
-            'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst, 'ref' => $ref];
+            'navn' => $navn, 'eier' => $eier, 'tekst' => $tekst, 'ref' => $ref] + ($endr ? ['endr' => $endr] : []);
     };
     $per_id = static fn(array $l): array => array_column($l, null, 'id');
     // Tekniske roller vises ikke på tilganger.no og logges ikke.
@@ -2557,6 +2608,8 @@ function endringslogg(array $ny, array $gammel): array
         // Tjenester lagt til i og tatt ut av pakker logges på pakken; her står rollene og endrede handlinger.
         [$na, $da] = [(array) ($til[$id] ?? []), $gtil[$id] ?? []];
         $deler = ['Gis nå av' => [], 'Gis ikke lenger av' => [], 'Endrede handlinger for' => []];
+        $endr = [];
+        $navn = static fn(array $h): string => implode(', ', array_map(handlingsnavn(...), $h));
         foreach ($na + $da as $n => $_) {
             [$type, $kilde] = explode(':', (string) $n, 2);
             $x = $type === 'rolle' ? ($rol[$kilde] ?? $grol[$kilde] ?? null) : ($pak[$kilde] ?? null);
@@ -2565,9 +2618,12 @@ function endringslogg(array $ny, array $gammel): array
                 continue;
             }
             $deler[$hva][] = [$type, $kilde, $x['navn']];
+            if ($hva === 'Endrede handlinger for') {
+                $endr[] = [$x['navn'], $navn($da[$n]), $navn($na[$n])];
+            }
         }
         if (array_filter($deler)) {
-            $legg('tilgang', 'tjeneste', $id, $t['tittel'], $t['eier'], ...endringstekst($deler));
+            $legg('tilgang', 'tjeneste', $id, $t['tittel'], $t['eier'], ...[...endringstekst($deler), $endr]);
         }
     }
     foreach (array_diff_key($gtj, $tj) as $id => $t) {
@@ -2590,11 +2646,11 @@ function endringslogg(array $ny, array $gammel): array
                 continue;
             }
             // Innholdet: tjenestene i pakken og pakkene rollen gir. Nye og fjernede tjenester og pakker har egne linjer.
-            [$felt, $n, $f] = $type === 'pakke' ? ['tjenester', $tj, $gtj] : ['pakker', $pak, $gpak];
+            [$liste, $n, $f] = $type === 'pakke' ? ['tjenester', $tj, $gtj] : ['pakker', $pak, $gpak];
             $objekter = static fn(array $ider): array => array_map(static fn($i) => [$type === 'pakke' ? 'tjeneste' : 'pakke', (string) $i, $n[$i]['tittel'] ?? $n[$i]['navn']], $ider);
             $begge = static fn($i): bool => isset($n[$i], $f[$i]);
-            $inn = $type === 'eier' ? [] : array_values(array_filter(array_diff($x[$felt], $g[$felt]), $begge));
-            $ut = $type === 'eier' ? [] : array_values(array_filter(array_diff($g[$felt], $x[$felt]), $begge));
+            $inn = $type === 'eier' ? [] : array_values(array_filter(array_diff($x[$liste], $g[$liste]), $begge));
+            $ut = $type === 'eier' ? [] : array_values(array_filter(array_diff($g[$liste], $x[$liste]), $begge));
             if ($inn || $ut) {
                 $legg($kat, $type, $id, $x['navn'], null, ...endringstekst(['Lagt til:' => $objekter($inn), 'Tatt ut:' => $objekter($ut)]));
             }
@@ -2604,18 +2660,35 @@ function endringslogg(array $ny, array $gammel): array
         }
     }
     foreach (['tjeneste' => [$tj, $gtj, 'tittel'], 'pakke' => [$pak, $gpak, 'navn'], 'rolle' => [$rol, $grol, 'navn'],
-        'omrade' => [$per_id($ny['omrader']), $per_id($gammel['omrader']), 'navn']] as $type => [$na, $da, $felt]) {
+        'omrade' => [$per_id($ny['omrader']), $per_id($gammel['omrader']), 'navn'], 'eier' => [$per_id($ny['eiere']), $per_id($gammel['eiere']), 'navn']] as $type => [$na, $da, $navnefelt]) {
         foreach (array_intersect_key($na, $da) as $id => $x) {
             $g = $da[$id];
-            $e = array_filter([$x[$felt] !== $g[$felt] ? 'Nytt navn, het før «' . $g[$felt] . '»' : '',
-                ($x['beskrivelse'] ?? null) !== ($g['beskrivelse'] ?? null) ? 'Ny beskrivelse' : '']);
+            // Beskrivelsen av en tjeneste er kuttet i $tj. Er detaljene sammenlignet, står hele teksten der.
+            $f = array_column($type === 'tjeneste' ? $felt[$id] ?? [] : [], null, 0);
+            if (!isset($f['description']) && ($x['beskrivelse'] ?? null) !== ($g['beskrivelse'] ?? null)) {
+                $f = ['description' => ['description', 'Beskrivelse', (string) ($g['beskrivelse'] ?? ''), (string) ($x['beskrivelse'] ?? '')]] + $f;
+            }
+            if ($type === 'pakke') {
+                $omr = static fn(array $d, ?string $o): string => array_column($d['omrader'], 'navn', 'id')[$o] ?? (string) $o;
+                if (($x['omrade'] ?? null) !== ($g['omrade'] ?? null)) {
+                    $f[] = ['omrade', 'Fullmaktsområde', $omr($gammel, $g['omrade'] ?? null), $omr($ny, $x['omrade'] ?? null)];
+                }
+                foreach (['kanDelegeres' => 'Kan delegeres', 'kanTildeles' => 'Kan tildeles'] as $k => $etikett) {
+                    if (($x[$k] ?? null) !== ($g[$k] ?? null)) {
+                        $f[] = [$k, $etikett, empty($g[$k]) ? 'Nei' : 'Ja', empty($x[$k]) ? 'Nei' : 'Ja'];
+                    }
+                }
+            }
+            $andre = array_column(array_diff_key($f, ['description' => 1]), 1);
+            $e = array_filter([$x[$navnefelt] !== $g[$navnefelt] ? 'Nytt navn, het før «' . $g[$navnefelt] . '»' : '',
+                isset($f['description']) ? 'Ny beskrivelse' : '', $andre ? 'Endret: ' . implode(', ', $andre) : '']);
             if ($e) {
-                $legg('tekst', $type, $id, $x[$felt], $x['eier'] ?? null, implode('. ', $e));
+                $legg('tekst', $type, $id, $x[$navnefelt], $x['eier'] ?? null, implode('. ', $e), [], array_map(static fn($r) => array_slice($r, 1), array_values($f)));
             }
         }
     }
-    // shortcut: loggen har de 1000 siste linjene, bytt til én fil per år når noen trenger eldre historikk
-    return ['status' => dikt($status), 'logg' => array_slice(array_merge($nye, $logg), 0, 1000)];
+    // shortcut: hele loggen leses og skrives i hver kjøring, bytt til én fil per år når den passerer rundt 10 MB
+    return ['status' => dikt($status), 'logg' => array_merge($nye, $logg)];
 }
 
 /**
@@ -2735,7 +2808,7 @@ function bygg_kjor(array $valg): array
         foreach (['tjenester', 'pakker', 'roller', 'eiere', 'omrader', 'tilganger', 'endringer'] as $f) {
             $gammel[$f] = json_decode((string) @file_get_contents(aktiv_datamappe($ut) . "/$f.json"), true);
         }
-        $data['endringer'] = endringslogg($data, $gammel);
+        $data['endringer'] = endringslogg($data, $gammel, feltendringer((array) $data['tjenester-detaljer'], aktiv_datamappe($ut) . '/tjenester-detaljer.json'));
         foreach (SPRAKENE as $l) {
             $data["sprak-$l"] = lag_sprak($l, $data, $kilder[0], $kilder[2],
                 json_decode((string) @file_get_contents(aktiv_datamappe($ut) . "/sprak-$l.json"), true));

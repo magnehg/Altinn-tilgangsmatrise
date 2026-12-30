@@ -627,7 +627,9 @@ export function lagApi({ hent }) {
   /** Som rute_endringer i index.php: det som bare gjelder den andre gruppen, er tatt bort. */
   function ruteEndringer(D, P, logg) {
     const g = P.filtre().gruppe;
-    if (g === null) return endringerMedLenker(D, logg);
+    const objekt = P.param('objekt');
+    if (objekt !== '') return endringerFor(D, logg, objekt);
+    if (g === null) return endringerMedLenker(D, logg.slice(0, 1000));
     const grupper = { pakke: new Map(), tjeneste: new Map() };
     const legg = (type, id, gruppe) => grupper[type].set(id, (grupper[type].get(id) || new Set()).add(gruppe));
     for (const o of D.omradeliste) for (const pid of o.pakker) {
@@ -639,7 +641,14 @@ export function lagApi({ hent }) {
       const i = (grupper[x.type] && grupper[x.type].get(x.id)) || new Set();
       const t = (x.type === 'tjeneste' && D.tjenester.get(x.id)) || {};
       return i.has(g) || (t.gjelderFor && t.gjelderFor.length ? tjenesteGjelder(t, g) : !i.size);
-    }));
+    }).slice(0, 1000));
+  }
+  /** Som endringer_for() i index.php. */
+  function endringerFor(D, logg, objekt) {
+    const k = objekt.indexOf(':'), type = k < 0 ? objekt : objekt.slice(0, k), id = k < 0 ? '' : objekt.slice(k + 1);
+    if (!['tjeneste', 'pakke', 'rolle', 'eier', 'omrade'].includes(type) || id === '') throw new ApiFeil('Ugyldig verdi for «objekt». Bruk for eksempel pakke:lonn.', 400);
+    const med = new Set([objekt, ...(type === 'omrade' ? (D.omrader.get(id)?.pakker ?? []).map((p) => 'pakke:' + p) : [])]);
+    return endringerMedLenker(D, logg).filter((x) => [[x.type, x.id], ...x.ref].some((r) => med.has(r[0] + ':' + r[1])) || (type === 'eier' && x.eierId === id));
   }
   /** Som objektnavn() i index.php. */
   function objektnavn(D, type, id) {
@@ -652,7 +661,9 @@ export function lagApi({ hent }) {
     const finnes = (type, id) => (id !== null && objektnavn(D, type, id) !== null ? id : null);
     return logg.map((x) => {
       const id = finnes(x.type, x.id);
-      const ref = x.kat !== 'ny' ? (x.ref ?? []).map(([t, i, n]) => [t, finnes(t, i), n])
+      const m = [...x.tekst.matchAll(/(?:^|\. )(Lagt til:|Gis nå av|Tatt ut:|Gis ikke lenger av|Endrede handlinger for) /gu)];
+      const retning = (m.length === 1 && { 'Lagt til:': '+', 'Gis nå av': '+', 'Tatt ut:': '-', 'Gis ikke lenger av': '-' }[m[0][1]]) || '';
+      const ref = x.kat !== 'ny' ? (x.ref ?? []).map(([t, i, n, r]) => [t, finnes(t, i), n, r ?? retning])
         : (D.tilganger.get(id) ?? []).map(([n]) => { const i = n.indexOf(':'); return [n.slice(0, i), n.slice(i + 1)]; })
           .filter(([t, i]) => objektnavn(D, t, i) !== null && (t !== 'rolle' || !rolleSkjult(D.roller.get(i)))).map(([t, i]) => [t, i, objektnavn(D, t, i)]);
       return { ...x, id, eierId: eiere.get(x.eier) ?? null, ref };

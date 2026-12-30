@@ -1177,16 +1177,17 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 @media (pointer: coarse) { .endr-filter label { min-height: 44px; } }
 .endr-valg { display: flex; gap: 18px; margin: 12px 0 0; border-top: 1px solid var(--l2); }
 .endr-valg button { min-height: 44px; }
-/* i høyrekolonnen står filteret åpent (plasserEndringsfilter i app.js) */
+/* til høyre for listen står filteret åpent (plasserEndringsfilter i app.js) */
 #endr-filter-plass { display: none; }
-.hoyre .endr-filter summary { display: none; }
-.hoyre .endr-panel { position: static; width: auto; box-shadow: none; }
+#endr-filter-plass .endr-filter summary { display: none; }
+#endr-filter-plass .endr-panel { position: static; width: auto; box-shadow: none; }
 .endr-panel h2 { display: none; margin: 0 0 12px; font-size: 18px; font-weight: 600; color: var(--ink); }
-.hoyre .endr-panel h2 { display: block; }
-.endr-hopp { position: absolute; right: 0; top: 0; padding: 11px 16px; background: var(--surface); border-radius: 8px; }
-.endr-hopp:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-@media (min-width: 901px) { #endr-filter-plass { display: block; } }
-@media (max-width: 900px) { .endr-hopp { display: none; } }
+#endr-filter-plass h2 { display: block; }
+@media (min-width: 901px) {
+  .endr-kolonner { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 28px; margin-top: 24px; }
+  .endr-kolonner > .tl { grid-area: 1 / 1; margin-top: 0; }
+  #endr-filter-plass { display: block; grid-area: 1 / 2; align-self: start; position: sticky; top: 16px; }
+}
 .endr-dag { margin-top: 20px; }
 #nytt > .endr-dag { margin-top: 32px; }
 .endr-dag ul { list-style: none; margin: 0; padding: 0; }

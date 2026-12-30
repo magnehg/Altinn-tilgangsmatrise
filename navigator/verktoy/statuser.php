@@ -38,7 +38,7 @@ function endringskategori(array $x): string
     };
 }
 /** Kategoriene som ikke vises før de velges (som ENDRINGER i app.js), og som ikke gir e-post. */
-const ENDRINGER_SKJULT = ['utvikling', 'eiere', 'tekst'];
+const ENDRINGER_SKJULT = ['utvikling', 'navn', 'eiere', 'tekst'];
 
 /** Navn, forklaring og kilde for en statuskode. En kode som ikke står i tabellen, vises med koden og «Ukjent status». */
 function tjenestestatus(string $kode): array

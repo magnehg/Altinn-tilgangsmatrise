@@ -20,7 +20,7 @@ const I_SIDER = [
 ];
 const I_KATEGORIER = [ // de som vises som standard, som ENDRINGER i app.js
     'ny' => 'Ny tjeneste', 'borte' => 'Fjernede tjenester', 'status' => 'Satt i produksjon og ny status', 'enkelt' => 'Enkelttilgang og synlighet',
-    'pakker' => 'Tilgangspakker', 'tilgang' => 'Hvem som får tilgang', 'roller' => 'Roller', 'navn' => 'Nytt navn',
+    'pakker' => 'Tilgangspakker', 'tilgang' => 'Hvem som får tilgang', 'roller' => 'Roller',
 ];
 
 function i_e(?string $t): string

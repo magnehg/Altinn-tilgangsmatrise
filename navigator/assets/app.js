@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.32.2';
+const APPVERSJON = '0.32.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3339,7 +3339,7 @@ document.addEventListener('pointerdown', (e) => { const d = $('#innhold [data-en
 const ENDR_GRUPPER = [
   ['Tjenester', [['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true], ['utvikling', 'Satt under utvikling', false]]],
   ['Tilganger', [['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true], ['enkelt', 'Enkelttilgang og synlighet', true], ['roller', 'Roller', true]]],
-  ['Annet', [['navn', 'Nytt navn', true], ['tekst', 'Beskrivelse og opplysninger', false], ['eiere', 'Tjenesteeiere', false]]],
+  ['Annet', [['navn', 'Nytt navn', false], ['tekst', 'Beskrivelse og opplysninger', false], ['eiere', 'Tjenesteeiere', false]]],
 ];
 const ENDRINGER = ENDR_GRUPPER.flatMap(([, valg]) => valg);
 const ENDR_NAVN = Object.fromEntries(ENDRINGER);
@@ -3519,7 +3519,7 @@ const kortDato = (dag) => norskDato(dag).replace(/ \d{4}$/, '');
 function dagensEndringer(linjer) {
   const liste = new Intl.ListFormat(adr.SPRAK === 'en' ? 'en-GB' : 'no'); // «no», for sprak.py bytter «nb» med «nn», og uten nynorsk i nettleseren blir det «and»
   const antall = (test) => new Set(linjer.filter(test).map((x) => x.id ?? x.navn)).size;
-  const [nye, borte, enkelt, pakker, tilgang, roller, navn] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'navn'].map((kat) => antall((x) => x.kat === kat));
+  const [nye, borte, enkelt, pakker, tilgang, roller] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller'].map((kat) => antall((x) => x.kat === kat));
   const statuser = [...new Set(linjer.filter((x) => x.kat === 'status').map((x) => x.tekst))].map((s) => [s, antall((x) => x.kat === 'status' && x.tekst === s)]); // «Ny status: Fullført»
   const hva = liste.format([
     nye && pl(nye, 'ny tjeneste', 'nye tjenester'),
@@ -3529,7 +3529,6 @@ function dagensEndringer(linjer) {
     ...statuser.map(([s, n]) => `${pl(n, 'tjeneste', 'tjenester')} satt til «${s.replace(/^.*?: /, '')}»`),
     enkelt && `endret enkelttilgang eller synlighet for ${pl(enkelt, 'tjeneste', 'tjenester')}`,
     roller && `endringer i ${pl(roller, 'rolle', 'roller')}`,
-    navn && `nytt navn på ${pl(navn, 'tjeneste, pakke eller rolle', 'tjenester, pakker og roller')}`,
   ].filter(Boolean));
   const per = new Map();
   for (const { eier } of linjer) if (eier) per.set(eier, (per.get(eier) || 0) + 1);
@@ -3685,9 +3684,9 @@ async function visEndringer(rute, nr) {
 <h1 class="h1" tabindex="-1">Endringer</h1>
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
 <div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><h2>Filter</h2>${ENDR_GRUPPER.map(([gruppe, valg]) => `<fieldset><legend>${esc(gruppe)}</legend>${valg.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>`).join('')}
-<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><button type="button" class="tf-lenkeknapp endr-hopp">Gå til filteret</button><span id="endr-status" role="status" aria-live="polite"></span></div>
+<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><span id="endr-status" role="status" aria-live="polite"></span></div>
 <section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
-<div id="endr-liste" class="tl"></div>
+<div class="endr-kolonner"><aside id="endr-filter-plass" aria-label="Filter"></aside><div id="endr-liste" class="tl"></div></div>
 </div>`;
   const bokser = [...document.querySelectorAll('[data-endr-filter] input')];
   const tegn = () => {
@@ -3703,16 +3702,15 @@ async function visEndringer(rute, nr) {
     tegn();
   };
   tegn();
-  $('.endr-hopp').addEventListener('click', () => bokser[0].focus()); // høyrekolonnen kommer etter hele listen
   const boks = $('[data-endr-filter]');
   boks.addEventListener('change', oppdater);
   boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open && !FILTER_HOYRE.matches) { boks.open = false; $('summary', boks).focus(); } });
   for (const [knapp, paa] of [['alle', true], ['ingen', false]]) $(`[data-endr-${knapp}]`).addEventListener('click', () => { for (const b of bokser) b.checked = paa; oppdater(); });
-  $('#hoyre').innerHTML = '<div class="inn" id="endr-filter-plass"></div>';
+  $('#hoyre').innerHTML = '';
   plasserEndringsfilter();
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
 }
-/** Filteret på Endringer står åpent i høyrekolonnen når det er plass til den, og ellers som en knapp over listen. */
+/** Filteret på Endringer står åpent til høyre for listen når det er plass, og ellers som en knapp over listen. */
 const FILTER_HOYRE = window.matchMedia('(min-width: 901px)');
 function plasserEndringsfilter() {
   const boks = $('[data-endr-filter]');

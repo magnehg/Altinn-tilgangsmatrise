@@ -1682,9 +1682,9 @@ const grafen = (side) => side.evaluate(() => {
   await br.evaluate(() => scrollTo(0, 1500)); await br.waitForTimeout(200);
   sjekk('Endringer: hele filteret kan nås når listen rulles i et lavt vindu', await br.evaluate(() => { const r = document.querySelector('.hoyre .endr-valg').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }));
   await br.evaluate(() => scrollTo(0, 0));
-  await br.setViewportSize({ width: 800, height: 900 });
   await br.click('.endr-panel label >> nth=0', { position: { x: 5, y: 18 } });
   sjekk('Endringer: et klikk ved kanten av brikken slår valget av', await br.evaluate(() => !document.querySelector('.endr-panel input').checked && !adr().includes('vis=ny')));
+  await br.setViewportSize({ width: 800, height: 900 });
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());

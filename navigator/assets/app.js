@@ -3335,12 +3335,13 @@ ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere p
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */
 // Nedtrekksmenyen med filterboksene lukkes ved trykk utenfor.
 document.addEventListener('pointerdown', (e) => { const d = $('#innhold [data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
-/** Kategoriene i loggen: [nøkkel, navn, vises fra start]. Nøklene settes av endringslogg() i verktoy/bygg-data-lib.php. */
-const ENDRINGER = [
-  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true], ['utvikling', 'Satt under utvikling', false],
-  ['enkelt', 'Enkelttilgang og synlighet', true], ['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true],
-  ['roller', 'Roller', true], ['navn', 'Nytt navn', true], ['eiere', 'Tjenesteeiere', false], ['tekst', 'Beskrivelse og opplysninger', false],
+/** Kategoriene i loggen i gruppene i filteret: [nøkkel, navn, vises fra start]. Nøklene settes av endringslogg() i verktoy/bygg-data-lib.php. */
+const ENDR_GRUPPER = [
+  ['Tjenester', [['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true], ['utvikling', 'Satt under utvikling', false]]],
+  ['Tilganger', [['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true], ['enkelt', 'Enkelttilgang og synlighet', true], ['roller', 'Roller', true]]],
+  ['Annet', [['navn', 'Nytt navn', true], ['tekst', 'Beskrivelse og opplysninger', false], ['eiere', 'Tjenesteeiere', false]]],
 ];
+const ENDRINGER = ENDR_GRUPPER.flatMap(([, valg]) => valg);
 const ENDR_NAVN = Object.fromEntries(ENDRINGER);
 const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
 const OBJEKTTYPE = { pakke: 'Tilgangspakke', tjeneste: 'Tjeneste', rolle: 'Rolle', eier: 'Tjenesteeier', omrade: 'Fullmaktsområde' };
@@ -3683,7 +3684,7 @@ async function visEndringer(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Endringer</h1>
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
-<div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><h2>Filter</h2><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
+<div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><h2>Filter</h2>${ENDR_GRUPPER.map(([gruppe, valg]) => `<fieldset><legend>${esc(gruppe)}</legend>${valg.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>`).join('')}
 <p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><button type="button" class="tf-lenkeknapp endr-hopp">Gå til filteret</button><span id="endr-status" role="status" aria-live="polite"></span></div>
 <section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
 <div id="endr-liste" class="tl"></div>

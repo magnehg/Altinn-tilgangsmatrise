@@ -2808,8 +2808,6 @@
  "Vis før og nå": "Show before and now",
  "Før": "Before",
  "Nå": "Now",
- "tjeneste, pakke eller rolle": null,
- "tjenester, pakker og roller": null,
  "Lagt til i tilgangspakken": "Added to the access package",
  "Tatt ut av tilgangspakken": "Removed from the access package",
  "Gis nå av rollen": "Now granted by the role",
@@ -2819,7 +2817,5 @@
  "Satt under utvikling": "Set to under development",
  "Nytt navn": "New name",
  "Beskrivelse og opplysninger": "Description and details",
- "nytt navn på {0}": "new names for {0}",
- "(min-width: 901px)": null,
- "Gå til filteret": "Go to the filter"
+ "(min-width: 901px)": null
 }

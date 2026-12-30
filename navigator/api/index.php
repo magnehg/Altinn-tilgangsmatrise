@@ -39,7 +39,8 @@
  *     referenceType ApplicationId eller MaskinportenScope), til ArchiMate-visningen i Datakart:
  *     { antall: { tjenester, app, scope, uten }, tjenester: { <id>: [{ type, referanse }] }, status: { <id>: 'utvikling' | 'ut' } }.
  *     status er tjenestene under utvikling og på vei ut (avviklet, trukket tilbake eller nedlagt), til «Status på pakkene». for= valideres, men filtrerer ikke.
- *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst }] (data/endringer.json).
+ *   GET /api/endringer  endringsloggen, nyeste først: [{ tid, kat, type, id, navn, eier, tekst, ref, endr }] (data/endringer.json).
+ *     De 1000 siste linjene, eller alle som gjelder ett objekt med objekt=<type>:<id> (tjeneste, pakke, rolle, eier eller omrade).
  *     for= tar bort endringer på det som bare gjelder den andre gruppen; er det ikke oppgitt hvem noe gjelder for, er det med.
  * Felles parametre:
  *   for=person|virksomhet  filtrerer områder/pakker på gruppetype, og søket (se /api/sok).
@@ -1272,8 +1273,11 @@ function rute_endringer(array $D): array
     $g = filtre()['gruppe'];
     $d = json_decode((string) @file_get_contents(datamappe() . '/endringer.json'), true);
     $logg = is_array($d['logg'] ?? null) ? $d['logg'] : [];
+    if (($objekt = param('objekt')) !== '') {
+        return endringer_for($D, $logg, $objekt);
+    }
     if ($g === null) {
-        return endringer_med_lenker($D, $logg);
+        return endringer_med_lenker($D, array_slice($logg, 0, 1000));
     }
     $pakker = $tjenester = [];
     foreach ($D['omradeliste'] as $o) {
@@ -1284,7 +1288,7 @@ function rute_endringer(array $D): array
             }
         }
     }
-    return endringer_med_lenker($D, array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
+    return endringer_med_lenker($D, array_slice(array_values(array_filter($logg, static function (array $x) use ($D, $g, $pakker, $tjenester): bool {
         $id = $x['id'] ?? '';
         if ($x['type'] === 'rolle') {
             return !isset($D['roller'][$id]) || rolle_gjelder($D['roller'][$id], $g);
@@ -1292,7 +1296,25 @@ function rute_endringer(array $D): array
         $i = ($x['type'] === 'pakke' ? $pakker : ($x['type'] === 'tjeneste' ? $tjenester : []))[$id] ?? [];
         $t = $x['type'] === 'tjeneste' ? $D['tjenester'][$id] ?? [] : [];
         return isset($i[$g]) || (empty($t['gjelderFor']) ? $i === [] : tjeneste_gjelder($t, $g));
-    })));
+    })), 0, 1000));
+}
+
+/** Alle linjene som gjelder eller nevner ett objekt («type:id»). For et fullmaktsområde: også pakkene i det, for en eier: også tjenestene. */
+function endringer_for(array $D, array $logg, string $objekt): array
+{
+    [$type, $id] = explode(':', $objekt, 2) + [1 => ''];
+    if (!in_array($type, ['tjeneste', 'pakke', 'rolle', 'eier', 'omrade'], true) || $id === '') {
+        throw new ApiFeil('Ugyldig verdi for «objekt». Bruk for eksempel pakke:lonn.', 400);
+    }
+    $med = [$objekt => true] + ($type === 'omrade' ? array_fill_keys(array_map(static fn($p) => "pakke:$p", $D['omrader'][$id]['pakker'] ?? []), true) : []);
+    return array_values(array_filter(endringer_med_lenker($D, $logg), static function (array $x) use ($type, $id, $med): bool {
+        foreach ([[$x['type'], $x['id']], ...$x['ref']] as $r) {
+            if (isset($med["$r[0]:$r[1]"])) {
+                return true;
+            }
+        }
+        return $type === 'eier' && $x['eierId'] === $id;
+    }));
 }
 
 /** Navnet på et objekt i dataene (type: pakke, tjeneste, rolle, eier eller omrade), eller null når det ikke finnes. */
@@ -1325,9 +1347,13 @@ function endringer_med_lenker(array $D, array $logg): array
                 }
             }
         } else {
-            $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2]], $x['ref'] ?? []);
+            // Linjer fra før 0.32.0 sier ikke om objektet kom til eller falt bort. Har linjen bare én ledetekst, gjelder den alle.
+            $retning = preg_match_all('/(?:^|\. )(Lagt til:|Gis nå av|Tatt ut:|Gis ikke lenger av|Endrede handlinger for) /u', $x['tekst'], $m) === 1
+                ? ['Lagt til:' => '+', 'Gis nå av' => '+', 'Tatt ut:' => '-', 'Gis ikke lenger av' => '-'][$m[1][0]] ?? '' : '';
+            $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2], $r[3] ?? $retning], $x['ref'] ?? []);
         }
-        return sprak() === null ? $x : sprak_logg($D, $x);
+        $kat = endringskategori($x);
+        return ['kat' => $kat] + (sprak() === null ? $x : sprak_logg($D, $x));
     }, $logg);
 }
 

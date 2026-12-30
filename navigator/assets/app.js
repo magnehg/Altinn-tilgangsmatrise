@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.31.3';
+const APPVERSJON = '0.32.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -2241,18 +2241,18 @@ ${d.paaBokmaal ? `<p class="sprak-info">${ikon.info}<span>Teksten vises på bokm
 ${t.synlig === false ? `<p class="varsel">${ikon.info}<span>Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</span></p>` : ''}
 <p class="til-kart">${kartLenke('tjeneste', t.id)}${folgKnapper('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
 ${fakta([[d.gisAv.pakker.length, 'Tilgangspakker'], [roller.length, 'Roller med direkte tilgang'], [handlinger.size, 'Ulike handlinger'], [t.enkeltvis ? 'Ja' : 'Nei', 'Kan delegeres enkeltvis', true, t.enkeltvis ? '#/enkelttilganger' : null]])}
-<div id="nytt"></div>
 <section class="kort" aria-labelledby="gp-t"><div class="kort-hode"><h2 id="gp-t">Gis av tilgangspakker</h2><span class="sum">${tallmerker(pl(d.gisAv.pakker.length, 'pakke', 'pakker'))}</span>${forklaring}</div>
 ${d.gisAv.pakker.length ? `<ul class="radliste">${d.gisAv.pakker.map((p) => `<li><a class="rad" href="${lenke('pakke', p.id, t.id)}">${radInn('pakke', `<span class="rad-tekst"><span class="rad-tittel">${esc(p.navn)}</span><span class="rad-under">${esc(tilstand.omradeNavn[p.omrade] || p.omrade)}</span></span>${hlBrikker(p.handlinger, girTekst(p.navn, p.handlinger))}`)}</a></li>`).join('')}</ul>` : `<p class="mer">Ingen tilgangspakker gir denne tjenesten med innstillingene du har valgt.</p>`}
 </section>
 ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort-hode"><h2 id="gr-t">Roller med direkte tilgang</h2><span class="sum">${tallmerker(pl(roller.length, 'rolle', 'roller'))}</span></div>
 <ul class="radliste">${roller.map((r) => `<li><a class="rad" href="${lenke('rolle', r.id)}">${radInn(rolleType(r), `<span class="rad-tekst" title="${esc(rolleEtikett(r))}"><span class="rad-tittel">${esc(r.navn)}</span><span class="rad-under">${esc(r.visningskilde || r.kilde)}</span></span>${hlBrikker(r.handlinger, girTekst(r.navn, r.handlinger))}`)}</a></li>`).join('')}</ul></section>` : ''}
+<div id="nytt"></div>
 </div>`;
   const spor = sporing(d.gisAv.pakker, roller);
   if (spor) $('#innhold .inn').append(spor);
   $('#hoyre').replaceChildren(tjenestePanel(d, { utenTittel: true }));
   tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel, no: paaNorsk(t.id) }]);
-  fyllNytt(nr, 'tjeneste', t.id);
+  fyllNytt(nr, 'tjeneste', t.id, [], d.detaljer);
 }
 
 /* ---------- sporing: rolle → tilgangspakke → tjeneste, på siden for en tjeneste ---------- */
@@ -3334,12 +3334,12 @@ ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere p
 
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */
 // Nedtrekksmenyen med filterboksene lukkes ved trykk utenfor.
-document.addEventListener('pointerdown', (e) => { const d = $('[data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
+document.addEventListener('pointerdown', (e) => { const d = $('#innhold [data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
 /** Kategoriene i loggen: [nøkkel, navn, vises fra start]. Nøklene settes av endringslogg() i verktoy/bygg-data-lib.php. */
 const ENDRINGER = [
-  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true],
+  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true], ['utvikling', 'Satt under utvikling', false],
   ['enkelt', 'Enkelttilgang og synlighet', true], ['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true],
-  ['roller', 'Roller', true], ['eiere', 'Tjenesteeiere', true], ['tekst', 'Navn og beskrivelser', false],
+  ['roller', 'Roller', true], ['navn', 'Nytt navn', true], ['eiere', 'Tjenesteeiere', false], ['tekst', 'Beskrivelse og opplysninger', false],
 ];
 const ENDR_NAVN = Object.fromEntries(ENDRINGER);
 const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
@@ -3473,7 +3473,7 @@ function samleEndringer(logg) {
   const poster = new Map();
   for (const x of logg) {
     const dag = osloDag.format(new Date(x.tid));
-    const nokkel = JSON.stringify([dag, x.kat, x.eier, x.tekst, x.type === 'tjeneste' ? '' : x.navn, x.kat === 'ny' ? null : x.ref]);
+    const nokkel = JSON.stringify([dag, x.kat, x.eier, x.tekst, x.type === 'tjeneste' ? '' : x.navn, x.kat === 'ny' ? null : x.ref, x.endr]);
     if (!poster.has(nokkel)) poster.set(nokkel, { dag, kat: x.kat, eier: x.eier, tekst: x.tekst, linjer: [] });
     poster.get(nokkel).linjer.push(x);
   }
@@ -3501,7 +3501,14 @@ function endrTekst(x) {
     html += esc(tekst.slice(pos, i)) + objekt(r);
     pos = i + r[2].length;
   }
-  return [html + esc(tekst.slice(pos)), rest.length ? `<details><summary>Vis ${pl(rest.length, 'til', 'til')}</summary><ul>${rest.map((r) => `<li>${objekt(r)}</li>`).join('')}</ul></details>` : ''];
+  const flere = rest.length ? `<details><summary>Vis ${pl(rest.length, 'til', 'til')}</summary><ul>${rest.map((r) => `<li>${objekt(r)}</li>`).join('')}</ul></details>` : '';
+  return [html + esc(tekst.slice(pos)), flere + forOgNaa((x.endr || []).filter((e) => e.length > 1))];
+}
+/** Det som sto før, og det som står nå: endr = [[hva, før, nå, står på bokmål], …]. */
+function forOgNaa(endr) {
+  if (!endr.length) return '';
+  const del = (navn, t, no) => `<dt>${navn}</dt><dd${no && t ? ' lang="no"' : ''}>${t ? esc(t) : '<i>Ikke oppgitt</i>'}</dd>`;
+  return `<details class="for-naa"><summary>Vis før og nå</summary>${endr.map(([hva, for_, naa, no]) => `<p><strong>${esc(hva)}</strong></p><dl translate="no" data-tu-ekstra>${del('Før', for_, no)}${del('Nå', naa, no)}</dl>`).join('')}</details>`;
 }
 /** Linjen under navnet. Delene er HTML. */
 const endrUnder = (...deler) => { const t = deler.filter(Boolean).join(' · '); return t && `<span class="endr-under" translate="no" data-tu-ekstra>${t}</span>`; };
@@ -3511,7 +3518,7 @@ const kortDato = (dag) => norskDato(dag).replace(/ \d{4}$/, '');
 function dagensEndringer(linjer) {
   const liste = new Intl.ListFormat(adr.SPRAK === 'en' ? 'en-GB' : 'no'); // «no», for sprak.py bytter «nb» med «nn», og uten nynorsk i nettleseren blir det «and»
   const antall = (test) => new Set(linjer.filter(test).map((x) => x.id ?? x.navn)).size;
-  const [nye, borte, enkelt, pakker, tilgang, roller, eiere] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere'].map((kat) => antall((x) => x.kat === kat));
+  const [nye, borte, enkelt, pakker, tilgang, roller, navn] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'navn'].map((kat) => antall((x) => x.kat === kat));
   const statuser = [...new Set(linjer.filter((x) => x.kat === 'status').map((x) => x.tekst))].map((s) => [s, antall((x) => x.kat === 'status' && x.tekst === s)]); // «Ny status: Fullført»
   const hva = liste.format([
     nye && pl(nye, 'ny tjeneste', 'nye tjenester'),
@@ -3521,7 +3528,7 @@ function dagensEndringer(linjer) {
     ...statuser.map(([s, n]) => `${pl(n, 'tjeneste', 'tjenester')} satt til «${s.replace(/^.*?: /, '')}»`),
     enkelt && `endret enkelttilgang eller synlighet for ${pl(enkelt, 'tjeneste', 'tjenester')}`,
     roller && `endringer i ${pl(roller, 'rolle', 'roller')}`,
-    eiere && `endringer hos ${pl(eiere, 'tjenesteeier', 'tjenesteeiere')}`,
+    navn && `nytt navn på ${pl(navn, 'tjeneste, pakke eller rolle', 'tjenester, pakker og roller')}`,
   ].filter(Boolean));
   const per = new Map();
   for (const { eier } of linjer) if (eier) per.set(eier, (per.get(eier) || 0) + 1);
@@ -3544,7 +3551,8 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const UKEDAGER = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag']; // nettleserne mangler nynorsk
 const ukedag = (iso) => UKEDAGER[new Date(iso.slice(0, 10)).getUTCDay()];
-const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
+/** «onsdag 30 des 2026» som et kalenderblad, og hele måneden for skjermlesere. */
+const tlDato = (iso) => `<span class="tl-ukedag">${ukedag(iso)}</span> ${norskDato(iso).replace(/^(\d+)\.? (...)(\S*) (.*)$/, '<b>$1</b> <span aria-hidden="true">$2 $4</span><span class="skjult">$2$3 $4</span>')}`;
 const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
   const dager = new Map();
@@ -3618,10 +3626,11 @@ function tegnEndringsgraf(el, logg, valgt) {
   glider.addEventListener('keydown', (e) => { if (e.key === 'Enter') gaTil(); });
   vis();
 }
-/** «Nytt og endringer» på siden til et objekt: innleggene som lenker til det, og linjene i loggen som gjelder eller nevner det.
- *  Fylles inn i #nytt etter at siden er tegnet. pakker: for et fullmaktsområde, id-ene til pakkene i området. */
-async function fyllNytt(nr, type, id, pakker = []) {
-  const [logg, innlegg] = await Promise.all([hentEndringer({ filtre: false }).catch(() => []), hentInnlegg().then((d) => d.innlegg).catch(() => [])]);
+/** «Historikk» på siden til et objekt: innleggene som lenker til det, og linjene i loggen som gjelder eller nevner det.
+ *  Fylles inn i #nytt etter at siden er tegnet. pakker: for et fullmaktsområde, id-ene til pakkene i området.
+ *  detaljer: for en tjeneste, feltene med datoene fra Altinn, så historikken også dekker tiden før loggen. */
+async function fyllNytt(nr, type, id, pakker = [], detaljer = []) {
+  const [logg, innlegg] = await Promise.all([hentEndringer({ filtre: false, ekstra: { objekt: `${type}:${id}` } }).catch(() => []), hentInnlegg().then((d) => d.innlegg).catch(() => [])]);
   const boks = $('#nytt');
   if (nr !== tilstand.teller || !boks) return;
   const selv = (t, i) => t === type && i === id;
@@ -3634,14 +3643,25 @@ async function fyllNytt(nr, type, id, pakker = []) {
       const [tekst, rest] = endrTekst(x.kat === 'ny' ? { ...x, ref: [] } : x); // hva som gir tjenesten nå, står lenger ned på siden
       rader.push([x.tid, `<span>${[hva, tekst].filter(Boolean).join('. ')}</span>${rest}`, objektIkon(x.type, x.id)]);
     } else if (gjelder(x.type, x.id) || (type === 'eier' && x.eierId === id) || (x.ref || []).some((r) => gjelder(r[0], r[1]))) {
-      rader.push([x.tid, endrNavn(x) + endrDetaljer(x, hva), objektIkon(x.type, x.id)]);
+      // Pakken fikk tjenesten: på siden til tjenesten står det «Lagt til i tilgangspakken Lønn».
+      const r = (x.ref || []).find((y) => selv(y[0], y[1])), retning = r && r[3];
+      const lagt = retning && { pakke: { '+': 'Lagt til i tilgangspakken', '-': 'Tatt ut av tilgangspakken' }, rolle: { '+': 'Gis nå av rollen', '-': 'Gis ikke lenger av rollen' } }[x.type];
+      rader.push([x.tid, lagt ? `<span>${lagt[retning]} ${endrNavn(x)}</span>` : endrNavn(x) + endrDetaljer(x, hva), objektIkon(x.type, x.id)]);
     }
+  }
+  // Datoene fra Altinn, når loggen ikke har noe eget om tjenesten den dagen.
+  const dager = new Set(logg.filter((x) => selv(x.type, x.id)).map((x) => osloDag.format(new Date(x.tid))));
+  for (const [felt, tekst] of [['createdAt', 'Registrert i Altinn'], ['updatedAt', 'Sist oppdatert i Altinn. Altinn oppgir ikke hva som ble endret.']]) {
+    const tid = detaljer.find((d) => d.felt === felt)?.verdi, dag = tid && osloDag.format(new Date(tid));
+    if (!tid || dager.has(dag)) continue;
+    dager.add(dag);
+    rader.push([tid, tekst, objektIkon(type, id)]);
   }
   if (!rader.length) return;
   rader.sort((a, b) => new Date(b[0]) - new Date(a[0]));
   const liste = (l) => `<ul>${l.map(([tid, html, ik]) => `<li><time class="endr-kat" datetime="${esc(tid)}">${norskDato(osloDag.format(new Date(tid)))}</time><div class="nytt-rad">${ik}<div>${html}</div></div></li>`).join('')}</ul>`;
   const vist = rader.length > 4 ? 3 : 4; // aldri «Vis 1 til»
-  boks.innerHTML = `<section class="kort endr-dag" aria-labelledby="nytt-t"><div class="kort-hode"><h2 id="nytt-t">Nytt og endringer</h2><span class="sum">${tallmerker(fmt(rader.length))}</span></div>
+  boks.innerHTML = `<section class="kort endr-dag" aria-labelledby="nytt-t"><div class="kort-hode"><h2 id="nytt-t">Historikk</h2><span class="sum">${tallmerker(fmt(rader.length))}</span></div>
 ${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-flere"><summary>Vis ${fmt(rader.length - vist)} til</summary>${liste(rader.slice(vist))}</details>` : ''}</section>`;
 }
 /** «Nytt for deg» på Min side: endringene i det brukeren følger (GET /api/konto/nytt), og de siste innleggene. */
@@ -3664,7 +3684,7 @@ async function visEndringer(rute, nr) {
 <h1 class="h1" tabindex="-1">Endringer</h1>
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
 <div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
-<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><span id="endr-status" role="status" aria-live="polite"></span></div>
+<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><button type="button" class="tf-lenkeknapp endr-hopp">Gå til filteret</button><span id="endr-status" role="status" aria-live="polite"></span></div>
 <section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
 <div id="endr-liste" class="tl"></div>
 </div>`;
@@ -3682,16 +3702,28 @@ async function visEndringer(rute, nr) {
     tegn();
   };
   tegn();
+  $('.endr-hopp').addEventListener('click', () => bokser[0].focus()); // høyrekolonnen kommer etter hele listen
   const boks = $('[data-endr-filter]');
   boks.addEventListener('change', oppdater);
-  boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open) { boks.open = false; $('summary', boks).focus(); } });
+  boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open && !FILTER_HOYRE.matches) { boks.open = false; $('summary', boks).focus(); } });
   for (const [knapp, paa] of [['alle', true], ['ingen', false]]) $(`[data-endr-${knapp}]`).addEventListener('click', () => { for (const b of bokser) b.checked = paa; oppdater(); });
-  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om endringene</span></p><div class="panel">
+  $('#hoyre').innerHTML = `<div class="inn"><div id="endr-filter-plass"><p class="etikett"><span>Filter</span></p></div><p class="etikett"><span>Om endringene</span></p><div class="panel">
 <p>tilganger.no sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget. Listen følger «Data for» i Innstillinger.</p>
+<p>Her står de 1000 siste endringene. Hele historikken til en tjeneste, pakke eller rolle står på siden til den.</p>
 <p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
 <p><a href="#/tips">Nyheter, tips og triks</a></p></div></div>`;
+  plasserEndringsfilter();
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
 }
+/** Filteret på Endringer står åpent i høyrekolonnen når det er plass til den, og ellers som en knapp over listen. */
+const FILTER_HOYRE = window.matchMedia('(min-width: 901px)');
+function plasserEndringsfilter() {
+  const boks = $('[data-endr-filter]');
+  if (!boks) return;
+  boks.open = FILTER_HOYRE.matches;
+  if (FILTER_HOYRE.matches) $('#endr-filter-plass').append(boks); else $('.endr-linje').prepend(boks);
+}
+FILTER_HOYRE.addEventListener('change', plasserEndringsfilter);
 async function visTips(rute, nr) {
   if (rute.skriv) innleggBuffer.lofte = null; // det som redigeres, må være det siste
   const d = await hentInnlegg();

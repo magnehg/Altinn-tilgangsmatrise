@@ -1407,7 +1407,7 @@ foreach (['meta' => ['hentet' => $nyTid], 'pakker' => [['id' => 'lonn', 'omrade'
     'tjenester' => ['t-skd' => ['eier' => 'Skatteetaten'], 't1' => ['eier' => 'NAV']], 'tilganger' => ['t1' => ['pakke:lonn' => ['read']]],
     'endringer' => ['logg' => [$l('pakker', 'pakke', 'lonn', 'Lønn', 'Lagt til: Abc'), $l('ny', 'tjeneste', 't1', 'Ny i lønn', ''), $l('borte', 'tjeneste', 'x', 'Borte fra lønn', 'Ble gitt av: Lønn', [['pakke', 'lonn', 'Lønn']]),
         $l('pakker', 'pakke', 'annen', 'Annen pakke', 'Lagt til: S', [['tjeneste', 't-skd', 'S']]), $l('status', 'tjeneste', 'y', 'Uvedkommende', 'Ny status', [], 'NAV'),
-        $l('pakker', 'pakke', 'lonn', 'Gammel linje', 'x', [], null, '2020-01-01T00:00:00+00:00')]]] as $navn => $d) {
+        $l('tekst', 'tjeneste', 't-skd', 'Bare ny beskrivelse', 'Ny beskrivelse', [], 'Skatteetaten'), $l('pakker', 'pakke', 'lonn', 'Gammel linje', 'x', [], null, '2020-01-01T00:00:00+00:00')]]] as $navn => $d) {
     file_put_contents("$DM/$navn.json", json_encode($d));
 }
 $VK = $KONFIG + ['basisUrl' => 'https://tilganger.eksempel.no/', 'utvikling' => true];
@@ -1424,7 +1424,7 @@ sjekk('varselet sendes etter kl. 07, ikke to ganger, ikke om natta, og en feilet
 $brev = siste_epost($FOLG);
 sjekk('e-posten har endringene i pakken, nye og fjernede tjenester i den, og alt hos eieren', substr_count((string) file_get_contents("$LAGRING/epost.logg"), "Til: $FOLG\n") === $forN + 1
     && str_contains($brev, 'Emne: 4 endringer') && str_contains($brev, "Tilgangspakke: Lønn\n  Lagt til: Abc\n  https://tilganger.eksempel.no/#/pakke/lonn")
-    && str_contains($brev, 'Ny i lønn') && str_contains($brev, 'Borte fra lønn') && str_contains($brev, 'Annen pakke') && !str_contains($brev, 'Uvedkommende') && !str_contains($brev, 'Gammel linje'), $brev);
+    && str_contains($brev, 'Ny i lønn') && str_contains($brev, 'Borte fra lønn') && str_contains($brev, 'Annen pakke') && !str_contains($brev, 'Uvedkommende') && !str_contains($brev, 'Bare ny beskrivelse') && !str_contains($brev, 'Gammel linje'), $brev);
 $frist = fn(string $h, string $t): string => $drift($VK, 'echo date("Y-m-d H:i", r_varsel_frist("' . $h . '", (new DateTime("' . $t . '", new DateTimeZone("Europe/Oslo")))->getTimestamp()));', '', '-d date.timezone=Europe/Oslo');
 sjekk('fristen er kl. 07 hver dag eller mandag, også over sommertid', [$frist('daglig', '2026-12-30 06:59'), $frist('daglig', '2026-12-30 07:00'), $frist('ukentlig', '2026-12-28 06:59'), $frist('ukentlig', '2026-12-28 07:00'), $frist('ukentlig', '2027-03-28 12:00'), $frist('ukentlig', '2027-04-04 23:00')]
     === ['2026-12-29 07:00', '2026-12-30 07:00', '2026-12-21 07:00', '2026-12-28 07:00', '2027-03-22 07:00', '2027-03-29 07:00']);

@@ -78,12 +78,25 @@ $linjer = array_map(static fn($x) => $x['kat'] . '|' . ($x['id'] ?? '-') . '|' .
 sjekk('hver kategori får sin linje; tekniske roller logges ikke, og en ny tjeneste gir ikke linje på pakken', $linjer === ['status|a|A|Ny status: Fullført', 'enkelt|a|A|Kan nå gis som enkelttilgang',
     'tilgang|a|A|Endrede handlinger for Daglig leder', 'tilgang|b|Bedre B|Gis nå av Daglig leder', 'ny|d|D|Under utvikling', 'borte|c|C|', 'pakker|p1|Lønn|Lagt til: Bedre B',
     'tekst|b|Bedre B|Nytt navn, het før «B»'], implode("\n", $linjer));
-sjekk('linjene sier hvilke objekter de nevner', array_column($el, 'ref') === [[], [], [['rolle', 'dagl', 'Daglig leder']], [['rolle', 'dagl', 'Daglig leder']], [], [], [['tjeneste', 'b', 'Bedre B']], []],
+sjekk('linjene sier hvilke objekter de nevner', array_column($el, 'ref') === [[], [], [['rolle', 'dagl', 'Daglig leder', '']], [['rolle', 'dagl', 'Daglig leder', '+']], [], [], [['tjeneste', 'b', 'Bedre B', '+']], []],
     json_encode(array_column($el, 'ref')));
 [$tk, $rf] = Navigatoren\Bygg\endringstekst(['Lagt til:' => array_map(static fn($i) => ['pakke', "p$i", "P$i"], range(1, 8)), 'Tatt ut:' => [['pakke', 'x', 'X']]]);
 sjekk('objektene som ikke får plass i teksten, står sist', $tk === 'Lagt til: P1, P2, P3, P4, P5 og 3 til. Tatt ut: X' && array_column($rf, 1) === ['p1', 'p2', 'p3', 'p4', 'p5', 'x', 'p6', 'p7', 'p8'], $tk . json_encode($rf));
-$etter['endringer'] = ['status' => [], 'logg' => array_fill(0, 1000, $el[0])];
-sjekk('loggen har høyst 1000 linjer', count(Navigatoren\Bygg\endringslogg($for, $etter)['logg']) === 1000);
+sjekk('endrede handlinger har det som gjaldt før, og det som gjelder nå', ($el[2]['endr'] ?? null) === [['Daglig leder', 'Les', 'Les, Skriv']], json_encode($el[2]));
+$etter['endringer'] = ['status' => [], 'logg' => array_fill(0, 1500, $el[0])];
+sjekk('loggen beholder alle linjene', count(Navigatoren\Bygg\endringslogg($for, $etter)['logg']) > 1500);
+// Alle feltene på tjenesten, og hele beskrivelsen
+$felt = static fn(string $k, string $navn, string $v): array => ['felt' => $k, 'etikett' => $navn, 'type' => 'tekst', 'verdi' => $v];
+$post = static fn(array $f): array => ['kilde' => 'x', 'felt' => array_column($f, 'verdi', 'felt'), 'detaljer' => $f];
+$gfil = tempnam(sys_get_temp_dir(), 'felt');
+file_put_contents($gfil, json_encode($gd = ['a' => $post([$felt('description', 'Beskrivelse', 'Gammel, {"kilde": tekst'), $felt('homepage', 'Nettside', 'x.no'), $felt('versionId', 'Versjons-id', '1'), $felt('contactPoints', 'Kontaktpunkter', 'kari@x.no')]),
+    'b' => $post([$felt('homepage', 'Nettside', 'y.no')])], JSON_UNESCAPED_UNICODE));
+sjekk('feltendringer: samme detaljer gir ingen endringer', Navigatoren\Bygg\feltendringer($gd, $gfil) === []);
+$fe = Navigatoren\Bygg\feltendringer(['a' => $post([$felt('description', 'Beskrivelse', 'Ny'), $felt('versionId', 'Versjons-id', '2'), $felt('contactPoints', 'Kontaktpunkter', 'ola@x.no')]), 'b' => $gd['b']], $gfil);
+unlink($gfil);
+sjekk('feltendringer: før og nå, uten interne numre og uten hvem kontaktpersonen var', $fe === ['a' => [['description', 'Beskrivelse', 'Gammel, {"kilde": tekst', 'Ny'], ['contactPoints', 'Kontaktpunkter'], ['homepage', 'Nettside', 'x.no', '']]], json_encode($fe));
+$el = Navigatoren\Bygg\endringslogg($for, $for, $fe)['logg'];
+sjekk('tjenesten får én linje for alle feltene', count($el) === 1 && $el[0]['tekst'] === 'Ny beskrivelse. Endret: Kontaktpunkter, Nettside' && $el[0]['endr'][0] === ['Beskrivelse', 'Gammel, {"kilde": tekst', 'Ny'] && $el[0]['endr'][1] === ['Kontaktpunkter'], json_encode($el));
 
 echo "Tidsplanen for datahentingen og policyfilen (uten server)\n";
 $oslo = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Europe/Oslo')))->getTimestamp();
@@ -1025,7 +1038,9 @@ sjekk('data/kart.json er stengt', hent('GET', '/data/kart.json')['status'] === 4
 
 $x = hent('GET', '/api/endringer');
 $kat = array_unique(array_column($x['json'] ?? [], 'kat'));
-sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst']) === []
+sjekk('endringskategori: «Under utvikling» og nytt navn har egne kategorier, og én linje med nytt navn og ny beskrivelse regnes som nytt navn', array_map(static fn($k, $t) => endringskategori(['kat' => $k, 'tekst' => $t]),
+    ['status', 'status', 'tekst', 'tekst', 'ny'], ['Ny status: Under utvikling', 'Ny status: Fullført', 'Nytt navn (før: A). Ny beskrivelse', 'Ny beskrivelse', '']) === ['utvikling', 'status', 'navn', 'tekst', 'ny']);
+sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst', 'utvikling', 'navn']) === []
     && array_column($x['json'], 'tid') === (static function (array $t) { rsort($t); return $t; })(array_column($x['json'], 'tid')), json_encode($kat));
 $eierIder = array_merge(...array_map(static fn($e) => [$e['navn'] => $e['id']], hent('GET', '/api/tjenester')['json']['eiere']));
 $nyMedPakke = array_values(array_filter($x['json'], static fn($e) => $e['kat'] === 'ny' && $e['ref'] !== []));

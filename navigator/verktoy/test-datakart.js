@@ -1675,12 +1675,17 @@ const grafen = (side) => side.evaluate(() => {
   await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
   sjekk('bunnteksten har knapper til Altinn og Facebook-siden, som åpnes i nytt vindu', await br.evaluate(() => [...document.querySelectorAll('.bunn-knapper a')].map((x) => x.textContent + ' ' + new URL(x.href).hostname + ' ' + x.target + ' ' + x.rel).join('|')) === 'Altinn (åpnes i nytt vindu) www.altinn.no _blank noopener|Facebook (åpnes i nytt vindu) www.facebook.com _blank noopener');
   sjekk('bunnteksten har lenker til Om tjenesten, Nyheter, tips og triks, Endringer og Gi tilbakemelding', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => adr(x.getAttribute('href'))).join()) === '#/om,#/tips,#/endringer,#/tilbakemelding');
+  sjekk('Endringer: filteret står åpent i høyrekolonnen, og «Gå til filteret» flytter fokus dit', await br.isVisible('.hoyre .endr-panel') && await br.evaluate(() => { document.querySelector('.endr-hopp').click(); return document.activeElement === document.querySelector('.endr-panel input'); }));
+  sjekk('Endringer: beskrivelser, tjenesteeiere og «Under utvikling» er ikke valgt fra start', await br.evaluate(() => [...document.querySelectorAll('.endr-panel input:not(:checked)')].map((x) => x.value).join()) === 'utvikling,eiere,tekst');
+  sjekk('Endringer: datoen har ikke punktum, kort måned, og hele måneden for skjermlesere', await br.evaluate(() => { if (!/^\d+$/.test(document.querySelector('.tl-dato b').textContent)) return false; const [kort, hel] = [...document.querySelectorAll('.tl-dato b ~ span')].map((x) => x.textContent); return /^\S{3} \d{4}$/.test(kort) && hel.startsWith(kort.slice(0, 3)) && hel.endsWith(kort.slice(3)); }), await br.locator('.tl-dato').first().innerText());
+  await br.setViewportSize({ width: 800, height: 900 });
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());
   await br.keyboard.press('Escape'); ef.push(await br.isVisible('.endr-panel'), await br.evaluate(() => document.activeElement.tagName));
-  sjekk('Endringer: filteret er lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
-  // lenkene i endringsloggen og «Nytt og endringer» på siden til en pakke
+  sjekk('Endringer: på smal skjerm er filteret lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
+  await br.setViewportSize({ width: 1280, height: 720 });
+  // lenkene i endringsloggen og «Historikk» på siden til en pakke
   {
     const es = await bk.newPage();
     const tid = '2026-12-01T10:00:00+00:00';
@@ -1705,15 +1710,18 @@ const grafen = (side) => side.evaluate(() => {
     for (let i = 0; i < 2; i++) { await es.keyboard.press('ArrowLeft'); graf.push(await es.getAttribute('.graf input', 'aria-valuetext')); }
     sjekk('Endringer: grafen har alle dagene, også de uten endringer', graf.join() === 'tirsdag 1. desember: 3 endringer,mandag 30. november: 0 endringer,søndag 29. november: 1 endring', graf.join());
     // forsiden: én linje per dag. Samme tjeneste to ganger telles én gang, og lenken går til dagen i loggen
-    linjer.push({ ...linjer[0], kat: 'status', tekst: 'Ny status: Fullført' }, { ...linjer[0], kat: 'pakker', type: 'pakke', id: 'p0' }, { ...linjer[0], kat: 'borte', id: null, navn: 'Prøve E' }, { ...linjer[0], kat: 'tekst', id: 'prove-f' });
+    linjer.push({ ...linjer[0], kat: 'status', tekst: 'Ny status: Fullført' }, { ...linjer[0], kat: 'pakker', type: 'pakke', id: 'p0' }, { ...linjer[0], kat: 'borte', id: null, navn: 'Prøve E' }, { ...linjer[0], kat: 'tekst', id: 'prove-f' }, { ...linjer[0], kat: 'navn', id: 'prove-g' });
     await es.goto(BASIS + '/'); await es.waitForSelector('#forside-endr-t');
     const dager = await es.evaluate(() => [...document.querySelectorAll('[aria-labelledby="forside-endr-t"] li')].map((x) => [...x.children].map((y) => y.textContent).join(': ')).join(' | '));
-    sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste og 1 tjeneste satt til «Fullført»: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
+    sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste, 1 tjeneste satt til «Fullført» og nytt navn på 1 tjeneste, pakke eller rolle: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
     await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2)', { force: true }); await es.waitForSelector('#endr-liste section');
     sjekk('forsiden: hele listen med siste endringer er én lenke til Endringer', new URL(es.url()).pathname === '/endringer', es.url());
     await es.goto(BASIS + '/#/pakke/regnskapsforer-lonn'); await es.waitForSelector('#nytt li');
-    sjekk('Nytt og endringer: hver rad har ikon', await es.evaluate(() => { const n = document.querySelectorAll('#nytt li > time').length; return n > 0 && document.querySelectorAll('#nytt .nytt-rad > .rad-ik svg').length === n; }));
-    sjekk('Nytt og endringer: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));
+    sjekk('Historikk: hver rad har ikon', await es.evaluate(() => { const n = document.querySelectorAll('#nytt li > time').length; return n > 0 && document.querySelectorAll('#nytt .nytt-rad > .rad-ik svg').length === n; }));
+    sjekk('Historikk: siden til pakken viser tjenesten som er ny i den', /Prøve B/.test(await es.textContent('#nytt')) && !/Prøve A/.test(await es.textContent('#nytt')), await es.textContent('#nytt'));
+    await es.goto(BASIS + '/#/tjeneste/ske-innrapportering-amelding'); await es.waitForFunction(() => document.querySelector('#nytt-t')?.textContent === 'Historikk');
+    const hist = await es.$$eval('#nytt li', (l) => l.map((x) => x.textContent.trim()));
+    sjekk('Historikk på siden til en tjeneste: datoene fra Altinn, nyeste først', /Sist oppdatert i Altinn/.test(hist.at(-2)) && /^15\. desember 2025\s*Registrert i Altinn$/.test(hist.at(-1)), hist.join(' | '));
     await es.close();
   }
   // figuren på forsiden har ingen egen bryter; et gammelt lagret valg ryddes bort. «Nullstill» gjelder kartet.

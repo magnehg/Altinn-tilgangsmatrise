@@ -158,7 +158,20 @@ function sprak_logg(array $D, array $x): array
         $t = strtr($t, $faste);
         $x['tekst'] = (string) preg_replace_callback('/ og (\d+) til(?=\. |$)/u', static fn($m) => tr_tekst($m[0]), $t);
     } else {
-        $x['tekst'] = implode('. ', array_map('tr_tekst', explode('. ', $x['tekst'])));
+        $x['tekst'] = implode('. ', array_map(static fn($t) => str_starts_with($t, 'Endret: ')
+            ? tr_tekst('Endret:') . ' ' . implode(', ', array_map('tr_tekst', explode(', ', substr($t, 8)))) : tr_tekst($t), explode('. ', $x['tekst'])));
+    }
+    foreach ($x['endr'] ?? [] as $i => $e) {
+        $x['endr'][$i][0] = $bytt[$e[0]] ?? tr_tekst($e[0]);
+        // Koder som «Les, Skriv» og «Ja» oversettes. Tekster fra Altinn står som de er.
+        foreach (array_slice($e, 1, null, true) as $j => $v) {
+            $deler = explode(', ', $v);
+            if ($v !== '' && array_diff_key(array_flip($deler), $ord)) {
+                $x['endr'][$i][3] = true; // står på bokmål
+            } elseif ($v !== '') {
+                $x['endr'][$i][$j] = implode(', ', array_map(static fn($d) => $ord[$d], $deler));
+            }
+        }
     }
     return $x;
 }

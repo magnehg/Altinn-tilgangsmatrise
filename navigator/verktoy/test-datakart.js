@@ -5294,13 +5294,15 @@ const grafen = (side) => side.evaluate(() => {
       await s.context().close();
     }
 
-    // Ditt arbeidsområde: rekkefølgen på skjermen er rekkefølgen i dokumentet
+    // Ditt arbeidsområde: rekkefølgen i dokumentet er navn, konto, innstillinger (og språk til slutt på smal skjerm, som på de andre sidene).
+    // Bred skjerm: alt på samme linje i den rekkefølgen. Under 800 px: innstillingene ved navnet, og språket ved kontoen på linjen under.
     for (const bredde of [1024, 800, 600, 390, 320]) {
       const s = await nySide({ viewport: { width: bredde, height: 844 } });
       await s.goto(BASIS + '/#/roller'); await s.waitForSelector('.roller-modus #innhold .h1'); await rolig(s);
-      const o = await s.evaluate(() => { const l = ['.merke', '#roller-konto', '#innst-knapp'].map((q) => document.querySelector(q)); const r = l.map((e) => e.getBoundingClientRect());
-        return { dom: l.every((e, i) => !i || !!(l[i - 1].compareDocumentPosition(e) & 4)), sett: r.every((x, i) => !i || x.top >= r[i - 1].bottom - 1 || (x.left >= r[i - 1].right - 1 && x.bottom > r[i - 1].top)), linjer: r[2].top < r[1].bottom && r[1].top < r[2].bottom, rull: document.documentElement.scrollWidth - innerWidth }; });
-      sjekk(`Ditt arbeidsområde ved ${bredde} px: navn, konto og Innstillinger står i dokumentets rekkefølge, kontoen og Innstillinger på samme linje`, o.dom && o.sett && o.linjer && o.rull <= 0, JSON.stringify(o));
+      const o = await s.evaluate((smal) => { const l = ['.merke', '#roller-konto', '#innst-knapp', '#sprak-velg'].map((q) => document.querySelector(q)), [navn, konto, innst, sprak] = l.map((e) => e.getBoundingClientRect());
+        const ved = (a, b) => a.right <= b.left + 1 && a.top < b.bottom && b.top < a.bottom;
+        return { dom: l.slice(0, smal ? 4 : 3).every((e, i) => !i || !!(l[i - 1].compareDocumentPosition(e) & 4)), linjer: smal ? ved(navn, innst) && ved(konto, sprak) && konto.top >= navn.bottom - 1 && sprak.top >= innst.bottom - 1 : ved(navn, konto) && ved(konto, innst), rull: document.documentElement.scrollWidth - innerWidth }; }, bredde < 800);
+      sjekk(`Ditt arbeidsområde ved ${bredde} px: navn, konto, innstillinger og språk står i riktig rekkefølge, og ikke oppå hverandre`, o.dom && o.linjer && o.rull <= 0, JSON.stringify(o));
       await s.context().close();
     }
 

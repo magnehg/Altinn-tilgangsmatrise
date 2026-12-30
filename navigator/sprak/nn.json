@@ -2238,7 +2238,6 @@
  "Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no lar deg bla i tilgangspakker, tjenester og tjenesteeiere i Altinn, se hvilke tilgangspakker som følger automatisk av roller i Enhetsregisteret, og bygge tilgangsprofiler og skreddersydde tilgangspakker.": "Skaper oversikt over Altinn-tilgangane til verksemda. tilganger.no lèt deg bla i tilgangspakkar, tenester og tenesteeigarar i Altinn, sjå kva tilgangspakkar som følgjer automatisk av roller i Einingsregisteret, og byggje tilgangsprofilar og skreddarsydde tilgangspakkar.",
  "tilganger.no – oversikt over tilgangsstyringen i Altinn": "tilganger.no – oversikt over tilgangsstyringa i Altinn",
  "Se alle tilgangspakker, roller og tjenester i Altinn, og bygg egne tilgangsprofiler for virksomheten.": "Sjå alle tilgangspakkar, roller og tenester i Altinn, og bygg eigne tilgangsprofilar for verksemda.",
- "Forsiden til tilganger.no, med logoen og teksten «Skaper oversikt over tilgangsstyringen i Altinn».": "Framsida til tilganger.no, med logoen og teksten «Skaper oversikt over tilgangsstyringa i Altinn».",
  "<a class=\"hopp\" href=\"#innhold\">Hopp til innholdet</a>": "<a class=\"hopp\" href=\"#innhold\">Hopp til innhaldet</a>",
  ".no": ".no",
  "Beta": "Beta",
@@ -2809,5 +2808,6 @@
  "Underordnet:": "Underordna:",
  "Overordnet:": "Overordna:",
  "Logoene og våpnene tilhører tjenesteeierne og er hentet fra Altinns register. De viser hvem som eier tjenestene, ikke at tjenesteeierne står bak tilganger.no.": "Logoane og våpena høyrer til tenesteeigarane og er henta frå registeret til Altinn. Dei viser kven som eig tenestene, ikkje at tenesteeigarane står bak tilganger.no.",
- "(max-width: 799px)": "(max-width: 799px)"
+ "(max-width: 799px)": "(max-width: 799px)",
+ "Forsiden til tilganger.no, med overskriften «Få oversikt!», et søkefelt og snarveier til fullmaktsområder, figurer, enkelttilganger, roller, virksomheter og din side.": "Framsida til tilganger.no, med overskrifta «Få oversikt!», eit søkjefelt og snarvegar til fullmaktsområde, figurar, enkelttilgangar, roller, verksemder og di side."
 }

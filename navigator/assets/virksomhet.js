@@ -10,7 +10,7 @@ let sistSok = ''; // så Tilbake fra en virksomhet viser treffene igjen
 
 /** Tegner siden. x er hjelperne fra app.js, nr er organisasjonsnummeret i adressen (eller ingenting: bare søket). */
 export async function vis(rot, nr, x) {
-  const { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder } = x;
+  const { esc, fmt, pl, kloss, lenke, api, tjTittel, feilBoks, gjelder } = x;
   const $ = (v) => rot.querySelector(v);
   const spraak = document.documentElement.lang || 'nb';
   const liste = new Intl.ListFormat([spraak, 'no']);
@@ -89,7 +89,7 @@ export async function vis(rot, nr, x) {
   const gir = d.hvem.map((p) => sum(p.roller));
   const harKort = (i) => gir[i].pakker.length + gir[i].alle > 0;
 
-  const tjenester = (l) => `<ul class="v-tj">${l.map((id) => [id, ...T.tjenester[id]]).sort((a, b) => sorter(a[1], b[1])).map(([id, tittel, eier]) => `<li><a href="${lenke('tjeneste', id)}">${esc(tittel)}</a><small>${esc(eier || 'Ukjent eier')}</small></li>`).join('')}</ul>`;
+  const tjenester = (l) => `<ul class="v-tj">${l.map((id) => [id, ...T.tjenester[id]]).sort((a, b) => sorter(a[1], b[1])).map(([id, tittel, eier]) => `<li><a href="${lenke('tjeneste', id)}">${tjTittel({ id, tittel })}</a><small>${esc(eier || 'Ukjent eier')}</small></li>`).join('')}</ul>`;
   const boks = (tittel, antall, innhold, attr = '') => `<details class="v-fold"${attr}><summary>${tittel}<small>${antall}</small></summary>${innhold}</details>`;
   const grupper = (l, nokkel) => { const g = new Map(); for (const y of l) { const k = nokkel(y); if (!g.has(k)) g.set(k, []); g.get(k).push(y); } return [...g]; };
   const innhold = ({ pakker, bare }) => {

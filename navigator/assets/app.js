@@ -1141,7 +1141,7 @@ function tegnSmuler(sti) {
     const sep = i > 0 ? `<span aria-hidden="true">${ikon.pil}</span>` : '';
     // Forsiden («Oversikt») er et hjemikon; teksten står igjen for skjermlesere.
     const hjem = i === 0 && s.tekst === 'Oversikt';
-    const tekst = hjem ? `${kloss('hjem', 'kl-lys')}<span class="skjult">${esc(s.tekst)}</span>` : esc(s.tekst);
+    const tekst = hjem ? `${kloss('hjem', 'kl-lys')}<span class="skjult">${esc(s.tekst)}</span>` : s.no ? `<span lang="no">${esc(s.tekst)}</span>` : esc(s.tekst);
     const kl = hjem ? ' class="smule-hjem" title="Oversikt"' : '';
     let inn;
     if (i === smuler.length - 1) inn = `<span${kl} aria-current="page">${tekst}</span>`;
@@ -1437,7 +1437,7 @@ ${radInn('tjeneste', `${tjTekst(t.tjeneste)}${hlBrikker(t.handlinger)}`)}</a></l
 ${giVidere}</div>`;
   if (spor) $('#spor').replaceWith(spor);
   fyllNytt(nr, 'pakke', pk.id);
-  const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, href: lenke('omrade', d.omrade.id) }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel }] : [])]);
+  const smuler = (tjTittel) => tegnSmuler([{ tekst: d.omrade.navn, href: lenke('omrade', d.omrade.id) }, { tekst: pk.navn, href: lenke('pakke', pk.id) }, ...(tjTittel ? [{ tekst: tjTittel, no: paaNorsk(tjId) }] : [])]);
   const pos = tjId ? d.tilganger.findIndex((t) => t.tjeneste.id === tjId) : -1;
   smuler(pos >= 0 ? d.tilganger[pos].tjeneste.tittel : tjId ? 'Tjeneste' : null);
   if (!tjId) {
@@ -1913,7 +1913,7 @@ function tjenestePanel(d, ktx) {
     topplinje,
     ktx.utenTittel
       ? h('h2', { class: 'panel-tittel panel-tittel-liten', lang: 'nb' }, 'Detaljer')
-      : h('h2', { class: 'panel-tittel', tabindex: '-1' }, tittel),
+      : h('h2', { class: 'panel-tittel', tabindex: '-1', lang: paaNorsk(t.id) ? 'no' : null }, tittel),
     beskrEl,
     slikEl,
     eierEl,
@@ -2236,7 +2236,7 @@ ${roller.length ? `<section class="kort" aria-labelledby="gr-t"><div class="kort
   const spor = sporing(d.gisAv.pakker, roller);
   if (spor) $('#innhold .inn').append(spor);
   $('#hoyre').replaceChildren(tjenestePanel(d, { utenTittel: true }));
-  tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel }]);
+  tegnSmuler([d.eier ? { tekst: d.eier.navn, href: lenke('eier', d.eier.id) } : { tekst: 'Tjenester', href: '#/tjenester' }, { tekst: t.tittel, no: paaNorsk(t.id) }]);
   fyllNytt(nr, 'tjeneste', t.id);
 }
 
@@ -2374,7 +2374,7 @@ function sporRolle(d) {
   for (const p of d.pakker) omr.set(p.omrade, [...(omr.get(p.omrade) || []), p]);
   const veier = [...omr].map(([id, l]) => ({ navn: tilstand.omradeNavn[id] || id, antall: l.length, type: 'pakke', inn: l.map((p) => [lenke('pakke', p.id), p.navn]) })).sort((a, b) => b.antall - a.antall);
   const antallOmr = veier.length;
-  if (nt) veier.push({ navn: 'Direkte fra rollen', antall: nt, type: 'tjeneste', direkte: true, inn: d.direkteTilganger.map((t) => [lenke('tjeneste', t.tjeneste.id), t.tjeneste.tittel]) });
+  if (nt) veier.push({ navn: 'Direkte fra rollen', antall: nt, type: 'tjeneste', direkte: true, inn: d.direkteTilganger.map((t) => [lenke('tjeneste', t.tjeneste.id), t.tjeneste.tittel, paaNorsk(t.tjeneste.id)]) });
   if (!veier.length) return null;
   let valgt = veier[0], alle = antallOmr <= SPOR_MAKS + 1;
   const tell = (v) => (v.direkte ? pl(v.antall, 'tjeneste', 'tjenester') : pl(v.antall, 'tilgangspakke', 'tilgangspakker'));
@@ -2402,7 +2402,7 @@ function sporRolle(d) {
       x.setAttribute('aria-pressed', String(v === valgt));
     });
     const vis = valgt.direkte ? valgt.inn.slice(0, SPOR_MAKS) : valgt.inn; // et område har høyst rundt 20 pakker, direkte tilgang kan være flere hundre tjenester
-    bokser = vis.map(([href, navn]) => h('a', { class: 'spor-node', href }, h('span', { class: 'spor-navn' }, sporIk(valgt.type), h('span', {}, navn))));
+    bokser = vis.map(([href, navn, no]) => h('a', { class: 'spor-node', href }, h('span', { class: 'spor-navn' }, sporIk(valgt.type), h('span', { lang: no ? 'no' : null }, navn))));
     innhold.replaceChildren(h('h3', {}, valgt.direkte ? 'Tjenester' : 'Tilgangspakker'), ...bokser, ...(vis.length < valgt.antall ? [sporTilListe('rd-t', `Se alle ${tell(valgt)}`)] : []));
     if (vis.length < valgt.antall) innhold.lastChild.dataset.til = `og ${fmt(valgt.antall - vis.length)} til`;
     svar.textContent = valgt.direkte ? `${r.navn} får ${tell(valgt)} direkte, uten tilgangspakke.` : `${r.navn} får ${tell(valgt)} i området ${valgt.navn}.`;
@@ -2617,7 +2617,7 @@ async function visSok(rute, nr) {
 <p class="ingress">${treff.length ? pl(treff.length, 'treff', 'treff') + (treff.length >= 200 ? ' (viser de 200 beste)' : '') : 'Ingen treff. Prøv et annet ord.'}</p>
 ${sokUtvalgHtml()}
 ${grupper.map(([type, liste]) => `<section class="kort" aria-labelledby="s-${type}"><div class="kort-hode"><h2 id="s-${type}">${TYPENAVN[type]}</h2><span class="sum">${tallmerker(fmt(liste.length))}</span></div>
-<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(treffType(x), `<span class="rad-tekst"><span class="rad-tittel">${uthev(x.navn, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
+<ul class="radliste">${liste.map((x) => `<li><a class="rad" href="${treffLenke(x)}">${medRadIkon(treffType(x), `<span class="rad-tekst"><span class="rad-tittel">${treffNavn(x, q)}${enkMerke(x.enkeltvis)}</span><span class="rad-under">${esc(x.undertekst)}</span></span>`)}</a></li>`).join('')}</ul></section>`).join('')}
 </div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Søk' }, { tekst: q }]);
@@ -3464,7 +3464,12 @@ function samleEndringer(logg) {
   }
   return [...poster.values()];
 }
-const endrNavn = (x) => (x.id === null ? esc(x.navn) : `<a href="${lenke(x.type, x.id)}">${esc(x.navn)}</a>`);
+/** Navnet på det som er endret. En tjeneste som er borte (uten id), har bare navnet på bokmål. */
+const endrObjekt = (type, id, navn) => {
+  const no = type === 'tjeneste' && (id === null ? tilstand.meta?.nbTitler : paaNorsk(id)) ? ' lang="no"' : '';
+  return id === null ? (no ? `<span${no}>${esc(navn)}</span>` : esc(navn)) : `<a href="${lenke(type, id)}"${no}>${esc(navn)}</a>`;
+};
+const endrNavn = (x) => endrObjekt(x.type, x.id, x.navn);
 const postTittel = (p) => (p.linjer.length > 1 ? `${pl(p.linjer.length, 'tjeneste', 'tjenester')} fra ${p.eier}` : p.linjer[0].navn);
 const endrEier = (x) => (x.eierId ? `<a href="${lenke('eier', x.eierId)}">${esc(x.eier)}</a>` : esc(x.eier));
 /** Teksten i en linje, med lenker på objektene den nevner (ref), og de som ikke fikk plass i teksten, i en liste under. */
@@ -3472,7 +3477,7 @@ function endrTekst(x) {
   const tekst = x.tekst || '';
   // For en ny tjeneste sier ref hva som gir den. Det står på tjenestens egen side, ikke her.
   const ref = x.kat === 'ny' ? [] : x.ref || [];
-  const objekt = ([type, id, n]) => (id === null ? esc(n) : `<a href="${lenke(type, id)}">${esc(n)}</a>`);
+  const objekt = (r) => endrObjekt(...r);
   let html = '', pos = 0;
   const rest = [];
   for (const r of ref) {
@@ -3737,7 +3742,7 @@ async function visOversikt(rute, nr) {
       kartHode('Klyngeoversikten viser ett fullmaktsområde som et tre: området øverst, pakkene (eller leverandørene eller ressurstypene) under, og tjenestene under gruppen sin. «Hvem eier hva» viser hvor mange tjenester hver tjenesteeier har i hvert fullmaktsområde. ArchiMate tegner et område, en pakke, en tjenesteeier eller en rolle med ArchiMate-notasjon, med målsystemene og Altinn-plattformen, og kan lastes ned for Archi. Visningen står i adressen, så lenken kan deles.'),
       rot);
     midt.replaceChildren(kart.oSeksjon);
-    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true),
+    kart.ov = new mod.Oversikt(rot, structuredClone(data), { for: tilstand.for, meld, endret: oppdaterBryter, sammenlign: () => sistSammenlignet, rapport: apneOversiktRapport, lukkBoble, typeIkon: { p: typeKloss('pakke'), o: typeKloss('omrade'), e: typeKloss('eier') }, enk: { tekst: ENK_TEKST, svg: GIS_IKON.enkelt, merke: enkMerke(true) }, tjIkon: radIkon('tjeneste', true), paaNorsk,
       // målsystemene (resourceReferences) til ArchiMate, og de egne rollene til «Vis for» når brukeren er logget inn
       malsystemer: () => api('malsystemer', { filtre: false }),
       egneRoller: async () => { try { if (!localStorage.getItem('navigator-roller-nokkel')) return null; } catch { return null; } const m = await lastRoller(); return m.egneRollerForKart(hlNavn); } });
@@ -3808,7 +3813,7 @@ async function visRoller(rute, nr) {
   $('#hoyre').innerHTML = '';
   tegnSmuler([]);
   await mod.vis(rute.deler, {
-    h, api, tilstand, meld, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
+    h, api, tilstand, meld, paaNorsk, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
     gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, hentInnlegg, nyttForDeg, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
   });
 }
@@ -4024,7 +4029,7 @@ async function visVirksomhet(rute, nr) {
   if (nr !== tilstand.teller) return;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Finn virksomhet' }]);
-  await m.vis($('#innhold'), rute.id, { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder: () => nr === tilstand.teller });
+  await m.vis($('#innhold'), rute.id, { esc, fmt, pl, kloss, lenke, api, tjTittel, feilBoks, gjelder: () => nr === tilstand.teller });
 }
 /** Punkter i ordlistene som er en lenke til en pakke eller rolle, får ikonet for det i stedet for prikk. «Andre registreringer»
  *  (navn-er-relasjon) er forhold mellom virksomheter, ikke roller. */
@@ -4367,6 +4372,7 @@ function uthev(tekst, q) {
   if (i < 0 || f.length !== tekst.length) return esc(tekst);
   return esc(tekst.slice(0, i)) + '<mark>' + esc(tekst.slice(i, i + q.length)) + '</mark>' + esc(tekst.slice(i + q.length));
 }
+const treffNavn = (t, q) => (t.type === 'tjeneste' ? tjTittel(t, uthev(t.navn, q)) : uthev(t.navn, q));
 function sokValg() { return [...sokListe.querySelectorAll('[role="option"]')]; }
 function settAktiv(i) {
   const valg = sokValg();
@@ -4415,7 +4421,7 @@ async function kjorSok() {
   const html = grupperTreff(treff).map(([type, liste]) => {
     const utvalg = liste.slice(0, 6);
     return `<div role="group" aria-labelledby="sg-${type}"><div class="sok-gruppe-tittel" id="sg-${type}" role="presentation">${TYPENAVN[type]}</div>${utvalg.map((t) =>
-      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(treffType(t), `<span class="rad-tekst"><span class="sok-navn">${uthev(t.navn, q)}${enkMerke(t.enkeltvis)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
+      `<div class="sok-treff" role="option" aria-selected="false" id="st-${n++}" data-href="${esc(treffLenke(t))}">${medRadIkon(treffType(t), `<span class="rad-tekst"><span class="sok-navn">${treffNavn(t, q)}${enkMerke(t.enkeltvis)}</span><span class="sok-under">${esc(t.undertekst)}</span></span>`)}</div>`).join('')}</div>`;
   }).join('');
   if (boble.mal && sokListe.contains(boble.mal)) lukkBoble();
   sokListe.innerHTML = (html || '<div class="sok-tom">Ingen treff.</div>')

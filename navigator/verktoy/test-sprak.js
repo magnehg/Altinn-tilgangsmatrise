@@ -95,6 +95,24 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     await p.goto(BASIS + '/endringer'); await p.waitForSelector('.tl-dato');
     const dager = await p.locator('.tl-dato').allInnerTexts();
     sjekk('tekst på bokmål er merket som norsk, og ukedagene er på nynorsk', tittel === 1 && innlegg && dager.every((d) => /^(måndag|tysdag|onsdag|torsdag|fredag|laurdag|sundag)/i.test(d)), JSON.stringify([id, tittel, innlegg, dager.slice(0, 3)]));
+    // Hvert synlige tjenestenavn på bokmål er merket, også i figurene, stien, søket og loggen (navn som finnes på språket også, er ikke med)
+    await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
+    const vises = Object.keys(t).filter((x) => t[x].synlig !== false), bokmaal = vises.filter((x) => !(en[x] || [])[0] && /[æøå]/i.test(t[x].tittel) && t[x].tittel !== t[x].eier);
+    const andre = new Set(vises.filter((x) => (en[x] || [])[0]).map((x) => en[x][0])), navn = bokmaal.map((x) => t[x].tittel).filter((x) => !andre.has(x));
+    const steder = [['/tjeneste/' + bokmaal[0], '#innhold .til-kart'], ['/pakke/a-ordning', '.rad-tittel'], ['/sok?q=søknad', '.rad-tittel'], ['/endringer', '.tl-dato'], ['/rolle/daglig-leder', '.rad-tittel'],
+      ['/figurer?omrade=forhold-ved-virksomheten', '.kart-g-tjeneste'], ['/figurer?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '.ov-tj'], ['/figurer?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten', '.am-boks']];
+    const umerket = [];
+    let merket = 0;
+    for (const [sti, klar] of steder) {
+      await p.goto(BASIS + sti); await p.waitForSelector(klar, { state: 'attached' });
+      const r = await p.evaluate((l) => {
+        const er = new Set(l), alle = [...document.querySelectorAll('main *')].filter((e) => er.has(e.textContent.trim()) && ![...e.children].some((b) => b.textContent.trim() === e.textContent.trim()));
+        return [alle.length, alle.filter((e) => e.closest('[lang]').getAttribute('lang') !== 'no').map((e) => e.outerHTML.slice(0, 150))];
+      }, navn);
+      merket += r[0]; umerket.push(...r[1].map((x) => sti + ' ' + x));
+    }
+    sjekk('tjenestenavn på bokmål er merket som norsk overalt på engelsk', merket > 100 && !umerket.length, merket + ' ' + JSON.stringify(umerket.slice(0, 5)));
+    await p.context().addCookies([{ name: 'sprak', value: 'nn', url: BASIS }]);
     const borte = await p.goto(BASIS + '/Finnes-ikke'); await p.waitForSelector('#innhold h1');
     sjekk('ukjent adresse: feilsiden vår med status 404', borte.status() === 404 && await lang() === 'nn' && /^Fann ikkje/.test(await p.locator('#innhold h1').innerText()));
     await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);

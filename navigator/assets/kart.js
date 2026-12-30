@@ -1845,6 +1845,8 @@ export class Oversikt {
     }
     this.meld(ny === 'eiere' ? 'Viser Hvem eier hva.' : ny === 'archimate' ? 'Viser ArchiMate.' : 'Viser klyngeoversikten.');
   }
+  /** Merker navnet på en tjeneste som norsk når det mangler på språket som vises. */
+  no(si) { return this.opt.paaNorsk(this.K.D.id.s[si]) ? ' lang="no"' : ''; }
   meld(t) { if (this.opt.meld) this.opt.meld(t); }
   /** Det «Hvem eier hva» kan markere for et utsnitt: en tjenesteeier (kolonnen) eller et område (raden). En pakke gir området
    *  sitt, en rolle eller egen rolle området når alle pakkene ligger i ett område. Fra klyngeoversikten markeres ikke området
@@ -2219,7 +2221,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       .sort((a, b) => (s === 'eier' ? nb(eier(a), eier(b)) : 0) || (s === 'navn-ned' ? -1 : 1) * nb(K.SF[a], K.SF[b]));
     this.glN = sv.length;
     return `<p class="ov-liste-sum">${esc(ord.length ? K.fmt(sv.length) + ' av ' + K.tj(g.sv.length) + ' passer med søket.' : K.tj(g.sv.length) + ' i gruppen.')}</p><ul class="ov-tj-liste">${sv.map((si) =>
-      `<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
+      `<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}"${this.no(si)}>${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${medEier ? `<span class="ov-tj-eier">${esc(eier(si))}</span>` : ''}</li>`).join('')}</ul>`;
   }
   /** Søket eller sorteringen i listen er endret: bare treffene tegnes på nytt, og antallet leses opp når skrivingen stopper. */
   glisteEndret() {
@@ -2235,15 +2237,15 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     if (S.mm.length) return this.flereHtml();
     if (!S.mk) return '<p class="ov-markert" data-key="mk" hidden></p>';
     const t = S.mk[0], i = Number(S.mk.slice(2));
-    let tekst = '', lenke = '', lt = '', ned = '';
+    let tekst = '', navn = '', lenke = '', lt = '', ned = '';
     if (t === 'p') { tekst = 'Tilgangspakken ' + K.pn[i] + ', ' + K.tj(D.p[i][4].length); lenke = ovSti('pakke', D.id.p[i]); lt = 'Åpne pakken'; }
     else if (t === 'e') { const n = this.omrListe(S.ti).filter((si) => D.s.e[si] === i).length; tekst = 'Tjenesteeieren ' + D.e[i][0] + ', ' + K.tj(n) + ' i området'; lenke = ovSti('eier', D.id.e[i]); lt = 'Åpne tjenesteeieren'; }
-    else if (t === 's') { tekst = 'Tjenesten ' + K.SF[i]; lenke = ovSti('tjeneste', D.id.s[i]); lt = 'Åpne tjenesten'; }
+    else if (t === 's') { tekst = 'Tjenesten '; navn = `<span${this.no(i)}>${esc(K.SF[i])}</span>`; lenke = ovSti('tjeneste', D.id.s[i]); lt = 'Åpne tjenesten'; }
     else if (t === 't') {
       tekst = 'Fullmaktsområdet ' + D.th[i][0] + ', ' + K.tj(this.omrN(i)); lenke = this.omrSti(i); lt = 'Åpne området';
       ned = ` <a class="kart-lenke" href="#/datakart?omrade=${ovEnc(D.id.th[i])}">${IKON.ned}<span>Vis pakkene i området</span></a>`;
     } else { const F = this.F, g = F && F.gs.find((x) => x.j === i); tekst = g ? g.name + ', ' + K.tj(g.n) : ''; }
-    return `<p class="ov-markert" data-key="mk"><span class="ov-markert-t">Markert</span> <span>${esc(tekst)}</span>${lenke ? ` <a class="kart-lenke" href="${esc(lenke)}">${IKON.liste}<span>${esc(lt)}</span></a>` : ''}${ned} <button type="button" class="kart-knapp liten" data-ov-fjern>Fjern markeringen</button></p>`;
+    return `<p class="ov-markert" data-key="mk"><span class="ov-markert-t">Markert</span> <span>${esc(tekst)}${navn}</span>${lenke ? ` <a class="kart-lenke" href="${esc(lenke)}">${IKON.liste}<span>${esc(lt)}</span></a>` : ''}${ned} <button type="button" class="kart-knapp liten" data-ov-fjern>Fjern markeringen</button></p>`;
   }
   /** Flere pakker markert: hva som er markert (hvor mange av pakkene som ligger i området, og navnene), og lenker til de
    *  andre områdene pakkene ligger i, med antall pakker i hvert. De faste tekstene står hele, så de kan redigeres. */
@@ -2373,7 +2375,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       for (const t of F.ss) {
         if (t.home !== g.j) continue;
         const enk = K.EI[t.si];
-        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn" data-full="${esc(K.SF[t.si])}">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
+        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn"${this.no(t.si)} data-full="${esc(K.SF[t.si])}">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
       }
       for (const m of F.more) {
         if (m.j !== g.j) continue;
@@ -2497,7 +2499,7 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
     for (const si of sv) {
       const pk = R.pk[si].slice().sort((a, b) => (v.rad.omr.indexOf(D.p[b][6]) >= 0) - (v.rad.omr.indexOf(D.p[a][6]) >= 0) || K.pn[a].localeCompare(K.pn[b], 'nb'));
       const e = D.s.e[si];
-      ut.push(`<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}">${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
+      ut.push(`<li data-boble-rad><span class="ov-tj-navn">${this.opt.tjIkon || ''}<a class="ov-tj" href="${esc(ovSti('tjeneste', D.id.s[si]))}"${this.no(si)}>${esc(K.SF[si])}${K.EI[si] ? this.opt.enk.merke : ''}</a></span>${v.kol.andre ? `<span class="ov-tj-eier">${esc(e >= 0 ? D.e[e][0] : 'Ukjent eier')}</span>` : ''}<span class="ov-tj-pakker"><span class="ov-tj-gis">Gis av</span> ${pk.map((pi) => `<a href="${esc(ovSti('pakke', D.id.p[pi]))}">${esc(K.pn[pi])}</a>`).join(', ')}${R.flere[si] ? ' <span class="ov-merke-flere">Flere pakker</span>' : ''}</span></li>`);
     }
     ut.push('</ul></div>');
     return ut.join('');
@@ -3470,7 +3472,7 @@ const AM_METODER = {
       if (b.notat) g.push(`<path class="${kls}" d="M${r1(b.x)} ${r1(b.y)} H${r1(b.x + b.w - 10)} L${r1(b.x + b.w)} ${r1(b.y + 10)} V${r1(b.y + b.h)} H${r1(b.x)} Z" fill="${b.fyll}" stroke="#777777"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
       else g.push(`<rect class="${kls}" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${b.rx}" fill="${b.fyll}" stroke="${b.mangler ? '#777777' : s}"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
       g.push(ikon(b.ikon, b.x + b.w - 22, b.y + 6));
-      const tx = b.x + 10, fT = ` fill="${b.mangler ? '#333333' : '#111111'}"`, fU = ' fill="#3d3d3d"';
+      const tx = b.x + 10, fT = ` fill="${b.mangler ? '#333333' : '#111111'}"${/^s:/.test(b.el) ? this.no(Number(b.el.slice(2))) : ''}`, fU = ' fill="#3d3d3d"';
       const l1 = b.wrap && amBredde(b.t, fs) > maksT ? amDel(b.t, fs, maksT)[0] : '';
       if (l1 && !l1.endsWith('…')) {
         // (mellomrommet mellom linjene er med i tekstinnholdet, så ordene ikke smelter sammen i navnet)
@@ -3645,7 +3647,7 @@ const OV_UI = {
     const t = S.mk[0], i = Number(S.mk.slice(2));
     if (t === 'p') return { type: 'pakke', navn: K.pn[i], x: true };
     if (t === 'e') return { type: 'eier', navn: D.e[i][0], x: true };
-    if (t === 's') return { type: 'tjeneste', navn: K.SF[i], x: true };
+    if (t === 's') return { type: 'tjeneste', navn: K.SF[i], x: true, no: this.no(i) };
     return { type: 'omrade', navn: D.th[S.ti][0], x: false };
   },
   /** Det «Vis for» kan søke i: fullmaktsområdene, pakkene, tjenesteeierne, rollene og de egne rollene (bare når
@@ -3679,7 +3681,7 @@ const OV_UI = {
     const S = this.S, v = this.visForValg();
     const ph = S.vis === 'eiere' ? 'Søk etter område eller tjenesteeier' : 'Søk etter område, pakke, eier eller rolle';
     const typeNavn = v ? (v.typeNavn || AM_TYPE[v.type] || { pakker: 'Pakker', tjeneste: 'Tjeneste' }[v.type] || '') : '';
-    const chip = v ? `<span class="ov-chip" data-key="chip"><span class="ov-chip-type">${esc(typeNavn)}</span> <span class="ov-chip-navn" id="ov-visfor-valgt">${esc(v.navn)}</span>${v.x ? `<button type="button" class="ov-chip-x" data-ov-chipx aria-label="${esc('Fjern valget ' + v.navn)}">${IKON.lukk}</button>` : ''}</span>`
+    const chip = v ? `<span class="ov-chip" data-key="chip"><span class="ov-chip-type">${esc(typeNavn)}</span> <span class="ov-chip-navn" id="ov-visfor-valgt"${v.no || ''}>${esc(v.navn)}</span>${v.x ? `<button type="button" class="ov-chip-x" data-ov-chipx aria-label="${esc('Fjern valget ' + v.navn)}">${IKON.lukk}</button>` : ''}</span>`
       : `<span class="ov-chip ov-chip-tom" data-key="chip"><span class="ov-chip-navn" id="ov-visfor-valgt">${S.vis === 'eiere' ? 'Ingenting markert' : 'Ingenting valgt'}</span></span>`;
     return `<div class="ov-visfor" data-key="vf-${S.vis}"><label class="ov-etikett" for="ov-visfor">Vis for</label><div class="ov-visfor-felt">${chip}<div class="ov-cb" data-key="cb" data-behold><input id="ov-visfor" class="kart-felt" type="text" role="combobox" aria-expanded="false" aria-controls="ov-visfor-liste" aria-autocomplete="list" aria-describedby="ov-visfor-valgt" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}"><ul id="ov-visfor-liste" class="ov-vf-liste" role="listbox" aria-label="Treff" hidden></ul></div></div></div>`;
   },

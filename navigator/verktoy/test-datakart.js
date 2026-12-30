@@ -815,7 +815,7 @@ const grafen = (side) => side.evaluate(() => {
         await lp.waitForSelector(h === '#/' ? '#innhold .boks' : '#liste-innhold .rad', { state: 'attached' });
         await rolig(lp);
         // Søkefeltet står i innholdet på forsiden, så på smal skjerm er toppfeltet og filterraden lavere der.
-        maal[h] = await lp.evaluate((smal) => JSON.stringify([...(smal ? [] : ['.topp', '.filterlinje']), '.merke', '.verktoy', '.topp-velg', '.visning'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, b.left, ...(smal ? [] : [b.top]), b.width, b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); })), w < 900);
+        maal[h] = await lp.evaluate((smal) => JSON.stringify([...(smal ? [] : ['.topp', '.filterlinje']), '.merke', '.verktoy', '.topp-velg', '.visning'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [s, ...(s === '.visning' ? [b.right] /* «Utforsk» har fet skrift bare når den er valgt */ : [b.left, b.width]), ...(smal ? [] : [b.top]), b.height].map((x) => typeof x === 'number' ? Math.round(x) : x); })), w < 900);
       }
       if (maal['#/'] !== maal['#/tjenester']) avvik.push(w + ' ' + maal['#/'] + ' / ' + maal['#/tjenester']);
     }

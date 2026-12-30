@@ -412,7 +412,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
   .topp .sok { margin-right: 66px; }
   /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under filterraden */
-  .forside-modus .topp .sprak-velg { top: calc(100% + 58px); bottom: auto; z-index: 1; color: var(--rad-ink); }
+  .forside-modus .topp .sprak-velg { top: calc(100% + 58px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
   @media (pointer: coarse) { .forside-modus .topp .sprak-velg { top: calc(100% + 68px); } }
   /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
   .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }

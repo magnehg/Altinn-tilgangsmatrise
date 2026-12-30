@@ -1708,7 +1708,7 @@ const grafen = (side) => side.evaluate(() => {
     linjer.push({ ...linjer[0], kat: 'status', tekst: 'Ny status: Fullført' }, { ...linjer[0], kat: 'pakker', type: 'pakke', id: 'p0' }, { ...linjer[0], kat: 'borte', id: null, navn: 'Prøve E' }, { ...linjer[0], kat: 'tekst', id: 'prove-f' });
     await es.goto(BASIS + '/'); await es.waitForSelector('#forside-endr-t');
     const dager = await es.evaluate(() => [...document.querySelectorAll('[aria-labelledby="forside-endr-t"] li')].map((x) => [...x.children].map((y) => y.textContent).join(': ')).join(' | '));
-    sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste og 1 tjeneste satt til «Fullført»: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
+    sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste, 1 tjeneste satt til «Fullført» og nye opplysninger om 1 tjeneste, pakke eller rolle: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
     await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2)', { force: true }); await es.waitForSelector('#endr-liste section');
     sjekk('forsiden: hele listen med siste endringer er én lenke til Endringer', new URL(es.url()).pathname === '/endringer', es.url());
     await es.goto(BASIS + '/#/pakke/regnskapsforer-lonn'); await es.waitForSelector('#nytt li');

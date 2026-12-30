@@ -737,7 +737,7 @@ let nettleser;
   await bilde(side, 'T30-rediger-tekster', false);
   await side.click('#vb-liste');
   await side.waitForSelector('#tu-tekstfelt');
-  sjekk('Rediger tekster: klikk åpner redigering (ikke lenken)', (await side.evaluate(() => location.hash)) === '#/' && /index\.html/.test(await tekst(side, '.tu-dialog')));
+  sjekk('Rediger tekster: klikk åpner redigering (ikke lenken)', (await side.evaluate(() => location.hash)) === '#/tjenester' && /index\.html/.test(await tekst(side, '.tu-dialog')));
   const feltH = await side.$eval('#tu-tekstfelt', (e) => { const cs = getComputedStyle(e); return { h: e.clientHeight, lh: parseFloat(cs.lineHeight) }; });
   sjekk('Rediger tekster: tekstfeltet er minst 10 linjer høyt', feltH.h >= 10 * feltH.lh, JSON.stringify(feltH));
   await side.fill('#tu-tekstfelt', 'Utforsk dataene');

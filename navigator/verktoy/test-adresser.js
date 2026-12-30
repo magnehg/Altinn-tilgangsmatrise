@@ -104,6 +104,23 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     const rett = (x) => x.innerHTML.replace(/>\s+</g, '><').trim();
     return [rett(k), rett(m)];
   }, fraPhp);
+  {
+    // Logoene: hver i logoer.js har en fil, og de vises i listen, på eiersiden og på tjenesten, uten å ligge oppå navnet på smal skjerm
+    const ider = [...les('assets/logoer.js').matchAll(/^ '([^']+)': [01]/gm)].map((x) => x[1]), filer = fs.readdirSync(path.join(__dirname, '../assets/logo')).map((f) => f.replace('.png', ''));
+    const vist = [], q = await p.context().browser().newPage();
+    for (const [sti, bredde] of [['/tjenester', 1280], ['/tjenester', 320], ['/eier/tolletaten', 390], ['/tjeneste/ske-innrapportering-amelding', 1280]]) {
+      await q.setViewportSize({ width: bredde, height: 800 });
+      await q.goto(BASIS + sti); await q.waitForSelector('.logo img', { state: 'attached' });
+      vist.push(await q.evaluate(async () => {
+        const l = [...document.querySelectorAll('.logo img')];
+        await Promise.all(l.map((i) => { i.loading = 'eager'; return i.decode(); }));
+        const oppaa = [...document.querySelectorAll('summary:has(> .logo)')].filter((s) => { const a = s.querySelector('.logo').getBoundingClientRect(); return [...s.querySelectorAll('h2, .sum')].some((x) => { const r = document.createRange(); r.selectNodeContents(x); return [...r.getClientRects()].some((b) => b.right > a.left && b.top < a.bottom && b.bottom > a.top); }); });
+        return [l.length, oppaa.map((s) => s.innerText), document.documentElement.scrollWidth <= innerWidth];
+      }));
+    }
+    await q.close();
+    sjekk('logoene til tjenesteeierne finnes og vises, også på smal skjerm', ider.length > 60 && ider.sort().join() === filer.sort().join() && vist[0][0] > 60 && vist.every((v) => v[0] && !v[1].length && v[2]), JSON.stringify(vist).slice(0, 600));
+  }
   sjekk('innlegg får samme HTML fra serveren som i app.js', lik[0] === lik[1] && lik[0].includes('<strong>fett</strong>'), lik.join('\n'));
   await p.unroute('**/api/innlegg');
   const dl = await p.evaluate(async (u) => {

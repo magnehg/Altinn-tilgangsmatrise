@@ -14,6 +14,7 @@
 
 // Rekkefølgen er den samme som i temavelgeren. Hold listen i takt med index.html og temaer.css.
 import * as adr from './adresse.js';
+import { LOGOER } from './logoer.js';
 const TEMAER = [
   ['petrol', 'Petrol'], ['kontrollrom', 'Kontrollrom'], ['raster', 'Høy kontrast'], ['kartotek', 'Kartotek'],
 ];
@@ -26,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.30.3';
+const APPVERSJON = '0.31.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1212,6 +1213,8 @@ const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] || GIS_IKO
 const treffType = (t) => (t.type === 'rolle' ? rolleType(t) : t.type === 'samling' ? (t.navn === DODSBO ? 'er' : 'omrade') : t.type);
 /** Navnet på en tjeneste (med «E» etter når den kan gis enkeltvis) og tjenesteeieren under. */
 /** Tittelen på en tjeneste. Mangler den på språket, står den på bokmål og merkes med det («no»: sprak.py bytter «nb»). */
+/** Logoen til en tjenesteeier på hvit flate, eller ingenting. Navnet står alltid ved siden av, så bildet er pynt. */
+const logo = (id, klasse = '') => (id in LOGOER ? `<span class="logo${LOGOER[id] ? ' logo-bred' : ''}${klasse}"><img src="${adr.ROT}assets/logo/${esc(id)}.png" alt="" loading="lazy"></span>` : '');
 const paaNorsk = (id) => tilstand.meta?.nbTitler?.includes(id);
 const tjTittel = (t, html = esc(t.tittel)) => (paaNorsk(t.id) ? `<span lang="no">${html}</span>` : html);
 const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${tjTittel(t)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
@@ -1897,6 +1900,7 @@ function tjenestePanel(d, ktx) {
   const gfFelt = finn('availableForType');
   const gfKoder = gfFelt && Array.isArray(gfFelt.verdi) ? gfFelt.verdi.map((k) => k.kode) : t.gjelderFor;
   const eierEl = !alle && (eier || (gfKoder && gfKoder.length)) ? h('div', { class: 'k-eier' },
+    eier && logo(eier.id) ? h('span', { class: 'k-logo', html: logo(eier.id) }) : null,
     h('div', { class: 'k-eier-t' }, h('h3', { class: 'k-lbl' }, 'Tjenesteeier'),
       eier ? (eier.id ? h('a', { href: lenke('eier', eier.id) }, eier.navn || eier.id) : h('span', {}, eier.navn || 'Ukjent')) : h('span', {}, 'Ukjent')),
     gjelderForEl(gfKoder)) : null;
@@ -2586,7 +2590,7 @@ async function visEier(rute, nr) {
   const { rader, rest } = begrens(d.tjenester);
   $('#innhold').innerHTML = `<div class="inn">
 <p class="etikett"><span class="et-ledd">${etikettIkon('eier')}<span>Tjenesteeier</span></span></p>
-<h1 class="h1" tabindex="-1">${esc(e.navn)}</h1>
+<div class="logo-tittel">${logo(e.id, ' logo-stor')}<h1 class="h1" tabindex="-1">${esc(e.navn)}</h1></div>
 ${e.orgnr ? `<p class="ingress">Organisasjonsnummer <a class="mono" href="${lenke('virksomhet', e.orgnr)}">${esc(adr.orgnr(e.orgnr))}</a></p>` : ''}
 <p class="til-kart">${kartLenke('eier', e.id)}${folgKnapper('eier', e.id)}${rapportKnapp('eier', e.id)}</p>
 ${fakta([[d.antall.tjenester, 'Tjenester'],
@@ -2669,7 +2673,7 @@ function enkListe(d, f, tilganger = false) {
   const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn(tilganger && t.enkeltvis ? 'enkelt' : t.mangler?.includes('beskrivelse') ? 'tom' : 'tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${tjTittel(t, sok ? uthev(t.tittel, f.q.trim()) : undefined)}${enkMerke(t.enkeltvis && !tilganger)}</span>
 <span class="rad-under mono">${esc(t.id)}</span>${f.ordne ? `<span class="rad-under">Tjenesteeier: ${esc(eierTil.get(t))}</span>` : ''}<span class="rad-under">Gjelder for: ${esc(GF_KORT(t.gjelderFor, t.grupper))}${t.synlig === false ? ' · merket som ikke synlig i tjenesteregisteret' : ''}</span></span>
 <span class="enk-status">${t.enkeltvis ? '' : '<span class="merkelapp ikke-enkeltvis">Ikke enkeltvis</span>'}<span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></span>`)}</a></li>`;
-  const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.navn)}</h2><span class="sum">${tallmerker(pl(g.tj.length, 'tjeneste', 'tjenester'))}</span></summary>
+  const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.navn)}</h2><span class="sum">${tallmerker(pl(g.tj.length, 'tjeneste', 'tjenester'))}</span>${f.ordne ? '' : logo(g.id)}</summary>
 <ul class="radliste">${g.tj.map(rad).join('')}</ul>${!g.id ? '' : f.ordne ? `<p class="mer"><a href="${lenke('pakke', g.id)}">Tilgangspakken ${esc(g.navn)}</a></p>` : `<p class="mer"><a href="${lenke('eier', g.id)}">Alle tjenester fra ${esc(g.navn)}</a></p>`}</details>`).join('');
   const status = n ? `${pl(n, 'tjeneste', 'tjenester')} hos ${pl(eiere.length, 'tjenesteeier', 'tjenesteeiere')}` : 'Ingen tjenester passer med filteret.';
   return { html: html || `<p class="mer">Ingen tjenester passer med filteret. Prøv et annet søk${f.eier ? ' eller alle tjenesteeiere' : ''}.${tipsGjelderFor()}</p>`, status, n };
@@ -3985,7 +3989,7 @@ ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om
 <h3>Innstillinger i nettleseren</h3>
 <p>Innstillingene dine lagres bare i nettleseren (localStorage), under disse nøklene:</p>
 <dl>${nokler.map(([k, x]) => `<dt><code class="mono kodeord">${k}</code></dt><dd>${x}</dd>`).join('')}</dl>`)}
-${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p>')}
+${seksjon('lisenser', '<p>Skriftene IBM Plex Sans, IBM Plex Serif og IBM Plex Mono er under SIL Open Font License.</p><p>Logoene og våpnene tilhører tjenesteeierne og er hentet fra Altinns register. De viser hvem som eier tjenestene, ikke at tjenesteeierne står bak tilganger.no.</p>')}
 <p class="om-tilbake"><a href="#/">${ikon.tilbake}Tilbake til tilganger.no</a></p>
 </article></div>`;
   $('#hoyre').innerHTML = '';

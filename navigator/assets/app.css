@@ -1563,6 +1563,24 @@ html.ekstra-tilgj .k-sp { display: inline-block; }
 .k-les[hidden] { display: none; }
 /* Navnet på eieren brytes ikke midt i ordet: «Gjelder for» går heller ned på neste linje når det ikke er plass. */
 .k-eier { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--l4); }
+.k-logo { display: flex; }
+/* logoene til tjenesteeierne: alltid på hvitt, for de er laget for det */
+.logo { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 5px; background: #fff; border: 1px solid var(--l2); border-radius: 8px; }
+.logo-bred { width: 96px; }
+.logo img { display: block; max-width: 100%; max-height: 100%; }
+.logo-stor { width: 84px; height: 84px; padding: 9px; border-radius: 12px; }
+.logo-stor.logo-bred { width: 200px; }
+.logo-tittel { display: flex; align-items: center; gap: 18px; }
+.logo-tittel .h1 { min-width: 0; margin: 0; }
+.enk-gruppe > summary:has(> .logo) { position: relative; padding-right: 72px; }
+.enk-gruppe > summary:has(> .logo-bred) { padding-right: 128px; }
+.enk-gruppe > summary > .logo { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+@media (max-width: 560px) {
+  .logo-tittel:has(> .logo-bred) { flex-wrap: wrap; row-gap: 10px; }
+  .enk-gruppe > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .enk-gruppe > summary > h2 { overflow-wrap: break-word; hyphens: auto; }
+  .enk-gruppe > summary > .sum { grid-column: 2; }
+}
 .k-eier-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .k-eier-t a { font-weight: 600; overflow-wrap: break-word; }
 .k-lbl { margin: 0; font-size: 12px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }

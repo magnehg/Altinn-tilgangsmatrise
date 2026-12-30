@@ -730,14 +730,14 @@ let nettleser;
   await side.fill('#r-velg-sok', '');
 
   // ---------- Rediger tekster ----------
-  await gaa(side, '#/');
+  await gaa(side, '#/tjenester');
   await side.click('#tu-rediger');
   sjekk('Rediger tekster: bryteren er på', await side.getAttribute('#tu-rediger', 'aria-pressed') === 'true');
   await side.waitForSelector('#vb-liste[data-tu-tekst]', { timeout: 5000 });
   await bilde(side, 'T30-rediger-tekster', false);
   await side.click('#vb-liste');
   await side.waitForSelector('#tu-tekstfelt');
-  sjekk('Rediger tekster: klikk åpner redigering (ikke lenken)', (await side.evaluate(() => location.hash)) === '#/' && /index\.html/.test(await tekst(side, '.tu-dialog')));
+  sjekk('Rediger tekster: klikk åpner redigering (ikke lenken)', (await side.evaluate(() => location.hash)) === '#/tjenester' && /index\.html/.test(await tekst(side, '.tu-dialog')));
   const feltH = await side.$eval('#tu-tekstfelt', (e) => { const cs = getComputedStyle(e); return { h: e.clientHeight, lh: parseFloat(cs.lineHeight) }; });
   sjekk('Rediger tekster: tekstfeltet er minst 10 linjer høyt', feltH.h >= 10 * feltH.lh, JSON.stringify(feltH));
   await side.fill('#tu-tekstfelt', 'Utforsk dataene');

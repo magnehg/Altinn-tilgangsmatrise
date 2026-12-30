@@ -666,7 +666,8 @@ export function lagApi({ hent }) {
       const ref = x.kat !== 'ny' ? (x.ref ?? []).map(([t, i, n, r]) => [t, finnes(t, i), n, r ?? retning])
         : (D.tilganger.get(id) ?? []).map(([n]) => { const i = n.indexOf(':'); return [n.slice(0, i), n.slice(i + 1)]; })
           .filter(([t, i]) => objektnavn(D, t, i) !== null && (t !== 'rolle' || !rolleSkjult(D.roller.get(i)))).map(([t, i]) => [t, i, objektnavn(D, t, i)]);
-      return { ...x, id, eierId: eiere.get(x.eier) ?? null, ref };
+      const kat = x.kat === 'status' && x.tekst === 'Ny status: Under utvikling' ? 'utvikling' : x.kat === 'tekst' && x.tekst.startsWith('Nytt navn') ? 'navn' : x.kat; // endringskategori() i statuser.php
+      return { ...x, kat, id, eierId: eiere.get(x.eier) ?? null, ref };
     });
   }
   const ROLLELISTE_ORDEN = { er: 0, folkeregisteret: 1, konkursbo: 2 };

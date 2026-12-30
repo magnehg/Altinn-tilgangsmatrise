@@ -3334,12 +3334,12 @@ ${hls.length ? figur('saml-f-hl', 'Hvilke handlinger pakkene gir', 'Jo tykkere p
 
 /* ---------- #/endringer og #/tips: endringsloggen (api/endringer) og innleggene (api/innlegg) ---------- */
 // Nedtrekksmenyen med filterboksene lukkes ved trykk utenfor.
-document.addEventListener('pointerdown', (e) => { const d = $('[data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
+document.addEventListener('pointerdown', (e) => { const d = $('#innhold [data-endr-filter][open]'); if (d && !d.contains(e.target)) d.open = false; });
 /** Kategoriene i loggen: [nøkkel, navn, vises fra start]. Nøklene settes av endringslogg() i verktoy/bygg-data-lib.php. */
 const ENDRINGER = [
-  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true],
+  ['ny', 'Nye tjenester', true], ['borte', 'Fjernede tjenester', true], ['status', 'Satt i produksjon og ny status', true], ['utvikling', 'Satt under utvikling', false],
   ['enkelt', 'Enkelttilgang og synlighet', true], ['pakker', 'Tilgangspakker', true], ['tilgang', 'Hvem som får tilgang', true],
-  ['roller', 'Roller', true], ['eiere', 'Tjenesteeiere', true], ['tekst', 'Navn og opplysninger', true],
+  ['roller', 'Roller', true], ['navn', 'Nytt navn', true], ['eiere', 'Tjenesteeiere', false], ['tekst', 'Beskrivelse og opplysninger', false],
 ];
 const ENDR_NAVN = Object.fromEntries(ENDRINGER);
 const ENDR_STANDARD = ENDRINGER.filter(([, , paa]) => paa).map(([k]) => k);
@@ -3518,7 +3518,7 @@ const kortDato = (dag) => norskDato(dag).replace(/ \d{4}$/, '');
 function dagensEndringer(linjer) {
   const liste = new Intl.ListFormat(adr.SPRAK === 'en' ? 'en-GB' : 'no'); // «no», for sprak.py bytter «nb» med «nn», og uten nynorsk i nettleseren blir det «and»
   const antall = (test) => new Set(linjer.filter(test).map((x) => x.id ?? x.navn)).size;
-  const [nye, borte, enkelt, pakker, tilgang, roller, eiere, tekster] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst'].map((kat) => antall((x) => x.kat === kat));
+  const [nye, borte, enkelt, pakker, tilgang, roller, navn] = ['ny', 'borte', 'enkelt', 'pakker', 'tilgang', 'roller', 'navn'].map((kat) => antall((x) => x.kat === kat));
   const statuser = [...new Set(linjer.filter((x) => x.kat === 'status').map((x) => x.tekst))].map((s) => [s, antall((x) => x.kat === 'status' && x.tekst === s)]); // «Ny status: Fullført»
   const hva = liste.format([
     nye && pl(nye, 'ny tjeneste', 'nye tjenester'),
@@ -3528,8 +3528,7 @@ function dagensEndringer(linjer) {
     ...statuser.map(([s, n]) => `${pl(n, 'tjeneste', 'tjenester')} satt til «${s.replace(/^.*?: /, '')}»`),
     enkelt && `endret enkelttilgang eller synlighet for ${pl(enkelt, 'tjeneste', 'tjenester')}`,
     roller && `endringer i ${pl(roller, 'rolle', 'roller')}`,
-    eiere && `endringer hos ${pl(eiere, 'tjenesteeier', 'tjenesteeiere')}`,
-    tekster && `nye opplysninger om ${pl(tekster, 'tjeneste, pakke eller rolle', 'tjenester, pakker og roller')}`,
+    navn && `nytt navn på ${pl(navn, 'tjeneste, pakke eller rolle', 'tjenester, pakker og roller')}`,
   ].filter(Boolean));
   const per = new Map();
   for (const { eier } of linjer) if (eier) per.set(eier, (per.get(eier) || 0) + 1);
@@ -3552,7 +3551,8 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const UKEDAGER = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag']; // nettleserne mangler nynorsk
 const ukedag = (iso) => UKEDAGER[new Date(iso.slice(0, 10)).getUTCDay()];
-const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
+/** «30. des 2026», og hele måneden for skjermlesere. */
+const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (...)(\S*) (.*)$/, '<b>$1</b> <span aria-hidden="true">$2 $4</span><span class="skjult">$2$3 $4</span>')}`;
 const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
   const dager = new Map();
@@ -3684,7 +3684,7 @@ async function visEndringer(rute, nr) {
 <h1 class="h1" tabindex="-1">Endringer</h1>
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
 <div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
-<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><span id="endr-status" role="status" aria-live="polite"></span></div>
+<p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><button type="button" class="tf-lenkeknapp endr-hopp">Gå til filteret</button><span id="endr-status" role="status" aria-live="polite"></span></div>
 <section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
 <div id="endr-liste" class="tl"></div>
 </div>`;
@@ -3702,17 +3702,28 @@ async function visEndringer(rute, nr) {
     tegn();
   };
   tegn();
+  $('.endr-hopp').addEventListener('click', () => bokser[0].focus()); // høyrekolonnen kommer etter hele listen
   const boks = $('[data-endr-filter]');
   boks.addEventListener('change', oppdater);
-  boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open) { boks.open = false; $('summary', boks).focus(); } });
+  boks.addEventListener('keydown', (e) => { if (e.key === 'Escape' && boks.open && !FILTER_HOYRE.matches) { boks.open = false; $('summary', boks).focus(); } });
   for (const [knapp, paa] of [['alle', true], ['ingen', false]]) $(`[data-endr-${knapp}]`).addEventListener('click', () => { for (const b of bokser) b.checked = paa; oppdater(); });
-  $('#hoyre').innerHTML = `<div class="inn"><p class="etikett"><span>Om endringene</span></p><div class="panel">
+  $('#hoyre').innerHTML = `<div class="inn"><div id="endr-filter-plass"><p class="etikett"><span>Filter</span></p></div><p class="etikett"><span>Om endringene</span></p><div class="panel">
 <p>tilganger.no sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget. Listen følger «Data for» i Innstillinger.</p>
 <p>Her står de 1000 siste endringene. Hele historikken til en tjeneste, pakke eller rolle står på siden til den.</p>
 <p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
 <p><a href="#/tips">Nyheter, tips og triks</a></p></div></div>`;
+  plasserEndringsfilter();
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Endringer' }]);
 }
+/** Filteret på Endringer står åpent i høyrekolonnen når det er plass til den, og ellers som en knapp over listen. */
+const FILTER_HOYRE = window.matchMedia('(min-width: 901px)');
+function plasserEndringsfilter() {
+  const boks = $('[data-endr-filter]');
+  if (!boks) return;
+  boks.open = FILTER_HOYRE.matches;
+  if (FILTER_HOYRE.matches) $('#endr-filter-plass').append(boks); else $('.endr-linje').prepend(boks);
+}
+FILTER_HOYRE.addEventListener('change', plasserEndringsfilter);
 async function visTips(rute, nr) {
   if (rute.skriv) innleggBuffer.lofte = null; // det som redigeres, må være det siste
   const d = await hentInnlegg();

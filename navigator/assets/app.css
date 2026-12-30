@@ -28,7 +28,7 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .virk, .tl-dato, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
@@ -1170,6 +1170,14 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .endr-filter .tall { margin-left: auto; font-size: 15px; color: var(--muted); }
 .endr-valg { display: flex; gap: 18px; margin: 4px 0 0; border-top: 1px solid var(--l2); }
 .endr-valg button { min-height: 44px; }
+/* i høyrekolonnen står filteret åpent (plasserEndringsfilter i app.js) */
+#endr-filter-plass { display: none; }
+.hoyre .endr-filter summary { display: none; }
+.hoyre .endr-panel { position: static; width: auto; margin-bottom: 24px; box-shadow: none; }
+.endr-hopp { position: absolute; right: 0; top: 0; padding: 11px 16px; background: var(--surface); border-radius: 8px; }
+.endr-hopp:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 901px) { #endr-filter-plass { display: block; } }
+@media (max-width: 900px) { .endr-hopp { display: none; } }
 .endr-dag { margin-top: 20px; }
 #nytt > .endr-dag { margin-top: 32px; }
 .endr-dag ul { list-style: none; margin: 0; padding: 0; }
@@ -1230,10 +1238,10 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tips .tips-meta { margin-top: 6px; font-size: 15px; color: var(--muted); }
 /* Tidslinjen på #/endringer og #/tips: dato, punkt på linjen og innhold. Linjen går midt gjennom punktene. */
 .tl { margin-top: 24px; }
-.tl-post { position: relative; display: grid; grid-template-columns: 76px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
-.tl-post::before { content: ''; position: absolute; left: 111px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
+.tl-post { position: relative; display: grid; grid-template-columns: 92px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
+.tl-post::before { content: ''; position: absolute; left: 127px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
-.tl .tl-dato { margin: 0; scroll-margin-top: 20px; padding-top: 4px; font: 400 14px/1.25 var(--font-sans); text-align: right; color: var(--muted); }
+.tl .tl-dato { align-self: start; margin: 0; scroll-margin-top: 20px; padding: 6px 6px 7px; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); box-shadow: none; font: 400 14px/1.25 var(--font-sans); text-align: right; color: var(--muted); }
 .tl-dato:focus, .tl-dato:focus b { color: var(--accent); outline-offset: 4px; }
 .tl-dato b { display: block; font: 700 24px/1.2 var(--font-mono); color: var(--ink); }
 .tl-punkt { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--surface); font-weight: 700; }
@@ -1269,7 +1277,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
   .tl-post { grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; }
   .tl-post::before { left: 21px; }
   .tl-punkt { grid-area: 1 / 1; }
-  .tl .tl-dato { grid-area: 1 / 2; align-self: center; padding: 0; text-align: left; }
+  .tl .tl-dato { grid-area: 1 / 2; place-self: center start; padding: 5px 12px; text-align: left; }
   .tl-dato b { display: inline; font-size: 20px; }
   .tl-post > .kort { grid-column: 2; }
   .tl .endr-dag > ul > li { grid-template-columns: 22px minmax(0, 1fr); padding: 14px; }

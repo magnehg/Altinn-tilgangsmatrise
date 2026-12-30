@@ -1038,7 +1038,9 @@ sjekk('data/kart.json er stengt', hent('GET', '/data/kart.json')['status'] === 4
 
 $x = hent('GET', '/api/endringer');
 $kat = array_unique(array_column($x['json'] ?? [], 'kat'));
-sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst']) === []
+sjekk('endringskategori: «Under utvikling» og nytt navn har egne kategorier, og én linje med nytt navn og ny beskrivelse regnes som nytt navn', array_map(static fn($k, $t) => endringskategori(['kat' => $k, 'tekst' => $t]),
+    ['status', 'status', 'tekst', 'tekst', 'ny'], ['Ny status: Under utvikling', 'Ny status: Fullført', 'Nytt navn (før: A). Ny beskrivelse', 'Ny beskrivelse', '']) === ['utvikling', 'status', 'navn', 'tekst', 'ny']);
+sjekk('/api/endringer gir loggen med nyeste først', $x['status'] === 200 && count($x['json'] ?? []) > 0 && array_diff($kat, ['ny', 'borte', 'status', 'enkelt', 'pakker', 'tilgang', 'roller', 'eiere', 'tekst', 'utvikling', 'navn']) === []
     && array_column($x['json'], 'tid') === (static function (array $t) { rsort($t); return $t; })(array_column($x['json'], 'tid')), json_encode($kat));
 $eierIder = array_merge(...array_map(static fn($e) => [$e['navn'] => $e['id']], hent('GET', '/api/tjenester')['json']['eiere']));
 $nyMedPakke = array_values(array_filter($x['json'], static fn($e) => $e['kat'] === 'ny' && $e['ref'] !== []));

@@ -18,10 +18,9 @@ const I_SIDER = [
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
     'kontakt' => ['#/kontakt', 'Kontakt'], 'virksomhet' => ['#/virksomhet', 'Finn virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 ];
-const I_KATEGORIER = [ // som ENDRINGER i app.js
+const I_KATEGORIER = [ // de som vises som standard, som ENDRINGER i app.js
     'ny' => 'Ny tjeneste', 'borte' => 'Fjernede tjenester', 'status' => 'Satt i produksjon og ny status', 'enkelt' => 'Enkelttilgang og synlighet',
-    'pakker' => 'Tilgangspakker', 'tilgang' => 'Hvem som får tilgang', 'roller' => 'Roller', 'eiere' => 'Tjenesteeiere',
-    'tekst' => 'Navn og opplysninger',
+    'pakker' => 'Tilgangspakker', 'tilgang' => 'Hvem som får tilgang', 'roller' => 'Roller', 'navn' => 'Nytt navn',
 ];
 
 function i_e(?string $t): string

@@ -2675,6 +2675,8 @@ function r_varsel_frist(string $hyppighet, int $na): int
     return ($f <= $t ? $f : $f->modify($hyppighet === 'ukentlig' ? '-7 days' : '-1 day'))->getTimestamp();
 }
 
+require_once __DIR__ . '/../verktoy/statuser.php';
+
 /** Endringsloggen i datamappa, med det hver linje gjelder: [linje, ['pakke:<id>' => true, …]]. */
 function r_varsel_logg(string $mappe): array
 {
@@ -2782,7 +2784,7 @@ function r_varsle(string $mappe, ?int $na = null): int
         $folger = array_flip($k['folger']['varsler']);
         $linjer = [];
         foreach ($logg as [$x, $n]) {
-            if (strtotime($x['tid']) > strtotime($fra) && array_intersect_key($n, $folger)) {
+            if (strtotime($x['tid']) > strtotime($fra) && array_intersect_key($n, $folger) && !in_array(endringskategori($x), ENDRINGER_SKJULT, true)) {
                 $linjer[] = $x;
             }
         }

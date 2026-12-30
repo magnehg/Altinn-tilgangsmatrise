@@ -2791,7 +2791,6 @@
  "endret tilgang til {0}": "endra tilgang til {0}",
  "{0} satt til «{1}»": "{0} sett til «{1}»",
  "endret enkelttilgang eller synlighet for {0}": "endra enkelttilgang eller synlegheit for {0}",
- "endringer hos {0}": "endringar hos {0}",
  "{0} andre": "{0} andre",
  "Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)": "Om du har sett figuren på framsida: han står open ved første besøk (1 når han er vist)",
  "Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.": "Teksten blir vist på bokmål fordi tenesteeigaren ikkje har lagt han inn på nynorsk.",
@@ -2814,7 +2813,6 @@
  "Vis før og nå": "Vis før og no",
  "Før": "Før",
  "Nå": "No",
- "nye opplysninger om {0}": null,
  "tjeneste, pakke eller rolle": null,
  "tjenester, pakker og roller": null,
  "Lagt til i tilgangspakken": "Lagd til i tilgangspakken",
@@ -2823,6 +2821,11 @@
  "Gis ikke lenger av rollen": "Blir ikkje lenger gitt av rolla",
  "Her står de 1000 siste endringene. Hele historikken til en tjeneste, pakke eller rolle står på siden til den.": "Her står dei 1000 siste endringane. Heile historikken til ei teneste, ein pakke eller ei rolle står på eiga side.",
  "Ugyldig verdi for «objekt». Bruk for eksempel pakke:lonn.": null,
- "Navn og opplysninger": "Namn og opplysningar",
- "Endret:": "Endra:"
+ "Endret:": "Endra:",
+ "Satt under utvikling": "Sett under utvikling",
+ "Nytt navn": "Nytt namn",
+ "Beskrivelse og opplysninger": "Skildring og opplysningar",
+ "nytt navn på {0}": "nytt namn på {0}",
+ "(min-width: 901px)": null,
+ "Gå til filteret": "Gå til filteret"
 }

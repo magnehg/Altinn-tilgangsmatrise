@@ -1675,11 +1675,16 @@ const grafen = (side) => side.evaluate(() => {
   await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
   sjekk('bunnteksten har knapper til Altinn og Facebook-siden, som åpnes i nytt vindu', await br.evaluate(() => [...document.querySelectorAll('.bunn-knapper a')].map((x) => x.textContent + ' ' + new URL(x.href).hostname + ' ' + x.target + ' ' + x.rel).join('|')) === 'Altinn (åpnes i nytt vindu) www.altinn.no _blank noopener|Facebook (åpnes i nytt vindu) www.facebook.com _blank noopener');
   sjekk('bunnteksten har lenker til Om tjenesten, Nyheter, tips og triks, Endringer og Gi tilbakemelding', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => adr(x.getAttribute('href'))).join()) === '#/om,#/tips,#/endringer,#/tilbakemelding');
+  sjekk('Endringer: filteret står åpent i høyrekolonnen, og «Gå til filteret» flytter fokus dit', await br.isVisible('.hoyre .endr-panel') && await br.evaluate(() => { document.querySelector('.endr-hopp').click(); return document.activeElement === document.querySelector('.endr-panel input'); }));
+  sjekk('Endringer: beskrivelser, tjenesteeiere og «Under utvikling» er ikke valgt fra start', await br.evaluate(() => [...document.querySelectorAll('.endr-panel input:not(:checked)')].map((x) => x.value).join()) === 'utvikling,eiere,tekst');
+  sjekk('Endringer: datoen har kort måned, og hele måneden for skjermlesere', await br.evaluate(() => { const [kort, hel] = [...document.querySelectorAll('.tl-dato span')].map((x) => x.textContent); return /^\S{3} \d{4}$/.test(kort) && hel.startsWith(kort.slice(0, 3)) && hel.endsWith(kort.slice(3)); }), await br.locator('.tl-dato').first().innerText());
+  await br.setViewportSize({ width: 800, height: 900 });
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');
   ef.push(await br.isVisible('.endr-panel'), await br.locator('#endr-liste section').count());
   await br.keyboard.press('Escape'); ef.push(await br.isVisible('.endr-panel'), await br.evaluate(() => document.activeElement.tagName));
-  sjekk('Endringer: filteret er lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
+  sjekk('Endringer: på smal skjerm er filteret lukket fra start, «Skjul alle» tømmer listen, og Esc lukker med fokus på knappen', ef.join() === 'false,true,0,false,SUMMARY', ef.join());
+  await br.setViewportSize({ width: 1280, height: 720 });
   // lenkene i endringsloggen og «Historikk» på siden til en pakke
   {
     const es = await bk.newPage();

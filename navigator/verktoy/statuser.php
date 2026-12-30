@@ -25,6 +25,21 @@ const TJENESTESTATUSER = [
         'kilde' => 'Ikke en av Altinns faste verdier.'],
 ];
 
+/**
+ * Kategorien en linje i endringsloggen vises i. «Under utvikling» og navnebytter har egne valg i filteret på Endringer, men
+ * er lagret som status og tekst.
+ */
+function endringskategori(array $x): string
+{
+    return match (true) {
+        $x['kat'] === 'status' && $x['tekst'] === 'Ny status: Under utvikling' => 'utvikling',
+        $x['kat'] === 'tekst' && str_starts_with($x['tekst'], 'Nytt navn') => 'navn',
+        default => $x['kat'],
+    };
+}
+/** Kategoriene som ikke vises før de velges (som ENDRINGER i app.js), og som ikke gir e-post. */
+const ENDRINGER_SKJULT = ['utvikling', 'eiere', 'tekst'];
+
 /** Navn, forklaring og kilde for en statuskode. En kode som ikke står i tabellen, vises med koden og «Ukjent status». */
 function tjenestestatus(string $kode): array
 {

@@ -1352,7 +1352,8 @@ function endringer_med_lenker(array $D, array $logg): array
                 ? ['Lagt til:' => '+', 'Gis nå av' => '+', 'Tatt ut:' => '-', 'Gis ikke lenger av' => '-'][$m[1][0]] ?? '' : '';
             $x['ref'] = array_map(static fn(array $r): array => [$r[0], $finnes($r[0], $r[1]), $r[2], $r[3] ?? $retning], $x['ref'] ?? []);
         }
-        return sprak() === null ? $x : sprak_logg($D, $x);
+        $kat = endringskategori($x);
+        return ['kat' => $kat] + (sprak() === null ? $x : sprak_logg($D, $x));
     }, $logg);
 }
 

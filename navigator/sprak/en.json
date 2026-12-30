@@ -2238,7 +2238,6 @@
  "Skaper oversikt over virksomhetens Altinn-tilganger. tilganger.no lar deg bla i tilgangspakker, tjenester og tjenesteeiere i Altinn, se hvilke tilgangspakker som følger automatisk av roller i Enhetsregisteret, og bygge tilgangsprofiler og skreddersydde tilgangspakker.": "Gives you an overview of your business’s Altinn access. Use tilganger.no to browse access packages, services and service owners in Altinn, see which access packages come automatically with roles in the business register, and build access profiles and custom access packages.",
  "tilganger.no – oversikt over tilgangsstyringen i Altinn": "tilganger.no – an overview of access management in Altinn",
  "Se alle tilgangspakker, roller og tjenester i Altinn, og bygg egne tilgangsprofiler for virksomheten.": "See all access packages, roles and services in Altinn, and build your own access profiles for your business.",
- "Forsiden til tilganger.no, med logoen og teksten «Skaper oversikt over tilgangsstyringen i Altinn».": "The homepage of tilganger.no, with the logo and the text ‘Gives an overview of access management in Altinn’.",
  "<a class=\"hopp\" href=\"#innhold\">Hopp til innholdet</a>": "<a class=\"hopp\" href=\"#innhold\">Skip to content</a>",
  ".no": ".no",
  "Beta": "Beta",
@@ -2809,5 +2808,6 @@
  "Underordnet:": "Subsidiary:",
  "Overordnet:": "Parent:",
  "Logoene og våpnene tilhører tjenesteeierne og er hentet fra Altinns register. De viser hvem som eier tjenestene, ikke at tjenesteeierne står bak tilganger.no.": "The logos and coats of arms belong to the service owners and come from Altinn’s register. They show who owns the services, not that the service owners are behind tilganger.no.",
- "(max-width: 799px)": "(max-width: 799px)"
+ "(max-width: 799px)": "(max-width: 799px)",
+ "Forsiden til tilganger.no, med overskriften «Få oversikt!», et søkefelt og snarveier til fullmaktsområder, figurer, enkelttilganger, roller, virksomheter og din side.": "The front page of tilganger.no, with a heading, a search field and shortcuts to authorization areas, figures, single rights, roles, organizations and your page."
 }

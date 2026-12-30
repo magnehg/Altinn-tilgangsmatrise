@@ -1678,6 +1678,14 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('Endringer: filteret står åpent i høyrekolonnen, og «Gå til filteret» flytter fokus dit', await br.isVisible('.hoyre .endr-panel') && await br.evaluate(() => { document.querySelector('.endr-hopp').click(); return document.activeElement === document.querySelector('.endr-panel input'); }));
   sjekk('Endringer: beskrivelser, tjenesteeiere og «Under utvikling» er ikke valgt fra start', await br.evaluate(() => [...document.querySelectorAll('.endr-panel input:not(:checked)')].map((x) => x.value).join()) === 'utvikling,eiere,tekst');
   sjekk('Endringer: datoen har ikke punktum, kort måned, og hele måneden for skjermlesere', await br.evaluate(() => { if (!/^\d+$/.test(document.querySelector('.tl-dato b').textContent)) return false; const [kort, hel] = [...document.querySelectorAll('.tl-dato b ~ span')].map((x) => x.textContent); return /^\S{3} \d{4}$/.test(kort) && hel.startsWith(kort.slice(0, 3)) && hel.endsWith(kort.slice(3)); }), await br.locator('.tl-dato').first().innerText());
+  for (const w of [920, 1280, 1700]) {
+    await br.setViewportSize({ width: w, height: 800 }); await br.waitForTimeout(300);
+    const m = await br.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(); return [b('#endr-om').bottom - b('#endr-graf').bottom, b('#endr-filter-plass').top - b('#endr-om').bottom]; });
+    sjekk(`Endringer: «Om endringene» slutter på linje med grafen, og filteret står under (${w} px)`, Math.abs(m[0]) <= 1 && m[1] > 0, m.join());
+  }
+  await br.evaluate(() => scrollTo(0, 1500)); await br.waitForTimeout(200);
+  sjekk('Endringer: hele filteret kan nås når listen rulles i et lavt vindu', await br.evaluate(() => { const r = document.querySelector('.hoyre .endr-valg').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }));
+  await br.evaluate(() => scrollTo(0, 0));
   await br.setViewportSize({ width: 800, height: 900 });
   const ef = [await br.isVisible('.endr-panel')];
   await br.click('.endr-filter summary'); await br.click('.endr-valg button >> nth=1');

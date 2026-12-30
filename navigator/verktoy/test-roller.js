@@ -66,6 +66,7 @@ const sjekk = (navn, betingelse, detalj = '') => {
    tilgjengelighet.js) og de egne sjekkene (kontrast for all tekst, navn og etiketter, overskrifter, alternativtekst). */
 let tilgjSjekket = 0;
 const bilde = async (side, navn, helside = true) => {
+  await side.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((x) => x.finished)), new Promise((r) => { setTimeout(r, 1000); })])); // siden toner inn, og halvveis er kontrasten for lav
   const brudd = await tilgjengelighet(side);
   tilgjSjekket++;
   sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));

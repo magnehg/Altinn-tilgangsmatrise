@@ -16,7 +16,7 @@ function sprak(): ?string
 /** Endres når noe av det språket bygger på, endres. Til ETag og hurtigbufferen. */
 function sprakversjon(): string
 {
-    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', datamappe() . '/sprak-' . sprak() . '.json']));
+    return implode('|', array_map(static fn($f) => (string) @filemtime($f), [__FILE__, __DIR__ . '/ord-' . sprak() . '.json', __DIR__ . '/rettet-' . sprak() . '.json', datamappe() . '/sprak-' . sprak() . '.json']));
 }
 
 /** [faste tekster, [mønster, oversettelse] for tekstene med {0}] */
@@ -61,8 +61,20 @@ function tr_tekst(string $t): string
 function sprak_navn(): array
 {
     static $n = null;
-    return $n ??= (json_decode((string) @file_get_contents(datamappe() . '/sprak-' . sprak() . '.json'), true) ?: [])
-        + ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
+    if ($n === null) {
+        $n = (json_decode((string) @file_get_contents(datamappe() . '/sprak-' . sprak() . '.json'), true) ?: [])
+            + ['omrader' => [], 'pakker' => [], 'roller' => [], 'eiere' => [], 'tjenester' => []];
+        // Rettet språk i beskrivelsene, med teksten fra Altinn som nøkkel: endrer etaten teksten, vises den nye. Navnene står som i Altinn.
+        $rettet = json_decode((string) @file_get_contents(__DIR__ . '/rettet-' . sprak() . '.json'), true) ?: [];
+        foreach ($rettet ? ['omrader', 'pakker', 'roller', 'tjenester'] : [] as $f) {
+            foreach ($n[$f] as $id => $t) {
+                foreach ($t as $i => $x) {
+                    $n[$f][$id][$i] = $i > 0 ? $rettet[$x] ?? $x : $x;
+                }
+            }
+        }
+    }
+    return $n;
 }
 
 /** Dataene fra bygg_indekser() med navn og beskrivelser på språket. */
@@ -91,6 +103,12 @@ function sprak_data(array $D): array
     usort($D['omradeliste'], static fn($a, $b) => ($a['gruppetype'] !== 'Organisasjon') <=> ($b['gruppetype'] !== 'Organisasjon') ?: $etter($a, $b));
     $D['meta']['handlinger'] = array_map('tr_tekst', $D['meta']['handlinger'] ?? []);
     return $D;
+}
+
+/** Vises beskrivelsen på bokmål fordi etaten ikke har lagt den inn på språket? Korte tekster kan være like på nynorsk, og noen er engelske på alle språk. */
+function sprak_mangler(string $id, string $bokmaal): bool
+{
+    return (sprak_navn()['tjenester'][$id][1] ?? '') === '' && preg_match_all('/\p{L}+/u', $bokmaal) > 3 && !preg_match('/\b(the|this|and|of|to)\b/i', $bokmaal);
 }
 
 /** Tjenestedetaljene (feltene i tjenester-detaljer.json) på språket; etikettene tas av sprak_svar(). */

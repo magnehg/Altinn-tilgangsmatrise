@@ -202,7 +202,7 @@ let server;
   sjekk('forsiden: navn, logo, tittel og bunntekst', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   sjekk('forsiden har ingen lenke til claude.ai', await side.evaluate(() => ![...document.querySelectorAll('#innhold a')].some((a) => a.href.includes('claude.ai/'))));
   const topp = await side.evaluate(() => [...document.querySelectorAll('.visning-valg')].map((a) => a.innerText.trim() + (a.getAttribute('aria-current') ? '*' : '')));
-  sjekk('toppfeltet: Utforsk / Figurer / Ditt arbeidsområde / Slå opp virksomhet, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Figurer|Ditt arbeidsområde*|Slå opp virksomhet', topp.join('|'));
+  sjekk('toppfeltet: Utforsk / Figurer / Ditt arbeidsområde / Finn virksomhet, Ditt arbeidsområde valgt', topp.join('|') === 'Utforsk|Figurer|Ditt arbeidsområde*|Finn virksomhet', topp.join('|'));
   // Områdevelgeren heter .omradevelger i nyere utgaver av index.html (.omrader før); begge godtas, men den må finnes og være skjult.
   sjekk('søk, nøkkeltall og områder er skjult i Roller', await side.evaluate(() => ['.sok', '.omrader, .omradevelger'].every((s) => { const e = document.querySelector(s); return !!e && !e.checkVisibility(); }) && !document.querySelector('.nokkeltall')));
   sjekk('toppfeltet sier «Ikke innlogget»', /Ikke innlogget/.test(await tekst(side, '#roller-konto')));
@@ -1518,11 +1518,11 @@ let server;
   await side.waitForFunction(() => adr() === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
   // Forsiden har søkefeltet under overskriften.
-  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.forside-sok > .sok') && (await side.isVisible('.omrader, .omradevelger')) && !(await side.isVisible('#roller-konto')));
+  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.forside-sok > .sok') && (await side.isVisible('.snarvei[data-apne-omrader]')) && !(await side.isVisible('#roller-konto')));
   // Snarveiene på forsiden endres i andre arbeider: bruk en områdelenke i innholdet om den finnes, ellers områdemenyen
   // (megamenyen «Fullmaktsområder» i nyere utgaver av index.html).
   if (await side.locator('#innhold a[href^="/omrade/"]').count()) await side.locator('#innhold a[href^="/omrade/"]').first().click();
-  else { await side.click('#mm-knapp'); await side.locator('#mm-panel:not([hidden]) a.mm-omr').first().click(); }
+  else { await side.click('.snarvei[data-apne-omrader]'); await side.locator('#mm-panel:not([hidden]) a.mm-omr').first().click(); }
   await side.waitForFunction(() => /^#\/omrade\//.test(adr()) && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
   sjekk('Utforsk: søk i toppfeltet og områdelisten vises igjen på områdesiden', await side.isVisible('.topp-indre > .sok') && await side.isVisible('.omrader, .omradevelger') && !(await side.isVisible('#roller-konto')));

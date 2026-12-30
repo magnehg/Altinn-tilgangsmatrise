@@ -18,9 +18,9 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     const navn = () => p.textContent('#v-navn');
     const tekst = (v) => p.locator(v).innerText();
     await p.goto(B + '/');
-    await p.click('nav.forside-snarveier a:has-text("Slå opp virksomhet")');
+    await p.click('nav.forside-snarveier a:has-text("Finn virksomhet")');
     await p.waitForSelector('#v-felt');
-    sjekk('menyen: «Slå opp virksomhet» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
+    sjekk('menyen: «Finn virksomhet» er fjerde valg, og valgt', await p.evaluate(() => { const l = [...document.querySelectorAll('.visning-valg')]; return l.length === 4 && l[3].id === 'vb-virksomhet' && l[3].textContent === 'Finn virksomhet' && l.filter((a) => a.hasAttribute('aria-current')).length === 1 && l[3].getAttribute('aria-current') === 'page'; }));
     await p.fill('#v-felt', 'eksempel');
     await p.waitForSelector('.v-treff a');
     sjekk('søket viser treff mens man skriver', await p.locator('.v-treff a').count() === 2 && (await tekst('.v-treff')).includes('Eksempel Handel AS'));
@@ -53,6 +53,8 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.goto(B + '/virksomhet'); await p.waitForSelector('#v-felt');
     sjekk('… men den vises når man står på siden', await p.isVisible('#vb-virksomhet'));
     await p.click('.topp-velg [data-velg-for="alle"]'); await p.waitForTimeout(300);
+    await p.goto(B + '/eier/skatteetaten'); await p.click('#innhold .ingress a'); await p.waitForSelector('.v-fakta');
+    sjekk('nummeret på siden for tjenesteeieren åpner oppslaget, som sier at den er tjenesteeier og lenker tilbake', p.url().endsWith('/virksomhet/974761076') && /Tjenesteeier i Altinn\s*Skatteetaten \(\d+ tjenester\)/.test(await tekst('.v-fakta')) && (await p.getAttribute('.v-fakta a', 'href')).endsWith('/eier/skatteetaten'), await tekst('.v-fakta'));
     await p.goto(B + '/virksomhet/944444444'); await p.waitForSelector('.v-kort');
     sjekk('konkurs: varsel, og HTML i et navn vises som tekst', (await tekst('#v-side')).includes('Konkurs. Tilgangene kan være endret.') && (await tekst('.v-kort')).includes('Berit <b>Bo</b>'));
     await p.goto(B + '/virksomhet/977777777'); await p.waitForSelector('#v-side [data-prov-igjen], #v-side button');

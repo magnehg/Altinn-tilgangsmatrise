@@ -5,6 +5,8 @@
  * ikke til serveren og havner ikke i logger. Gamle #-lenker til de andre sidene sendes videre i nettleseren. */
 const STI = typeof document !== 'undefined' && !!document.querySelector('meta[name="adresser"][content="sti"]');
 /** Språket siden vises på: side.php velger det etter informasjonskapselen «sprak». */
+/** 921806027 → 921 806 027, med harde mellomrom så nummeret ikke deles over to linjer. */
+export const orgnr = (n) => String(n).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1\u00a0$2\u00a0$3');
 export const SPRAK = (typeof document !== 'undefined' && ['nn', 'en'].find((l) => l === document.documentElement.lang)) || 'nb';
 /** Mappen nettstedet ligger i («/» eller «/mappe/»), eller '' med #-adresser. Settes foran api/ og assets/. */
 export const ROT = STI ? new URL('../', import.meta.url).pathname : '';

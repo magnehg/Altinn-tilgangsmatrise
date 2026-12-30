@@ -1,6 +1,8 @@
 /* tilganger.no – #/virksomhet: slå opp en virksomhet i Enhetsregisteret og se hva rollene der gir i Altinn, person for person.
  * Lastes av app.js første gang siden åpnes. Dataene kommer fra api/virksomhet.php, som henter dem for hvert oppslag. */
 
+import { orgnr } from './adresse.js';
+
 const VISNINGER = [['kart', 'Samlet'], ['liste', 'Liste']];
 const MANGE = 10; // flere underenheter enn dette samles etter område
 let visning = 'kart';
@@ -11,15 +13,14 @@ export async function vis(rot, nr, x) {
   const { esc, fmt, pl, kloss, lenke, api, feilBoks, gjelder } = x;
   const $ = (v) => rot.querySelector(v);
   const spraak = document.documentElement.lang || 'nb';
-  const liste = new Intl.ListFormat(spraak);
+  const liste = new Intl.ListFormat([spraak, 'no']);
   const sorter = new Intl.Collator(spraak).compare;
-  const orgnr = (n) => n.replace(/(...)(...)(...)/, '$1\u00a0$2\u00a0$3');
   const adresse = (n) => lenke('virksomhet', n);
   const til = (e, attr = '') => `<a class="v-lenke" href="${adresse(e.nr)}"${attr}>${esc(e.navn)}</a>`;
   const punkter = (...l) => l.filter(Boolean).map(esc).join(' · ');
   const omrade = (o) => `<span class="v-omrade">${o.ikon ? `<i style="--i:url('${esc(o.ikon)}')"></i>` : ''}<span>${esc(o.navn)}</span></span>`;
 
-  rot.innerHTML = `<article class="inn virk"><h1 class="h1" tabindex="-1">Slå opp virksomhet</h1>
+  rot.innerHTML = `<article class="inn virk"><h1 class="h1" tabindex="-1">Finn virksomhet</h1>
 <p class="ingress">Se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.</p>
 <form class="v-sok" role="search" aria-label="Virksomheter"><label for="v-felt">Navn eller organisasjonsnummer</label><input id="v-felt" class="felt" type="search" autocomplete="off" spellcheck="false" maxlength="100"><div id="v-treff" role="status"></div></form>
 <div id="v-side"></div></article>`;
@@ -108,7 +109,7 @@ export async function vis(rot, nr, x) {
   };
   const kortene = (virksomhet) => d.hvem.map((p, i) => [p, i]).filter(([p, i]) => !!p.nr === virksomhet && harKort(i)).sort((a, b) => gir[b[1]].alle - gir[a[1]].alle || sorter(a[0].navn, b[0].navn)).map(([p, i]) => kort(p, i)).join('');
 
-  const fakta = () => `<dl class="v-fakta"><div><dt>Organisasjonsform</dt><dd>${esc(valgt ? 'Underenhet' : d.form)}</dd></div><div><dt>Bransje</dt><dd>${denne.naring.map((n) => `<span>${esc(n.navn)} <small>(${esc(n.kode)})</small></span>`).join('') || 'Ikke registrert'}</dd></div>${denne.ansatte ? `<div><dt>Ansatte</dt><dd>${fmt(denne.ansatte)}</dd></div>` : ''}</dl>`;
+  const fakta = () => `<dl class="v-fakta"><div><dt>Organisasjonsform</dt><dd>${esc(valgt ? 'Underenhet' : d.form)}</dd></div><div><dt>Bransje</dt><dd>${denne.naring.map((n) => `<span>${esc(n.navn)} <small>(${esc(n.kode)})</small></span>`).join('') || 'Ikke registrert'}</dd></div>${denne.ansatte ? `<div><dt>Ansatte</dt><dd>${fmt(denne.ansatte)}</dd></div>` : ''}${d.eier.length ? `<div><dt>Tjenesteeier i Altinn</dt><dd>${d.eier.map((e) => `<span><a href="${lenke('eier', e.id)}">${esc(e.navn)}</a> <small>(${pl(e.tjenester, 'tjeneste', 'tjenester')})</small></span>`).join('')}</dd></div>` : ''}</dl>`;
   const rolleliste = () => `<h3>Roller</h3>${d.roller.length ? `<dl class="v-rolleliste">${d.roller.map((r) => `<div><dt>${kloss('rolle')}<span>${esc(r.navn)}</span></dt><dd>${r.hvem.map((i) => {
     const p = d.hvem[i];
     return `<span>${harKort(i) ? `<button type="button" class="v-lenke" data-til="${i}">${esc(p.navn)}</button>` : p.nr ? til(p) : esc(p.navn)}</span>`;

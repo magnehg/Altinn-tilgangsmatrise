@@ -313,11 +313,19 @@ function v_virksomhet(array $D, string $nr): array
     return v_enhet($e) + v_fakta($e) + [
         'konkurs' => !empty($e['konkurs']), 'avvikles' => !empty($e['underAvvikling']) || !empty($e['underTvangsavviklingEllerTvangsopplosning']),
         'valgt' => $valgt ? v_enhet($valgt) + v_fakta($valgt) : null, 'over' => $o ? v_enhet($o) : null,
+        'eier' => v_eier($D, (string) ($valgt ?? $e)['organisasjonsnummer']),
         'roller' => $roller, 'hvem' => array_values($hvem), 'signatur' => $signatur, 'prokura' => $prokura,
         'barn' => array_map(v_enhet(...), $lever($s['barn'], 'enheter')), 'under' => $under,
         'antallBarn' => (int) ($s['barn']['page']['totalElements'] ?? 0), 'antallUnder' => (int) ($s['under']['page']['totalElements'] ?? 0),
         'tilgang' => array_map(static fn($x) => (object) $x, $tilgang),
     ];
+}
+
+/** Tjenesteeierne med dette nummeret. Noen etater står med to navn i Altinn; Testdepartementet låner nummeret til Digdir. */
+function v_eier(array $D, string $nr): array
+{
+    return array_values(array_map(static fn($e) => ['id' => $e['id'], 'navn' => $e['navn'], 'tjenester' => count($e['tjenester'])],
+        array_filter($D['eiere'], static fn($e) => (string) $e['orgnr'] === $nr && $e['id'] !== 'testdepartementet')));
 }
 
 /** Svaret på ruten. Grensen per adresse verner registeret mot at noen bruker siden vår til å tømme det. */

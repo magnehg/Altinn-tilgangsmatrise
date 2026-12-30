@@ -16,7 +16,7 @@ const I_SIDER = [
     'endringer' => ['#/endringer', 'Endringer'], 'enkelttilganger' => ['#/enkelttilganger', 'Enkelttilganger'], 'omrader' => ['#/omrader', 'Fullmaktsområder'], 'pakker' => ['#/pakker', 'Tilgangspakker'],
     'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
-    'kontakt' => ['#/kontakt', 'Kontakt'], 'virksomhet' => ['#/virksomhet', 'Slå opp virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+    'kontakt' => ['#/kontakt', 'Kontakt'], 'virksomhet' => ['#/virksomhet', 'Finn virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 ];
 const I_KATEGORIER = [ // som ENDRINGER i app.js; «tekst» vises ikke før den velges
     'ny' => 'Ny tjeneste', 'borte' => 'Fjernede tjenester', 'status' => 'Satt i produksjon og ny status', 'enkelt' => 'Enkelttilgang og synlighet',

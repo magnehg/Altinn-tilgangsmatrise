@@ -156,7 +156,7 @@ function s_side(array $D, string $sti, string $q): array
         'tips' => ['Nyheter, tips og triks', 'Nyheter, tips og triks om tilgangsstyring i Altinn.', fn() => i_nyheter()],
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
         'pakkestatus' => ['Status på pakkene', 'Se hvilke tilgangspakker i Altinn som har tjenester uten beskrivelse, tjenester på vei ut eller ingen tjenester.', fn() => ''],
-        'virksomhet' => ['Slå opp virksomhet', 'Søk opp en virksomhet og se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.', fn() => ''],
+        'virksomhet' => ['Finn virksomhet', 'Søk opp en virksomhet og se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.', fn() => ''],
         'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn og Enhetsregisteret, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
     ];
     if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true) && !($type === 'virksomhet' && preg_match('/^\d{9}\z/', $id)))) {

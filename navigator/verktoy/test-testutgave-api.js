@@ -107,7 +107,7 @@ function forskjell(a, b, sti = '') {
   // tjenester med pakke-id som rollekode og med dødsbo-koder (merkingen i gisAv.roller), og søk som ikke gir skjulte roller.
   for (const p of ['hovedadministrator', 'vergemal-nav-pensjon', 'a-ordning', 'konkursbo-lesetilgang', 'konkursbo-skrivetilgang', 'eksplisitt', 'maskinporten-scopes-nuf', 'forretningsforer-eiendom']) for (const v of ['', 'for=person']) legg('pakke/' + p, v);
   for (const t of ['app_krt_krt-1015a-1', 'app_digdir_oed-declaration', 'app_dsb_uhell-med-fyrverkeri', 'app_nb_utbetaling-forsikringsoppgjor']) legg('tjeneste/' + t, 'alle=1');
-  for (const q of ['hovedadm', 'selvregistrert', 'konsern', 'agent', 'skifteattest', 'nav - pensjon', 'dsb', 'privatperson']) for (const extra of ['', '&type=rolle', '&for=person', '&for=virksomhet']) legg('sok', 'q=' + encodeURIComponent(q) + extra);
+  for (const q of ['hovedadm', 'selvregistrert', 'konsern', 'agent', 'skifteattest', 'nav - pensjon', '974761076', '974 761 076', '974\u00a0761\u00a0076', 'dsb', 'privatperson']) for (const extra of ['', '&type=rolle', '&for=person', '&for=virksomhet']) legg('sok', 'q=' + encodeURIComponent(q) + extra);
   for (const t of [...hvert(aktive, 40), ...hvert(utfasede, 12)]) for (const v of ['', 'versjon=begge&alle=1']) legg('tjeneste/' + encodeURIComponent(t), v);
   for (const t of hvert(aktive, 10)) legg('tjeneste/' + encodeURIComponent(t), 'alle=1&for=person');
   // Tjenester med personlige e-postadresser i kontaktpunktene (maskeres i testutgaven).

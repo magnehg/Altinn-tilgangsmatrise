@@ -21,6 +21,8 @@ if (PHP_SAPI === 'cli-server') {
         '933333333' => $enhet('933333333', 'EKSEMPEL REVISJON AS', 'AS', 'Aksjeselskap', '69.201'),
         '944444444' => $enhet('944444444', 'TOM OG BORTE AS', 'AS', 'Aksjeselskap', '47.110', ['konkurs' => true]),
         '955555555' => $enhet('955555555', 'PRØVEVIK HAVN KF', 'KF', 'Kommunalt foretak', '52.220', ['overordnetEnhet' => '911111111']),
+        '974761076' => $enhet('974761076', 'SKATTEETATEN', 'ORGL', 'Organisasjonsledd', '84.120'), // tjenesteeier i dataene våre
+        '991825827' => $enhet('991825827', 'DIGITALISERINGSDIREKTORATET', 'ORGL', 'Organisasjonsledd', '84.120'),
         '977777777' => $enhet('977777777', 'TREG AS', 'AS', 'Aksjeselskap'),
     ];
     $under = [];
@@ -135,6 +137,11 @@ sjekk('kommunen: kontaktpersonen får rollen for kommuner', $finn($k['hvem'], 'n
 sjekk('revisor er en virksomhet med nummer', $finn($k['hvem'], 'navn', 'Eksempel Revisjon AS')[0]['nr'] === '933333333');
 sjekk('underenheter med område, og foretaket for seg', $k['antallUnder'] === 12 && count($k['under']) === 12 && count(array_unique(array_column($k['under'], 'omrade'))) === 2 && array_column($k['barn'], 'navn') === ['Prøvevik Havn KF', 'Prøvevik Eiendom KF'], [$k['barn'], $k['under'][0]]);
 sjekk('tom signatur: registeret oppgir den ikke', $k['signatur'] === null);
+$eier = hent('/974761076')[1]['eier'];
+$paaSiden = json_decode((string) file_get_contents("http://127.0.0.1:$PORT/api/eier/skatteetaten"), true)['antall']['tjenester'];
+sjekk('tjenesteeier: virksomheten er koblet til eieren med det samme nummeret, og andre er ikke eiere', $eier === [['id' => 'skatteetaten', 'navn' => 'Skatteetaten', 'tjenester' => $paaSiden]] && $k['eier'] === [], $eier);
+sjekk('tjenesteeier: Testdepartementet vises ikke for Digdir', array_column(hent('/991825827')[1]['eier'], 'id') === ['digitaliseringsdirektoratet']);
+
 [, $u] = hent('/966666601');
 sjekk('underenhet: svaret gjelder enheten over, med underenheten som valgt', $u['nr'] === '911111111' && $u['valgt']['nr'] === '966666601' && $u['roller'] === $k['roller'], $u['valgt'] ?? $u);
 sjekk('slettet underenhet: si at den er slettet', ($x = hent('/988888888'))[0] === 404 && str_contains($x[1]['feil'], 'er slettet'), $x[3]);

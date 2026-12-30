@@ -760,7 +760,7 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .kl-t { fill: color-mix(in srgb, var(--k) 45%, #fff); }
 .kl-v { fill: color-mix(in srgb, var(--k) 88%, #000); }
 .kl-h { fill: color-mix(in srgb, var(--k) 48%, var(--skygge, var(--surface))); }
-.kl-t, .kl-v, .kl-h, .kl-nal { stroke: var(--surface); stroke-width: 0.9; }
+.kl-t, .kl-v, .kl-h, .kl-nal, .kl-kant { stroke: var(--surface); stroke-width: 0.9; }
 .kl-topp { fill: color-mix(in srgb, var(--k) 45%, #fff); }
 .kl-nal { fill: var(--k); }
 .kl-hull { fill: var(--surface); }

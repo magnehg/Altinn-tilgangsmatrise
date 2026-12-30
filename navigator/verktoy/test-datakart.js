@@ -3152,8 +3152,8 @@ const grafen = (side) => side.evaluate(() => {
       const hrefs = await ls.$$eval(sel, (l) => l.map((a) => adr(a.getAttribute('href'))).filter((h) => /^#\/datakart(\?|$)/.test(h)));
       const vb = adrN(await ls.getAttribute('#vb-kart', 'href'));
       sjekk(`lenker til Datakart: ${navn} har lenken (${hrefs.length})`, hrefs.length >= 1, side);
-      // lenkene på siden (den første klikkes, resten følges), og «Datakart» i bryteren
-      for (const [i, href] of [...hrefs.map((h, i) => [i, h]), [-1, vb]]) {
+      // lenkene på siden (den første klikkes, resten følges), og «Datakart» i bryteren (som ikke vises på forsiden)
+      for (const [i, href] of [...hrefs.map((h, i) => [i, h]), ...(side === '#/' ? [] : [[-1, vb]])]) {
         await ls.evaluate((h) => { location.hash = h; }, side);
         await ls.waitForSelector('#innhold:not([aria-busy]) .h1');
         const f0 = lfeil.length;

@@ -167,7 +167,7 @@ let nettleser;
   await klar(side);
   // Fullmaktsområdene ligger i menyen i filterraden (megamenyen); det er ingen venstrekolonne.
   sjekk('Utforsk: ingen venstrekolonne, knappen «Fullmaktsområder» viser antallet (lokalt API)', !(await finnes(side, '#omrader, .omrader')) && /^Fullmaktsområder\s*46/.test((await tekst(side, '#mm-knapp')).trim()), await tekst(side, '#mm-knapp'));
-  await side.click('#mm-knapp');
+  await side.click('.snarvei[data-apne-omrader]');
   await side.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
   // På forsiden er ingen område valgt: forhåndsvisningen viser pakkene når pekeren står over et område.
   await side.hover('#mm-panel .mm-omr[data-omrade="personale"]');
@@ -1298,7 +1298,7 @@ print(json.dumps([a, b]))
   await bilde(uten, 'T42-uten-lagring', false);
   await gaa(uten, '#/');
   await uten.waitForSelector('#mm-antall:not([hidden])', { timeout: 20000 });
-  await uten.click('#mm-knapp');
+  await uten.click('.snarvei[data-apne-omrader]');
   await uten.waitForSelector('#mm-panel:not([hidden]) .mm-omr');
   sjekk('uten lagring: resten av tilganger.no virker (megamenyen med områdene)', (await uten.$$eval('#mm-panel .mm-omr', (l) => l.length)) > 10);
   await uten.keyboard.press('Escape');

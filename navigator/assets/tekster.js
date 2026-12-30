@@ -440,8 +440,9 @@ function vurder(m, C, ser) {
     let i = 0;
     for (const o of m.ankre.alle) { const j = ser.s.indexOf(o, i); if (j < 0) return null; i = j + o.length; }
   }
-  if (m.ankre.en && !m.ankre.en.some((o) => ser.s.includes(o))) return null;
+  // (bitene først: noen få oppslag, mens m.ankre.en kan ha flere hundre ord)
   { let i = 0; for (const b of m.biter) { const j = ser.s.indexOf(b, i); if (j < 0) return null; i = j + b.length; } }
+  if (m.ankre.en && !m.ankre.en.some((o) => ser.s.includes(o))) return null;
   const indices = treff(m, ser.s);
   if (!indices) return null;
   const tr = { indices };

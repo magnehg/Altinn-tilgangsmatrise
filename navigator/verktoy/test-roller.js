@@ -1518,11 +1518,11 @@ let server;
   await side.waitForFunction(() => adr() === '#/' && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
   // Forsiden har søkefeltet under overskriften.
-  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.forside-sok > .sok') && (await side.isVisible('.omrader, .omradevelger')) && !(await side.isVisible('#roller-konto')));
+  sjekk('Utforsk: forsiden med søkefeltet og områdelisten vises igjen, uten arbeidsområdets konto', await side.isVisible('.forside-sok > .sok') && (await side.isVisible('.snarvei[data-apne-omrader]')) && !(await side.isVisible('#roller-konto')));
   // Snarveiene på forsiden endres i andre arbeider: bruk en områdelenke i innholdet om den finnes, ellers områdemenyen
   // (megamenyen «Fullmaktsområder» i nyere utgaver av index.html).
   if (await side.locator('#innhold a[href^="/omrade/"]').count()) await side.locator('#innhold a[href^="/omrade/"]').first().click();
-  else { await side.click('#mm-knapp'); await side.locator('#mm-panel:not([hidden]) a.mm-omr').first().click(); }
+  else { await side.click('.snarvei[data-apne-omrader]'); await side.locator('#mm-panel:not([hidden]) a.mm-omr').first().click(); }
   await side.waitForFunction(() => /^#\/omrade\//.test(adr()) && !document.querySelector('#innhold[aria-busy]'));
   await klar(side);
   sjekk('Utforsk: søk i toppfeltet og områdelisten vises igjen på områdesiden', await side.isVisible('.topp-indre > .sok') && await side.isVisible('.omrader, .omradevelger') && !(await side.isVisible('#roller-konto')));

@@ -910,7 +910,7 @@ function rute_sok(array $D): array
         foreach ($D['pakker'] as $p) {
             if (pakke_synlig($D, $p, $f)) {
                 $o = $D['omrader'][$p['omrade']];
-                $legg('pakke', $p['id'], $p['navn'], $o['navn'] . ' · ' . ($o['gruppetype'] === 'Person' ? 'Privatperson' : 'Virksomhet'), $rang($p['navn'], $p['id']));
+                $legg('pakke', $p['id'], $p['navn'], $o['navn'] . ' · ' . tr_tekst($o['gruppetype'] === 'Person' ? 'Privatperson' : 'Virksomhet'), $rang($p['navn'], $p['id']));
             }
         }
     }

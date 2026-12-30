@@ -2374,8 +2374,9 @@ ${side ? `<a class="kart-lenke" data-ov-gside href="${esc(side[0])}">${IKON.list
       fl.filter((m) => m.hva === 'topp').forEach(faerre);
       for (const t of F.ss) {
         if (t.home !== g.j) continue;
-        const enk = K.EI[t.si];
-        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" aria-label="${esc(K.SF[t.si] + '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten')}" style="${box(t)}"><span class="kart-g-navn"${this.no(t.si)} data-full="${esc(K.SF[t.si])}">${lin(t.lines)}</span>${enk ? this.enkHtml() : ''}</a>`);
+        const enk = K.EI[t.si], om = '. Tjeneste i ' + t.gj.map(gNavn).join(', ') + (enk ? '. Kan delegeres som enkelttilgang' : '') + '. Åpne tjenesten';
+        const no = this.no(t.si); // et norsk navn på en annen språkversjon: navnet på lenken tas fra innholdet, for en aria-label kan ikke ha to språk
+        ut.push(`<a class="kart-g-boks kart-g-tjeneste" data-boble-rad data-key="S:${t.si}" data-si="${t.si}" data-gj="${t.gj.join(' ')}" href="${esc(ovSti('tjeneste', D.id.s[t.si]))}" ${no ? '' : `aria-label="${esc(K.SF[t.si] + om)}" `}style="${box(t)}"><span class="kart-g-navn"${no}${no && ' aria-hidden="true"'} data-full="${esc(K.SF[t.si])}">${lin(t.lines)}</span>${no && `<span class="skjult"><span${no}>${esc(K.SF[t.si])}</span>${esc(om)}</span>`}${enk ? this.enkHtml() : ''}</a>`);
       }
       for (const m of F.more) {
         if (m.j !== g.j) continue;
@@ -3472,7 +3473,8 @@ const AM_METODER = {
       if (b.notat) g.push(`<path class="${kls}" d="M${r1(b.x)} ${r1(b.y)} H${r1(b.x + b.w - 10)} L${r1(b.x + b.w)} ${r1(b.y + 10)} V${r1(b.y + b.h)} H${r1(b.x)} Z" fill="${b.fyll}" stroke="#777777"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
       else g.push(`<rect class="${kls}" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${b.rx}" fill="${b.fyll}" stroke="${b.mangler ? '#777777' : s}"${b.stipl ? ' stroke-dasharray="5 3"' : ''}/>`);
       g.push(ikon(b.ikon, b.x + b.w - 22, b.y + 6));
-      const tx = b.x + 10, fT = ` fill="${b.mangler ? '#333333' : '#111111'}"${/^s:/.test(b.el) ? this.no(Number(b.el.slice(2))) : ''}`, fU = ' fill="#3d3d3d"';
+      const no = /^s:/.test(b.el) ? this.no(Number(b.el.slice(2))) : '';
+      const tx = b.x + 10, fT = ` fill="${b.mangler ? '#333333' : '#111111'}"${no}`, fU = ' fill="#3d3d3d"';
       const l1 = b.wrap && amBredde(b.t, fs) > maksT ? amDel(b.t, fs, maksT)[0] : '';
       if (l1 && !l1.endsWith('…')) {
         // (mellomrommet mellom linjene er med i tekstinnholdet, så ordene ikke smelter sammen i navnet)
@@ -3489,7 +3491,8 @@ const AM_METODER = {
       const synlig = [b.t, b.u, ...(b.linjer || [])].filter(Boolean).join(', ');
       // navnet: den synlige teksten (hel), og så hva lenken gjør (ikke to ganger når undertittelen sier det samme)
       const aria = b.aria && !synlig.includes(b.aria) ? '. ' + b.aria : '';
-      if (iSiden && b.href) ut.push(`<a class="am-lenke" href="${e(b.href)}" aria-label="${e(synlig + aria)}" data-am-k="${e(b.k)}">${g.join(' ')}</a>`);
+      // et norsk navn på en annen språkversjon: navnet på lenken tas fra tekstene, som er merket med språk
+      if (iSiden && b.href) ut.push(`<a class="am-lenke" href="${e(b.href)}"${no ? '' : ` aria-label="${e(synlig + aria)}"`} data-am-k="${e(b.k)}">${g.join(' ')}${no && aria ? `<text x="${r1(tx)}" y="${r1(b.y + 12)}" font-size="1" fill-opacity="0">${e(aria)}</text>` : ''}</a>`);
       else ut.push(`<g aria-hidden="true">${g.join(' ')}</g>`);
     }
     ut.push('</svg>');
@@ -3497,7 +3500,8 @@ const AM_METODER = {
   },
   /** Teksten under diagrammet (for skjermlesere og andre): det diagrammet viser, lag for lag, med relasjonene. */
   amTekstHtml(M, L, V, fane) {
-    const K = this.K, D = K.D, e = esc, li = (t) => `<li>${e(t)}</li>`, ut = [];
+    const K = this.K, D = K.D, e = esc, ut = [];
+    const li = (t) => `<li>${e(t).replace(/\u0001(.*?)\u0002/g, '<span lang="no">$1</span>')}</li>`; // \u0001 og \u0002 står rundt navn på norsk
     const maks = 60;
     ut.push(`<p>${e(L.forklaring)}</p>`);
     const fo = [];
@@ -3516,7 +3520,7 @@ const AM_METODER = {
     for (const t of tjs.slice(0, maks)) {
       const via = t.via.map((v) => (v.fra[0] === 'p' ? K.pn[Number(v.fra.slice(2))] : 'direkte') + (V.handlinger && v.h ? ' (' + v.h + ')' : '')).join('; ');
       const mt = this.amMalTekst(t);
-      ap.push(`Tjeneste (Application Service) ${t.navn}${t.e >= 0 ? ', eid av ' + D.e[t.e][0] : ''}. ${via ? 'Via ' + via : 'Ikke i noen tilgangspakke'}. Målsystem: ${mt ? mt + (mt.startsWith('API') ? ' (Application Interface)' : ' (Application Component)') : 'ikke oppgitt'}.`);
+      ap.push(`Tjeneste (Application Service) ${this.no(t.si) ? `\u0001${t.navn}\u0002` : t.navn}${t.e >= 0 ? ', eid av ' + D.e[t.e][0] : ''}. ${via ? 'Via ' + via : 'Ikke i noen tilgangspakke'}. Målsystem: ${mt ? mt + (mt.startsWith('API') ? ' (Application Interface)' : ' (Application Component)') : 'ikke oppgitt'}.`);
     }
     if (tjs.length > maks) ap.push(`Og ${K.tj(tjs.length - maks)} til. Se alle i Utforsk.`);
     if (fane === 'systemer') ap.push('Sluttbrukersystemet (eksempel, ikke fra dataene) ber Maskinporten om token, Maskinporten sjekker systembrukeren i Altinn Autorisasjon, og sluttbrukersystemet kaller målsystemet med tokenet. Målsystemet spør Altinn Autorisasjon om tilgang (ja/nei).');

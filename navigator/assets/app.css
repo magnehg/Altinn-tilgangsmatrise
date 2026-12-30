@@ -420,9 +420,10 @@ html.full-bredde .bunn { padding-inline: 40px; }
   /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under toppfeltet */
   .forside-modus .topp .sprak-velg { top: calc(100% + 4px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
   .forside-modus .sprak-velg[open] > summary { background: none; }
-  /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
-  .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }
-  .roller-modus .topp .merke { margin-right: 66px; }
+  /* Arbeidsområdet har kontoen på linje 2 i stedet for søkefeltet. Innstillingene og globusen står på samme sted som ellers. */
+  .roller-modus .topp #innst-knapp { position: absolute; right: 20px; top: 16px; }
+  .roller-modus .topp .merke { margin-right: 44px; }
+  .roller-modus .topp .verktoy { min-height: 44px; margin-right: 66px; }
 }
 @media (pointer: coarse) { .sprak-valg button { min-height: 44px; min-width: 44px; } }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */

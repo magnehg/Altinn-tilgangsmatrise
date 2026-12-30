@@ -28,7 +28,7 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, [id="endr-filter-plass"] > .etikett, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
@@ -1175,6 +1175,8 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 #endr-om { padding-bottom: calc(24px + var(--ekstra, 0px)); }
 .hoyre .endr-filter summary { display: none; }
 .hoyre .endr-panel { position: static; width: auto; box-shadow: none; }
+.endr-panel h2 { display: none; margin: 12px 0 4px; font-size: 18px; font-weight: 600; color: var(--ink); }
+.hoyre .endr-panel h2 { display: block; }
 /* er kolonnen høyere enn vinduet, stopper den med filteret synlig */
 .hoyre:has(#endr-om) { top: min(16px, calc(100vh - var(--hoyde, 0px) - 16px)); }
 .endr-hopp { position: absolute; right: 0; top: 0; padding: 11px 16px; background: var(--surface); border-radius: 8px; }

@@ -3683,7 +3683,7 @@ async function visEndringer(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Endringer</h1>
 <p class="ingress">Endringer i Altinn, sortert på dato.</p>
-<div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
+<div class="endr-linje"><details class="endr-filter" data-endr-filter><summary>${ikon.filter}<span>Filter</span>${ikon.apne}</summary><div class="endr-panel"><h2>Filter</h2><fieldset><legend class="skjult">Kategorier</legend>${ENDRINGER.map(([k, navn]) => `<label><input type="checkbox" value="${k}"${valgt.has(k) ? ' checked' : ''}><span>${esc(navn)}</span> <span class="tall">${fmt(logg.filter((x) => x.kat === k).length)}</span></label>`).join('')}</fieldset>
 <p class="endr-valg"><button type="button" class="tf-lenkeknapp" data-endr-alle>Vis alle</button> <button type="button" class="tf-lenkeknapp" data-endr-ingen>Skjul alle</button></p></div></details><button type="button" class="tf-lenkeknapp endr-hopp">Gå til filteret</button><span id="endr-status" role="status" aria-live="polite"></span></div>
 <section class="kort graf" id="endr-graf" aria-label="Endringer per dag" hidden></section>
 <div id="endr-liste" class="tl"></div>
@@ -3711,7 +3711,7 @@ async function visEndringer(rute, nr) {
 <p>tilganger.no sammenligner dataene fra Altinn med de forrige hver gang de hentes. Datoen er når endringen ble oppdaget. Listen følger «Data for» i Innstillinger.</p>
 <p>Her står de 1000 siste endringene. Hele historikken til en tjeneste, pakke eller rolle står på siden til den.</p>
 <p>Loggen startet 26. desember 2026. Eldre linjer er nye tjenester siden 1. november og ny status og synlighet siden 22. desember, med datoen Altinn oppgir.</p>
-<p><a href="#/tips">Nyheter, tips og triks</a></p></div><div id="endr-filter-plass"><p class="etikett"><span>Filter</span></p></div></div>`;
+<p><a href="#/tips">Nyheter, tips og triks</a></p></div><div id="endr-filter-plass"></div></div>`;
   plasserEndringsfilter();
   const jevner = new ResizeObserver(jevnEndringer);
   for (const id of ['#endr-om', '#endr-graf', '#endr-filter-plass']) jevner.observe($(id));

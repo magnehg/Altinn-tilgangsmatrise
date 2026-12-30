@@ -26,6 +26,10 @@ Options -Indexes
     RewriteCond %{THE_REQUEST} /index\.html[?\s]
     RewriteRule ^index\.html$ side.php [L]
     RewriteRule ^(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om|virksomhet|pakkestatus|kontakt)(/.*)?$ side.php [L]
+    # Ukjente adresser får feilsiden vår (side.php svarer 404). Filer som ikke finnes, får den vanlige.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule !^(api|assets)(/|$)|\. side.php [L]
 </IfModule>
 
 # Oppdateringssiden (/api/oppdater) og besøksdrevet oppdatering (/api/oppfrisk) sender svaret før hentingen er

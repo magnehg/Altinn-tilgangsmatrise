@@ -105,8 +105,16 @@ server {
     # expires -1 gir Cache-Control: no-cache, som i .htaccess: nettleseren spør hver gang (304 når fila er uendret), så den
     # ikke blander gamle og nye skript etter en utrulling. Ikke add_header her; da arves ikke sikkerhetshodene.
     location / {
-        try_files $uri $uri/ =404;
+        try_files $uri $uri/ @side;
         expires -1;
+    }
+    # Ukjente adresser får feilsiden vår (side.php svarer 404).
+    location @side {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/side.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param SCRIPT_NAME /side.php;
     }
 
     # Tilgangsloggen har hele adressen med spørrestrengen. Send derfor nøkkelen til oppdateringssiden i hodet, ikke

@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.30.2';
+const APPVERSJON = '0.30.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -478,9 +478,11 @@ function byttSprak(l) {
 const sprakLenker = () => (adr.ROT ? `<span class="sprak-valg" role="group" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<button type="button" lang="${l}" data-sprak="${l}" aria-pressed="${l === adr.SPRAK}">${navn}</button>`).join('')}</span>` : '');
 function byggInnstillinger() {
   if (adr.ROT) {
-    $('#konto-knapp').insertAdjacentHTML('beforebegin', `<span class="innst-knapp sprak-velg" data-boble="Språk"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"></path></svg><span aria-hidden="true">${SPRAKENE.find(([l]) => l === adr.SPRAK)[1]}</span><select id="sprak-velg" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<option value="${l}" lang="${l}"${l === adr.SPRAK ? ' selected' : ''}>${navn}</option>`).join('')}</select></span>`);
-    $('#sprak-velg').addEventListener('change', (e) => byttSprak(e.target.value));
-    document.addEventListener('click', (e) => { const k = e.target.closest('[data-sprak]'); if (k) byttSprak(k.dataset.sprak); });
+    $('#konto-knapp').insertAdjacentHTML('beforebegin', `<details class="sprak-velg" id="sprak-velg"><summary class="innst-knapp" data-boble="Språk" data-boble-knapp><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"></path></svg><span class="skjult">Språk: </span><span>${SPRAKENE.find(([l]) => l === adr.SPRAK)[1]}</span></summary><div class="sprak-meny">${sprakLenker()}</div></details>`);
+    const velger = $('#sprak-velg');
+    document.addEventListener('click', (e) => { const k = e.target.closest('[data-sprak]'); if (!e.target.closest('#sprak-velg > summary')) velger.open = false; if (k) byttSprak(k.dataset.sprak); });
+    velger.addEventListener('keydown', (e) => { if (e.key === 'Escape' && velger.open) { velger.open = false; velger.firstElementChild.focus(); } });
+    velger.addEventListener('focusout', (e) => { if (e.relatedTarget && !velger.contains(e.relatedTarget)) velger.open = false; });
   }
   $('#topp-velg').innerHTML = velgFor() + velgForListe();
   $('#hoyre').addEventListener('click', () => { if (kortPlass) kortPlass = $('#hoyre').getBoundingClientRect().top - $('.kolonner').getBoundingClientRect().top; }, true);
@@ -1209,7 +1211,10 @@ const medRadIkon = (type, innhold, liten = false) => (TYPE_IKON[type] || GIS_IKO
 /** Ikonet for et søketreff: rollene etter hva de er (API-et gir gruppen), ellers etter typen. */
 const treffType = (t) => (t.type === 'rolle' ? rolleType(t) : t.type === 'samling' ? (t.navn === DODSBO ? 'er' : 'omrade') : t.type);
 /** Navnet på en tjeneste (med «E» etter når den kan gis enkeltvis) og tjenesteeieren under. */
-const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
+/** Tittelen på en tjeneste. Mangler den på språket, står den på bokmål og merkes med det («no»: sprak.py bytter «nb»). */
+const paaNorsk = (id) => tilstand.meta?.nbTitler?.includes(id);
+const tjTittel = (t, html = esc(t.tittel)) => (paaNorsk(t.id) ? `<span lang="no">${html}</span>` : html);
+const tjTekst = (t) => `<span class="rad-tekst"><span class="rad-tittel">${tjTittel(t)}${enkMerke(t.enkeltvis)}</span><span class="rad-under">${esc(t.eier || 'Ukjent eier')}</span></span>`;
 function begrens(liste) {
   if (tilstand.visAlle || liste.length <= RADGRENSE) return { rader: liste, rest: 0 };
   return { rader: liste.slice(0, RADGRENSE), rest: liste.length - RADGRENSE };
@@ -2215,8 +2220,8 @@ async function visTjeneste(rute, nr) {
   const handlinger = new Set([...d.gisAv.pakker, ...roller].flatMap((x) => x.handlinger));
   $('#innhold').innerHTML = `<div class="inn">
 ${etikettLinje(['tjeneste', 'Tjeneste'], ...(d.eier ? [['eier', d.eier.navn, d.eier.id && lenke('eier', d.eier.id)]] : []))}
-<h1 class="h1" tabindex="-1">${esc(t.tittel)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
-${t.beskrivelse ? `<p class="ingress"${d.paaBokmaal ? ' lang="nb"' : ''}>${esc(t.beskrivelse)}</p>` : ''}
+<h1 class="h1" tabindex="-1">${tjTittel(t)}${enkMerke(t.enkeltvis, { fokus: true })}</h1>
+${t.beskrivelse ? `<p class="ingress"${d.paaBokmaal ? ' lang="no"' : ''}>${esc(t.beskrivelse)}</p>` : ''}
 ${d.paaBokmaal ? `<p class="sprak-info">${ikon.info}<span>Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.</span></p>` : ''}
 ${t.synlig === false ? `<p class="varsel">${ikon.info}<span>Tjenesten er merket som «ikke synlig» i Altinns tjenesteregister.</span></p>` : ''}
 <p class="til-kart">${kartLenke('tjeneste', t.id)}${folgKnapper('tjeneste', t.id)}${rapportKnapp('tjeneste', t.id)}</p>
@@ -2341,7 +2346,7 @@ function sporPakke(d) {
     const vis = [...tj.filter(har), ...tj.filter((t) => !har(t))].slice(0, tj.length <= SPOR_MAKS + 1 ? undefined : SPOR_MAKS); // de som gjelder, først
     el.clear();
     for (const t of vis) {
-      const x = h('a', { class: 'spor-node', href: lenke('pakke', pk.id, t.tjeneste.id) }, h('span', { class: 'spor-navn' }, sporIk('tjeneste'), h('span', {}, t.tjeneste.tittel)), h('span', { class: 'spor-hl', html: hlBrikker(t.handlinger) }));
+      const x = h('a', { class: 'spor-node', href: lenke('pakke', pk.id, t.tjeneste.id) }, h('span', { class: 'spor-navn' }, sporIk('tjeneste'), h('span', { lang: paaNorsk(t.tjeneste.id) ? 'no' : null }, t.tjeneste.tittel)), h('span', { class: 'spor-hl', html: hlBrikker(t.handlinger) }));
       x.classList.toggle('av', !har(t));
       el.set(t, x);
     }
@@ -2588,7 +2593,7 @@ ${fakta([[d.antall.tjenester, 'Tjenester'],
     [d.tjenester.filter((t) => t.enkeltvis).length, 'Kan delegeres enkeltvis', false, '#/enkelttilganger?eier=' + encodeURIComponent(e.id)]])}
 <div id="nytt"></div>
 <section class="kort" aria-labelledby="et-t"><div class="kort-hode"><h2 id="et-t">Tjenester</h2><span class="sum">${tallmerker(pl(d.antall.tjenester, 'tjeneste', 'tjenester'))}</span></div>
-${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn('tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${esc(t.tittel)}${enkMerke(t.enkeltvis)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span>`)}</a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
+${rader.length ? `<ul class="radliste">${rader.map((t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn('tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${tjTittel(t)}${enkMerke(t.enkeltvis)}</span><span class="rad-under mono">${esc(t.id)}</span></span><span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span>`)}</a></li>`).join('')}</ul>${visFlere(rest, d.tjenester.length)}`
     : `<p class="mer">Ingen tjenester med innstillingene du har valgt. ${esc(tipsFiltre())}</p>`}
 </section></div>`;
   $('#hoyre').innerHTML = '';
@@ -2661,7 +2666,7 @@ function enkListe(d, f, tilganger = false) {
   const eierTil = new Map(eiere.flatMap((g) => g.tj.map((t) => [t, g.navn])));
   const grupper = f.ordne ? ordnet([...eierTil.keys()], f.ordne, d.pakker) : eiere;
   const apen = !!sok || !!f.eier || grupper.length <= 3;
-  const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn(tilganger && t.enkeltvis ? 'enkelt' : t.mangler?.includes('beskrivelse') ? 'tom' : 'tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${sok ? uthev(t.tittel, f.q.trim()) : esc(t.tittel)}${enkMerke(t.enkeltvis && !tilganger)}</span>
+  const rad = (t) => `<li><a class="rad" href="${lenke('tjeneste', t.id)}">${radInn(tilganger && t.enkeltvis ? 'enkelt' : t.mangler?.includes('beskrivelse') ? 'tom' : 'tjeneste', `<span class="rad-tekst"><span class="rad-tittel">${tjTittel(t, sok ? uthev(t.tittel, f.q.trim()) : undefined)}${enkMerke(t.enkeltvis && !tilganger)}</span>
 <span class="rad-under mono">${esc(t.id)}</span>${f.ordne ? `<span class="rad-under">Tjenesteeier: ${esc(eierTil.get(t))}</span>` : ''}<span class="rad-under">Gjelder for: ${esc(GF_KORT(t.gjelderFor, t.grupper))}${t.synlig === false ? ' · merket som ikke synlig i tjenesteregisteret' : ''}</span></span>
 <span class="enk-status">${t.enkeltvis ? '' : '<span class="merkelapp ikke-enkeltvis">Ikke enkeltvis</span>'}<span class="rad-under">${t.antallPakker ? pl(t.antallPakker, 'pakke', 'pakker') : 'Ingen pakker'}</span></span>`)}</a></li>`;
   const html = grupper.map((g) => `<details class="kort enk-gruppe"${apen ? ' open' : ''}><summary class="kort-hode"><h2>${esc(g.navn)}</h2><span class="sum">${tallmerker(pl(g.tj.length, 'tjeneste', 'tjenester'))}</span></summary>
@@ -2849,7 +2854,7 @@ function sideDodsbo(d, f) {
       const sok = sokTekst(f), passer = (t) => !sok || fold(t).includes(sok), merk = (t) => (sok ? uthev(t, f.q.trim()) : esc(t));
       const r = roller.filter((x) => passer(x.navn)), t = [...tj.values()].filter((x) => passer(x.tittel)).sort((a, b) => a.tittel.localeCompare(b.tittel, 'nb'));
       const html = (r.length ? kortGruppe('Roller', pl(r.length, 'rolle', 'roller'), r.map((x) => radHtml(lenke('rolle', x.id), merk(x.navn), [esc(x.beskrivelse)], `<span class="liste-tall">${pl(x.antallTjenester, 'tjeneste', 'tjenester')}</span>`)).join(''), 'ld-roller') : '')
-        + (t.length ? kortGruppe('Tjenester', pl(t.length, 'tjeneste', 'tjenester'), t.map((x) => radHtml(lenke('tjeneste', x.id), merk(x.tittel) + enkMerke(x.enkeltvis), [esc(x.roller.length === roller.length ? 'Følger av alle rollene' : 'Følger av ' + x.roller.join(', '))], '', 'tjeneste')).join(''), 'ld-tjenester') : '');
+        + (t.length ? kortGruppe('Tjenester', pl(t.length, 'tjeneste', 'tjenester'), t.map((x) => radHtml(lenke('tjeneste', x.id), tjTittel(x, merk(x.tittel)) + enkMerke(x.enkeltvis), [esc(x.roller.length === roller.length ? 'Følger av alle rollene' : 'Følger av ' + x.roller.join(', '))], '', 'tjeneste')).join(''), 'ld-tjenester') : '');
       return { html: html || ingenTreff('roller eller tjenester'), n: r.length + t.length, status: r.length + t.length ? `${pl(r.length, 'rolle', 'roller')} og ${pl(t.length, 'tjeneste', 'tjenester')}` : 'Ingen roller eller tjenester passer med filteret.' };
     },
     om: ['Om Digitalt dødsbo', 'Hva er Digitalt dødsbo?', `<p>Digitalt dødsbo er en løsning for oppgjøret etter et dødsfall.</p>
@@ -3264,7 +3269,7 @@ ${pakker}
     const bobleFor = (v) => {
       const x = hls.find((h) => 'hl-' + h.hl === v), l = grupperI(v).flatMap(([k, , t]) => t.map((y) => [k, y]));
       const skille = (k, y) => (x ? (k === 'ab' ? '' : merke(k.toUpperCase(), [x.hl])) : y.bareA ? merke('A', y.bareA) + merke('B', y.bareB) : '');
-      return `<div id="saml-boble-${esc(v)}">${l.slice(0, SAML_BOBLE).map(([k, y]) => `<span class="boble-linje saml-linje"><span>${esc(y.tjeneste.tittel)}</span>${skille(k, y)}</span>`).join('')}${l.length > SAML_BOBLE ? `<button type="button" class="tf-lenkeknapp" tabindex="-1" data-saml-alle="${esc(v)}">og ${fmt(l.length - SAML_BOBLE)} til</button>` : ''}</div>`;
+      return `<div id="saml-boble-${esc(v)}">${l.slice(0, SAML_BOBLE).map(([k, y]) => `<span class="boble-linje saml-linje"><span>${tjTittel(y.tjeneste)}</span>${skille(k, y)}</span>`).join('')}${l.length > SAML_BOBLE ? `<button type="button" class="tf-lenkeknapp" tabindex="-1" data-saml-alle="${esc(v)}">og ${fmt(l.length - SAML_BOBLE)} til</button>` : ''}</div>`;
     };
     const boks = (v, klasse, fra, innhold, ekstra = '') => `<button type="button" class="saml-boks ${klasse}" data-saml-vis="${esc(v)}" data-fra="${fra}"${ekstra} aria-pressed="false" data-boble-knapp data-boble-fra="saml-boble-${esc(v)}">${innhold}</button>`;
     const skjul = hls.length > SAML_HL + 1 && tilstand.samlFlere !== f.a + '~' + f.b && !hls.slice(SAML_HL).some((x) => 'hl-' + x.hl === f.vis);
@@ -3511,13 +3516,14 @@ ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const dager = new Map();
   for (const x of logg) if (ENDR_STANDARD.includes(x.kat)) { const dag = osloDag.format(new Date(x.tid)); dager.set(dag, [...(dager.get(dag) || []), x]); }
-  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span>${esc(t.tittel)}`, '', t.tid)), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span>`, '', t.tid)), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
   return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
-const ukedag = (iso) => new Date(iso.slice(0, 10)).toLocaleDateString('nb', { weekday: 'long', timeZone: 'UTC' });
+const UKEDAGER = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag']; // nettleserne mangler nynorsk
+const ukedag = (iso) => UKEDAGER[new Date(iso.slice(0, 10)).getUTCDay()];
 const tlDato = (iso) => `${ukedag(iso)} ${norskDato(iso).replace(/^(\d+\.?) (.*)$/, '<b>$1</b> <span>$2</span>')}`;
 const tlPost = (tag, attr, dato, punkt, innhold) => `<${tag} class="tl-post"${attr}>${dato}<span class="tl-punkt" aria-hidden="true">${punkt}</span>${innhold}</${tag}>`;
 function endringslisteHtml(logg, valgt) {
@@ -3601,7 +3607,7 @@ async function fyllNytt(nr, type, id, pakker = []) {
   const selv = (t, i) => t === type && i === id;
   const gjelder = (t, i) => selv(t, i) || (t === 'pakke' && pakker.includes(i));
   const rader = innlegg.filter((t) => !t.utkast && Object.keys(t.objekter).some((k) => gjelder(k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1))))
-    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`, radIkon(t.kategori, true)]);
+    .map((t) => [t.tid, `<a href="${lenke('tips', t.id)}" lang="no">${esc(t.tittel)}</a>${endrUnder('Nyheter, tips og triks')}`, radIkon(t.kategori, true)]);
   for (const x of logg) {
     const hva = { ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat] || '';
     if (selv(x.type, x.id)) {
@@ -3621,7 +3627,7 @@ ${liste(rader.slice(0, vist))}${rader.length > vist ? `<details class="nytt-fler
 /** «Nytt for deg» på Min side: endringene i det brukeren følger (GET /api/konto/nytt), og de siste innleggene. */
 function nyttForDeg(linjer, innlegg) {
   const rader = [
-    ...innlegg.filter((t) => !t.utkast).slice(0, 3).map((t) => [t.tid, `<a href="${lenke('tips', t.id)}">${esc(t.tittel)}</a>${endrUnder(KATEGORIER[t.kategori])}`, radIkon(t.kategori, true)]),
+    ...innlegg.filter((t) => !t.utkast).slice(0, 3).map((t) => [t.tid, `<a href="${lenke('tips', t.id)}" lang="no">${esc(t.tittel)}</a>${endrUnder(KATEGORIER[t.kategori])}`, radIkon(t.kategori, true)]),
     ...linjer.map((x) => [x.tid, endrNavn(x) + endrUnder([{ ny: 'Ny tjeneste', borte: 'Tjenesten er fjernet' }[x.kat], x.tekst && esc(x.tekst)].filter(Boolean).join('. ')), objektIkon(x.type, x.id)]),
   ].sort((a, b) => new Date(b[0]) - new Date(a[0]));
   if (!rader.length) return '<p class="mer">Ingen nyheter ennå.</p>';
@@ -3684,9 +3690,9 @@ async function visTips(rute, nr) {
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" tabindex="-1">${esc(t.tittel)}</h2>
+<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
 <p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
-${innleggHtml(t.tekst, t.objekter)}${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
+<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
 </div>`;
   tegnSmuler(smuler);
 }
@@ -4070,7 +4076,7 @@ function fyllOm(d) {
     const x = tekster[del.id];
     const [tittel, innhold] = [del.querySelector('[data-om-tittel]'), del.querySelector('.om-innhold')];
     const fast = Object.fromEntries([...innhold.querySelectorAll('[data-fast]')].map((e) => [e.dataset.fast, e]));
-    if (x) { tittel.textContent = x.tittel; del.dataset.tuEkstra = ''; }
+    if (x) { tittel.textContent = x.tittel; tittel.lang = innhold.lang = 'no'; del.dataset.tuEkstra = ''; }
     if (x && x.skjult) { slettede.push(x); del.remove(); continue; }
     // En lagret tekst som bare er et felt som ikke finnes lenger, gir teksten fra visOm.
     const [, bare] = /^\[\[fast:([a-z-]+)\]\]$/.exec(x ? x.tekst : '') || [];
@@ -4130,6 +4136,9 @@ async function vis({ filterEndring = false } = {}) {
   document.body.classList.toggle('forside-modus', rute.type === 'start');
   if (rute.type !== 'start') plasserSok(false);
   if (rute.type !== 'roller') { const k = $('#roller-konto'); if (k) k.hidden = true; }
+  // Rekkefølgen er språk, konto, innstillinger på alle sidene. Kontoen står i #roller-konto i Ditt arbeidsområde.
+  const velger = $('#sprak-velg'), etter = $(rute.type === 'roller' ? '#topp-velg' : '#konto-knapp');
+  if (velger && velger.nextElementSibling !== etter) etter.before(velger);
   const konto = folgInnlogget() ? 'Min side' : 'Logg inn';
   $('#konto-knapp').dataset.boble = konto;
   $('#konto-tekst').textContent = konto;

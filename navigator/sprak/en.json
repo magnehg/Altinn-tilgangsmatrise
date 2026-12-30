@@ -2797,5 +2797,15 @@
  "endringer hos {0}": "changes to {0}",
  "{0} andre": "{0} others",
  "Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)": "Whether you have seen the figure on the front page: it is open on your first visit (1 once shown)",
- "Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.": "This text is shown in Norwegian because the service owner has not provided it in English."
+ "Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.": "This text is shown in Norwegian because the service owner has not provided it in English.",
+ "Språk:": "Language:",
+ "søndag": "Sunday",
+ "mandag": "Monday",
+ "tirsdag": "Tuesday",
+ "onsdag": "Wednesday",
+ "torsdag": "Thursday",
+ "fredag": "Friday",
+ "lørdag": "Saturday",
+ "Underordnet:": "Subsidiary:",
+ "Overordnet:": "Parent:"
 }

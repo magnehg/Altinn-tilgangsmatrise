@@ -139,17 +139,17 @@ export async function vis(rot, nr, x) {
       d.under.length ? rute(`<b>${antallUnder()}</b>${underenheter()}${kuttet()}`, 'v-bred') : '',
     ].join('');
     const foretak = [...d.barn].sort((a, b) => sorter(a.navn, b.navn)).map((b) => `${til(b)}<small>${punkter(b.form, b.sted)}</small>`);
-    const barn = foretak.length > 1 ? rute(`<b>${pl(foretak.length, 'virksomhet', 'virksomheter')}</b><ul class="v-enheter">${foretak.map((f) => `<li>${f}</li>`).join('')}</ul>`, 'v-bred') : foretak.map((f) => rute(f)).join('');
+    const barn = foretak.length > 1 ? rute(`<span class="skjult">Underordnet: </span><b>${pl(foretak.length, 'virksomhet', 'virksomheter')}</b><ul class="v-enheter">${foretak.map((f) => `<li>${f}</li>`).join('')}</ul>`, 'v-bred') : foretak.map((f) => rute(`<span class="skjult">Underordnet: </span>${f}`)).join('');
     const utenfor = ['revisor', 'regnskapsforer'].flatMap((id) => hvem(id).map((n) => rute(`<small>${esc(T.roller[id].navn)}</small><b>${n}</b>`, 'v-stiplet'))).join('');
-    return `<div class="v-kart"><div class="v-ledd">${d.over ? rute(`${til(d.over)}<small>${esc(d.over.form)}</small>`) : ''}${rute(`${selv()}<small>${esc(d.form)}</small>`, 'v-hoved')}</div>
+    return `<div class="v-kart"><div class="v-ledd">${d.over ? rute(`<span class="skjult">Overordnet: </span>${til(d.over)}<small>${esc(d.over.form)}</small>`) : ''}${rute(`${selv()}<small>${esc(d.form)}</small>`, 'v-hoved')}</div>
 ${barn && egen ? `<div class="v-grener"><div class="v-ledd">${barn}</div><div class="v-ledd">${egen}</div></div>` : barn || egen ? `<div class="v-ledd v-neste">${barn}${egen}</div>` : ''}${utenfor ? `<div class="v-utenfor"><small>Utenfor virksomheten</small>${utenfor}</div>` : ''}</div>`;
   };
   const tre = () => {
     const node = (inn, om, kl = '') => `<div class="v-node ${kl}">${kloss('virksomhet')}<span>${inn}<small>${om}</small></span></div>`;
-    const inni = [...d.barn].sort((a, b) => sorter(a.navn, b.navn)).map((b) => node(til(b), punkter(b.form, b.sted))).join('')
-      + (d.under.length ? `<p class="v-gruppe"><b>${antallUnder()}</b><small>${esc(`Rollene i ${d.navn} gjelder også her.`)}</small></p>${underenheter()}${kuttet()}` : '');
-    const denneNoden = node(selv(), esc(d.form), 'v-selv') + (inni ? `<div class="v-gren">${inni}</div>` : '');
-    return `<div class="v-flate v-tre">${d.over ? `${node(til(d.over), esc(d.over.form))}<div class="v-gren">${denneNoden}</div>` : denneNoden}</div>`;
+    const inni = [...d.barn].sort((a, b) => sorter(a.navn, b.navn)).map((b) => `<li>${node(til(b), punkter(b.form, b.sted))}</li>`).join('')
+      + (d.under.length ? `<li><p class="v-gruppe"><b>${antallUnder()}</b><small>${esc(`Rollene i ${d.navn} gjelder også her.`)}</small></p>${underenheter()}${kuttet()}</li>` : '');
+    const denneNoden = node(selv(), esc(d.form), 'v-selv') + (inni ? `<ul class="v-gren">${inni}</ul>` : '');
+    return `<ul class="v-flate v-tre"><li>${d.over ? `${node(til(d.over), esc(d.over.form))}<ul class="v-gren"><li>${denneNoden}</li></ul>` : denneNoden}</li></ul>`;
   };
   const organisasjon = () => `<div class="segment" role="group" aria-label="Visning">${VISNINGER.map(([v, t]) => `<button type="button" data-visning="${v}" aria-pressed="${v === visning}">${t}</button>`).join('')}</div>${visning === 'kart' ? kart() : tre()}`;
 

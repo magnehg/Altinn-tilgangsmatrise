@@ -25,7 +25,7 @@ SPRAK = {'nn': 'nn-NO', 'en': 'en-GB'}
 SITAT = {'en': '‘’'}  # for «» som koden setter rundt et navn
 # Filene med tekst, og modulene de importerer (relative adresser, så hver språkmappe må ha sin egen kopi).
 FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js', 'virksomhet.js']
-KOPIER = ['adresse.js']
+KOPIER = ['adresse.js', 'logoer.js']
 
 INLINE = re.compile(r'</?(?:a|strong|b|em|code|br)\b[^>]*>|<span data-fast=[^>]*>', re.I)
 TAGG = re.compile(r'<!--.*?-->|<[A-Za-z/!][^>]*>', re.S)
@@ -322,7 +322,7 @@ def bygg():
             skriv(Fil(navn, lokal(les('assets', navn), l)).oversett(ord_, SITAT.get(l, '«»')), 'assets', l, navn)
         for navn in KOPIER:  # mappen nettstedet ligger i, er ett nivå lenger opp herfra
             kilde = les('assets', navn)
-            assert kilde.count("new URL('../', import.meta.url)") == 1, navn
+            assert kilde.count("new URL('../', import.meta.url)") == (navn == 'adresse.js'), navn
             skriv(kilde.replace("new URL('../', import.meta.url)", "new URL('../../', import.meta.url)"), 'assets', l, navn)
         html = les('index.html')
         for s, e, t in reversed(html_enheter(html)):

@@ -108,8 +108,9 @@
 .v-node > span { min-width: 0; overflow-wrap: anywhere; }
 .v-node small, .v-gruppe small { display: block; }
 .v-selv b { font-size: 19px; }
-.v-gren { margin-left: 14px; padding-left: 28px; border-left: 2px solid var(--i2); }
-.v-gren > .v-node::before, .v-gruppe::before { content: ''; position: absolute; left: -28px; top: 50%; width: 20px; border-top: 2px solid var(--i2); }
+.v-tre, .v-gren { list-style: none; }
+.v-gren { margin: 0 0 0 14px; padding: 0 0 0 28px; border-left: 2px solid var(--i2); }
+.v-gren > li > .v-node::before, .v-gruppe::before { content: ''; position: absolute; left: -28px; top: 50%; width: 20px; border-top: 2px solid var(--i2); }
 .v-gruppe { position: relative; padding: 10px 0 6px; }
 .v-gruppe::before { top: 23px; }
 .v-kilde { margin-top: 32px !important; }

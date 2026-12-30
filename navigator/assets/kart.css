@@ -68,6 +68,7 @@
   height: 40px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 6px; background: var(--input);
   font: inherit; font-size: 15px; color: var(--ink);
 }
+.kart-felt::placeholder { color: var(--muted); opacity: 1; }
 .kart-del-rad .kart-felt { flex: 1 1 auto; min-width: 0; font-size: 13px; }
 .kart-del-tekst { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 

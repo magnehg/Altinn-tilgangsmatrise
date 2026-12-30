@@ -77,10 +77,18 @@ function sprak_navn(): array
     return $n;
 }
 
+/** Tekster som er engelske på alle språk. */
+const ENGELSK = '/\b(the|this|and|of|to)\b/i';
+
 /** Dataene fra bygg_indekser() med navn og beskrivelser på språket. */
 function sprak_data(array $D): array
 {
     $n = sprak_navn();
+    foreach (['pakke' => 'pakker', 'tjeneste' => 'tjenester', 'rolle' => 'roller', 'eier' => 'eiere', 'omrade' => 'omrader'] as $type => $f) { // til innleggene, som er skrevet på bokmål
+        foreach ($D[$f] as $id => $x) {
+            $D['nb']["$type:$id"] = $x['tittel'] ?? $x['navn'];
+        }
+    }
     foreach (['omrader', 'pakker', 'roller'] as $f) {
         foreach ($D[$f] as $id => $x) {
             $D[$f][$id]['navn'] = ($n[$f][$id][0] ?? '') ?: tr_tekst((string) $x['navn']);
@@ -94,6 +102,9 @@ function sprak_data(array $D): array
     foreach ($D['tjenester'] as $id => $t) {
         [$tittel, $om] = ($n['tjenester'][$id] ?? []) + ['', ''];
         $D['tjenester'][$id]['tittel'] = $tittel ?: $t['tittel'];
+        if ($tittel === '' && !preg_match(ENGELSK, $t['tittel'])) {
+            $D['meta']['nbTitler'][] = (string) $id;
+        }
         $D['tjenester'][$id]['beskrivelse'] = $om === '' ? $t['beskrivelse'] : (mb_strlen($om) > 400 ? rtrim((string) preg_replace('/\s+\S*$/u', '', mb_substr($om, 0, 400)), ' ,.;:') . ' …' : $om);
         $D['tjenester'][$id]['eier'] = $n['eiere'][$t['eierId'] ?? ''] ?? $t['eier'];
     }
@@ -108,7 +119,7 @@ function sprak_data(array $D): array
 /** Vises beskrivelsen på bokmål fordi etaten ikke har lagt den inn på språket? Korte tekster kan være like på nynorsk, og noen er engelske på alle språk. */
 function sprak_mangler(string $id, string $bokmaal): bool
 {
-    return (sprak_navn()['tjenester'][$id][1] ?? '') === '' && preg_match_all('/\p{L}+/u', $bokmaal) > 3 && !preg_match('/\b(the|this|and|of|to)\b/i', $bokmaal);
+    return (sprak_navn()['tjenester'][$id][1] ?? '') === '' && preg_match_all('/\p{L}+/u', $bokmaal) > 3 && !preg_match(ENGELSK, $bokmaal);
 }
 
 /** Tjenestedetaljene (feltene i tjenester-detaljer.json) på språket; etikettene tas av sprak_svar(). */

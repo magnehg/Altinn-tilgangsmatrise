@@ -2402,7 +2402,7 @@ function r_innlegg_visning(array $x): array
     $objekter = [];
     preg_match_all('/\[\[(pakke|tjeneste|rolle|eier|omrade):([^\]|]+)/u', $x['tekst'], $treff, PREG_SET_ORDER);
     foreach ($treff as [, $type, $id]) {
-        $objekter["$type:$id"] = objektnavn(data(), $type, $id);
+        $objekter["$type:$id"] = data()['nb']["$type:$id"] ?? objektnavn(data(), $type, $id);
     }
     return ['tid' => r_iso($x['tid']), 'endret' => r_iso($x['endret']), 'objekter' => (object) $objekter] + $x + ['kategori' => R_INNLEGG_KATEGORIER[0]];
 }

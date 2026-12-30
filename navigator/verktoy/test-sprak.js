@@ -48,10 +48,12 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   const lang = () => p.evaluate(() => document.documentElement.lang);
   await p.goto(BASIS + '/rolle/daglig-leder');
   await p.waitForSelector('#sprak-velg');
-  sjekk('uten valg er siden på bokmål, også med engelsk nettleser', await lang() === 'nb' && await p.locator('#sprak-velg').inputValue() === 'nb');
-  await Promise.all([p.waitForEvent('load'), p.selectOption('#sprak-velg', 'en')]);
+  sjekk('uten valg er siden på bokmål, også med engelsk nettleser', await lang() === 'nb' && await /Språk:\s*NO$/.test(await p.locator('#sprak-velg > summary').innerText()));
+  await p.focus('#sprak-velg > summary'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  sjekk('språkvelgeren åpnes med tastaturet uten å bytte språk', await lang() === 'nb' && await p.locator('.sprak-meny [data-sprak="en"]').isVisible());
+  await Promise.all([p.waitForEvent('load'), p.click('.sprak-meny [data-sprak="en"]')]);
   await p.waitForSelector('#innhold h1:has-text("Managing Director")');
-  sjekk('engelsk valgt øverst: samme side på engelsk', await lang() === 'en' && new URL(p.url()).pathname.endsWith('/rolle/daglig-leder') && await p.locator('#sprak-velg').inputValue() === 'en');
+  sjekk('engelsk valgt øverst: samme side på engelsk', await lang() === 'en' && new URL(p.url()).pathname.endsWith('/rolle/daglig-leder') && await /Language:\s*EN$/.test(await p.locator('#sprak-velg > summary').innerText()));
   sjekk('navnet i logoen er ikke oversatt', (await p.locator('.merke-navn').innerText()).trim() === 'tilganger.no');
   const varsel = await p.locator('#innhold .varsel').first().innerText();
   sjekk('setningen med tall er hel', /^Anyone listed as Managing Director in the business register automatically gets \d+ access packages and direct access to \d+ services in Altinn\.$/.test(varsel.trim()), varsel);
@@ -79,6 +81,41 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     const linje = async (id, l) => { await p.context().addCookies([{ name: 'sprak', value: l, url: BASIS }]); await p.goto(BASIS + '/tjeneste/' + id); await p.waitForSelector('#innhold .til-kart'); return p.locator('.sprak-info').count().then((n) => n ? p.locator('.sprak-info').innerText() : ''); };
     const l = [await linje(mangler, 'nn'), await linje(mangler, 'en'), await linje(har, 'nn'), await linje(mangler, 'nb'), await linje(har, 'en')];
     sjekk('beskrivelse som mangler på språket: en linje sier hvilket språk den vises på, og hvorfor', /bokmål.*nynorsk/.test(l[0]) && /Norwegian.*English/.test(l[1]) && !l[2] && !l[3] && !l[4], JSON.stringify([mangler, har, l]));
+  }
+  {
+    // Bokmål på en side på et annet språk er merket med det, også i innleggene, og ukedagene er på språket
+    const t = require('../data/tjenester.json'), en = require('../data/sprak-en.json').tjenester;
+    const id = Object.keys(t).find((x) => t[x].synlig !== false && /\bvirksomhet/.test(t[x].tittel) && !(en[x] || [])[0]);
+    await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
+    await p.goto(BASIS + '/tjeneste/' + id); await p.waitForSelector('#innhold .til-kart');
+    const tittel = await p.locator('#innhold h1 [lang="no"]').count();
+    await p.goto(BASIS + '/tips'); await p.waitForSelector('#innhold article');
+    const innlegg = await p.evaluate(() => [...document.querySelectorAll('#innhold article')].every((a) => a.querySelector('h2').lang === 'no' && a.querySelector(':scope > div').lang === 'no'));
+    await p.context().addCookies([{ name: 'sprak', value: 'nn', url: BASIS }]);
+    await p.goto(BASIS + '/endringer'); await p.waitForSelector('.tl-dato');
+    const dager = await p.locator('.tl-dato').allInnerTexts();
+    sjekk('tekst på bokmål er merket som norsk, og ukedagene er på nynorsk', tittel === 1 && innlegg && dager.every((d) => /^(måndag|tysdag|onsdag|torsdag|fredag|laurdag|sundag)/i.test(d)), JSON.stringify([id, tittel, innlegg, dager.slice(0, 3)]));
+    // Hvert synlige tjenestenavn på bokmål er merket, også i figurene, stien, søket og loggen (navn som finnes på språket også, er ikke med)
+    await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
+    const vises = Object.keys(t).filter((x) => t[x].synlig !== false), bokmaal = vises.filter((x) => !(en[x] || [])[0] && /[æøå]/i.test(t[x].tittel) && t[x].tittel !== t[x].eier);
+    const andre = new Set(vises.filter((x) => (en[x] || [])[0]).map((x) => en[x][0])), navn = bokmaal.map((x) => t[x].tittel).filter((x) => !andre.has(x));
+    const steder = [['/tjeneste/' + bokmaal[0], '#innhold .til-kart'], ['/pakke/a-ordning', '.rad-tittel'], ['/sok?q=søknad', '.rad-tittel'], ['/endringer', '.tl-dato'], ['/rolle/daglig-leder', '.rad-tittel'],
+      ['/figurer?omrade=forhold-ved-virksomheten', '.kart-g-tjeneste'], ['/figurer?visning=eiere&celle=forhold-ved-virksomheten~skatteetaten', '.ov-tj'], ['/figurer?visning=archimate&utsnitt=omrade:forhold-ved-virksomheten', '.am-boks']];
+    const umerket = [];
+    let merket = 0;
+    for (const [sti, klar] of steder) {
+      await p.goto(BASIS + sti); await p.waitForSelector(klar, { state: 'attached' });
+      const r = await p.evaluate((l) => {
+        const er = new Set(l), alle = [...document.querySelectorAll('main *')].filter((e) => er.has(e.textContent.trim()) && ![...e.children].some((b) => b.textContent.trim() === e.textContent.trim()));
+        return [alle.length, alle.filter((e) => e.closest('[lang]').getAttribute('lang') !== 'no').map((e) => e.outerHTML.slice(0, 150))];
+      }, navn);
+      merket += r[0]; umerket.push(...r[1].map((x) => sti + ' ' + x));
+    }
+    sjekk('tjenestenavn på bokmål er merket som norsk overalt på engelsk', merket > 100 && !umerket.length, merket + ' ' + JSON.stringify(umerket.slice(0, 5)));
+    await p.context().addCookies([{ name: 'sprak', value: 'nn', url: BASIS }]);
+    const borte = await p.goto(BASIS + '/Finnes-ikke'); await p.waitForSelector('#innhold h1');
+    sjekk('ukjent adresse: feilsiden vår med status 404', borte.status() === 404 && await lang() === 'nn' && /^Fann ikkje/.test(await p.locator('#innhold h1').innerText()));
+    await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
   }
   await p.goto(BASIS + '/'); await p.waitForSelector('.endr-dagen');
   const [paaEn, paaNn] = [await p.locator('.endr-dagen').allInnerTexts().then((t) => t.join(' ')), await dagene('nn')];
@@ -113,14 +150,14 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
   await p.waitForSelector('#sprak-velg', { state: 'attached' });
   sjekk('mobil: tilbake til bokmål i Innstillinger, uten informasjonskapsel', await lang() === 'nb' && !(await c.cookies()).some((x) => x.name === 'sprak'));
 
-  // «Snu telefonen» på siden for en tjeneste: oppreist telefon får figuren av en telefon, liggende får selve figuren
+  // «Snu telefonen» på siden for en tjeneste: oppreist telefon får figuren av en telefon og teksten om det samme, liggende får selve figuren
   const t = await (await b.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })).newPage();
   const synlig = () => t.evaluate(() => ['.spor-snu', '.spor-smal', '.spor-figur > svg'].map((v) => document.querySelector(v).checkVisibility()).join());
   await t.goto(`${BASIS}/tjeneste/ske-arbeidsgiverkontroll`); await t.waitForSelector('.spor');
   const oppreist = await synlig();
   const snudd = [];
   for (const width of [667, 844]) { await t.setViewportSize({ width, height: 375 }); await t.waitForFunction(() => document.querySelector('.spor-figur > svg path')); snudd.push(await synlig()); }
-  sjekk('mobil: «Snu telefonen» når den er oppreist, og figuren når den ligger', oppreist === 'true,false,false' && snudd.every((x) => x === 'false,false,true'), JSON.stringify([oppreist, snudd]));
+  sjekk('mobil: «Snu telefonen» når den er oppreist, og figuren når den ligger', oppreist === 'true,true,false' && snudd.every((x) => x === 'false,false,true'), JSON.stringify([oppreist, snudd]));
   await b.close();
   console.log(`${ok} ok, ${feil.length} feil`);
   process.exit(feil.length ? 1 : 0);

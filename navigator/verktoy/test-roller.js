@@ -1490,7 +1490,7 @@ let server;
       const avvik = [];
       for (const hash of ['#/roller', '#/roller/logg-inn']) { await ms.goto(BASIS + '/' + hash); await klar(ms); const a = await mobilsjekk(ms); if (a.length) avvik.push(`${hash}: ${beskrivMobil(a)}`); }
       sjekk(`mobil ${enhet}: forsiden og innloggingen i Egne roller (kontolinjen ligger under visningsvalgene)`, avvik.length === 0, avvik.join(' || '));
-      const oppaa = await ms.evaluate(() => { const [g, i] = ['.topp .sprak-velg', '.topp .innst-knapp:not(.sprak-velg):not([hidden])'].map((v) => [...document.querySelectorAll(v)].find((x) => x.checkVisibility()).getBoundingClientRect()); return g.left < i.right && g.right > i.left && g.top < i.bottom && g.bottom > i.top; });
+      const oppaa = await ms.evaluate(() => { const [g, i] = ['.topp .sprak-velg', '#innst-knapp'].map((v) => [...document.querySelectorAll(v)].find((x) => x.checkVisibility()).getBoundingClientRect()); return g.left < i.right && g.right > i.left && g.top < i.bottom && g.bottom > i.top; });
       sjekk(`mobil ${enhet}: globusen ligger ikke oppå innstillingene`, !oppaa);
       if (enhet === 'iPhone 13') await bilde(ms, 'RS40-mobil-forside', false);
       await km.close();

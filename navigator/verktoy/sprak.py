@@ -43,7 +43,7 @@ LIKT_FORAN = re.compile(r'[=!]==?\s*$')
 LIKT = re.compile(r'[A-ZÆØÅ][a-zæøå]+(?: [a-zæøå/]+)*')
 KODE_BAK = re.compile(r'^\s*(?:[=!]==?|\bin\b)')
 # Ord med bare små bokstaver kan være både en kode og et ord i en setning. De tas med der kallet viser at det er et ord.
-ORD_FORAN = re.compile(r'\b(?:pl|fl|flertall|mmTall|amTall|antall|tall)\(|\bMANEDER = \[')
+ORD_FORAN = re.compile(r'\b(?:pl|fl|flertall|mmTall|amTall|antall|tall)\(|\b(?:MANEDER|UKEDAGER) = \[')
 
 # Andre steder der et ord med små bokstaver er tekst (ORD_TEKST), og biter som limer sammen setninger (LIM).
 ORD_TEKST = re.compile(r"\b(?:ordn?|kindWord) = [^;]*$|(?:delt inn etter|underinndelt etter|delt etter) ' \+ \(\{[^}]*$|default: return $|'\], '$|\], $|\.slice\(1\) : $|\b(?:tn|HL_VERB) = [^;]*$|\.(?:ui|kind) === 'p' \? $|\bt: $|inndeling\(\) \{[^}]*$|\['M[^']*', $|'områder' : $|'Digitalt dødsbo', (?:'rolle', )?$|\.slice\(2\)\)\] : $|kildeTekst = \{ tjenesteregisteret: $|\(\$\{kt === 'pakke' \? $")
@@ -303,7 +303,9 @@ def lokal(kilde, l):
     if l == 'en':  # rollenavn har stor forbokstav også inne i en setning
         kilde = kilde.replace(".charAt(0).toLocaleLowerCase('nb')", '.charAt(0)')
     kilde = kilde.replace('fo:language="nb" fo:country="NO"', f'fo:language="{l}" fo:country="{land}"')
-    return re.sub(r"\bnb-NO\b|(?<!== ['\"])(?<!\[\[['\"])(?<=['\"])nb(?=['\"])", SPRAK[l], kilde)  # ikke sammenligninger og lista over språk
+    kilde = re.sub(r'''(\blang(?:=|: )['"])nb(?=['"])''', rf'\g<1>{SPRAK[l]}', kilde)
+    # Sortering og oppramsing: nettleserne mangler nynorsk og ville brukt sitt eget språk. «no» er bokmål, med samme alfabet.
+    return re.sub(r"\bnb-NO\b|(?<!== ['\"])(?<!\[\[['\"])(?<=['\"])nb(?=['\"])", 'no' if l == 'nn' else SPRAK[l], kilde)  # ikke sammenligninger og lista over språk
 
 
 def bygg():

@@ -46,7 +46,7 @@ export function inn(href) {
 /** Adressen i en lenke slik den lagres og sammenlignes: «#/…» for sidene her, ellers som den står. */
 export const lagret = (a) => { const h = a.getAttribute('href'); return (h && inn(h)) || h; };
 /** Adressen siden står på nå, på formen «#/pakke/x». */
-export const naa = () => (STI ? inn(location.href) || '#/' : inn(location.hash));
+export const naa = () => (STI ? inn(location.href) || '#/finnes-ikke' : inn(location.hash));
 /** Hel adresse til å dele. */
 export const hel = (h) => location.origin + (STI ? ut(h) : location.pathname + h);
 

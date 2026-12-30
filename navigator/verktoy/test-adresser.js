@@ -98,7 +98,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   const lik = await p.evaluate((php) => {
     const k = document.querySelector('article').cloneNode(true), m = document.createElement('div');
     k.querySelectorAll('h2, .tips-meta, .skjult').forEach((e) => e.remove());
-    k.querySelectorAll('span').forEach((e) => e.replaceWith(...e.childNodes));
+    k.querySelectorAll('span, :scope > div[lang]').forEach((e) => e.replaceWith(...e.childNodes));
     m.innerHTML = php;
     for (const x of [k, m]) x.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { if (a.name !== 'href') e.removeAttribute(a.name); }));
     const rett = (x) => x.innerHTML.replace(/>\s+</g, '><').trim();

@@ -393,18 +393,24 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .topp .innst-knapp { margin: 0 -10px; }
 .innst-knapp svg { width: 28px; height: 28px; }
 .innst-knapp:hover, .innst-knapp[aria-expanded="true"] { background: var(--accentSoft); }
-/* Språkvelgeren: en vanlig nedtrekksliste ligger usynlig over globusen. Språkene står også i bunnteksten, og i Innstillinger på smal skjerm. */
-.sprak-velg { width: auto; gap: 5px; padding: 0 8px; font-size: 14px; font-weight: 600; }
+/* Språkvelgeren: globusen åpner en liste med knapper, så språket først byttes når et av dem er valgt. Språkene står også i bunnteksten, og i Innstillinger på smal skjerm. */
+.sprak-velg { position: relative; color: var(--accentInk); }
+.sprak-velg > summary { width: auto; gap: 5px; padding: 0 8px; font-size: 14px; font-weight: 600; color: inherit; list-style: none; }
+.sprak-velg > summary::-webkit-details-marker { display: none; }
+.topp .sprak-velg > summary { margin: 0; }
+.sprak-velg[open] > summary { background: var(--accentSoft); }
+.sprak-meny { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 6px 18px; background: var(--surface); border: 1px solid var(--l5); border-radius: 8px; }
+.sprak-meny .sprak-valg { flex-direction: column; }
+.sprak-meny .sprak-valg button { min-height: 44px; text-align: left; }
 .topp .sprak-velg { margin: 0 -8px; }
-.innst-knapp.sprak-velg svg { width: 22px; height: 22px; }
-.sprak-velg select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
-.sprak-velg:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.sprak-velg > summary svg { width: 22px; height: 22px; }
 .sprak-valg { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .sprak-valg button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); cursor: pointer; }
 .sprak-valg button:hover { text-decoration: underline; }
 .sprak-valg button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .innst-sprak { padding: 8px 0; }
 @media (min-width: 901px) { .innst-sprak { display: none; } .innst-sprak + .innst-gruppe { margin-top: 0; } }
+@media (min-width: 800px) { .roller-modus .sprak-velg { margin-left: auto; } .roller-modus .sprak-velg ~ .roller-konto { margin-left: 0; } }
 @media (min-width: 800px) and (max-width: 849px) { .merke-beta { display: none; } }
 /* Søkefeltet står alene på linje 2 under 800 px, og globusen står til høyre for det. */
 @media (max-width: 799px) {
@@ -413,6 +419,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
   .topp .sok { margin-right: 66px; }
   /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under filterraden */
   .forside-modus .topp .sprak-velg { top: calc(100% + 58px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
+  .forside-modus .sprak-velg[open] > summary { background: none; }
   @media (pointer: coarse) { .forside-modus .topp .sprak-velg { top: calc(100% + 68px); } }
   /* Arbeidsområdet har ikke søkefelt, og innstillingene står på linje 2: da står globusen ved logoen */
   .roller-modus .topp .sprak-velg { bottom: auto; top: 16px; }
@@ -1047,7 +1054,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 }
 
 .forside-modus .midt { flex-basis: 100%; }
-.velg { overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.velg { overflow: hidden; overflow-wrap: anywhere; hyphens: auto; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 /* Velgeren i toppfeltet. Under 1100 px vises bare ikonene, og under 361 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
 .topp-velg { flex: none; }
 .forside-modus .topp-velg { margin-left: auto; }
@@ -1057,7 +1064,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .segment.velg-for { background: none; border-color: transparent; }
 :is(.visning-valg[aria-current], .mm-knapp[aria-expanded="true"]) .kloss { --k: #8fd6c7; --surface: #fff; --skygge: #0b1614; }
 .velg-for button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: none; }
-[data-tema="raster"] .velg-for button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.velg-for button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (max-width: 1149px) {
   .velg-for button { padding: 0 8px; }
   .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1101,7 +1108,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .forside-hoyre .todelt { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0; }
 .forside-hoyre .todelt .boks { position: relative; container-type: inline-size; display: flex; flex-direction: column; padding: 14px; }
 /* Under boksene Virksomheter og Privatpersoner: de som telles i begge, og de som ikke telles i noen av dem */
-.uten-boks { display: grid; grid-template-columns: 32px 1fr auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--l3); color: var(--ink); text-decoration: none; }
+.uten-boks { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--l3); color: var(--ink); text-decoration: none; }
 .uten-boks:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .uten-boks:hover { background: var(--accentSoft); color: var(--ink); }
 .uten-boks .kloss { width: 32px; height: 32px; grid-row: span 2; --skygge: #0b1614; }
@@ -1715,7 +1722,6 @@ a.spor-node:hover { text-decoration: underline; }
   .spor-smal { display: block; }
   /* Telefonen holdes oppreist: liggende blir den bred nok til figuren (ikke de under 360 px). */
   @media (orientation: portrait) and (pointer: coarse) and (min-width: 360px) {
-    .spor-smal { display: none; }
     .spor-snu { display: flex; align-items: center; gap: 16px; margin: 12px 0 14px; padding: 12px 16px; border-radius: 8px; background: var(--accentSoft); color: var(--accentInk); font-weight: 600; }
     .spor-snu svg { flex: none; }
   }

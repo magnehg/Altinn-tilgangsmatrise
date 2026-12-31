@@ -799,6 +799,15 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: boksen med nyhetene og høyre kolonne slutter på samme høyde', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['.nytt-boks', '.forside-om .snarvei'].map((q) => document.querySelector(q).getBoundingClientRect().bottom); return Math.abs(a - b) < 1; }));
   sjekk('forsiden: nyhetene har dato, lenke og ingress uten merking, alle rader har ikon, og de to nyeste har plass til flere linjer', await side.evaluate(() => { const l = [...document.querySelectorAll('.forside-tips')]; return l.length > 0 && l.length <= 3 && [...document.querySelectorAll('.endr-dagen')].every((e) => e.querySelector(':scope > .rad-ik svg.kloss'))
     && l.every((e, i) => /^\d+\. [a-z]+$/.test(e.querySelector('strong').textContent) && /tips\//.test(e.querySelector('a').href) && !/\[\[|\*\*|\]\(/.test(e.textContent) && getComputedStyle(e.querySelector('.endr-under')).webkitLineClamp === (i < 2 ? '5' : '2')); }));
+  {
+    const n = await side.context().newPage();
+    await n.goto(BASIS + '/'); await n.waitForSelector('.forside-tips');
+    const lenke = n.locator('.forside-tips a').last(), sti = new URL(await lenke.evaluate((e) => e.href)).pathname, id = sti.split('/').pop();
+    await lenke.click(); await n.waitForFunction((h) => document.activeElement.id === h, 'h-' + id);
+    const r = await n.evaluate(() => [scrollY, document.querySelector('#innhold article h2').id, document.querySelectorAll('.tips-flere').length, document.querySelectorAll('#innhold article').length]);
+    sjekk('nyhet fra forsiden: siden åpnes øverst, med innlegget først og de andre under «Flere innlegg»', r[0] === 0 && r[1] === 'h-' + id && r[2] === (r[3] > 1 ? 1 : 0), r.join());
+    await n.close();
+  }
   sjekk('forsiden: siste endringer og nyhetene står side om side i samme boks', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['#forside-endr-t', '#forside-tips-t'].map((q) => document.querySelector(q).getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; }));
   sjekk('forsiden: innholdet går kant i kant med filterraden', new Set(fs.kanter).size === 1, fs.kanter.join(' '));
   sjekk('forsiden: rekkefølgen (søk, ruter, figuren som en linje, og endringene og nyhetene ved siden av tallene)', fs.rekkefolge === 'forside-topp,forside-snarveier,kort,forside-kol' && fs.venstreRekke === 'nytt-boks' && fs.hoyreRekke === 'velg,forside-snarveier', [fs.rekkefolge, fs.venstreRekke, fs.hoyreRekke].join(' | '));
@@ -906,7 +915,7 @@ const grafen = (side) => side.evaluate(() => {
     await u.goto(BASIS + '/#/');
     await u.evaluate(() => { localStorage.setItem('navigator-for', 'virksomhet'); });
     await u.reload();
-    await u.waitForSelector('#innhold .h1');
+    await u.waitForSelector('#innhold:not([aria-busy]) .forside-sok .sok');
     const v = await sok('privatperson');
     sjekk(`søk med utvalg (${bredde} px): søket sender for=virksomhet, og linjen står i listen og i statusmeldingen`, kall.at(-1) === 'virksomhet' && v.linje === 'Viser bare treff for virksomheter · Vis alle' && / Viser bare treff for virksomheter\.$/.test(v.status), JSON.stringify([kall, v.linje, v.status]));
     const maal = await u.evaluate(() => { const b = document.querySelector('#sok-utvalg [data-for-alle]').getBoundingClientRect(); return { b: b.width, h: b.height, vannrett: document.documentElement.scrollWidth > innerWidth }; });
@@ -3746,7 +3755,7 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('brødsmuler mobil: ingen på forsiden', await ms.isHidden('#smuler'));
     for (const w of [320, 390, 600, 700]) {
       await ms.setViewportSize({ width: w, height: 800 });
-      sjekk(`forsiden ${w} px: globusen står fritt under toppfeltet, uten å dekke logoen eller overskriften`, await ms.evaluate(() => { const r = (q) => { const e = document.querySelector(q), o = document.createRange(); o.selectNodeContents(e); return o.getBoundingClientRect(); }, g = document.querySelector('.topp .sprak-velg').getBoundingClientRect(); return g.right <= innerWidth && ['.merke', '#innhold .h1'].every((q) => { const x = r(q); return g.left >= x.right || g.right <= x.left || g.top >= x.bottom - 1 || g.bottom <= x.top + 12; }); }));
+      sjekk(`forsiden ${w} px: velgeren står fritt under toppfeltet, uten å dekke logoen eller overskriften`, await ms.evaluate(() => { const r = (q) => { const e = document.querySelector(q), o = document.createRange(); o.selectNodeContents(e); return o.getBoundingClientRect(); }, v = document.querySelector('.topp-velg').getBoundingClientRect(), h = r('.h1'); return v.top >= r('.merke').bottom && (v.bottom <= h.top || v.left >= h.right || v.right <= h.left); }));
     }
     await ms.setViewportSize(ENHETER['iPhone 13'].viewport);
     await ms.goto(BASIS + '/#/pakke/a-ordning'); await ms.waitForSelector('body:not(.forside-modus) #innhold:not([aria-busy]) .h1');
@@ -4736,10 +4745,10 @@ const grafen = (side) => side.evaluate(() => {
     await ms.goto(BASIS + '/#/pakker'); await ms.waitForSelector('.topp .sok'); await rolig(ms); // på forsiden står søkefeltet i innholdet
     const topp = {};
     for (const w of [1440, 1150, 1149, 1100, 1080, 1079, 900, 800, 756, 700, 390]) { await ms.setViewportSize({ width: w, height: 844 }); await ms.waitForTimeout(100);
-      topp[w] = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), midt = ['.merke', '.sok', '.topp-velg', '#innst-knapp'].map((s) => r(s).top + r(s).height / 2);
+      topp[w] = await ms.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), midt = ['.merke', ...(innerWidth >= 800 ? ['.sok', '.topp-velg'] : []), '#konto-knapp', '#innst-knapp'].map((s) => r(s).top + r(s).height / 2);
         const linje = (e) => { const o = document.createRange(), sk = e.querySelector('.skjult'); o.selectNodeContents(e); const u = o.getBoundingClientRect(); if (!sk) return u; o.setEndBefore(sk); const v = o.getBoundingClientRect(), sl = e.lastChild.nodeType === 3 ? (o.selectNodeContents(e.lastChild), o.getBoundingClientRect().right) : v.right; return { top: v.top, height: v.height, left: v.left, right: Math.max(v.right, sl) }; }, l = [document.querySelector('.bunn-data span'), document.querySelector('.bunn-data a'), ...document.querySelectorAll('.bunn-privat p')].map(linje), m = (x) => x.top + x.height / 2;
         return { rad: Math.max(...midt) - Math.min(...midt) <= 4, likt: Math.abs(m(l[0]) - m(l[2])) <= 2 && Math.abs(m(l[1]) - m(l[3])) <= 2, sentrert: l.slice(2).every((x) => Math.abs(x.left + x.right - innerWidth) <= 2) }; }); }
-    sjekk('toppfeltet: logo, søk, velger og tannhjul på én rad ned til 800 px', Object.entries(topp).every(([w, x]) => +w < 800 || x.rad), JSON.stringify(topp));
+    sjekk('toppfeltet: logo, søk, velger, Min side og tannhjul på én rad ned til 800 px, og logo og ikoner under', Object.values(topp).every((x) => x.rad), JSON.stringify(topp));
     sjekk('bunnteksten: de to linjene på hver side er på høyde med hverandre fra 1080 px, og sentrert under', Object.entries(topp).every(([w, x]) => (+w >= 1080 ? x.likt : x.sentrert)), JSON.stringify(topp));
     await mk.close();
   }
@@ -5266,16 +5275,16 @@ const grafen = (side) => side.evaluate(() => {
       sjekk(`tilgjengelighet: pakkesiden med pilknapper ved ${bredde} px`, brudd.length === 0, beskrivBrudd(brudd));
       await s.context().close();
     }
-    // Velgeren i toppfeltet på én linje (skjult under 901 px), og boksene side om side uten delte ord, også på små telefoner
+    // Velgeren i toppfeltet på én linje (som liste under 800 px), og boksene side om side uten delte ord, også på små telefoner
     for (const f of ['alle', 'person', 'virksomhet']) for (const bredde of [1280, 1200, 1024, 901, 390, 360, 320]) {
       const s = await nySide({ viewport: { width: bredde, height: 900 } }, { 'navigator-for': f });
       await s.goto(BASIS + '/#/'); await s.waitForSelector('#innhold .boks'); await rolig(s);
       const m = await s.evaluate(() => {
         const r = (e) => e.getBoundingClientRect(), k = [...document.querySelectorAll('[data-velg-for]')], bk = [...document.querySelectorAll('#innhold .boks')];
-        return { vises: k.every((e) => e.checkVisibility()), liste: document.querySelector('#velg-for-liste').checkVisibility() && document.querySelector('#velg-for-liste').value === localStorage.getItem('navigator-for') && new Set(['.topp-velg', '#konto-knapp', '#innst-knapp'].map((q) => Math.round(r(document.querySelector(q)).top))).size === 1, linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
+        return { vises: k.every((e) => e.checkVisibility()), liste: document.querySelector('#velg-for-liste').checkVisibility() && document.querySelector('#velg-for-liste').value === localStorage.getItem('navigator-for') && new Set(['#konto-knapp', '#innst-knapp'].map((q) => Math.round(r(document.querySelector(q)).top))).size === 1, linjer: new Set(k.map((e) => Math.round(r(e).top))).size, kuttet: k.some((e) => e.scrollWidth > e.clientWidth), topp: new Set(bk.map((e) => Math.round(r(e).top))).size, antall: bk.length,
           delt: [...document.querySelectorAll('#innhold .boks h3 span:last-child')].some((e) => r(e).height > parseFloat(getComputedStyle(e).lineHeight) * 1.5), rull: document.documentElement.scrollWidth - innerWidth };
       });
-      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde >= 530) && m.liste === (bredde < 530) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === 2 && !m.delt && m.rull <= 0, JSON.stringify(m));
+      sjekk(`velgeren i toppfeltet ved ${bredde} px [${f}]: én linje, boksene i bredden, ingen delte ord og ingen vannrett rulling`, m.vises === (bredde >= 800) && m.liste === (bredde < 800) && m.linjer === 1 && !m.kuttet && m.topp === 1 && m.antall === 2 && !m.delt && m.rull <= 0, JSON.stringify(m));
       await s.context().close();
     }
 
@@ -5312,15 +5321,14 @@ const grafen = (side) => side.evaluate(() => {
       await s.context().close();
     }
 
-    // Ditt arbeidsområde: rekkefølgen i dokumentet er navn, konto, innstillinger (og språk til slutt på smal skjerm, som på de andre sidene).
-    // Bred skjerm: alt på samme linje i den rekkefølgen. Under 800 px: innstillingene ved navnet, og språket ved kontoen på linjen under.
+    // Ditt arbeidsområde: alt på én linje, i samme rekkefølge som i dokumentet. Under 800 px er kontoen bare et ikon, og språket står før innstillingene.
     for (const bredde of [1024, 800, 600, 390, 320]) {
       const s = await nySide({ viewport: { width: bredde, height: 844 } });
       await s.goto(BASIS + '/#/roller'); await s.waitForSelector('.roller-modus #innhold .h1'); await rolig(s);
-      const o = await s.evaluate((smal) => { const l = ['.merke', '#roller-konto', '#innst-knapp', '#sprak-velg'].map((q) => document.querySelector(q)), [navn, konto, innst, sprak] = l.map((e) => e.getBoundingClientRect());
+      const o = await s.evaluate((smal) => { const l = ['.merke', ...(smal ? ['#konto-knapp', '#sprak-velg'] : ['#roller-konto']), '#innst-knapp'].map((q) => document.querySelector(q)), r = l.map((e) => e.getBoundingClientRect());
         const ved = (a, b) => a.right <= b.left + 1 && a.top < b.bottom && b.top < a.bottom;
-        return { dom: l.slice(0, smal ? 4 : 3).every((e, i) => !i || !!(l[i - 1].compareDocumentPosition(e) & 4)), linjer: smal ? ved(navn, innst) && ved(konto, sprak) && konto.top >= navn.bottom - 1 && sprak.top >= innst.bottom - 1 : ved(navn, konto) && ved(konto, innst), rull: document.documentElement.scrollWidth - innerWidth }; }, bredde < 800);
-      sjekk(`Ditt arbeidsområde ved ${bredde} px: navn, konto, innstillinger og språk står i riktig rekkefølge, og ikke oppå hverandre`, o.dom && o.linjer && o.rull <= 0, JSON.stringify(o));
+        return { dom: l.every((e, i) => !i || !!(l[i - 1].compareDocumentPosition(e) & 4)), linjer: r.every((x, i) => !i || ved(r[i - 1], x)), rull: document.documentElement.scrollWidth - innerWidth }; }, bredde < 800);
+      sjekk(`Ditt arbeidsområde ved ${bredde} px: navn, konto, språk og innstillinger står på én linje i riktig rekkefølge, og ikke oppå hverandre`, o.dom && o.linjer && o.rull <= 0, JSON.stringify(o));
       await s.context().close();
     }
 

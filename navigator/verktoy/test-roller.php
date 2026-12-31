@@ -1382,7 +1382,7 @@ $ut = $drift($god, 'echo r_epost_navn("Klikk her: https://evil.example/x eller w
 sjekk('e-post: lenker og domenenavn fjernes fra navnet på arbeidsområdet', !preg_match('~evil|https?:|www\.~', $ut) && str_contains($ut, 'Oppvekst v2.0'), $ut);
 
 $x = hent('GET', '/api/eposter');
-sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 8 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
+sjekk('e-posttekstene kan leses uten innlogging, med eksempelverdier', $x['status'] === 200 && count($x['json']['eposter']) === 9 && str_contains($x['json']['eposter'][0]['tekst'], '#/roller/inn/…')
     && !array_filter($x['json']['eposter'], fn($e) => $e['emne'] === '' || $e['tekst'] === '') && hent('POST', '/api/eposter')['status'] === 405, vis($x));
 echo "favoritter og varsler\n";
 array_map('unlink', glob("$LAGRING/grenser/*.json"));
@@ -1432,8 +1432,135 @@ $fkonto = hent('GET', '/api/konto', null, n($F))['json']['arbeidsomrader'][0];
 $x = hent('DELETE', '/api/arbeidsomrade/' . $fkonto['id'], ['bekreft' => $fkonto['navn']], n($F));
 sjekk('med varsler på beholdes kontoen når det siste arbeidsområdet slettes', ($x['json']['kontoSlettet'] ?? null) === false, vis($x));
 preg_match('~#/roller/varsler-av/(\S+)~', $brev, $m);
-sjekk('avmelding: feil lenke gir 404; lenken i e-posten virker uten innlogging, og kontoen uten arbeidsområde slettes', hent('POST', '/api/konto/varsler-av', ['token' => substr($m[1] ?? '', 0, -1) . 'x'])['status'] === 404
-    && hent('POST', '/api/konto/varsler-av', ['token' => $m[1] ?? ''])['status'] === 200 && hent('GET', '/api/konto', null, n($F))['status'] === 401);
+$x = hent('GET', '/api/konto/varsler', null, n($F))['json'];
+sjekk('bjellen: ett varsel for hver ting som følges, med antall og navn, og ikke det som er skjult på Endringer', $x['uleste'] === 2 && array_column($x['varsler'], 'detalj', 'tittel')['Skatteetaten'] === 'Annen pakke: Lagt til: S'
+    && array_column($x['varsler'], 'lenke', 'tittel')['Lønn: 3 endringer'] === '#/pakke/lonn' && $x['varsler'][0]['kanaler'] === ['epost'], json_encode($x, JSON_UNESCAPED_UNICODE));
+sjekk('avmelding: feil lenke gir 404; lenken i e-posten virker uten innlogging og slår av e-posten, ikke bjellen', hent('POST', '/api/konto/varsler-av', ['token' => substr($m[1] ?? '', 0, -1) . 'x'])['status'] === 404
+    && hent('POST', '/api/konto/varsler-av', ['token' => $m[1] ?? ''])['status'] === 200 && hent('GET', '/api/konto/varselvalg', null, n($F))['json']['valg']['folger']['epost'] === false
+    && hent('GET', '/api/konto/folger', null, n($F))['json']['punkter'][0]['varsel'] === true);
+hent('DELETE', '/api/konto', [], n($F));
+
+echo "varsler\n";
+array_map('unlink', glob("$LAGRING/grenser/*.json"));
+[$V1, $V2, $V3] = ['varsel-eier@eksempel.kommune.no', 'varsel-red@eksempel.kommune.no', 'skribent@eksempel.kommune.no'];
+array_push($EPOSTER, $V1, $V2);
+$v1 = logg_inn($V1);
+[$n1, $n2] = [n($v1['nokkel']), n(logg_inn($V2)['nokkel'])];
+$aid = $v1['aid'];
+$varsler = fn(array $n): array => hent('GET', '/api/konto/varsler', null, $n)['json'];
+$vent = function (callable $f): bool { // sendes etter svaret
+    for ($i = 0; $i < 50 && !$f(); $i++) {
+        usleep(100000);
+    }
+    return $f();
+};
+sjekk('varslene krever innlogging, og en ny konto har ingen', hent('GET', '/api/konto/varsler')['status'] === 401 && hent('PUT', '/api/konto/varselvalg', ['type' => 'andre', 'kanal' => 'epost', 'paa' => true])['status'] === 401 && $varsler($n1) === ['uleste' => 0, 'varsler' => []]);
+array_map('unlink', glob("$LAGRING/grenser/*.json"));
+hent('POST', "/api/arbeidsomrade/$aid/redaktorer", ['epost' => $V2], $n1);
+$x = $varsler($n2);
+sjekk('invitasjonen krever handling, også etter «Merk alle som lest»', $x['uleste'] === 1 && $x['varsler'][0]['tittel'] === 'Invitasjon til «Mitt arbeidsområde»' && $x['varsler'][0]['krever']['arbeidsomrade'] === $aid && $x['varsler'][0]['kanaler'] === ['epost']
+    && hent('PUT', '/api/konto/varsler', ['lest' => true], $n2)['status'] === 200 && $varsler($n2)['uleste'] === 1, json_encode($x));
+sjekk('avslå: ute av arbeidsområdet, kontoen beholdes, og en gang til gir 404', hent('POST', '/api/konto/invitasjon', ['arbeidsomrade' => $aid, 'godta' => false], $n2)['status'] === 200 && $varsler($n2)['uleste'] === 0
+    && hent('POST', '/api/konto/invitasjon', ['arbeidsomrade' => $aid, 'godta' => true], $n2)['status'] === 404 && count(hent('GET', "/api/arbeidsomrade/$aid/redaktorer", null, $n1)['json']['medlemmer']) === 1
+    && hent('GET', "/api/arbeidsomrade/$aid", null, $n2)['status'] >= 400);
+array_map('unlink', glob("$LAGRING/grenser/*.json"));
+hent('POST', "/api/arbeidsomrade/$aid/redaktorer", ['epost' => $V2], $n1);
+$gammel = lenke_til($V2);
+sjekk('andre kan ikke godta invitasjonen', hent('POST', '/api/konto/invitasjon', ['arbeidsomrade' => $aid, 'godta' => true], $n1)['status'] === 404);
+sjekk('godta: redaktør uten lenken, som ikke virker etterpå', hent('POST', '/api/konto/invitasjon', ['arbeidsomrade' => $aid, 'godta' => true], $n2)['status'] === 200 && hent('GET', "/api/arbeidsomrade/$aid", null, $n2)['json']['meg']['rolle'] === 'redaktor'
+    && hent('POST', '/api/konto/inn', ['token' => $gammel])['status'] === 404);
+$rid = hent('POST', "/api/arbeidsomrade/$aid/roller", ['navn' => 'Skoleleder www.evil.example', 'pakker' => ['lonn']], $n2)['json']['rolle'] ?? '';
+foreach (['a', 'b'] as $behov) {
+    $x = hent('PUT', "/api/arbeidsomrade/$aid/roller/$rid", ['behov' => $behov], $n2);
+}
+$x = $varsler($n1);
+sjekk('de andre varsles om profilen, den som endret ikke, og flere endringer på rad er ett varsel', $x['uleste'] === 2 && $x['varsler'][0]['tittel'] === 'Skoleleder www.evil.example er endret' && $x['varsler'][0]['detalj'] === "2 endringer av $V2 i «Mitt arbeidsområde»"
+    && $x['varsler'][0]['lenke'] === "#/roller/$aid/rolle/$rid" && $varsler($n2)['uleste'] === 0, json_encode($x, JSON_UNESCAPED_UNICODE));
+$en = hent('GET', '/api/konto/varsler?sprak=en', null, $n1)['json']['varsler'][0];
+sjekk('varslene er på språket som er valgt', str_contains($en['detalj'], '2 changes by') && str_contains($en['tittel'], 'has been changed'), json_encode($en));
+hent('PUT', '/api/konto/varsler', ['lest' => $x['varsler'][0]['id']], $n1);
+sjekk('ett varsel merkes som lest', $varsler($n1)['uleste'] === 1);
+$valg = fn(string $t, string $kanal, mixed $paa): int => hent('PUT', '/api/konto/varselvalg', ['type' => $t, 'kanal' => $kanal, 'paa' => $paa], $n1)['status'];
+sjekk('valgene: arbeidsområdet er alltid på e-post, ukjent type og verdi avvises', [$valg('arbeid', 'epost', false), $valg('x', 'epost', true), $valg('andre', 'epost', 1), $valg('andre', 'epost', true), $valg('nyheter', 'epost', true)] === [400, 400, 400, 200, 200]
+    && hent('GET', '/api/konto/varselvalg', null, $n1)['json']['valg']['arbeid']['epost'] === null);
+hent('PUT', "/api/arbeidsomrade/$aid/roller/$rid", ['behov' => 'c'], $n2);
+$v3 = n(logg_inn($V3)['nokkel']);
+$innlegg = hent('POST', '/api/innlegg', ['tittel' => 'Nytt med varsler', 'tekst' => 'Hei', 'utkast' => true], $v3)['json'];
+$forst = $varsler($n1)['uleste'];
+$innlegg = hent('PUT', "/api/innlegg/{$innlegg['id']}", ['tittel' => 'Nytt med varsler', 'tekst' => 'Hei', 'endret' => $innlegg['endret']], $v3)['json'];
+$x = $varsler($n1);
+hent('PUT', "/api/innlegg/{$innlegg['id']}", ['tittel' => 'Nytt med varsler', 'tekst' => 'Hei igjen', 'endret' => $innlegg['endret']], $v3);
+sjekk('et innlegg varsles når det publiseres, ikke som utkast eller ved rettelser, og ikke til den som skrev det', $x['uleste'] === $forst + 1 && $x['varsler'][0]['tittel'] === 'Nytt med varsler' && $varsler($n1)['uleste'] === $forst + 1 && $varsler($v3)['uleste'] === 0, json_encode($x, JSON_UNESCAPED_UNICODE));
+$varsle($i->getTimestamp() + 60);
+$varsle($i->getTimestamp() + 120);
+$brev = siste_epost($V1);
+sjekk('samle-e-posten har de andre typene som er valgt, én gang og uten lenker andre har skrevet inn', str_contains($brev, 'Emne: 2 varsler fra tilganger.no') && str_contains($brev, "Nytt med varsler\n  Nyhet\n  https://tilganger.eksempel.no/#/tips/") && str_contains($brev, 'Skoleleder [lenke fjernet] er endret')
+    && !str_contains($brev, 'evil') && substr_count((string) file_get_contents("$LAGRING/epost.logg"), 'Emne: 2 varsler fra') === 1, $brev);
+hent('DELETE', "/api/innlegg/{$innlegg['id']}", ['endret' => hent('GET', '/api/innlegg', null, $v3)['json']['innlegg'][0]['endret']], $v3);
+sjekk('et slettet innlegg er borte fra varslene', !in_array('Nytt med varsler', array_column($varsler($n1)['varsler'], 'tittel'), true));
+
+// Nettleservarsler mot en meldingstjeneste vi lager her
+$PP = $PORT + 40;
+file_put_contents("$TMP/push.php", '<?php file_put_contents(__DIR__ . "/push.json", json_encode(["h" => array_change_key_case(getallheaders()), "k" => base64_encode(file_get_contents("php://input"))])); http_response_code(is_file(__DIR__ . "/borte") ? 410 : 201);');
+$push = proc_open(['php', '-S', "127.0.0.1:$PP", "$TMP/push.php"], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'a'], 2 => ['file', '/dev/null', 'a']], $r2);
+register_shutdown_function(fn() => proc_terminate($push));
+for ($j = 0; $j < 50 && @fsockopen('127.0.0.1', $PP) === false; $j++) {
+    usleep(100000);
+}
+$b64 = fn(string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+$fra64 = fn(string $s): string => base64_decode(strtr($s, '-_', '+/'));
+$punkt = fn($n): string => "\x04" . str_pad(openssl_pkey_get_details($n)['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad(openssl_pkey_get_details($n)['ec']['y'], 32, "\0", STR_PAD_LEFT);
+$pem = fn(string $p) => openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . base64_encode(hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $p) . "\n-----END PUBLIC KEY-----");
+$min = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+$auth = random_bytes(16);
+$abb = ['endepunkt' => "http://127.0.0.1:$PP/abc", 'p256dh' => $b64($punkt($min)), 'auth' => $b64($auth)];
+sjekk('nettleservarsler: bare kjente meldingstjenester og gyldige nøkler', array_map(fn($b) => hent('POST', '/api/konto/nettleser', $b + $abb, $n1)['status'], [['endepunkt' => 'https://evil.example/x'], ['endepunkt' => 'https://fcm.googleapis.com.evil.example/x'],
+    ['endepunkt' => 'http://fcm.googleapis.com/x'], ['auth' => 'kort'], ['p256dh' => $b64(random_bytes(20))], ['endepunkt' => 'https://fcm.googleapis.com/fcm/send/x'], ['endepunkt' => 'https://updates.push.services.mozilla.com/wpush/v2/x'], []]) === [400, 400, 400, 400, 400, 200, 200, 200]
+    && hent('GET', '/api/konto/varselvalg', null, $n1)['json']['her'] === true);
+hent('POST', "/api/arbeidsomrade/$aid/roller", ['navn' => 'Rektor', 'pakker' => ['lonn']], $n2);
+$vent(fn() => is_file("$TMP/push.json"));
+$p = json_decode((string) @file_get_contents("$TMP/push.json"), true);
+$k = base64_decode($p['k'] ?? '');
+[$salt, $deres, $innhold] = [substr($k, 0, 16), substr($k, 21, 65), substr($k, 86)];
+$ikm = hash_hkdf('sha256', openssl_pkey_derive($pem($deres), $min), 32, "WebPush: info\0" . $punkt($min) . $deres, $auth);
+$klar = openssl_decrypt(substr($innhold, 0, -16), 'aes-128-gcm', hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt), OPENSSL_RAW_DATA, hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt), substr($innhold, -16));
+$klar = json_decode(rtrim((string) $klar, "\x02"), true);
+sjekk('nettleservarselet er kryptert til nettleseren', ($klar['tittel'] ?? '') === 'Rektor er ny' && str_starts_with($klar['lenke'], "#/roller/$aid/rolle/") && !str_contains($k, 'Rektor') && ($p['h']['ttl'] ?? '') === '259200' && ($p['h']['content-encoding'] ?? '') === 'aes128gcm', json_encode($klar));
+preg_match('/^vapid t=([^.]+\.([^.]+))\.([^,]+), k=(.+)$/', $p['h']['authorization'] ?? '', $m);
+$sig = $fra64($m[3] ?? '');
+$tall = fn(string $t): string => "\x02" . chr(strlen($t = (ord($t = ltrim($t, "\0")) > 127 ? "\0" : '') . $t)) . $t;
+$der = strlen($sig) === 64 ? $tall(substr($sig, 0, 32)) . $tall(substr($sig, 32)) : '';
+$krav = json_decode($fra64($m[2] ?? ''), true);
+sjekk('… og signert med nøkkelen nettleseren fikk', openssl_verify($m[1] ?? '', "\x30" . chr(strlen($der)) . $der, $pem($fra64($m[4] ?? '')), OPENSSL_ALGO_SHA256) === 1 && $krav['aud'] === "http://127.0.0.1:$PP" && $krav['exp'] > time()
+    && $m[4] === hent('GET', '/api/konto/varselvalg', null, $n1)['json']['nokkel'], json_encode($krav));
+$rfc = $drift($VK, '$b = fn($s) => v_fra_b64($s); $d = $b("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"); $p = $b("BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8");'
+    . '$pem = "-----BEGIN EC PRIVATE KEY-----\n" . base64_encode(hex2bin("30770201010420") . $d . hex2bin("a00a06082a8648ce3d030107a144034200") . $p) . "\n-----END EC PRIVATE KEY-----";'
+    . 'echo v_b64(v_krypter("When I grow up, I want to be a watermelon", $b("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"), $b("BTBZMqHH6r4Tts7J_aSIgg"), openssl_pkey_get_private($pem), $b("DGv6ra1nlYgDCS1FRnbzlw")));');
+sjekk('krypteringen gir svaret i eksemplet i RFC 8291', str_ends_with($rfc, 'yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN'), $rfc);
+touch("$TMP/borte");
+unlink("$TMP/push.json");
+hent('POST', "/api/arbeidsomrade/$aid/roller", ['navn' => 'Inspektør', 'pakker' => ['lonn']], $n2);
+sjekk('en nettleser som har sagt fra seg varslene, glemmes', $vent(fn() => hent('GET', '/api/konto/varselvalg', null, $n1)['json']['her'] === false));
+hent('POST', '/api/konto/nettleser', $abb, $n1);
+hent('DELETE', '/api/konto/nettleser', [], $n1);
+sjekk('nettleservarsler kan slås av', hent('GET', '/api/konto/varselvalg', null, $n1)['json']['her'] === false);
+$medlem = array_values(array_filter(hent('GET', "/api/arbeidsomrade/$aid/redaktorer", null, $n1)['json']['medlemmer'], fn($m) => $m['rolle'] !== 'eier'))[0];
+hent('POST', "/api/arbeidsomrade/$aid/eier", ['medlem' => $medlem['id']], $n1);
+$x = $varsler($n2)['varsler'][0];
+sjekk('ny eier får varsel og e-post', $x['tittel'] === 'Du er ny eier av «Mitt arbeidsområde»' && $x['lenke'] === "#/roller/$aid" && $vent(fn() => str_contains(siste_epost($V2), 'Du er ny eier av «Mitt arbeidsområde».')), siste_epost($V2));
+hent('DELETE', "/api/arbeidsomrade/$aid", ['bekreft' => 'Mitt arbeidsområde'], $n2);
+$x = $varsler($n1)['varsler'][0] ?? [];
+sjekk('de andre får vite at arbeidsområdet er slettet', ($x['tittel'] ?? '') === '«Mitt arbeidsområde» er slettet' && $x['lenke'] === null && $vent(fn() => str_contains(siste_epost($V1), "Slettet av $V2")), json_encode($x));
+$kid = basename((string) current(array_filter(glob("$LAGRING/kontoer/*.json"), fn($f) => str_contains(file_get_contents($f), $V1))), '.json');
+$fil = "$LAGRING/varsler/$kid.json";
+$d = json_decode(file_get_contents($fil), true);
+$forN = count($d['varsler']);
+$d['varsler'][0]['tid'] = time() - 91 * 86400;
+file_put_contents($fil, json_encode($d));
+$drift($VK, 'r_rydd(true);');
+sjekk('varsler slettes etter 90 dager', count(json_decode(file_get_contents($fil), true)['varsler']) === $forN - 1);
+hent('DELETE', '/api/konto', [], $n1);
+sjekk('varslene slettes med kontoen', !is_file($fil) && !is_file("$LAGRING/kontoer/$kid.json"));
 
 echo "tilbakemelding\n";
 array_map('unlink', glob("$LAGRING/grenser/*.json"));

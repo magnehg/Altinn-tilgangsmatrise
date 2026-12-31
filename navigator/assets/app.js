@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.33.2';
+const APPVERSJON = '0.34.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -87,6 +87,7 @@ const ikonEl = (navn) => { const s = document.createElement('span'); s.className
 
 /* 3D-klossene i snarveiene og figuren på forsiden (viewBox 0 0 64 64). Fargene kommer fra .kloss i app.css. */
 const KLOSS = {
+  mappe: '<g class="kl-side"><path d="M11.5 19L29.5 19 34.5 25 59.5 25 59.5 57 11.5 57Z"/><path d="M10 18L28 18 33 24 58 24 58 56 10 56Z"/><path d="M8.5 17L26.5 17 31.5 23 56.5 23 56.5 55 8.5 55Z"/><path d="M7 16L25 16 30 22 55 22 55 54 7 54Z"/><path d="M5.5 15L23.5 15 28.5 21 53.5 21 53.5 53 5.5 53Z"/></g><path class="kl-flate" d="M4 14L22 14 27 20 52 20 52 52 4 52Z"/><path class="kl-hull" d="M4 26.5H52V29.5H4Z"/>',
   omrader: '<path class="kl-v" d="M19 35.52L32 43.02L32 18.53L19 11.03Z"></path><path class="kl-h" d="M45 35.52L32 43.02L32 18.53L45 11.03Z"></path><path class="kl-t" d="M32 3.52L45 11.03L32 18.53L19 11.03Z"></path><path class="kl-v" d="M2.58 45L15.58 52.51L15.58 36.7L2.58 29.2Z"></path><path class="kl-h" d="M28.58 45L15.58 52.51L15.58 36.7L28.58 29.2Z"></path><path class="kl-t" d="M15.58 21.69L28.58 29.2L15.58 36.7L2.58 29.2Z"></path><path class="kl-v" d="M35.42 45L48.42 52.51L48.42 42.23L35.42 34.73Z"></path><path class="kl-h" d="M61.42 45L48.42 52.51L48.42 42.23L61.42 34.73Z"></path><path class="kl-t" d="M48.42 27.22L61.42 34.73L48.42 42.23L35.42 34.73Z"></path><path class="kl-v" d="M19 54.48L32 61.98L32 56.45L19 48.95Z"></path><path class="kl-h" d="M45 54.48L32 61.98L32 56.45L45 48.95Z"></path><path class="kl-t" d="M32 41.45L45 48.95L32 56.45L19 48.95Z"></path>',
   datakart: '<path class="kl-arm" d="M32 18.8L32 36.4"></path><path class="kl-arm" d="M13.5 48.8L13.5 36.4L50.5 36.4L50.5 48.8"></path><path class="kl-arm" d="M32 36.4L32 48.8"></path><g class="kl-nal"><path class="kl-v" d="M19 24.5L32 32L32 17L19 9.5Z"></path><path class="kl-h" d="M45 24.5L32 32L32 17L45 9.5Z"></path><path class="kl-t" d="M32 2L45 9.5L32 17L19 9.5Z"></path></g><path class="kl-v" d="M3.5 56.3L13.5 62L13.5 50.5L3.5 44.8Z"></path><path class="kl-h" d="M23.4 56.3L13.5 62L13.5 50.5L23.4 44.8Z"></path><path class="kl-t" d="M13.5 39.1L23.4 44.8L13.5 50.5L3.5 44.8Z"></path><path class="kl-v" d="M22.1 56.3L32 62L32 50.5L22.1 44.8Z"></path><path class="kl-h" d="M41.9 56.3L32 62L32 50.5L41.9 44.8Z"></path><path class="kl-t" d="M32 39.1L41.9 44.8L32 50.5L22.1 44.8Z"></path><path class="kl-v" d="M40.6 56.3L50.5 62L50.5 50.5L40.6 44.8Z"></path><path class="kl-h" d="M60.5 56.3L50.5 62L50.5 50.5L60.5 44.8Z"></path><path class="kl-t" d="M50.5 39.1L60.5 44.8L50.5 50.5L40.6 44.8Z"></path>',
   enkelt: '<path class="kl-v" d="M10.28 43.49L41.35 61.43L41.35 16.35L10.28 -1.59Z"></path><path class="kl-h" d="M47.32 57.98L41.35 61.43L41.35 16.35L47.32 12.9Z"></path><path class="kl-t" d="M16.25 -5.04L47.32 12.9L41.35 16.35L10.28 -1.59Z"></path><g transform="matrix(7.97 4.6 0 9.2 25.41 52.23)"><path class="kl-strek" d="M2.75-3.55H1.05V-1.05H2.75M1.05-2.3H2.4" transform="translate(-1.85 -.15)"></path></g>',
@@ -477,20 +478,19 @@ function byttSprak(l) {
   location.reload();
 }
 /** Rekkefølgen er språk, konto, innstillinger på alle sidene (kontoen står i #roller-konto i Ditt arbeidsområde). På smal skjerm
- *  står språket under de andre, og da også etter dem, så Tab følger det man ser. */
-const SPRAK_UNDER = window.matchMedia('(max-width: 799px)');
+ *  er den konto, språk, innstillinger overalt, og bare ikonene vises. */
+const SMAL_TOPP = window.matchMedia('(max-width: 799px)');
 function plasserSprak() {
   const velger = $('#sprak-velg');
   if (!velger) return;
-  if (SPRAK_UNDER.matches) { if ($('.verktoy').lastElementChild !== velger) $('.verktoy').append(velger); return; }
-  const etter = $(lesRute().type === 'roller' ? '#topp-velg' : '#konto-knapp');
+  const etter = $(SMAL_TOPP.matches ? '.verktoy > .innst' : lesRute().type === 'roller' ? '#topp-velg' : '#konto-knapp');
   if (velger.nextElementSibling !== etter) etter.before(velger);
 }
-SPRAK_UNDER.addEventListener('change', plasserSprak);
+SMAL_TOPP.addEventListener('change', plasserSprak);
 const sprakLenker = () => (adr.ROT ? `<span class="sprak-valg" role="group" aria-label="Språk">${SPRAKENE.map(([l, , navn]) => `<button type="button" lang="${l}" data-sprak="${l}" aria-pressed="${l === adr.SPRAK}">${navn}</button>`).join('')}</span>` : '');
 function byggInnstillinger() {
   if (adr.ROT) {
-    $('#konto-knapp').insertAdjacentHTML('beforebegin', `<details class="sprak-velg" id="sprak-velg"><summary class="innst-knapp" data-boble="Språk" data-boble-knapp><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"></path></svg><span class="skjult">Språk: </span><span>${SPRAKENE.find(([l]) => l === adr.SPRAK)[1]}</span></summary><div class="sprak-meny">${sprakLenker()}</div></details>`);
+    $('#konto-knapp').insertAdjacentHTML('beforebegin', `<details class="sprak-velg" id="sprak-velg"><summary class="innst-knapp" data-boble="Språk" data-boble-knapp><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"></path></svg><span class="skjult">Språk: </span><span class="sprak-kode">${SPRAKENE.find(([l]) => l === adr.SPRAK)[1]}</span></summary><div class="sprak-meny">${sprakLenker()}</div></details>`);
     const velger = $('#sprak-velg');
     document.addEventListener('click', (e) => { const k = e.target.closest('[data-sprak]'); if (!e.target.closest('#sprak-velg > summary')) velger.open = false; if (k) byttSprak(k.dataset.sprak); });
     velger.addEventListener('keydown', (e) => { if (e.key === 'Escape' && velger.open) { velger.open = false; velger.firstElementChild.focus(); } });
@@ -581,6 +581,83 @@ function nullstill() {
   vis({ filterEndring: true });
   meld('Innstillingene er nullstilt.');
 }
+/* ---------- varslene: bjellen, panelet og radene (api/varsler.php) ---------- */
+const varsler = { nokkel: null, tid: 0, lofte: null, liste: [] };
+const varselApi = (metode = 'GET', kropp = undefined, rute = 'varsler') => innleggApi(metode, rute, kropp, 'konto');
+/** Varslene til den som er innlogget. Hentes på nytt når de er over ett minutt gamle, eller når $tving er satt. */
+async function hentVarsler(tving = false) {
+  const n = innloggingsnokkel();
+  if (!n) { varsler.liste = []; varsler.nokkel = null; tegnBjelle(); return []; }
+  if (tving || varsler.nokkel !== n || Date.now() - varsler.tid > 60000) {
+    const lofte = varselApi().then((d) => d.varsler);
+    Object.assign(varsler, { nokkel: n, tid: Date.now(), lofte });
+    const liste = await lofte.catch(() => []); // uten svar vises ingen bjelle
+    if (varsler.lofte === lofte) { varsler.liste = liste; tegnBjelle(); }
+  }
+  return varsler.lofte;
+}
+const uleste = () => varsler.liste.filter((x) => !x.lest).sort((a, b) => !!b.krever - !!a.krever);
+/** Bjellen vises bare når noe er ulest. */
+function tegnBjelle() {
+  const n = uleste().length;
+  $('#varsel').hidden = !n;
+  $('#varsel-teller').textContent = n > 99 ? '99+' : n;
+  $('#varsel-tekst').textContent = `Varsler (${n})`;
+  if (!n) lukkVarsler(false); else if (!$('#varsel-panel').hidden) tegnVarselpanel();
+}
+/** Varselet er lest når siden det gjelder, er åpnet: fra lenken, fra nettleservarselet eller på egen hånd. */
+function lesSidensVarsler() {
+  const her = decodeURIComponent(adr.naa());
+  for (const x of uleste()) if (x.lenke && !x.krever && decodeURIComponent(x.lenke) === her) lesVarsel(x.id);
+}
+async function lesVarsel(id) {
+  for (const x of varsler.liste) if (id === true || x.id === id) x.lest = !x.krever;
+  tegnBjelle();
+  try { await varselApi('PUT', { lest: id }); } catch (f) { meld(f.message); }
+}
+const VARSEL_KLOSS = { profil: 'arbeid' };
+const KANALER = { epost: 'E-post', nettleser: 'Nettleser' };
+/** «I dag», «I går» eller datoen. */
+function varselDag(tid) {
+  const dag = osloDag.format(new Date(tid));
+  return dag === osloDag.format(new Date()) ? 'I dag' : dag === osloDag.format(new Date(Date.now() - 86400000)) ? 'I går' : norskDato(dag);
+}
+/** Innholdet i raden til et varsel. dag: vis dagen også (i panelet). */
+function varselRad(x, dag = false) {
+  const under = x.krever ? [`Utløper ${norskDato(x.krever.utloper)}`] : [dag && varselDag(x.tid) !== 'I dag' && varselDag(x.tid), x.tid.slice(11, 16).replace(':', '.'), ...x.kanaler.map((k) => KANALER[k])];
+  const lenke = x.krever ? '#/roller/min-side/varsler' : x.lenke;
+  return `<span class="r-ik" aria-hidden="true">${kloss(VARSEL_KLOSS[x.ikon] || x.ikon, 'kl-lys')}</span><div>${lenke ? `<a href="${esc(lenke)}">${esc(x.tittel)}</a>` : `<strong>${esc(x.tittel)}</strong>`}
+<span class="varsel-mer">${esc(x.detalj)}</span><span class="varsel-mer">${under.filter(Boolean).map(esc).join(' · ')}</span></div>${x.lest ? '' : '<span class="varsel-ulest"><span class="skjult">Ulest</span></span>'}`;
+}
+function tegnVarselpanel() {
+  $('#varsel-panel').innerHTML = `<div class="innst-hode"><h2 id="varsel-tittel">Varsler</h2><button type="button" class="tf-lenkeknapp" data-les-alle>Merk alle som lest</button></div>
+<ul class="varsel-liste">${uleste().slice(0, 5).map((x) => `<li>${varselRad(x, true)}</li>`).join('')}</ul>
+<a class="varsel-alle" href="#/roller/min-side/varsler">Alle varsler</a>`;
+}
+function lukkVarsler(fokus = true) {
+  if ($('#varsel-panel').hidden) return;
+  $('#varsel-panel').hidden = true;
+  $('#varsel-knapp').setAttribute('aria-expanded', 'false');
+  if (fokus) { $('#varsel-knapp').focus(); lukkBoble(); }
+}
+function initVarsler() {
+  const [knapp, panel] = [$('#varsel-knapp'), $('#varsel-panel')];
+  knapp.addEventListener('click', () => {
+    if (SMAL_TOPP.matches) { adr.gaa('#/roller/min-side/varsler'); return; }
+    if (!panel.hidden) { lukkVarsler(); return; }
+    tegnVarselpanel();
+    panel.hidden = false;
+    knapp.setAttribute('aria-expanded', 'true');
+    panel.querySelector('a, button').focus();
+  });
+  $('#varsel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); lukkVarsler(); } });
+  $('#varsel').addEventListener('focusout', (e) => { if (e.relatedTarget && !e.relatedTarget.closest('#varsel')) lukkVarsler(false); });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-les-alle]')) lesVarsel(true).then(() => { if (lesRute().type === 'roller') vis({ filterEndring: true }); });
+    if (e.target.closest('#varsel-panel a') || !e.target.closest('#varsel') && e.target.isConnected) lukkVarsler(false);
+  });
+}
+
 function initInnstillinger() {
   innstKnapp.dataset.boble = 'Innstillinger for data, visning og fargetema.';
   byggInnstillinger();
@@ -3359,8 +3436,8 @@ async function innleggApi(metode = 'GET', id = '', kropp = undefined, rute = 'in
   if (metode !== 'GET') innleggBuffer.lofte = null;
   return d;
 }
-/* Favoritter (stjernen) og e-postvarsler (bjellen), se r_folger_* i roller.php. Krever innlogging i Ditt arbeidsområde. */
-const FOLG = { favoritt: ['Favoritt', 'Lagt til i favorittene.', 'Fjernet fra favorittene.'], varsel: ['Varsle meg om endringer', 'Du får e-post når dette endres.', 'Varselet er slått av.'] };
+/* Favoritter (stjernen) og varsler (bjellen), se r_folger_* i roller.php. Krever innlogging i Ditt arbeidsområde. */
+const FOLG = { favoritt: ['Favoritt', 'Lagt til i favorittene.', 'Fjernet fra favorittene.'], varsel: ['Varsle meg om endringer', 'Du varsles når dette endres.', 'Varselet er slått av.'] };
 const folgInnlogget = () => innloggingsnokkel() !== '';
 const folgBuffer = { lofte: null, nokkel: null };
 async function folgApi(metode, kropp) {
@@ -3741,12 +3818,16 @@ async function visTips(rute, nr) {
     tegnSmuler([...smuler, { tekst: x ? 'Rediger innlegg' : 'Nytt innlegg' }]);
     return;
   }
+  // Innlegget lenken gjelder, står først, så siden kan åpnes øverst
+  const valgt = d.innlegg.find((t) => t.id === rute.del);
+  const resten = d.innlegg.filter((t) => t !== valgt);
+  const linje = (liste) => `<div class="tl">${liste.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
+<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
+<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('')}</div>`;
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
-<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
-<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
+${valgt ? linje([valgt]) : ''}${valgt && resten.length ? '<h2 class="tips-flere">Flere innlegg</h2>' : ''}${resten.length ? linje(resten) : ''}${d.innlegg.length ? '' : '<p class="mer">Ingen innlegg ennå.</p>'}
 </div>`;
   tegnSmuler(smuler);
 }
@@ -3863,7 +3944,7 @@ async function visRoller(rute, nr) {
   tegnSmuler([]);
   await mod.vis(rute.deler, {
     h, api, tilstand, meld, paaNorsk, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
-    gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, hentInnlegg, nyttForDeg, folgKnapper, lenke, typeNavn: OBJEKTTYPE,
+    gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, hentInnlegg, nyttForDeg, folgKnapper, lenke, typeNavn: OBJEKTTYPE, hentVarsler, varselApi, varselRad, varselDag,
   });
 }
 
@@ -4077,6 +4158,8 @@ ${[
     ['E-post, passord og kallenavn', 'Logge deg inn', 'Til du sletter kontoen, eller 12 måneder uten bruk'],
     ['Id fra Google, Microsoft eller Facebook', 'Logge deg inn, hvis du velger det', 'Til du kobler fra'],
     ['Favoritter og varselvalg', 'Vise og varsle om det du følger', 'Til du endrer dem'],
+    ['Varsler', 'Vise hva som har skjedd', '90 dager'],
+    ['Nettleserens varseladresse', 'Sende nettleservarsler, hvis du slår dem på', 'Til du slår dem av'],
     ['Arbeidsområder og endringslogg', 'Lage og dele tilgangsprofiler', '12 måneder uten bruk'],
     ['Tilbakemeldinger', 'Svare deg', 'Til de er besvart'],
   ].map(([hva, hvorfor, tid]) => `<tr><th scope="row">${hva}</th><td>${hvorfor}</td><td>${tid}</td></tr>`).join('')}
@@ -4087,6 +4170,7 @@ ${[
 <li>one.com lagrer dataene og sender e-post for oss.</li>
 <li>Google leverer skriftene og ser IP-adressen din.</li>
 <li>Google Analytics brukes bare hvis du sier ja. Du kan endre valget med «Informasjonskapsler» nederst på siden.</li>
+<li>Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.</li>
 <li><a href="#/virksomhet">Finn virksomhet</a> viser offentlige navn fra Enhetsregisteret. Vi lagrer dem ikke.</li>
 </ul>
 <h2>Dine rettigheter</h2>
@@ -4240,6 +4324,7 @@ async function vis({ filterEndring = false } = {}) {
   if (!iNettverk(rute) && $('#kart-sok').childNodes.length) { lukkSok(); }
   oppdaterBryter();
   tegnInnstillinger();
+  hentVarsler().then(lesSidensVarsler, () => {});
   const midt = $('#innhold');
   midt.setAttribute('aria-busy', 'true');
   try {
@@ -4309,7 +4394,8 @@ async function vis({ filterEndring = false } = {}) {
   holdKort();
   if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
-    if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
+    if (hd && rute.type === 'om') hd.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+    if (hd) hd.focus({ preventScroll: true });
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');
@@ -4593,6 +4679,7 @@ function initSok() {
 document.body.append(h('div', { id: 'melding', class: 'skjult', role: 'status', 'aria-live': 'polite' }));
 initVindusbredde();
 initInnstillinger();
+initVarsler();
 initOmrader();
 initSok();
 initHandlinger();

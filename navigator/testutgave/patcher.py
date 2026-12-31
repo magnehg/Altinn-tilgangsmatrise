@@ -82,7 +82,10 @@ def _omdop(linje: str) -> str:
 
 
 ROLLER = [
-    ("    if (a === 'min-side') return await visMinSide();\n", "    if (a === 'min-side') return await visFavoritter();\n"),
+    ("    if (a === 'min-side') return b === 'varsler' ? await visVarsler() : b === 'varselvalg' ? await visVarselvalg() : await visMinSide();\n",
+     "    if (a === 'min-side') return await visFavoritter();\n"),
+    # Uten server er det ingen varsler å velge.
+    ("h('p', {}, h('a', { href: rlenke('min-side', 'varselvalg') }, T.folgValg))", 'null'),
     ("import { T } from './roller-tekster.js';",
      "import { T } from './roller-tekster.js';\n"
      "import * as TU from './roller-lokal.js';\n"

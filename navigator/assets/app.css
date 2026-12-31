@@ -28,7 +28,7 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .tips-flere, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
@@ -412,18 +412,24 @@ html.full-bredde .bunn { padding-inline: 40px; }
 @media (min-width: 901px) { .innst-sprak { display: none; } .innst-sprak + .innst-gruppe { margin-top: 0; } }
 @media (min-width: 800px) { .roller-modus .sprak-velg { margin-left: auto; } .roller-modus .sprak-velg ~ .roller-konto { margin-left: 0; } }
 @media (min-width: 800px) and (max-width: 849px) { .merke-beta { display: none; } }
-/* Søkefeltet står alene på linje 2 under 800 px, og globusen står til høyre for det. */
+/* Under 800 px: navnet og ikonene (konto, språk, innstillinger) på linje 1. Søkefeltet står på linje 2, med målgruppen til høyre for det. */
 @media (max-width: 799px) {
   .topp-indre { position: relative; }
-  .topp .sprak-velg { position: absolute; right: 20px; bottom: 18px; }
+  .topp-indre > .verktoy { flex: 1 1 0; min-width: 0; justify-content: flex-end; gap: 0; margin: 0 -10px 0 0; }
+  /* Med bjellen er det fire ikoner: på de smaleste skjermene deler de plassen som er igjen. */
+  .topp .verktoy > * { flex: 0 1 44px; min-width: 24px; }
+  .topp .verktoy :is(.innst-knapp, .sprak-velg) { margin: 0; }
+  .topp .verktoy :is(.bjelle, .innst, .sprak-velg) .innst-knapp { width: 100%; }
+  .topp .sprak-velg > summary { padding: 0; }
+  .sprak-kode { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .topp .topp-velg { position: absolute; right: 20px; bottom: 18px; margin: 0; }
   .topp .sok { margin-right: 66px; }
-  /* Forsiden har søkefeltet i innholdet: da står globusen til høyre rett under toppfeltet */
-  .forside-modus .topp .sprak-velg { top: calc(100% + 4px); bottom: auto; z-index: 1; color: var(--rad-ink); background: var(--bg); }
-  .forside-modus .sprak-velg[open] > summary { background: none; }
-  /* Arbeidsområdet har kontoen på linje 2 i stedet for søkefeltet. Innstillingene og globusen står på samme sted som ellers. */
-  .roller-modus .topp #innst-knapp { position: absolute; right: 20px; top: 16px; }
-  .roller-modus .topp .merke { margin-right: 44px; }
-  .roller-modus .topp .verktoy { min-height: 44px; margin-right: 66px; }
+  /* Forsiden har søkefeltet i innholdet: da står målgruppen til høyre rett under toppfeltet */
+  .forside-modus .topp .topp-velg { top: calc(100% + 4px); bottom: auto; z-index: 1; }
+  .forside-modus .topp .velg-liste { color: var(--rad-ink); background: var(--bg); }
+  /* Ditt arbeidsområde: lesetilgangen står på linje 2. Ellers er kontoen bare ikonet, og «Logg ut» står på Min side. */
+  .topp-indre > .roller-konto:not([hidden]) { order: 3; flex: 1 1 100%; margin-left: 0; justify-content: flex-start; }
+  .topp-indre > .roller-konto.r-konto-bred { display: none; }
 }
 @media (pointer: coarse) { .sprak-valg button { min-height: 44px; min-width: 44px; } }
 /* Bare tannhjulet vises. Navnet leses av skjermlesere og står i boblen. */
@@ -434,6 +440,22 @@ html.full-bredde .bunn { padding-inline: 40px; }
   background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; padding: 18px 20px 20px;
   box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.35);
 }
+/* Varslene: bjellen i toppfeltet, panelet og radene (også på Min side) */
+.bjelle { position: relative; display: flex; }
+.bjelle[hidden] { display: none; }
+.varsel-teller { position: absolute; top: 1px; right: -1px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #f4a950; color: #0c2b2a; font-size: 12.5px; font-weight: 700; line-height: 19px; text-align: center; }
+.varsel-panel { width: min(400px, calc(100vw - 24px)); padding: 16px 0 0; color: var(--ink); }
+.varsel-panel .innst-hode { padding: 0 18px 10px; }
+.varsel-panel .varsel-liste li { padding: 11px 18px; border-top: 1px solid var(--l2); }
+.varsel-alle { display: block; padding: 12px; border-top: 1px solid var(--l2); font-weight: 600; text-align: center; }
+.varsel-liste { list-style: none; margin: 0; padding: 0; }
+.varsel-liste li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; }
+.varsel-liste .kloss { display: block; width: 26px; height: 26px; }
+.varsel-liste li > div { overflow-wrap: anywhere; }
+.varsel-liste :is(a, strong) { font-weight: 600; }
+.varsel-lest a { font-weight: 400; }
+.varsel-mer { display: block; font-size: 14px; color: var(--muted); }
+.varsel-ulest { width: 10px; height: 10px; margin-top: 8px; border-radius: 50%; background: var(--accent); }
 .innst-hode { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .innst-hode h2 { margin: 0; font-weight: 600; font-size: 18px; }
 .lukk { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; cursor: pointer; }
@@ -941,8 +963,7 @@ svg.kloss { stroke: none !important; } /* flatene har egne streker; ikonregler m
 @media (max-width: 480px) { .visning-valg { padding: 0 3px; font-size: 13px; letter-spacing: -0.01em; white-space: normal; text-align: center; } } /* bryter ved stor tekstavstand (WCAG 1.4.12) */
 /* smal skjerm: kontolinjen i Ditt arbeidsområde («Ikke innlogget» / «Logg inn», arbeidsområdet) deler raden under navnet
    med tannhjulet, som står til høyre. Rekkefølgen er den samme som i HTML, så fokus følger det man ser. */
-@media (max-width: 900px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 260px; min-width: 0; justify-content: flex-end; } }
-@media (max-width: 520px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 0; margin-left: 0; justify-content: flex-start; } }
+@media (min-width: 800px) and (max-width: 900px) { .topp-indre > .roller-konto:not([hidden]) { flex: 1 1 260px; min-width: 0; justify-content: flex-end; } }
 /* Segmentene får plass på 320 px (WCAG 1.4.10): knappene brytes til ny linje i stedet for å gå ut av skjermen. */
 @media (max-width: 400px) { .segment { flex-wrap: wrap; max-width: 100%; } :is(.segment button, .segment a) { padding: 0 10px; } }
 .segment a { display: inline-flex; align-items: center; text-decoration: none; }
@@ -1069,7 +1090,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 
 .forside-modus .midt { flex-basis: 100%; }
 .velg { overflow: hidden; overflow-wrap: anywhere; hyphens: auto; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
-/* Velgeren i toppfeltet. Under 1100 px vises bare ikonene, og under 361 px (og i Ditt arbeidsområde) står valget bare i Innstillinger. */
+/* Velgeren i toppfeltet. Under 1150 px vises bare ikonene. I Ditt arbeidsområde står valget bare i Innstillinger. */
 .topp-velg { flex: none; }
 .forside-modus .topp-velg { margin-left: auto; }
 .forside-modus .topp-velg + .roller-konto + .verktoy { margin-left: 0; }
@@ -1083,15 +1104,11 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .velg-for button { padding: 0 8px; }
   .velg-for button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-/* Smalt vindu: søkefeltet på linjen under, mens velgeren og tannhjulet står igjen ved logoen. Under 530 px er
-   velgeren ett ikon med nedtrekksliste. */
+/* Smalt vindu: søkefeltet på linjen under. Velgeren er ett ikon med nedtrekksliste. */
 @media (max-width: 799px) {
   .topp-indre { row-gap: 10px; }
   .merke { flex: 0 1 auto; min-width: 0; }
-  .merke:has(~ .roller-konto:not([hidden])) { flex: 1 1 100%; }
   .topp .sok { order: 2; flex: 1 1 100%; } /* nederst, også når knappene får egen linje */
-  .topp-velg { margin-left: auto; }
-  .topp-velg:not(:has(+ .roller-konto:not([hidden]))) ~ .verktoy { margin-left: 0; }
 }
 @media (min-width: 521px) and (max-width: 799px) { .merke-navn { font-size: 28px; } }
 @media (min-width: 521px) and (max-width: 579px) { .merke-navn { font-size: 22px; } .merke { column-gap: 8px; } }
@@ -1106,16 +1123,15 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .merke { margin-right: auto; }
   .merke-navn { font-size: 24px; }
 }
-@media (max-width: 359px) { .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
+@media (max-width: 359px) { .forside-modus .topp .topp-velg { right: 4px; } .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
 .velg-liste { display: none; }
-@media (max-width: 529px) {
+@media (max-width: 799px) {
   .velg-for { display: none; }
   .velg-liste { position: relative; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-radius: 8px; color: var(--accentInk); }
   .velg-liste .kloss { display: block; width: 28px; height: 28px; }
   .velg-liste > svg { width: 14px; height: 14px; stroke: currentColor; }
   .velg-liste select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
   .velg-liste:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
-  .topp-indre > .verktoy { column-gap: 14px; }
 }
 .topp-velg:has(+ .roller-konto:not([hidden])) { display: none; }
 /* Boksene står to i bredden, også i den smale høyremenyen. Med ett valg fyller boksen raden. */
@@ -1273,6 +1289,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tl-post { position: relative; display: grid; grid-template-columns: 92px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
 .tl-post::before { content: ''; position: absolute; left: 127px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
+.tips-flere { margin: 32px 0 16px; font-size: 20px; font-weight: 600; }
 .tl .tl-dato { align-self: start; margin: 0; scroll-margin-top: 20px; padding-bottom: 7px; overflow: hidden; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); font: 400 14px/1.25 var(--font-sans); text-align: center; color: var(--muted); }
 .tl-ukedag { display: block; margin-bottom: 3px; padding: 4px 0; background: var(--accent); color: var(--surface); font-weight: 600; }
 [data-tips] .tl-ukedag { background: var(--ok); }
@@ -1889,4 +1906,4 @@ html.ekstra-tilgj .k-gf-en { min-width: 0; max-width: 100%; }
 @media (max-width: 600px) { .saml-hl { justify-content: flex-start; } }
 @media (forced-colors: active) { .saml-ulik { border: 1px solid CanvasText; } .saml-boks[aria-pressed="true"] { outline: 2px solid Highlight; } .saml-piler path:nth-child(n) { stroke: CanvasText; } .saml-piler polygon:nth-child(n) { fill: CanvasText; } }
 /* Min side / Logg inn i topplinjen. I Ditt arbeidsområde står kontoen i #roller-konto. */
-.roller-modus #konto-knapp { display: none; }
+@media (min-width: 800px) { .roller-modus #konto-knapp { display: none; } }

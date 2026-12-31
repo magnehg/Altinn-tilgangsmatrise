@@ -37,7 +37,9 @@ jobs:
           coverage: none
 
       - name: Nynorsk og engelsk er komplette (sprak.py)
-        run: python3 navigator/verktoy/sprak.py --sjekk
+        run: |
+          python3 navigator/verktoy/sprak.py --sjekk
+          python3 navigator/verktoy/sprak.py # språkfilene serveren leser (api/ord-*.json), til testene under
 
       - name: Syntaks (php -l) for alle PHP-filer
         run: |

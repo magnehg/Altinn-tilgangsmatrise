@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.33.2';
+const APPVERSJON = '0.33.3';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3741,12 +3741,16 @@ async function visTips(rute, nr) {
     tegnSmuler([...smuler, { tekst: x ? 'Rediger innlegg' : 'Nytt innlegg' }]);
     return;
   }
+  // Innlegget lenken gjelder, står først, så siden kan åpnes øverst
+  const valgt = d.innlegg.find((t) => t.id === rute.del);
+  const resten = d.innlegg.filter((t) => t !== valgt);
+  const linje = (liste) => `<div class="tl">${liste.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
+<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
+<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('')}</div>`;
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
-<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
-<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
+${valgt ? linje([valgt]) : ''}${valgt && resten.length ? '<h2 class="tips-flere">Flere innlegg</h2>' : ''}${resten.length ? linje(resten) : ''}${d.innlegg.length ? '' : '<p class="mer">Ingen innlegg ennå.</p>'}
 </div>`;
   tegnSmuler(smuler);
 }
@@ -4309,7 +4313,8 @@ async function vis({ filterEndring = false } = {}) {
   holdKort();
   if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
-    if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
+    if (hd && rute.type === 'om') hd.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+    if (hd) hd.focus({ preventScroll: true });
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');

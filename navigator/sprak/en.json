@@ -2861,5 +2861,6 @@
  ". Les om": ". Read about",
  "personvern": "privacy",
  "Slette kontoen?": "Delete your account?",
- "<a href=\"#/personvern\">Personvern</a> <a href=\"#/vilkar\">Vilkår</a>": "<a href=\"#/personvern\">Privacy</a> <a href=\"#/vilkar\">Terms</a>"
+ "<a href=\"#/personvern\">Personvern</a> <a href=\"#/vilkar\">Vilkår</a>": "<a href=\"#/personvern\">Privacy</a> <a href=\"#/vilkar\">Terms</a>",
+ "Flere innlegg": "More posts"
 }

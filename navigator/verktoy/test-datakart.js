@@ -799,6 +799,15 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: boksen med nyhetene og høyre kolonne slutter på samme høyde', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['.nytt-boks', '.forside-om .snarvei'].map((q) => document.querySelector(q).getBoundingClientRect().bottom); return Math.abs(a - b) < 1; }));
   sjekk('forsiden: nyhetene har dato, lenke og ingress uten merking, alle rader har ikon, og de to nyeste har plass til flere linjer', await side.evaluate(() => { const l = [...document.querySelectorAll('.forside-tips')]; return l.length > 0 && l.length <= 3 && [...document.querySelectorAll('.endr-dagen')].every((e) => e.querySelector(':scope > .rad-ik svg.kloss'))
     && l.every((e, i) => /^\d+\. [a-z]+$/.test(e.querySelector('strong').textContent) && /tips\//.test(e.querySelector('a').href) && !/\[\[|\*\*|\]\(/.test(e.textContent) && getComputedStyle(e.querySelector('.endr-under')).webkitLineClamp === (i < 2 ? '5' : '2')); }));
+  {
+    const n = await side.context().newPage();
+    await n.goto(BASIS + '/'); await n.waitForSelector('.forside-tips');
+    const lenke = n.locator('.forside-tips a').last(), sti = new URL(await lenke.evaluate((e) => e.href)).pathname, id = sti.split('/').pop();
+    await lenke.click(); await n.waitForFunction((h) => document.activeElement.id === h, 'h-' + id);
+    const r = await n.evaluate(() => [scrollY, document.querySelector('#innhold article h2').id, document.querySelectorAll('.tips-flere').length, document.querySelectorAll('#innhold article').length]);
+    sjekk('nyhet fra forsiden: siden åpnes øverst, med innlegget først og de andre under «Flere innlegg»', r[0] === 0 && r[1] === 'h-' + id && r[2] === (r[3] > 1 ? 1 : 0), r.join());
+    await n.close();
+  }
   sjekk('forsiden: siste endringer og nyhetene står side om side i samme boks', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['#forside-endr-t', '#forside-tips-t'].map((q) => document.querySelector(q).getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; }));
   sjekk('forsiden: innholdet går kant i kant med filterraden', new Set(fs.kanter).size === 1, fs.kanter.join(' '));
   sjekk('forsiden: rekkefølgen (søk, ruter, figuren som en linje, og endringene og nyhetene ved siden av tallene)', fs.rekkefolge === 'forside-topp,forside-snarveier,kort,forside-kol' && fs.venstreRekke === 'nytt-boks' && fs.hoyreRekke === 'velg,forside-snarveier', [fs.rekkefolge, fs.venstreRekke, fs.hoyreRekke].join(' | '));

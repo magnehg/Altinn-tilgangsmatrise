@@ -23,13 +23,12 @@ const MORKT_TEMA = 'kontrollrom';
 const NOKLER = {
   tema: 'navigator-tema', for: 'navigator-for',
   kort: 'navigator-kort', tilgjengelig: 'navigator-tilgjengelig', temaFor: 'navigator-tema-for', bredde: 'navigator-full-bredde', detaljert: 'navigator-detaljert', // detaljert: «Detaljert visning» (0 = kompakt), kort: «Sentrale | Alle» i detaljkortet for tjenesten, tilgjengelig: «Ekstra tilgjengelig visning»
-  figurVist: 'navigator-figur-vist', // figuren på forsiden står åpen til den er vist ved ett besøk
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.34.0';
+const APPVERSJON = '0.34.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
-const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
+const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
 // Valgene i «Data for». Etikettene på sidene (gruppeNavn) og feltet «Gjelder for» er i entall: de sier hva pakken er for.
 const GJELDER = { alle: 'Alle', person: 'Privatpersoner', virksomhet: 'Virksomheter' };
@@ -1330,8 +1329,7 @@ function initVindusbredde() {
   window.addEventListener('resize', sett);
 }
 
-let figurApen = !les(NOKLER.figurVist, ''); // gjelder til siden lastes på nytt, eller til brukeren åpner eller lukker
-/** Figuren «Slik fungerer tilgangsstyringen i Altinn» på forsiden: Hvem gir? Hva gis? Hva gir det? Den som er oppført med en
+/** Figuren «Slik fungerer tilgangsstyringen i Altinn», som åpnes i et vindu fra forsiden: Hvem gir? Hva gis? Hva gir det? Den som er oppført med en
  *  rolle i Enhetsregisteret, får tilgangspakker automatisk; en tilgangsstyrer gir manuelt en hel pakke eller én enkelttilgang.
  *  Figuren er HTML og CSS (app.css, «.tf-»), så tekstene kan leses av skjermlesere og redigeres i testutgaven. Pilene er pynt
  *  (aria-hidden); det de sier, står i «.tf-flyt» (bare for skjermlesere). */
@@ -1341,26 +1339,22 @@ function tilgangsfigur() {
   const forPerson = tilstand.for === 'person';
   const del = (kl, ik, navn, tekst = '', flyt = []) => `<div class="${kl}">${ik}<div><p class="tf-navn">${navn}</p>${tekst && `<p class="tf-tekst">${tekst}</p>`}${flyt.length ? `<ul class="tf-flyt">${flyt.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div></div>`;
   return `<figure class="tilgangsfigur">
-<div class="tf"${TF_SMAL.matches ? ' inert' : ''}><div class="tf-rute">
+<div class="tf"><div class="tf-rute">
 <h3 class="tf-sp tf-sp1">Hvem gir?</h3>
 ${del('tf-giver tf-rolle', kloss('register', 'tf-ik'), forPerson ? 'Folkeregisteret' : 'Enhetsregisteret', forPerson ? 'Rolle knyttet til en privatperson' : 'Rolle knyttet til en virksomhet', ['Tilgangspakker følger automatisk'])}
 ${del('tf-giver tf-styrer', kloss('styrer', 'tf-ik'), forPerson ? `<a href="${lenke('pakke', 'innbygger-tilgangsstyring-privatperson')}">Tilgangsstyring for privatperson</a>` : `<a href="${lenke('pakke', 'tilgangsstyrer')}">Tilgangsstyrer</a>`, 'Gir tilgang til andre', ['Gir en hel tilgangspakke', 'Gir én enkelttilgang direkte'])}
 ${pil('tf-p-auto', '<span class="tf-pil-tekst">Automatisk</span>')}${pil('tf-p-man', '<span class="tf-pil-tekst">Manuelt</span>')}${pil('tf-p-opp')}
 <h3 class="tf-sp tf-sp2">Hva gis?</h3>
 ${del('tf-hva tf-hva-p', kloss('pakke', 'tf-ik'), '<a href="#/pakker">Tilgangspakke</a>', 'Samler tjenester som hører sammen')}
-${del('tf-hva tf-hva-e', `<span class="tf-rute-k" role="img" tabindex="0" aria-label="${ENK_TEKST}" data-boble="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span>`, '<a href="#/enkelttilganger">Enkelttilgang</a>', 'Gjelder bare én tjeneste')}
+${del('tf-hva tf-hva-e', `<span class="tf-rute-k" role="img" aria-label="${ENK_TEKST}">${kloss('enkelt', 'tf-ik e-svg')}</span>`, '<a href="#/enkelttilganger">Enkelttilgang</a>', 'Gjelder bare én tjeneste')}
 ${pil('tf-p-res')}${pil('tf-p-ett')}
 <h3 class="tf-sp tf-sp3">Hva gir det?</h3>
 ${del('tf-res', kloss('tjenester', 'tf-ik'), 'Flere tjenester')}
 ${del('tf-res tf-res-ett', kloss('tjeneste', 'tf-ik'), 'Én tjeneste')}
 </div></div>
-<button type="button" class="tf-stor" aria-haspopup="dialog" aria-label="Vis større: figuren Slik fungerer tilgangsstyringen i Altinn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5L14 14M7 5.2v3.6M5.2 7h3.6"></path></svg>Vis større</button>
 <figcaption>Tilgangsstyringen i Altinn kan også styre tilgang til eksterne tjenester.</figcaption>
 </figure>`;
 }
-/** Smal skjerm: figuren er ett bilde (.tf er inert), og «Vis større» åpner den i full størrelse med lenkene. */
-const TF_SMAL = window.matchMedia('(max-width: 560px)');
-TF_SMAL.addEventListener('change', () => document.querySelectorAll('.tilgangsfigur > .tf').forEach((f) => { f.inert = TF_SMAL.matches; }));
 /** Et vindu over siden med overskrift og lukkeknapp. Når det lukkes, går fokus tilbake til knappen. */
 function apneDialog(tittel, navn, innhold, knapp, klasse = '') {
   // Boblen ligger i body og havner bak dialogen: ikonet har aria-label og trenger ikke fokus her.
@@ -1374,11 +1368,8 @@ function apneDialog(tittel, navn, innhold, knapp, klasse = '') {
   document.body.append(dlg);
   dlg.showModal();
 }
-function visFigurStor(knapp) {
-  const f = knapp.closest('.tilgangsfigur').querySelector('.tf').cloneNode(true);
-  f.inert = false;
-  // Megamenyen kan ikke åpnes bak dialogen, så knappen er vanlig tekst her.
-  apneDialog('Slik fungerer tilgangsstyringen i Altinn', 'Figuren', f, knapp);
+function visFigur(knapp) {
+  apneDialog('Slik fungerer tilgangsstyringen i Altinn', 'Figuren', h('div', { html: tilgangsfigur() }).firstElementChild, knapp, ' tf-dialog-stor');
 }
 
 /** «Data hentet 22.12.2026 klokken 14.05» (norsk tid). Uten klokkeslett i dataene (eldre hentinger lagret bare datoen)
@@ -1394,7 +1385,7 @@ function hentetTekst(v) {
   return `Data hentet ${del.day}.${del.month}.${del.year} klokken ${del.hour}.${del.minute}`;
 }
 
-/* Forsiden: overskrift og søk øverst, seks ruter, figuren som en linje som kan åpnes, og boksen med siste endringer
+/* Forsiden: overskrift og søk øverst, seks ruter, og boksen med siste endringer
  * og nyhetene (to tredeler) ved siden av tallene. Teksten og figuren er forskjellige for virksomheter og privatpersoner; Alle bruker dem for virksomheter. */
 /** Søkefeltet finnes ett sted: på forsiden står det under overskriften, ellers i toppfeltet. */
 function plasserSok(paaForsiden) {
@@ -1446,8 +1437,6 @@ async function visStart(nr) {
 <a class="snarvei" href="#/virksomhet">${kloss('virksomhet')}<span class="snarvei-navn">Finn virksomhet</span>${ikon.hoyre}<span class="snarvei-om">Se hva rollene i Enhetsregisteret gir tilgang til, person for person.</span></a>`}
 <a class="snarvei" href="#/roller/min-side">${$('#konto-knapp > svg').outerHTML}<span class="snarvei-navn">Din side</span>${ikon.hoyre}<span class="snarvei-om">Lagre favoritter, bygg tilgangsprofiler og bli varslet om endringer.</span></a>
 </nav>
-<details class="kort forside-figur" id="forside-figur"${figurApen ? ' open' : ''}><summary><span class="tf-kort" aria-hidden="true">${['register', 'pakke', 'tjenester'].map((k) => kloss(k)).join(ikon.hoyre)}</span><span><h2 class="tf-tittel">Slik fungerer tilgangsstyringen i Altinn</h2><span class="tf-under">Hvem gir, hva gis, og hva gir det?</span></span>${ikon.apne}</summary>
-${tilgangsfigur()}</details>
 <div class="forside-kol"><div>
 ${forsideNytt(logg)}
 </div><div class="forside-hoyre">
@@ -1457,10 +1446,9 @@ ${boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en anne
 </div>
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
-<div class="forside-snarveier forside-om"><a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
+<div class="forside-snarveier forside-om"><button type="button" class="snarvei" data-slik aria-haspopup="dialog">${kloss('pakke')}<span class="snarvei-navn">Slik fungerer tilgangsstyringen</span>${ikon.hoyre}<span class="snarvei-om">Hvem gir, hva gis, og hva gir det?</span></button>
+<a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
 </div></div>`;
-  $('#forside-figur').addEventListener('toggle', (e) => { figurApen = e.target.open; });
-  lagre(NOKLER.figurVist, '1');
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }
 
@@ -4054,7 +4042,6 @@ async function visOm(rute, nr) {
     ['navigator-roller-visning', 'Ditt arbeidsområde: om «Alle tjenester tilgangsprofilen gir» vises alfabetisk eller tematisk'],
     [NOKLER.kort, 'Detaljkortet for tjenesten: sentrale opplysninger (standard) eller alle'], [NOKLER.detaljert, 'Detaljert visning: på (1, standard) eller av (0, kompakt visning)'], [NOKLER.tilgjengelig, 'Ekstra tilgjengelig visning: tekst ved ikonene og «?» i detaljkortet'],
     [NOKLER.bredde, 'Full sidebredde'], ['navigator-statistikk', 'Svaret ditt på om vi kan telle besøket (ja eller nei)'],
-    [NOKLER.figurVist, 'Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)'],
     [NOKLER.kartBredde, 'Figurer: standard bredde (0) eller hele bredden (1, standard)'],
   ];
   $('#innhold').innerHTML = `<div class="inn om">
@@ -4491,8 +4478,8 @@ function initHandlinger() {
     if (fk) endreFolg(fk);
     const vf = e.target.closest('[data-velg-for]');
     if (vf) endreFilter('for', vf.dataset.velgFor);
-    const ts = e.target.closest('.tf-stor');
-    if (ts) visFigurStor(ts);
+    const ts = e.target.closest('[data-slik]');
+    if (ts) visFigur(ts);
   });
 }
 

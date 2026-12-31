@@ -2827,7 +2827,6 @@
  "Google Analytics brukes bare hvis du sier ja. Du kan endre valget med «Informasjonskapsler» nederst på siden.": "Google Analytics blir berre brukt viss du seier ja. Du kan endre valet med «Informasjonskapslar» nedst på sida.",
  "<a href=\"#/virksomhet\">Finn virksomhet</a> viser offentlige navn fra Enhetsregisteret. Vi lagrer dem ikke.": "<a href=\"#/virksomhet\">Finn verksemd</a> viser offentlege namn frå Einingsregisteret. Vi lagrar dei ikkje.",
  "Dine rettigheter": "Rettane dine",
- "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.",
  "Les <a href=\"#/om/personvern\">mer om personvern</a> på Om-siden.": "Les <a href=\"#/om/personvern\">meir om personvern</a> på Om-sida.",
  "E-post, passord og kallenavn": "E-post, passord og kallenamn",
  "Logge deg inn": "Logge deg inn",
@@ -2917,5 +2916,6 @@
  "{0} endringer av {1} i «{2}»": "{0} endringar av {1} i «{2}»",
  "{0} i «{1}»": "{0} i «{1}»",
  "{0}: {1} endringer": "{0}: {1} endringar",
- "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Nettlesarvarsel blir sende krypterte gjennom Google, Apple, Mozilla eller Microsoft."
+ "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Nettlesarvarsel blir sende krypterte gjennom Google, Apple, Mozilla eller Microsoft.",
+ "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Det du har endra i eit arbeidsområde, blir ståande i loggen med skjult e-postadresse. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}."
 }

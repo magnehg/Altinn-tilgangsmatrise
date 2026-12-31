@@ -549,6 +549,7 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .r-vv-kanal { display: none; }
 @media (max-width: 600px) {
   .r-ms-faner .r-fane { padding: 11px 9px; }
+  .r-ms-faner { gap: 4px 0; }
   .r-vv, .r-vv tbody { display: block; }
   .r-vv thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .r-vv tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 0; border-top: 1px solid var(--l2); }

@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.32.4';
+const APPVERSJON = '0.34.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -4163,7 +4163,7 @@ ${[
 <li><a href="#/virksomhet">Finn virksomhet</a> viser offentlige navn fra Enhetsregisteret. Vi lagrer dem ikke.</li>
 </ul>
 <h2>Dine rettigheter</h2>
-<p>Du kan slette kontoen på <a href="#/roller/min-side">Min side</a>. Vil du se eller rette noe, <a href="#/tilbakemelding">ta kontakt</a>. Du kan klage til ${nyttVinduLenke('https://www.datatilsynet.no', 'Datatilsynet')}.</p>
+<p>Du kan slette kontoen på <a href="#/roller/min-side">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href="#/tilbakemelding">ta kontakt</a>. Du kan klage til ${nyttVinduLenke('https://www.datatilsynet.no', 'Datatilsynet')}.</p>
 <p>Les <a href="#/om/personvern">mer om personvern</a> på Om-siden.</p>`],
   vilkar: () => ['Vilkår', `<p>tilganger.no er gratis og drives av Magne Haagen Grøtting som et privat initiativ. Siden har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
 <ul>

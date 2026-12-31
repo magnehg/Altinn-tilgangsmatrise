@@ -2827,7 +2827,6 @@
  "Google Analytics brukes bare hvis du sier ja. Du kan endre valget med «Informasjonskapsler» nederst på siden.": "Google Analytics is only used if you say yes. You can change your choice under ‘Cookies’ at the bottom of the page.",
  "<a href=\"#/virksomhet\">Finn virksomhet</a> viser offentlige navn fra Enhetsregisteret. Vi lagrer dem ikke.": "<a href=\"#/virksomhet\">Find organization</a> shows public names from the Central Coordinating Register for Legal Entities. We do not store them.",
  "Dine rettigheter": "Your rights",
- "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "You can delete your account on <a href=\"#/roller/min-side\">My page</a>. To see or correct something, <a href=\"#/tilbakemelding\">get in touch</a>. You can complain to {0}.",
  "Les <a href=\"#/om/personvern\">mer om personvern</a> på Om-siden.": "Read <a href=\"#/om/personvern\">more about privacy</a> on the About page.",
  "E-post, passord og kallenavn": "Email, password and display name",
  "Logge deg inn": "To log you in",
@@ -2917,5 +2916,6 @@
  "{0} endringer av {1} i «{2}»": "{0} changes by {1} in ‘{2}’",
  "{0} i «{1}»": "{0} in ‘{1}’",
  "{0}: {1} endringer": "{0}: {1} changes",
- "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Browser notifications are sent encrypted through Google, Apple, Mozilla or Microsoft."
+ "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Browser notifications are sent encrypted through Google, Apple, Mozilla or Microsoft.",
+ "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "You can delete your account on <a href=\"#/roller/min-side\">My page</a>. Changes you have made in a workspace stay in the log with your email address hidden. To see or correct something, <a href=\"#/tilbakemelding\">get in touch</a>. You can complain to {0}."
 }

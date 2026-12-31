@@ -653,6 +653,7 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .kontakt { max-width: 880px; margin: 0 auto; }
 .kontakt h2 { margin: 36px 0 0; }
 .ark { max-width: 760px; }
+.ark .om-tekst h2 { margin: 32px 0 8px; font-size: 20px; font-weight: 600; }
 .ark-dato { font-size: 15px; color: var(--muted); }
 .ark-tabell { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 16px; }
 .ark-tabell :is(th, td) { padding: 10px 12px 10px 0; border-top: 1px solid var(--l2); text-align: left; vertical-align: top; }
@@ -697,7 +698,7 @@ body:has(.samtykke) { padding-bottom: 150px; }
 .bunn-knapper { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .bunn-knapper a { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); font-weight: 500; text-decoration: none; }
 .bunn-regler { display: flex; justify-content: flex-end; gap: 0 16px; }
-.bunn-regler a { text-decoration: none; }
+.bunn-regler a { min-width: 44px; text-align: center; text-decoration: none; }
 .bunn-regler a:hover { text-decoration: underline; }
 .bunn-knapper a:hover { background: var(--accentSoft); }
 /* Uten plass til to spalter: under hverandre og sentrert. */
@@ -1122,7 +1123,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .merke { margin-right: auto; }
   .merke-navn { font-size: 24px; }
 }
-@media (max-width: 359px) { .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
+@media (max-width: 359px) { .forside-modus .topp .topp-velg { right: 4px; } .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
 .velg-liste { display: none; }
 @media (max-width: 799px) {
   .velg-for { display: none; }
@@ -1180,6 +1181,8 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
+.forside-nytt .ogsa-lenke .navn { color: var(--ink); font-weight: 400; }
+.forside-nytt .ogsa-lenke:hover .navn { color: var(--accent); text-decoration: underline; }
 .endr-dagen { padding: 12px 0; }
 .endr-dagen > strong { font-weight: 600; }
 .endr-dagen > strong + .endr-under { color: var(--ink); }

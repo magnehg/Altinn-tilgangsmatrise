@@ -33,7 +33,7 @@
  *   GET    /api/konto                              → adressen og arbeidsområdene
  *   POST   /api/konto/ut                           glem denne nettleseren
  *   PUT    /api/konto/kallenavn                    {kallenavn}: valgfritt, tomt fjerner det. Vises for personen selv og den som driver nettstedet
- *   DELETE /api/konto                              fjern min e-postadresse
+ *   DELETE /api/konto                              slett kontoen
  *   GET    /api/konto/folger                       favoritter og varsler: {hyppighet, punkter:[{type, id, navn, favoritt, varsel}]}
  *   PUT    /api/konto/folger                       {type, id, favoritt?, varsel?} og/eller {hyppighet: daglig|ukentlig} → som GET
  *   GET    /api/konto/nytt                         siste endringer i det kontoen følger: {folger, linjer}

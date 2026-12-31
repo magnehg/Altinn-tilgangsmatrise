@@ -219,6 +219,7 @@ let server;
   await side.click('#r-send-lenke');
   sjekk('ugyldig adresse gir feilmelding (role=alert)', /gyldig e-postadresse/i.test(await tekst(side, '#r-logginn-feil')), await tekst(side, '#r-logginn-feil'));
   await bilde(side, 'RS01-logg-inn', false);
+  sjekk('innloggingen lenker til vilkårene og personvern', await side.locator('#r-godtar a').evaluateAll((l) => l.map((a) => new URL(a.href).pathname).join()) === '/vilkar,/personvern');
   await side.fill('#r-epost', EIER);
   await side.keyboard.press('Enter');
   sjekk('uten passord: melding om å skrive det', /Skriv passordet/.test(await tekst(side, '#r-logginn-feil')));
@@ -1585,7 +1586,7 @@ let server;
     await gaa(f5, '#/omrader'); await f5.reload(); await klar(f5);
     await f5.waitForSelector('#varsel-knapp');
     await f5.click('#varsel-knapp');
-    sjekk('bjellen: to uleste i telleren og i navnet, og panelet viser dem med det som krever handling øverst', await tekst(f5, '#varsel-teller') === '2' && await f5.textContent('#varsel-tekst') === 'Varsler (2)' && /^Invitasjon/.test(await tekst(f5, '#varsel-panel li >> nth=0')) && await f5.locator('#varsel-panel li').count() === 2);
+    sjekk('bjellen: to uleste i telleren og i navnet, og panelet viser dem med det som krever handling øverst', await tekst(f5, '#varsel-teller') === '2' && await f5.textContent('#varsel-tekst') === 'Varsler (2)' && /^Invitasjon/.test(await tekst(f5, '#varsel-panel li')) && await f5.locator('#varsel-panel li').count() === 2);
     const br = await tilgjengelighet(f5);
     sjekk('tilgjengelighet: varselpanelet', br.length === 0, beskrivBrudd(br));
     await f5.keyboard.press('Escape');
@@ -1607,10 +1608,10 @@ let server;
   }
   // sw.js viser varselet den får
   sjekk('nettleservarselet vises med tittel, tekst og lenke', await (async () => {
-    await k5.grantPermissions(['notifications']);
+    // Nettleseren i testen tillater aldri varsler, så vi ser hva sw.js ber den vise
     const [sw] = await Promise.all([k5.waitForEvent('serviceworker'), f5.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => 1))]);
     await f5.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
-    const v = await sw.evaluate(async () => { self.dispatchEvent(new PushEvent('push', { data: JSON.stringify({ tittel: 'A', tekst: 'B', id: 'x', lenke: 'pakke/lonn' }) })); await new Promise((r) => setTimeout(r, 500)); return (await self.registration.getNotifications()).map((n) => [n.title, n.body, n.tag, n.data].join()); });
+    const v = await sw.evaluate(async () => { const vist = []; ServiceWorkerRegistration.prototype.showNotification = async (t, o) => { vist.push([t, o.body, o.tag, o.data].join()); }; self.dispatchEvent(new PushEvent('push', { data: JSON.stringify({ tittel: 'A', tekst: 'B', id: 'x', lenke: 'pakke/lonn' }) })); return vist; });
     await f5.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.unregister()));
     return v.join() === 'A,B,x,pakke/lonn';
   })());

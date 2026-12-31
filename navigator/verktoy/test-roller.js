@@ -345,7 +345,7 @@ let server;
     const for_ = await les();
     for (const id of Object.keys(for_)) {
       await p.click(`#${id} .tips-valg button`);
-      if (id === 'om-hva') await bilde(p, 'INN4-om', false);
+      if (id === 'om-hva') { await p.waitForSelector('#skriv-tittel'); await bilde(p, 'INN4-om', false); }
       await p.click('.skriv-lagre button[type="submit"]');
       await p.waitForSelector(`#${id} .tips-valg button`);
     }

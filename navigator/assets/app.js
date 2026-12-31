@@ -27,7 +27,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.32.5';
+const APPVERSJON = '0.33.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -365,7 +365,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
-  if (hs === 'kontakt') return { type };
+  if (['kontakt', 'personvern', 'vilkar'].includes(hs)) return { type };
   if (type === 'virksomhet') return { type, id: a || null };
   if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
@@ -4015,7 +4015,7 @@ ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om
 <h3>Ditt arbeidsområde</h3>
 <p>I <a href="#/om/egne-roller">Ditt arbeidsområde</a> lagres e-postadressen til hver redaktør i en egen kontofil på serveren. Logger du inn på Min side, lagres adressen, favorittene og varslene dine i en slik fil. Den slettes etter 12 måneder uten innlogging, hvis du ikke har varsler på eller er med i et arbeidsområde.</p>
 <p>Når innlogging med passord, Google, Microsoft eller Facebook er slått på, lagres passordet bare som en kode som ikke kan leses tilbake. Fra Google, Microsoft og Facebook får vi e-postadressen din og en id. Id-en lagres også bare som en kode, og slettes når du kobler fra.</p>
-<p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Fjern min e-postadresse». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
+<p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Slett konto». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
 <p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>
 <h3>Tilbakemeldinger</h3>
 <p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får du først en e-post der du bekrefter tilbakemeldingen og e-postadressen din. Når du har bekreftet, sendes teksten og e-postadressen til driftsansvarlig på e-post. Bekrefter du ikke innen 24 timer, slettes tilbakemeldingen. Er du logget inn, er adressen alt bekreftet, og tilbakemeldingen sendes med en gang.</p>
@@ -4059,6 +4059,48 @@ function visKontakt() {
 </article></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: 'Om tjenesten', href: '#/om' }, { tekst: 'Kontakt' }]);
+}
+/** #/personvern og #/vilkar: innloggingen hos Google, Microsoft og Facebook krever at de står på egne adresser. */
+const ARK = {
+  personvern: () => ['Personvern', `<p>Ansvarlig er Magne Haagen Grøtting, som privatperson. <a href="#/tilbakemelding">Ta kontakt</a>.</p>
+<p>Du kan bruke tilganger.no uten å logge inn eller oppgi noe om deg selv.</p>
+<h2>Når du logger inn</h2>
+<table class="ark-tabell"><thead><tr><th scope="col">Dette lagrer vi</th><th scope="col">Hvorfor</th><th scope="col">Hvor lenge</th></tr></thead><tbody>
+${[
+    ['E-post, passord og kallenavn', 'Logge deg inn', 'Til du sletter kontoen, eller 12 måneder uten bruk'],
+    ['Id fra Google, Microsoft eller Facebook', 'Logge deg inn, hvis du velger det', 'Til du kobler fra'],
+    ['Favoritter og varselvalg', 'Vise og varsle om det du følger', 'Til du endrer dem'],
+    ['Arbeidsområder og endringslogg', 'Lage og dele tilgangsprofiler', '12 måneder uten bruk'],
+    ['Tilbakemeldinger', 'Svare deg', 'Til de er besvart'],
+  ].map(([hva, hvorfor, tid]) => `<tr><th scope="row">${hva}</th><td>${hvorfor}</td><td>${tid}</td></tr>`).join('')}
+</tbody></table>
+<p>Vi trenger opplysningene for å gi deg tjenesten du ber om. Passord og id lagres som koder som ikke kan leses tilbake. E-postadressen vises bare for redaktørene i arbeidsområdene dine og for den som driver siden.</p>
+<h2>Andre som er involvert</h2>
+<ul>
+<li>one.com lagrer dataene og sender e-post for oss.</li>
+<li>Google leverer skriftene og ser IP-adressen din.</li>
+<li>Google Analytics brukes bare hvis du sier ja. Du kan endre valget med «Informasjonskapsler» nederst på siden.</li>
+<li><a href="#/virksomhet">Finn virksomhet</a> viser offentlige navn fra Enhetsregisteret. Vi lagrer dem ikke.</li>
+</ul>
+<h2>Dine rettigheter</h2>
+<p>Du kan slette kontoen på <a href="#/roller/min-side">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href="#/tilbakemelding">ta kontakt</a>. Du kan klage til ${nyttVinduLenke('https://www.datatilsynet.no', 'Datatilsynet')}.</p>
+<p>Les <a href="#/om/personvern">mer om personvern</a> på Om-siden.</p>`],
+  vilkar: () => ['Vilkår', `<p>tilganger.no er gratis og drives av Magne Haagen Grøtting som et privat initiativ. Siden har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.</p>
+<ul>
+<li>Opplysningene hentes fra åpne kilder og kan ha feil. Det er Altinn som gjelder.</li>
+<li>Du er ansvarlig for det du lagrer. Ikke skriv personopplysninger i profiler og pakker.</li>
+<li>Kontoer som misbrukes, kan stenges.</li>
+<li>Tjenesten kan endres eller legges ned. Da får du beskjed på e-post, så du rekker å hente ut det du har lagret.</li>
+</ul>
+<p>Se også <a href="#/personvern">Personvern</a>.</p>`],
+};
+function visArk(type) {
+  const [tittel, html] = ARK[type]();
+  $('#innhold').innerHTML = `<div class="inn kontakt ark"><article class="om-tekst"><h1 class="h1" tabindex="-1">${tittel}</h1>
+${html}
+<p class="ark-dato">Oppdatert 31. desember 2026</p></article></div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: tittel }]);
 }
 /** #/virksomhet: oppslag i Enhetsregisteret (virksomhet.js lastes første gang). */
 let virksomhetMod = null;
@@ -4176,7 +4218,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
-  document.body.classList.toggle('om-modus', ['om', 'kontakt', 'virksomhet'].includes(rute.type));
+  document.body.classList.toggle('om-modus', ['om', 'kontakt', 'virksomhet', ...Object.keys(ARK)].includes(rute.type));
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
@@ -4226,6 +4268,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'sok') await visSok(rute, nr);
     else if (rute.type === 'om') await visOm(rute, nr);
     else if (rute.type === 'kontakt') visKontakt();
+    else if (ARK[rute.type]) visArk(rute.type);
     else if (rute.type === 'virksomhet') await visVirksomhet(rute, nr);
     else if (rute.type === 'datakart') await visDatakart(rute, nr);
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
@@ -4315,7 +4358,7 @@ function visSamtykke(fraBunn) {
     if (globalThis.statistikkLastet) location.reload();
   };
   document.body.append(h('section', { id: 'samtykke', class: 'samtykke', 'aria-labelledby': 'samtykke-t' },
-    h('p', {}, h('strong', { id: 'samtykke-t' }, 'Kan vi telle besøket ditt?'), h('span', {}, ' Da bruker vi Google Analytics, som lagrer informasjonskapsler hos deg. '), h('a', { href: '#/om/personvern' }, 'Les mer')),
+    h('p', {}, h('strong', { id: 'samtykke-t' }, 'Kan vi telle besøket ditt?'), h('span', {}, ' Da bruker vi Google Analytics, som lagrer informasjonskapsler hos deg. '), h('a', { href: '#/personvern' }, 'Les mer')),
     h('div', {}, h('button', { type: 'button', class: 'knapp sekundar', onclick: svar('nei') }, 'Nei takk'), h('button', { type: 'button', class: 'knapp sekundar', onclick: svar('ja') }, 'Ja, det er greit'))));
 }
 

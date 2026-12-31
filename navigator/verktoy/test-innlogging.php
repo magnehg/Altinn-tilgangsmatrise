@@ -303,7 +303,7 @@ sjekk('gammel innlogging kan ikke koble til', (ekstern('microsoft', $ms('m9', 'x
 echo "Sletting og avslått\n";
 $antall = count(glob("$L/koblinger/*"));
 $r = kall('DELETE', 'konto', [], $nk);
-sjekk('«Fjern min e-postadresse» sletter også koblingen', $r['s'] === 200 && count(glob("$L/koblinger/*")) === $antall - 1 && kall('GET', 'konto', null, $nk)['s'] === 401, $r);
+sjekk('«Slett konto» sletter også koblingen', $r['s'] === 200 && count(glob("$L/koblinger/*")) === $antall - 1 && kall('GET', 'konto', null, $nk)['s'] === 401, $r);
 unset($KONFIG['innlogging']);
 $konfig($KONFIG);
 $r = kall('GET', 'konto/innlogging');

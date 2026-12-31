@@ -83,7 +83,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   // Om, Nyheter og Endringer: serveren sender den samme teksten som app.js tegner.
   const ord = (velger) => p.evaluate((v) => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelectorAll('.skjult, svg, .om-nr').forEach((e) => e.remove()); return [...k.querySelectorAll(v)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()); }, velger);
   const ren = (t) => t.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-  for (const [adresse, velger, minst] of [['/om', '.om-innhold p, .om-innhold > ul > li, .om-innhold h3, [data-om-tittel]', 40], ['/kontakt', '.kontakt h2, .kontakt h3, .kontakt p:not(.etikett):not(.ingress), .kontakt li', 15], ['/tips', 'article h2, article p:not(.tips-meta):not(.tips-valg)', 4], ['/endringer', '.endr-dag a', 20]]) {
+  for (const [adresse, velger, minst] of [['/om', '.om-innhold p, .om-innhold > ul > li, .om-innhold h3, [data-om-tittel]', 40], ['/kontakt', '.kontakt h2, .kontakt h3, .kontakt p:not(.etikett):not(.ingress), .kontakt li', 15], ['/tips', 'article h2, article p:not(.tips-meta):not(.tips-valg)', 4], ['/endringer', '.endr-dag a', 20], ['/personvern', '.ark p, .ark li, .ark td, .ark th, .ark h2', 20], ['/vilkar', '.ark p, .ark li', 5]]) {
     const r = await hent(adresse), fra = ren(del(r.t, /<main[^>]*>(.*?)<\/main>/s));
     await p.goto(BASIS + adresse); await p.waitForSelector('#innhold:not([aria-busy]) ' + velger.split(',')[0], { state: 'attached' });
     if (adresse === '/om') await p.waitForTimeout(1000); // tekstene som er endret på nettstedet, settes inn etterpå

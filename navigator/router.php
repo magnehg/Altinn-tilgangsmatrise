@@ -32,7 +32,7 @@ if ($sti === '/api/index.php') {
 // sjekker at de er like), så nettlesertestene kjører med samme CSP som i drift. Statiske filer får ikke hodene:
 // den innebygde serveren dropper hoder satt i ruteren når den leverer en fil selv.
 // Adressene side.php svarer på (samme liste som i .htaccess).
-$side = preg_match('#^/(|index\.html|sitemap\.xml|robots\.txt|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om|virksomhet|pakkestatus|kontakt)(/.*)?)\z#s', $sti) === 1
+$side = preg_match('#^/(|index\.html|sitemap\.xml|robots\.txt|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om|virksomhet|pakkestatus|kontakt|personvern|vilkar)(/.*)?)\z#s', $sti) === 1
     || !preg_match('#^/(api|assets)(/|$)|\.#', $sti) && !file_exists(__DIR__ . $sti); // ukjente adresser får feilsiden, med status 404
 if ($side || $sti === '/index.html') {
     foreach ([

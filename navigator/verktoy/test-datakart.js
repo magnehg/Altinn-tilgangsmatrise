@@ -1502,7 +1502,7 @@ const grafen = (side) => side.evaluate(() => {
     return ok && !document.querySelector('.kart-skuff .kart-rad.over');
   }));
   // ---------- navn, logo, slagord og bunntekst på alle ruter ----------
-  for (const [navn, h] of [['oversikt', '#/'], ['Om', '#/om'], ['Om (del)', '#/om/personvern'], ['Figurer', '#/datakart'], ['Datakart: Hvem eier hva', '#/datakart?visning=eiere'], ['Nettverkskart med valg', '#/datakart?valgt=pakke:regnskapsforer-lonn&nettverk=1'],
+  for (const [navn, h] of [['oversikt', '#/'], ['Om', '#/om'], ['Om (del)', '#/om/personvern'], ['Personvern', '#/personvern'], ['Vilkår', '#/vilkar'], ['Figurer', '#/datakart'], ['Datakart: Hvem eier hva', '#/datakart?visning=eiere'], ['Nettverkskart med valg', '#/datakart?valgt=pakke:regnskapsforer-lonn&nettverk=1'],
     ['endringer', '#/endringer'], ['tips', '#/tips'], ['enkelttilganger', '#/enkelttilganger'], ['områdeliste', '#/omrader'], ['pakkeliste', '#/pakker'], ['tjenesteliste', '#/tjenester'], ['rolleliste', '#/rolleliste'], ['pakke', '#/pakke/regnskapsforer-lonn'], ['tjeneste', '#/tjeneste/ske-innrapportering-amelding'], ['rolle', '#/rolle/daglig-leder'],
     ['eier', '#/eier/skatteetaten'], ['område', '#/omrade/administrere-tilganger'], ['søk', '#/sok/lønn'], ['Fant ikke (pakke)', '#/pakke/finnes-ikke'], ['Fant ikke (tjeneste)', '#/tjeneste/finnes-ikke'],
     ['Egne roller', '#/roller']]) {

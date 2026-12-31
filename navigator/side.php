@@ -157,7 +157,9 @@ function s_side(array $D, string $sti, string $q): array
         'om' => ['Om tjenesten', 'Hva tilganger.no er, hvor dataene kommer fra, og hvordan tilgangsstyringen i Altinn henger sammen.', fn() => ''],
         'pakkestatus' => ['Status på pakkene', 'Se hvilke tilgangspakker i Altinn som har tjenester uten beskrivelse, tjenester på vei ut eller ingen tjenester.', fn() => ''],
         'virksomhet' => ['Finn virksomhet', 'Søk opp en virksomhet og se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.', fn() => ''],
-        'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn og Enhetsregisteret, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_kontakt()],
+        'kontakt' => ['Slik bruker vi API-et ditt', 'Hva tilganger.no henter fra API-ene til Altinn og Enhetsregisteret, hvor ofte, og hvordan du som eier et API når oss.', fn() => i_fast('kontakt')],
+        'personvern' => ['Personvern', 'Hva tilganger.no lagrer om deg, hvorfor og hvor lenge, og hvordan du sletter det.', fn() => i_fast('personvern')],
+        'vilkar' => ['Vilkår', 'Vilkårene for å bruke tilganger.no.', fn() => i_fast('vilkar')],
     ];
     if (!isset($faste[$type]) || ($id !== '' && !in_array($type, ['om', 'tips'], true) && !($type === 'virksomhet' && preg_match('/^\d{9}\z/', $id)))) {
         return ['status' => 404, 'sti' => $sti, 'tittel' => 'Fant ikke siden', 'beskrivelse' => 'Siden finnes ikke.', 'html' => ''];
@@ -217,7 +219,8 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
     }
     // Uten JavaScript: innholdet er ferdig, og menyen har ekte adresser.
     $html = (string) preg_replace(['# aria-busy="true"#', '#<noscript>.*?</noscript>#s'], '', $html);
-    $html = str_replace(['href="#/datakart"', 'href="#/"'], ['href="' . s_e($rot) . 'figurer"', 'href="' . s_e($rot) . '"'], $html);
+    $html = str_replace(['href="#/datakart"', 'href="#/"', 'href="#/personvern"', 'href="#/vilkar"'],
+        ['href="' . s_e($rot) . 'figurer"', 'href="' . s_e($rot) . '"', 'href="' . s_e($rot) . 'personvern"', 'href="' . s_e($rot) . 'vilkar"'], $html);
     $innhold = '<div class="inn">' . (isset($s['etikett']) ? '<p class="etikett">' . s_e($s['etikett']) . '</p>' : '')
         . '<h1 class="h1">' . s_e($s['tittel']) . '</h1>'
         . (trim((string) ($s['tekst'] ?? '')) !== '' ? '<p class="ingress">' . s_e($s['tekst']) . '</p>' : '')
@@ -228,7 +231,7 @@ function s_fyll(string $html, array $s, ?string $basis, string $rot): string
 
 function s_sitemap(array $D, string $basis): string
 {
-    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'virksomhet', 'pakkestatus', 'kontakt'];
+    $l = ['', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'endringer', 'tips', 'om', 'virksomhet', 'pakkestatus', 'kontakt', 'personvern', 'vilkar'];
     foreach ($D['omradeliste'] as $o) {
         $l[] = s_sti('omrade', $o['id']);
     }

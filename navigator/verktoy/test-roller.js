@@ -219,6 +219,7 @@ let server;
   await side.click('#r-send-lenke');
   sjekk('ugyldig adresse gir feilmelding (role=alert)', /gyldig e-postadresse/i.test(await tekst(side, '#r-logginn-feil')), await tekst(side, '#r-logginn-feil'));
   await bilde(side, 'RS01-logg-inn', false);
+  sjekk('innloggingen lenker til vilkårene og personvern', await side.locator('#r-godtar a').evaluateAll((l) => l.map((a) => new URL(a.href).pathname).join()) === '/vilkar,/personvern');
   await side.fill('#r-epost', EIER);
   await side.keyboard.press('Enter');
   sjekk('uten passord: melding om å skrive det', /Skriv passordet/.test(await tekst(side, '#r-logginn-feil')));

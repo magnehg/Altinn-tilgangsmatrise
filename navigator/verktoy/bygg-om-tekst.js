@@ -29,15 +29,17 @@ const FIL = path.join(__dirname, '..', 'api', 'om-tekst.json');
     });
     return { fast, kapitler: [...rot.querySelectorAll('section')].map((s) => ({ id: s.id, tittel: s.querySelector('[data-om-tittel]').textContent, html: s.querySelector('.om-innhold').innerHTML.trim() })) };
   });
-  await p.goto(process.argv[2].replace(/\/$/, '') + '/kontakt');
-  await p.waitForSelector('#innhold:not([aria-busy]) .kontakt-kall');
-  ut.kontakt = await p.evaluate(async () => {
+  for (const side of ['kontakt', 'personvern', 'vilkar']) {
+  await p.goto(`${process.argv[2].replace(/\/$/, '')}/${side}`);
+  await p.waitForSelector('#innhold:not([aria-busy]) .kontakt h1');
+  ut[side] = await p.evaluate(async () => {
     const adr = await import(document.querySelector('script[type=module]').src.replace('app.js', 'adresse.js'));
     const rot = document.querySelector('#innhold .om-tekst').cloneNode(true);
     rot.querySelectorAll('svg, .skjult, .etikett, .ingress, h1').forEach((e) => e.remove());
     rot.querySelectorAll('a[href]').forEach((a) => { a.setAttribute('href', adr.lagret(a)); a.removeAttribute('target'); });
     return rot.innerHTML.trim();
   });
+  }
   await nettleser.close();
   const ny = JSON.stringify(ut, null, 1) + '\n';
   if (process.argv.includes('--sjekk')) {

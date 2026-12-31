@@ -1149,7 +1149,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-nytt .hvor { white-space: nowrap; }
-.forside-nytt .ogsa-lenke .navn { color: var(--ink); }
+.forside-nytt .ogsa-lenke .navn { color: var(--ink); font-weight: 400; }
 .forside-nytt .ogsa-lenke:hover .navn { color: var(--accent); text-decoration: underline; }
 .endr-dagen { padding: 12px 0; }
 .endr-dagen > strong { font-weight: 600; }

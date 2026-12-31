@@ -1555,7 +1555,65 @@ let server;
   await f5.waitForSelector('#r-folger [data-folg=varsel][aria-pressed=true]');
   sjekk('valget lagres etter innloggingen og vises i «Favoritter og varsler»', /Lønn/.test(await tekst(f5, '#r-folger')) && await f5.locator('#r-folger [data-folg=favoritt][aria-pressed=false]').count() === 1);
   await bilde(f5, 'FOLG-side', false);
+  // varselvalgene lagres med en gang, og nettleseren blir aldri spurt før knappen er trykket
+  await gaa(f5, '#/roller/min-side/varselvalg');
+  await f5.waitForSelector('.r-vv');
+  const kryss = (rad, navn) => f5.locator('.r-vv tbody tr').nth(rad).getByRole('checkbox', { name: new RegExp(navn + '$') });
+  sjekk('varselvalg: fire typer, og e-post om arbeidsområdet kan ikke slås av', await f5.locator('.r-vv tbody tr').count() === 4 && await f5.locator('.r-vv input').count() === 7 && await kryss(0, 'E-post').isChecked() && !await kryss(3, 'E-post').isChecked());
+  await kryss(3, 'E-post').click();
+  await kryss(1, 'Nettleser').click();
   await f5.click('input[value=ukentlig]');
+  await f5.waitForTimeout(500);
+  await f5.reload();
+  await f5.waitForSelector('.r-vv');
+  sjekk('varselvalg: valgene er lagret', await kryss(3, 'E-post').isChecked() && !await kryss(1, 'Nettleser').isChecked() && await f5.isChecked('input[value=ukentlig]'));
+  await bilde(f5, 'VARSEL-valg', false);
+  sjekk('ingen bjelle når ingenting er ulest', await f5.isHidden('#varsel'));
+  // varslene: svarene fra serveren er testet i test-roller.php, her er de laget for hånd
+  {
+    const dag = (n) => new Date(Date.now() - n * 864e5).toISOString();
+    let liste = [{ id: 'v1', ikon: 'mappe', tittel: 'Invitasjon til «Helse»', detalj: 'Fra ola@eksempel.no', lenke: null, tid: dag(0), kanaler: ['epost'], lest: false, krever: { arbeidsomrade: 'a'.repeat(20), utloper: dag(-5) } },
+      { id: 'v2', ikon: 'pakke', tittel: 'Lønn', detalj: 'Tjeneste: Ny tjeneste', lenke: '#/pakke/lonn', tid: dag(0), kanaler: [], lest: false }, { id: 'v3', ikon: 'nyhet', tittel: '<b>Nyhet</b>', detalj: 'Nyhet', lenke: '#/tips/x', tid: dag(4), kanaler: [], lest: true }];
+    const sendt = [];
+    await f5.route('**/api/konto/varsler', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill({ json: { uleste: 0, varsler: liste } });
+      const { lest } = r.request().postDataJSON(); sendt.push(lest);
+      liste = liste.map((x) => (!x.krever && (lest === true || lest === x.id) ? { ...x, lest: true } : x));
+      return r.fulfill({ json: { lagret: true } });
+    });
+    await f5.route('**/api/konto/invitasjon', (r) => { sendt.push(r.request().postDataJSON().godta); liste = liste.filter((x) => !x.krever); return r.fulfill({ json: { godtatt: false } }); });
+    await gaa(f5, '#/omrader'); await f5.reload(); await klar(f5);
+    await f5.waitForSelector('#varsel-knapp');
+    await f5.click('#varsel-knapp');
+    sjekk('bjellen: to uleste i telleren og i navnet, og panelet viser dem med det som krever handling øverst', await tekst(f5, '#varsel-teller') === '2' && await f5.textContent('#varsel-tekst') === 'Varsler (2)' && /^Invitasjon/.test(await tekst(f5, '#varsel-panel li >> nth=0')) && await f5.locator('#varsel-panel li').count() === 2);
+    const br = await tilgjengelighet(f5);
+    sjekk('tilgjengelighet: varselpanelet', br.length === 0, beskrivBrudd(br));
+    await f5.keyboard.press('Escape');
+    sjekk('Esc lukker panelet, og fokus går tilbake til bjellen', await f5.isHidden('#varsel-panel') && await f5.evaluate(() => document.activeElement.id === 'varsel-knapp'));
+    await f5.click('#varsel-knapp');
+    await f5.click('#varsel-panel a[href$="/pakke/lonn"]');
+    await f5.waitForFunction(() => document.querySelector('#varsel-teller').textContent === '1');
+    sjekk('varselet er lest når siden er åpnet', sendt.join() === 'v2' && await f5.isHidden('#varsel-panel'), sendt.join());
+    await f5.setViewportSize({ width: 390, height: 844 });
+    await f5.click('#varsel-knapp');
+    await f5.waitForSelector('.r-krever');
+    const br2 = await tilgjengelighet(f5);
+    sjekk('mobil: bjellen åpner varselsiden, med teller og logg ut, uten brudd på WCAG', br2.length === 0 && await f5.isVisible('.r-ms-ut') && await f5.locator('.r-ms-faner .r-ms-antall').textContent() === '1' && await f5.locator('.r-va-dag').count() === 2 && await f5.locator('.varsel-liste b').count() === 0, beskrivBrudd(br2));
+    await f5.click('.r-krever .r-knapp:not(.primar)');
+    await f5.waitForSelector('.r-krever', { state: 'detached' });
+    sjekk('avslått invitasjon: boksen og bjellen forsvinner', sendt.at(-1) === false && await f5.isHidden('#varsel'));
+    await f5.setViewportSize({ width: 1300, height: 900 });
+    await f5.unroute('**/api/konto/varsler'); await f5.unroute('**/api/konto/invitasjon');
+  }
+  // sw.js viser varselet den får
+  sjekk('nettleservarselet vises med tittel, tekst og lenke', await (async () => {
+    await k5.grantPermissions(['notifications']);
+    const [sw] = await Promise.all([k5.waitForEvent('serviceworker'), f5.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => 1))]);
+    await f5.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
+    const v = await sw.evaluate(async () => { self.dispatchEvent(new PushEvent('push', { data: JSON.stringify({ tittel: 'A', tekst: 'B', id: 'x', lenke: 'pakke/lonn' }) })); await new Promise((r) => setTimeout(r, 500)); return (await self.registration.getNotifications()).map((n) => [n.title, n.body, n.tag, n.data].join()); });
+    await f5.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.unregister()));
+    return v.join() === 'A,B,x,pakke/lonn';
+  })());
   await gaa(f5, '#/pakke/lonn');
   await f5.waitForSelector('[data-folg=varsel][aria-pressed=true]');
   await f5.click('[data-folg=favoritt]');
@@ -1564,12 +1622,12 @@ let server;
   await f5.reload();
   await f5.waitForSelector('[data-folg=favoritt][aria-pressed=true]');
   await gaa(f5, '#/roller/favoritter');
-  sjekk('stjernen og «hver mandag» er lagret', await f5.isChecked('input[value=ukentlig]') && await f5.locator('#r-folger [aria-pressed=true]').count() === 2);
+  sjekk('stjernen er lagret', await f5.locator('#r-folger [aria-pressed=true]').count() === 2);
   await gaa(f5, '#/tilbakemelding');
   sjekk('tilbakemelding: innlogget trenger ikke skrive adressen, og «Ditt arbeidsområde» er ikke markert', await f5.locator('#r-epost').count() === 0 && await f5.getAttribute('#vb-roller', 'aria-current') === null);
   await gaa(f5, '#/eposter');
   await f5.click('#r-eposter summary >> nth=0');
-  sjekk('e-postene vi sender: åtte tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 8 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')) && await f5.getAttribute('#vb-roller', 'aria-current') === null);
+  sjekk('e-postene vi sender: ni tekster, og den første kan leses', await f5.locator('#r-eposter details').count() === 9 && /Lenken virker i 30 minutter/.test(await f5.innerText('#r-eposter pre >> nth=0')) && await f5.getAttribute('#vb-roller', 'aria-current') === null);
   await k5.close();
   const k6 = await nettleser.newContext({ viewport: { width: 390, height: 844 } });
   const g6 = await k6.newPage();

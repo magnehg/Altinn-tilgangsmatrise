@@ -272,7 +272,7 @@ def php_feil(kilde):
 
 def server_tekster():
     """Tekstene fra serveren: feilmeldingene i api/, og sprak/server.json med det som ellers står i svarene (etiketter, statuser, loggen)."""
-    for navn in ('index.php', 'roller.php', 'innlogging.php', 'virksomhet.php'):
+    for navn in ('index.php', 'roller.php', 'innlogging.php', 'varsler.php', 'virksomhet.php'):
         for t, linje in php_feil(les('api', navn)):
             yield t, f'api/{navn}:{linje}'
     for t in json.loads(les('sprak', 'server.json')):

@@ -150,13 +150,13 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     const plass = [];
     for (const u of ['/tjenester', '/#/roller', '/']) {
       await p.goto('about:blank'); await p.goto(BASIS + u); await p.waitForSelector('#innhold:not([aria-busy]) .h1');
-      plass.push(await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), g = r('#sprak-velg'), i = r('#innst-knapp'); return [Math.round(g.left), Math.round(i.left), Math.round(i.top), g.top >= i.bottom, document.querySelector('.verktoy').lastElementChild.id].join(); }));
+      plass.push(await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), g = r('#sprak-velg'), i = r('#innst-knapp'); return [Math.round(g.left), Math.round(i.left), Math.round(i.top), g.right <= i.left + 1 && Math.abs(g.top - i.top) <= 2].join(); }));
     }
-    sjekk('mobil: språket og innstillingene står på samme sted på alle sidene, med språket sist', new Set(plass).size === 1 && plass[0].endsWith('true,sprak-velg'), plass.join(' | '));
+    sjekk('mobil: språket står rett før innstillingene, på samme sted på alle sidene', new Set(plass).size === 1 && plass[0].endsWith('true'), plass.join(' | '));
     await p.goto(BASIS + '/sok?q=l%C3%B8nn'); await p.waitForSelector('.rad-under');
     sjekk('søket: målgruppen for pakkene er på nynorsk', await p.evaluate(() => { const l = [...document.querySelectorAll('.rad-under')].map((e) => e.textContent); return l.some((x) => x.endsWith(' · Verksemd')) && !l.some((x) => x.endsWith(' · Virksomhet')); }));
   }
-  sjekk('mobil: velgeren står på linje med søkefeltet', await p.locator('.topp .sprak-velg').isVisible() && Math.abs(await midt('.topp .sprak-velg') - await midt('.sok-boks')) <= 2);
+  sjekk('mobil: velgeren står på linje med søkefeltet', await p.locator('.topp .sprak-velg').isVisible() && Math.abs(await midt('.topp-velg') - await midt('.sok-boks')) <= 2);
   await p.click('#innst-knapp');
   await Promise.all([p.waitForEvent('load'), p.click('.innst-sprak [data-sprak="nb"]')]);
   await p.waitForSelector('#sprak-velg', { state: 'attached' });

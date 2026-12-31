@@ -93,7 +93,7 @@ server {
         fastcgi_hide_header Strict-Transport-Security;
     }
     # Sidene: side.php sender index.html med tittel, beskrivelse og innhold for adressen. Samme liste som i assets/adresse.js.
-    location ~ ^/($|index\.html$|sitemap\.xml$|robots\.txt$|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om|virksomhet|pakkestatus|kontakt)(/|$)) {
+    location ~ ^/($|index\.html$|sitemap\.xml$|robots\.txt$|(pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|sok|tips|om|virksomhet|pakkestatus|kontakt|personvern|vilkar)(/|$)) {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root/side.php;

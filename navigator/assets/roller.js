@@ -5,6 +5,8 @@
  *   #/roller                          forside (RS00), eller arbeidsområdet når nettleseren er innlogget
  *   #/roller/logg-inn[/min-side]      logg inn (RS01, RS02). min-side: uten at det lages et arbeidsområde
  *   #/roller/min-side                 favoritter, nytt i det du følger, arbeidsområder og innlogging
+ *   #/roller/min-side/varsler         alle varslene (90 dager), også invitasjoner som venter på svar
+ *   #/roller/min-side/varselvalg      hva du varsles om, på e-post og i nettleseren
  *   #/roller/retur/{state}/{kode}     tilbake fra Google, Microsoft eller Facebook
  *   #/roller/inn/{token}              engangslenke fra e-post (POST /api/konto/inn); feil gir RS03
  *   #/roller/mine                     mine arbeidsområder (RS06)
@@ -78,7 +80,6 @@ const sorterHl = (l) => [...l].sort((a, b) => {
 });
 const sammenlign = (a, b) => String(a).localeCompare(String(b), 'nb');
 const ikon = {
-  mappe: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M11.5 19L29.5 19 34.5 25 59.5 25 59.5 57 11.5 57Z"/><path d="M10 18L28 18 33 24 58 24 58 56 10 56Z"/><path d="M8.5 17L26.5 17 31.5 23 56.5 23 56.5 55 8.5 55Z"/><path d="M7 16L25 16 30 22 55 22 55 54 7 54Z"/><path d="M5.5 15L23.5 15 28.5 21 53.5 21 53.5 53 5.5 53Z"/></g><path class="kl-flate" d="M4 14L22 14 27 20 52 20 52 52 4 52Z"/><path class="kl-hull" d="M4 26.5H52V29.5H4Z"/></svg>',
   lenke: '<svg aria-hidden="true" class="kloss " width="22" height="22" viewBox="0 0 64 64"><g class="kl-side"><g transform="rotate(-38 34 33)"><path class="" d="M14 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM14 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M34 23h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM34 29h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 32.5 32)"><path class="" d="M12.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM12.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M32.5 22h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM32.5 28h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 31 31)"><path class="" d="M11 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM11 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M31 21h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM31 27h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g><g transform="rotate(-38 29.5 30)"><path class="" d="M9.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM9.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M29.5 20h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM29.5 26h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g><g class="kl-flate"><g transform="rotate(-38 28 29)"><path class="" d="M8 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM8 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path><path class="" d="M28 19h13a10 10 0 0 1 0 20h-13a10 10 0 0 1 0-20ZM28 25h13a4 4 0 0 1 0 8h-13a4 4 0 0 1 0-8Z"></path></g></g></svg>',
   pluss: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   kryss: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -218,6 +219,7 @@ function settKonto(modus, ws = null) {
   const k = document.getElementById('roller-konto');
   if (!k) return;
   k.hidden = false;
+  k.classList.toggle('r-konto-bred', modus !== 'les'); // på smal skjerm står kontoen bare som ikon
   if (modus === 'les') {
     k.replaceChildren(h('span', { class: 'r-lesemerke' }, ik('oye'), T.lesetilgang),
       lenkeKnapp(T.loggInnForAEndre, rlenke('logg-inn'), { ikon: 'epost', klasse: 'sekundar liten' }));
@@ -241,7 +243,7 @@ async function loggUt() {
   S.ws = null;
   S.sendt = null;
   C.meld(T.utlogget);
-  const til = adr.naa() === rlenke('min-side') ? '#/' : '#/roller';
+  const til = adr.naa().startsWith(rlenke('min-side')) ? '#/' : '#/roller';
   if (adr.naa() === til) C.vis(); else adr.gaa(til);
 }
 
@@ -280,7 +282,7 @@ export async function vis(deler, ctx) {
   try {
     if (!a) return await visStart();
     if (a === 'logg-inn') return await visLoggInn(folgVenter() ? T.folgLoggInn : '', b === 'min-side');
-    if (a === 'min-side') return await visMinSide();
+    if (a === 'min-side') return b === 'varsler' ? await visVarsler() : b === 'varselvalg' ? await visVarselvalg() : await visMinSide();
     if (a === 'retur') return await visRetur(b, c);
     if (a === 'favoritter') return await visFavoritter();
     if (a === 'kall') return await visKall();
@@ -482,7 +484,8 @@ async function visLoggInn(melding = '', minSide = false) {
   feil,
   h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-passord-inn' }, ik('laas'), h('span', {}, T.loggInn)),
   h('button', { type: 'submit', class: 'knapp r-knapp sekundar', id: 'r-send-lenke' }, ik('epost'), h('span', {}, T.nyEllerGlemt)),
-  avsnitt(T.nyEllerGlemtHjelp, 'r-hjelp'));
+  avsnitt(T.nyEllerGlemtHjelp, 'r-hjelp'),
+  h('p', { class: 'r-hjelp', id: 'r-godtar' }, T.godtarForan, h('a', { href: '#/vilkar' }, T.godtarVilkar), T.godtarMidt, h('a', { href: '#/personvern' }, T.godtarPersonvern), '.'));
   sett(h('div', { class: 'r-smal-side' }, skjema,
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-hvorfor' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, T.hvorforEpost), avsnitt(T.hvorforEpostTekst, 'r-liten'),
       leverandorer.length ? avsnitt(T.hvaLeverandorenGir(new Intl.ListFormat('nb', { type: 'disjunction' }).format(leverandorer.map((l) => LEVERANDOR[l][0]))), 'r-liten') : null)));
@@ -607,13 +610,10 @@ async function visFavoritter() {
   const rad = (p) => h('li', { class: 'r-kort r-folg' },
     h('div', {}, overlinje(C.typeNavn[p.type], '', TYPEIKON[p.type] ? p.type : null), p.navn ? h('a', { href: C.lenke(p.type, p.id), ...(p.type === 'tjeneste' && tjLang(p.id)) }, p.navn) : h('span', {}, `${p.id} (${T.finnesIkke})`)),
     h('div', { class: 'til-kart', html: C.folgKnapper(p.type, p.id, p.navn || p.id) }));
-  const valg = (v, tekst) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'r-hyppighet', value: v, checked: d.hyppighet === v, onchange: async () => {
-    try { await C.folgApi('PUT', { hyppighet: v }); C.meld(T.folgLagret); } catch (f) { C.meld(f.message); }
-  } }), h('span', { class: 'radio-tittel' }, tekst));
   sett(smuler([{ tekst: T.msTittel, href: rlenke('min-side') }, { tekst: T.folgTittel }]),
     h('h1', { class: 'h1', tabindex: '-1' }, T.folgTittel), avsnitt(T.folgIngress, 'ingress r-ingress'),
     d.punkter.length ? h('ul', { class: 'r-wsliste', id: 'r-folger' }, d.punkter.map(rad)) : avsnitt(T.folgTom, 'r-tekst'),
-    h('fieldset', { class: 'r-kort r-folg-valg' }, h('legend', {}, T.folgHyppighet), h('div', { class: 'radio-rad' }, valg('daglig', T.folgDaglig), valg('ukentlig', T.folgUkentlig)), avsnitt(T.folgHjelp, 'r-hjelp')));
+    h('p', {}, h('a', { href: rlenke('min-side', 'varselvalg') }, T.folgValg)));
 }
 function visVarslerAv(token) {
   settKonto(nokkel() ? 'inne' : 'ute');
@@ -679,14 +679,92 @@ async function visEposter() {
 }
 
 /* ---------- Min side ---------- */
-async function visMinSide() {
+/** Overskriften og fanene på Min side. */
+function msTopp(aktiv, antall) {
+  const fane = (id, href, tekst) => h('a', { href, class: 'r-fane', 'aria-current': aktiv === id ? 'page' : null }, tekst);
+  return [h('div', { class: 'r-ms-topp' }, h('h1', { class: 'h1 r-ms-tittel', tabindex: '-1' }, T.msTittel), knapp(T.loggUt, { klasse: 'sekundar r-ms-ut', onclick: loggUt })),
+    h('nav', { class: 'r-faner r-ms-faner', 'aria-label': T.msTittel }, fane('oversikt', rlenke('min-side'), T.msOversikt),
+      fane('varsler', rlenke('min-side', 'varsler'), [T.vaTittel, antall ? h('span', { class: 'r-ms-antall' }, String(antall)) : null]), fane('varselvalg', rlenke('min-side', 'varselvalg'), T.vvTittel))];
+}
+const antallUleste = (liste) => liste.filter((x) => !x.lest).length;
+/** Kjører hent() for en side som krever innlogging. null: siden er byttet, eller innloggingen vises i stedet. */
+async function msHent(hent) {
   C.tittel(T.msTittel);
-  if (!nokkel()) return visLoggInn('', true);
-  let k, folger, nytt, innlegg;
-  try {
-    [k, folger, nytt, innlegg] = await Promise.all([rapi('GET', 'konto'), C.hentFolger(), rapi('GET', 'konto/nytt'), C.hentInnlegg().then((d) => d.innlegg).catch(() => [])]);
-  } catch (f) { if (f.status !== 401) throw f; glemLokalt(); if (gyldig()) return visLoggInn(T.ikkeInnloggetFeil, true); return; }
-  if (!gyldig()) return;
+  if (!nokkel()) { settKonto('ute'); await visLoggInn('', true); return null; }
+  let d;
+  try { d = await hent(); } catch (f) { if (f.status !== 401) throw f; glemLokalt(); if (gyldig()) await visLoggInn(T.ikkeInnloggetFeil, true); return null; }
+  if (!gyldig()) return null;
+  settKonto('inne');
+  return d;
+}
+async function visVarsler() {
+  const liste = await msHent(() => C.hentVarsler(true));
+  if (!liste) return;
+  const svar = (x, godta) => async () => {
+    try { await rapi('POST', 'konto/invitasjon', { arbeidsomrade: x.krever.arbeidsomrade, godta }); } catch (f) { C.meld(f.message); }
+    if (!gyldig()) return;
+    C.meld(godta ? T.vaGodtatt : T.vaAvslatt);
+    await visVarsler();
+  };
+  const rad = (x) => h('li', { class: x.lest ? 'varsel-lest' : null, html: C.varselRad(x) });
+  const kort = (...barn) => h('section', { class: 'r-kort r-ms-smal' }, ...barn);
+  const krever = liste.filter((x) => x.krever), resten = liste.filter((x) => !x.krever);
+  const dager = [...new Set(resten.map((x) => C.varselDag(x.tid)))];
+  sett(...msTopp('varsler', antallUleste(liste)),
+    krever.length ? h('section', { class: 'r-kort r-ms-smal r-krever', 'aria-labelledby': 'r-krever-t' }, h('h2', { class: 'r-h2', id: 'r-krever-t' }, T.vaKrever), h('ul', { class: 'varsel-liste' }, krever.map((x) => {
+      const li = rad(x);
+      li.querySelector('a').replaceWith(h('strong', {}, x.tittel));
+      li.querySelector('div').append(h('div', { class: 'r-knapperad' }, knapp(T.vaGodta, { klasse: 'primar', aria: `${T.vaGodta}: ${x.tittel}`, onclick: svar(x, true) }), knapp(T.vaAvslaa, { aria: `${T.vaAvslaa}: ${x.tittel}`, onclick: svar(x, false) })));
+      return li;
+    }))) : null,
+    h('div', { class: 'r-ms-smal r-va-linje' }, h('p', { class: 'r-mini' }, T.vaSlettes), resten.some((x) => !x.lest) ? h('button', { type: 'button', class: 'knapp r-knapp sekundar liten', 'data-les-alle': '' }, T.vaLesAlle) : null),
+    resten.length ? kort(...dager.flatMap((d) => [h('h2', { class: 'r-va-dag' }, d), h('ul', { class: 'varsel-liste' }, resten.filter((x) => C.varselDag(x.tid) === d).map(rad))])) : krever.length ? null : kort(avsnitt(T.vaTom, 'r-tekst')));
+}
+const varselNokkel = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+/** Slår på varsler i denne nettleseren. Kalles bare fra knappen, så spørsmålet fra nettleseren aldri kommer av seg selv. */
+async function nettleserPaa(n) {
+  if (await Notification.requestPermission() !== 'granted') return;
+  await navigator.serviceWorker.register(adr.ROT + 'sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  await (await reg.pushManager.getSubscription())?.unsubscribe(); // kan høre til en eldre innlogging eller nøkkel
+  const a = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: varselNokkel(n) })).toJSON();
+  await rapi('POST', 'konto/nettleser', { endepunkt: a.endpoint, p256dh: a.keys.p256dh, auth: a.keys.auth });
+}
+async function nettleserAv() {
+  await rapi('DELETE', 'konto/nettleser', {});
+  const reg = await navigator.serviceWorker.getRegistration(adr.ROT);
+  await (await reg?.pushManager.getSubscription())?.unsubscribe();
+}
+async function visVarselvalg() {
+  const d = await msHent(() => Promise.all([rapi('GET', 'konto/varselvalg'), C.hentVarsler()]));
+  if (!d) return;
+  const [v, liste] = d;
+  const lagret = async (f) => { try { await f(); C.meld(T.folgLagret); return true; } catch (e) { C.meld(e.message); return false; } };
+  const celle = (type, kanal, tittel) => h('td', {}, h('span', { class: 'r-vv-kanal', 'aria-hidden': 'true' }, T.vvKanal[kanal]), v.valg[type][kanal] === null || kanal === 'side' ? T.vvAlltid
+    : h('input', { type: 'checkbox', checked: v.valg[type][kanal], 'aria-label': `${tittel}: ${T.vvKanal[kanal]}`, onchange: async (e) => {
+      const b = e.target;
+      if (!await lagret(() => rapi('PUT', 'konto/varselvalg', { type, kanal, paa: b.checked }))) b.checked = !b.checked;
+    } }));
+  const frekvens = (verdi, tekst) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'r-hyppighet', value: verdi, checked: v.hyppighet === verdi, onchange: () => lagret(() => C.folgApi('PUT', { hyppighet: verdi })) }), h('span', { class: 'radio-tittel' }, tekst));
+  const stottes = v.nokkel && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const paa = stottes && v.her && Notification.permission === 'granted';
+  const status = paa ? T.vvPaa : stottes ? Notification.permission === 'denied' ? T.vvBlokkert : T.vvAv : /iPhone|iPad/.test(navigator.userAgent) ? T.vvIphone : T.vvStottesIkke;
+  const bryter = async (e) => {
+    e.currentTarget.disabled = true;
+    await (paa ? nettleserAv() : nettleserPaa(v.nokkel)).catch((f) => C.meld(f.status ? f.message : T.vvFeilet));
+    if (gyldig()) await visVarselvalg();
+  };
+  const kort = (id, tittel, ...barn) => h('section', { class: 'r-kort r-ms-smal', 'aria-labelledby': id }, h('h2', { class: 'r-h2', id }, tittel), ...barn);
+  sett(...msTopp('varselvalg', antallUleste(liste)),
+    kort('r-vv-t', T.vvHva, h('table', { class: 'r-vv' }, h('thead', {}, h('tr', {}, h('td', {}), ['side', 'epost', 'nettleser'].map((k) => h('th', { scope: 'col' }, T.vvKanal[k])))),
+      h('tbody', {}, Object.entries(T.vvTyper).map(([type, tittel]) => h('tr', {}, h('th', { scope: 'row' }, tittel), celle(type, 'side'), celle(type, 'epost', tittel), celle(type, 'nettleser', tittel)))))),
+    kort('r-vv-e', T.vvKanal.epost, h('div', { class: 'radio-rad', role: 'radiogroup', 'aria-labelledby': 'r-vv-e' }, frekvens('daglig', T.folgDaglig), frekvens('ukentlig', T.folgUkentlig))),
+    kort('r-vv-n', T.vvNettleser, avsnitt(status, 'r-tekst'), stottes && Notification.permission !== 'denied' ? knapp(paa ? T.vvSlaaAv : T.vvSlaaPaa, { klasse: paa ? 'sekundar' : 'primar', id: 'r-vv-bryter', onclick: bryter }) : null));
+}
+async function visMinSide() {
+  const d = await msHent(() => Promise.all([rapi('GET', 'konto'), C.hentFolger(), rapi('GET', 'konto/nytt'), C.hentInnlegg().then((i) => i.innlegg).catch(() => []), C.hentVarsler().catch(() => [])]));
+  if (!d) return;
+  const [k, folger, nytt, innlegg, varsler] = d;
   skriv(LS.epost, k.kallenavn || k.epost);
   S.sendt = null;
   settKonto('inne');
@@ -700,7 +778,7 @@ async function visMinSide() {
   };
   const beskjed = S.beskjed;
   S.beskjed = null;
-  sett(h('h1', { class: 'h1 r-ms-tittel', tabindex: '-1' }, T.msTittel),
+  sett(...msTopp('oversikt', antallUleste(varsler)),
     beskjed ? h('p', { class: 'r-merknad', role: 'status' }, beskjed) : null,
     h('div', { class: 'r-ms' },
       h('div', {},

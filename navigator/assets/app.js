@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.34.1';
+const APPVERSJON = '0.34.2';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1447,7 +1447,7 @@ ${boks('person', 'Privatpersoner', p, 'Pakker for å handle på vegne av en anne
 ${tallboks('begge', 'alle', 'Gjelder begge', 'Er med i tallet for både virksomheter og privatpersoner.')}
 ${tallboks('ingen', 'tom', 'Mangler opplysninger', 'Har verken målgruppe eller tilgangspakke, og er ikke med i tallene over.')}</section>
 <div class="forside-snarveier forside-om"><button type="button" class="snarvei" data-slik aria-haspopup="dialog">${kloss('pakke')}<span class="snarvei-navn">Slik fungerer tilgangsstyringen</span>${ikon.hoyre}<span class="snarvei-om">Hvem gir, hva gis, og hva gir det?</span></button>
-<a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Se hvor dataene kommer fra, hvordan de henger sammen, og hva som mangler.</span></a></div>
+<a class="snarvei" href="#/om">${ikon.info}<span class="snarvei-navn">Om tjenesten</span>${ikon.hoyre}<span class="snarvei-om">Kontaktpunkter, tilgjengelighet og personvern.</span></a></div>
 </div></div>`;
   tegnSmuler([{ tekst: 'Oversikt' }]);
 }

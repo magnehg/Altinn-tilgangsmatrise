@@ -1154,12 +1154,11 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 @container (max-width: 170px) { .forside-hoyre .boks .smaa-tall { column-gap: 10px; } }
 @container (max-width: 142px) { .forside-hoyre .boks .smaa-tall { flex-direction: column; } }
 @media (max-width: 380px) { .forside-hoyre .todelt .boks { padding: 12px 10px; } .forside-hoyre .boks h3 { font-size: 16px; } }
-.nytt-boks { overflow: hidden; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
-.nytt-boks .ogsa { margin-top: 0; background: none; border: 0; border-radius: 0; }
-#forside-tips { border-top: 1px solid var(--l3); }
-@media (min-width: 901px) { /* side om side, delt av en strek; under hverandre på smal skjerm */
-  .nytt-boks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #forside-tips { border-top: 0; border-left: 1px solid var(--l3); }
+.nytt-boks { display: grid; gap: 12px; }
+.nytt-boks .ogsa { display: flex; flex-direction: column; box-sizing: border-box; height: 100%; margin-top: 0; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
+.nytt-boks .ogsa > p:last-child { margin-top: auto; padding-top: 10px; } /* «Alle endringer» og «Alle tips» på linje nederst */
+@media (min-width: 901px) { /* side om side; under hverandre på smal skjerm */
+  .nytt-boks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .forside-tips a { color: var(--ink); text-decoration: none; }

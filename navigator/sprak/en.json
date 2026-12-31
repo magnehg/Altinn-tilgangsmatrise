@@ -128,11 +128,8 @@
  "Les": "Read",
  "Skriv": "Write",
  "Signer": "Sign",
- "Vis større: figuren Slik fungerer tilgangsstyringen i Altinn": "Enlarge the figure: How access management in Altinn works",
- "Vis større": "Enlarge",
  "Automatisk": "Automatic",
  "tf-ik e-svg": null,
- "(max-width: 560px)": null,
  "Lukk": "Close",
  "Slik fungerer tilgangsstyringen i Altinn": "How access management in Altinn works",
  "Figuren": "The figure",
@@ -2773,7 +2770,6 @@
  "{0} satt til «{1}»": "{0} set to ‘{1}’",
  "endret enkelttilgang eller synlighet for {0}": "changed single right or visibility for {0}",
  "{0} andre": "{0} others",
- "Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)": "Whether you have seen the figure on the front page: it is open on your first visit (1 once shown)",
  "Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.": "This text is shown in Norwegian because the service owner has not provided it in English.",
  "Språk:": "Language:",
  "søndag": "Sunday",
@@ -2919,5 +2915,6 @@
  "{0}: {1} endringer": "{0}: {1} changes",
  "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Browser notifications are sent encrypted through Google, Apple, Mozilla or Microsoft.",
  "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "You can delete your account on <a href=\"#/roller/min-side\">My page</a>. Changes you have made in a workspace stay in the log with your email address hidden. To see or correct something, <a href=\"#/tilbakemelding\">get in touch</a>. You can complain to {0}.",
- "Flere innlegg": "More posts"
+ "Flere innlegg": "More posts",
+ "Slik fungerer tilgangsstyringen": "How access management works"
 }

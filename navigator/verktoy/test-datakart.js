@@ -84,7 +84,9 @@ const allTekst = (side) => side.evaluate(() => {
 /** Navn, logo (fire klosser i en rombe), favicon, sidetittel og bunntekst, og ingen gamle navn i det brukeren ser. Gir en liste med avvik. */
 const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const SLAGORD = 'Skaper oversikt over virksomhetens Altinn-tilganger'; // meta description og den gamle oversikten
-const apneFigur = async (p) => { await p.waitForSelector('#forside-figur'); await p.evaluate(() => { document.querySelector('#forside-figur').open = true; }); }; // figuren på forsiden er lukket fra start
+// figuren «Slik fungerer tilgangsstyringen i Altinn» åpnes i et vindu fra forsiden
+const apneFigur = async (p) => { await p.waitForSelector('[data-slik]'); await p.evaluate(() => document.querySelector('[data-slik]').click()); await p.waitForSelector('.tf-dialog[open] .tf-rute'); };
+const lukkFigur = async (p) => { await p.click('.tf-dialog .lukk'); await p.waitForSelector('.tf-dialog', { state: 'detached' }); };
 const SLAGORD_APP = 'Se alle tilganger og tjenester i Altinn. Slå opp en virksomhet, bygg egne tilgangsprofiler og bli varslet om endringer.'; // forsiden
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
@@ -790,13 +792,13 @@ const grafen = (side) => side.evaluate(() => {
       venstreRekke: [...document.querySelector('.forside-kol > div').children].map((x) => x.className.split(' ')[0] || x.id).join(','),
       snarveier: [...document.querySelectorAll('nav.forside-snarveier a, nav.forside-snarveier button')].map((x) => [x.querySelector('.snarvei-navn').textContent, x.tagName === 'A' ? adr(x.getAttribute('href')) : x.hasAttribute('data-apne-omrader') && `knapp:${x.getAttribute('aria-controls')}:${x.getAttribute('aria-expanded')}`]),
       rekkefolge: [...document.querySelectorAll('.forside-topp, #forside-rest > *')].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase()).join(','),
-      figur: !!document.querySelector('.forside-figur .tilgangsfigur .tf-rute') && document.querySelector('.forside-figur > summary h2').textContent + (document.querySelector('.forside-figur .kort-hode, #figur-bredde') ? ' (hoderad)' : ''),
+      om0: [...document.querySelectorAll('.forside-om .snarvei-navn')].map((e) => e.textContent).join('|'), figur: !!document.querySelector('.tilgangsfigur'),
       om: !!document.querySelector('#innhold .forside-om a[href="/om"]'),
     };
   });
   sjekk('forsiden: ingen venstrekolonne eller menyknapp for fullmaktsområder (de har en egen rute), og tallene i innholdet', fs.modus && fs.venstre && !fs.hoyre && fs.hoyreMeny && fs.utenTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.utenTall]));
   sjekk('toppfeltet: velgeren Virksomheter | Privatpersoner | Alle med ikoner etter navnet, ikke i innholdet, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatpersoner:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
-  sjekk('forsiden: boksen med nyhetene og høyre kolonne slutter på samme høyde', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['.nytt-boks', '.forside-om .snarvei'].map((q) => document.querySelector(q).getBoundingClientRect().bottom); return Math.abs(a - b) < 1; }));
+  sjekk('forsiden: boksen med nyhetene og høyre kolonne slutter på samme høyde', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['.nytt-boks', '.forside-om'].map((q) => document.querySelector(q).getBoundingClientRect().bottom); return Math.abs(a - b) < 1; }));
   sjekk('forsiden: nyhetene har dato, lenke og ingress uten merking, alle rader har ikon, og de to nyeste har plass til flere linjer', await side.evaluate(() => { const l = [...document.querySelectorAll('.forside-tips')]; return l.length > 0 && l.length <= 3 && [...document.querySelectorAll('.endr-dagen')].every((e) => e.querySelector(':scope > .rad-ik svg.kloss'))
     && l.every((e, i) => /^\d+\. [a-z]+$/.test(e.querySelector('strong').textContent) && /tips\//.test(e.querySelector('a').href) && !/\[\[|\*\*|\]\(/.test(e.textContent) && getComputedStyle(e.querySelector('.endr-under')).webkitLineClamp === (i < 2 ? '5' : '2')); }));
   {
@@ -810,11 +812,11 @@ const grafen = (side) => side.evaluate(() => {
   }
   sjekk('forsiden: siste endringer og nyhetene står side om side i samme boks', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['#forside-endr-t', '#forside-tips-t'].map((q) => document.querySelector(q).getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; }));
   sjekk('forsiden: innholdet går kant i kant med filterraden', new Set(fs.kanter).size === 1, fs.kanter.join(' '));
-  sjekk('forsiden: rekkefølgen (søk, ruter, figuren som en linje, og endringene og nyhetene ved siden av tallene)', fs.rekkefolge === 'forside-topp,forside-snarveier,kort,forside-kol' && fs.venstreRekke === 'nytt-boks' && fs.hoyreRekke === 'velg,forside-snarveier', [fs.rekkefolge, fs.venstreRekke, fs.hoyreRekke].join(' | '));
+  sjekk('forsiden: rekkefølgen (søk, ruter, og endringene og nyhetene ved siden av tallene)', fs.rekkefolge === 'forside-topp,forside-snarveier,forside-kol' && fs.venstreRekke === 'nytt-boks' && fs.hoyreRekke === 'velg,forside-snarveier', [fs.rekkefolge, fs.venstreRekke, fs.hoyreRekke].join(' | '));
   sjekk('forsiden: søkefeltet står under overskriften med samme tekst som på de andre sidene', fs.sokPlass && fs.plass === 'Søk i pakker, tjenester, roller og eiere', JSON.stringify([fs.sokPlass, fs.plass]));
   sjekk('forsiden: snarveiene Fullmaktsområder (åpner menyen over områdene), Figurer, Enkelttilganger, Roller, Finn virksomhet og Din side', fs.snarveier.length === 6 && fs.snarveier[0][0] === 'Fullmaktsområder' && fs.snarveier[0][1] === 'knapp:mm-panel:false'
     && fs.snarveier[1].join(' ') === 'Figurer #/datakart' && fs.snarveier[2].join(' ') === 'Enkelttilganger #/enkelttilganger' && fs.snarveier[3].join(' ') === 'Roller #/rolleliste' && fs.snarveier[4].join(' ') === 'Finn virksomhet #/virksomhet' && fs.snarveier[5].join(' ') === 'Din side #/roller/min-side', JSON.stringify(fs.snarveier));
-  sjekk('forsiden: figuren «Slik fungerer tilgangsstyringen i Altinn» og lenke til Om', fs.figur === 'Slik fungerer tilgangsstyringen i Altinn' && fs.om, JSON.stringify([fs.figur, fs.om]));
+  sjekk('forsiden: «Slik fungerer tilgangsstyringen» og «Om tjenesten» i samme boks, og figuren er ikke i siden', fs.om0 === 'Slik fungerer tilgangsstyringen|Om tjenesten' && !fs.figur && fs.om, JSON.stringify([fs.om0, fs.figur, fs.om]));
   {
     // Toppfeltet og filterraden er like på forsiden og på de andre sidene, på bred og smal skjerm.
     const lk = await nettleser.newContext(), lp = await lk.newPage(), avvik = [];
@@ -835,25 +837,18 @@ const grafen = (side) => side.evaluate(() => {
   }
   // ---------- figuren på forsiden: tre spørsmål, og veien fra registeret og fra tilgangsstyreren i to rader ----------
   const figurSjekk = (pg) => pg.evaluate(() => {
-    const f = document.querySelector('#forside-figur .tilgangsfigur'), r = (e) => e.getBoundingClientRect(), fr = r(f);
+    const f = document.querySelector('.tf-dialog .tilgangsfigur'), r = (e) => e.getBoundingClientRect(), fr = r(f);
     const syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility());
     return {
-      bilde: [f.querySelector('.tf').inert, syn('.tf-stor').length],
       sp: syn('.tf-sp').map((h) => ({ t: h.textContent, tag: h.tagName, x: Math.round(r(h).left), y: Math.round(r(h).top) })),
       navn: syn('.tf-navn').map((e) => e.textContent), ikoner: syn('.tf-ik').length, x: ['.tf-giver', '.tf-hva', '.tf-res'].map((s) => syn(s).map((e) => Math.round(r(e).left))),
       lenker: syn('.tf-rute a, .tf-rute button').map((a) => [a.textContent.trim(), a.matches('button') ? 'meny:' + a.getAttribute('aria-controls') + ':' + a.getAttribute('aria-expanded') : adr(a.getAttribute('href'))].join(' > ')),
       piler: syn('.tf-pil').length, pilerSkjult: [...f.querySelectorAll('.tf-pil, .tf-ik')].every((e) => e.getAttribute('aria-hidden') === 'true'),
-      flyt: syn('.tf-flyt li').map((l) => l.textContent), ramme: ['borderTopWidth', 'borderTopColor', 'borderTopLeftRadius'].every((k) => getComputedStyle(f.parentElement)[k] === getComputedStyle(document.querySelector('.velg'))[k]),
+      flyt: syn('.tf-flyt li').map((l) => l.textContent),
       ut: syn('.tf-rute *').filter((e) => r(e).right > fr.right + 1 || r(e).left < fr.left - 1).length, rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
   {
-    const fk = await nettleser.newContext(), fp = await fk.newPage(), synes = async () => { await fp.waitForSelector('#forside-figur'); return fp.isVisible('#forside-figur .tf-rute'); };
-    await fp.goto(BASIS + '/'); const forste = await synes();
-    await fp.reload(); const andre = await synes();
-    await fp.click('#forside-figur > summary'); const klikk = await synes();
-    sjekk('forsiden: figuren står åpen ved første besøk, og er en lukket linje som åpnes med et klikk etterpå', forste && !andre && klikk, [forste, andre, klikk].join());
-    await fk.close();
     await apneFigur(side);
     const f = await figurSjekk(side);
     sjekk('figuren: tre spørsmål som overskrifter i én rad og innholdet under, venstre mot høyre', f.sp.map((x) => x.t).join('|') === 'Hvem gir?|Hva gis?|Hva gir det?' && f.sp.every((x) => x.tag === 'H3' && x.y === f.sp[0].y)
@@ -861,8 +856,10 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('figuren: Enhetsregisteret og Tilgangsstyrer i hver sin rad, med seks ikoner og fem piler', f.navn.join('|') === 'Enhetsregisteret|Tilgangsstyrer|Tilgangspakke|Enkelttilgang|Flere tjenester|Én tjeneste' && f.ikoner === 6 && f.piler === 5, JSON.stringify(f));
     sjekk('figuren: lenker til tilgangsstyreren, tilgangspakkene og enkelttilgangene', f.lenker.join('|') === 'Tilgangsstyrer > #/pakke/tilgangsstyrer|Tilgangspakke > #/pakker|Enkelttilgang > #/enkelttilganger', JSON.stringify(f.lenker));
     sjekk('figuren: piler og ikoner er pynt (aria-hidden), og det pilene sier, står som tekst for skjermlesere', f.pilerSkjult && f.flyt.join('|') === 'Tilgangspakker følger automatisk|Gir en hel tilgangspakke|Gir én enkelttilgang direkte', JSON.stringify(f.flyt));
-    sjekk('figuren: samme ramme som de andre boksene', f.ramme);
-    sjekk('figuren: på bred skjerm er den ikke et bilde, og ingenting går ut over figuren', !f.bilde[0] && f.bilde[1] === 0 && f.ut === 0 && f.rull <= 0, JSON.stringify([f.bilde, f.ut, f.rull]));
+    const v = await side.evaluate(() => { const d = document.querySelector('.tf-dialog'), r = d.querySelector('.tf-dialog-rull'); return [d.getBoundingClientRect().width / innerWidth, r.scrollWidth - r.clientWidth, r.scrollHeight - r.clientHeight]; });
+    sjekk('figuren: vinduet er stort, og ingenting går ut over figuren eller må rulles', v[0] > 0.75 && v[1] <= 0 && v[2] <= 0 && f.ut === 0 && f.rull <= 0, JSON.stringify([v, f.ut, f.rull]));
+    const brudd = await tilgjengelighet(side);
+    sjekk('tilgjengelighet: figuren i vinduet', brudd.length === 0, beskrivBrudd(brudd));
   }
   {
     // Uten venstremeny, med høyremenyen ved siden av: tre kolonner ved 1 024, 1 100 og 1 140 px (litt mindre skrift når figuren er 500–640 px bred).
@@ -870,21 +867,26 @@ const grafen = (side) => side.evaluate(() => {
     const fk2 = await nettleser.newContext({ viewport: { width: 1100, height: 900 } });
     const f2 = await fk2.newPage();
     let ut2 = 0;
-    const stablet = async (b) => { await f2.setViewportSize({ width: b, height: 900 }); await f2.waitForTimeout(150); return f2.evaluate(() => getComputedStyle(document.querySelector('#forside-figur .tf-rute')).display === 'block'); };
-    const utenfor = () => f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), fr = f.getBoundingClientRect(); return [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > fr.right + 1)).length; });
+    const stablet = async (b) => { await f2.setViewportSize({ width: b, height: 900 }); await f2.waitForTimeout(150); return f2.evaluate(() => getComputedStyle(document.querySelector('.tf-dialog .tf-rute')).display === 'block'); };
+    const utenfor = () => f2.evaluate(() => { const f = document.querySelector('.tf-dialog .tilgangsfigur'), fr = f.getBoundingClientRect(); return [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > fr.right + 1)).length; });
     await f2.goto(BASIS + '/#/');
     await apneFigur(f2);
     const b = {};
     for (const w of [1024, 1100, 1140, 1440, 800]) { b[w] = await stablet(w); ut2 += await utenfor(); }
     sjekk('figuren: tre kolonner ved 1 024, 1 100, 1 140 og 1 440 px (med høyremenyen) og 800 px, og ingenting går utenfor', !b[1024] && !b[1100] && !b[1140] && !b[1440] && !b[800] && ut2 === 0, JSON.stringify(b) + ' ' + ut2);
+    await lukkFigur(f2);
     await dataFor(f2, 'person');
-    await f2.waitForSelector('#forside-figur a[href="/pakke/innbygger-tilgangsstyring-privatperson"]');
-    const fpg = await f2.evaluate(() => { const f = document.querySelector('#forside-figur .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
+    await f2.waitForFunction(() => /privatperson/.test(document.querySelector('.forside-topp p').textContent));
+    await apneFigur(f2);
+    await f2.waitForSelector('.tf-dialog a[href="/pakke/innbygger-tilgangsstyring-privatperson"]');
+    const fpg = await f2.evaluate(() => { const f = document.querySelector('.tf-dialog .tilgangsfigur'), r = f.getBoundingClientRect(); return [f.textContent, [...f.querySelectorAll('.tf-rute *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > r.right + 1).length]; });
     sjekk('figuren: med «Data for: Privatperson» er teksten for privatperson, uten merknad, og ingenting går utenfor', /Folkeregisteret ?Rolle knyttet til en privatperson/.test(fpg[0]) && !/Enhetsregisteret|gjelder virksomheter/.test(fpg[0]) && fpg[1] === 0, JSON.stringify(fpg[1]));
+    await lukkFigur(f2);
     await dataFor(f2, 'alle');
     await fk2.close();
   }
   await bilde(side, '01b-forside-figur');
+  await lukkFigur(side);
   await side.fill('#sok-felt', 'lønn');
   await side.waitForSelector('#sok-panel:not([hidden]) .sok-treff');
   sjekk('forsiden: søkefeltet gir forslag under feltet', await side.evaluate(() => !!document.querySelector('#sok-panel').closest('.forside-sok')));
@@ -987,7 +989,10 @@ const grafen = (side) => side.evaluate(() => {
   await rolig(side);
   const fp = await side.evaluate(() => ({ fokus: document.activeElement.dataset.velgFor, trykket: document.querySelector('[data-velg-for][aria-pressed="true"]').dataset.velgFor, innst: document.querySelector('#innst-panel input[name="for"]:checked').value, lagret: localStorage.getItem('navigator-for'),
     tekst: document.querySelector('.forside-topp p').textContent, ruter: document.querySelectorAll('nav.forside-snarveier .snarvei').length, hel: Math.abs(document.querySelector('nav.forside-snarveier').getBoundingClientRect().right - document.querySelector('nav.forside-snarveier .snarvei:last-child').getBoundingClientRect().right) < 1,
-    figur: [...document.querySelectorAll('.tilgangsfigur a')].map((a) => adr(a.getAttribute('href'))) }));
+  }));
+  await apneFigur(side);
+  fp.figur = await side.evaluate(() => [...document.querySelectorAll('.tilgangsfigur a')].map((a) => adr(a.getAttribute('href'))));
+  await lukkFigur(side);
   sjekk('forsiden: velgeren Privatpersoner setter «Data for», beholder fokus, bytter tekst og viser fem ruter uten hull', fp.fokus === 'person' && fp.trykket === 'person' && fp.innst === 'person' && fp.lagret === 'person' && fp.ruter === 5 && fp.hel && !/virksomhet/i.test(fp.tekst) && /privatperson/.test(fp.tekst), JSON.stringify(fp));
   sjekk('forsiden for privatperson: figuren viser bare til innhold for privatperson', fp.figur.includes('#/pakke/innbygger-tilgangsstyring-privatperson') && !fp.figur.some((h) => /daglig-leder|tilgangsstyrer$|ansettelsesforhold/.test(h)), JSON.stringify(fp.figur));
   for (const h of [...new Set(fp.figur)].filter((x) => /^#\/(pakke|tjeneste|rolle|eier)\//.test(x))) {
@@ -1743,13 +1748,11 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('Historikk på siden til en tjeneste: datoene fra Altinn, nyeste først', /Sist oppdatert i Altinn/.test(hist.at(-2)) && /^15\. desember 2025\s*Registrert i Altinn$/.test(hist.at(-1)), hist.join(' | '));
     await es.close();
   }
-  // figuren på forsiden har ingen egen bryter; et gammelt lagret valg ryddes bort. «Nullstill» gjelder kartet.
-  await br.evaluate(() => { localStorage.setItem('navigator-figur-bredde', '1'); });
+  // gamle lagrede valg for figuren ryddes bort. «Nullstill» gjelder kartet.
+  await br.evaluate(() => { localStorage.setItem('navigator-figur-bredde', '1'); localStorage.setItem('navigator-figur-vist', '1'); });
   await br.goto(BASIS + '/#/'); await br.reload();
-  await apneFigur(br);
   await rolig(br);
-  const f0 = await br.evaluate(() => { const r = document.querySelector('#forside-figur .tf').getBoundingClientRect(); return { bryter: !!document.querySelector('#forside-figur [data-bredde], #forside-figur .kort-hode'), bredde: Math.round(r.width), lagret: localStorage.getItem('navigator-figur-bredde') }; });
-  sjekk('forsiden: figuren har standard bredde uten hoderad og bryter, og den gamle nøkkelen er ryddet bort', !f0.bryter && f0.bredde <= 1000 && f0.lagret === null, JSON.stringify(f0));
+  sjekk('forsiden: de gamle nøklene for figuren er ryddet bort', await br.evaluate(() => ['bredde', 'vist'].every((k) => localStorage.getItem('navigator-figur-' + k) === null)));
   await br.click('#innst-knapp');
   await br.click('#nullstill');
   await rolig(br);
@@ -3586,7 +3589,7 @@ const grafen = (side) => side.evaluate(() => {
       await ms.setViewportSize({ width, height: 900 });
       delt.push(...await ms.evaluate((w) => [...document.querySelectorAll('#innhold .snarvei-navn')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; }).map((x) => `${w}: ${x.textContent}`), width));
     }
-    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 9), delt.join(' | '));
+    sjekk('forsiden: navnene på snarveiene står på én linje ved 1110, 1090, 1070 og 710 px', !delt.length && await ms.evaluate(() => document.querySelectorAll('#innhold .snarvei-navn').length === 10), delt.join(' | '));
     // «Full bredde» på en bred skjerm: forsiden følger filterraden, lister stopper på 1840 px, og figurene bruker hele skjermen
     await ms.setViewportSize({ width: 2560, height: 1000 });
     await ms.evaluate(() => document.documentElement.classList.add('full-bredde'));
@@ -4545,7 +4548,7 @@ const grafen = (side) => side.evaluate(() => {
       const kf = (a, b) => { const x = L(a), y = L(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
       const rot = getComputedStyle(document.documentElement), v = (n) => rot.getPropertyValue(n).trim();
       const bak = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return '#fff'; };
-      const f = document.querySelector('#forside-figur .tf-rute'), flate = rgb(bak(f));
+      const f = document.querySelector('.tf-dialog .tf-rute'), flate = rgb(bak(f));
       const funn = [];
       const legg = (hva, r, krav) => funn.push({ hva, r, krav });
       legg('--kobber mot --surface', kf(rgb(v('--kobber')), rgb(v('--surface'))), 3);
@@ -4558,7 +4561,7 @@ const grafen = (side) => side.evaluate(() => {
       const e0 = f.querySelector('.tf-rute-k .e-svg'), ok = document.createElement('i'); ok.style.color = 'var(--ok)'; f.append(ok);
       legg('«E» i enkelttilgangen', getComputedStyle(e0).color === getComputedStyle(ok).color ? kf(rgb(getComputedStyle(e0).color), rgb(bak(e0))) : 0, 4.5); ok.remove();
       // Toppfeltet og snarveiene har egne, mørke farger i alle temaene.
-      for (const e of document.querySelectorAll('#forside-figur .tf-rute *, .topp .merke *, .topp .topp-velg *, nav.forside-snarveier *, .forside-sok > .knapp, body > .bunn *')) {
+      for (const e of document.querySelectorAll('.tf-dialog .tf-rute *, .topp .merke *, .topp .topp-velg *, nav.forside-snarveier *, .forside-sok > .knapp, body > .bunn *')) {
         if (!e.checkVisibility() || e.closest('.skjult') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
         legg('tekst «' + e.textContent.trim().slice(0, 30) + '»', kf(rgb(getComputedStyle(e).color), rgb(bak(e))), 4.5);
       }
@@ -4575,7 +4578,7 @@ const grafen = (side) => side.evaluate(() => {
       sjekk(`bakgrunnsbildet [${tema}]: med i alle temaene unntatt Høy kontrast, og bunnteksten går over hele bredden`, bg.bilde === ({ raster: '', petrol: 'bakgrunn.svg' }[tema] ?? `bakgrunn-${tema}.svg`) && bg.svg === 'http://www.w3.org/2000/svg' && bg.bunn, JSON.stringify(bg));
       const funn = await maalFigur(ts), brudd = funn.filter((x) => x.r + 0.005 < x.krav);
       sjekk(`figuren [${tema}]: kobber, piler, kanter og tekst har nok kontrast (${funn.length} ting målt)`, funn.length >= 30 && brudd.length === 0, brudd.map((x) => `${x.hva} ${x.r}:1 < ${x.krav}:1`).join(' | '));
-      if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
+      if (BILDER && ['petrol', 'kontrollrom', 'raster'].includes(tema)) { await ts.waitForTimeout(450); await (await ts.$('.tf-dialog')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-1400.png`) }); }
       await ts.close();
     }
     // Ikonene i listene, i alle temaene: eske og dokument foran radene og handlingsikonene er i ikonfargen
@@ -4659,16 +4662,11 @@ const grafen = (side) => side.evaluate(() => {
       sjekk(`«E» på ${hvor}: alle (${e.length}) har forklaringsboble og tilgjengelig navn`, e.length >= minst && e.every((x) => x.ok), JSON.stringify(e.find((x) => !x.ok) || e.length));
     };
     await ls.evaluate(() => localStorage.setItem('navigator-kort', 'alle'));
-    for (const [hash, hvor, vent, minst] of [['#/', 'forsiden', '.tf-rute-k', 1], ['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .k-slik .k-enkelt', 9], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .k-slik .k-enkelt', 2],
+    for (const [hash, hvor, vent, minst] of [['#/pakke/a-ordning/ske-arbeidsgiverkontroll', 'pakkesiden med detaljkortet («Alle»)', '#hoyre .k-slik .k-enkelt', 9], ['#/tjeneste/ske-arbeidsgiverkontroll', 'tjenestesiden', '#hoyre .k-slik .k-enkelt', 2],
       ['#/enkelttilganger?eier=skatteetaten', 'Enkelttilganger', '#enk-liste .rad', 100], ['#/tjenester?eier=skatteetaten', 'Tjenester', '#liste-innhold .rad', 100], ['#/eier/skatteetaten', 'tjenesteeieren', '#innhold .rad', 100], ['#/sok/skatt', 'søket', '#innhold .rad', 10], ['#/rolle/kontaktperson', 'rollesiden', '#innhold .rad', 1]]) {
       await ls.goto(BASIS + '/' + hash); await ls.reload();
-      if (hash === '#/') await apneFigur(ls);
       await ls.waitForSelector(vent); await enkeltvis(ls, hvor, minst);
     }
-    await ls.goto(BASIS + '/#/'); await apneFigur(ls);
-    await ls.hover('.tf-rute-k'); await ls.waitForSelector('#boble:not([hidden])');
-    const fb = await ls.evaluate(() => { const e = document.querySelector('.tf-rute-k'); return [document.querySelector('#boble').textContent, e.getAttribute('aria-label'), e.tabIndex, !!e.closest('a, button')]; });
-    sjekk('figuren: «E» kan nås med Tab og viser «Enkelttilgang: kan delegeres som enkelttilgang.»', fb[0] === 'Enkelttilgang: kan delegeres som enkelttilgang.' && fb[1] === fb[0] && fb[2] === 0 && !fb[3], JSON.stringify(fb));
     // Statuspillen for hver kode fra tjenesteregisteret og en ukjent kode, med navn, forklaring og kilde fra tabellen API-et bruker
     // (statuser.php), og et svar med annen tekst: grensesnittet har ingen egen tabell
     const apiStatus = (kode) => { const x = JSON.parse(execFileSync('php', ['-r', 'require $argv[1]; echo json_encode(tjenestestatus($argv[2]));', path.join(__dirname, 'statuser.php'), kode], { encoding: 'utf8' }));
@@ -4721,27 +4719,28 @@ const grafen = (side) => side.evaluate(() => {
       await ms.goto(BASIS + '/#/');
       await apneFigur(ms);
       const st = await ms.evaluate(() => {
-        const f = document.querySelector('#forside-figur'), r = (s) => f.querySelector(s).getBoundingClientRect();
+        const f = document.querySelector('.tf-dialog'), r = (s) => f.querySelector(s).getBoundingClientRect();
         const syn = (s) => [...f.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
-        return { venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: syn('.tf-pil'), bilde: f.querySelector('.tf').inert && f.querySelector('.tf-stor').checkVisibility(), tekst: syn('.tf-tekst, figcaption'), navn: syn('.tf-navn'),
+        return { venstre: ['.tf-sp1', '.tf-sp2', '.tf-sp3'].map((s) => Math.round(r(s).left)), piler: syn('.tf-pil'), tekst: syn('.tf-tekst, figcaption'), navn: syn('.tf-navn'),
           rull: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          bryter: !!f.querySelector('#figur-bredde'), tema: document.documentElement.dataset.tema };
+          tema: document.documentElement.dataset.tema };
       });
-      sjekk(`figuren [${tema}, 390 px]: samme tegning som på bred skjerm (spørsmålene side om side, fem piler), vist som bilde uten forklarende tekst`,
-        st.tema === tema && st.venstre[0] < st.venstre[1] && st.venstre[1] < st.venstre[2] && st.piler === 5 && st.bilde && st.tekst === 0 && st.navn === 6 && st.rull <= 0 && !st.bryter, JSON.stringify(st));
-      if (BILDER) { await ms.waitForTimeout(450); await (await ms.$('#forside-figur')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-390.png`) }); }
+      sjekk(`figuren [${tema}, 390 px]: samme tegning som på bred skjerm (spørsmålene side om side, fem piler, forklarende tekst)`,
+        st.tema === tema && st.venstre[0] < st.venstre[1] && st.venstre[1] < st.venstre[2] && st.piler === 5 && st.tekst > 0 && st.navn === 6 && st.rull <= 0, JSON.stringify(st));
+      if (BILDER) { await ms.waitForTimeout(450); await (await ms.$('.tf-dialog')).screenshot({ path: path.join(BILDER, `62-figur-${tema}-390.png`) }); }
     }
+    await lukkFigur(ms);
     const tilgj = await tilgjengelighet(ms);
-    sjekk('tilgjengelighet: forsiden med figuren på 390 px', tilgj.length === 0, beskrivBrudd(tilgj));
-    await ms.click('.tf-stor');
+    sjekk('tilgjengelighet: forsiden på 390 px', tilgj.length === 0, beskrivBrudd(tilgj));
+    await ms.click('[data-slik]');
     await ms.waitForSelector('dialog.tf-dialog[open]');
-    const stor = await ms.evaluate(() => { const d = document.querySelector('dialog.tf-dialog'), r = d.querySelector('.tf-dialog-rull'); return { inert: d.querySelector('.tf').inert, lenker: [...d.querySelectorAll('.tf a')].filter((a) => a.checkVisibility()).length, rull: r.scrollWidth > r.clientWidth, side: document.documentElement.scrollWidth - document.documentElement.clientWidth, innenfor: d.getBoundingClientRect().right <= innerWidth }; });
+    const stor = await ms.evaluate(() => { const d = document.querySelector('dialog.tf-dialog'), r = d.querySelector('.tf-dialog-rull'); return { lenker: [...d.querySelectorAll('.tf a')].filter((a) => a.checkVisibility()).length, rull: r.scrollWidth > r.clientWidth, side: document.documentElement.scrollWidth - document.documentElement.clientWidth, innenfor: d.getBoundingClientRect().right <= innerWidth }; });
     const tilgjStor = await tilgjengelighet(ms);
     await ms.keyboard.press('Escape');
     await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
-    const etterStor = await ms.evaluate(() => document.activeElement.matches('.tf-stor'));
-    await ms.click('.tf-stor'); await ms.click('.tf-dialog .lukk'); await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
-    sjekk('figuren [390 px]: «Vis større» åpner hele figuren med lenker, Esc og Lukk lukker, og fokus går tilbake', !stor.inert && stor.lenker === 3 && stor.rull && stor.side <= 0 && stor.innenfor && etterStor && tilgjStor.length === 0, JSON.stringify(stor) + etterStor + beskrivBrudd(tilgjStor));
+    const etterStor = await ms.evaluate(() => document.activeElement.matches('[data-slik]'));
+    await ms.click('[data-slik]'); await ms.click('.tf-dialog .lukk'); await ms.waitForSelector('dialog.tf-dialog', { state: 'detached' });
+    sjekk('figuren [390 px]: knappen åpner hele figuren med lenker, Esc og Lukk lukker, og fokus går tilbake', stor.lenker === 3 && stor.rull && stor.side <= 0 && stor.innenfor && etterStor && tilgjStor.length === 0, JSON.stringify(stor) + etterStor + beskrivBrudd(tilgjStor));
     await ms.goto(BASIS + '/#/pakker'); await ms.waitForSelector('.topp .sok'); await rolig(ms); // på forsiden står søkefeltet i innholdet
     const topp = {};
     for (const w of [1440, 1150, 1149, 1100, 1080, 1079, 900, 800, 756, 700, 390]) { await ms.setViewportSize({ width: w, height: 844 }); await ms.waitForTimeout(100);

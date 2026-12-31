@@ -128,11 +128,8 @@
  "Les": "Les",
  "Skriv": "Skriv",
  "Signer": "Signer",
- "Vis større: figuren Slik fungerer tilgangsstyringen i Altinn": "Vis større: figuren Slik fungerer tilgangsstyringa i Altinn",
- "Vis større": "Vis større",
  "Automatisk": "Automatisk",
  "tf-ik e-svg": null,
- "(max-width: 560px)": null,
  "Lukk": "Lukk",
  "Slik fungerer tilgangsstyringen i Altinn": "Slik fungerer tilgangsstyringa i Altinn",
  "Figuren": "Figuren",
@@ -2773,7 +2770,6 @@
  "{0} satt til «{1}»": "{0} sett til «{1}»",
  "endret enkelttilgang eller synlighet for {0}": "endra enkelttilgang eller synlegheit for {0}",
  "{0} andre": "{0} andre",
- "Om du har sett figuren på forsiden: den står åpen ved første besøk (1 når den er vist)": "Om du har sett figuren på framsida: han står open ved første besøk (1 når han er vist)",
  "Teksten vises på bokmål fordi tjenesteeieren ikke har lagt den inn på nynorsk.": "Teksten blir vist på bokmål fordi tenesteeigaren ikkje har lagt han inn på nynorsk.",
  "Språk:": "Språk:",
  "søndag": "sundag",
@@ -2919,5 +2915,6 @@
  "{0}: {1} endringer": "{0}: {1} endringar",
  "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Nettlesarvarsel blir sende krypterte gjennom Google, Apple, Mozilla eller Microsoft.",
  "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Det du har endra i eit arbeidsområde, blir ståande i loggen med skjult e-postadresse. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.",
- "Flere innlegg": "Fleire innlegg"
+ "Flere innlegg": "Fleire innlegg",
+ "Slik fungerer tilgangsstyringen": "Slik fungerer tilgangsstyringa"
 }

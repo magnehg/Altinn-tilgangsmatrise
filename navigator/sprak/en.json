@@ -1465,6 +1465,7 @@
  "Google": "Google",
  "Microsoft": "Microsoft",
  "Facebook": "Facebook",
+ "LinkedIn": "LinkedIn",
  "r-punkter r-liten": null,
  "kobber liten": null,
  "arbeidsomrade/{0}/roller/{1}": null,
@@ -2917,5 +2918,6 @@
  "{0} i «{1}»": "{0} in ‘{1}’",
  "{0}: {1} endringer": "{0}: {1} changes",
  "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Browser notifications are sent encrypted through Google, Apple, Mozilla or Microsoft.",
- "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "You can delete your account on <a href=\"#/roller/min-side\">My page</a>. Changes you have made in a workspace stay in the log with your email address hidden. To see or correct something, <a href=\"#/tilbakemelding\">get in touch</a>. You can complain to {0}."
+ "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "You can delete your account on <a href=\"#/roller/min-side\">My page</a>. Changes you have made in a workspace stay in the log with your email address hidden. To see or correct something, <a href=\"#/tilbakemelding\">get in touch</a>. You can complain to {0}.",
+ "Flere innlegg": "More posts"
 }

@@ -1465,6 +1465,7 @@
  "Google": "Google",
  "Microsoft": "Microsoft",
  "Facebook": "Facebook",
+ "LinkedIn": "LinkedIn",
  "r-punkter r-liten": null,
  "kobber liten": null,
  "arbeidsomrade/{0}/roller/{1}": null,
@@ -2917,5 +2918,6 @@
  "{0} i «{1}»": "{0} i «{1}»",
  "{0}: {1} endringer": "{0}: {1} endringar",
  "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Nettlesarvarsel blir sende krypterte gjennom Google, Apple, Mozilla eller Microsoft.",
- "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Det du har endra i eit arbeidsområde, blir ståande i loggen med skjult e-postadresse. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}."
+ "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Det du har endra i eit arbeidsområde, blir ståande i loggen med skjult e-postadresse. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.",
+ "Flere innlegg": "Fleire innlegg"
 }

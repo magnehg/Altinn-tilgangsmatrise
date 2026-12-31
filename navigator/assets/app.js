@@ -3612,18 +3612,25 @@ function dagensEndringer(linjer) {
   const hvem = [...per].sort((a, b) => b[1] - a[1]).map(([navn]) => navn);
   return [hva[0].toUpperCase() + hva.slice(1), liste.format(hvem.length > 3 ? [...hvem.slice(0, 2), `${fmt(hvem.length - 2)} andre`] : hvem)];
 }
-/** Forsiden: siste endringer dag for dag, og tips, i samme boks. */
+/** De første avsnittene i et innlegg som ren tekst, frem til en liste eller overskrift. */
+function innleggIngress(t) {
+  const mal = document.createElement('template');
+  mal.innerHTML = innleggHtml(t.tekst, t.objekter).replace(/<br>/g, ' ');
+  mal.content.querySelectorAll('.skjult').forEach((e) => e.remove());
+  const deler = [...mal.content.children], fra = deler.findIndex((e) => e.tagName === 'P'), til = deler.findIndex((e, i) => i > fra && e.tagName !== 'P');
+  return fra < 0 ? '' : deler.slice(fra, til < 0 ? undefined : til).map((e) => e.textContent).join(' ');
+}
+/** Forsiden: siste endringer dag for dag, og de tre siste innleggene (de to nyeste med lengre ingress), i samme boks. */
 function forsideNytt(logg) {
-  const rad = (ik, href, tittel, under, dag) => `<li><a class="ogsa-lenke" href="${href}">${ik}<span class="navn"><span>${tittel}</span>${endrUnder(esc(under))}</span><span class="hvor">${kortDato(dag)}</span></a></li>`;
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const dager = new Map();
   for (const x of logg) if (ENDR_STANDARD.includes(x.kat)) { const dag = osloDag.format(new Date(x.tid)); dager.set(dag, [...(dager.get(dag) || []), x]); }
-  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 6).map((t) => rad(radIkon(t.kategori, true), lenke('tips', t.id), `<span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span>`, '', t.tid)), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t, i) => `<li class="endr-dagen forside-tips${i < 2 ? ' lang' : ''}">${radIkon(t.kategori, true)}<strong>${kortDato(t.tid)}</strong><div><a href="${lenke('tips', t.id)}"><span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span></a></div><div lang="no">${endrUnder(esc(innleggIngress(t)))}</div></li>`), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
-  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen"><strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
+  return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen">${radIkon(l.some((x) => x.kat === 'pakker') ? 'pakke' : l.some((x) => x.kat === 'roller') ? 'rolle' : 'tjeneste', true)}<strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;
 }
 /** Én post på tidslinjen: datoen, punktet på linjen (ikon eller antall) og innholdet. dato er HTML fra tlDato(). */
 const UKEDAGER = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag']; // nettleserne mangler nynorsk
@@ -3811,12 +3818,16 @@ async function visTips(rute, nr) {
     tegnSmuler([...smuler, { tekst: x ? 'Rediger innlegg' : 'Nytt innlegg' }]);
     return;
   }
+  // Innlegget lenken gjelder, står først, så siden kan åpnes øverst
+  const valgt = d.innlegg.find((t) => t.id === rute.del);
+  const resten = d.innlegg.filter((t) => t !== valgt);
+  const linje = (liste) => `<div class="tl">${liste.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
+<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
+<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('')}</div>`;
   $('#innhold').innerHTML = `<div class="inn">
 <h1 class="h1" tabindex="-1">Nyheter, tips og triks</h1>
 ${d.kanSkrive ? '<p class="tips-valg"><a class="knapp" href="#/tips/ny">Nytt innlegg</a></p>' : ''}
-<div class="tl">${d.innlegg.map((t) => tlPost('div', t.kategori === 'tips' ? ' data-tips' : '', `<p class="tl-dato" aria-hidden="true">${tlDato(t.tid)}</p>`, TYPE_IKON[t.kategori], `<article class="kort tips" data-tu-ekstra><h2 id="h-${esc(t.id)}" lang="no" tabindex="-1">${esc(t.tittel)}</h2>
-<p class="tips-meta">${t.utkast ? '<strong>Utkast</strong>, ' : ''}${KATEGORIER[t.kategori]}, <time datetime="${esc(t.tid)}">${norskDato(t.tid)} kl. ${t.tid.slice(11, 16).replace(':', '.')}</time>, ${esc(t.forfatter)}</p>
-<div lang="no">${innleggHtml(t.tekst, t.objekter)}</div>${d.kanSkrive ? `<p class="tips-valg"><a class="knapp sekundar liten" href="${lenke('tips', 'rediger', t.id)}">Rediger<span class="skjult"> ${esc(t.tittel)}</span></a></p>` : ''}</article>`)).join('') || '<p class="mer">Ingen innlegg ennå.</p>'}</div>
+${valgt ? linje([valgt]) : ''}${valgt && resten.length ? '<h2 class="tips-flere">Flere innlegg</h2>' : ''}${resten.length ? linje(resten) : ''}${d.innlegg.length ? '' : '<p class="mer">Ingen innlegg ennå.</p>'}
 </div>`;
   tegnSmuler(smuler);
 }
@@ -4383,7 +4394,8 @@ async function vis({ filterEndring = false } = {}) {
   holdKort();
   if ((rute.type === 'om' || rute.type === 'tips') && rute.del) {
     const hd = $('#h-' + CSS.escape(rute.del));
-    if (hd) { hd.scrollIntoView({ block: 'start' }); hd.focus({ preventScroll: true }); }
+    if (hd && rute.type === 'om') hd.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+    if (hd) hd.focus({ preventScroll: true });
   } else if (!tilstand.forsteVisning && !filterEndring && !sammeKart && !$('.sok').contains(document.activeElement)) {
     if (sammePakke && rute.tj !== forrige.tj) {
       const pt = $('#hoyre .panel-tittel');

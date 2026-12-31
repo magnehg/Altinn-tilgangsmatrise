@@ -797,6 +797,17 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('forsiden: ingen venstrekolonne eller menyknapp for fullmaktsområder (de har en egen rute), og tallene i innholdet', fs.modus && fs.venstre && !fs.hoyre && fs.hoyreMeny && fs.utenTall, JSON.stringify([fs.venstre, fs.hoyre, fs.hoyreMeny, fs.utenTall]));
   sjekk('toppfeltet: velgeren Virksomheter | Privatpersoner | Alle med ikoner etter navnet, ikke i innholdet, og de to boksene i bredden der', fs.velgIkon === 3 && !fs.velgForside && fs.velger === 'Virksomheter:false,Privatpersoner:false,Alle:true' && fs.toBredde, JSON.stringify([fs.velgIkon, fs.velgForside, fs.velger, fs.toBredde]));
   sjekk('forsiden: boksen med nyhetene og høyre kolonne slutter på samme høyde', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['.nytt-boks', '.forside-om .snarvei'].map((q) => document.querySelector(q).getBoundingClientRect().bottom); return Math.abs(a - b) < 1; }));
+  sjekk('forsiden: nyhetene har dato, lenke og ingress uten merking, alle rader har ikon, og de to nyeste har plass til flere linjer', await side.evaluate(() => { const l = [...document.querySelectorAll('.forside-tips')]; return l.length > 0 && l.length <= 3 && [...document.querySelectorAll('.endr-dagen')].every((e) => e.querySelector(':scope > .rad-ik svg.kloss'))
+    && l.every((e, i) => /^\d+\. [a-z]+$/.test(e.querySelector('strong').textContent) && /tips\//.test(e.querySelector('a').href) && !/\[\[|\*\*|\]\(/.test(e.textContent) && getComputedStyle(e.querySelector('.endr-under')).webkitLineClamp === (i < 2 ? '5' : '2')); }));
+  {
+    const n = await side.context().newPage();
+    await n.goto(BASIS + '/'); await n.waitForSelector('.forside-tips');
+    const lenke = n.locator('.forside-tips a').last(), sti = new URL(await lenke.evaluate((e) => e.href)).pathname, id = sti.split('/').pop();
+    await lenke.click(); await n.waitForFunction((h) => document.activeElement.id === h, 'h-' + id);
+    const r = await n.evaluate(() => [scrollY, document.querySelector('#innhold article h2').id, document.querySelectorAll('.tips-flere').length, document.querySelectorAll('#innhold article').length]);
+    sjekk('nyhet fra forsiden: siden åpnes øverst, med innlegget først og de andre under «Flere innlegg»', r[0] === 0 && r[1] === 'h-' + id && r[2] === (r[3] > 1 ? 1 : 0), r.join());
+    await n.close();
+  }
   sjekk('forsiden: siste endringer og nyhetene står side om side i samme boks', await side.waitForSelector('#forside-tips section') && await side.evaluate(() => { const [a, b] = ['#forside-endr-t', '#forside-tips-t'].map((q) => document.querySelector(q).getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; }));
   sjekk('forsiden: innholdet går kant i kant med filterraden', new Set(fs.kanter).size === 1, fs.kanter.join(' '));
   sjekk('forsiden: rekkefølgen (søk, ruter, figuren som en linje, og endringene og nyhetene ved siden av tallene)', fs.rekkefolge === 'forside-topp,forside-snarveier,kort,forside-kol' && fs.venstreRekke === 'nytt-boks' && fs.hoyreRekke === 'velg,forside-snarveier', [fs.rekkefolge, fs.venstreRekke, fs.hoyreRekke].join(' | '));
@@ -1673,7 +1684,7 @@ const grafen = (side) => side.evaluate(() => {
   sjekk('bredde: uavhengig av «Full sidebredde» (standard følger siden, hele bredden går 16 px fra kanten)', b4.fullSide && b4.trykket[0] === 'true' && b4.venstre > 16 && b5.venstre === 16 && b5.hoyre === b5.vb - 16 && b5.side === '1' && b5.lagret === '1', JSON.stringify([b4.venstre, b5.venstre, b5.hoyre, b5.vb]));
   // filterboksene på Endringer ligger i en nedtrekksmeny
   await br.goto(BASIS + '/#/endringer'); await br.waitForSelector('#endr-liste section');
-  sjekk('bunnteksten har knapper til Altinn og Facebook-siden, som åpnes i nytt vindu', await br.evaluate(() => [...document.querySelectorAll('.bunn-knapper a')].map((x) => x.textContent + ' ' + new URL(x.href).hostname + ' ' + x.target + ' ' + x.rel).join('|')) === 'Altinn (åpnes i nytt vindu) www.altinn.no _blank noopener|Facebook (åpnes i nytt vindu) www.facebook.com _blank noopener');
+  sjekk('bunnteksten har knapper til LinkedIn og Facebook-siden, som åpnes i nytt vindu', await br.evaluate(() => [...document.querySelectorAll('.bunn-knapper a')].map((x) => x.textContent + ' ' + new URL(x.href).hostname + ' ' + x.target + ' ' + x.rel).join('|')) === 'LinkedIn (åpnes i nytt vindu) www.linkedin.com _blank noopener|Facebook (åpnes i nytt vindu) www.facebook.com _blank noopener');
   sjekk('bunnteksten har lenker til Om tjenesten, Nyheter, tips og triks, Endringer og Gi tilbakemelding', await br.evaluate(() => [...document.querySelectorAll('#bunn-data a')].map((x) => adr(x.getAttribute('href'))).join()) === '#/om,#/tips,#/endringer,#/tilbakemelding');
   await br.setViewportSize({ width: 1280, height: 800 });
   sjekk('Endringer: grafen går i full bredde, og filteret starter på linje med det første innlegget, til høyre for listen', await br.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), f = r('#endr-filter-plass .endr-panel'), k = r('#endr-liste .kort'), g = r('#endr-graf'); return Math.abs(f.top - k.top) <= 1 && f.left > k.right && Math.abs(g.right - f.right) <= 1 && Math.abs(g.left - r('#endr-liste').left) <= 1; }));
@@ -1720,7 +1731,7 @@ const grafen = (side) => side.evaluate(() => {
     // forsiden: én linje per dag. Samme tjeneste to ganger telles én gang, og lenken går til dagen i loggen
     linjer.push({ ...linjer[0], kat: 'status', tekst: 'Ny status: Fullført' }, { ...linjer[0], kat: 'pakker', type: 'pakke', id: 'p0' }, { ...linjer[0], kat: 'borte', id: null, navn: 'Prøve E' }, { ...linjer[0], kat: 'tekst', id: 'prove-f' }, { ...linjer[0], kat: 'navn', id: 'prove-g' });
     await es.goto(BASIS + '/'); await es.waitForSelector('#forside-endr-t');
-    const dager = await es.evaluate(() => [...document.querySelectorAll('[aria-labelledby="forside-endr-t"] li')].map((x) => [...x.children].map((y) => y.textContent).join(': ')).join(' | '));
+    const dager = await es.evaluate(() => [...document.querySelectorAll('[aria-labelledby="forside-endr-t"] li')].map((x) => [...x.querySelectorAll(':scope > :not(.rad-ik)')].map((y) => y.textContent).join(': ')).join(' | '));
     sjekk('forsiden: siste endringer har datoen øverst og én oppsummering per dag', dager === '1. desember: 2 nye tjenester, 1 tjeneste fjernet, endringer i 1 pakke, endret tilgang til 1 tjeneste og 1 tjeneste satt til «Fullført»: Prøveetaten og Annen etat | 29. november: 1 ny tjeneste: Annen etat', dager);
     await es.click('[aria-labelledby="forside-endr-t"] li:nth-child(2)', { force: true }); await es.waitForSelector('#endr-liste section');
     sjekk('forsiden: hele listen med siste endringer er én lenke til Endringer', new URL(es.url()).pathname === '/endringer', es.url());

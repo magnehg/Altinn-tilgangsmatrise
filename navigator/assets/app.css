@@ -28,7 +28,7 @@ html:not([data-tema="raster"]) body::before {
 html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
 html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
 /* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
+:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .tips-flere, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
   --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
   background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
 }
@@ -1180,10 +1180,14 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   #forside-tips { border-top: 0; border-left: 1px solid var(--l3); }
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
-.forside-nytt .hvor { white-space: nowrap; }
-.forside-nytt .ogsa-lenke .navn { color: var(--ink); font-weight: 400; }
-.forside-nytt .ogsa-lenke:hover .navn { color: var(--accent); text-decoration: underline; }
-.endr-dagen { padding: 12px 0; }
+.forside-tips a { color: var(--ink); text-decoration: none; }
+.forside-tips a::after { content: ''; position: absolute; inset: 0; } /* hele raden kan klikkes */
+.forside-tips:hover a { color: var(--accent); text-decoration: underline; }
+.forside-tips .endr-under { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; }
+.forside-tips.lang .endr-under { -webkit-line-clamp: 5; }
+.endr-dagen { position: relative; padding: 12px 0 12px 38px; }
+.endr-dagen > .rad-ik { position: absolute; left: 0; top: 11px; }
+.endr-dagen > .rad-ik, .endr-dagen > .rad-ik svg { width: 26px; height: 26px; }
 .endr-dagen > strong { font-weight: 600; }
 .endr-dagen > strong + .endr-under { color: var(--ink); }
 /* hele listen er trykkflate for «Alle endringer» */
@@ -1285,6 +1289,7 @@ a.knapp { box-sizing: border-box; text-decoration: none; }
 .tl-post { position: relative; display: grid; grid-template-columns: 92px 44px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
 .tl-post::before { content: ''; position: absolute; left: 127px; top: 0; bottom: 0; width: 2px; background: var(--l4); }
 .tl-post:last-child { padding-bottom: 0; }
+.tips-flere { margin: 32px 0 16px; font-size: 20px; font-weight: 600; }
 .tl .tl-dato { align-self: start; margin: 0; scroll-margin-top: 20px; padding-bottom: 7px; overflow: hidden; border: 1px solid var(--l3); border-radius: 8px; background: var(--surface); font: 400 14px/1.25 var(--font-sans); text-align: center; color: var(--muted); }
 .tl-ukedag { display: block; margin-bottom: 3px; padding: 4px 0; background: var(--accent); color: var(--surface); font-weight: 600; }
 [data-tips] .tl-ukedag { background: var(--ok); }

@@ -3543,14 +3543,14 @@ function innleggIngress(t) {
   const deler = [...mal.content.children], fra = deler.findIndex((e) => e.tagName === 'P'), til = deler.findIndex((e, i) => i > fra && e.tagName !== 'P');
   return fra < 0 ? '' : deler.slice(fra, til < 0 ? undefined : til).map((e) => e.textContent).join(' ');
 }
-/** Forsiden: siste endringer dag for dag, og de fire siste innleggene (de to nyeste med lengre ingress), i samme boks. */
+/** Forsiden: siste endringer dag for dag, og de tre siste innleggene (de to nyeste med lengre ingress), i samme boks. */
 function forsideNytt(logg) {
   const boks = (id, tittel, rader, href, alle) => `<section class="ogsa forside-nytt" aria-labelledby="${id}"><div class="ogsa-hode"><h2 id="${id}">${tittel}</h2></div>
 ${rader.length ? `<ul>${rader.join('')}</ul>` : '<p>Ingenting her ennå.</p>'}
 <p><a href="${href}">${alle}</a></p></section>`;
   const dager = new Map();
   for (const x of logg) if (ENDR_STANDARD.includes(x.kat)) { const dag = osloDag.format(new Date(x.tid)); dager.set(dag, [...(dager.get(dag) || []), x]); }
-  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 4).map((t, i) => `<li class="endr-dagen forside-tips${i < 2 ? ' lang' : ''}">${radIkon(t.kategori, true)}<strong>${kortDato(t.tid)}</strong><div><a href="${lenke('tips', t.id)}"><span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span></a></div><div lang="no">${endrUnder(esc(innleggIngress(t)))}</div></li>`), '#/tips', 'Alle tips');
+  const tips = (liste) => boks('forside-tips-t', 'Nyheter, tips og triks', liste.filter((t) => !t.utkast).slice(0, 3).map((t, i) => `<li class="endr-dagen forside-tips${i < 2 ? ' lang' : ''}">${radIkon(t.kategori, true)}<strong>${kortDato(t.tid)}</strong><div><a href="${lenke('tips', t.id)}"><span class="skjult">${KATEGORIER[t.kategori]}: </span><span lang="no">${esc(t.tittel)}</span></a></div><div lang="no">${endrUnder(esc(innleggIngress(t)))}</div></li>`), '#/tips', 'Alle tips');
   // Innleggene ligger et annet sted enn dataene: resten av forsiden venter ikke på dem.
   hentInnlegg().then((d) => { const b = $('#forside-tips'); if (b) b.innerHTML = tips(d.innlegg); }).catch(() => {});
   return `<div class="nytt-boks">${boks('forside-endr-t', 'Siste endringer', [...dager].slice(0, 4).map(([dag, l]) => `<li class="endr-dagen">${radIkon(l.some((x) => x.kat === 'pakker') ? 'pakke' : l.some((x) => x.kat === 'roller') ? 'rolle' : 'tjeneste', true)}<strong>${kortDato(dag)}</strong>${dagensEndringer(l).map((t) => endrUnder(esc(t))).join('')}</li>`), '#/endringer', 'Alle endringer')}<div id="forside-tips"></div></div>`;

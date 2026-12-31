@@ -1164,10 +1164,14 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   #forside-tips { border-top: 0; border-left: 1px solid var(--l3); }
 }
 .forside-nytt h2 { margin: 0; font-size: 18px; font-weight: 600; }
-.forside-nytt .hvor { white-space: nowrap; }
-.forside-nytt .ogsa-lenke .navn { color: var(--ink); font-weight: 400; }
-.forside-nytt .ogsa-lenke:hover .navn { color: var(--accent); text-decoration: underline; }
-.endr-dagen { padding: 12px 0; }
+.forside-tips a { color: var(--ink); text-decoration: none; }
+.forside-tips a::after { content: ''; position: absolute; inset: 0; } /* hele raden kan klikkes */
+.forside-tips:hover a { color: var(--accent); text-decoration: underline; }
+.forside-tips .endr-under { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; }
+.forside-tips.lang .endr-under { -webkit-line-clamp: 5; }
+.endr-dagen { position: relative; padding: 12px 0 12px 38px; }
+.endr-dagen > .rad-ik { position: absolute; left: 0; top: 11px; }
+.endr-dagen > .rad-ik, .endr-dagen > .rad-ik svg { width: 26px; height: 26px; }
 .endr-dagen > strong { font-weight: 600; }
 .endr-dagen > strong + .endr-under { color: var(--ink); }
 /* hele listen er trykkflate for «Alle endringer» */

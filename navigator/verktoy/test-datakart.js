@@ -915,7 +915,7 @@ const grafen = (side) => side.evaluate(() => {
     await u.goto(BASIS + '/#/');
     await u.evaluate(() => { localStorage.setItem('navigator-for', 'virksomhet'); });
     await u.reload();
-    await u.waitForSelector('#innhold .h1');
+    await u.waitForSelector('#innhold:not([aria-busy]) .forside-sok .sok');
     const v = await sok('privatperson');
     sjekk(`søk med utvalg (${bredde} px): søket sender for=virksomhet, og linjen står i listen og i statusmeldingen`, kall.at(-1) === 'virksomhet' && v.linje === 'Viser bare treff for virksomheter · Vis alle' && / Viser bare treff for virksomheter\.$/.test(v.status), JSON.stringify([kall, v.linje, v.status]));
     const maal = await u.evaluate(() => { const b = document.querySelector('#sok-utvalg [data-for-alle]').getBoundingClientRect(); return { b: b.width, h: b.height, vannrett: document.documentElement.scrollWidth > innerWidth }; });

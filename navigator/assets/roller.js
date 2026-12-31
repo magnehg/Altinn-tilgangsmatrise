@@ -482,7 +482,8 @@ async function visLoggInn(melding = '', minSide = false) {
   feil,
   h('button', { type: 'submit', class: 'knapp r-knapp primar', id: 'r-passord-inn' }, ik('laas'), h('span', {}, T.loggInn)),
   h('button', { type: 'submit', class: 'knapp r-knapp sekundar', id: 'r-send-lenke' }, ik('epost'), h('span', {}, T.nyEllerGlemt)),
-  avsnitt(T.nyEllerGlemtHjelp, 'r-hjelp'));
+  avsnitt(T.nyEllerGlemtHjelp, 'r-hjelp'),
+  h('p', { class: 'r-hjelp', id: 'r-godtar' }, T.godtarForan, h('a', { href: '#/vilkar' }, T.godtarVilkar), T.godtarMidt, h('a', { href: '#/personvern' }, T.godtarPersonvern), '.'));
   sett(h('div', { class: 'r-smal-side' }, skjema,
     h('aside', { class: 'r-kort r-forklaring', 'aria-labelledby': 'r-hvorfor' }, h('h2', { class: 'r-seksjon-tittel', id: 'r-hvorfor' }, T.hvorforEpost), avsnitt(T.hvorforEpostTekst, 'r-liten'),
       leverandorer.length ? avsnitt(T.hvaLeverandorenGir(new Intl.ListFormat('nb', { type: 'disjunction' }).format(leverandorer.map((l) => LEVERANDOR[l][0]))), 'r-liten') : null)));

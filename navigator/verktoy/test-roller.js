@@ -1569,6 +1569,18 @@ let server;
   await f5.reload();
   await f5.waitForSelector('.r-vv');
   sjekk('varselvalg: valgene er lagret', await kryss(3, 'E-post').isChecked() && !await kryss(1, 'Nettleser').isChecked() && await f5.isChecked('input[value=ukentlig]'));
+  // prøvevarselet: svaret og feilen skal kunne ses, ikke bare leses opp
+  await f5.route('**/api/konto/varselvalg', async (r) => { const svar = await r.fetch(); await r.fulfill({ response: svar, json: { ...await svar.json(), noen: true } }); });
+  await f5.route('**/api/konto/provevarsel', (r) => { const { minutter: m } = r.request().postDataJSON(); return m === 99 ? r.fulfill({ status: 400, json: { feil: 'Skriv et helt tall fra 0 til 15.', kode: 'felt' } }) : r.fulfill({ status: 202, json: { tid: '2026-09-22T14:05:00+02:00' } }); });
+  await f5.reload(); await klar(f5); await f5.waitForSelector('.r-prove');
+  await f5.fill('#r-prove-min', '99'); await f5.click('.r-prove button'); await f5.waitForSelector('#r-prove-feil:not([hidden])');
+  const pf = await f5.evaluate(() => { const e = document.querySelector('#r-prove-min'); return [document.querySelector('#r-prove-feil').innerText.trim(), e.getAttribute('aria-invalid'), e.getAttribute('aria-describedby'), document.activeElement === e]; });
+  await f5.fill('#r-prove-min', '5'); await f5.click('.r-prove button'); await f5.waitForFunction(() => document.querySelector('.r-prove [role=status]').textContent);
+  const po = await f5.evaluate(() => { const e = document.querySelector('.r-prove [role=status]'); return [e.innerText, e.getBoundingClientRect().height > 10, document.querySelector('#r-prove-feil').hidden, document.querySelector('#r-prove-min').hasAttribute('aria-invalid')]; });
+  sjekk('prøvevarsel: feilen vises ved feltet, og klokkeslettet vises når det er bestilt', pf.join() === 'Skriv et helt tall fra 0 til 15.,true,r-prove-feil,true' && po.join() === 'Prøvevarselet sendes kl. 14.05.,true,true,false', JSON.stringify([pf, po]));
+  const brp = await tilgjengelighet(f5);
+  sjekk('prøvevarsel: ingen brudd på WCAG', brp.length === 0, beskrivBrudd(brp));
+  await f5.unroute('**/api/konto/varselvalg'); await f5.unroute('**/api/konto/provevarsel');
   await bilde(f5, 'VARSEL-valg', false);
   sjekk('ingen bjelle når ingenting er ulest', await f5.isHidden('#varsel'));
   // varslene: svarene fra serveren er testet i test-roller.php, her er de laget for hånd

@@ -112,7 +112,7 @@ function v_ko(callable $f): void
     if ($ko === []) {
         register_shutdown_function(static function () use (&$ko): void {
             r_laas_opp();
-            foreach ($ko as $f) {
+            while ($f = array_shift($ko)) {
                 try {
                     $f();
                 } catch (Throwable $e) {
@@ -364,7 +364,7 @@ function v_rute(string $rute, string $m): ?array
             r_grense('prove|' . $k['id'], 20);
             $tid = time() + 60 * $min;
             v_lagre($k['id'], ['prove' => $tid] + v_les($k['id'])); // et nytt prøvevarsel erstatter det som venter
-            v_ko(fn() => v_prove($k['id'], $tid));
+            v_ko(fn() => v_ko(fn() => v_prove($k['id'], $tid))); // bakerst, så e-postene i køen ikke venter på den
             return [202, ['tid' => r_iso($tid)]];
         case 'provevent':
             r_metode($m, ['POST']);
@@ -373,7 +373,7 @@ function v_rute(string $rute, string $m): ?array
             if (!is_string($t) || !hash_equals(v_prove_token($kid, (int) $tid), $t)) {
                 throw new RFeil('Ugyldig verdi.', 404, 'ugyldig');
             }
-            v_ko(fn() => v_prove($kid, (int) $tid));
+            v_ko(fn() => v_ko(fn() => v_prove($kid, (int) $tid)));
             return [202, ['venter' => true]];
         case 'invitasjon':
             r_metode($m, ['POST']);
@@ -560,7 +560,7 @@ function v_prove(string $kid, int $tid): void
         return; // erstattet av et nyere, eller kontoen er slettet
     }
     if ($na) {
-        v_send($kid, ['id' => 'prove', 'mal' => 'prove', 'lenke' => '#/roller/min-side/varselvalg']);
+        v_send($kid, ['id' => "prove$tid", 'mal' => 'prove', 'lenke' => '#/roller/min-side/varselvalg']);
         return;
     }
     $c = curl_init(r_basis_url() . 'api/konto/provevent');

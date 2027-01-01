@@ -80,10 +80,17 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     sjekk(`${x} viser «Hvem eier hva» på /figurer`, await sti() === ROT + 'figurer?visning=eiere', await sti());
   }
 
+  // Tilgjengelighetserklæringen: tallene stemmer med listen, filteret virker, og lenken flytter fokus til bruddet.
+  await p.goto(BASIS + '/tilgjengelighet'); await p.waitForSelector('.uu .sjekk');
+  const uu = await p.evaluate(() => [...document.querySelectorAll('.filt button')].map((k) => { k.click(); const vist = [...document.querySelectorAll('.uu-liste li')].filter((l) => l.checkVisibility()).length; return [+k.querySelector('strong').textContent, vist, document.querySelector('.antall').textContent]; }));
+  sjekk('tilgjengelighet: 48 krav, og hvert filter viser så mange krav som tallet sier', uu.length === 5 && uu[0][0] === 48 && uu.slice(1).reduce((s, r) => s + r[0], 0) === 48 && uu.every(([n, v, t]) => n === v && t.includes(`Viser ${n} av 48`)), JSON.stringify(uu));
+  await p.click('.filt button'); await p.click('[data-brudd="2.4.3"]');
+  sjekk('tilgjengelighet: «Se hva som ble rettet» flytter fokus til bruddet', await p.evaluate(() => document.activeElement.id) === 'b-2.4.3');
+
   // Om, Nyheter og Endringer: serveren sender den samme teksten som app.js tegner.
   const ord = (velger) => p.evaluate((v) => { const k = document.querySelector('#innhold').cloneNode(true); k.querySelectorAll('.skjult, svg, .om-nr').forEach((e) => e.remove()); return [...k.querySelectorAll(v)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()); }, velger);
   const ren = (t) => t.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-  for (const [adresse, velger, minst] of [['/om', '.om-innhold p, .om-innhold > ul > li, .om-innhold h3, [data-om-tittel]', 40], ['/kontakt', '.kontakt h2, .kontakt h3, .kontakt p:not(.etikett):not(.ingress), .kontakt li', 15], ['/tips', 'article h2, article p:not(.tips-meta):not(.tips-valg)', 4], ['/endringer', '.endr-dag a', 20], ['/personvern', '.ark p, .ark li, .ark td, .ark th, .ark h2', 20], ['/vilkar', '.ark p, .ark li', 5]]) {
+  for (const [adresse, velger, minst] of [['/om', '.om-innhold p, .om-innhold > ul > li, .om-innhold h3, [data-om-tittel]', 40], ['/kontakt', '.kontakt h2, .kontakt h3, .kontakt p:not(.etikett):not(.ingress), .kontakt li', 15], ['/tips', 'article h2, article p:not(.tips-meta):not(.tips-valg)', 4], ['/endringer', '.endr-dag a', 20], ['/personvern', '.ark p, .ark li, .ark td, .ark th, .ark h2', 20], ['/vilkar', '.ark p, .ark li', 5], ['/tilgjengelighet', '.ark p:not(.antall), .ark dd, .ark h2, .ark h3, .ark figcaption', 50]]) {
     const r = await hent(adresse), fra = ren(del(r.t, /<main[^>]*>(.*?)<\/main>/s));
     await p.goto(BASIS + adresse); await p.waitForSelector('#innhold:not([aria-busy]) ' + velger.split(',')[0], { state: 'attached' });
     if (adresse === '/om') await p.waitForTimeout(1000); // tekstene som er endret på nettstedet, settes inn etterpå

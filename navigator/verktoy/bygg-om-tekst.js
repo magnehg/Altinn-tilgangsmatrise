@@ -29,14 +29,15 @@ const FIL = path.join(__dirname, '..', 'api', 'om-tekst.json');
     });
     return { fast, kapitler: [...rot.querySelectorAll('section')].map((s) => ({ id: s.id, tittel: s.querySelector('[data-om-tittel]').textContent, html: s.querySelector('.om-innhold').innerHTML.trim() })) };
   });
-  for (const side of ['kontakt', 'personvern', 'vilkar']) {
+  for (const side of ['kontakt', 'personvern', 'vilkar', 'tilgjengelighet']) {
   await p.goto(`${process.argv[2].replace(/\/$/, '')}/${side}`);
   await p.waitForSelector('#innhold:not([aria-busy]) .kontakt h1');
   ut[side] = await p.evaluate(async () => {
     const adr = await import(document.querySelector('script[type=module]').src.replace('app.js', 'adresse.js'));
     const rot = document.querySelector('#innhold .om-tekst').cloneNode(true);
-    rot.querySelectorAll('svg, .skjult, .etikett, .ingress, h1').forEach((e) => e.remove());
+    rot.querySelectorAll('svg, .skjult, .etikett, .ingress, h1, .filt, .antall, [data-brudd]').forEach((e) => e.remove());
     rot.querySelectorAll('a[href]').forEach((a) => { a.setAttribute('href', adr.lagret(a)); a.removeAttribute('target'); });
+    rot.querySelectorAll('img').forEach((e) => e.setAttribute('src', '{rot}' + e.getAttribute('src').replace(/^.*(?=assets\/)/, '')));
     return rot.innerHTML.trim();
   });
   }

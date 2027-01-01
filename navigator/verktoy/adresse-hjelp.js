@@ -1,6 +1,6 @@
 /* Til nettlesertestene: adr() gir adressen (eller en href) på formen «#/pakke/x», uansett om siden bruker ekte adresser.
  * Regnet ut her, uavhengig av assets/adresse.js, så testene også ser feil i den. */
-const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om', 'virksomhet', 'pakkestatus', 'kontakt', 'personvern', 'vilkar'];
+const SIDER = ['pakke', 'tjeneste', 'rolle', 'eier', 'omrade', 'omrader', 'pakker', 'tjenester', 'rolleliste', 'enkelttilganger', 'sammenlign', 'figurer', 'datakart', 'endringer', 'sok', 'tips', 'om', 'virksomhet', 'pakkestatus', 'kontakt', 'personvern', 'vilkar', 'tilgjengelighet'];
 function adr(h = location.href) {
   if (h == null || h.startsWith('#')) return h;
   const u = new URL(h, location.href);

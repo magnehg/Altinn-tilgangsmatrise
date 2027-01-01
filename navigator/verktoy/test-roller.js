@@ -351,7 +351,7 @@ let server;
     }
     const etter = await les();
     const ulike = Object.keys(for_).filter((id) => JSON.stringify(for_[id]) !== JSON.stringify(etter[id]));
-    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 11 && !ulike.length, ulike.map((id) => {
+    sjekk('Om-siden: alle delene kan lagres uten at tekst, lenker, tall eller tabeller går tapt', Object.keys(for_).length === 12 && !ulike.length, ulike.map((id) => {
       const k = ['begreper', 'tekst', 'faste', 'lenker'].find((n) => JSON.stringify(for_[id][n]) !== JSON.stringify(etter[id][n])); const [a, b] = [for_, etter].map((x) => JSON.stringify(x[id][k]));
       const i = [...a].findIndex((c, j) => c !== b[j]); return `${id}.${k}: ${a.slice(Math.max(0, i - 30), i + 50)} → ${b.slice(Math.max(0, i - 30), i + 50)}`; }).join(' | '));
     await p.click('#om-hva .tips-valg button');
@@ -383,7 +383,7 @@ let server;
     await p.click('#skriv-tekst'); await p.keyboard.type('Første svar.');
     await p.click('.skriv-lagre button[type="submit"]');
     await p.waitForSelector('[id^=om-ny-] .tips-valg button');
-    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /10Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
+    sjekk('Om-siden: et nytt kapittel står sist, med nummer i innholdslisten', /11Spørsmål og svar$/.test(await toc()) && /Første svar/.test(await p.textContent('[id^=om-ny-]')), await toc());
     await bilde(p, 'INN5-om-kapitler');
     await p.click('[id^=om-ny-] button:has-text("Slett")');
     await p.waitForFunction(() => !document.querySelector('[id^=om-ny-]') && document.querySelector('.om-nytt'));

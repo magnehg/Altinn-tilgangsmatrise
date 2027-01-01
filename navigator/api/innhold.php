@@ -16,7 +16,7 @@ const I_SIDER = [
     'endringer' => ['#/endringer', 'Endringer'], 'enkelttilganger' => ['#/enkelttilganger', 'Enkelttilganger'], 'omrader' => ['#/omrader', 'Fullmaktsområder'], 'pakker' => ['#/pakker', 'Tilgangspakker'],
     'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
-    'kontakt' => ['#/kontakt', 'Kontakt'], 'personvern' => ['#/personvern', 'Personvern'], 'vilkar' => ['#/vilkar', 'Vilkår'], 'virksomhet' => ['#/virksomhet', 'Finn virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+    'kontakt' => ['#/kontakt', 'Kontakt'], 'personvern' => ['#/personvern', 'Personvern'], 'vilkar' => ['#/vilkar', 'Vilkår'], 'tilgjengelighet' => ['#/tilgjengelighet', 'Tilgjengelighetserklæring'], 'virksomhet' => ['#/virksomhet', 'Finn virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 ];
 const I_KATEGORIER = [ // de som vises som standard, som ENDRINGER i app.js
     'ny' => 'Ny tjeneste', 'borte' => 'Fjernede tjenester', 'status' => 'Satt i produksjon og ny status', 'enkelt' => 'Enkelttilgang og synlighet',
@@ -31,7 +31,7 @@ function i_e(?string $t): string
 /** «#/pakke/x» → «{rot}pakke/x». Sidene med hemmelige nøkler beholder # (se assets/adresse.js). */
 function i_adresser(string $html): string
 {
-    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|tips|om|virksomhet|pakkestatus|kontakt|personvern|vilkar)[/?"])~', '~href="#/"~', '~href="#/~'],
+    return (string) preg_replace(['~href="#/(?=(?:pakke|tjeneste|rolle|eier|omrade|omrader|pakker|tjenester|rolleliste|enkelttilganger|sammenlign|figurer|datakart|endringer|tips|om|virksomhet|pakkestatus|kontakt|personvern|vilkar|tilgjengelighet)[/?"])~', '~href="#/"~', '~href="#/~'],
         ['href="{rot}', 'href="{rot}"', 'href="{rot}#/'], $html);
 }
 
@@ -167,7 +167,7 @@ function i_tall(array $meta): array
     return array_map(static fn($n) => '<span>' . number_format($n, 0, ',', "\u{a0}") . '</span>', array_filter($tall, 'is_int'));
 }
 
-/** Kontakt, personvern og vilkår: teksten fra app.js. */
+/** Kontakt, personvern, vilkår og tilgjengelighet: teksten fra app.js og tilgjengelighet.js. */
 function i_fast(string $side): string
 {
     return i_adresser((string) json_decode((string) file_get_contents(__DIR__ . '/om-tekst.json'), true, 512, JSON_THROW_ON_ERROR)[$side]);

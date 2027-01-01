@@ -3500,7 +3500,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Finn virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Finn virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], tilgjengelighet: ['#/tilgjengelighet', 'Tilgjengelighetserklæring'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, «:: » begrep med

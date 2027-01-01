@@ -127,7 +127,7 @@ export function erklaering({ rot, nyttVinduLenke }) {
 <p><strong>To</strong> av kravene er ikke ferdig prøvd. Vi kan derfor ikke si at nettstedet er helt i samsvar.</p>
 <p>Vurderingen gjelder versjon 0.34.4.</p></div></div>
 <h2 class="stor">Sjekkliste for de 48 kravene</h2>
-<p>Kravene er hentet fra ${nyttVinduLenke('https://www.uutilsynet.no/fremtidig-regelverk/wcag-21-standarden/140', 'WCAG 2.1, nivå A og AA')}.</p>
+<p>Kravene er hentet fra ${nyttVinduLenke('https://www.uutilsynet.no/wcag-standarden/wcag-standarden/86', 'WCAG 2.1, nivå A og AA')}.</p>
 <div class="filt" role="group" aria-label="Vis krav etter status"><button type="button" data-v="" aria-pressed="true"><strong>${ALLE.length}</strong><span>Alle krav</span></button>${
   Object.entries(STATUS).map(([s, [navn, ikon]]) => `<button type="button" data-v="${s}" aria-pressed="false" class="st-${s}">${ikon}<strong>${antall(s)}</strong><span>${navn}</span></button>`).join('')}</div>
 <p class="antall" role="status">${viser(ALLE.length)}</p>

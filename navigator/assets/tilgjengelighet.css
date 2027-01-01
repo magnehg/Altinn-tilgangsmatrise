@@ -31,6 +31,7 @@
 .uu .filt span { font-size: 15px; }
 .uu .filt button:hover { background: var(--l1); }
 .uu .filt button[aria-pressed="true"] { background: var(--l1); box-shadow: inset 0 0 0 2px var(--accent); }
+@media (forced-colors: active) { .uu .filt button[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid CanvasText; outline-offset: -4px; } }
 .uu .filt button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .uu .antall { font-size: 15px; color: var(--muted); }
 /* sjekklisten */

@@ -2916,5 +2916,8 @@
  "Nettleservarsler sendes kryptert gjennom Google, Apple, Mozilla eller Microsoft.": "Nettlesarvarsel blir sende krypterte gjennom Google, Apple, Mozilla eller Microsoft.",
  "Du kan slette kontoen på <a href=\"#/roller/min-side\">Min side</a>. Det du har endret i et arbeidsområde, blir stående i loggen med skjult e-postadresse. Vil du se eller rette noe, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.": "Du kan slette kontoen på <a href=\"#/roller/min-side\">Mi side</a>. Det du har endra i eit arbeidsområde, blir ståande i loggen med skjult e-postadresse. Vil du sjå eller rette noko, <a href=\"#/tilbakemelding\">ta kontakt</a>. Du kan klage til {0}.",
  "Flere innlegg": "Fleire innlegg",
- "Slik fungerer tilgangsstyringen": "Slik fungerer tilgangsstyringa"
+ "Slik fungerer tilgangsstyringen": "Slik fungerer tilgangsstyringa",
+ "Nye brukere": "Nye brukarar",
+ "Ny bruker": "Ny brukar",
+ "Kontoen er slettet": "Kontoen er sletta"
 }

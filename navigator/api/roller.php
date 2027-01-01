@@ -981,8 +981,13 @@ function r_konto_rydd(string $kid, bool $inaktiv = false): bool
     return true;
 }
 
+/** Kalles ved hver innlogging, før kontoen lagres. */
 function r_ny_nokkel(array &$konto): string
 {
+    // En invitert har en konto før første innlogging, men bare med invitasjonen i.
+    if (!array_filter(array_intersect_key(r_konto($konto['id']) ?? [], ['passord' => 1, 'koblinger' => 1, 'nokler' => 1, 'minSide' => 1, 'arbeidsomrader' => 1]))) {
+        v_ny_bruker($konto['id']);
+    }
     $n = r_token();
     $h = r_hash($n);
     r_skriv(rsti('nokler', "$h.json"), ['konto' => $konto['id'], 'opprettet' => time(), 'sistBrukt' => time()]);
@@ -2559,12 +2564,17 @@ function r_konto_vis(): array
         + (r_driver($k) ? ['bruk' => r_bruk($k['id'])] : [])];
 }
 
-/** Er kontoen den som driver nettstedet, altså den første skribenten i konfig? */
-function r_driver(array $k): bool
+/** Den som driver nettstedet, altså den første skribenten i konfig. */
+function r_drift_epost(): string
 {
     $drift = array_key_first((array) rk()['skribenter']);
     $drift = is_int($drift) ? rk()['skribenter'][$drift] : $drift;
-    return strtolower(trim((string) $drift)) === $k['epost'];
+    return strtolower(trim((string) $drift));
+}
+
+function r_driver(array $k): bool
+{
+    return r_drift_epost() === $k['epost'];
 }
 
 /** Loggen over kall mot Altinn og treff (oppd_kallogg() i oppdater.php). */
@@ -2679,7 +2689,7 @@ function r_varsler_av(): array
     }
     $k = r_konto($kid);
     if ($k !== null) {
-        foreach (['folger', 'andre', 'nyheter'] as $type) {
+        foreach (['folger', 'andre', 'nyheter', 'brukere'] as $type) {
             $k['varselvalg'][$type]['epost'] = false;
         }
         r_lagre_konto($k);

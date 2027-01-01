@@ -1061,6 +1061,13 @@ const grafen = (side) => side.evaluate(() => {
     const b1 = await w.evaluate(() => { const l = [...document.querySelectorAll('.kart-g-boks')].filter((b) => [...b.querySelectorAll('.kart-g-linje')].some((x) => x.scrollWidth > x.clientWidth));
       l.forEach((b) => b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return [l.length, l.filter((b) => b.querySelector('.kart-g-navn').dataset.boble && b.matches('[data-boble-rad]')).length]; });
     sjekk('WCAG 1.4.12: navn som kuttes i Datakart ved stor tekstavstand, vises helt i boblen (ingen boble når alt får plass)', uten === 0 && b1[0] > 0 && b1[0] === b1[1], JSON.stringify([uten, b1]));
+    await til('#/pakke/lonn');
+    await w.waitForSelector('#hoyre .k-ogsa .hvor');
+    await w.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });
+    const omr = [];
+    for (const width of [1440, 1100, 390, 320]) { await w.setViewportSize({ width, height: 900 }); omr.push(await w.evaluate(() => { const l = [...document.querySelectorAll('#hoyre .k-ogsa li:not([hidden]) .hvor')]; return [l.length, l.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).length]; })); }
+    await w.setViewportSize({ width: 1300, height: 900 });
+    sjekk('WCAG 1.4.12: området i «Gis også av» vises helt ved stor tekstavstand', omr.every(([n, kuttet]) => n > 0 && !kuttet), JSON.stringify(omr));
     await til('#/datakart?visning=archimate&utsnitt=pakke:a-ordning');
     await w.waitForSelector('svg a.am-lenke[href*="rolle:"]');
     await w.evaluate(() => document.querySelector('svg a.am-lenke[href*="rolle:"]').focus());

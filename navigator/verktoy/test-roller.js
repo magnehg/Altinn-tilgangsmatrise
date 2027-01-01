@@ -1121,6 +1121,7 @@ let server;
   await gaa(side, `#/roller/${aid}/logg`);
   const logg = await tekst(side, '#r-loggtabell tbody');
   sjekk('loggen: endringer med hele adressen og enkelttilgang', logg.includes(RED) && logg.includes(EIER) && /enkelttilgang/i.test(logg), logg.slice(0, 300));
+  sjekk('WCAG 3.1.2: handlingen og detaljene i loggen er merket som norske', await side.$$eval('#r-loggtabell tbody tr', (l) => l.length > 0 && l.every((x) => x.querySelector('strong').lang === 'no' && x.lastElementChild.lang === 'no')));
   await side.click('#r-loggfilter-deling');
   const dl = await side.$$eval('#r-loggtabell tbody tr', (l) => l.map((x) => x.dataset.type));
   sjekk('loggfilter «Deling og redaktører»', dl.length > 0 && dl.every((t) => /^(redaktor|deling|eier|arbeidsomrade)/.test(t)), dl.join(','));
@@ -1602,8 +1603,20 @@ let server;
     sjekk('mobil: bjellen åpner varselsiden, med teller og logg ut, uten brudd på WCAG', br2.length === 0 && await f5.isVisible('.r-ms-ut') && await f5.locator('.r-ms-faner .r-ms-antall').textContent() === '1' && await f5.locator('.r-va-dag').count() === 2 && await f5.locator('.varsel-liste b').count() === 0, beskrivBrudd(br2));
     await f5.click('.r-krever .r-knapp:not(.primar)');
     await f5.waitForSelector('.r-krever', { state: 'detached' });
+    await f5.waitForTimeout(100);
+    sjekk('WCAG 2.4.3: fokus går til varslene når invitasjonen er besvart', await f5.evaluate(() => document.activeElement.className === 'r-va-dag'), await f5.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
     sjekk('avslått invitasjon: boksen og bjellen forsvinner', sendt.at(-1) === false && await f5.isHidden('#varsel'));
     await f5.setViewportSize({ width: 1300, height: 900 });
+    // WCAG 2.4.3: «Merk alle som lest» forsvinner, og fokus går videre
+    const fokus = () => f5.evaluate(() => { const e = document.activeElement; return e.id || e.className || e.tagName; });
+    const meldt = () => f5.waitForFunction(() => document.querySelector('#melding').textContent === 'Varslene er merket som lest.', null, { timeout: 4000 }).then(() => true, () => false);
+    const ulest = liste.map((x) => ({ ...x, lest: false }));
+    liste = ulest; await gaa(f5, '#/roller/min-side/varsler'); await f5.reload(); await klar(f5); await f5.waitForSelector('.r-va-linje [data-les-alle]');
+    await f5.focus('.r-va-linje [data-les-alle]'); await f5.keyboard.press('Enter');
+    sjekk('WCAG 2.4.3: «Merk alle som lest» på varselsiden gir beskjed, og fokus går til varslene', await meldt() && await fokus() === 'r-va-dag', await fokus());
+    liste = ulest; await gaa(f5, '#/omrader'); await f5.reload(); await klar(f5); await f5.waitForSelector('#varsel-knapp');
+    await f5.click('#varsel-knapp'); await f5.focus('#varsel-panel [data-les-alle]'); await f5.keyboard.press('Enter');
+    sjekk('WCAG 2.4.3: «Merk alle som lest» i panelet gir beskjed, og fokus går til knappen etter bjellen', await meldt() && await fokus() === 'innst-knapp' && await f5.isHidden('#varsel'), await fokus());
     await f5.unroute('**/api/konto/varsler'); await f5.unroute('**/api/konto/invitasjon');
   }
   // sw.js viser varselet den får

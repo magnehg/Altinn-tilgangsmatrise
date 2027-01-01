@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.34.3';
+const APPVERSJON = '0.34.4';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -612,7 +612,16 @@ function lesSidensVarsler() {
 async function lesVarsel(id) {
   for (const x of varsler.liste) if (id === true || x.id === id) x.lest = !x.krever;
   tegnBjelle();
-  try { await varselApi('PUT', { lest: id }); } catch (f) { meld(f.message); }
+  try { await varselApi('PUT', { lest: id }); return true; } catch (f) { meld(f.message); return false; }
+}
+/** «Merk alle som lest». Knappen forsvinner, så fokus flyttes videre: i panelet til neste varsel eller knappen etter bjellen, på varselsiden til varslene. */
+async function lesAlle(iPanelet) {
+  const lagret = lesVarsel(true); // tegner bjellen med en gang
+  if (iPanelet) { ($('#varsel').hidden ? innstKnapp : $('#varsel-panel a, #varsel-knapp')).focus(); lukkBoble(); }
+  const ok = await lagret;
+  if (lesRute().type === 'roller') await vis({ filterEndring: true });
+  if (!iPanelet) ($('#r-krever-t, .r-va-dag') ?? $('#innhold h1'))?.focus();
+  if (ok) meld('Varslene er merket som lest.');
 }
 const VARSEL_KLOSS = { profil: 'arbeid' };
 const KANALER = { epost: 'E-post', nettleser: 'Nettleser' };
@@ -652,7 +661,7 @@ function initVarsler() {
   $('#varsel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); lukkVarsler(); } });
   $('#varsel').addEventListener('focusout', (e) => { if (e.relatedTarget && !e.relatedTarget.closest('#varsel')) lukkVarsler(false); });
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-les-alle]')) lesVarsel(true).then(() => { if (lesRute().type === 'roller') vis({ filterEndring: true }); });
+    if (e.target.closest('[data-les-alle]')) lesAlle(!!e.target.closest('#varsel-panel'));
     if (e.target.closest('#varsel-panel a') || !e.target.closest('#varsel') && e.target.isConnected) lukkVarsler(false);
   });
 }

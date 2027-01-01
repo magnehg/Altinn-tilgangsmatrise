@@ -675,7 +675,7 @@ async function visEposter() {
   const { eposter } = await rapi('GET', 'eposter');
   if (!gyldig()) return;
   sett(h('h1', { class: 'h1', tabindex: '-1' }, T.epTittel), avsnitt(T.epIngress, 'ingress r-ingress'),
-    h('div', { class: 'r-eposter', id: 'r-eposter' }, eposter.map((e) => h('details', { class: 'r-kort' }, h('summary', {}, e.tittel), h('p', { class: 'r-tekst' }, h('strong', {}, `${T.epEmne}: `), e.emne), h('pre', {}, e.tekst)))));
+    h('div', { class: 'r-eposter', id: 'r-eposter' }, eposter.map((e) => h('details', { class: 'r-kort' }, h('summary', { lang: 'no' }, e.tittel), h('p', { class: 'r-tekst' }, h('strong', {}, `${T.epEmne}: `), h('span', { lang: 'no' }, e.emne)), h('pre', { lang: 'no' }, e.tekst)))));
 }
 
 /* ---------- Min side ---------- */
@@ -705,20 +705,21 @@ async function visVarsler() {
     if (!gyldig()) return;
     C.meld(godta ? T.vaGodtatt : T.vaAvslatt);
     await visVarsler();
+    (document.querySelector('#r-krever-t, .r-va-dag') ?? document.querySelector('#innhold h1'))?.focus(); // knappen er borte: videre til neste invitasjon eller varslene
   };
   const rad = (x) => h('li', { class: x.lest ? 'varsel-lest' : null, html: C.varselRad(x) });
   const kort = (...barn) => h('section', { class: 'r-kort r-ms-smal' }, ...barn);
   const krever = liste.filter((x) => x.krever), resten = liste.filter((x) => !x.krever);
   const dager = [...new Set(resten.map((x) => C.varselDag(x.tid)))];
   sett(...msTopp('varsler', antallUleste(liste)),
-    krever.length ? h('section', { class: 'r-kort r-ms-smal r-krever', 'aria-labelledby': 'r-krever-t' }, h('h2', { class: 'r-h2', id: 'r-krever-t' }, T.vaKrever), h('ul', { class: 'varsel-liste' }, krever.map((x) => {
+    krever.length ? h('section', { class: 'r-kort r-ms-smal r-krever', 'aria-labelledby': 'r-krever-t' }, h('h2', { class: 'r-h2', id: 'r-krever-t', tabindex: '-1' }, T.vaKrever), h('ul', { class: 'varsel-liste' }, krever.map((x) => {
       const li = rad(x);
       li.querySelector('a').replaceWith(h('strong', {}, x.tittel));
       li.querySelector('div').append(h('div', { class: 'r-knapperad' }, knapp(T.vaGodta, { klasse: 'primar', aria: `${T.vaGodta}: ${x.tittel}`, onclick: svar(x, true) }), knapp(T.vaAvslaa, { aria: `${T.vaAvslaa}: ${x.tittel}`, onclick: svar(x, false) })));
       return li;
     }))) : null,
     h('div', { class: 'r-ms-smal r-va-linje' }, h('p', { class: 'r-mini' }, T.vaSlettes), resten.some((x) => !x.lest) ? h('button', { type: 'button', class: 'knapp r-knapp sekundar liten', 'data-les-alle': '' }, T.vaLesAlle) : null),
-    resten.length ? kort(...dager.flatMap((d) => [h('h2', { class: 'r-va-dag' }, d), h('ul', { class: 'varsel-liste' }, resten.filter((x) => C.varselDag(x.tid) === d).map(rad))])) : krever.length ? null : kort(avsnitt(T.vaTom, 'r-tekst')));
+    resten.length ? kort(...dager.flatMap((d) => [h('h2', { class: 'r-va-dag', tabindex: '-1' }, d), h('ul', { class: 'varsel-liste' }, resten.filter((x) => C.varselDag(x.tid) === d).map(rad))])) : krever.length ? null : kort(avsnitt(T.vaTom, 'r-tekst')));
 }
 const varselNokkel = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 /** Slår på varsler i denne nettleseren. Kalles bare fra knappen, så spørsmålet fra nettleseren aldri kommer av seg selv. */
@@ -2420,7 +2421,7 @@ async function visLogg(ws) {
     const rader = d.logg.filter((x) => S.loggFilter === 'alle' || x.kategori === S.loggFilter);
     tbody.replaceChildren(...rader.map((x) => h('tr', { 'data-type': x.type },
       h('td', { class: 'r-nowrap' }, dato(x.tid, false), h('br'), h('span', { class: 'r-mini' }, dato(x.tid).split(' ').slice(1).join(' '))),
-      h('td', {}, x.av), h('td', {}, h('strong', {}, x.handling), x.objekt ? ' ' + (x.type.startsWith('redaktor') || x.type === 'eier.overfort' ? x.objekt : `«${x.objekt}»`) : ''), h('td', {}, x.detaljer))));
+      h('td', {}, x.av), h('td', {}, h('strong', { lang: 'no' }, x.handling), x.objekt ? ' ' + (x.type.startsWith('redaktor') || x.type === 'eier.overfort' ? x.objekt : `«${x.objekt}»`) : ''), h('td', { lang: 'no' }, x.detaljer))));
     if (!rader.length) tbody.append(h('tr', {}, h('td', { colspan: '4', class: 'r-tom' }, T.loggTom)));
   };
   tegn();

@@ -128,7 +128,7 @@ export const T = {
   vaTom: 'Ingen varsler ennå.',
   vvTittel: 'Varselvalg',
   vvHva: 'Hva vil du varsles om?',
-  vvTyper: { folger: 'Endringer i det jeg følger', arbeid: 'Arbeidsområdet: invitasjon, ny eier og sletting', andre: 'Andres endringer i profiler og pakker', nyheter: 'Nyheter, tips og triks' },
+  vvTyper: { folger: 'Endringer i det jeg følger', arbeid: 'Arbeidsområdet: invitasjon, ny eier og sletting', andre: 'Andres endringer i profiler og pakker', nyheter: 'Nyheter, tips og triks', brukere: 'Nye brukere' },
   vvKanal: { side: 'På siden', epost: 'E-post', nettleser: 'Nettleser' },
   vvAlltid: 'Alltid',
   vvNettleser: 'Nettleservarsler',

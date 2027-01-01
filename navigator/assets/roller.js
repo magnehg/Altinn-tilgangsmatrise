@@ -757,7 +757,7 @@ async function visVarselvalg() {
   const kort = (id, tittel, ...barn) => h('section', { class: 'r-kort r-ms-smal', 'aria-labelledby': id }, h('h2', { class: 'r-h2', id }, tittel), ...barn);
   sett(...msTopp('varselvalg', antallUleste(liste)),
     kort('r-vv-t', T.vvHva, h('table', { class: 'r-vv' }, h('thead', {}, h('tr', {}, h('td', {}), ['side', 'epost', 'nettleser'].map((k) => h('th', { scope: 'col' }, T.vvKanal[k])))),
-      h('tbody', {}, Object.entries(T.vvTyper).map(([type, tittel]) => h('tr', {}, h('th', { scope: 'row' }, tittel), celle(type, 'side'), celle(type, 'epost', tittel), celle(type, 'nettleser', tittel)))))),
+      h('tbody', {}, Object.entries(T.vvTyper).filter(([type]) => v.valg[type]).map(([type, tittel]) => h('tr', {}, h('th', { scope: 'row' }, tittel), celle(type, 'side'), celle(type, 'epost', tittel), celle(type, 'nettleser', tittel)))))),
     kort('r-vv-e', T.vvKanal.epost, h('div', { class: 'radio-rad', role: 'radiogroup', 'aria-labelledby': 'r-vv-e' }, frekvens('daglig', T.folgDaglig), frekvens('ukentlig', T.folgUkentlig))),
     kort('r-vv-n', T.vvNettleser, avsnitt(status, 'r-tekst'), stottes && Notification.permission !== 'denied' ? knapp(paa ? T.vvSlaaAv : T.vvSlaaPaa, { klasse: paa ? 'sekundar' : 'primar', id: 'r-vv-bryter', onclick: bryter }) : null));
 }

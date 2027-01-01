@@ -28,6 +28,7 @@ const V_TYPER = [
     'arbeid' => ['epost' => null, 'nettleser' => true],
     'andre' => ['epost' => false, 'nettleser' => true],
     'nyheter' => ['epost' => false, 'nettleser' => false],
+    'brukere' => ['epost' => false, 'nettleser' => true], // bare for den som driver nettstedet
 ];
 const V_BEHOLD = 90 * 86400;
 const V_MAKS = 300;           // varsler per konto
@@ -160,6 +161,15 @@ function v_nyhet(array $innlegg, string $av): void
     }
 }
 
+/** Noen logger inn for første gang. Den som driver nettstedet, varsles. Adressen slås opp når varselet vises, så den ikke blir liggende når kontoen slettes. */
+function v_ny_bruker(string $kid): void
+{
+    $drift = r_konto_id(r_drift_epost());
+    if ($kid !== $drift) {
+        v_nytt($drift, 'brukere', ['mal' => 'ny-bruker', 'ikon' => 'person', 'bruker' => $kid, 'lenke' => '#/roller/min-side']);
+    }
+}
+
 /** Endringene i det kontoen følger, siden sist. Ett varsel for hver ting som følges. Kalles av r_varsle() etter hver henting. */
 function v_folger(string $mappe, string $hentet, callable $hentLogg): void
 {
@@ -228,6 +238,7 @@ function v_tekst(array $x, bool $nb = false): array
         'fjernet' => [$t('Du er fjernet fra «{0}»', $ws), $t('Fjernet av {0}', $av)],
         'slettes' => [$t('«{0}» slettes om 30 dager', $ws), $t('Ikke åpnet på 12 måneder. Åpne det for å beholde det.')],
         'slettet' => [$t('«{0}» er slettet', $ws), $av === '' ? $t('Ikke åpnet på 13 måneder') : $t('Slettet av {0}', $av)],
+        'ny-bruker' => [$t('Ny bruker'), r_uten_skadet(fn() => r_konto($x['bruker']))['epost'] ?? $t('Kontoen er slettet')],
         'nyhet' => [$x['navn'], $t($x['ikon'] === 'tips' ? 'Tips og triks' : 'Nyhet')],
         default => [$t(['opprettet' => '{0} er ny', 'slettet' => '{0} er slettet'][$x['mal']] ?? '{0} er endret', $fri($x['navn'])),
             $x['antall'] > 1 ? $t('{0} endringer av {1} i «{2}»', (string) $x['antall'], $av, $ws) : $t('{0} i «{1}»', $av, $ws) . ($x['detaljer'] === '' ? '' : ': ' . $fri($x['detaljer']))],
@@ -293,7 +304,7 @@ function v_rute(string $rute, string $m): ?array
             if ($m === 'PUT') {
                 $b = r_kropp();
                 [$type, $kanal, $paa] = [$b['type'] ?? null, $b['kanal'] ?? null, $b['paa'] ?? null];
-                if (!is_string($type) || !is_string($kanal) || !is_bool(V_TYPER[$type][$kanal] ?? null) || !is_bool($paa)) {
+                if (!is_string($type) || !is_string($kanal) || !is_bool(V_TYPER[$type][$kanal] ?? null) || !is_bool($paa) || ($type === 'brukere' && !r_driver($k))) {
                     throw new RFeil('Ugyldig verdi.', 400, 'felt', ['felt' => 'paa']);
                 }
                 if ($type === 'folger' && $kanal === 'epost' && $paa && !v_valg($k, $type, $kanal) && isset($k['folger'])) {
@@ -305,7 +316,7 @@ function v_rute(string $rute, string $m): ?array
                 $k['_nokkel'] = $innlogging;
             }
             $valg = [];
-            foreach (V_TYPER as $type => $kanaler) {
+            foreach (array_diff_key(V_TYPER, r_driver($k) ? [] : ['brukere' => 1]) as $type => $kanaler) {
                 foreach ($kanaler as $kanal => $std) {
                     $valg[$type][$kanal] = $std === null ? null : v_valg($k, $type, $kanal);
                 }

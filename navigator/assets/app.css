@@ -1105,6 +1105,8 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .merke { margin-right: auto; }
   .merke-navn { font-size: 24px; }
 }
+/* Fire ikoner med bjellen: mindre logo, så de får 44 px fra 360 px og opp */
+@media (max-width: 400px) { .topp-indre:has(.bjelle:not([hidden])) { column-gap: 5px; } .topp-indre:has(.bjelle:not([hidden])) .merke-logo { width: 34px; height: 28px; } .topp-indre:has(.bjelle:not([hidden])) .merke-navn { font-size: 19.5px; } }
 @media (max-width: 359px) { .forside-modus .topp .topp-velg { right: 4px; } .topp-indre:has(> .roller-konto[hidden]) { column-gap: 5px; } .merke-logo { width: 34px; height: 28px; } .merke-navn { font-size: 20px; } }
 .velg-liste { display: none; }
 @media (max-width: 799px) {

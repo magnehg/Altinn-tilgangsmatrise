@@ -37,7 +37,7 @@ require_once __DIR__ . '/bygg-data-lib.php';
 
 const TRINN = ['grunnlag', 'pakker', 'roller', 'ikoner', 'regler', 'bygg'];
 const TRINN_BIT = 100;          // jobber per lagret bit
-const TRINN_VERSJON = 1;        // formatet på arbeidsmappa; en mappe med annet format forkastes
+const TRINN_VERSJON = 2;        // formatet på arbeidsmappa; en mappe med annet format forkastes
 const TRINN_MAKS_BYGGFORSOK = 2; // bygget prøves høyst så mange ganger i en runde (drept av tidsavbrudd/minne)
 
 /* ---------- filer ---------- */
@@ -217,15 +217,9 @@ function trinn_jobber(string $A, string $trinn, array $k): array
     }
     return array_map(static fn(string $u) => match ($trinn) {
         'ikoner' => ['url' => $u, 'type' => 'ikon', 'forsok' => 1, 'tidsavbrudd' => min(30, $tid), 'totaltid' => $tid],
-        'regler' => ['url' => $u, 'reserve' => dirname($u), 'type' => 'json', 'forsok' => 3, 'tidsavbrudd' => min(60, $tid), 'totaltid' => $tid],
+        'regler' => ['url' => $u, 'reserve' => $u . '/rules', 'type' => 'policy', 'forsok' => 3, 'tidsavbrudd' => min(60, $tid), 'totaltid' => $tid],
         default => ['url' => $u, 'type' => 'json', 'raa' => true, 'forsok' => 4, 'tidsavbrudd' => min(60, $tid), 'totaltid' => $tid],
     }, $urler);
-}
-
-/** Det som lagres for ett svar: tekst (pakker, roller), data-URI (ikoner) eller ferdige regler (null = ingen policy). */
-function trinn_verdi(string $trinn, mixed $svar): mixed
-{
-    return $trinn === 'regler' ? ($svar === null ? null : regler_fra_policy($svar)) : $svar;
 }
 
 /**
@@ -254,7 +248,7 @@ function trinn_liste(string $A, string $trinn, array &$r, array $k, array $valg,
         $lagre = [];
         foreach ($bit as $n => $i) {
             if (!isset($ikke[$n]) && !isset($feilet[$jobber[$i]['url']])) {
-                $lagre[$i] = trinn_verdi($trinn, $svar[$n]);
+                $lagre[$i] = $svar[$n];
             }
         }
         if ($lagre) {

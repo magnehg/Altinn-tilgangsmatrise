@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.36.0';
+const APPVERSJON = '0.37.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -1820,6 +1820,7 @@ function gisMerke(k, svg = GIS_IKON[k]) {
 const GF_SVG = {
   virksomhet: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 14.5V2.5h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2.5M4.5 7.5h2.5M4.5 10h2.5M11.5 9h0.5M11.5 11.5h0.5"/></svg>',
   person: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="5" r="2.6"/><path d="M2.8 14.5c0-3 2.3-5 5.2-5s5.2 2 5.2 5z"/></svg>',
+  system: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2"/><path d="M5 14h6M8 11v3"/></svg>',
   alle: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5V3.5h5.5v11M3.5 6h1.5M3.5 8.5h1.5M3.5 11h1.5M0.8 14.5h7"/><circle cx="11.8" cy="6.5" r="1.9"/><path d="M8.8 14.5c0-2.2 1.3-3.8 3-3.8s3 1.6 3 3.8z"/></svg>',
 };
 const GF_GRUPPE = { PrivatePerson: 'person', SelfRegisteredUser: 'person', LegalEntityEnterprise: 'virksomhet', Company: 'virksomhet', BankruptcyEstate: 'virksomhet' };
@@ -1835,6 +1836,37 @@ function gjelderForEl(koder) {
   const liste = alle.length > 1 ? alle.slice(0, -1).join(', ') + ' og ' + alle[alle.length - 1] : alle[0];
   return h('span', { class: 'k-gf', role: 'img', tabindex: '0', 'aria-label': 'Gjelder for ' + liste.toLowerCase(), 'data-boble': 'Gjelder for: ' + alle.join(', ') + '.' },
     bruk.map((g) => h('span', { class: 'k-gf-en', 'data-gf': g }, h('span', { class: 'k-ik', html: GF_SVG[g] }), h('span', { class: 'k-tekst' }, grupper[g].join(', ')))));
+}
+/** Sikkerhetsnivået tjenesten krever av personer og systembrukere, og med «Alle data» også av tjenesteeierens egne systemer.
+ *  Systembrukere har alltid nivå 3 i Altinn, så nivå 4 stopper dem når tjenesteeieren ikke har gjort unntak (niva.system).
+ *  Nivået alene gir ikke tilgang. Ruten for systembrukere er ikke med for Maskinporten-tjenester og samtykker (gis på andre
+ *  måter), og heller ikke når tjenesten bare gjelder privatpersoner. */
+function nivaEl(t, gjelderFor, alle, nr) {
+  const n = t.niva && t.niva.bruker;
+  if (n === undefined || n === null) return null;
+  const rute = (svg, navn, verdi, under) => h('div', {}, h('dt', {}, h('span', { class: 'k-ik', html: svg }), h('span', {}, navn)),
+    h('dd', {}, h('b', {}, verdi), under ? h('span', { class: 'k-niva-under' }, under) : null));
+  const person = n === 4 ? 'BankID, Buypass eller Commfides' : n > 0 ? 'MinID, BankID, Buypass eller Commfides' : 'Alle innloggingsmåter';
+  const stoppet = n > 3 && !(t.niva.system <= 3);
+  const barePersoner = gjelderFor && gjelderFor.length > 0 && gjelderFor.every((k) => GF_GRUPPE[k] === 'person');
+  const medSystem = !['MaskinportenSchema', 'Consent'].includes(t.type) && !barePersoner;
+  const id = 'k-niva-' + nr;
+  return h('div', { class: 'k-slik k-niva' },
+    h('div', { class: 'k-slik-hode' }, h('h3', { class: 'k-lbl' }, 'Sikkerhetsnivå'),
+      h('button', { type: 'button', class: 'k-sp', 'aria-label': 'Hva betyr sikkerhetsnivåene?', 'aria-describedby': id, 'data-boble-fra': id }, '?'),
+      h('span', { id, hidden: true }, [
+        'Nivået sier hvor sikker innloggingen må være.',
+        'Nivå 4: BankID, Buypass eller Commfides.',
+        'Nivå 3: MinID holder.',
+        'Nivå 1 og 2: lavere krav. Også her holder MinID.',
+        'Nivå 0: også innlogging uten fødselsnummer.',
+        'Systembrukere er fagsystemer som logger inn selv. De har alltid nivå 3.',
+      ].map((l) => h('span', { class: 'boble-linje' }, l + ' ')))),
+    h('dl', { class: 'k-niva-ruter' },
+      rute(GF_SVG.person, 'Personer', `Nivå ${n}`, person),
+      medSystem ? rute(GF_SVG.system, 'Systembrukere', stoppet ? 'Stoppes av nivå 4' : 'Kan brukes med riktig tilgang',
+        n < 4 ? null : stoppet ? 'De har alltid nivå 3' : 'Tjenesteeieren har gjort unntak') : null),
+    alle && t.niva.eier !== undefined ? h('p', { class: 'k-niva-eier' }, `Tjenesteeierens egne systemer: nivå ${t.niva.eier}`) : null);
 }
 // Kategoriene som nevnes i linjen «N opplysninger til: …» nederst i «Sentrale», i denne rekkefølgen.
 const REST_KATEGORI = [
@@ -2007,6 +2039,7 @@ function tjenestePanel(d, ktx) {
       : h('h2', { class: 'panel-tittel', tabindex: '-1', lang: paaNorsk(t.id) ? 'no' : null }, tittel),
     beskrEl,
     slikEl,
+    nivaEl(t, gfKoder, alle, nr),
     eierEl,
     gir,
     alle && avvik.length ? h('div', { class: 'varsel k-avvik' }, ikonEl('info'), h('span', {}, avvik.join(' '))) : null,

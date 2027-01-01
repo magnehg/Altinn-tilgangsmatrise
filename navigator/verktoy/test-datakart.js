@@ -3914,6 +3914,13 @@ const grafen = (side) => side.evaluate(() => {
     sjekk('detaljkort: hver linje har typeikon, navn, handlingsikoner uten bakgrunn («X gir rett til å lese og skrive.») og fullmaktsområdet til høyre, høyst 44 px høy',
       rev && rev.type === 'er' && arb && arb.type === 'privatperson' && rev.hl === 'Ansvarlig revisor gir rett til å lese og skrive.' && rev.hlTittel === rev.hl && rev.hvor === 'Fullmakter for revisor'
       && s.rader.filter((r) => !r.skjult).every((r) => r.h <= 44 && r.hlBoks) && rl[0].type === 'er' && rl[0].hvor === 'Enhetsregisteret', JSON.stringify([rev, arb && arb.type, rl[0]]));
+    const niva = await ks.evaluate(async () => {
+      const les = (e) => ({ dt: [...e.querySelectorAll('dt')].map((x) => x.textContent), dd: [...e.querySelectorAll('dd')].map((x) => [...x.children].map((y) => y.textContent).join(' | ')) });
+      const k = document.querySelector('#hoyre .k-niva'), q = k.querySelector('.k-sp');
+      return { ...les(k), navn: q.getAttribute('aria-label'), synlig: q.checkVisibility(), hjelp: document.getElementById(q.getAttribute('aria-describedby')).children.length, eier: !!k.querySelector('.k-niva-eier') };
+    });
+    sjekk('sikkerhetsnivå: nivå 3 for personer, systembrukere kan brukes, «?» som forklarer nivåene, og tjenesteeierens nivå bare i «Alle data»', niva.dt.join() === 'Personer,Systembrukere'
+      && niva.dd[0] === 'Nivå 3 | MinID, BankID, Buypass eller Commfides' && niva.dd[1] === 'Kan brukes med riktig tilgang' && niva.navn === 'Hva betyr sikkerhetsnivåene?' && niva.synlig && niva.hjelp === 6 && !niva.eier, JSON.stringify(niva));
     sjekk('detaljkort: nederst «N opplysninger til: versjon, datoer, kontaktpunkter …» med «Vis alle»', /^\d+ opplysninger til: versjon, datoer, kontaktpunkter, brukertyper.*Vis alle$/.test(s.rest || ''), s.rest);
     await ks.click('.k-flere button');
     const etterVisAlle = await ks.evaluate(() => ({ synlige: [...document.querySelectorAll('#hoyre .k-ogsa li.k-li')].filter((li) => !li.hidden).length, knapp: document.querySelector('.k-flere button').getAttribute('aria-expanded'),
@@ -5314,10 +5321,10 @@ const grafen = (side) => side.evaluate(() => {
     es.on('pageerror', (e) => kfeil.push(e.message));
     await gaaK(es, '#/pakke/a-ordning/ske-arbeidsgiverkontroll');
     await es.waitForSelector('#hoyre .k-slik');
-    const ev = await es.evaluate(() => ({ rekke: document.querySelector('#hoyre .k-gis').checkVisibility(), liste: document.querySelector('#hoyre .k-slik').checkVisibility(), sp: [...document.querySelectorAll('#hoyre .k-sp')].filter((e) => e.checkVisibility()).map((e) => !!e.closest('.k-slik')).join() }));
+    const ev = await es.evaluate(() => ({ rekke: document.querySelector('#hoyre .k-gis').checkVisibility(), liste: document.querySelector('#hoyre .k-slik').checkVisibility(), sp: [...document.querySelectorAll('#hoyre .k-sp')].filter((e) => e.checkVisibility()).map((e) => !!e.closest('.k-slik:not(.k-niva)')).join() }));
     await es.focus('#hoyre .k-slik .k-sp');
     const evB = await es.evaluate(() => { const b = document.querySelector('#boble'); return b && b.checkVisibility() ? b.querySelectorAll('.k-tr').length : 0; });
-    sjekk('ekstra tilgjengelig og detaljert visning: bare listen «Slik gis tilgangen», med én «?» som virker', !ev.rekke && ev.liste && ev.sp === 'true' && evB === 4, JSON.stringify([ev, evB]));
+    sjekk('ekstra tilgjengelig og detaljert visning: bare listen «Slik gis tilgangen», med «?» som virker der og på sikkerhetsnivået', !ev.rekke && ev.liste && ev.sp === 'true,false' && evB === 4, JSON.stringify([ev, evB]));
     // navnene på bryterne og valgene er bare etiketten; forklaringen er beskrivelsen
     await es.keyboard.press('Escape');
     await es.click('#innst-knapp');

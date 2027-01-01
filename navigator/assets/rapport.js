@@ -88,7 +88,7 @@ const KILDETITLER = [
   [/roles\/\{id\}\/packages/, 'Tilgangspakker per rolle', ['pakke', 'rolle', 'egen-rolle', 'arbeidsomrade', 'kart']],
   [/meta\/info\/roles$/, 'Roller', ['rolle', 'pakke', 'egen-rolle', 'arbeidsomrade', 'kart']],
   [/resourcelist/, 'Tjenesteregisterets ressursliste', ['tjeneste', 'eier', 'pakke', 'rolle', 'egen-rolle', 'skreddersydd', 'arbeidsomrade', 'kart']],
-  [/policy\/rules/, 'Policy-regler per tjeneste', ['tjeneste', 'pakke', 'rolle', 'egen-rolle', 'skreddersydd', 'arbeidsomrade', 'kart']],
+  [/\/policy(\/rules)?$/, 'Policy-regler per tjeneste', ['tjeneste', 'pakke', 'rolle', 'egen-rolle', 'skreddersydd', 'arbeidsomrade', 'kart']],
 ];
 /** Seksjonen «Kilder»: Altinns åpne API-er som opplysningene i rapporten bygger på. */
 export function kildeSeksjon(type, urler, hentet) {

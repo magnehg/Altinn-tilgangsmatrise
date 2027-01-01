@@ -13,11 +13,11 @@
  *    og pek henteren dit med NAVIGATOREN_TEST_ALTINN=http://127.0.0.1:<port> (se altinn_url() i bygg-data-lib.php).
  * Styring underveis i <svarmappe>/styring.json (leses ved hvert kall):
  *      {"forsinkelseMs": 20}                    vent så lenge før hvert svar
- *      {"feil": {"/policy/rules": 3}}           de 3 første kallene med denne teksten i stien gir 500
+ *      {"feil": {"/policy": 3}}                 de 3 første kallene med denne teksten i stien gir 500
  *      {"avvis": "/policy"}                     alle kall med denne teksten i stien gir 403
  *      {"kutt": true}                           tjenesteregisteret med bare hver fjerde tjeneste og ingen tjenester i
  *                                               pakke-API-et (stort fall, for maksFall)
- *      {"regelfeil": ["<id>", …]}               policy/rules for disse gir alltid 500, men policyfilen (/policy) finnes
+ *      {"regelfeil": ["<id>", …]}               policyfilen (/policy) for disse gir alltid 500, men policy/rules finnes
  *      {"endret": ["<id>", …]}                  tjenestene i listen over endringer (resource/updated); ellers er den tom
  *      {"endretPakke": ["<urn>", …]}           pakkene i den samme listen
  * Alle kall skrives i <svarmappe>/kall.logg.
@@ -30,6 +30,7 @@ if (PHP_SAPI === 'cli') {
         exit(2);
     }
     require_once __DIR__ . '/bygg-data-lib.php';
+    require_once __DIR__ . '/test-falsk-policy.php';
     [, , $raa, $altinnFil, $ut] = $argv;
     if (!is_dir($ut) && !mkdir($ut, 0700, true)) {
         exit(1);
@@ -71,16 +72,10 @@ if (PHP_SAPI === 'cli') {
             $skriv($a['iconUrl'], base64_decode(substr($a['icon'], strlen($pre))));
         }
     }
-    // Policy-reglene: {"<type>:<verdi>": [handlinger]} tilbake til lista policy/rules gir (én regel per handling og subjekt).
     foreach (json_decode((string) file_get_contents("$raa/rules.json"), true) as $id => $regler) {
-        $liste = [];
-        foreach ($regler as $nokkel => $handlinger) {
-            [$type, $verdi] = explode(':', (string) $nokkel, 2);
-            foreach ($handlinger as $h) {
-                $liste[] = ['action' => ['value' => $h], 'subject' => [['type' => 'urn:altinn:' . $type, 'value' => $verdi]]];
-            }
-        }
-        $skriv(Navigatoren\Bygg\regel_url($id), json_encode($liste, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $url = Navigatoren\Bygg\regel_url($id);
+        $skriv($url, falsk_policy($regler));
+        $skriv($url . '/rules', falske_regler($regler));
     }
     echo count(glob("$ut/*")), " svar laget i $ut\n";
     exit(0);
@@ -146,20 +141,8 @@ if (str_contains($sti, '/resource/updated?')) {
         ...array_map(static fn($urn) => ['subjectUrn' => $urn, 'resourceUrn' => 'urn:altinn:resource:finnes-ikke', 'updatedAt' => gmdate('c'), 'deleted' => false], $styring['endretPakke'] ?? [])]]);
     return true;
 }
-if (preg_match('~/resource/([^/]+)/policy(/rules)?\z~', $sti, $m) && in_array(rawurldecode($m[1]), $styring['regelfeil'] ?? [], true)) {
-    if (isset($m[2])) {
-        http_response_code(500);
-        return true;
-    }
-    // Policyfilen, laget av de samme reglene: én Rule per regel, med subjektet og handlingen i hver sin AnyOf.
-    $treff = static fn(string $kat, string $id, string $v): string => '<x:AnyOf><x:AllOf><x:Match><x:AttributeValue>' . htmlspecialchars($v, ENT_XML1)
-        . '</x:AttributeValue><x:AttributeDesignator AttributeId="' . $id . '" Category="' . $kat . '"/></x:Match></x:AllOf></x:AnyOf>';
-    echo '<?xml version="1.0"?><x:Policy xmlns:x="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17">';
-    foreach (json_decode((string) file_get_contents("$mappe/" . sha1($sti . '/rules')), true) as $r) {
-        echo '<x:Rule Effect="Permit"><x:Target>', $treff('urn:oasis:names:tc:xacml:1.0:subject-category:access-subject', $r['subject'][0]['type'], $r['subject'][0]['value']),
-            $treff('urn:oasis:names:tc:xacml:3.0:attribute-category:action', 'urn:oasis:names:tc:xacml:1.0:action:action-id', $r['action']['value']), '</x:Target></x:Rule>';
-    }
-    echo '</x:Policy>';
+if (preg_match('~/resource/([^/]+)/policy\z~', $sti, $m) && in_array(rawurldecode($m[1]), $styring['regelfeil'] ?? [], true)) {
+    http_response_code(500);
     return true;
 }
 if (!empty($styring['kutt']) && str_ends_with($sti, '/resource/resourcelist')) {

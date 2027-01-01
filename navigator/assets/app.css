@@ -1579,7 +1579,7 @@ span.k-bla { color: var(--l6); }
 html.ekstra-tilgj .k-gis { margin-left: 0; }
 /* «Detaljert visning»: forklaringene som liste («Slik gis tilgangen») i stedet for ikonrekken */
 html:not(.kompakt) .k-gis { display: none; }
-html.kompakt .k-slik { display: none; }
+html.kompakt .k-slik:not(.k-niva) { display: none; }
 .k-slik { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--l4); }
 .k-slik h3 { margin: 0; font-weight: 400; }
 .k-slik-hode { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -1588,6 +1588,15 @@ html.kompakt .k-slik { display: none; }
 .k-slik li { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 15px; }
 .k-slik .k-ik { color: var(--accentInk); }
 .k-slik .k-ik svg { width: 18px; height: 18px; }
+/* Sikkerhetsnivået: én rute for personer og én for systembrukere, under hverandre når det er trangt */
+.k-niva .k-sp { display: inline-block; }
+.k-niva-ruter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 1px; margin: 6px 0 0; border: 1px solid var(--l3); border-radius: 10px; background: var(--l3); overflow: hidden; }
+.k-niva-ruter > div { padding: 10px 14px; background: var(--surface); }
+.k-niva-ruter dt { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.k-niva-ruter dd { margin: 2px 0 0; font-size: 15px; }
+.k-niva-ruter b { display: block; font-weight: 600; }
+.k-niva-under { display: block; font-size: 14px; color: var(--muted); }
+.k-niva-eier { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 html.ekstra-tilgj .k-gis-rekke { justify-content: flex-start; gap: 4px 12px; }
 .k-ik { display: inline-flex; flex: none; }
 .k-ik svg { display: block; }

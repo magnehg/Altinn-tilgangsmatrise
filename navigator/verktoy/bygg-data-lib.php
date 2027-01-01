@@ -64,7 +64,12 @@ const KILDER = [
     AM . 'roles/{id}/packages?variant=' . VARIANT,
     AM . 'accesspackages/package/{id}/resources',
     RR . 'resourcelist',
-    RR . '{id}/policy/rules',
+    RR . '{id}/policy',
+];
+const NIVAER = [
+    'urn:altinn:minimum-authenticationlevel' => 'bruker',
+    'urn:altinn:minimum-authenticationlevel-org' => 'eier',
+    'urn:altinn:minimum-authenticationlevel-systemuser' => 'system',
 ];
 const HANDLINGER = [
     'read' => 'Les', 'write' => 'Skriv', 'sign' => 'Signer', 'subscribe' => 'Abonner', 'delete' => 'Slett',
@@ -82,7 +87,7 @@ const KILDEBESKRIVELSER = [
     [KILDER[2], 'Hvilke tilgangspakker hver rolle gir (varianten KOMM; svaret var likt for alle varianter vi testet).'],
     [KILDER[3], 'Tjenestene hver tilgangspakke er knyttet til i pakke-API-et.'],
     [KILDER[4], 'Tjenesteregisterets ressursliste: alle felt om hver tjeneste (tittel, beskrivelse, eier, type, status, referanser, kontaktpunkter …).'],
-    [KILDER[5], 'Policy-reglene per tjeneste: hvilke subjekter (pakker, roller, org, partytype, tilgangslister …) som får hvilke handlinger.'],
+    [KILDER[5], 'Policy-reglene per tjeneste: hvilke subjekter (pakker, roller, org, partytype, tilgangslister …) som får hvilke handlinger, og sikkerhetsnivået tjenesten krever.'],
 ];
 
 // Norske etiketter for tjenesteregisterets koder.
@@ -403,9 +408,10 @@ function altinn_url(string $url): string
  * Med $valg['frist'] (microtime) startes ingen kall etter fristen, og heller ingen nye forsøk; jobbene som da ikke er
  * ferdige, står i $utsatt (indeksene) og har null i svaret. Kall som allerede går, får gå ferdig (høyst totaltid).
  * Med 'kropp' (JSON) sendes kallet som POST.
- * Med 'reserve' (policy-reglene) hentes policyfilen (XACML) derfra når kallet gir 5xx: Altinns policy/rules svarer fast
- * med feil 500 for rundt 100 tjenester der policyfilen er i orden. Svarer heller ikke den, gjelder feilen som ellers, og neste
- * forsøk prøver begge på nytt.
+ * Type 'policy' henter policyfilen (XACML) og gir {"<type>:<verdi>": [handlinger]} med sikkerhetsnivåene (policy_fra_xacml()).
+ * Gir den 5xx i siste forsøk (eller det siste før fristen), eller kan den ikke leses, hentes reglene fra 'reserve'
+ * (policy/rules, JSON uten nivåene). Svarer heller ikke den, gjelder feilen som ellers. policy/rules kan ikke være førstevalget: det svarer
+ * fast med feil 500 for rundt 100 tjenester.
  * Med $valg['slutt'] (microtime) i tillegg: ingen kall får vare forbi dette tidspunktet, heller ikke et nytt forsøk som
  * startet før fristen. Et kall som blir kuttet av slutt (eller ikke rekker å starte), står i $utsatt, ikke i $harde.
  */
@@ -454,7 +460,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_HTTPHEADER => ['User-Agent: ' . USER_AGENT, 'Accept: application/json', ...(isset($j['sprak']) ? ['Accept-Language: ' . $j['sprak']] : [])],
+            CURLOPT_HTTPHEADER => ['User-Agent: ' . USER_AGENT, 'Accept: ' . ($j['type'] === 'policy' ? '*/*' : 'application/json'), ...(isset($j['sprak']) ? ['Accept-Language: ' . $j['sprak']] : [])],
             // '' = curl ber om alle komprimeringer den kan pakke ut (gzip, br …) og pakker ut selv; svaret blir det samme.
             CURLOPT_ENCODING => '',
             // urllib sitt tidsavbrudd gjelder hver nettoperasjon: tilkobling, og stillstand under lesing.
@@ -548,16 +554,22 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
                 continue;
             }
             $ok = false;
-            if (!empty($reserve[$i])) {
-                $svar[$i] = $feil === '' && $kode === 200 ? regler_fra_xacml((string) $kropp) : null;
-                if ($svar[$i] !== null) {
+            $xacml = $j['type'] === 'policy' && empty($reserve[$i]) && $feil === '' && $kode === 200 ? policy_fra_xacml((string) $kropp) : null;
+            if ($xacml !== null) {
+                $svar[$i] = $xacml;
+                $ok = true;
+            } elseif (!empty($reserve[$i])) {
+                $liste = $feil === '' && $kode === 200 ? json_decode((string) $kropp, true) : null;
+                if (er_liste($liste)) {
+                    $svar[$i] = regler_fra_policy($liste);
                     $viaReserve++;
                     $fremdrift && $fremdrift(++$ferdige);
                     continue;
                 }
                 unset($reserve[$i]);
-                $feil = 'HTTP Error 5xx, og policyfilen kunne ikke leses';
-            } elseif ($feil === '' && $kode >= 500 && isset($j['reserve']) && !isset($reserve[$i])) {
+                $feil = 'policyfilen kunne ikke leses, og policy/rules svarte ikke';
+            } elseif ($feil === '' && $j['type'] === 'policy' && ($kode === 200 || ($kode >= 500 && ($n + 1 >= $j['forsok']
+                || ($frist !== null && microtime(true) + 1.5 * ($n + 1) >= $frist))))) {
                 $reserve[$i] = true;
                 $ko[] = [$i, 0.0, $n];
                 continue;
@@ -608,7 +620,7 @@ function hent_mange(array $jobber, array $valg, int $samtidige = SAMTIDIGE, ?cal
     }
     curl_multi_close($mh);
     if ($viaReserve) {
-        logg($valg, sprintf('Reglene for %d tjenester er lest fra policyfilen (policy/rules svarte med feil).', $viaReserve));
+        logg($valg, sprintf('Reglene for %d tjenester er lest fra policy/rules (policyfilen kunne ikke leses), uten sikkerhetsnivå.', $viaReserve));
     }
     sort($utsatt);
     return $svar;
@@ -663,7 +675,7 @@ function krev_alle(array $harde, string $hva): void
 function regler_fra_xacml(string $xml): ?array
 {
     if (!function_exists('simplexml_load_string')) {
-        return null; // PHP uten utvidelsen xml: feilen fra policy/rules gjelder
+        return null; // PHP uten utvidelsen xml: policy/rules brukes
     }
     $dok = @simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET, 'urn:oasis:names:tc:xacml:3.0:core:schema:wd-17');
     if ($dok === false || $dok->getName() !== 'Policy') {
@@ -700,6 +712,30 @@ function regler_fra_xacml(string $xml): ?array
         foreach ($subjekter as $s) {
             foreach ($handlinger as $h) {
                 $ut[] = ['action' => ['value' => $h], 'subject' => $s];
+            }
+        }
+    }
+    return $ut;
+}
+
+/**
+ * Policyfilen som {"<type>:<verdi>": [handlinger]}, med kravene til sikkerhetsnivå i samme form: "niva:bruker" => ["4"],
+ * "niva:eier" (tjenesteeierens egne systemer) og "niva:system" (eget unntak for systembrukere). null når filen ikke kan leses.
+ */
+function policy_fra_xacml(string $xml): ?array
+{
+    $liste = regler_fra_xacml($xml);
+    if ($liste === null) {
+        return null;
+    }
+    $ut = regler_fra_policy($liste);
+    $dok = simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET, 'urn:oasis:names:tc:xacml:3.0:core:schema:wd-17');
+    foreach ($dok->ObligationExpressions->ObligationExpression ?? [] as $o) {
+        foreach ($o->AttributeAssignmentExpression as $a) {
+            $hvem = NIVAER[(string) $a->attributes()['Category']] ?? null;
+            $n = trim((string) $a->AttributeValue);
+            if ($hvem !== null && preg_match('/^[0-4]\z/', $n)) {
+                $ut['niva:' . $hvem] = [$n];
             }
         }
     }
@@ -755,7 +791,7 @@ function rolle_url(array $r): string
 
 function regel_url(int|string $id): string
 {
-    return RR . rawurlencode((string) $id) . '/policy/rules';
+    return RR . rawurlencode((string) $id) . '/policy';
 }
 
 /** Skriver JSON (eller tekst) atomisk med rettighet 0600. */
@@ -1238,7 +1274,7 @@ function hent_alt(?string $lagre, array $valg): array
     unset($lager, $kjent);
     $hentes = array_values(array_filter($ids, static fn($i) => !array_key_exists($i, $kjente)));
     logg($valg, sprintf('Henter policy-regler for %d tjenester (%d samtidige kall) …', count($hentes), SAMTIDIGE));
-    $svarliste = hent_mange(array_map(static fn($i) => ['url' => regel_url($i), 'reserve' => dirname(regel_url($i)), 'type' => 'json',
+    $svarliste = hent_mange(array_map(static fn($i) => ['url' => regel_url($i), 'reserve' => regel_url($i) . '/rules', 'type' => 'policy',
         'forsok' => 3, 'tidsavbrudd' => 60], $hentes), $valg, SAMTIDIGE, static function (int $n) use ($valg, $hentes): void {
             if ($n % 500 === 0) {
                 logg($valg, sprintf('  %d/%d', $n, count($hentes)));
@@ -1248,12 +1284,11 @@ function hent_alt(?string $lagre, array $valg): array
     $mangler = 0;
     $n = 0;
     foreach ($ids as $i) {
-        $kjent = array_key_exists($i, $kjente);
-        $svar = $kjent ? $kjente[$i] : $svarliste[$n++];
+        $svar = array_key_exists($i, $kjente) ? $kjente[$i] : $svarliste[$n++];
         if ($svar === null) {
             $mangler++;
         } else {
-            $rules[$i] = dikt($kjent ? $svar : regler_fra_policy($svar));
+            $rules[$i] = dikt($svar);
         }
     }
     logg($valg, sprintf('Regler hentet for %d tjenester, %d manglet.', count($rules), $mangler));
@@ -1475,6 +1510,16 @@ function handlingsnavn(string $a): string
 function bygg(array $altinn, array $rules, array $rlist, array $extra): array
 {
     $advarsler = [];
+    // Sikkerhetsnivåene ligger sammen med reglene (policy_fra_xacml()), men er krav til innloggingen og ikke regler.
+    $niva = [];
+    foreach ($rules as $tid => $regel) {
+        foreach (is_array($regel) ? $regel : [] as $k => $v) {
+            if (str_starts_with((string) $k, 'niva:')) {
+                $niva[$tid][substr($k, 5)] = (int) $v[0];
+                unset($rules[$tid][$k]);
+            }
+        }
+    }
     $rl = [];
     foreach ($rlist as $r) {
         $rl[$r['identifier']] = $r;
@@ -1637,7 +1682,7 @@ function bygg(array $altinn, array $rules, array $rlist, array $extra): array
         $tjenester[$tid] = ['tittel' => $tittel, 'beskrivelse' => kort((string) eller(nb(g($r, 'description')), g($e, 'description'), '')),
             'eier' => $eier, 'eierId' => $eid, 'type' => $typ, 'lenke' => $lenke,
             'altinnApp' => $app, 'gjelderFor' => array_values(sann(g($r, 'availableForType')) ? (array) $r['availableForType'] : []),
-            'enkeltvis' => $enkeltvis, 'synlig' => $synlig];
+            'enkeltvis' => $enkeltvis, 'synlig' => $synlig, 'niva' => $niva[$tid] ?? null];
         if ($utfaset($tid, $tittel, $typ)) {
             $utfasede_tjenester[$tid] = true;
         }

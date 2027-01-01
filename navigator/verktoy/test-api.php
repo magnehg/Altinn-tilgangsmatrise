@@ -145,6 +145,14 @@ sjekk('policyfil: Deny og regler uten mottaker gir ingen tilgang', $les($pol('<a
     . '</a:Target></a:Rule><a:Rule Effect="Permit"/><a:Rule Effect="Permit"><a:Target>' . $en($gjor('read')) . '</a:Target></a:Rule>')) === []);
 sjekk('policyfil: ugyldig XML og andre dokumenter gir null', $les('tull') === null && $les('') === null && $les('<html/>') === null);
 
+$plikt = static fn(string $hale, string $n): string => '<a:ObligationExpression><a:AttributeAssignmentExpression Category="urn:altinn:minimum-authenticationlevel'
+    . $hale . '"><a:AttributeValue>' . $n . '</a:AttributeValue></a:AttributeAssignmentExpression></a:ObligationExpression>';
+$niva = static fn(string $x): ?array => Navigatoren\Bygg\policy_fra_xacml($pol('<a:ObligationExpressions>' . $x . '</a:ObligationExpressions>'));
+sjekk('policyfil: sikkerhetsnivå for brukere, tjenesteeieren og systembrukere', $niva($plikt('', '4') . $plikt('-org', ' 3 ') . $plikt('-systemuser', '3'))
+    === ['niva:bruker' => ['4'], 'niva:eier' => ['3'], 'niva:system' => ['3']]);
+sjekk('policyfil: uten krav, med ukjent krav eller ugyldig nivå blir ikke nivået oppgitt', Navigatoren\Bygg\policy_fra_xacml($pol('')) === []
+    && $niva($plikt('-ny', '3') . $plikt('', '5') . $plikt('-org', '')) === [] && Navigatoren\Bygg\policy_fra_xacml('tull') === null);
+
 echo "Hentingen mot en falsk Altinn-tjener\n";
 $svar = sys_get_temp_dir() . '/navigator-test-api-' . bin2hex(random_bytes(4));
 mkdir($svar, 0700);
@@ -163,20 +171,29 @@ for ($i = 0; $i < 50 && !($h = @fsockopen('tcp://' . $falsk)); $i++) {
     usleep(100000);
 }
 $stille = ['logg' => static fn(string $t) => null, 'logg_feil' => static fn(string $t) => null];
+require_once __DIR__ . '/test-falsk-policy.php';
+$enkelRegel = ['rolecode:DAGL' => ['read']];
 foreach (['a', 'b', 'c'] as $id) {
     file_put_contents("$svar/" . sha1(substr(Navigatoren\Bygg\regel_url($id), strlen('https:/'))),
-        '[{"action":{"value":"read"},"subject":[{"type":"urn:altinn:rolecode","value":"DAGL"}]}]');
+        falsk_policy($enkelRegel + ['niva:bruker' => ['4']]));
+    file_put_contents("$svar/" . sha1(substr(Navigatoren\Bygg\regel_url($id), strlen('https:/')) . '/rules'), falske_regler($enkelRegel));
 }
 $regler = static function (string $id, array $styring) use ($svar, $stille, &$harde): mixed {
     file_put_contents("$svar/styring.json", json_encode($styring));
     file_put_contents("$svar/kall.logg", '');
     $url = Navigatoren\Bygg\regel_url($id);
-    return Navigatoren\Bygg\hent_mange([['url' => $url, 'reserve' => dirname($url), 'type' => 'json', 'forsok' => 2, 'tidsavbrudd' => 5]], $stille, 1, null, $harde)[0];
+    return Navigatoren\Bygg\hent_mange([['url' => $url, 'reserve' => $url . '/rules', 'type' => 'policy', 'forsok' => 2, 'tidsavbrudd' => 5]], $stille, 1, null, $harde)[0];
 };
-// Teksten i «feil» treffer både policy/rules og policyfilen, så 2 er ett mislykket kall til hver.
-$r = $regler('a', ['regelfeil' => ['a'], 'feil' => ['/a/policy' => 2]]);
-sjekk('policyfilen feiler én gang: neste forsøk prøver den på nytt og lykkes', $harde === [] && Navigatoren\Bygg\regler_fra_policy($r) === ['rolecode:DAGL' => ['read']]
-    && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 4, json_encode($harde));
+sjekk('policyfilen gir reglene og sikkerhetsnivået i ett kall', $regler('a', []) === $enkelRegel + ['niva:bruker' => ['4']] && $harde === []
+    && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 1);
+sjekk('policyfilen svarer 500 én gang: den prøves på nytt, så nivået ikke går tapt', $regler('a', ['feil' => ['/a/policy' => 1]]) === $enkelRegel + ['niva:bruker' => ['4']]
+    && $harde === [] && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 2);
+sjekk('policyfilen svarer alltid 500: policy/rules gir reglene, uten nivå', $regler('a', ['regelfeil' => ['a']]) === $enkelRegel && $harde === []
+    && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 3, json_encode($harde));
+unlink("$svar/feilteller.json");
+sjekk('verken policyfilen eller policy/rules svarer: kallet teller som feil', $regler('a', ['feil' => ['/a/policy' => 9]]) === null && count($harde) === 1, json_encode($harde));
+file_put_contents("$svar/" . sha1(substr(Navigatoren\Bygg\regel_url('ulest'), strlen('https:/'))), '<html/>');
+sjekk('en policyfil som ikke kan leses og mangler i policy/rules, teller som feil og gir ikke tomme regler', $regler('ulest', []) === null && count($harde) === 1, json_encode($harde));
 sjekk('404 godtas som tomt', $regler('finnes-ikke', []) === null && $harde === []);
 sjekk('403 prøves på nytt og teller som feil', $regler('a', ['avvis' => '/policy']) === null && count($harde) === 1 && str_contains($harde[0][1], '403')
     && substr_count((string) file_get_contents("$svar/kall.logg"), "\n") === 2, json_encode($harde));
@@ -646,6 +663,7 @@ $ra = hent('GET', '/api/tjeneste/ske-innrapportering-amelding?alle=1')['json']['
 sjekk('alle=1 gir raa med hele posten (språkobjekter beholdt)', ($ra['post']['identifier'] ?? '') === 'ske-innrapportering-amelding'
     && ($ra['post']['title']['nb'] ?? '') === 'Innrapportering A-melding' && ($ra['post']['title']['en'] ?? '') === 'Reporting for A-melding'
     && ($ra['post']['versionId'] ?? 0) === 5004 && ($ra['kilde'] ?? '') === 'tjenesteregisteret');
+sjekk('sikkerhetsnivået tjenesten krever, er med og står ikke blant reglene', ($r['json']['tjeneste']['niva'] ?? null) === ['bruker' => 3, 'eier' => 3] && !str_contains((string) json_encode($ra['regler']), 'niva:'), json_encode($r['json']['tjeneste']['niva'] ?? null));
 sjekk('alle=1 gir alle regler', ($ra['regler']['accesspackage:a-ordning'] ?? []) === ['read', 'subscribe', 'write'] && isset($ra['regler']['rolecode:knuf']));
 $fd = array_column(hent('GET', '/api/tjeneste/digdir-restanser-skatteetaten')['json']['detaljer'] ?? [], null, 'felt');
 sjekk('andre subjekter: tilgangsliste', in_array(['Tilgangsliste', 'digdir:ebevis-samtykke-tilgang', 'Be om samtykke'], $fd['regler']['verdi']['rader'] ?? [], true), json_encode($fd['regler'] ?? null, JSON_UNESCAPED_UNICODE));

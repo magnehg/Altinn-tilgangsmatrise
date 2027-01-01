@@ -280,7 +280,7 @@ function oppd_kallogg(string $type, bool $lyktes, array $kall, ?array $treff): v
 /** Reglene fra forrige vellykkede kjøring (se lagre_regellager() i bygg-data-lib.php). */
 function oppd_regellager(): string
 {
-    return oppd_sti('oppdatering-regler.json');
+    return oppd_sti('oppdatering-policy.json');
 }
 
 /** Tidligste tidspunkt en ny henting kan starte (uten tving). */

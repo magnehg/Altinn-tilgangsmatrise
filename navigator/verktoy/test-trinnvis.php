@@ -19,7 +19,7 @@
  *   - et ping som drepes midt i et trinn: neste ping fortsetter der det slapp, og dataene blir like
  *   - en arbeidsmappe eldre enn maksRundealder forkastes; ?tving=1 starter ny runde
  *   - kall som feiler, prøves igjen i et senere ping; for mange ping med feil gir en feilet runde uten nye data
- *   - policyfilen (XACML) leses når policy/rules gir 500, og en endringssjekk (?tving=endring) henter bare reglene som
+ *   - policy/rules leses når policyfilen (XACML) gir 500, og en endringssjekk (?tving=endring) henter bare reglene som
  *     er endret, i begge modusene, og gir de samme dataene som en full henting
  *   - maksFall avviser nye data med stort fall
  *   - et nytt forsøk som starter like før fristen, kuttes ved tidPerKall + kallTidsavbrudd (hent_mange med 'slutt'),
@@ -47,6 +47,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/bygg-data-lib.php';
+require_once __DIR__ . '/test-falsk-policy.php';
 
 $args = array_values(array_filter(array_slice($argv, 1), static fn($a) => $a !== '--maaling'));
 $MAALING = in_array('--maaling', $argv, true);
@@ -398,7 +399,7 @@ sjekk('?tving=1 midt i en runde: runden forkastes og en ny starter', ($r['json']
 
 /* ---------- feilede kall ---------- */
 echo "\nKall som feiler\n";
-styr(['forsinkelseMs' => 2, 'feil' => ['/resource/resourcelist' => 2, '/policy/rules' => 25]]);
+styr(['forsinkelseMs' => 2, 'feil' => ['/resource/resourcelist' => 2, '/policy' => 25]]);
 $fra = strlen(loggtekst());
 [$r, $st] = ping('?tving=1');
 $runde5 = $r['json']['runde'] ?? '';
@@ -411,8 +412,15 @@ sjekk('… prøves igjen i senere ping og lykkes når tjeneren svarer igjen', ($
 [$n5, $st] = ping_til_ferdig();
 sjekk('policy-kall som feilet (500), ble hentet på nytt, og runden lyktes', ($st['lyktes'] ?? null) === true
     && ($st['sisteFullforteRunde']['id'] ?? '') === $runde5, json_encode($st));
-$avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER);
-sjekk('… med byte-like data', !$avvik, implode(', ', $avvik));
+// Med tidPerKall 1 rekker ikke policyfilen et nytt forsøk, så de opptil 25 som feilet, kommer fra reserven uten nivå.
+$avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", array_diff($FILER, ['tjenester']));
+$fasit5 = json_decode((string) file_get_contents("$TMP/fasit-samlet/tjenester.json"), true);
+$uten5 = 0;
+foreach (json_decode((string) file_get_contents(aktiv_datamappe("$KOPI/data") . '/tjenester.json'), true) as $i => $t) {
+    $uten5 += (int) ($t['niva'] === null && $fasit5[$i]['niva'] !== null);
+    $t === $fasit5[$i] || array_replace($fasit5[$i], ['niva' => null]) === $t || $avvik[] = "tjenester: $i";
+}
+sjekk("… med like data, bortsett fra nivået for de som kom fra reserven ($uten5)", !$avvik && $uten5 <= 25, implode(', ', $avvik));
 
 $konfig(['maksFeiledePing' => 3] + $standard);
 styr(['feil' => ['/resource/resourcelist' => 1000]]);
@@ -430,25 +438,33 @@ sjekk('… de gamle dataene gjelder, arbeidsmappa er ryddet, og feilen står i l
 $r = kall('/api/oppdater', ['X-Oppdater-Nokkel: ' . $NOKKEL]);
 sjekk('etter en feilet runde ventes det (ventEtterFeil)', ($r['json']['status'] ?? '') === 'ikke nødvendig ennå', $r['kropp']);
 
-/* ---------- feil 500 på policy/rules og endringssjekk ---------- */
-echo "\nPolicyfilen som reserve, og endringssjekk\n";
+/* ---------- feil 500 på policyfilen og endringssjekk ---------- */
+echo "\npolicy/rules som reserve, og endringssjekk\n";
 $konfig($standard);
 $antallKall = static fn(): int => count(file("$TMP/svar/kall.logg"));
-$regelkall = static fn(): int => count(preg_grep('~/policy/rules$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES)));
-$lagret = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-regler.json"), true);
-sjekk('reglene fra siste vellykkede runde er lagret (0600)', count($lagret['regler'] ?? []) > 1500 && (fileperms("$TMP/lagring/oppdatering-regler.json") & 0777) === 0600);
+$regelkall = static fn(): int => count(preg_grep('~/policy$~', file("$TMP/svar/kall.logg", FILE_IGNORE_NEW_LINES)));
+$lagret = json_decode((string) file_get_contents("$TMP/lagring/oppdatering-policy.json"), true);
+sjekk('reglene fra siste vellykkede runde er lagret (0600)', count($lagret['regler'] ?? []) > 1500 && (fileperms("$TMP/lagring/oppdatering-policy.json") & 0777) === 0600);
 $ider = array_values(array_filter(array_map('strval', array_keys($lagret['regler'])), static fn($i) => $lagret['regler'][$i]));
 $feilende = array_slice($ider, 0, 40);
 styr(['regelfeil' => $feilende]);
 $fra = strlen(loggtekst());
 ping('?tving=1');
 [, $st] = ping_til_ferdig();
-$avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", $FILER);
-sjekk('40 tjenester der policy/rules alltid gir 500: runden lykkes med byte-like data fra policyfilene', ($st['lyktes'] ?? null) === true && !$avvik
-    && ($st['sisteFullforteRunde']['feiledePing'] ?? null) === 0 && str_contains(substr(loggtekst(), $fra), 'er lest fra policyfilen'), implode(', ', $avvik) . json_encode($st));
+// Nivået finnes bare i policyfilen, så tjenester.json skal være lik når det er tatt bort for de 40.
+$fasit40 = json_decode((string) file_get_contents("$TMP/fasit-samlet/tjenester.json"), true);
+foreach ($feilende as $i) {
+    isset($fasit40[$i]) && $fasit40[$i]['niva'] = null;
+}
+$avvik = sammenlign(aktiv_datamappe("$KOPI/data"), "$TMP/fasit-samlet", array_diff($FILER, ['tjenester']));
+json_decode((string) file_get_contents(aktiv_datamappe("$KOPI/data") . '/tjenester.json'), true) === $fasit40 || $avvik[] = 'tjenester';
+sjekk('40 tjenester der policyfilen alltid gir 500: runden lykkes med byte-like data fra policy/rules (uten sikkerhetsnivå)', ($st['lyktes'] ?? null) === true && !$avvik
+    && ($st['sisteFullforteRunde']['feiledePing'] ?? null) === 0 && str_contains(substr(loggtekst(), $fra), 'er lest fra policy/rules'), implode(', ', $avvik) . json_encode($st));
+styr([]);
+ping('?tving=1'); // nivåene for de 40 tilbake i de lagrede svarene
+ping_til_ferdig();
 $for = $regelkall();
 $forAlle = $antallKall();
-styr([]);
 [$r] = ping('?tving=endring');
 [, $st] = ping_til_ferdig();
 $uten = $antallKall() - $forAlle;
@@ -459,7 +475,7 @@ $svarfil = static fn(string $url): string => "$TMP/svar/" . sha1(substr($url, st
 $rfil = $svarfil(regel_url($ider[50]));
 $lfil = $svarfil(RR . 'resourcelist');
 $gammel = [file_get_contents($rfil), file_get_contents($lfil)];
-file_put_contents($rfil, '[{"action":{"value":"read"},"subject":[{"type":"urn:altinn:rolecode","value":"DAGL"}]}]');
+file_put_contents($rfil, \falsk_policy(['rolecode:DAGL' => ['read'], 'niva:bruker' => ['4']]));
 $liste = json_decode($gammel[1]);
 $tittelId = null;
 foreach ($liste as $x) {
@@ -482,7 +498,7 @@ foreach (pakkeliste(json_decode((string) file_get_contents($svarfil(AM . 'access
     }
 }
 foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis' => $standard] as $modus => $cfg) {
-    copy("$TMP/lagring/oppdatering-regler.json", "$TMP/regler-for.json");
+    copy("$TMP/lagring/oppdatering-policy.json", "$TMP/regler-for.json");
     copy("$TMP/lagring/oppdatering-avtrykk.json", "$TMP/avtrykk-for.json");
     $konfig($cfg);
     styr(['endret' => [$ider[50]]]); // pakken finnes bare med det samlede oppslaget
@@ -501,7 +517,7 @@ foreach (['samlet' => ['nokkel' => $NOKKEL, 'minsteAvstand' => 21600], 'trinnvis
         && $kl['kall']['pakker'] === 2 && $kl['kall']['regler'] === 2 && $kl['treff']['pakker'] === 1 && $kl['treff']['regler'] === 1 && $kl['treff']['lister'] === 1
         && $kl['treff']['roller'] === 0 && $kl['treff']['ikoner'] === 0, json_encode($kl));
     copy("$TMP/avtrykk-for.json", "$TMP/lagring/oppdatering-avtrykk.json");
-    copy("$TMP/regler-for.json", "$TMP/lagring/oppdatering-regler.json"); // så begge modusene starter fra det samme
+    copy("$TMP/regler-for.json", "$TMP/lagring/oppdatering-policy.json"); // så begge modusene starter fra det samme
 }
 // En rolle mister den siste pakken sin. Bare rollesjekken finner det.
 $rolle = null;
@@ -532,11 +548,11 @@ foreach ($styrt as $modus => $cfg) {
 file_put_contents($rofil, $gammelRolle);
 sjekk('status: en endringssjekk endrer ikke tidspunktet for siste fulle henting', is_string(status()['sisteFulle'] ?? null)
     && strtotime(status()['sisteFulle']) < strtotime(status()['sisteVellykkede']), json_encode(status()));
-unlink("$TMP/lagring/oppdatering-regler.json");
+unlink("$TMP/lagring/oppdatering-policy.json");
 $for = $regelkall();
 ping('?tving=endring');
 ping_til_ferdig();
-sjekk('endringssjekk uten lagrede regler henter alle', $regelkall() - $for > 1800 && is_file("$TMP/lagring/oppdatering-regler.json"));
+sjekk('endringssjekk uten lagrede regler henter alle', $regelkall() - $for > 1800 && is_file("$TMP/lagring/oppdatering-policy.json"));
 [file_put_contents($pfil, $gammelPakke), file_put_contents($rfil, $gammel[0]), file_put_contents($lfil, $gammel[1])];
 styr([]);
 ping('?tving=1');

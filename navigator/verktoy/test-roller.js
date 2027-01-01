@@ -32,7 +32,6 @@
 const { chromium } = require('playwright');
 const { medAdr, adrN } = require('./adresse-hjelp');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
-const { tekstUtenFlate } = require('./tekstflate');
 const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
@@ -70,8 +69,6 @@ const bilde = async (side, navn, helside = true) => {
   const brudd = await tilgjengelighet(side);
   tilgjSjekket++;
   sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
-  const fri = await tekstUtenFlate(side);
-  sjekk(`flate bak teksten: ${navn}`, !fri.length, fri.join(' | '));
   if (!BILDER) return;
   await side.waitForTimeout(500); // innfadingen er ferdig
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });
@@ -1530,7 +1527,8 @@ let server;
   await klar(side);
   sjekk('Utforsk: søk i toppfeltet og områdelisten vises igjen på områdesiden', await side.isVisible('.topp-indre > .sok') && await side.isVisible('.omrader, .omradevelger') && !(await side.isVisible('#roller-konto')));
   await gaa(side, '#/roller/mine');
-  sjekk('mine arbeidsområder (RS06)', /Mine arbeidsområder/.test(await tekst(side, '#innhold .h1')) && /oppvekst/.test(await tekst(side, '.r-wsliste')));
+  sjekk('Min side: arbeidsområdene er en fane, og alle fanene har ikon', /oppvekst/.test(await tekst(side, '.r-wsliste')) && await side.evaluate(() => { const l = [...document.querySelectorAll('.r-ms-faner .r-fane')]; return l.length === 5 && l.every((a) => a.querySelector('.r-ik svg')) && l.filter((a) => a.hasAttribute('aria-current')).map((a) => a.textContent).join() === 'Arbeidsområder'; }));
+  await bilde(side, 'MS-arbeidsomrader', false);
   await bilde(side, 'RS06-mine', false);
   await side.click('#r-logg-ut');
   await side.waitForFunction(() => !localStorage.getItem('navigator-roller-nokkel'));

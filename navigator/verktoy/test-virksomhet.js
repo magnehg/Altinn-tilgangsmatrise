@@ -24,6 +24,13 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
     await p.fill('#v-felt', 'eksempel');
     await p.waitForSelector('.v-treff a');
     sjekk('søket viser treff mens man skriver', await p.locator('.v-treff a').count() === 2 && (await tekst('.v-treff')).includes('Eksempel Handel AS'));
+    await p.selectOption('#v-form', 'KF');
+    sjekk('organisasjonsform: ingen treff sier at det er formen', await p.waitForSelector('#v-treff:has-text("med denne organisasjonsformen")').then(() => true, () => false));
+    await p.selectOption('#v-form', 'AS');
+    sjekk('organisasjonsform: et nytt valg søker på nytt', await p.waitForSelector('.v-treff a').then(() => true, () => false) && await p.locator('.v-treff a').count() === 2);
+    await p.fill('#v-felt', '999999999');
+    sjekk('organisasjonsform: et ukjent nummer skylder ikke på formen', await p.waitForSelector('#v-treff p').then(() => true, () => false) && await tekst('#v-treff') === 'Fant ingen virksomheter.', await tekst('#v-treff'));
+    await p.selectOption('#v-form', '');
     await p.fill('#v-felt', '911 11');
     sjekk('et ufullstendig nummer: si hva som mangler', await p.waitForSelector('#v-treff:has-text("9 sifre")').then(() => true, () => false));
     await p.fill('#v-felt', 'nede');

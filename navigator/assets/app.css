@@ -18,21 +18,23 @@ body {
   overflow-wrap: break-word;
   display: flex; flex-direction: column; min-height: 100vh; /* bunnteksten står nederst også på korte sider */
 }
-/* Bakgrunnsbildet, med ett bilde per tema. Ikke som maske: Safari ser bort fra den når telefonen tar bilde av hele siden, og
- * da dekker fargen alt. Høyden er begrenset av samme grunn (vinduet blir da like høyt som siden). Høy kontrast har ingen bakgrunn.
- * ::before, ikke background-attachment: fixed, som iOS ikke støtter. */
-html:not([data-tema="raster"]) body::before {
-  content: ''; position: fixed; inset: 0; max-height: 1600px; z-index: -1; pointer-events: none;
-  background: url(bakgrunn.svg) center top / cover no-repeat;
+/* Bakgrunnsbildet, med ett bilde per tema. Sløret foran har samme farge som siden: rolig der teksten starter, og bildet toner inn
+ * mot høyre. Ikke som maske: Safari ser bort fra den når telefonen tar bilde av hele siden, og da dekker fargen alt. Høyden er
+ * begrenset av samme grunn (vinduet blir da like høyt som siden). På smale skjermer går teksten helt ut til høyre, så der er det
+ * ikke noe bilde. Høy kontrast har heller ingen bakgrunn. ::before, ikke background-attachment: fixed, som iOS ikke støtter. */
+@media (min-width: 901px) {
+  html:not([data-tema="raster"]) body::before {
+    content: ''; position: fixed; inset: 0; max-height: 1600px; z-index: -1; pointer-events: none;
+    background: var(--slor, linear-gradient(75deg, var(--bg) 52%, color-mix(in srgb, var(--bg) 75%, transparent) 68%, transparent 92%)), var(--bakgrunn, url(bakgrunn.svg)) center top / cover no-repeat;
+  }
+  /* Sider med tekst lenger til høyre: bildet begynner først der teksten slutter (målt fra midten), så den aldri ligger på en mørk node. */
+  body:has(:not(.om-modus, .kart-modus) > .hoyre:not(:empty), .r-side, .om-tekst, .kontakt) { --tekst: 690px; --slor: linear-gradient(90deg, var(--bg) calc(50% + var(--tekst)), transparent calc(50% + var(--tekst) + 200px)); }
+  html.full-bredde body:has(:not(.om-modus, .kart-modus) > .hoyre:not(:empty), .r-side) { --tekst: 930px; }
+  body:has(.om-tekst) { --tekst: 600px; }
+  body:has(.kontakt) { --tekst: 450px; }
+  html[data-tema="kontrollrom"] { --bakgrunn: url(bakgrunn-kontrollrom.svg); }
+  html[data-tema="kartotek"] { --bakgrunn: url(bakgrunn-kartotek.svg); }
 }
-html[data-tema="kontrollrom"] body::before { background-image: url(bakgrunn-kontrollrom.svg); }
-html[data-tema="kartotek"] body::before { background-image: url(bakgrunn-kartotek.svg); }
-/* Tekst rett på bakgrunnsbildet får en halvgjennomsiktig flate bak seg, med myk kant, så mønsteret ikke forstyrrer lesingen */
-:is(.om-tekst, .om-toc, .blokk, .virk, .r-side, .skriv, .ov-topp, .ov-smal-raad, .k-rest, .hoyre > :is(.etikett, .henter), .inn > :is(.h1, .tips-flere, .etikett, .ingress, .slagord, .endr-linje, .enk-status-linje, .enk-filter, .kart-hode)) {
-  --tekstflate: color-mix(in srgb, var(--bg) 88%, transparent);
-  background: var(--tekstflate); box-shadow: 0 0 12px 10px var(--tekstflate);
-}
-.inn.r-side { box-shadow: 0 22px 12px 10px var(--tekstflate); } /* ligger helt inntil menylinjen, så skyggen skal ikke gå opp på den */
 a { color: var(--accent); }
 a:hover { color: var(--ink); }
 button { font: inherit; color: inherit; }

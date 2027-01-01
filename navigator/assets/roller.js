@@ -705,7 +705,7 @@ async function visVarsler() {
     if (!gyldig()) return;
     C.meld(godta ? T.vaGodtatt : T.vaAvslatt);
     await visVarsler();
-    (document.querySelector('#r-krever-t, .r-va-dag') ?? document.querySelector('#innhold h1'))?.focus(); // knappen er borte: videre til neste invitasjon eller varslene
+    if (gyldig() && document.activeElement === document.body) (document.querySelector('#r-krever-t, .r-va-dag') ?? document.querySelector('#innhold h1'))?.focus(); // knappen er borte: videre til neste invitasjon eller varslene
   };
   const rad = (x) => h('li', { class: x.lest ? 'varsel-lest' : null, html: C.varselRad(x) });
   const kort = (...barn) => h('section', { class: 'r-kort r-ms-smal' }, ...barn);

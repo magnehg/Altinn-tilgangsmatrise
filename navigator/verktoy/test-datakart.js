@@ -1061,6 +1061,11 @@ const grafen = (side) => side.evaluate(() => {
     const b1 = await w.evaluate(() => { const l = [...document.querySelectorAll('.kart-g-boks')].filter((b) => [...b.querySelectorAll('.kart-g-linje')].some((x) => x.scrollWidth > x.clientWidth));
       l.forEach((b) => b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return [l.length, l.filter((b) => b.querySelector('.kart-g-navn').dataset.boble && b.matches('[data-boble-rad]')).length]; });
     sjekk('WCAG 1.4.12: navn som kuttes i Datakart ved stor tekstavstand, vises helt i boblen (ingen boble når alt får plass)', uten === 0 && b1[0] > 0 && b1[0] === b1[1], JSON.stringify([uten, b1]));
+    await til('#/pakke/tilgangsstyring-enkeltinstanser');
+    await w.waitForSelector('#hoyre .k-ogsa .hvor');
+    const piler = [];
+    for (const width of [1440, 1100, 390, 320]) { await w.setViewportSize({ width, height: 900 }); piler.push(await w.evaluate(() => { const l = [...document.querySelectorAll('#hoyre .k-ogsa li:not([hidden]) .k-rad')]; return [l.length, l.filter((e) => { const r = e.getBoundingClientRect(), i = e.querySelector('.ikon-boks').getBoundingClientRect(); return Math.abs(r.right - i.right - 6) > 1 || [...e.children].some((c) => { const q = c.getBoundingClientRect(); return !c.matches('.ikon-boks') && q.right > i.left && q.bottom > i.top && q.top < i.bottom; }); }).length]; })); }
+    sjekk('«Gis også av»: pilen står til høyre på alle rader, uten å dekke teksten', piler.every(([n, feil]) => n > 0 && !feil), JSON.stringify(piler));
     await til('#/pakke/lonn');
     await w.waitForSelector('#hoyre .k-ogsa .hvor');
     await w.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });

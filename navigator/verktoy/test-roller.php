@@ -1554,8 +1554,30 @@ $rfc = $drift($VK, '$b = fn($s) => v_fra_b64($s); $d = $b("yfWPiYE-n46HLnH0KqZOF
     . '$pem = "-----BEGIN EC PRIVATE KEY-----\n" . base64_encode(hex2bin("30770201010420") . $d . hex2bin("a00a06082a8648ce3d030107a144034200") . $p) . "\n-----END EC PRIVATE KEY-----";'
     . 'echo v_b64(v_krypter("When I grow up, I want to be a watermelon", $b("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"), $b("BTBZMqHH6r4Tts7J_aSIgg"), openssl_pkey_get_private($pem), $b("DGv6ra1nlYgDCS1FRnbzlw")));');
 sjekk('krypteringen gir svaret i eksemplet i RFC 8291', str_ends_with($rfc, 'yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN'), $rfc);
-touch("$TMP/borte");
+// Prøvevarselet, med en gang og etter ventetid
+$dekk = function () use (&$min, $auth, $TMP, $punkt, $pem): array {
+    $k = base64_decode(json_decode((string) @file_get_contents("$TMP/push.json"), true)['k'] ?? '');
+    [$salt, $deres, $innhold] = [substr($k, 0, 16), substr($k, 21, 65), substr($k, 86)];
+    $ikm = hash_hkdf('sha256', openssl_pkey_derive($pem($deres), $min), 32, "WebPush: info\0" . $punkt($min) . $deres, $auth);
+    return json_decode(rtrim((string) openssl_decrypt(substr($innhold, 0, -16), 'aes-128-gcm', hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt), OPENSSL_RAW_DATA, hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt), substr($innhold, -16)), "\x02"), true) ?? [];
+};
+$prov = fn(mixed $min, array $n): int => hent('POST', '/api/konto/provevarsel', ['minutter' => $min], $n)['status'];
+sjekk('prøvevarsel: krever innlogging, en nettleser med varsler og 0–15 hele minutter', [$prov(0, []), $prov(0, $n2), $prov(-1, $n1), $prov(16, $n1), $prov('1', $n1), $prov(null, $n1)] === [401, 409, 400, 400, 400, 400]);
 unlink("$TMP/push.json");
+sjekk('prøvevarselet sendes med en gang', $prov(0, $n1) === 202 && $vent(fn() => is_file("$TMP/push.json")) && $dekk()['tittel'] === 'Prøvevarsel', json_encode($dekk()));
+unlink("$TMP/push.json");
+$pk = basename((string) current(array_filter(glob("$LAGRING/kontoer/*.json"), fn($f) => str_contains(file_get_contents($f), $V1))), '.json');
+$pf = "$LAGRING/varsler/$pk.json";
+$pt = time() + 2;
+file_put_contents($pf, json_encode(['prove' => $pt] + json_decode(file_get_contents($pf), true)));
+$ptok = fn(int $t): string => "$pk.$t." . hash_hmac('sha256', "prove|$pk|$t", $HEMMELIGHET);
+sjekk('prøvevarselet venter til tiden er inne, og en ugyldig signatur avvises', hent('POST', '/api/konto/provevent', ['token' => "$pk.$pt." . str_repeat('0', 64)])['status'] === 404
+    && hent('POST', '/api/konto/provevent', ['token' => $ptok($pt)])['status'] === 202 && $vent(fn() => is_file("$TMP/push.json")) && filemtime("$TMP/push.json") >= $pt && !isset(json_decode(file_get_contents($pf), true)['prove']));
+unlink("$TMP/push.json");
+hent('POST', '/api/konto/provevent', ['token' => $ptok($pt)]);
+hent('GET', '/api/konto', null, $n1);
+sjekk('et prøvevarsel som er sendt eller erstattet, sendes ikke igjen', !is_file("$TMP/push.json"));
+touch("$TMP/borte");
 hent('POST', "/api/arbeidsomrade/$aid/roller", ['navn' => 'Inspektør', 'pakker' => ['lonn']], $n2);
 sjekk('en nettleser som har sagt fra seg varslene, glemmes', $vent(fn() => hent('GET', '/api/konto/varselvalg', null, $n1)['json']['her'] === false));
 hent('POST', '/api/konto/nettleser', $abb, $n1);

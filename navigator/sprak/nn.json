@@ -616,7 +616,6 @@
  "Rediger innlegg": "Rediger innlegg",
  "Nytt innlegg": "Nytt innlegg",
  "<a class=\"knapp\" href=\"#/tips/ny\">Nytt innlegg</a>": "<a class=\"knapp\" href=\"#/tips/ny\">Nytt innlegg</a>",
- "{0} kl. {1}": "{0} kl. {1}",
  "<strong>Utkast</strong>,": "<strong>Utkast</strong>,",
  "<a class=\"knapp sekundar liten\" href=\"{0}\">Rediger": "<a class=\"knapp sekundar liten\" href=\"{0}\">Rediger",
  "Ingen innlegg ennå.": "Ingen innlegg enno.",
@@ -2928,5 +2927,11 @@
  "Altinn-komponent": "Altinn-komponent",
  "Om-siden": "Om-sida",
  "Tjeneste-id": "Teneste-id",
- "Pakke-id": "Pakke-id"
+ "Pakke-id": "Pakke-id",
+ "Send prøvevarsel": "Send prøvevarsel",
+ "Vent (minutter)": "Vent (minutt)",
+ "Prøvevarselet er sendt.": "Prøvevarselet er sendt.",
+ "Prøvevarselet sendes kl. {0}.": "Prøvevarselet blir sendt kl. {0}.",
+ "Slå på nettleservarsler først.": "Slå på nettlesarvarsel først.",
+ "Skriv et helt tall fra 0 til {0}.": "Skriv eit heilt tal frå 0 til {0}."
 }

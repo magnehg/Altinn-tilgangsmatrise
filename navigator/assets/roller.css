@@ -547,6 +547,9 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .r-vv :is(td, thead th) { width: 108px; text-align: center; }
 .r-vv input { width: 24px; height: 24px; accent-color: var(--accent); }
 .r-vv-kanal { display: none; }
+.r-prove { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--l2); }
+.r-prove .r-felt { width: 84px; }
+.r-prove :is(.r-feil, .r-tekst) { flex-basis: 100%; margin: 0; }
 @media (max-width: 600px) {
   .r-ms-faner .r-fane { padding: 11px 9px; }
   .r-ms-faner { gap: 4px 0; }

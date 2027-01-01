@@ -616,7 +616,6 @@
  "Rediger innlegg": "Edit post",
  "Nytt innlegg": "New post",
  "<a class=\"knapp\" href=\"#/tips/ny\">Nytt innlegg</a>": "<a class=\"knapp\" href=\"#/tips/ny\">New post</a>",
- "{0} kl. {1}": "{0} at {1}",
  "<strong>Utkast</strong>,": "<strong>Draft</strong>,",
  "<a class=\"knapp sekundar liten\" href=\"{0}\">Rediger": "<a class=\"knapp sekundar liten\" href=\"{0}\">Edit",
  "Ingen innlegg ennå.": "No posts yet.",
@@ -2928,5 +2927,11 @@
  "Altinn-komponent": "Altinn component",
  "Om-siden": "the About page",
  "Tjeneste-id": "Service ID",
- "Pakke-id": "Package ID"
+ "Pakke-id": "Package ID",
+ "Send prøvevarsel": "Send test notification",
+ "Vent (minutter)": "Wait (minutes)",
+ "Prøvevarselet er sendt.": "The test notification has been sent.",
+ "Prøvevarselet sendes kl. {0}.": "The test notification will be sent at {0}.",
+ "Slå på nettleservarsler først.": "Turn on browser notifications first.",
+ "Skriv et helt tall fra 0 til {0}.": "Enter a whole number from 0 to {0}."
 }

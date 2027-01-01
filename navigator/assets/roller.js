@@ -755,12 +755,25 @@ async function visVarselvalg() {
     await (paa ? nettleserAv() : nettleserPaa(v.nokkel)).catch((f) => C.meld(f.status ? f.message : T.vvFeilet));
     if (gyldig()) await visVarselvalg();
   };
+  const proveFeil = feilboks('r-prove-feil'), proveOk = h('p', { class: 'r-tekst', role: 'status' });
+  const prove = async (e) => {
+    e.preventDefault();
+    proveOk.textContent = '';
+    const felt = e.target.querySelector('input');
+    try {
+      const { tid } = await rapi('POST', 'konto/provevarsel', { minutter: felt.value === '' ? null : Number(felt.value) });
+      visFeil(proveFeil, null);
+      proveOk.textContent = Number(felt.value) ? T.vvProveKl(tid.slice(11, 16).replace(':', '.')) : T.vvProveSendt;
+    } catch (f) { visFeil(proveFeil, f, f.kode === 'felt' ? felt : null); }
+  };
   const kort = (id, tittel, ...barn) => h('section', { class: 'r-kort r-ms-smal', 'aria-labelledby': id }, h('h2', { class: 'r-h2', id }, tittel), ...barn);
   sett(...msTopp('varselvalg', antallUleste(liste)),
     kort('r-vv-t', T.vvHva, h('table', { class: 'r-vv' }, h('thead', {}, h('tr', {}, h('td', {}), ['side', 'epost', 'nettleser'].map((k) => h('th', { scope: 'col' }, T.vvKanal[k])))),
       h('tbody', {}, Object.entries(T.vvTyper).filter(([type]) => v.valg[type]).map(([type, tittel]) => h('tr', {}, h('th', { scope: 'row' }, tittel), celle(type, 'side'), celle(type, 'epost', tittel), celle(type, 'nettleser', tittel)))))),
     kort('r-vv-e', T.vvKanal.epost, h('div', { class: 'radio-rad', role: 'radiogroup', 'aria-labelledby': 'r-vv-e' }, frekvens('daglig', T.folgDaglig), frekvens('ukentlig', T.folgUkentlig))),
-    kort('r-vv-n', T.vvNettleser, avsnitt(status, 'r-tekst'), stottes && Notification.permission !== 'denied' ? knapp(paa ? T.vvSlaaAv : T.vvSlaaPaa, { klasse: paa ? 'sekundar' : 'primar', id: 'r-vv-bryter', onclick: bryter }) : null));
+    kort('r-vv-n', T.vvNettleser, avsnitt(status, 'r-tekst'), stottes && Notification.permission !== 'denied' ? knapp(paa ? T.vvSlaaAv : T.vvSlaaPaa, { klasse: paa ? 'sekundar' : 'primar', id: 'r-vv-bryter', onclick: bryter }) : null,
+      v.noen ? h('form', { class: 'r-prove', novalidate: true, onsubmit: prove }, h('label', { for: 'r-prove-min' }, T.vvProveVent),
+        h('input', { type: 'number', id: 'r-prove-min', class: 'r-felt', min: '0', max: '15', step: '1', value: '0', inputmode: 'numeric' }), h('button', { type: 'submit', class: 'knapp r-knapp sekundar' }, T.vvProve), proveFeil, proveOk) : null));
 }
 async function visMinSide() {
   const d = await msHent(() => Promise.all([rapi('GET', 'konto'), C.hentFolger(), rapi('GET', 'konto/nytt'), C.hentInnlegg().then((i) => i.innlegg).catch(() => []), C.hentVarsler().catch(() => [])]));

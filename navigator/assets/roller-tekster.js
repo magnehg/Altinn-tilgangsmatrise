@@ -139,6 +139,10 @@ export const T = {
   vvStottesIkke: 'Nettleseren støtter ikke varsler.',
   vvSlaaPaa: 'Slå på',
   vvSlaaAv: 'Slå av',
+  vvProve: 'Send prøvevarsel',
+  vvProveVent: 'Vent (minutter)',
+  vvProveSendt: 'Prøvevarselet er sendt.',
+  vvProveKl: (kl) => `Prøvevarselet sendes kl. ${kl}.`,
   vvFeilet: 'Nettleseren kunne ikke slå på varsler. Prøv igjen senere.',
   tilUtforsk: 'Til Utforsk',
 

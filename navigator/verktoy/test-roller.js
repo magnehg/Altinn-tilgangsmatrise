@@ -1617,6 +1617,9 @@ let server;
     liste = ulest; await gaa(f5, '#/omrader'); await f5.reload(); await klar(f5); await f5.waitForSelector('#varsel-knapp');
     await f5.click('#varsel-knapp'); await f5.focus('#varsel-panel [data-les-alle]'); await f5.keyboard.press('Enter');
     sjekk('WCAG 2.4.3: «Merk alle som lest» i panelet gir beskjed, og fokus går til knappen etter bjellen', await meldt() && await fokus() === 'innst-knapp' && await f5.isHidden('#varsel'), await fokus());
+    liste = ulest.map((x, i) => (i ? x : { ...x, krever: { arbeidsomrade: 'a' } })); await f5.reload(); await klar(f5); await f5.waitForSelector('#varsel-knapp');
+    await f5.click('#varsel-knapp'); await f5.focus('#varsel-panel [data-les-alle]'); await f5.keyboard.press('Enter');
+    sjekk('WCAG 2.4.3: står det igjen en invitasjon i panelet, går fokus til den', await meldt() && await f5.evaluate(() => document.activeElement.matches('#varsel-panel a')), await fokus());
     await f5.unroute('**/api/konto/varsler'); await f5.unroute('**/api/konto/invitasjon');
   }
   // sw.js viser varselet den får

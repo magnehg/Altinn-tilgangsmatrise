@@ -617,10 +617,10 @@ async function lesVarsel(id) {
 /** «Merk alle som lest». Knappen forsvinner, så fokus flyttes videre: i panelet til neste varsel eller knappen etter bjellen, på varselsiden til varslene. */
 async function lesAlle(iPanelet) {
   const lagret = lesVarsel(true); // tegner bjellen med en gang
-  if (iPanelet) { ($('#varsel').hidden ? innstKnapp : $('#varsel-panel a, #varsel-knapp')).focus(); lukkBoble(); }
+  if (iPanelet) { ($('#varsel').hidden ? innstKnapp : $('#varsel-panel a') ?? $('#varsel-knapp')).focus(); lukkBoble(); }
   const ok = await lagret;
   if (lesRute().type === 'roller') await vis({ filterEndring: true });
-  if (!iPanelet) ($('#r-krever-t, .r-va-dag') ?? $('#innhold h1'))?.focus();
+  if (!iPanelet && document.activeElement === document.body) ($('#r-krever-t, .r-va-dag') ?? $('#innhold h1'))?.focus();
   if (ok) meld('Varslene er merket som lest.');
 }
 const VARSEL_KLOSS = { profil: 'arbeid' };
@@ -4520,7 +4520,7 @@ let aktiv = -1;
 /** Kortet til høyre følger siden (sticky). Velges en tjeneste langt nede i listen, gjøres siden høy nok til at kortet kan
  *  starte øverst i vinduet, og det blir stående der når det får flere felt. kortPlass: avstanden fra toppen av kolonnene. */
 let kortPlass = 0;
-const holdKort = () => $('.kolonner').style.setProperty('--kort-bunn', kortPlass ? `${kortPlass + $('#hoyre').offsetHeight}px` : '0');
+const holdKort = () => $('.kolonner').style.setProperty('--kort-bunn', kortPlass ? `${kortPlass + Math.ceil($('#hoyre').getBoundingClientRect().height)}px` : '0');
 /** Samlingene over fullmaktsområdene (Vergemål, Bransje …) og Digitalt dødsbo som passer med søket. Står først i treffene. */
 function samlinger(q) {
   const l = OMRADE_HOVED.flatMap(([gt, navn]) => {

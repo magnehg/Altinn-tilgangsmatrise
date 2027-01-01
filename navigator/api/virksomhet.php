@@ -245,7 +245,8 @@ function v_tilgang(array $D, array $roller): array
     return $ut;
 }
 
-function v_sok(string $q): array
+/** $form: koden for organisasjonsformen treffene skal ha, «UNDER» for bare underenheter, eller tom for alle. */
+function v_sok(string $q, string $form = ''): array
 {
     $q = trim($q);
     $nr = (string) preg_replace('/[\s.]/u', '', $q);
@@ -263,7 +264,17 @@ function v_sok(string $q): array
         return ['treff' => $treff, 'flere' => 0];
     }
     $sporring = '?size=' . V_TREFF . '&navn=' . rawurlencode($q);
-    [$e, $u] = v_hent([$base . 'enheter' . $sporring, $base . 'underenheter' . $sporring]);
+    if (preg_match('/^[A-ZÆØÅ]{2,5}\z/u', $form) !== 1) {
+        $form = '';
+    }
+    $u = $e = [];
+    if ($form === 'UNDER') {
+        [$u] = v_hent([$base . 'underenheter' . $sporring]);
+    } elseif ($form !== '') {
+        [$e] = v_hent([$base . 'enheter' . $sporring . '&organisasjonsform=' . rawurlencode($form)]);
+    } else {
+        [$e, $u] = v_hent([$base . 'enheter' . $sporring, $base . 'underenheter' . $sporring]);
+    }
     if (!is_array($e) || !is_array($u)) {
         v_feilet(false);
     }
@@ -343,5 +354,5 @@ function rute_virksomhet(array $D, ?string $nr): array
         }
         error_log('tilganger.no-virksomhet: ' . $f->getMessage()); // telleren kan ikke lagres: oppslaget virker likevel
     }
-    return $nr === null ? v_sok(param('q')) : v_virksomhet($D, $nr);
+    return $nr === null ? v_sok(param('q'), param('form')) : v_virksomhet($D, $nr);
 }

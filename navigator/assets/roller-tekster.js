@@ -117,6 +117,8 @@ export const T = {
   avmeldKnapp: 'Slå av varslene',
   avmeldt: 'Varsler på e-post er slått av.',
   msOversikt: 'Oversikt',
+  msArbeidsomrader: 'Arbeidsområder',
+  msFavoritter: 'Favoritter',
   vaTittel: 'Varsler',
   vaKrever: 'Krever handling',
   vaGodta: 'Godta',
@@ -281,8 +283,7 @@ export const T = {
   /* ---------- RS06 mine arbeidsområder ---------- */
   innloggetSom: (m) => `Innlogget som ${m}`,
   mineTittel: 'Mine arbeidsområder',
-  mineIngress: (n) => `E-postadressen din er knyttet til ${n === 1 ? 'ett arbeidsområde' : `${tall(n)} arbeidsområder`}. Velg hvilket du vil åpne. Et arbeidsområde er virksomhetens samling av tilgangsprofiler og skreddersydde pakker.`,
-  mineIngen: 'E-postadressen din er ikke knyttet til noe arbeidsområde lenger. Opprett et nytt nedenfor.',
+  mineIngress: 'Et arbeidsområde er virksomhetens samling av tilgangsprofiler og skreddersydde pakker.',
   apne: 'Åpne',
   antallSkreddersydde: (n) => fl(n, 'skreddersydd pakke', 'skreddersydde pakker'),
   glemNettleser: 'Glem i denne nettleseren',

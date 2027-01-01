@@ -186,7 +186,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-mine > div { display: flex; flex-direction: column; gap: 14px; }
 .r-wsliste { display: flex; flex-direction: column; gap: 10px; }
 .r-wskort { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.r-wskort h2 { display: inline; margin-right: 10px; }
+.r-wskort h3 { display: inline; margin-right: 10px; }
 .r-status { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-weight: 700; background: var(--l2); color: var(--text2); white-space: nowrap; }
 .r-status-eier { background: var(--ink); color: var(--surface); }
 .r-status-redaktor { background: var(--accentSoft); color: var(--accentInk); }
@@ -528,7 +528,7 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 /* Min side: fanene Oversikt, Varsler og Varselvalg */
 .r-ms-faner { margin: 0; border-bottom: 1px solid var(--l3); }
 .r-ms-faner .r-fane { padding: 11px 14px; font-size: 16px; }
-.r-ms-antall { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--valgt); color: var(--valgt-tekst); font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.r-ms-antall { display: inline-block; margin-left: 8px; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--valgt); color: var(--valgt-tekst); font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
 .r-ms-smal { max-width: 860px; margin: 0; }
 #innhold:has(> .r-ms-smal) { row-gap: 16px; }
 .r-ms-smal .r-h2 { margin: 0 0 10px; }

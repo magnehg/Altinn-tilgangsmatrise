@@ -100,7 +100,8 @@ const ikon = {
   skjold: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
   klokke: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M11.5 35a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M10 34a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M8.5 33a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M7 32a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path d="M5.5 31a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/></g><path class="kl-flate" d="M4 30a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0Z"/><path class="kl-hull" d="M26.3 14.5H30.7V28.6L40.4 36.2L37.6 39.8L26.3 31Z"/></svg>',
   stjerne: '<svg aria-hidden="true" class="kloss" width="24" height="24" viewBox="0 1 64 64"><g class="kl-side"><path d="M36 9L43.2 26.1 61.7 27.7 47.6 39.8 51.9 57.8 36 48.2 20.1 57.8 24.4 39.8 10.3 27.7 28.8 26.1Z"/><path d="M34.5 8L41.7 25.1 60.2 26.7 46.1 38.8 50.4 56.8 34.5 47.2 18.6 56.8 22.9 38.8 8.8 26.7 27.3 25.1Z"/><path d="M33 7L40.2 24.1 58.7 25.7 44.6 37.8 48.9 55.8 33 46.2 17.1 55.8 21.4 37.8 7.3 25.7 25.8 24.1Z"/><path d="M31.5 6L38.7 23.1 57.2 24.7 43.1 36.8 47.4 54.8 31.5 45.2 15.6 54.8 19.9 36.8 5.8 24.7 24.3 23.1Z"/><path d="M30 5L37.2 22.1 55.7 23.7 41.6 35.8 45.9 53.8 30 44.2 14.1 53.8 18.4 35.8 4.3 23.7 22.8 22.1Z"/></g><path class="kl-flate" d="M28.5 4L35.7 21.1 54.2 22.7 40.1 34.8 44.4 52.8 28.5 43.2 12.6 52.8 16.9 34.8 2.8 22.7 21.3 21.1Z"/></svg>',
-  tannhjul: document.querySelector('#innst-knapp svg')?.outerHTML || '', // samme tannhjul som i toppen
+  tannhjul: document.querySelector('#innst-knapp svg')?.outerHTML || '', // samme tannhjul og bjelle som i toppen
+  bjelle: document.querySelector('#varsel-knapp svg')?.outerHTML || '',
 };
 const ik = (navn) => h('span', { class: 'r-ik', 'aria-hidden': 'true', html: ikon[navn] || C.kloss(navn, 'kl-lys') });
 function knapp(tekst, { klasse = 'sekundar', ikon: i = null, onclick = null, id = null, type = 'button', disabled = false, aria = null, ...rest } = {}) {
@@ -332,7 +333,7 @@ async function visStart() {
       const sist = les(LS.sist);
       const mal = k.arbeidsomrader.find((w) => w.id === sist) || (k.arbeidsomrader.length === 1 ? k.arbeidsomrader[0] : null);
       if (mal) { adr.erstatt(rlenke(mal.id)); return; }
-      return visMineInnhold(k);
+      return await visMineInnhold(k);
     }
   }
   settKonto('ute');
@@ -603,15 +604,15 @@ function folgVenter() {
 async function visFavoritter() {
   C.tittel(T.folgTittel);
   let d;
-  try { d = await C.hentFolger(); } catch (f) { if (f.status !== 401) throw f; glemLokalt(); }
+  let varsler = [];
+  try { [d, varsler] = await Promise.all([C.hentFolger(), C.hentVarsler().catch(() => [])]); } catch (f) { if (f.status !== 401) throw f; glemLokalt(); }
   if (!gyldig()) return;
   if (!d || !d.hyppighet) { settKonto('ute'); return visLoggInn(T.ikkeInnloggetFeil, true); }
   settKonto('inne');
   const rad = (p) => h('li', { class: 'r-kort r-folg' },
     h('div', {}, overlinje(C.typeNavn[p.type], '', TYPEIKON[p.type] ? p.type : null), p.navn ? h('a', { href: C.lenke(p.type, p.id), ...(p.type === 'tjeneste' && tjLang(p.id)) }, p.navn) : h('span', {}, `${p.id} (${T.finnesIkke})`)),
     h('div', { class: 'til-kart', html: C.folgKnapper(p.type, p.id, p.navn || p.id) }));
-  sett(smuler([{ tekst: T.msTittel, href: rlenke('min-side') }, { tekst: T.folgTittel }]),
-    h('h1', { class: 'h1', tabindex: '-1' }, T.folgTittel), avsnitt(T.folgIngress, 'ingress r-ingress'),
+  sett(...msTopp('favoritter', antallUleste(varsler)), h('h2', { class: 'skjult' }, T.folgTittel), avsnitt(T.folgIngress, 'r-tekst'),
     d.punkter.length ? h('ul', { class: 'r-wsliste', id: 'r-folger' }, d.punkter.map(rad)) : avsnitt(T.folgTom, 'r-tekst'),
     h('p', {}, h('a', { href: rlenke('min-side', 'varselvalg') }, T.folgValg)));
 }
@@ -681,10 +682,11 @@ async function visEposter() {
 /* ---------- Min side ---------- */
 /** Overskriften og fanene på Min side. */
 function msTopp(aktiv, antall) {
-  const fane = (id, href, tekst) => h('a', { href, class: 'r-fane', 'aria-current': aktiv === id ? 'page' : null }, tekst);
+  const fane = (id, href, i, ...tekst) => h('a', { href, class: 'r-fane', 'aria-current': aktiv === id ? 'page' : null }, ik(i), h('span', {}, tekst));
   return [h('div', { class: 'r-ms-topp' }, h('h1', { class: 'h1 r-ms-tittel', tabindex: '-1' }, T.msTittel), knapp(T.loggUt, { klasse: 'sekundar r-ms-ut', onclick: loggUt })),
-    h('nav', { class: 'r-faner r-ms-faner', 'aria-label': T.msTittel }, fane('oversikt', rlenke('min-side'), T.msOversikt),
-      fane('varsler', rlenke('min-side', 'varsler'), [T.vaTittel, antall ? h('span', { class: 'r-ms-antall' }, String(antall)) : null]), fane('varselvalg', rlenke('min-side', 'varselvalg'), T.vvTittel))];
+    h('nav', { class: 'r-faner r-ms-faner', 'aria-label': T.msTittel }, fane('oversikt', rlenke('min-side'), 'hjem', T.msOversikt),
+      fane('mine', rlenke('mine'), 'mappe', T.msArbeidsomrader), fane('favoritter', rlenke('favoritter'), 'stjerne', T.msFavoritter),
+      fane('varsler', rlenke('min-side', 'varsler'), 'bjelle', T.vaTittel, antall ? h('span', { class: 'r-ms-antall' }, String(antall)) : null), fane('varselvalg', rlenke('min-side', 'varselvalg'), 'tannhjul', T.vvTittel))];
 }
 const antallUleste = (liste) => liste.filter((x) => !x.lest).length;
 /** Kjører hent() for en side som krever innlogging. null: siden er byttet, eller innloggingen vises i stedet. */
@@ -902,9 +904,11 @@ async function visMine() {
   const k = await rapi('GET', 'konto');
   if (!gyldig()) return;
   skriv(LS.epost, k.kallenavn || k.epost);
-  visMineInnhold(k);
+  await visMineInnhold(k);
 }
-function visMineInnhold(k) {
+async function visMineInnhold(k) {
+  const varsler = await C.hentVarsler().catch(() => []);
+  if (!gyldig()) return;
   settKonto('inne');
   C.tittel(T.mineTittel);
   const feil = feilboks('r-nytt-feil');
@@ -920,16 +924,14 @@ function visMineInnhold(k) {
   h('h2', { class: 'r-h2' }, T.nyttTittel), avsnitt(T.nyttTekst, 'r-tekst'),
   felt({ id: 'r-nytt-navn', etikett: T.nyttNavn, plass: T.nyttNavnEksempel, hjelp: T.nyttNavnHjelp }), feil,
   h('button', { type: 'submit', class: 'knapp r-knapp primar' }, ik('pluss'), h('span', {}, T.opprettArbeidsomrade)));
-  sett(h('div', { class: 'r-smal-side r-mine' },
+  sett(...msTopp('mine', antallUleste(varsler)), h('div', { class: 'r-smal-side r-mine' },
     h('div', {},
-      overlinje(T.innloggetSom(k.epost)),
-      h('h1', { class: 'h1', tabindex: '-1' }, T.mineTittel),
-      avsnitt(k.arbeidsomrader.length ? T.mineIngress(k.arbeidsomrader.length) : T.mineIngen, 'ingress r-ingress'),
+      h('h2', { class: 'skjult' }, T.mineTittel),
+      avsnitt(k.arbeidsomrader.length ? T.mineIngress : T.msIngenArb, 'r-tekst'),
       h('ul', { class: 'r-wsliste' }, k.arbeidsomrader.map((w) => h('li', { class: 'r-kort r-wskort' },
-        h('div', {}, h('h2', { class: 'r-h3' }, w.navn), h('span', { class: 'r-status' }, w.rolle === 'eier' ? T.eier : T.redaktor),
+        h('div', {}, h('h3', { class: 'r-h3' }, w.navn), h('span', { class: 'r-status' }, w.rolle === 'eier' ? T.eier : T.redaktor),
           h('p', { class: 'r-liten r-dempet' }, [T.roller(w.roller), T.antallSkreddersydde(w.pakker), T.sistEndret(dato(w.endret, false))].join(' · '))),
-        lenkeKnapp(T.apne, rlenke(w.id), { klasse: 'primar' })))),
-      h('div', { class: 'r-knapperad' }, lenkeKnapp(T.folgTittel, rlenke('favoritter'), { ikon: 'stjerne' }), knapp(T.glemNettleser, { onclick: loggUt }), knapp(T.loggUt, { onclick: loggUt }))),
+        lenkeKnapp(T.apne, rlenke(w.id), { klasse: 'primar' }))))),
     skjema));
 }
 

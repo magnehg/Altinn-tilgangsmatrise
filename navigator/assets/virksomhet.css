@@ -1,5 +1,5 @@
 /* tilganger.no – #/virksomhet (assets/virksomhet.js). Farger og flater fra temaer.css og app.css. */
-.virk { max-width: 960px; margin: 0 auto; font-size: 17px; line-height: 1.5; }
+.virk { font-size: 17px; line-height: 1.5; }
 .virk :is(small, .v-dus) { font-size: 15px; color: var(--muted); }
 .virk b { font-weight: 600; }
 .virk h2 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; outline: none; overflow-wrap: break-word; }
@@ -11,9 +11,10 @@
 .v-lenke { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .v-lenke:hover { color: var(--ink); }
 
-.v-sok { max-width: 640px; margin-top: 22px; }
+.v-sok { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0 16px; max-width: 960px; margin-top: 22px; }
 .v-sok label { display: block; margin-bottom: 6px; font-weight: 600; }
 .v-sok .felt { width: 100%; height: 54px; padding: 0 16px; font-size: 18px; border-color: var(--i2); }
+#v-treff { grid-column: 1 / -1; }
 #v-treff p { margin-top: 10px; }
 .v-treff { list-style: none; margin: 8px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--l3); border-radius: 10px; }
 .v-treff li + li { border-top: 1px solid var(--l2); }
@@ -117,6 +118,7 @@
 
 @media (max-width: 640px) {
   .virk h2 { font-size: 24px; }
+  .v-sok { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .v-hode .kloss { width: 42px; height: 42px; }
   .v-rolleliste > div { grid-template-columns: minmax(0, 1fr); padding: 4px 0 6px; }
   .v-rolleliste dt { min-height: 32px; }

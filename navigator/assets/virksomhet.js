@@ -4,9 +4,11 @@
 import { orgnr } from './adresse.js';
 
 const VISNINGER = [['kart', 'Samlet'], ['liste', 'Liste']];
+/** Organisasjonsformene det kan søkes i: kodene i Enhetsregisteret. De sjeldne er ikke med, og finnes med «Alle». */
+const FORMER = { AS: 'Aksjeselskap', ASA: 'Allmennaksjeselskap', DA: 'Ansvarlig selskap (DA)', ANS: 'Ansvarlig selskap (ANS)', BRL: 'Borettslag', ESEK: 'Eierseksjonssameie', ENK: 'Enkeltpersonforetak', FLI: 'Forening, lag eller innretning', FYLK: 'Fylkeskommune', IKS: 'Interkommunalt selskap', KOMM: 'Kommune', KF: 'Kommunalt foretak', NUF: 'Norskregistrert utenlandsk foretak', ORGL: 'Organisasjonsledd', SA: 'Samvirkeforetak', SF: 'Statsforetak', STI: 'Stiftelse' };
 const MANGE = 10; // flere underenheter enn dette samles etter område
 let visning = 'kart';
-let sistSok = ''; // så Tilbake fra en virksomhet viser treffene igjen
+let sistSok = '', sistForm = ''; // så Tilbake fra en virksomhet viser treffene igjen
 
 /** Tegner siden. x er hjelperne fra app.js, nr er organisasjonsnummeret i adressen (eller ingenting: bare søket). */
 export async function vis(rot, nr, x) {
@@ -22,17 +24,18 @@ export async function vis(rot, nr, x) {
 
   rot.innerHTML = `<article class="inn virk"><h1 class="h1" tabindex="-1">Finn virksomhet</h1>
 <p class="ingress">Se hva rollene i Enhetsregisteret gir tilgang til i Altinn, person for person.</p>
-<form class="v-sok" role="search" aria-label="Virksomheter"><label for="v-felt">Navn eller organisasjonsnummer</label><input id="v-felt" class="felt" type="search" autocomplete="off" spellcheck="false" maxlength="100"><div id="v-treff" role="status"></div></form>
+<form class="v-sok" role="search" aria-label="Virksomheter"><div><label for="v-felt">Navn eller organisasjonsnummer</label><input id="v-felt" class="felt" type="search" autocomplete="off" spellcheck="false" maxlength="100"></div><div><label for="v-form">Organisasjonsform</label><select id="v-form" class="felt"><option value="">Alle</option>${Object.entries(FORMER).sort((a, b) => sorter(a[1], b[1])).map(([kode, navn]) => `<option value="${kode}">${navn}</option>`).join('')}<option value="UNDER">Underenhet</option></select></div><div id="v-treff" role="status"></div></form>
 <div id="v-side"></div></article>`;
   const felt = $('#v-felt');
   const treff = $('#v-treff');
+  $('#v-form').value = sistForm;
 
   let runde = 0, venter = 0, aapne = false;
   const tegnTreff = ({ treff: l, flere }) => {
     const tall = felt.value.replace(/[\s.]/g, '');
     if (l.length) {
       treff.innerHTML = `<ul class="v-treff">${l.map((e) => `<li><a href="${adresse(e.nr)}"><b>${esc(e.navn)}</b><small>${punkter(e.underenhet ? 'Underenhet' : e.form, e.sted)}</small><small class="v-nr">${orgnr(e.nr)}</small></a></li>`).join('')}</ul>${flere ? `<p class="v-dus">Viser ${fmt(l.length)} treff. Skriv mer for å avgrense.</p>` : ''}`;
-    } else treff.innerHTML = `<p>${/^\d+$/.test(tall) && tall.length !== 9 ? 'Et organisasjonsnummer har 9 sifre.' : 'Fant ingen virksomheter.'}</p>`;
+    } else treff.innerHTML = `<p>${/^\d+$/.test(tall) && tall.length !== 9 ? 'Et organisasjonsnummer har 9 sifre.' : sistForm ? 'Fant ingen virksomheter med denne organisasjonsformen.' : 'Fant ingen virksomheter.'}</p>`;
     const a = treff.querySelectorAll('a');
     if (aapne && a.length) { if (a.length === 1) a[0].click(); else a[0].focus(); }
     aapne = false;
@@ -42,14 +45,16 @@ export async function vis(rot, nr, x) {
     const q = felt.value.trim();
     if (q.length < 2) { treff.innerHTML = ''; return; }
     try {
-      const d = await api('virksomhet', { filtre: false, ekstra: { q } });
+      const d = await api('virksomhet', { filtre: false, ekstra: { q, form: sistForm } });
       if (min === runde && gjelder()) tegnTreff(d);
     } catch (f) {
       if (min === runde && gjelder()) treff.innerHTML = `<p>${esc(f.message)}</p>`;
     }
   };
   // Et nytt søk gjelder en annen virksomhet: den forrige skal ikke stå igjen under treffene.
-  felt.addEventListener('input', () => { sistSok = felt.value; runde++; aapne = false; $('#v-side').hidden = true; treff.innerHTML = ''; clearTimeout(venter); venter = setTimeout(sok, 300); });
+  const nytt = (pause) => { sistSok = felt.value; runde++; aapne = false; $('#v-side').hidden = true; treff.innerHTML = ''; clearTimeout(venter); venter = setTimeout(sok, pause); };
+  felt.addEventListener('input', () => nytt(300));
+  $('#v-form').addEventListener('change', (e) => { sistForm = e.target.value; if (felt.value.trim()) nytt(0); });
   // Treffet er virksomheten siden alt står på: adressen endres ikke, så den vises igjen her.
   treff.addEventListener('click', (e) => {
     const a = e.target.closest('a');

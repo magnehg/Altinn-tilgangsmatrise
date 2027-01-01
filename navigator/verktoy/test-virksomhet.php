@@ -112,7 +112,7 @@ sjekk('søk på navn: enheter og underenheter, og navnene er ikke med store boks
 sjekk('svarene lagres ikke', str_contains(strtolower($hoder), 'cache-control: no-store'), $hoder);
 sjekk('søk på nummer, også med mellomrom', hent('?q=' . rawurlencode('911 111 111'))[1]['treff'][0]['nr'] === '911111111' && hent('?q=966666601')[1]['treff'][0]['underenhet'] === true);
 $form = static fn(string $f): array => hent('?q=' . rawurlencode('prøvevik') . '&form=' . rawurlencode($f))[1]['treff'];
-sjekk('søk etter organisasjonsform: bare kommuner, bare underenheter, og en ukjent kode gir alle', array_column($form('KOMM'), 'nr') === ['911111111'] && array_unique(array_column($form('UNDER'), 'underenhet')) === [true] && count($form('x&y=1')) === 8, [$form('KOMM'), $form('UNDER')]);
+sjekk('søk etter organisasjonsform: bare kommuner, bare underenheter, og en ukjent kode gir alle', array_column($form('KOMM'), 'nr') === ['911111111'] && array_unique(array_column($form('UNDER'), 'underenhet')) === [true] && count($form('XX')) === 8 && count($form('x&y=1')) === 8, [$form('KOMM'), $form('UNDER')]);
 $kall = count(file("$TMP/kall.log"));
 sjekk('et ufullstendig nummer og én bokstav spør ikke registeret', hent('?q=9111')[1]['treff'] === [] && hent('?q=a')[1]['treff'] === [] && count(file("$TMP/kall.log")) === $kall);
 sjekk('registeret svarer ikke: 503 med forklaring', ($x = hent('?q=nede'))[0] === 503 && str_starts_with($x[1]['feil'] ?? '', 'Enhetsregisteret svarer ikke'), $x[3]);

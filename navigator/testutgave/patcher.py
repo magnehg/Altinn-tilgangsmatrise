@@ -85,6 +85,7 @@ ROLLER = [
     ("    if (a === 'min-side') return b === 'varsler' ? await visVarsler() : b === 'varselvalg' ? await visVarselvalg() : await visMinSide();\n",
      "    if (a === 'min-side') return await visFavoritter();\n"),
     # Uten server er det ingen varsler å velge.
+    ("...msTopp('favoritter', antallUleste(varsler)), h('h2', { class: 'skjult' }, T.folgTittel)", "h('h1', { class: 'h1', tabindex: '-1' }, T.folgTittel)"),
     ("h('p', {}, h('a', { href: rlenke('min-side', 'varselvalg') }, T.folgValg))", 'null'),
     ("import { T } from './roller-tekster.js';",
      "import { T } from './roller-tekster.js';\n"

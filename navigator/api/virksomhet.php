@@ -245,7 +245,10 @@ function v_tilgang(array $D, array $roller): array
     return $ut;
 }
 
-/** $form: koden for organisasjonsformen treffene skal ha, «UNDER» for bare underenheter, eller tom for alle. */
+/** Organisasjonsformene det kan søkes i (de samme som i virksomhet.js). «UNDER» er underenhetene. */
+const V_FORMER = ['AS', 'ASA', 'DA', 'ANS', 'BRL', 'ESEK', 'ENK', 'FLI', 'FYLK', 'IKS', 'KOMM', 'KF', 'NUF', 'ORGL', 'SA', 'SF', 'STI', 'UNDER'];
+
+/** $form: en av V_FORMER. Alt annet gir alle formene. */
 function v_sok(string $q, string $form = ''): array
 {
     $q = trim($q);
@@ -264,7 +267,7 @@ function v_sok(string $q, string $form = ''): array
         return ['treff' => $treff, 'flere' => 0];
     }
     $sporring = '?size=' . V_TREFF . '&navn=' . rawurlencode($q);
-    if (preg_match('/^[A-ZÆØÅ]{2,5}\z/u', $form) !== 1) {
+    if (!in_array($form, V_FORMER, true)) {
         $form = '';
     }
     $u = $e = [];

@@ -35,7 +35,7 @@ export async function vis(rot, nr, x) {
     const tall = felt.value.replace(/[\s.]/g, '');
     if (l.length) {
       treff.innerHTML = `<ul class="v-treff">${l.map((e) => `<li><a href="${adresse(e.nr)}"><b>${esc(e.navn)}</b><small>${punkter(e.underenhet ? 'Underenhet' : e.form, e.sted)}</small><small class="v-nr">${orgnr(e.nr)}</small></a></li>`).join('')}</ul>${flere ? `<p class="v-dus">Viser ${fmt(l.length)} treff. Skriv mer for å avgrense.</p>` : ''}`;
-    } else treff.innerHTML = `<p>${/^\d+$/.test(tall) && tall.length !== 9 ? 'Et organisasjonsnummer har 9 sifre.' : sistForm ? 'Fant ingen virksomheter med denne organisasjonsformen.' : 'Fant ingen virksomheter.'}</p>`;
+    } else treff.innerHTML = `<p>${/^\d+$/.test(tall) && tall.length !== 9 ? 'Et organisasjonsnummer har 9 sifre.' : sistForm && !/^\d+$/.test(tall) ? 'Fant ingen virksomheter med denne organisasjonsformen.' : 'Fant ingen virksomheter.'}</p>`;
     const a = treff.querySelectorAll('a');
     if (aapne && a.length) { if (a.length === 1) a[0].click(); else a[0].focus(); }
     aapne = false;

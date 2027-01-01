@@ -411,7 +411,7 @@ function oppdaterBryter() {
     kartV.href = kartAdresse();
     liste.removeAttribute('aria-current');
     kartV.removeAttribute('aria-current');
-    if (!['tilbakemelding', 'eposter', 'min-side', 'favoritter', 'kall', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
+    if (!['tilbakemelding', 'eposter', 'min-side', 'mine', 'favoritter', 'kall', 'retur'].includes(rute.deler[0]) && rute.deler[1] !== 'min-side') roller.setAttribute('aria-current', 'page');
     return;
   }
   if (iKart) {

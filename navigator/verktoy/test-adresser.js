@@ -187,14 +187,15 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     }, [tekster, png]);
   };
   const nk = await nettleser.newContext({ reducedMotion: 'reduce' });
-  await Promise.all([1280, 1600, 1920, 390].map(async (bredde) => {
+  await Promise.all([[1280], [1600], [1920], [1920, true], [390]].map(async ([bredde, full]) => {
     const q = await nk.newPage(), brudd = []; let antall = 0, bilde = false;
     await q.setViewportSize({ width: bredde, height: 900 });
+    await q.addInitScript((f) => localStorage.setItem('navigator-full-bredde', f ? '1' : '0'), full);
     for (const side of ['', 'om', 'kontakt', 'personvern', 'tilgjengelighet', 'virksomhet', 'tips', 'endringer', 'omrader', 'pakker', 'enkelttilganger', 'figurer', 'finnes-ikke', 'pakke/a-ordning', 'tjeneste/ske-arbeidsgiverkontroll', 'rolle/daglig-leder', '#/roller']) {
       await q.goto(BASIS + '/' + side, { waitUntil: 'networkidle' });
       for (const tema of ['petrol', 'kontrollrom', 'kartotek']) { const r = await maal(q, tema); antall += r.antall; bilde ||= r.bilde; if (['', 'virksomhet'].includes(side) && r.bilde !== bredde > 900) brudd.push(`/${side} [${tema}]: bildet ${r.bilde ? 'er med' : 'mangler'}`); brudd.push(...r.brudd.map((x) => `/${side} [${tema}]: ${x}`)); }
     }
-    sjekk(`bakgrunnsbildet (${bredde} px): ${bredde > 900 ? 'teksten har nok kontrast overalt' : 'ikke med på smale skjermer'}`, antall > 100 && !brudd.length && bilde === bredde > 900, `${antall} tekster, bilde ${bilde}: ${brudd.slice(0, 12).join(' | ')}`);
+    sjekk(`bakgrunnsbildet (${bredde} px${full ? ', full sidebredde' : ''}): ${bredde > 900 ? 'teksten har nok kontrast overalt' : 'ikke med på smale skjermer'}`, antall > 100 && !brudd.length && bilde === bredde > 900, `${antall} tekster, bilde ${bilde}: ${brudd.slice(0, 12).join(' | ')}`);
     await q.close();
   }));
   await nettleser.close();

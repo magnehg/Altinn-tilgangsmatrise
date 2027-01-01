@@ -29,6 +29,7 @@ body {
   }
   /* Sider med tekst lenger til høyre: bildet begynner først der teksten slutter (målt fra midten), så den aldri ligger på en mørk node. */
   body:has(:not(.om-modus, .kart-modus) > .hoyre:not(:empty), .r-side, .om-tekst, .kontakt) { --tekst: 690px; --slor: linear-gradient(90deg, var(--bg) calc(50% + var(--tekst)), transparent calc(50% + var(--tekst) + 200px)); }
+  html.full-bredde body:has(:not(.om-modus, .kart-modus) > .hoyre:not(:empty), .r-side) { --tekst: 930px; }
   body:has(.om-tekst) { --tekst: 600px; }
   body:has(.kontakt) { --tekst: 450px; }
   html[data-tema="kontrollrom"] { --bakgrunn: url(bakgrunn-kontrollrom.svg); }

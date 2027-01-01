@@ -186,7 +186,7 @@ textarea.r-felt { height: auto; min-height: 64px; padding: 10px 14px; resize: ve
 .r-mine > div { display: flex; flex-direction: column; gap: 14px; }
 .r-wsliste { display: flex; flex-direction: column; gap: 10px; }
 .r-wskort { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.r-wskort h3 { display: inline; margin-right: 10px; }
+.r-wskort :is(h2, h3) { display: inline; margin-right: 10px; }
 .r-status { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-weight: 700; background: var(--l2); color: var(--text2); white-space: nowrap; }
 .r-status-eier { background: var(--ink); color: var(--surface); }
 .r-status-redaktor { background: var(--accentSoft); color: var(--accentInk); }

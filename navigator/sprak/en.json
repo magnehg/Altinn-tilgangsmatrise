@@ -616,7 +616,6 @@
  "Rediger innlegg": "Edit post",
  "Nytt innlegg": "New post",
  "<a class=\"knapp\" href=\"#/tips/ny\">Nytt innlegg</a>": "<a class=\"knapp\" href=\"#/tips/ny\">New post</a>",
- "{0} kl. {1}": "{0} at {1}",
  "<strong>Utkast</strong>,": "<strong>Draft</strong>,",
  "<a class=\"knapp sekundar liten\" href=\"{0}\">Rediger": "<a class=\"knapp sekundar liten\" href=\"{0}\">Edit",
  "Ingen innlegg ennå.": "No posts yet.",

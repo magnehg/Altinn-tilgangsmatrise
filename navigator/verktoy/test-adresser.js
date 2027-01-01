@@ -95,6 +95,7 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
   const fraPhp = execFileSync('php', ['-r', "define('DATANAVIGATOR_SIDE', true); require $argv[1]; echo str_replace('{rot}', $argv[4], i_adresser(i_innlegg($argv[2], json_decode($argv[3], true))));", path.join(__dirname, '../api/innhold.php'), prove, JSON.stringify(objekter), ROT], { encoding: 'utf8' });
   await p.route('**/api/innlegg', (r) => r.fulfill({ json: { kanSkrive: false, innlegg: [{ id: 'p', kategori: 'tips', tittel: 'Prøve', tekst: prove, objekter, forfatter: 'x', tid: '2026-01-01T00:00:00+00:00' }], tekster: {} } }));
   await p.goto(BASIS + '/tips'); await p.waitForSelector('#h-p');
+  sjekk('innleggene viser dato uten klokkeslett', await p.locator('.tips-meta').innerText() === 'Tips og triks, 1. januar 2026, x', await p.locator('.tips-meta').innerText());
   const lik = await p.evaluate((php) => {
     const k = document.querySelector('article').cloneNode(true), m = document.createElement('div');
     k.querySelectorAll('h2, .tips-meta, .skjult').forEach((e) => e.remove());

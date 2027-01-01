@@ -63,6 +63,9 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil++; console.log(` 
       await p.setViewportSize({ width: w, height: 800 }); await p.goto(B + '/pakkestatus'); await klar();
       const m = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('.ps-mal button')].filter((k) => k.scrollWidth > k.clientWidth).length]);
       sjekk(`${w} px: ingenting stikker ut`, m[0] <= 0 && !m[1], m);
+      await p.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });
+      const kuttet = await p.evaluate(() => [...document.querySelectorAll('.ps-liste .liste-tall')].filter((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().right > e.closest('.ps-liste').getBoundingClientRect().right).length);
+      sjekk(`${w} px: «N av N tjenester» får plass med økt tekstavstand (WCAG 1.4.12)`, !kuttet, kuttet);
     }
     sjekk('ingen feil i konsollen', !konsoll.length, konsoll);
   } catch (e) { sjekk('testen kjørte ferdig', false, e.message); } finally { await nettleser.close(); php.kill(); }

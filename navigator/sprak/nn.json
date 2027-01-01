@@ -2919,5 +2919,14 @@
  "Slik fungerer tilgangsstyringen": "Slik fungerer tilgangsstyringa",
  "Nye brukere": "Nye brukarar",
  "Ny bruker": "Ny brukar",
- "Kontoen er slettet": "Kontoen er sletta"
+ "Kontoen er slettet": "Kontoen er sletta",
+ "Varslene er merket som lest.": "Varsla er merkte som lesne.",
+ "E-post": "E-post",
+ "E-postadresse": "E-postadresse",
+ "Altinn-apper": "Altinn-appar",
+ "Digdir-komponent": "Digdir-komponent",
+ "Altinn-komponent": "Altinn-komponent",
+ "Om-siden": "Om-sida",
+ "Tjeneste-id": "Teneste-id",
+ "Pakke-id": "Pakke-id"
 }

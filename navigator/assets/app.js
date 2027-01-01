@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.34.3';
+const APPVERSJON = '0.34.4';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -612,7 +612,16 @@ function lesSidensVarsler() {
 async function lesVarsel(id) {
   for (const x of varsler.liste) if (id === true || x.id === id) x.lest = !x.krever;
   tegnBjelle();
-  try { await varselApi('PUT', { lest: id }); } catch (f) { meld(f.message); }
+  try { await varselApi('PUT', { lest: id }); return true; } catch (f) { meld(f.message); return false; }
+}
+/** «Merk alle som lest». Knappen forsvinner, så fokus flyttes videre: i panelet til neste varsel eller knappen etter bjellen, på varselsiden til varslene. */
+async function lesAlle(iPanelet) {
+  const lagret = lesVarsel(true); // tegner bjellen med en gang
+  if (iPanelet) { ($('#varsel').hidden ? innstKnapp : $('#varsel-panel a') ?? $('#varsel-knapp')).focus(); lukkBoble(); }
+  const ok = await lagret;
+  if (lesRute().type === 'roller') await vis({ filterEndring: true });
+  if (!iPanelet && document.activeElement === document.body) ($('#r-krever-t, .r-va-dag') ?? $('#innhold h1'))?.focus();
+  if (ok) meld('Varslene er merket som lest.');
 }
 const VARSEL_KLOSS = { profil: 'arbeid' };
 const KANALER = { epost: 'E-post', nettleser: 'Nettleser' };
@@ -652,7 +661,7 @@ function initVarsler() {
   $('#varsel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); lukkVarsler(); } });
   $('#varsel').addEventListener('focusout', (e) => { if (e.relatedTarget && !e.relatedTarget.closest('#varsel')) lukkVarsler(false); });
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-les-alle]')) lesVarsel(true).then(() => { if (lesRute().type === 'roller') vis({ filterEndring: true }); });
+    if (e.target.closest('[data-les-alle]')) lesAlle(!!e.target.closest('#varsel-panel'));
     if (e.target.closest('#varsel-panel a') || !e.target.closest('#varsel') && e.target.isConnected) lukkVarsler(false);
   });
 }
@@ -1959,14 +1968,16 @@ function tjenestePanel(d, ktx) {
       });
       // Knappen trengs bare når teksten faktisk er kortet. Måles på nytt hver gang avsnittet endrer størrelse
       // (smalere vindu, zoom, snudd telefon), så knappen kommer tilbake når teksten ikke lenger får plass.
+      // Egen tekstavstand (WCAG 1.4.12) kan gi flere linjer uten at avsnittet endrer høyde. Det fanges av et usynlig mål som da blir bredere.
+      const maalestokk = h('span', { class: 'k-maalestokk', 'aria-hidden': 'true' }, '0 0');
       const mal = () => {
         if (!p.isConnected || knapp.getAttribute('aria-expanded') !== 'false') return;
         knapp.hidden = p.scrollHeight <= p.clientHeight + 1;
       };
-      if (typeof ResizeObserver === 'function') new ResizeObserver(mal).observe(p);
+      if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(mal); ro.observe(p); ro.observe(maalestokk); }
       else requestAnimationFrame(() => requestAnimationFrame(mal));
       if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(mal); // ny skrift kan bryte teksten annerledes
-      beskrEl.push(knapp);
+      beskrEl.push(knapp, maalestokk);
     }
   }
 
@@ -4509,7 +4520,7 @@ let aktiv = -1;
 /** Kortet til høyre følger siden (sticky). Velges en tjeneste langt nede i listen, gjøres siden høy nok til at kortet kan
  *  starte øverst i vinduet, og det blir stående der når det får flere felt. kortPlass: avstanden fra toppen av kolonnene. */
 let kortPlass = 0;
-const holdKort = () => $('.kolonner').style.setProperty('--kort-bunn', kortPlass ? `${kortPlass + $('#hoyre').offsetHeight}px` : '0');
+const holdKort = () => $('.kolonner').style.setProperty('--kort-bunn', kortPlass ? `${kortPlass + Math.ceil($('#hoyre').getBoundingClientRect().height)}px` : '0');
 /** Samlingene over fullmaktsområdene (Vergemål, Bransje …) og Digitalt dødsbo som passer med søket. Står først i treffene. */
 function samlinger(q) {
   const l = OMRADE_HOVED.flatMap(([gt, navn]) => {

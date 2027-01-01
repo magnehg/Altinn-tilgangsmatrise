@@ -165,5 +165,9 @@
  "{0} i «{1}»",
  "{0}: {1} endringer",
  "Ny tjeneste",
- "Tjenesten er fjernet"
+ "Tjenesten er fjernet",
+ "Kategori",
+ "E-post",
+ "Telefon",
+ "Kontaktside"
 ]

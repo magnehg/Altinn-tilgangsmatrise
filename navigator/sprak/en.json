@@ -2919,5 +2919,14 @@
  "Slik fungerer tilgangsstyringen": "How access management works",
  "Nye brukere": "New users",
  "Ny bruker": "New user",
- "Kontoen er slettet": "The account has been deleted"
+ "Kontoen er slettet": "The account has been deleted",
+ "Varslene er merket som lest.": "The notifications are marked as read.",
+ "E-post": "Email",
+ "E-postadresse": "Email address",
+ "Altinn-apper": "Altinn apps",
+ "Digdir-komponent": "Digdir component",
+ "Altinn-komponent": "Altinn component",
+ "Om-siden": "the About page",
+ "Tjeneste-id": "Service ID",
+ "Pakke-id": "Package ID"
 }

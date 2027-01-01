@@ -157,6 +157,8 @@ class Fil:
         if re.match(r'(?:[\w-]+="|[a-z-]+: ?[^ ]*(?:;|$)|https?:|#|[;:](?! ?$| (?![a-z-]+[:=])[«a-zæøå])|url\(|px\b)', fast) or re.fullmatch(r'[a-z]*-[a-z-]*|[a-z]+-[\w.-]*', fast) or re.search(r'[a-z-]+: [^;]*; [a-z-]+: ', fast):
             return True  # attributter, CSS og klassenavn
         if x.art == 'str':
+            if re.fullmatch(r'[A-ZÆØÅ][a-zæøå]*(?:-[a-zæøå]+)+', raa):
+                return False  # et ord med bindestrek: «E-postadresse», «Tjeneste-id»
             if re.fullmatch(r'[a-z0-9_.:/#?=&+*%,;()\[\]\\|^$@!~-]*', raa) or re.fullmatch(r'[\w./:#?=&%-]*[\d_./#=&-][\w./:#?=&%-]*', raa):
                 return not (re.fullmatch(r'[a-z]+', raa) and (raa in BARE_TEKST or i_ordkall(foran) or ORD_TEKST.search(k[max(0, x.start - 900):x.start]) or self.navn == 'roller-tekster.js' and re.search(r'\w: $', foran)))
             if not fast.startswith('tilganger.no') and re.match(r'\s*(?:[.#\[*:]|[a-z]+[.#\[:>][\w\[-])', raa) and not re.match(r'\s*[.:]\s', raa):

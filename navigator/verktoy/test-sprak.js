@@ -119,6 +119,33 @@ const lik = (a, b) => JSON.stringify(form(a).sort()) === JSON.stringify(form(b).
     sjekk('ukjent adresse: feilsiden vår med status 404', borte.status() === 404 && await lang() === 'nn' && /^Fann ikkje/.test(await p.locator('#innhold h1').innerText()));
     await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
   }
+  {
+    // WCAG 3.1.2: ledeteksten er oversatt, og eksemplene på e-poster er merket som norske
+    await p.goto('about:blank'); await p.goto(BASIS + '/#/tilbakemelding'); await p.waitForSelector('#r-epost');
+    const felt = await p.locator('label[for="r-epost"]').innerText();
+    await p.goto('about:blank'); await p.goto(BASIS + '/#/eposter'); await p.waitForSelector('#r-eposter pre', { state: 'attached' });
+    const umerket = await p.evaluate(() => [...document.querySelectorAll('#r-eposter :is(summary, pre, p > span)')].filter((e) => e.closest('[lang]').lang !== 'no').length);
+    sjekk('WCAG 3.1.2: «Email address» på engelsk, og e-posteksemplene er merket som norske', /^Email address/.test(felt) && !umerket, JSON.stringify([felt, umerket]));
+    // Kontaktpunktene leses etter kolonnenavn, som er oversatt i svaret
+    const kontakt = Object.entries(require('../data/tjenester-detaljer.json')).find(([x, d]) => JSON.stringify(d).includes('contactPoints') && /"kolonner":\["Kategori","E-post","Telefon","Kontaktside"\],"rader":\[\["[^"]*","[^"]+@/.test(JSON.stringify(d)));
+    if (kontakt) {
+      const { j } = await hent('tjeneste/' + kontakt[0], 'en');
+      sjekk('kontaktpunktene har kolonnenavn på engelsk, som koden leser', JSON.stringify(j).includes('["Category","Email","Phone","Contact page"]'), kontakt[0]);
+    }
+    // WCAG 2.5.8: lenker under 24 px høye må ha 24 px mellom midtpunktene
+    const tett = [];
+    for (const l of ['en', 'nn', 'nb']) {
+      await p.context().addCookies([{ name: 'sprak', value: l, url: BASIS }]);
+      await p.goto(BASIS + '/endringer'); await p.waitForSelector('.tl li > div > .endr-under a');
+      tett.push(...await p.evaluate((s) => [...document.querySelectorAll('.tl li > div > a')].flatMap((a) => {
+        const [x, y] = [a, a.parentElement.querySelector('.endr-under a')].map((e) => e && e.getBoundingClientRect());
+        if (!x || !y || !x.height || x.height >= 24 || y.height >= 24) return [];
+        return y.top + y.height / 2 - x.top - x.height / 2 < 24 ? [s + ' ' + a.textContent] : [];
+      }), l));
+    }
+    sjekk('WCAG 2.5.8: lenkene i Endringer står ikke for tett', !tett.length, tett.slice(0, 3).join(' | '));
+    await p.context().addCookies([{ name: 'sprak', value: 'en', url: BASIS }]);
+  }
   await p.goto(BASIS + '/'); await p.waitForSelector('.endr-dagen');
   const [paaEn, paaNn] = [await p.locator('.endr-dagen:not(.forside-tips)').allInnerTexts().then((t) => t.join(' ')), await dagene('nn')];
   sjekk('siste endringer på forsiden er oversatt, også «og» i oppramsinger', /services?/.test(paaEn) && !/ tjenester? | og /.test(paaEn) && /tenester?/.test(paaNn) && !/ tjenester? | and /.test(paaNn), [paaEn, paaNn].join(' | '));

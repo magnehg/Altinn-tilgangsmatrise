@@ -13,6 +13,8 @@
  *   GET    /api/konto/varselvalg     {valg, hyppighet, nokkel (offentlig, til nettleseren), her: varsles denne innloggingen?}
  *   PUT    /api/konto/varselvalg     {type, kanal: epost|nettleser, paa} → som GET
  *   POST   /api/konto/nettleser      {endepunkt, p256dh, auth} slår på varsler i nettleseren. DELETE slår dem av
+ *   POST   /api/konto/provevarsel    {minutter: 0–15} et prøvevarsel til nettleserne til kontoen → {tid}
+ *   POST   /api/konto/provevent      {token} fra serveren til seg selv: fortsetter ventetiden (v_prove())
  *   POST   /api/konto/invitasjon     {arbeidsomrade, godta}
  */
 declare(strict_types=1);
@@ -33,6 +35,7 @@ const V_TYPER = [
 const V_BEHOLD = 90 * 86400;
 const V_MAKS = 300;           // varsler per konto
 const V_MAKS_NETTLESERE = 10;
+const V_PROVE_MAKS = 15;      // minutter et prøvevarsel kan vente
 const V_TTL = 3 * 86400;      // så lenge varselet venter på en nettleser som er av
 /** Meldingstjenestene nettleserne bruker. Bare hit sendes noe, ellers kunne en konto fått serveren til å kalle hvem som helst. */
 const V_TJENESTER = '~^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)/~';
@@ -239,6 +242,7 @@ function v_tekst(array $x, bool $nb = false): array
         'slettes' => [$t('«{0}» slettes om 30 dager', $ws), $t('Ikke åpnet på 12 måneder. Åpne det for å beholde det.')],
         'slettet' => [$t('«{0}» er slettet', $ws), $av === '' ? $t('Ikke åpnet på 13 måneder') : $t('Slettet av {0}', $av)],
         'ny-bruker' => [$t('Ny bruker'), r_uten_skadet(fn() => r_konto($x['bruker']))['epost'] ?? $t('Kontoen er slettet')],
+        'prove' => [$t('Prøvevarsel'), $t('Varslene virker.')],
         'nyhet' => [$x['navn'], $t($x['ikon'] === 'tips' ? 'Tips og triks' : 'Nyhet')],
         default => [$t(['opprettet' => '{0} er ny', 'slettet' => '{0} er slettet'][$x['mal']] ?? '{0} er endret', $fri($x['navn'])),
             $x['antall'] > 1 ? $t('{0} endringer av {1} i «{2}»', (string) $x['antall'], $av, $ws) : $t('{0} i «{1}»', $av, $ws) . ($x['detaljer'] === '' ? '' : ': ' . $fri($x['detaljer']))],
@@ -328,7 +332,7 @@ function v_rute(string $rute, string $m): ?array
                 $nokkel = null;
             }
             return [200, ['valg' => $valg, 'hyppighet' => $k['folger']['hyppighet'] ?? 'daglig', 'nokkel' => $nokkel,
-                'her' => in_array($k['_nokkel'], array_column($k['nettlesere'] ?? [], 'nokkel'), true)]];
+                'noen' => v_nettlesere($k) !== [], 'her' => in_array($k['_nokkel'], array_column($k['nettlesere'] ?? [], 'nokkel'), true)]];
         case 'nettleser':
             r_metode($m, ['POST', 'DELETE']);
             $k = r_innlogget();
@@ -347,6 +351,30 @@ function v_rute(string $rute, string $m): ?array
             $k['nettlesere'] = array_slice($andre, -V_MAKS_NETTLESERE);
             r_lagre_konto($k);
             return [200, ['her' => $m === 'POST']];
+        case 'provevarsel':
+            r_metode($m, ['POST']);
+            $k = r_innlogget();
+            $min = r_kropp()['minutter'] ?? null;
+            if (!is_int($min) || $min < 0 || $min > V_PROVE_MAKS) {
+                throw new RFeil('Skriv et helt tall fra 0 til ' . V_PROVE_MAKS . '.', 400, 'felt', ['felt' => 'minutter']);
+            }
+            if (v_nettlesere($k) === []) {
+                throw new RFeil('Slå på nettleservarsler først.', 409, 'nettleser');
+            }
+            r_grense('prove|' . $k['id'], 20);
+            $tid = time() + 60 * $min;
+            v_lagre($k['id'], ['prove' => $tid] + v_les($k['id'])); // et nytt prøvevarsel erstatter det som venter
+            v_ko(fn() => v_prove($k['id'], $tid));
+            return [202, ['tid' => r_iso($tid)]];
+        case 'provevent':
+            r_metode($m, ['POST']);
+            $t = r_kropp()['token'] ?? null;
+            [$kid, $tid] = is_string($t) ? explode('.', $t) + ['', ''] : ['', ''];
+            if (!is_string($t) || !hash_equals(v_prove_token($kid, (int) $tid), $t)) {
+                throw new RFeil('Ugyldig verdi.', 404, 'ugyldig');
+            }
+            v_ko(fn() => v_prove($kid, (int) $tid));
+            return [202, ['venter' => true]];
         case 'invitasjon':
             r_metode($m, ['POST']);
             return v_svar(r_innlogget(), r_kropp());
@@ -506,6 +534,43 @@ function v_bevis(string $endepunkt, OpenSSLAsymmetricKey $n): string
     $r = substr($der, 4, ord($der[3]));
     $s = substr($der, 6 + strlen($r));
     return $jwt . '.' . v_b64(implode('', array_map(fn($t) => str_pad(ltrim($t, "\0"), 32, "\0", STR_PAD_LEFT), [$r, $s])));
+}
+
+function v_prove_token(string $kid, int $tid): string
+{
+    return "$kid.$tid." . hash_hmac('sha256', "prove|$kid|$tid", r_hemmelighet());
+}
+
+/**
+ * Venter til $tid og sender prøvevarselet. Webhotellet har ikke cron og stopper PHP etter et halvt minutt eller to,
+ * så serveren kaller seg selv hvert 20. sekund. Kalles etter at svaret er levert, uten låsen.
+ */
+function v_prove(string $kid, int $tid): void
+{
+    sleep(max(0, min(20, $tid - time())));
+    r_laas();
+    $v = v_les($kid);
+    $gjelder = ($v['prove'] ?? null) === $tid;
+    if ($gjelder && ($na = time() >= $tid)) {
+        unset($v['prove']);
+        v_lagre($kid, $v);
+    }
+    r_laas_opp();
+    if (!$gjelder) {
+        return; // erstattet av et nyere, eller kontoen er slettet
+    }
+    if ($na) {
+        v_send($kid, ['id' => 'prove', 'mal' => 'prove', 'lenke' => '#/roller/min-side/varselvalg']);
+        return;
+    }
+    $c = curl_init(r_basis_url() . 'api/konto/provevent');
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 5,
+        CURLOPT_POSTFIELDS => r_json(['token' => v_prove_token($kid, $tid)]), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Expect:']]);
+    curl_exec($c);
+    // Uten svar innen 5 sekunder kan kallet likevel være i gang: noen servere svarer først når ventingen er over.
+    if (!in_array(curl_getinfo($c, CURLINFO_RESPONSE_CODE), [202, 0], true) || (curl_errno($c) !== 0 && curl_errno($c) !== CURLE_OPERATION_TIMEDOUT)) {
+        r_feillogg('prøvevarselet stoppet: ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE) . ' ' . curl_error($c));
+    }
 }
 
 /** Sender varselet til nettleserne til kontoen. De som ikke finnes lenger, glemmes. */

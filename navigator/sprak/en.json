@@ -2928,5 +2928,11 @@
  "Altinn-komponent": "Altinn component",
  "Om-siden": "the About page",
  "Tjeneste-id": "Service ID",
- "Pakke-id": "Package ID"
+ "Pakke-id": "Package ID",
+ "Send prøvevarsel": "Send test notification",
+ "Vent (minutter)": "Wait (minutes)",
+ "Prøvevarselet er sendt.": "The test notification has been sent.",
+ "Prøvevarselet sendes kl. {0}.": "The test notification will be sent at {0}.",
+ "Slå på nettleservarsler først.": "Turn on browser notifications first.",
+ "Skriv et helt tall fra 0 til {0}.": "Enter a whole number from 0 to {0}."
 }

@@ -2928,5 +2928,11 @@
  "Altinn-komponent": "Altinn-komponent",
  "Om-siden": "Om-sida",
  "Tjeneste-id": "Teneste-id",
- "Pakke-id": "Pakke-id"
+ "Pakke-id": "Pakke-id",
+ "Send prøvevarsel": "Send prøvevarsel",
+ "Vent (minutter)": "Vent (minutt)",
+ "Prøvevarselet er sendt.": "Prøvevarselet er sendt.",
+ "Prøvevarselet sendes kl. {0}.": "Prøvevarselet blir sendt kl. {0}.",
+ "Slå på nettleservarsler først.": "Slå på nettlesarvarsel først.",
+ "Skriv et helt tall fra 0 til {0}.": "Skriv eit heilt tal frå 0 til {0}."
 }

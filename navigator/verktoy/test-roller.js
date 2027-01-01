@@ -32,7 +32,6 @@
 const { chromium } = require('playwright');
 const { medAdr, adrN } = require('./adresse-hjelp');
 const { tilgjengelighet, axeKilde, beskrivBrudd } = require('./tilgjengelighet');
-const { tekstUtenFlate } = require('./tekstflate');
 const { mobilsjekk, beskrivMobil, ENHETER } = require('./mobil');
 const fs = require('fs');
 const os = require('os');
@@ -70,8 +69,6 @@ const bilde = async (side, navn, helside = true) => {
   const brudd = await tilgjengelighet(side);
   tilgjSjekket++;
   sjekk(`tilgjengelighet: ${navn}`, brudd.length === 0, beskrivBrudd(brudd));
-  const fri = await tekstUtenFlate(side);
-  sjekk(`flate bak teksten: ${navn}`, !fri.length, fri.join(' | '));
   if (!BILDER) return;
   await side.waitForTimeout(500); // innfadingen er ferdig
   await side.screenshot({ path: path.join(BILDER, navn + '.png'), fullPage: helside });

@@ -5,7 +5,6 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { SIDER } = require('./adresse-hjelp');
-const { tekstUtenFlate } = require('./tekstflate');
 
 const BASIS = (process.argv[2] || 'http://127.0.0.1:8765').replace(/\/$/, '');
 const ROT = new URL(BASIS + '/').pathname;
@@ -148,15 +147,56 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
     sjekk(`${h.replace(/\/hemmelig.*/, '/…')} beholder # og står i roten`, (await sti()).startsWith(ROT + '#/'), await sti());
   }
   sjekk('ingen nøkler er sendt til serveren i en adresse', !sendt.some((u) => u.split('#')[0].includes('hemmelig')));
-  for (const bredde of [1280, 390]) {
-    await p.setViewportSize({ width: bredde, height: 900 });
-    const fri = [];
-    for (const side of ['', 'om', 'tips', 'endringer', 'omrader', 'enkelttilganger', 'figurer', 'pakke/a-ordning', 'tjeneste/ske-arbeidsgiverkontroll', 'rolle/daglig-leder']) {
-      await p.goto(BASIS + '/' + side, { waitUntil: 'networkidle' });
-      for (const t of await tekstUtenFlate(p)) fri.push(`/${side}: ${t}`);
+  // Teksten kan stå rett på bakgrunnsbildet. Bildet står stille når siden ruller, så teksten måles mot hele stripen den kan rulle over.
+  const maal = async (q, tema) => {
+    const tekster = await q.evaluate((t) => {
+      if (!document.getElementById('uten-overgang')) { const o = document.createElement('style'); o.id = 'uten-overgang'; o.textContent = '*, ::before, ::after { transition: none !important; }'; document.head.append(o); }
+      document.documentElement.dataset.tema = t;
+      const alfa = (f) => { const m = /(?:rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(f); return f === 'transparent' ? 0 : m ? +m[1] : 1; };
+      const ut = [], g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = g.nextNode(); n; n = g.nextNode()) {
+        const e = n.parentElement;
+        if (!n.textContent.trim() || e.closest('script, style, noscript, .skjult') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const o = document.createRange(); o.selectNodeContents(n); const r = o.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        let a = e;
+        while (a !== document.body && a && alfa(getComputedStyle(a).backgroundColor) < 0.8 && getComputedStyle(a).backgroundImage === 'none' && getComputedStyle(a).borderImageSource === 'none') a = a.parentElement;
+        if (a === document.body) ut.push({ tekst: n.textContent.trim().slice(0, 40), farge: getComputedStyle(e).color, v: r.left, h: r.right });
+      }
+      const stil = document.createElement('style'); stil.id = 'bare-bakgrunn'; stil.textContent = 'body > * { display: none !important; }'; document.head.append(stil);
+      return ut;
+    }, tema);
+    const png = (await q.screenshot()).toString('base64');
+    return q.evaluate(async ([l, bilde]) => {
+      document.getElementById('bare-bakgrunn').remove();
+      const b = new Image(); b.src = 'data:image/png;base64,' + bilde; await b.decode();
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true }); c.drawImage(b, 0, 0);
+      const d = c.getImageData(0, 0, b.width, b.height).data;
+      const lys = (x, i) => [0.2126, 0.7152, 0.0722].reduce((n, v, k) => { const y = x[i + k] / 255; return n + v * (y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4); }, 0);
+      const min = new Float64Array(b.width).fill(1), maks = new Float64Array(b.width);
+      for (let i = 0; i < d.length; i += 4) { const x = (i / 4) % b.width, v = lys(d, i); if (v < min[x]) min[x] = v; if (v > maks[x]) maks[x] = v; }
+      const k = (p, q2) => (Math.max(p, q2) + 0.05) / (Math.min(p, q2) + 0.05);
+      const brudd = [];
+      for (const t of l) {
+        c.fillStyle = t.farge; c.fillRect(0, 0, 1, 1); const f = lys(c.getImageData(0, 0, 1, 1).data, 0);
+        let verst = 99;
+        for (let x = Math.max(0, Math.floor(t.v)); x < Math.min(b.width, Math.ceil(t.h)); x++) verst = Math.min(verst, k(f, min[x]), k(f, maks[x]));
+        if (verst < 4.5) brudd.push(`${t.tekst} ${verst.toFixed(2)}`);
+      }
+      return { antall: l.length, brudd, bilde: Math.max(...maks) - Math.min(...min) > 0.001 };
+    }, [tekster, png]);
+  };
+  const nk = await nettleser.newContext({ reducedMotion: 'reduce' });
+  await Promise.all([1280, 1600, 1920, 390].map(async (bredde) => {
+    const q = await nk.newPage(), brudd = []; let antall = 0, bilde = false;
+    await q.setViewportSize({ width: bredde, height: 900 });
+    for (const side of ['', 'om', 'kontakt', 'personvern', 'tilgjengelighet', 'virksomhet', 'tips', 'endringer', 'omrader', 'pakker', 'enkelttilganger', 'figurer', 'finnes-ikke', 'pakke/a-ordning', 'tjeneste/ske-arbeidsgiverkontroll', 'rolle/daglig-leder', '#/roller']) {
+      await q.goto(BASIS + '/' + side, { waitUntil: 'networkidle' });
+      for (const tema of ['petrol', 'kontrollrom', 'kartotek']) { const r = await maal(q, tema); antall += r.antall; bilde ||= r.bilde; if (['', 'virksomhet'].includes(side) && r.bilde !== bredde > 900) brudd.push(`/${side} [${tema}]: bildet ${r.bilde ? 'er med' : 'mangler'}`); brudd.push(...r.brudd.map((x) => `/${side} [${tema}]: ${x}`)); }
     }
-    sjekk(`ingen tekst ligger rett på bakgrunnsbildet (${bredde} px)`, !fri.length, fri.join(' | '));
-  }
+    sjekk(`bakgrunnsbildet (${bredde} px): ${bredde > 900 ? 'teksten har nok kontrast overalt' : 'ikke med på smale skjermer'}`, antall > 100 && !brudd.length && bilde === bredde > 900, `${antall} tekster, bilde ${bilde}: ${brudd.slice(0, 12).join(' | ')}`);
+    await q.close();
+  }));
   await nettleser.close();
   const uventet = konsoll.filter((x) => !/hemmelig|\/api\//.test(x));
   sjekk('ingen JavaScript-feil eller manglende filer', uventet.length === 0, uventet.join(' | '));

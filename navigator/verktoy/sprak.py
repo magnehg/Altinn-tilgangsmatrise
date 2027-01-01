@@ -24,7 +24,7 @@ NAV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRAK = {'nn': 'nn-NO', 'en': 'en-GB'}
 SITAT = {'en': '‘’'}  # for «» som koden setter rundt et navn
 # Filene med tekst, og modulene de importerer (relative adresser, så hver språkmappe må ha sin egen kopi).
-FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js', 'virksomhet.js']
+FILER = ['app.js', 'kart.js', 'roller.js', 'roller-tekster.js', 'rapport.js', 'innlegg.js', 'virksomhet.js', 'tilgjengelighet.js']
 KOPIER = ['adresse.js', 'logoer.js']
 
 INLINE = re.compile(r'</?(?:a|strong|b|em|code|br)\b[^>]*>|<span data-fast=[^>]*>', re.I)

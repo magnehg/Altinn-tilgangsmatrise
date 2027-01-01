@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.34.5';
+const APPVERSJON = '0.35.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -365,7 +365,7 @@ function lesRute() {
   if (type === 'sok' && a) return { type, q: deler.slice(1).join('/') };
   if (type === 'tips') return ['ny', 'rediger'].includes(a) ? { type, skriv: b || 'ny' } : { type, del: a || null };
   if (type === 'om') return { type, del: a || null };
-  if (['kontakt', 'personvern', 'vilkar'].includes(hs)) return { type };
+  if (['kontakt', 'personvern', 'vilkar', 'tilgjengelighet'].includes(hs)) return { type };
   if (type === 'virksomhet') return { type, id: a || null };
   if (type === 'tilbakemelding' || type === 'eposter') return { type: 'roller', deler: a ? [type, a] : [type] };
   if (type === 'roller') return { type, deler: deler.slice(1).filter((d, i, l) => d !== '' || i < l.length - 1) };
@@ -3950,7 +3950,7 @@ async function visRoller(rute, nr) {
 /* ---------- #/om: Om tjenesten ---------- */
 const OM_DELER = {
   hva: 'Hva tilganger.no er', bak: 'Hvem som står bak', sammenheng: 'Slik henger dataene sammen', dataflyt: 'Slik kommer dataene hit', enkelttilganger: 'Enkelttilganger', roller: 'Roller og tilgangspakker', mangler: 'Kjente mangler',
-  'egne-roller': 'Ditt arbeidsområde', personvern: 'Personvern', lisenser: 'Lisenser',
+  'egne-roller': 'Ditt arbeidsområde', tilgjengelighet: 'Tilgjengelighet', personvern: 'Personvern', lisenser: 'Lisenser',
 };
 /** Lenkene med merkeikon i «Hvem som står bak». */
 const OM_SOSIALE = {
@@ -4095,6 +4095,7 @@ ${seksjon('egne-roller', `<p><a href="#/roller">Ditt arbeidsområde</a> lar en v
 <p>Hver endring føres med tidspunkt og e-postadresse, og vises bare for redaktører. Loggen beholdes i 12 måneder.</p>
 <h3>Lagringstid</h3>
 <p>Arbeidsområdet lagres som en fil på serveren så lenge det er i bruk. Er det ikke åpnet på 12 måneder, varsles redaktørene, og det slettes 30 dager etter. Innloggingslenker slettes etter 24 timer, invitasjoner virker i 7 dager.</p>`)}
+${seksjon('tilgjengelighet', `<p>Vi har som mål å oppfylle alle krav til tilgjengelighet som stilles til offentlige nettsteder, selv om tilganger.no drives av en privatperson. I <a href="#/tilgjengelighet">tilgjengelighetserklæringen</a> ser du hvilke krav som er oppfylt, og hva som ikke er ferdig prøvd.</p>`)}
 ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om tilganger og tjenester, inneholder ingen personopplysninger og krever ingen innlogging.</p>
 <h3>Finn virksomhet</h3>
 <p>Viser navnene på dem som har en rolle i virksomheten. De er offentlige og hentes fra Enhetsregisteret når du slår opp. Vi lagrer dem ikke, og Google Analytics får ikke vite hvem du slår opp.</p>
@@ -4190,6 +4191,22 @@ ${html}
 <p class="ark-dato">Oppdatert 31. desember 2026</p></article></div>`;
   $('#hoyre').innerHTML = '';
   tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: tittel }]);
+}
+/** #/tilgjengelighet: tilgjengelighetserklæringen (tilgjengelighet.js lastes første gang). */
+let erklaeringMod = null;
+async function visErklaering(nr) {
+  if (!erklaeringMod) {
+    erklaeringMod = Promise.all([import('./tilgjengelighet.js'), lastStil('tilgjengelighet.css')]).then(([m]) => m);
+    erklaeringMod.catch(() => { erklaeringMod = null; });
+  }
+  const m = await erklaeringMod;
+  if (nr !== tilstand.teller) return;
+  const [tittel, html] = m.erklaering({ rot: adr.ROT, nyttVinduLenke });
+  $('#innhold').innerHTML = `<div class="inn kontakt ark uu"><article class="om-tekst"><h1 class="h1" tabindex="-1">${tittel.replace(/erklæring$/, '&shy;$&')}</h1>
+${html}</article></div>`;
+  $('#hoyre').innerHTML = '';
+  tegnSmuler([{ tekst: 'Oversikt', href: '#/' }, { tekst: tittel }]);
+  m.kobleErklaering($('#innhold .uu'));
 }
 /** #/virksomhet: oppslag i Enhetsregisteret (virksomhet.js lastes første gang). */
 let virksomhetMod = null;
@@ -4307,7 +4324,7 @@ async function vis({ filterEndring = false } = {}) {
   const sammeKart = forrige && forrige.type === 'datakart' && rute.type === 'datakart';
   if (!sammePakke && !filterEndring) tilstand.visAlle = false;
   if (!filterEndring) $('dialog.tf-dialog')?.remove(); // Tilbake og Frem i nettleseren: vinduet hører til forrige side
-  document.body.classList.toggle('om-modus', ['om', 'kontakt', 'virksomhet', ...Object.keys(ARK)].includes(rute.type));
+  document.body.classList.toggle('om-modus', ['om', 'kontakt', 'virksomhet', 'tilgjengelighet', ...Object.keys(ARK)].includes(rute.type));
   document.body.classList.toggle('kart-modus', rute.type === 'datakart');
   document.body.classList.toggle('kart-nettverk', iNettverk(rute));
   document.body.classList.toggle('roller-modus', rute.type === 'roller');
@@ -4359,6 +4376,7 @@ async function vis({ filterEndring = false } = {}) {
     else if (rute.type === 'om') await visOm(rute, nr);
     else if (rute.type === 'kontakt') visKontakt();
     else if (ARK[rute.type]) visArk(rute.type);
+    else if (rute.type === 'tilgjengelighet') await visErklaering(nr);
     else if (rute.type === 'virksomhet') await visVirksomhet(rute, nr);
     else if (rute.type === 'datakart') await visDatakart(rute, nr);
     else if (rute.type === 'omrade') await visOmrade(rute, nr);
@@ -4382,7 +4400,7 @@ async function vis({ filterEndring = false } = {}) {
   midt.removeAttribute('aria-busy');
   tegnFolg();
   const under = rute.type === 'tips' && rute.del ? $('#h-' + CSS.escape(rute.del)) : rute.type === 'pakke' && rute.tj ? $('#hoyre .panel-tittel') : null;
-  document.title = [under, $('#innhold .h1, #innhold .feil h1')].map((e) => e && e.textContent.trim()).filter(Boolean).concat('tilganger.no').join(' – ');
+  document.title = [under, $('#innhold .h1, #innhold .feil h1')].map((e) => e && e.textContent.trim().replace(/\u00ad/g, '')).filter(Boolean).concat('tilganger.no').join(' – ');
   $('title').lang = !under && $('#innhold .h1 [lang="no"], #innhold .h1[lang="no"]') ? 'no' : ''; // et tjenestenavn på bokmål på en annen språkversjon
   const bla = tilstand.bla;
   tilstand.bla = null;

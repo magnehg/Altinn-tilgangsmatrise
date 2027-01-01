@@ -4146,6 +4146,15 @@ const grafen = (side) => side.evaluate(() => {
     await ks.waitForTimeout(300);
     const l2 = await les();
     sjekk('detaljkort: «Les hele beskrivelsen» vises alltid når beskrivelsen er kuttet, også etter at vinduet er gjort smalere', l0.skjult === !l0.kuttet && l1.kuttet && !l1.skjult && l2.skjult === !l2.kuttet, JSON.stringify([l0, l1, l2]));
+    // Egen tekstavstand kan gi en linje til uten at avsnittet endrer høyde: beskrivelsen lages slik at den akkurat får plass på tre linjer
+    await ks.evaluate(() => { const p = document.querySelector('#hoyre .panel-beskrivelse'); p.textContent = 'Kort'; while (p.scrollHeight <= p.clientHeight + 1) p.append(' ord'); p.textContent = p.textContent.slice(0, -4); });
+    await stemmer();
+    const foerAvst = await les();
+    const avst = await ks.addStyleTag({ content: '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}' });
+    await ks.waitForTimeout(300);
+    const medAvst = await les();
+    await avst.evaluate((e) => e.remove());
+    sjekk('WCAG 1.4.12: «Les hele beskrivelsen» kommer når teksten kuttes av egen tekstavstand', foerAvst.skjult && !foerAvst.kuttet && medAvst.kuttet && !medAvst.skjult, JSON.stringify([foerAvst, medAvst]));
     // ingen lyttere blir liggende når kortet byttes mens pekeren står over ikonene
     const cdp = await kk.newCDPSession(ks);
     const keydown = async () => { const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' }); const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId }); return listeners.filter((l) => l.type === 'keydown').length; };

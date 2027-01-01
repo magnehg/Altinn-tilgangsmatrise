@@ -1968,14 +1968,16 @@ function tjenestePanel(d, ktx) {
       });
       // Knappen trengs bare når teksten faktisk er kortet. Måles på nytt hver gang avsnittet endrer størrelse
       // (smalere vindu, zoom, snudd telefon), så knappen kommer tilbake når teksten ikke lenger får plass.
+      // Egen tekstavstand (WCAG 1.4.12) kan gi flere linjer uten at avsnittet endrer høyde. Det fanges av et usynlig mål som da blir bredere.
+      const maalestokk = h('span', { class: 'k-maalestokk', 'aria-hidden': 'true' }, '0 0');
       const mal = () => {
         if (!p.isConnected || knapp.getAttribute('aria-expanded') !== 'false') return;
         knapp.hidden = p.scrollHeight <= p.clientHeight + 1;
       };
-      if (typeof ResizeObserver === 'function') new ResizeObserver(mal).observe(p);
+      if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(mal); ro.observe(p); ro.observe(maalestokk); }
       else requestAnimationFrame(() => requestAnimationFrame(mal));
       if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(mal); // ny skrift kan bryte teksten annerledes
-      beskrEl.push(knapp);
+      beskrEl.push(knapp, maalestokk);
     }
   }
 

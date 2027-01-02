@@ -614,23 +614,28 @@ let server;
   sjekk('rediger pakke: samme type liste som i tilgangsprofilen, gruppert etter kilde, med typeetikett på hver rad', /Fra tilgangspakken Skoleleder \(3\)/.test(await tekst(side, '#r-tilgliste')) && await utenEtikett(side) === 0, await tekst(side, '#r-tilgliste'));
   await side.waitForSelector('#r-tilgliste [data-kilde="pakke:sfo-leder"] .r-hl[aria-pressed="false"]');
   sjekk('rediger pakke: handlinger som ikke er valgt, vises også på raden', true);
-  // Når kilden ikke kan hentes, skal en lagret handling fortsatt kunne slås av og på. Ny side med sperret henting.
-  const sperret = await side.context().newPage();
-  await sperret.route('**/api/pakke/**', (x) => x.abort());
-  await sperret.goto(side.url(), { waitUntil: 'networkidle' });
-  const sHl = '#r-tilgliste [data-kilde="pakke:sfo-leder"] .r-hl', sN = () => sperret.$$eval(sHl, (l) => l.length);
-  await sperret.waitForSelector(sHl);
+  // Når kilden ikke kan hentes, skal en lagret handling fortsatt kunne slås av og på.
+  await side.route('**/api/pakke/**', (x) => x.abort());
+  await side.reload({ waitUntil: 'networkidle' });
+  const sHl = '#r-tilgliste [data-kilde="pakke:sfo-leder"] .r-hl', sN = () => side.$$eval(sHl, (l) => l.length);
+  await side.waitForSelector(sHl);
   const sFor = await sN();
-  await sperret.click(sHl);
+  await side.click(sHl);
   sjekk('rediger pakke: lagret handling kan slås på igjen når kilden ikke kan hentes', sFor > 0 && await sN() === sFor, `${sFor} → ${await sN()}`);
-  await sperret.close();
+  await side.click(sHl);
+  await side.unroute('**/api/pakke/**');
+  side.once('dialog', (d) => d.accept());
+  await side.reload({ waitUntil: 'networkidle' });
+  await klar(side);
   sjekk('rediger pakke: «Fra tilgangspakke» viser pakkene som er i bruk, uten søk', (await leggTil(side, 'pakke'), await finnes(side, '#r-apne-skoleleder') && await finnes(side, '#r-apne-sfo-leder')));
   await apnePakke(side, '', 'skoleleder');
   sjekk('rediger pakke: de tre valgte tjenestene er krysset av', (await side.$$eval('.r-tjrad.valgt', (l) => l.length)) === 3);
   await bilde(side, 'RS10-pakke-rediger');
-  // Ctrl-klikk åpner i ny fane: utkastet her skal fortsatt varsle om endringer som ikke er lagret.
-  const [nyFane] = await Promise.all([side.context().waitForEvent('page'), side.click('#r-tilgliste .r-trad a', { modifiers: ['Control'] })]);
-  await nyFane.close();
+  // Ctrl-klikk åpner i ny fane: utkastet her skal fortsatt varsle om endringer som ikke er lagret. Selve fanen åpnes ikke i testen.
+  await side.evaluate(() => {
+    addEventListener('click', (e) => e.preventDefault(), { once: true });
+    document.querySelector('#r-tilgliste .r-trad a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+  });
   await side.fill('#r-pakke-beskrivelse', 'Endret');
   sjekk('rediger pakke: varsler om ulagret endring også etter Ctrl-klikk på en tjeneste', await side.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }));
   await side.click('.r-smuler a:has-text("Skoleleder")');

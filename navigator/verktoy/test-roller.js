@@ -615,7 +615,7 @@ let server;
   await side.waitForSelector('#r-tilgliste [data-kilde="pakke:sfo-leder"] .r-hl[aria-pressed="false"]');
   sjekk('rediger pakke: handlinger som ikke er valgt, vises også på raden', true);
   // Når kilden ikke kan hentes, skal en lagret handling fortsatt kunne slås av og på.
-  await side.route('**/api/pakke/**', (x) => x.abort());
+  await side.route('**/api/pakke/**', (x) => x.fulfill({ contentType: 'application/json', body: 'ugyldig' })); // ugyldig svar, ikke brudd: brudd gir konsollfeil
   await side.reload({ waitUntil: 'networkidle' });
   const sHl = '#r-tilgliste [data-kilde="pakke:sfo-leder"] .r-hl', sN = () => side.$$eval(sHl, (l) => l.length);
   await side.waitForSelector(sHl);

@@ -100,6 +100,13 @@ async function leggTil(side, type) {
   await side.click('#r-lt-' + type);
   await side.waitForSelector('#r-velger.r-velger-' + type);
 }
+/** Åpner tjenestene i en offisiell pakke i «Fra tilgangspakke»-velgeren i pakkeredigeringen. */
+async function apnePakke(side, sok, id) {
+  if (!(await side.$('#r-velger.r-velger-pakke:not([hidden])'))) await leggTil(side, 'pakke');
+  await side.fill('#r-pakkesok', sok);
+  if (await side.getAttribute('#r-apne-' + id, 'aria-expanded') !== 'true') await side.click('#r-apne-' + id);
+  await side.waitForSelector(`.r-gruppe [data-kilde="pakke:${id}"]`);
+}
 const BUNNTEKST = 'tilganger.no er et privat initiativ fra Magne Haagen Grøtting. Tjenesten har ingen tilknytning til Altinn eller Digitaliseringsdirektoratet.';
 const merkevare = (side) => side.evaluate((bunn) => {
   const avvik = [];
@@ -317,13 +324,9 @@ let nettleser;
   await klar(side);
   await side.fill('#r-pakke-navn', 'Skoleleder standard');
   await side.fill('#r-pakke-beskrivelse', 'Daglig drift av grunnskole.');
-  await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
-  await side.waitForSelector('#r-apne-skoleleder');
-  await side.click('#r-apne-skoleleder');
-  await side.waitForSelector('.r-gruppe [data-kilde="pakke:skoleleder"]');
+  await apnePakke(side, 'skole', 'skoleleder');
   for (const id of await side.$$eval('.r-gruppe [data-kilde="pakke:skoleleder"] .r-avkryss:not([disabled])', (x) => x.slice(0, 3).map((b) => b.id))) await side.check('#' + id);
-  await side.click('#r-apne-sfo-leder');
-  await side.waitForSelector('.r-gruppe [data-kilde="pakke:sfo-leder"]');
+  await apnePakke(side, 'sfo', 'sfo-leder');
   await side.check(await side.$$eval('.r-gruppe [data-kilde="pakke:sfo-leder"] .r-avkryss:not([disabled])', (x) => '#' + x[0].id));
   await side.waitForTimeout(150);
   await side.click('#r-lagre-pakke');
@@ -421,30 +424,22 @@ let nettleser;
   await side.click('#r-ny-skr-felles');
   await side.waitForFunction((a) => location.hash === `#/roller/${a}/pakke/ny`, aid);
   await klar(side);
-  sjekk('ny pakke uten rolle: ingen «For rollen …»', !(await finnes(side, '.r-redhode .r-overlinje')) && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')));
+  sjekk('ny pakke uten rolle: ingen «For rollen …»', (await tekst(side, '.r-redhode .r-overlinje')) === 'Skreddersydd pakke' && /én gang for arbeidsområdet/.test(await tekst(side, '.r-redhode')));
   // Altinn-roller er utfaset som kilde: pakkeeditoren tilbyr bare Altinn-pakker og enkelttilgang.
-  await side.click('#r-fane-tjenester');
-  await side.waitForSelector('#r-velg-tjsok');
-  sjekk('pakkeeditoren: «Fra tjenester» sier at roller ikke kan velges', /Roller kan ikke velges/.test(await tekst(side, '#r-velg-innhold')), await tekst(side, '#r-velg-innhold .r-mini'));
-  await side.fill('#r-velg-tjsok', 'varslingsadresser for virksomheter');
-  await side.waitForSelector('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
+  await leggTil(side, 'tjeneste');
+  sjekk('pakkeeditoren: «Fra tjeneste» sier at roller ikke kan velges', /Roller kan ikke velges/.test(await tekst(side, '#r-velger')), await tekst(side, '#r-velger'));
+  await side.fill('#r-tjenestesok', 'varslingsadresser for virksomheter');
   await side.click('#r-velg-altinn-profil-api-varslingsdaresser-for-virksomheter');
-  await side.waitForSelector('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"][data-kilde^="pakke:"]');
-  const tuKilder = await side.$$eval('.r-gruppe [data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"]', (l) => l.map((x) => x.dataset.kilde));
-  sjekk('pakkeeditoren: tjeneste fra både Altinn-pakker og Altinn-roller tilbyr bare pakkene', tuKilder.length >= 1 && tuKilder.every((k) => k.startsWith('pakke:')) && !(await finnes(side, '#r-velg-innhold [data-kilde^="rolle:"]')), tuKilder.join());
-  await side.fill('#r-velg-tjsok', 'lovregulerte yrker');
-  await side.waitForSelector('#r-velg-app_brg_lovregulerte-yrker');
+  await side.waitForSelector('#r-velger .r-tjrad[data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"][data-kilde^="pakke:"]');
+  const tuKilder = await side.$$eval('#r-velger .r-tjrad[data-tjeneste="altinn-profil-api-varslingsdaresser-for-virksomheter"]', (l) => l.map((x) => x.dataset.kilde));
+  sjekk('pakkeeditoren: tjeneste fra både Altinn-pakker og Altinn-roller tilbyr bare pakkene', tuKilder.length >= 1 && tuKilder.every((k) => k.startsWith('pakke:')) && !(await finnes(side, '#r-velger [data-kilde^="rolle:"]')), tuKilder.join());
+  await side.fill('#r-tjenestesok', 'lovregulerte yrker');
   await side.click('#r-velg-app_brg_lovregulerte-yrker');
   await side.waitForSelector('.r-kunrolle[data-tjeneste="app_brg_lovregulerte-yrker"]');
   sjekk('pakkeeditoren: tjeneste som bare følger av roller kan ikke velges, med forklaring', /følger bare direkte av en oppføring/.test(await tekst(side, '.r-kunrolle'))
-    && !(await finnes(side, '.r-gruppe [data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
-  await side.click('#r-fane-pakker');
-  await side.waitForSelector('#r-velg-omrade');
+    && !(await finnes(side, '#r-velger .r-tjrad[data-tjeneste="app_brg_lovregulerte-yrker"] .r-avkryss')), await tekst(side, '.r-kunrolle'));
   await side.fill('#r-pakke-navn', 'Felles lederstøtte');
-  await side.selectOption('#r-velg-omrade', 'oppvekst-og-utdanning');
-  await side.waitForSelector('#r-apne-skoleleder');
-  await side.click('#r-apne-skoleleder');
-  await side.waitForSelector('.r-gruppe [data-kilde="pakke:skoleleder"]');
+  await apnePakke(side, 'skole', 'skoleleder');
   for (const id of await side.$$eval('.r-gruppe [data-kilde="pakke:skoleleder"] .r-avkryss:not([disabled])', (x) => x.slice(0, 2).map((b) => b.id))) await side.check('#' + id);
   await side.waitForTimeout(150);
   await side.click('#r-lagre-pakke');
@@ -708,7 +703,7 @@ let nettleser;
   sjekk('«Legg til» har ikke Altinn-rolle (kan ikke legges til lenger)', !/Altinn-rolle/.test(await tekst(side, '#r-legg-til-meny')) && (await side.$$eval('#r-legg-til-meny [role=menuitem]', (l) => l.length)) === 3);
   await leggTil(side, 'enkelt');
   await side.fill('#r-enkeltsok', 'Correspondence Sanity');
-  await side.waitForSelector('#r-enkelttreff li');
+  await side.waitForFunction(() => /Ingen treff/.test(document.querySelector('#r-enkeltstatus').textContent));
   sjekk('søket etter enkelttilganger finner ikke utfasede tjenester', !/Correspondence Sanity/.test(await tekst(side, '#r-enkelttreff')), await tekst(side, '#r-enkelttreff'));
   await side.fill('#r-enkeltsok', '');
   await gaa(side, '#/');
@@ -717,17 +712,13 @@ let nettleser;
   const hovedTj = await hovedsok('Correspondence Sanity');
   sjekk('hovedsøket treffer ikke utfasede tjenester', !/Correspondence Sanity/.test(hovedTj.replace(/«[^»]*»/g, '')), hovedTj);
   await gaa(side, `#/roller/${aid}/pakke/ny`);
-  await side.selectOption('#r-velg-omrade', 'forhold-ved-virksomheten');
-  await klar(side);
-  await side.click('#r-apne-aksjer-og-eierforhold');
-  await side.waitForSelector('.r-gruppe-hode');
-  await side.waitForTimeout(200);
+  await apnePakke(side, 'aksjer', 'aksjer-og-eierforhold');
   sjekk('pakkens tjenester: ingen utfasede tjenester (2 tjenester i Aksjer og eierforhold)', !(await finnes(side, '.r-grupper [data-tjeneste="brg-migratedcorrespondence-5640-2021"]'))
     && /\b2 tjenester\b/.test(await tekst(side, '.r-gruppe-hode')), await tekst(side, '.r-gruppe-hode'));
-  await side.fill('#r-velg-sok', 'Tidligere melding');
-  await side.waitForTimeout(200);
-  sjekk('søket i pakkens tjenester treffer ikke den utfasede tjenesten', !/Tidligere melding/.test(await tekst(side, '.r-grupper')), await tekst(side, '.r-grupper'));
-  await side.fill('#r-velg-sok', '');
+  await leggTil(side, 'tjeneste');
+  await side.fill('#r-tjenestesok', 'Tidligere melding');
+  await side.waitForFunction(() => /treff|tjenest/.test(document.querySelector('#r-tjenestestatus').textContent));
+  sjekk('søket i pakkens tjenester treffer ikke den utfasede tjenesten', !(await finnes(side, '#r-tjenestetreff [data-treff="brg-migratedcorrespondence-5640-2021"]')), await tekst(side, '#r-tjenestetreff'));
 
   // ---------- Rediger tekster ----------
   await gaa(side, '#/tjenester');
@@ -1367,7 +1358,7 @@ print(json.dumps([a, b]))
   sjekk('eksempel: samlet tilgang uten de utfasede valgene', !(await finnes(ex, `tr[data-tjeneste="${A2TJ}"]`)) && !utSpor.test(await ex.evaluate(() => document.querySelector('#innhold').innerText)));
   await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${utPid}`);
   sjekk('eksempel: den eldre pakken viser bare tilgangen som ikke er utfaset', !utSpor.test(await ex.evaluate(() => document.querySelector('#innhold').innerText))
-    && !(await finnes(ex, `#r-ipakken-liste [data-tjeneste="${A2TJ}"]`)), await tekst(ex, '.r-ipakken'));
+    && !(await finnes(ex, `#r-tilgliste [data-tjeneste="${A2TJ}"]`)), await tekst(ex, '#r-tilgliste'));
   await ex.click('#r-lagre-pakke');
   await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
   await klar(ex);
@@ -1443,9 +1434,9 @@ print(json.dumps([a, b]))
   const eldrePid = await ex.evaluate(async (t) => (await import('./assets/roller-lokal.js')).testLeggEldrePakkeIEksempel({ navn: 'Eldre rektorpakke',
     tilganger: [{ tjeneste: t, handlinger: ['read', 'write'], kilde: 'rolle:daglig-leder' }, { tjeneste: 'nav_tiltak_arbeidstrening', handlinger: ['access'], kilde: 'enkelttilgang' }] }, 'rrektorer'), RTJ);
   await gaa(ex, `#/roller/eksempel/rolle/rrektorer/pakke/${eldrePid}`);
-  const tuUtf = '#r-ipakken-liste [data-kilde="rolle:daglig-leder"]';
+  const tuUtf = '#r-tilgliste [data-kilde="rolle:daglig-leder"]';
   sjekk('eksempel: eldre pakke viser tilgangen fra rollen merket «Fra rolle (eldre valg)», med forklaring', /Fra rolle \(eldre valg\)/.test(await tekst(ex, tuUtf)) && /Daglig leder/.test(await tekst(ex, tuUtf))
-    && /Det kan ikke velges lenger/.test(await tekst(ex, '#r-rolle-utfases')), await tekst(ex, '.r-ipakken'));
+    && /Det kan ikke velges lenger/.test(await tekst(ex, '#r-rolle-utfases')), await tekst(ex, '#r-tilgliste'));
   await ex.click('#r-lagre-pakke');
   await ex.waitForFunction(() => location.hash.endsWith('/rolle/rrektorer'), null, { timeout: 15000 });
   await klar(ex);
@@ -1578,7 +1569,9 @@ print(json.dumps([a, b]))
       await mål(h);
     }
     await gaa(md, '#/roller/eksempel/pakke/ny');
-    await md.waitForSelector('.r-velg-verktoy');
+    await md.tap('#r-legg-til'); await md.tap('#r-lt-pakke');
+    await md.fill('#r-pakkesok', 'skole'); await md.tap('#r-apne-skoleleder');
+    await md.waitForSelector('.r-gruppe .r-tjrad');
     await mål('ny skreddersydd pakke (pakkevelgeren)');
     await gaa(md, '#/roller/eksempel');
     await md.tap('#r-rapport-ws');

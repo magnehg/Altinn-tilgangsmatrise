@@ -85,6 +85,9 @@ sjekk('objektene som ikke får plass i teksten, står sist', $tk === 'Lagt til: 
 sjekk('endrede handlinger har det som gjaldt før, og det som gjelder nå', ($el[2]['endr'] ?? null) === [['Daglig leder', 'Les', 'Les, Skriv']], json_encode($el[2]));
 $etter['endringer'] = ['status' => [], 'logg' => array_fill(0, 1500, $el[0])];
 sjekk('loggen beholder alle linjene', count(Navigatoren\Bygg\endringslogg($for, $etter)['logg']) > 1500);
+$feilaktig = ['id' => 'app_din_innsending', 'tid' => '2027-01-02T00:01:02+00:00'];
+$andre = [['tid' => '2027-01-03T00:00:00+00:00'] + $feilaktig, ['id' => 'en-annen'] + $feilaktig];
+sjekk('den misvisende linjen tas ut av loggen, andre linjer blir stående', Navigatoren\Bygg\endringslogg($for, ['endringer' => ['logg' => [$feilaktig, ...$andre]] + $forste] + $for)['logg'] === $andre);
 // Alle feltene på tjenesten, og hele beskrivelsen
 $felt = static fn(string $k, string $navn, string $v): array => ['felt' => $k, 'etikett' => $navn, 'type' => 'tekst', 'verdi' => $v];
 $post = static fn(array $f): array => ['kilde' => 'x', 'felt' => array_column($f, 'verdi', 'felt'), 'detaljer' => $f];

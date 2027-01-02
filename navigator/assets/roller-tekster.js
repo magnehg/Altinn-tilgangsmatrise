@@ -419,6 +419,7 @@ export const T = {
   enkeltHjelp: 'Bare tjenester som kan delegeres enkeltvis kan velges, og bare handlinger Altinn gir for tjenesten. Altinn avgjør hva den enkelte faktisk får se og delegere.',
   sokEnkeltPlass: 'Skriv minst 2 tegn, for eksempel «sykmelding»',
   ingenSokTreff: 'Ingen treff.',
+  gjelderFor: (x) => `Gjelder for: ${x}`,
   sokTjenesteEier: 'Søk etter tjeneste eller tjenesteeier',
   sokHos: (e) => `Søk hos ${e}`,
   alleTreff: 'Alle treff',

@@ -3120,5 +3120,6 @@
  "Pakken gir:": "The package gives:",
  "Brukes i {0}: {1}": "Used in {0}: {1}",
  "Endringer her gjelder alle tilgangsprofiler som bruker pakken.": "Changes here apply to every access profile that uses the package.",
- "Ingen tjenester i pakken ennå. Bruk «Legg til» for å legge til den første.": "No services in the package yet. Use “Add” to add the first one."
+ "Ingen tjenester i pakken ennå. Bruk «Legg til» for å legge til den første.": "No services in the package yet. Use “Add” to add the first one.",
+ "Gjelder for: {0}": "Applies to: {0}"
 }

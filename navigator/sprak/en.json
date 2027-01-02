@@ -3118,5 +3118,11 @@
  "Kan brukes med riktig tilgang": "Can be used with the right access",
  "De har alltid nivå 3": "They always have level 3",
  "Tjenesteeieren har gjort unntak": "The service owner has made an exception",
- "Tjenesteeierens egne systemer: nivå {0}": "The service owner's own systems: level {0}"
+ "Tjenesteeierens egne systemer: nivå {0}": "The service owner's own systems: level {0}",
+ "Slik sletter du dataene dine": "How to delete your data",
+ "Logg inn på <a href=\"#/roller/min-side\">Min side</a>.": "Log in to <a href=\"#/roller/min-side\">My page</a>.",
+ "Er du eier av et arbeidsområde, må du først slette det eller overføre det til en annen redaktør. Det gjør du under «Innstillinger» i arbeidsområdet.": "If you own a workspace, you must first delete it or transfer it to another editor. You do this under ‘Settings’ in the workspace.",
+ "Velg «Slett konto» under «Kontoen din», og bekreft.": "Select ‘Delete account’ under ‘Your account’, and confirm.",
+ "Da slettes e-postadressen, passordet, favorittene og varslene dine med en gang. Det kan ikke angres. Det du har endret i andres arbeidsområder, blir stående i loggen med skjult e-postadresse.": "Your email address, password, favourites and notifications are then deleted immediately. This cannot be undone. Changes you have made in other people’s workspaces stay in the log with your email address hidden.",
+ "Vil du beholde kontoen, kan du fjerne favoritter og varsler én og én under «Favoritter».": "If you want to keep your account, you can remove favourites and notifications one by one under ‘Favourites’."
 }

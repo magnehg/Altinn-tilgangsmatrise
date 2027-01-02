@@ -14,7 +14,7 @@ if (!defined('DATANAVIGATOR_SIDE')) {
 /** Som SIDER i app.js: [[side:<nøkkel>]] → [adresse, navn]. */
 const I_SIDER = [
     'endringer' => ['#/endringer', 'Endringer'], 'enkelttilganger' => ['#/enkelttilganger', 'Enkelttilganger'], 'omrader' => ['#/omrader', 'Fullmaktsområder'], 'pakker' => ['#/pakker', 'Tilgangspakker'],
-    'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'om' => ['#/om', 'Om tjenesten'],
+    'tjenester' => ['#/tjenester', 'Tjenester'], 'rolleliste' => ['#/rolleliste', 'Roller'], 'datakart' => ['#/figurer', 'Figurer'], 'arbeidsomrade' => ['#/roller', 'Ditt arbeidsområde'], 'min-side' => ['#/roller/min-side', 'Min side'], 'om' => ['#/om', 'Om tjenesten'],
     'tilbakemelding' => ['#/tilbakemelding', 'Gi tilbakemelding'], 'eposter' => ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade' => ['#/om/egne-roller', 'Om Ditt arbeidsområde'],
     'kontakt' => ['#/kontakt', 'Kontakt'], 'personvern' => ['#/personvern', 'Personvern'], 'vilkar' => ['#/vilkar', 'Vilkår'], 'tilgjengelighet' => ['#/tilgjengelighet', 'Tilgjengelighetserklæring'], 'virksomhet' => ['#/virksomhet', 'Finn virksomhet'], 'pakkestatus' => ['#/pakkestatus', 'Status på pakkene'], 'mangler' => ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 ];

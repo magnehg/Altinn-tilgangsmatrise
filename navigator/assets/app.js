@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.9.0';
+const APPVERSJON = '0.9.1';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3533,7 +3533,7 @@ function hentInnlegg() {
 /** Sidene et innlegg kan lenke til med [[side:<nøkkel>]]: [adresse, navn]. Flyttes en side, endres bare adressen her. */
 const SIDER = {
   endringer: ['#/endringer', 'Endringer'], enkelttilganger: ['#/enkelttilganger', 'Enkelttilganger'], omrader: ['#/omrader', 'Fullmaktsområder'], pakker: ['#/pakker', 'Tilgangspakker'],
-  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Finn virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], tilgjengelighet: ['#/tilgjengelighet', 'Tilgjengelighetserklæring'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
+  tjenester: ['#/tjenester', 'Tjenester'], rolleliste: ['#/rolleliste', 'Roller'], datakart: ['#/datakart', 'Figurer'], arbeidsomrade: ['#/roller', 'Ditt arbeidsområde'], 'min-side': ['#/roller/min-side', 'Min side'], om: ['#/om', 'Om tjenesten'], tilbakemelding: ['#/tilbakemelding', 'Gi tilbakemelding'], eposter: ['#/eposter', 'E-postene vi sender'], 'om-arbeidsomrade': ['#/om/egne-roller', 'Om Ditt arbeidsområde'], kontakt: ['#/kontakt', 'Kontakt'], virksomhet: ['#/virksomhet', 'Finn virksomhet'], pakkestatus: ['#/pakkestatus', 'Status på pakkene'], tilgjengelighet: ['#/tilgjengelighet', 'Tilgjengelighetserklæring'], mangler: ['#/tjenester?gjelder=ingen', 'Mangler opplysninger'],
 };
 /**
  * Teksten i et innlegg som HTML. Lagret form: avsnitt skilt med tom linje, «## » overskrift, «- » punkt, «:: » begrep med
@@ -4137,6 +4137,14 @@ ${seksjon('personvern', `<p>Utforsk og Figurer bruker kun offentlige metadata om
 <p>Når innlogging med passord, Google, Microsoft eller Facebook er slått på, lagres passordet bare som en kode som ikke kan leses tilbake. Fra Google, Microsoft og Facebook får vi e-postadressen din og en id. Id-en lagres også bare som en kode, og slettes når du kobler fra.</p>
 <p>E-postadressen brukes bare til innloggingslenker, invitasjoner og varsler du selv slår på. Den vises bare for redaktørene i arbeidsområdene dine, og slettes når du velger «Slett konto». Du kan lese <a href="#/eposter">e-postene vi sender</a>.</p>
 <p>Skriv ikke personnavn eller andre personopplysninger i tilgangsprofiler og pakker.</p>
+<h3>Slik sletter du dataene dine</h3>
+<ol>
+<li>Logg inn på <a href="#/roller/min-side">Min side</a>.</li>
+<li>Er du eier av et arbeidsområde, må du først slette det eller overføre det til en annen redaktør. Det gjør du under «Innstillinger» i arbeidsområdet.</li>
+<li>Velg «Slett konto» under «Kontoen din», og bekreft.</li>
+</ol>
+<p>Da slettes e-postadressen, passordet, favorittene og varslene dine med en gang. Det kan ikke angres. Det du har endret i andres arbeidsområder, blir stående i loggen med skjult e-postadresse.</p>
+<p>Vil du beholde kontoen, kan du fjerne favoritter og varsler én og én under «Favoritter».</p>
 <h3>Tilbakemeldinger</h3>
 <p>Sender du en <a href="#/tilbakemelding">tilbakemelding</a>, får du først en e-post der du bekrefter tilbakemeldingen og e-postadressen din. Når du har bekreftet, sendes teksten og e-postadressen til driftsansvarlig på e-post. Bekrefter du ikke innen 24 timer, slettes tilbakemeldingen. Er du logget inn, er adressen alt bekreftet, og tilbakemeldingen sendes med en gang.</p>
 <h3>Besøksstatistikk</h3>

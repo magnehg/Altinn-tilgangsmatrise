@@ -577,6 +577,18 @@ let server;
   await side.click('#r-enkelttreff [data-treff="udir-tilsyn-les"] button');
   await side.waitForSelector('#r-enkeltliste [data-tjeneste="udir-tilsyn-les"][data-kilde="enkelttilgang"]');
   sjekk('listen viser enkelttilgangen med kilden', /Enkelttilgang/.test(await tekst(side, '#r-enkeltliste [data-tjeneste="udir-tilsyn-les"]')));
+  // Beskrivelsen av tjenesten og hvem den gjelder for, ved mouseover og med tastaturet.
+  await side.fill('#r-enkeltsok', 'BASIL');
+  const basil = '#r-enkelttreff [data-treff="udir-basil-administrasjon"]';
+  await side.hover(basil + ' strong');
+  await side.waitForSelector('#boble:not([hidden])');
+  sjekk('mouseover på et treff viser beskrivelsen og hvem tjenesten gjelder for', /registrering av opplysninger om barnehager/.test(await tekst(side, '#boble')) && /Gjelder for: Privatperson, Virksomhet, Selskap/.test(await tekst(side, '#boble')), await tekst(side, '#boble'));
+  await side.mouse.move(0, 0);
+  await side.waitForSelector('#boble', { state: 'hidden' });
+  await side.focus('#r-enkeltsok');
+  for (let i = 0; i < 4 && !(await side.evaluate((b) => document.activeElement.closest(b), basil)); i++) await side.keyboard.press('Tab');
+  sjekk('tastaturfokus viser det samme, og knappen har det som beskrivelse for skjermlesere', /Gjelder for: Privatperson/.test(await tekst(side, '#boble')) && await side.evaluate(() => /barnehager.*Gjelder for/s.test(document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent)));
+  await side.fill('#r-enkeltsok', 'Tilsyn – Lesetilgang');
   sjekk('treffet er merket «Valgt», og fokus er i søkefeltet', /Valgt/.test(await tekst(side, '#r-enkelttreff [data-treff="udir-tilsyn-les"]')) && await side.evaluate(() => document.activeElement.id) === 'r-enkeltsok');
   sjekk('«Pakken gir» teller 5 tjenester', /5\s*tjenester/.test(await tekst(side, '.r-samletlinje')) && /\(5\)/.test(await tekst(side, '#r-tilganger-t')), await tekst(side, '.r-samletlinje'));
   // Tjenesteeiere som treff, og flere enn 20 treff.

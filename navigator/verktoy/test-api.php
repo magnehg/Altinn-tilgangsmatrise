@@ -690,6 +690,8 @@ sjekk('status 200 og form', $x['status'] === 200 && har_nokler($et, ['filter', '
 $alleT = array_merge(...array_map(fn($g) => $g['tjenester'], $et['eiere'] ?? [['tjenester' => []]]));
 sjekk('standard enkeltvis=1: 1 700 tjenester, alle enkeltvis, 286 ikke', ($et['antall']['tjenester'] ?? 0) === 1700 && count($alleT) === 1700
     && count(array_filter($alleT, fn($t) => $t['enkeltvis'] !== true)) === 0 && ($et['antall']['ikkeEnkeltvis'] ?? 0) === 286, json_encode($et['antall'] ?? null));
+$b1 = hent('GET', '/api/enkelttilganger?beskrivelse=1')['json']['eiere'][0]['tjenester'][0] ?? [];
+sjekk('beskrivelsen er med bare når det spørres om den', isset($b1['beskrivelse']) && !isset($et['eiere'][0]['tjenester'][0]['beskrivelse']));
 $navn = array_column($et['eiere'] ?? [], 'navn');
 $sortert = $navn;
 usort($sortert, fn($a, $b) => strcmp(strtr(mb_strtolower($a), ['æ' => '{', 'ø' => '|', 'å' => '}']), strtr(mb_strtolower($b), ['æ' => '{', 'ø' => '|', 'å' => '}'])));

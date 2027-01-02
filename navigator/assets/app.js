@@ -26,7 +26,7 @@ const NOKLER = {
   kartBredde: 'navigator-kart-bredde', // «Standard bredde | Hele bredden» ved Datakart
 };
 /** Versjonsnummeret i bunnteksten. Står bare her; reglene for når det økes, står i README («Versjonsnummer»). */
-const APPVERSJON = '0.10.0';
+const APPVERSJON = '0.11.0';
 // Nøkler fra eldre utgaver som ikke brukes lenger; de ryddes bort stille.
 const UTGATTE_NOKLER = ['navigator-versjon', 'navigator-a2', 'navigator-sektor', 'navigator-alle-data', 'navigator-ikon-tekst', 'navigator-figur-bredde', 'navigator-figur-vist', 'navigator-innloggingsboks'];
 // «Privatperson» er Altinns gruppetype Person. Verdien i adresser, API og lagrede valg er fortsatt «person».
@@ -3975,7 +3975,7 @@ async function visRoller(rute, nr) {
   $('#hoyre').innerHTML = '';
   tegnSmuler([]);
   await mod.vis(rute.deler, {
-    h, api, tilstand, meld, paaNorsk, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
+    h, api, tilstand, gjelderFor: GF_KORT, meld, paaNorsk, hlNavn, hlRekkeEl, kartHref, endreFilter, kloss, vis: () => vis({ filterEndring: true }),
     gyldig: () => nr === tilstand.teller, tittel: () => {}, hentFolger, folgApi, hentInnlegg, nyttForDeg, folgKnapper, lenke, typeNavn: OBJEKTTYPE, hentVarsler, varselApi, varselRad, varselDag,
   });
 }

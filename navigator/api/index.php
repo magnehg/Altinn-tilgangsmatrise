@@ -13,9 +13,10 @@
  *   GET /api/sok?q=…&type=alle|pakke|tjeneste|rolle|eier&grense=50&for=…
  *     Med for= bare treff som gjelder gruppen: pakker etter gruppetype, tjenester etter availableForType, roller etter
  *     gruppen i roller.json og eiere som har tjenester i utvalget (antallet teller bare dem).
- *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle
+ *   GET /api/enkelttilganger?q=…&eier=…&enkeltvis=1|0|alle&beskrivelse=1
  *     Tjenestene gruppert per tjenesteeier, med feltet enkeltvis. Standard enkeltvis=1: bare tjenester som kan
  *     delegeres enkeltvis (delegable i tjenesteregisteret). q søker i tittel og id, eier= er en eier-id.
+ *     Med beskrivelse=1 følger beskrivelsen av hver tjeneste med.
  *   GET /api/tjenester?for=…
  *     Tjenestene gruppert per tjenesteeier, til listen bak nøkkeltallet Tjenester. Med for= bare tjenestene i pakkene som vises.
  *   GET /api/rolleliste?for=…
@@ -978,6 +979,7 @@ function rute_enkelttilganger(array $D): array
         }
     }
     $grupper = [];
+    $om = param('beskrivelse') === '1';
     $antall = ['tjenester' => 0, 'enkeltvis' => 0, 'ikkeEnkeltvis' => 0];
     foreach ($D['tjenester'] as $tid => $t) {
         $tid = (string) $tid;
@@ -1003,7 +1005,8 @@ function rute_enkelttilganger(array $D): array
         $gid = $t['eierId'] ?? '';
         $grupper[$gid] ??= ['id' => $t['eierId'], 'navn' => $t['eier'] ?: 'Ukjent eier', 'tjenester' => []];
         $grupper[$gid]['tjenester'][] = ['id' => $tid, 'tittel' => $t['tittel'], 'type' => $t['type'],
-            'enkeltvis' => $e, 'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'grupper' => $t['grupper'], 'antallPakker' => $n];
+            'enkeltvis' => $e, 'synlig' => $t['synlig'] ?? null, 'gjelderFor' => $t['gjelderFor'] ?? [], 'grupper' => $t['grupper'], 'antallPakker' => $n]
+            + ($om ? ['beskrivelse' => $t['beskrivelse'] ?? ''] : []);
     }
     $grupper = array_values($grupper);
     usort($grupper, fn($a, $b) => ($a['id'] === null) <=> ($b['id'] === null) ?: sammenlign_norsk($a['navn'], $b['navn']));

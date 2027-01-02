@@ -1447,7 +1447,7 @@ const visFlere = (vist, antall, onclick) => (antall > TREFF_SIDE ? h('div', { cl
 /** Tjenestene per tjenesteeier: bare de som kan delegeres enkeltvis, eller alle. Hentes én gang, så søket går lokalt. */
 function hentTjListe(alle) {
   if (!S.tjListe.has(alle)) {
-    S.tjListe.set(alle, data('enkelttilganger', alle ? { enkeltvis: 'alle' } : {}).then((d) => d.eiere.map((e) => {
+    S.tjListe.set(alle, data('enkelttilganger', { beskrivelse: 1, ...(alle ? { enkeltvis: 'alle' } : {}) }).then((d) => d.eiere.map((e) => {
       const tjenester = e.tjenester.filter((t) => alle || t.synlig !== false).map((t) => ({ ...t, eier: e.navn, s: norm(t.tittel + ' ' + t.id) }));
       // Kortnavnet («udir») står først i id-ene og er ikke et eget felt i dataene. Det må gjelde minst halvparten av tjenestene.
       const koder = new Map();
@@ -1458,6 +1458,11 @@ function hentTjListe(alle) {
   }
   return S.tjListe.get(alle);
 }
+/** Teksten i forklaringsboblen for en tjeneste: beskrivelsen (når den sier mer enn navnet) og hvem tjenesten gjelder for. */
+const omTjeneste = (t) => {
+  const b = (t.beskrivelse || '').trim();
+  return [norm(b) === norm(t.tittel) ? '' : b.length > 300 ? b.slice(0, 300).replace(/\s+\S*$/, '') + ' …' : b, T.gjelderFor(C.gjelderFor(t.gjelderFor || [], t.grupper || []))].filter(Boolean).join('\n');
+};
 /** Søk etter tjenester, med tjenesteeierne som egne treff: «Vis tjenester» viser alle tjenestene til eieren, og søket går da
  *  bare blant dem. kontroll(t, tegn, sok) er knappen på raden, og under(t) det som ev. vises under den. */
 function tjenesteSok(u, seksjon, { id, alle = false, hjelp, kontroll, under = () => null }) {
@@ -1499,8 +1504,12 @@ function tjenesteSok(u, seksjon, { id, alle = false, hjelp, kontroll, under = ()
         h('span', {}, h('strong', {}, e.navn), ` · ${T.tjenester(e.tjenester.length)}`),
         knapp(T.visTjenester, { klasse: 'sekundar liten', aria: T.visTjenesterFra(e.navn), onclick: () => velgEier(e) })))));
     }
-    treffEl.append(...treff.slice(0, st.vis).map((t) => h('li', { class: 'r-treff', 'data-treff': t.id },
-      h('span', {}, h('strong', tjLang(t.id), t.tittel), valgt ? null : ` · ${t.eier}`), kontroll(t, tegn, sok), under(t))));
+    treffEl.append(...treff.slice(0, st.vis).map((t, i) => {
+      const om = omTjeneste(t), omId = `${pre}om-${i}`, k = kontroll(t, tegn, sok);
+      if (k.matches('button')) k.setAttribute('aria-describedby', omId);
+      return h('li', { class: 'r-treff', 'data-treff': t.id, 'data-boble-rad': '' },
+        h('span', { 'data-boble': om }, h('strong', tjLang(t.id), t.tittel), valgt ? null : ` · ${t.eier}`, h('span', { id: omId, hidden: true }, om)), k, under(t));
+    }));
     const f = visFlere(st.vis, treff.length, () => {
       const forste = st.vis;
       st.vis += TREFF_SIDE; tegn();

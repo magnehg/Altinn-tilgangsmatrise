@@ -560,6 +560,7 @@ export function lagApi({ hent }) {
       if (!D.eiere.has(eier)) throw new ApiFeil('Fant ikke tjenesteeieren.', 404);
     }
     const grupper = new Map();
+    const om = P.param('beskrivelse') === '1';
     const antall = { tjenester: 0, enkeltvis: 0, ikkeEnkeltvis: 0 };
     for (const [tid, t] of D.tjenester) {
       if (f.gruppe !== null && !t.grupper.includes(f.gruppe)) continue;
@@ -574,6 +575,7 @@ export function lagApi({ hent }) {
       grupper.get(gid).tjenester.push({
         id: tid, tittel: t.tittel, type: t.type, enkeltvis: e, synlig: t.synlig ?? null,
         gjelderFor: t.gjelderFor ?? [], grupper: t.grupper, antallPakker: antallPakker(D, tid),
+        ...(om ? { beskrivelse: t.beskrivelse ?? '' } : {}),
       });
     }
     const liste = [...grupper.values()];

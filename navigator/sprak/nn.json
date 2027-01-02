@@ -3120,5 +3120,6 @@
  "Pakken gir:": "Pakken gir:",
  "Brukes i {0}: {1}": "Blir brukt i {0}: {1}",
  "Endringer her gjelder alle tilgangsprofiler som bruker pakken.": "Endringar her gjeld alle tilgangsprofilar som bruker pakken.",
- "Ingen tjenester i pakken ennå. Bruk «Legg til» for å legge til den første.": "Ingen tenester i pakken enno. Bruk «Legg til» for å leggje til den første."
+ "Ingen tjenester i pakken ennå. Bruk «Legg til» for å legge til den første.": "Ingen tenester i pakken enno. Bruk «Legg til» for å leggje til den første.",
+ "Gjelder for: {0}": "Gjeld for: {0}"
 }

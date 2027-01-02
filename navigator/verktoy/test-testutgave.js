@@ -11,7 +11,7 @@
  * samme reglene som deklareres for nettstedet: arbeidsomrader kan skrives av alle, tekster bare av eieren; dokumenter
  * over 256 KiB avvises. Hver kontekst har sin egen claude-bruker-id (user.id()) og eier-flagg (user.isOwner()).
  *
- * Dekker: hele tilganger.no (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»), merket «Beta»,
+ * Dekker: hele tilganger.no (Utforsk via det lokale API-et, Datakart, Om-siden uten «Om testutgaven»),
  * Egne roller hele flyten (opprett med nøkkelskjermen, rolle med pakke og enkelttilgang via «Legg til»-menyen, én samlet liste
  * (offisielle pakker → skreddersydde → enkelttilganger), «Alle enkelttilganger rollen gir» tematisk, skreddersydd pakke for rollen og
  * uten rolle fra oversikten, søk i pakkene i oversikten og på tvers av roller i «Legg til» → «Skreddersydd», samlet
@@ -113,7 +113,7 @@ const merkevare = (side) => side.evaluate((bunn) => {
   if (!b || bTekst !== bunn) avvik.push('bunntekst');
   if (!/tilganger.no$/.test(document.title)) avvik.push('tittel: ' + document.title);
   if (/navigatoren|Datanavigator/i.test(document.body.innerText.replace(/tilganger.no/g, ''))) avvik.push('feil navn i teksten');
-  if (!document.querySelector('.merke-beta') || document.querySelector('.merke-beta').textContent !== 'Beta') avvik.push('merket «Beta»');
+  if (/beta/i.test(document.querySelector('.topp').textContent)) avvik.push('«Beta» skal være borte');
   return avvik;
 }, BUNNTEKST);
 
@@ -183,7 +183,7 @@ let nettleser;
   sjekk('Utforsk: Esc lukker megamenyen og gir fokus til knappen', await side.evaluate(() => document.querySelector('#mm-panel').hidden && document.activeElement === document.querySelector('#mm-knapp')));
   await gaa(side, '#/');
   sjekk('Utforsk: velgeren og tallene i boksene vises', /\d/.test(await tekst(side, '#innhold .velg .smaa-tall')) && await side.evaluate(() => document.querySelectorAll('[data-velg-for]').length === 3));
-  sjekk('navn, logo, tittel, bunntekst og merket «Beta»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
+  sjekk('navn, logo, tittel og bunntekst, uten «Beta»', (await merkevare(side)).length === 0, (await merkevare(side)).join(', '));
   const maler = await side.evaluate(async () => (await import('./assets/navigator-tekster.js')).MALER.map((m) => m.k));
   sjekk('Rediger tekster: datoer kan ikke redigeres (én endring ville truffet hele måneden)', maler.length > 100 && !maler.includes('app.mal.553229237c'));
   sjekk('«Rediger tekster» vises for eieren', await side.isVisible('#tu-rediger'));
@@ -1276,7 +1276,7 @@ print(json.dumps([a, b]))
     sjekk(`${bredde} px som eier: søkefeltet står nederst i toppfeltet`, await me.evaluate(() => { const y = (e) => document.querySelector(e).getBoundingClientRect(); return y('.topp .sok').top >= y('.topp .verktoy').bottom; }));
     const overlapp = await me.evaluate(() => {
       const b = document.querySelector('#tu-rediger').getBoundingClientRect();
-      return ['.merke-navn', '.merke-beta', '.merke-logo'].filter((s) => {
+      return ['.merke-navn', '.merke-logo'].filter((s) => {
         const r = document.querySelector(s).getBoundingClientRect();
         return r.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
       });

@@ -67,11 +67,6 @@ svg { flex: none; }
 .merke-navn { display: block; font-weight: 700; font-size: 34px; line-height: 1.1; letter-spacing: -0.005em; }
 .merke-navn > span { color: var(--muted); }
 .merke-navnlinje { display: flex; align-items: center; gap: 10px; }
-.merke-beta {
-  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
-  border: 1px dashed var(--l5); color: var(--text2); background: var(--surface);
-  font: 500 12px/1.4 var(--font-mono); letter-spacing: 0.01em; white-space: nowrap;
-}
 @media (max-width: 900px) { .merke-logo { width: 53px; height: 44px; } }
 
 .sok { flex: 1 1 140px; min-width: 0; } /* fyller plassen mellom navnet og Innstillinger */
@@ -372,7 +367,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 @media (max-width: 520px) {
   .merke-navn { font-size: 24px; }
   .merke-navnlinje { flex-wrap: wrap; gap: 2px 8px; }
-  .merke-beta { height: 20px; padding: 0 6px; font-size: 11px; }
   .enk-status { align-items: flex-start; flex-direction: row; }
   .fakta > div { flex-basis: 100px; padding: 12px; }
   .ogsa-lenke { flex-wrap: wrap; gap: 0 10px; padding: 6px; }
@@ -405,7 +399,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .sprak-meny .sprak-valg { flex-direction: column; }
 .sprak-meny .sprak-valg button { min-height: 44px; text-align: left; }
 .topp .sprak-velg { margin: 0 -8px; }
-.sprak-velg > summary svg { width: 22px; height: 22px; }
 .sprak-valg { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .sprak-valg button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; color: var(--accentInk); cursor: pointer; }
 .sprak-valg button:hover { text-decoration: underline; }
@@ -413,7 +406,6 @@ html.full-bredde .bunn { padding-inline: 40px; }
 .innst-sprak { padding: 8px 0; }
 @media (min-width: 901px) { .innst-sprak { display: none; } .innst-sprak + .innst-gruppe { margin-top: 0; } }
 @media (min-width: 800px) { .roller-modus .sprak-velg { margin-left: auto; } .roller-modus .sprak-velg ~ .roller-konto { margin-left: 0; } }
-@media (min-width: 800px) and (max-width: 849px) { .merke-beta { display: none; } }
 /* Under 800 px: navnet og ikonene (konto, språk, innstillinger) på linje 1. Søkefeltet står på linje 2, med målgruppen til høyre for det. */
 @media (max-width: 799px) {
   .topp-indre { position: relative; }
@@ -1101,7 +1093,6 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
   .merke { gap: 7px; }
   .merke-logo { width: 39px; height: 32px; }
   .merke-navn { font-size: 21px; }
-  .merke-beta { display: none; }
 }
 @media (max-width: 439px) {
   .merke { margin-right: auto; }

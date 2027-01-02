@@ -2280,7 +2280,7 @@ function r_rute(array $d, string $m, bool $hode): array
         if ($n === 2 && ($svar = v_rute($d[1], $m)) !== null) {
             return $svar;
         }
-        if (in_array($d[1], ['innlogging', 'passord', 'ekstern', 'retur'], true)) {
+        if (in_array($d[1], ['innlogging', 'leverandorer', 'passord', 'ekstern', 'retur'], true)) {
             return r_innlogging_rute(array_slice($d, 1), $m);
         }
         throw new RFeil('Ukjent rute.', 404, 'rute');
@@ -2577,12 +2577,16 @@ function r_driver(array $k): bool
     return r_drift_epost() === $k['epost'];
 }
 
+function r_krev_driver(): array
+{
+    $k = r_innlogget();
+    return r_driver($k) ? $k : throw new RFeil('Bare den som driver nettstedet, kan se denne siden.', 403, 'ikke-drift');
+}
+
 /** Loggen over kall mot Altinn og treff (oppd_kallogg() i oppdater.php). */
 function r_kallogg(): array
 {
-    if (!r_driver(r_innlogget())) {
-        throw new RFeil('Bare den som driver nettstedet, kan se denne siden.', 403, 'ikke-drift');
-    }
+    r_krev_driver();
     return [200, ['kjoringer' => json_decode((string) @file_get_contents(rsti('oppdatering-kall.json')), true) ?: []]];
 }
 
@@ -2807,6 +2811,7 @@ function r_varsle(string $mappe, ?int $na = null): int
         return $logg ??= r_varsel_logg($mappe);
     };
     v_folger($mappe, $hentet, $hentLogg);
+    r_palogging_varsle($na);
     foreach (glob(rsti('kontoer', '*.json')) ?: [] as $fil) {
         $les = static fn(): ?array => r_uten_skadet(static fn() => r_konto(basename($fil, '.json')));
         $folgEpost = static fn(array $k): bool => ($k['folger']['varsler'] ?? []) !== [] && v_valg($k, 'folger', 'epost');

@@ -173,6 +173,14 @@ function v_ny_bruker(string $kid): void
     }
 }
 
+/** Hemmeligheten hos en innloggingsleverandør utløper snart. Den som driver nettstedet, får alltid e-post. */
+function v_hemmelighet_utloper(string $leverandor, string $dato): void
+{
+    $x = ['mal' => 'hemmelighet', 'ikon' => 'person', 'navn' => R_LEVERANDORER[$leverandor]['navn'], 'dato' => date('d.m.Y', strtotime($dato)), 'lenke' => '#/roller/palogging'];
+    [$tittel, $detalj] = v_tekst($x, true);
+    v_nytt(r_konto_id(r_drift_epost()), 'arbeid', $x, ['Innloggingen på tilganger.no trenger ny hemmelighet', r_brev_hendelse($tittel, $detalj, $x['lenke'])[1]]);
+}
+
 /** Endringene i det kontoen følger, siden sist. Ett varsel for hver ting som følges. Kalles av r_varsle() etter hver henting. */
 function v_folger(string $mappe, string $hentet, callable $hentLogg): void
 {
@@ -242,6 +250,7 @@ function v_tekst(array $x, bool $nb = false): array
         'slettes' => [$t('«{0}» slettes om 30 dager', $ws), $t('Ikke åpnet på 12 måneder. Åpne det for å beholde det.')],
         'slettet' => [$t('«{0}» er slettet', $ws), $av === '' ? $t('Ikke åpnet på 13 måneder') : $t('Slettet av {0}', $av)],
         'ny-bruker' => [$t('Ny bruker'), r_uten_skadet(fn() => r_konto($x['bruker']))['epost'] ?? $t('Kontoen er slettet')],
+        'hemmelighet' => [$t('Hemmeligheten for {0} utløper {1}', $x['navn'], $x['dato']), $t('Lag en ny hos {0}, og legg den inn på Min side', $x['navn'])],
         'prove' => [$t('Prøvevarsel'), $t('Varslene virker.')],
         'nyhet' => [$x['navn'], $t($x['ikon'] === 'tips' ? 'Tips og triks' : 'Nyhet')],
         default => [$t(['opprettet' => '{0} er ny', 'slettet' => '{0} er slettet'][$x['mal']] ?? '{0} er endret', $fri($x['navn'])),

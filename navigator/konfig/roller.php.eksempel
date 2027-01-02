@@ -37,6 +37,7 @@ return [
     ],
 
     // Innlogging i tillegg til e-postadresse og passord. Av når linjene ikke står her. Klient-id og hemmelighet får du hos leverandøren.
+    // De kan også legges inn på Min side av den første skribenten. Det som står der, går foran.
     // Returadressen som registreres der: <basisUrl>api/konto/retur/google (microsoft, facebook)
     'innlogging' => [
         // 'google' => ['klientId' => '', 'hemmelighet' => ''],

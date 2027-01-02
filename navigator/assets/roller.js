@@ -12,6 +12,7 @@
  *   #/roller/mine                     mine arbeidsområder (RS06)
  *   #/roller/favoritter               favoritter og e-postvarsler
  *   #/roller/varsler-av/{token}       slå av alle varsler (lenke i e-posten, uten innlogging)
+ *   #/roller/palogging                nøklene til Google, Microsoft og Facebook (bare den som driver nettstedet)
  *   #/roller/kall                     kall mot Altinn og treff per kjøring (bare den som driver nettstedet)
  *   #/eposter                         tekstene i e-postene løsningen sender
  *   #/tilbakemelding[/{token}]        tilbakemelding til driftsansvarlig, og bekreftelsen av e-postadressen
@@ -288,6 +289,7 @@ export async function vis(deler, ctx) {
     if (a === 'retur') return await visRetur(b, c);
     if (a === 'favoritter') return await visFavoritter();
     if (a === 'kall') return await visKall();
+    if (a === 'palogging') return await visPalogging();
     if (a === 'varsler-av') return visVarslerAv(b);
     if (a === 'tilbakemelding') return await visTilbakemelding(b);
     if (a === 'eposter') return await visEposter();
@@ -390,26 +392,28 @@ const BIND = 'navigator-innlogging';
 const husket = () => { try { return JSON.parse(les(BIND)) || {}; } catch { return {}; } };
 const bind = () => husket().bind || '';
 /** Sender brukeren til Google, Microsoft eller Facebook. koble: legg til på kontoen som er innlogget. arb: innloggingen startet i Ditt arbeidsområde, og går tilbake dit. */
-async function startEkstern(leverandor, koble = false, arb = false) {
+async function startEkstern(leverandor, koble = false, arb = false, prov = false) {
   const b = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  skriv(BIND, JSON.stringify({ bind: b, arb }));
-  const { url } = await rapi('POST', 'konto/ekstern', { leverandor, bind: b, koble });
+  skriv(BIND, JSON.stringify({ bind: b, arb, prov }));
+  const { url } = await rapi('POST', 'konto/ekstern', { leverandor, bind: b, koble, prov });
   location.assign(url);
 }
 /** Tilbake fra leverandøren. Nøkkelen i adressen brukes én gang og fjernes. */
 async function visRetur(state, kode) {
   settKonto(nokkel() ? 'inne' : 'ute');
-  if (state === 'avbrutt') { fjernLs(BIND); C.meld(T.eksternAvbrutt); adr.erstatt(nokkel() ? rlenke('min-side') : rlenke('logg-inn', 'min-side')); return; }
+  const { prov } = husket(), side = rlenke(prov ? 'palogging' : 'min-side');
+  if (state === 'avbrutt') { fjernLs(BIND); C.meld(T.eksternAvbrutt); adr.erstatt(nokkel() ? side : rlenke('logg-inn', 'min-side')); return; }
   sett(h('p', { class: 'henter' }, T.innlogger));
   adr.skriv(rlenke('logg-inn', 'min-side')); // koden blir ikke stående i adressen
   if (!S.brukt.has(state)) S.brukt.set(state, rapi('POST', 'konto/ekstern/inn', { state, kode: kode || '', bind: bind() }));
   let svar;
   try { svar = await S.brukt.get(state); } catch (f) {
     fjernLs(BIND);
-    if (gyldig()) { if (nokkel()) { S.beskjed = f.message; adr.erstatt(rlenke('min-side')); } else await visLoggInn(f.message, true); }
+    if (gyldig()) { if (nokkel()) { S.beskjed = f.message; adr.erstatt(side); } else await visLoggInn(f.message, true); }
     return;
   }
   if (!gyldig()) return;
+  if (svar.provd) { fjernLs(BIND); C.meld(T.plProvd(LEVERANDOR[svar.provd][0])); adr.erstatt(side); return; }
   if (svar.koblet) { fjernLs(BIND); C.meld(T.koblet(LEVERANDOR[svar.koblet][0])); adr.erstatt(rlenke('min-side')); return; }
   if (svar.bekreft) { S.sendt = { epost: svar.bekreft, minSide: true, state: svar.state, ventTil: Date.now() + (svar.ventSekunder || 60) * 1000 }; visSendt(true); return; }
   if (svar.trengerEpost) { visTrengerEpost(svar); return; }
@@ -809,7 +813,7 @@ async function visMinSide() {
         k.bruk ? kort('r-ms-bruk', T.msBruk, h('dl', { class: 'r-ms-tall' }, Object.entries(T.msBrukTall).map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, String(k.bruk[n]))))),
           k.bruk.eiere.length ? h('ul', { class: 'r-ms-liste' }, k.bruk.eiere.map((e) => h('li', {}, ik('konto'), h('div', {}, [e.kallenavn, e.epost || T.msBrukUkjent].filter(Boolean).join(' · '),
             h('span', { class: 'r-mini' }, T.msBrukEier(e.profiler, new Date(e.endret).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Oslo' }))))))) : null, avsnitt(T.msBrukHjelp, 'r-mini')) : null,
-        k.bruk ? kort('r-ms-drift', T.msDrift, h('p', {}, h('a', { href: rlenke('kall') }, T.klTittel))) : null,
+        k.bruk ? kort('r-ms-drift', T.msDrift, h('p', {}, h('a', { href: rlenke('kall') }, T.klTittel)), h('p', {}, h('a', { href: rlenke('palogging') }, T.plTittel))) : null,
         k.innlogging ? innloggingKort(k, kort) : null,
         kort('r-ms-konto', T.msKonto, avsnitt(T.innloggetSom(k.epost), 'r-tekst'),
           h('form', { class: 'r-ms-kallenavn', novalidate: true, onsubmit: async (e) => {
@@ -856,6 +860,64 @@ async function visKall() {
     alle.length ? [typer.length ? [h('h2', { class: 'r-h2' }, T.klUke), tabell('r-kl-uke', T.klUke, typer.map(([t, l]) => rad(T.klType[t], T.klGanger(l.length), { kall: samlet(l, 'kall'), treff: samlet(l, 'treff') })))] : null,
       h('h2', { class: 'r-h2' }, T.klKjoringer), tabell('r-kl-logg', T.klKjoringer, alle.slice(0, 50).map(kjoring)), flere] : avsnitt(T.klTom, 'r-tekst'),
     avsnitt(T.klHjelp, 'r-mini'));
+}
+
+/* ---------- nøklene til Google, Microsoft og Facebook (bare den som driver nettstedet) ---------- */
+async function visPalogging() {
+  C.tittel(T.plTittel);
+  const d = await msHent(() => rapi('GET', 'konto/leverandorer'));
+  if (!d) return;
+  C.tittel(T.plTittel);
+  const beskjed = S.beskjed;
+  S.beskjed = null;
+  const bekreftFeil = feilboks('r-pl-bekreft-feil');
+  const ulagret = (rot) => [...rot.querySelectorAll('.r-passord-skjema input')].some((x) => x.value !== x.defaultValue);
+  const kort = (l) => {
+    const [navn] = LEVERANDOR[l.id], id = 'r-pl-' + l.id, feil = feilboks(id + '-feil');
+    /** Gjør endringen og tegner kortet på nytt. De andre kortene kan ha noe som ikke er lagret. felt: feltene serveren kan klage på. */
+    const endre = async (metode, kropp, melding, felt = {}) => {
+      let n;
+      try { n = await rapi(metode, 'konto/leverandorer/' + l.id, kropp); } catch (f) {
+        visFeil(feil, f.kode === 'fersk' ? T.plBekreft : f, felt[f.kode]);
+        if (f.kode === 'fersk') feil.append(knapp(T.sendLenke, { ikon: 'epost', onclick: (e) => sendLenke(d.epost, feil, e.currentTarget, true) }));
+        return;
+      }
+      C.meld(melding);
+      if (!gyldig()) return;
+      boks.replaceWith(kort(n.leverandorer.find((x) => x.id === l.id)));
+      document.getElementById(id).focus();
+    };
+    const retur = h('input', { id: id + '-retur', class: 'felt r-felt', readonly: true, value: l.retur, 'aria-describedby': id + '-retur-hjelp' });
+    const skjema = h('form', { class: 'r-passord-skjema', novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries([...skjema.querySelectorAll('input:not([readonly])')].map((x) => [x.id.split('-').pop(), x]));
+      if (f.utloper?.validity.badInput) { visFeil(feil, T.plDatoUgyldig, f.utloper); return; }
+      await endre('PUT', Object.fromEntries(Object.entries(f).map(([n, x]) => [n, x.value])), T.plLagret, f);
+    } },
+    h('div', { class: 'r-feltgruppe' }, h('label', { for: retur.id, class: 'r-etikett' }, T.plRetur), h('div', { class: 'r-pl-retur' }, retur,
+      knapp(T.plKopier, { aria: `${T.plKopier} ${navn}`, onclick: async () => { try { await navigator.clipboard.writeText(l.retur); C.meld(T.plKopiert); } catch { retur.select(); C.meld(T.kopierFeil); } } })),
+      h('p', { class: 'r-hjelp', id: id + '-retur-hjelp' }, T.plReturHjelp(navn))),
+    felt({ id: id + '-klientId', etikett: T.plKlient[l.id], verdi: l.klientId, maks: 500 }),
+    felt({ id: id + '-hemmelighet', etikett: T.plHemmelig[l.id], type: 'password', maks: 500, autocomplete: 'new-password',
+      hjelp: [l.id === 'microsoft' ? T.plHemmeligMs : '', l.satt ? T.plSatt(dato(l.satt, false)) : ''].filter(Boolean).join(' ') }),
+    l.id === 'microsoft' ? felt({ id: id + '-utloper', etikett: T.plUtloper, type: 'date', verdi: l.utloper, hjelp: T.plUtloperHjelp }) : null, feil,
+    h('div', { class: 'r-knapperad' }, h('button', { type: 'submit', class: 'knapp r-knapp primar', 'aria-label': `${T.plLagre} ${navn}` }, h('span', {}, T.plLagre)),
+      l.klar ? knapp(T.plProv, { aria: `${T.plProv} ${navn}`, onclick: () => (ulagret(document) ? visFeil(feil, T.plUlagret) : startEkstern(l.id, false, false, true).catch((f) => visFeil(feil, f))) }) : null,
+      l.satt ? knapp(l.paa ? T.plSlaaAv : T.plSlaaPaa, { aria: `${l.paa ? T.plSlaaAv : T.plSlaaPaa} ${navn}`, onclick: () => (ulagret(skjema) ? visFeil(feil, T.plUlagret) : endre('PUT', { paa: !l.paa }, (l.paa ? T.plSlaattAv : T.plSlaattPaa)(navn))) }) : null,
+      l.satt ? knapp(T.fjern, { klasse: 'fare', aria: `${T.fjern} ${navn}`, onclick: async () => {
+        if (await dialog({ tittel: T.plBFjern(navn), tekst: l.konfig ? T.plBFjernKonfig : T.plBFjernTekst, knapp: T.fjern })) await endre('DELETE', {}, T.plFjernet(navn));
+      } }) : null));
+    for (const x of skjema.querySelectorAll('input')) x.defaultValue = x.value;
+    const boks = h('section', { class: 'r-kort r-ms-smal', 'aria-labelledby': id }, h('h2', { class: 'r-h2 r-pl-tittel', id, tabindex: '-1' }, levLogo(l.id), navn),
+      avsnitt([l.paa ? T.erPaa : T.erAv, !l.satt ? l.konfig && l.klar ? T.plKonfig : T.plIkkeSatt : l.provd ? T.plProvdDato(dato(l.provd, false)) : T.plIkkeProvd].join(' · '), 'r-tekst'), skjema);
+    return boks;
+  };
+  sett(smuler([{ tekst: T.msTittel, href: rlenke('min-side') }, { tekst: T.plTittel }]),
+    h('h1', { class: 'h1', tabindex: '-1' }, T.plTittel), avsnitt(T.plIngress, 'ingress r-ingress'),
+    beskjed ? h('p', { class: 'r-merknad r-ms-smal', role: 'status' }, beskjed) : null,
+    d.fersk ? null : h('div', { class: 'r-kort r-ms-smal', id: 'r-pl-bekreft' }, avsnitt(T.plBekreft, 'r-tekst'), bekreftFeil,
+      knapp(T.sendLenke, { ikon: 'epost', onclick: (e) => sendLenke(d.epost, bekreftFeil, e.currentTarget, true) })),
+    ...d.leverandorer.map(kort), avsnitt(T.plHjelp, 'r-mini'));
 }
 
 /** Kortet «Innlogging»: passord og koblingene. Tegnes på nytt etter hver endring. */

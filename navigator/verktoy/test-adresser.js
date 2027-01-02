@@ -166,6 +166,11 @@ const sjekk = (navn, b, info = '') => { if (b) ok++; else feil.push(navn); conso
       const stil = document.createElement('style'); stil.id = 'bare-bakgrunn'; stil.textContent = 'body > * { display: none !important; }'; document.head.append(stil);
       return ut;
     }, tema);
+    // Bildet lastes først når temaet velges. Uten venting måles noen ganger en tom bakgrunn.
+    await q.evaluate(async () => {
+      const u = /url\("([^"]+)"\)/.exec(getComputedStyle(document.body, '::before').backgroundImage);
+      if (u) { const b = new Image(); b.src = u[1]; await b.decode(); await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); }
+    });
     const png = (await q.screenshot()).toString('base64');
     return q.evaluate(async ([l, bilde]) => {
       document.getElementById('bare-bakgrunn').remove();

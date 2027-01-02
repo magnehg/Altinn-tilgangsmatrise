@@ -1,7 +1,7 @@
 <?php
 /**
  * tilganger.no – innlogging med passord og med Google, Microsoft og Facebook. Lastes av api/roller.php.
- * Google, Microsoft og Facebook er av til de slås på under 'innlogging' i konfig/roller.php. Nye brukere og de som har glemt
+ * Google, Microsoft og Facebook er av til den som driver nettstedet, slår dem på (Min side eller 'innlogging' i konfig/roller.php). Nye brukere og de som har glemt
  * passordet, velger det med en engangslenke på e-post (r_lenke_bruk). Lenken alene logger ikke inn.
  *
  * Kontoen er e-postadressen (r_konto_id). En ekstern innlogging kobles til kontoen i koblinger/<hmac(leverandør|id)>.json.
@@ -17,6 +17,11 @@
  *   POST   /api/konto/ekstern/inn        {state, kode, bind} → som konto/inn, {koblet}, {bekreft} eller {trengerEpost}
  *   POST   /api/konto/ekstern/epost      {state, bind, epost}: adressen når leverandøren ikke ga en
  *   DELETE /api/konto/ekstern/{leverandør}
+ * Bare den som driver nettstedet (lagres i innlogging.json, hemmeligheten kryptert og aldri i et svar):
+ *   GET    /api/konto/leverandorer              oppsettet, med returadressene
+ *   PUT    /api/konto/leverandorer/{leverandør} {paa} eller {klientId, hemmelighet?, utloper?} (nye nøkler krever «fersk»)
+ *   DELETE /api/konto/leverandorer/{leverandør}
+ *   konto/ekstern med prov: true går hele runden, også når leverandøren er av, og svarer {provd}. Ingen logges inn eller kobles.
  * bind er en tilfeldig verdi nettleseren beholder: bare nettleseren som startet innloggingen, kan fullføre den.
  */
 declare(strict_types=1);
@@ -39,15 +44,42 @@ const R_FERSK = 900;             // nytt passord og ny kobling krever innlogging
 const R_PASSORD_MIN = 12;
 const R_PASSORD_MAKS = 200;
 
-/** Innstillingene for leverandøren, eller null når den ikke er slått på. */
-function r_leverandor(string $navn): ?array
+/** Det som er lagt inn på Min side: {leverandør: {klientId, hemmelighet, paa, satt, utloper, provd, varslet}}. */
+function r_palogging(): array
 {
-    $k = rk()['innlogging'][$navn] ?? null;
+    return r_les(rsti('innlogging.json')) ?? [];
+}
+
+/** Krypterer (eller dekrypterer) med en nøkkel fra serverhemmeligheten, så lagringsmappa alene ikke gir hemmeligheten når den står i konfig. */
+function r_palogging_krypter(string $navn, string $v, bool $tilbake = false): string
+{
+    $nokkel = hash_hkdf('sha256', r_hemmelighet(), 32, 'innlogging');
+    if ($tilbake) {
+        $r = (string) base64_decode($v);
+        return strlen($r) < 29 ? '' : (string) openssl_decrypt(substr($r, 28), 'aes-256-gcm', $nokkel, OPENSSL_RAW_DATA, substr($r, 0, 12), substr($r, 12, 16), $navn);
+    }
+    $iv = random_bytes(12);
+    $ut = openssl_encrypt($v, 'aes-256-gcm', $nokkel, OPENSSL_RAW_DATA, $iv, $merke, $navn);
+    return $ut === false ? throw new RuntimeException('hemmeligheten kunne ikke krypteres') : base64_encode($iv . $merke . $ut);
+}
+
+/** Innstillingene for leverandøren, eller null når den ikke er slått på. Det som er lagt inn på Min side, går foran konfig. */
+function r_leverandor(string $navn, bool $ogsaAv = false): ?array
+{
+    $fil = rk()['innlogging'][$navn] ?? null;
+    $k = r_palogging()[$navn] ?? null;
+    if ($k === null) {
+        $k = $fil;
+    } elseif (!$k['paa'] && !$ogsaAv) {
+        return null;
+    } else {
+        $k['hemmelighet'] = r_palogging_krypter($navn, $k['hemmelighet'], true);
+    }
     if (!isset(R_LEVERANDORER[$navn]) || !is_array($k) || ($k['klientId'] ?? '') === '' || ($k['hemmelighet'] ?? '') === '') {
         return null;
     }
     // Testene kjører mot en falsk leverandør. Bare i utvikling.
-    return (r_utvikling() ? $k['adresser'] ?? [] : []) + R_LEVERANDORER[$navn] + ['klientId' => (string) $k['klientId'], 'hemmelighet' => (string) $k['hemmelighet']];
+    return (r_utvikling() ? $fil['adresser'] ?? [] : []) + R_LEVERANDORER[$navn] + ['klientId' => (string) $k['klientId'], 'hemmelighet' => (string) $k['hemmelighet']];
 }
 
 function r_maater(): array
@@ -76,7 +108,11 @@ function r_innlogging_rute(array $d, string $m): array
     }
     if ($d[0] === 'retur' && $n === 2) {
         r_metode($m, ['GET']);
-        return r_leverandor($d[1]) === null ? $ukjent() : r_ekstern_retur();
+        return r_leverandor($d[1], true) === null ? $ukjent() : r_ekstern_retur();
+    }
+    if ($d[0] === 'leverandorer' && ($n === 1 || ($n === 2 && isset(R_LEVERANDORER[$d[1]])))) {
+        r_metode($m, $n === 1 ? ['GET'] : ['PUT', 'DELETE']);
+        return r_palogging_rute($d[1] ?? '', $m);
     }
     if ($d[0] === 'ekstern') {
         if ($n === 1) {
@@ -93,6 +129,115 @@ function r_innlogging_rute(array $d, string $m): array
         }
     }
     $ukjent();
+}
+
+/* ---------- oppsettet (bare den som driver nettstedet) ---------- */
+
+/** @return array{0:int,1:array} */
+function r_palogging_rute(string $navn, string $m): array
+{
+    $k = r_krev_driver();
+    if ($m !== 'GET') {
+        $alle = r_palogging();
+        $b = r_kropp();
+        $vist = R_LEVERANDORER[$navn]['navn'];
+        if ($m === 'PUT' && isset($b['paa'])) {
+            if (!isset($alle[$navn]) || ($b['paa'] === true && r_leverandor($navn, true) === null)) {
+                throw new RFeil('Legg inn klient-id og hemmelighet først.', 400, 'felt');
+            }
+            $alle[$navn]['paa'] = $b['paa'] === true;
+            $hva = $b['paa'] === true ? "Innlogging med $vist er slått på for nettstedet." : "Innlogging med $vist er slått av for nettstedet.";
+        } else {
+            r_krev_fersk($k, isset($k['passord']));
+            if ($m === 'DELETE') {
+                unset($alle[$navn]);
+                $hva = "Klient-id og hemmelighet for $vist er fjernet fra nettstedet." . (r_palogging_i_konfig($navn) ? ' Nøklene i konfigfilen på serveren gjelder nå, og innloggingen er på.' : '');
+            } else {
+                $alle[$navn] = r_palogging_felt($navn, $b, $alle[$navn] ?? null);
+                $hva = "Klient-id eller hemmelighet for $vist er endret på nettstedet.";
+            }
+        }
+        r_skriv(rsti('innlogging.json'), $alle);
+        r_meld_endring($k['epost'], $hva);
+    }
+    return [200, r_palogging_vis($k)];
+}
+
+function r_palogging_i_konfig(string $navn): bool
+{
+    $k = rk()['innlogging'][$navn] ?? [];
+    return ($k['klientId'] ?? '') !== '' && ($k['hemmelighet'] ?? '') !== '';
+}
+
+function r_palogging_felt(string $navn, array $b, ?array $for): array
+{
+    $les = function (string $felt) use ($b): string {
+        $v = is_string($b[$felt] ?? null) ? trim($b[$felt]) : '';
+        if (strlen($v) > 500 || preg_match('/[^\x21-\x7e]/', $v)) {
+            throw new RFeil('Feltet kan ikke ha mellomrom eller være lengre enn 500 tegn.', 400, $felt);
+        }
+        return $v;
+    };
+    $id = $les('klientId');
+    $hemmelig = $les('hemmelighet');
+    if ($id === '') {
+        throw new RFeil('Legg inn klient-id.', 400, 'klientId');
+    }
+    if ($hemmelig === '' && ($for === null || r_palogging_krypter($navn, $for['hemmelighet'], true) === '')) {
+        throw new RFeil('Legg inn hemmeligheten.', 400, 'hemmelighet');
+    }
+    $dato = is_string($b['utloper'] ?? null) ? $b['utloper'] : '';
+    if ($dato !== '' && (!preg_match('/^(\d{4})-(\d\d)-(\d\d)\z/', $dato, $d) || !checkdate((int) $d[2], (int) $d[3], (int) $d[1]))) {
+        throw new RFeil('Datoen er ugyldig.', 400, 'utloper');
+    }
+    $nye = $for === null || $hemmelig !== '' || $id !== $for['klientId'];
+    return ['klientId' => $id, 'hemmelighet' => $hemmelig === '' ? $for['hemmelighet'] : r_palogging_krypter($navn, $hemmelig), 'paa' => $for['paa'] ?? r_leverandor($navn) !== null,
+        'satt' => $hemmelig === '' ? $for['satt'] : time(), 'utloper' => $dato, 'provd' => $nye ? null : $for['provd'], 'varslet' => $dato === ($for['utloper'] ?? '') ? $for['varslet'] ?? null : null];
+}
+
+function r_palogging_vis(array $k): array
+{
+    $alle = r_palogging();
+    $ut = [];
+    foreach (R_LEVERANDORER as $navn => $_) {
+        $l = $alle[$navn] ?? null;
+        $klar = r_leverandor($navn, true) !== null; // false også når hemmeligheten ikke kan dekrypteres lenger
+        $ut[] = ['id' => $navn, 'retur' => r_retur_adresse($navn), 'paa' => r_leverandor($navn) !== null, 'klar' => $klar,
+            'konfig' => r_palogging_i_konfig($navn), 'klientId' => $l['klientId'] ?? '', 'satt' => $l === null || !$klar ? null : r_iso($l['satt']),
+            'utloper' => $l['utloper'] ?? '', 'provd' => isset($l['provd']) ? r_iso($l['provd']) : null];
+    }
+    try {
+        r_krev_fersk($k, isset($k['passord']));
+        $fersk = true;
+    } catch (RFeil) {
+        $fersk = false;
+    }
+    return ['epost' => $k['epost'], 'fersk' => $fersk, 'leverandorer' => $ut];
+}
+
+/** Hemmeligheter som snart utløper: varsel og e-post til den som driver nettstedet, 30 og 7 dager før. Kalles av r_varsle(). */
+function r_palogging_varsle(int $na): void
+{
+    r_laas();
+    try {
+        $alle = r_palogging();
+        $endret = false;
+        foreach ($alle as $navn => &$l) {
+            $dager = $l['utloper'] === '' ? 99 : (strtotime($l['utloper']) - $na) / 86400;
+            $grense = $dager <= 7 ? 7 : ($dager <= 30 ? 30 : null);
+            if ($grense !== null && ($l['varslet'] === null || $l['varslet'] > $grense)) {
+                $l['varslet'] = $grense;
+                $endret = true;
+                v_hemmelighet_utloper($navn, $l['utloper']);
+            }
+        }
+        unset($l);
+        if ($endret) {
+            r_skriv(rsti('innlogging.json'), $alle);
+        }
+    } finally {
+        r_laas_opp();
+    }
 }
 
 /* ---------- felles ---------- */
@@ -313,11 +458,14 @@ function r_ekstern_start(): array
 {
     $b = r_kropp();
     $navn = is_string($b['leverandor'] ?? null) ? $b['leverandor'] : '';
-    $l = r_leverandor($navn) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
+    $prov = ($b['prov'] ?? false) === true ? r_krev_driver()['id'] : null;
+    $l = r_leverandor($navn, $prov !== null) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
     r_grense('ekstern-ip|' . r_ip(), 60);
     $data = ['type' => 'ekstern', 'leverandor' => $navn, 'bind' => r_bind($b['bind'] ?? null), 'opprettet' => time(),
         'utloper' => time() + R_EKSTERN_LEVETID, 'brukt' => null, 'nonce' => r_token(), 'verifier' => r_token()];
-    if (($b['koble'] ?? false) === true) {
+    if ($prov !== null) {
+        $data['prov'] = $prov;
+    } elseif (($b['koble'] ?? false) === true) {
         $k = r_innlogget();
         r_krev_fersk($k, isset($k['passord']));
         $data['koble'] = $k['id'];
@@ -357,7 +505,7 @@ function r_ekstern_inn(): array
     $l = r_ekstern_ta($b, 'ekstern');
     r_slett(rsti('lenker', r_hash($b['state']) . '.json')); // brukes bare én gang
     $navn = $l['leverandor'];
-    $lev = r_leverandor($navn) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
+    $lev = r_leverandor($navn, isset($l['prov'])) ?? throw new RFeil('Denne innloggingen er ikke slått på.', 404, 'leverandor');
     $kode = $b['kode'] ?? null;
     if (!is_string($kode) || $kode === '' || strlen($kode) > 4096) {
         throw new RFeil('Innloggingen ble avbrutt. Prøv igjen.', 400, 'kode');
@@ -367,9 +515,24 @@ function r_ekstern_inn(): array
         ['sub' => $sub, 'epost' => $epost, 'sikker' => $sikker] = r_ekstern_hvem($navn, $lev, $l, $kode);
     } catch (RuntimeException $e) {
         r_feillogg("innlogging med $navn feilet: " . $e->getMessage());
+        if (isset($l['prov'])) {
+            throw new RFeil("{$lev['navn']} godtok ikke innloggingen ({$e->getMessage()}). Sjekk klient-id, hemmelighet og returadresse.", 502, 'leverandor');
+        }
         throw new RFeil("Innloggingen med {$lev['navn']} virket ikke. Prøv igjen, eller logg inn med e-postadresse og passord.", 502, 'leverandor');
     } finally {
         r_laas();
+    }
+    if (isset($l['prov'])) {
+        if (r_krev_driver()['id'] !== $l['prov']) {
+            throw new RFeil('Du har logget inn med en annen e-postadresse imens. Prøv igjen.', 409, 'konto');
+        }
+        $alle = r_palogging();
+        $naa = r_leverandor($navn, true); // nøklene kan være byttet imens
+        if (isset($alle[$navn]) && $naa !== null && [$naa['klientId'], $naa['hemmelighet']] === [$lev['klientId'], $lev['hemmelighet']]) {
+            $alle[$navn]['provd'] = time();
+            r_skriv(rsti('innlogging.json'), $alle);
+        }
+        return [200, ['provd' => $navn]];
     }
     $kobling = ['leverandor' => $navn, 'sub' => $sub];
     if (isset($l['koble'])) {

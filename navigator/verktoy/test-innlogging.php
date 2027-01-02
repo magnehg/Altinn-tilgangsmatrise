@@ -103,12 +103,12 @@ function ny_bind(): string
     return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
 }
 /** Hele runden hos leverandøren. $c: det leverandøren sier om brukeren. */
-function ekstern(string $lev, array $c, string $nokkel = '', ?string $bindInn = null, ?string &$bind = null): array
+function ekstern(string $lev, array $c, string $nokkel = '', ?string $bindInn = null, ?string &$bind = null, bool $prov = false): array
 {
     global $TMP;
     file_put_contents("$TMP/hvem.json", json_encode($c));
     $bind = ny_bind();
-    $r = kall('POST', 'konto/ekstern', ['leverandor' => $lev, 'bind' => $bind, 'koble' => $nokkel !== ''], $nokkel);
+    $r = kall('POST', 'konto/ekstern', ['leverandor' => $lev, 'bind' => $bind, 'koble' => $nokkel !== '', 'prov' => $prov], $nokkel);
     if ($r['s'] !== 200) {
         return $r;
     }
@@ -310,6 +310,66 @@ $r = kall('GET', 'konto/innlogging');
 sjekk('uten konfig er leverandørene av', $r['leverandorer'] === [], $r);
 sjekk('og rutene finnes ikke', kall('GET', 'konto/retur/google?state=x&code=y')['s'] === 404
     && kall('POST', 'konto/ekstern', ['leverandor' => 'google', 'bind' => ny_bind()])['s'] === 404);
+
+echo "Oppsettet på Min side\n";
+$KONFIG['utvikling'] = true; // varselet kjøres fra kommandolinjen
+$KONFIG['innlogging'] = ['google' => ['adresser' => $lev()['adresser']], 'facebook' => ['klientId' => 'fil', 'hemmelighet' => 'filhemmelig']];
+$konfig($KONFIG);
+$drift = med_lenke('drift@eksempel.no')['nokkel'];
+$G = 'konto/leverandorer/google';
+$av = fn(array $r, int $i = 0) => $r['leverandorer'][$i] ?? [];
+$hent = fn() => kall('GET', 'konto/leverandorer', null, $drift);
+sjekk('bare den som driver nettstedet, får se og endre', kall('GET', 'konto/leverandorer')['s'] === 401 && kall('GET', 'konto/leverandorer', null, $eier['nokkel'])['s'] === 403
+    && kall('PUT', $G, ['klientId' => 'x', 'hemmelighet' => 'y'], $eier['nokkel'])['s'] === 403 && kall('DELETE', $G, [], $eier['nokkel'])['s'] === 403
+    && kall('POST', 'konto/ekstern', ['leverandor' => 'google', 'bind' => ny_bind(), 'prov' => true], $eier['nokkel'])['s'] === 403);
+sjekk('felt som mangler eller er ugyldige', kall('PUT', $G, ['klientId' => 'klient'], $drift)['kode'] === 'hemmelighet' && kall('PUT', $G, ['hemmelighet' => 'x'], $drift)['kode'] === 'klientId'
+    && kall('PUT', $G, ['klientId' => 'a b', 'hemmelighet' => 'x'], $drift)['kode'] === 'klientId' && kall('PUT', $G, ['klientId' => 'a', 'hemmelighet' => 'x', 'utloper' => '2027-02-31'], $drift)['kode'] === 'utloper'
+    && kall('PUT', $G, ['paa' => true], $drift)['s'] === 400 && kall('PUT', 'konto/leverandorer/annet', [], $drift)['s'] === 404);
+$r = kall('PUT', $G, ['klientId' => 'klient', 'hemmelighet' => 'feil-hemmelighet'], $drift);
+sjekk('lagres uten å slås på, og hemmeligheten er ikke i svaret', $r['s'] === 200 && $av($r)['satt'] !== null && $av($r)['paa'] === false && $av($r)['retur'] === "http://127.0.0.1:$PORT/api/konto/retur/google"
+    && !str_contains(json_encode($r), 'feil-hemmelighet') && !in_array('google', kall('GET', 'konto/innlogging')['leverandorer'], true), $r);
+sjekk('… og står ikke i klartekst i lagringen eller e-posten', !str_contains((string) shell_exec('grep -r feil-hemmelighet ' . escapeshellarg($L)), 'feil-hemmelighet') && str_contains(file_get_contents("$L/epost.logg"), 'for Google er endret'));
+sjekk('avslått kan ikke brukes av andre', ekstern('google', $google('p1', 'pia@gmail.com'))['s'] === 404);
+$provRunde = fn() => ekstern('google', $google('p1', 'pia@gmail.com'), $drift, null, $bind, true);
+$r = $provRunde();
+sjekk('prøven sier fra om feil hemmelighet', $r['s'] === 502 && str_contains($r['feil'] ?? '', 'invalid_grant') && $av($hent())['provd'] === null, $r);
+kall('PUT', $G, ['klientId' => 'klient', 'hemmelighet' => 'hemmelig'], $drift);
+$for = [kontoer(), count(glob("$L/koblinger/*"))];
+$r = $provRunde();
+sjekk('prøven virker før den er slått på, og ingen logges inn eller kobles', ($r['provd'] ?? '') === 'google' && !isset($r['nokkel']) && $av($hent())['provd'] !== null && $for === [kontoer(), count(glob("$L/koblinger/*"))], $r);
+foreld();
+sjekk('gammel innlogging kan ikke endre eller fjerne nøklene', kall('PUT', $G, ['klientId' => 'annen', 'hemmelighet' => 'x'], $drift)['kode'] === 'fersk' && kall('DELETE', $G, [], $drift)['kode'] === 'fersk' && $hent()['fersk'] === false);
+$r = kall('PUT', $G, ['paa' => true], $drift);
+sjekk('… men kan slå på, og da virker den for alle', $av($r)['paa'] === true && isset(ekstern('google', $google('p1', 'pia@gmail.com'))['nokkel']), $r);
+$drift = med_lenke('drift@eksempel.no')['nokkel'];
+$r = kall('PUT', $G, ['klientId' => 'klient', 'hemmelighet' => '', 'utloper' => date('Y-m-d', time() + 20 * 86400)], $drift);
+sjekk('tom hemmelighet beholder den som er lagret', $av($r)['paa'] === true && $av($r)['provd'] !== null && isset(ekstern('google', $google('p1', 'pia@gmail.com'))['nokkel']), $r);
+$varsle = function (string $dag) use ($NAV, $TMP): string {
+    file_put_contents("$TMP/varsle.php", "<?php define('DATANAVIGATOR_API', true); final class V extends RuntimeException {} "
+        . "class ApiFeil extends RuntimeException { public function __construct(string \$m, public int \$status = 500) { parent::__construct(\$m); } } "
+        . "require '$NAV/api/roller.php'; r_klargjor(); r_palogging_varsle(strtotime('$dag'));");
+    return (string) shell_exec('DATANAVIGATOR_KONFIG=' . escapeshellarg("$TMP/konfig.php") . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$TMP/varsle.php") . ' 2>&1');
+};
+$antallBrev = fn() => substr_count(file_get_contents("$L/epost.logg"), 'Hemmeligheten for Google utløper');
+$ut = [];
+foreach (['now' => 1, '+1 day' => 1, '+14 days' => 2, '+15 days' => 2] as $dag => $ventet) {
+    $ut[] = [$varsle($dag), $antallBrev(), $ventet];
+}
+sjekk('varsel 30 og 7 dager før hemmeligheten utløper, én gang hver', array_column($ut, 1) === array_column($ut, 2), $ut);
+$r = $av(kall('GET', 'konto/leverandorer', null, $drift), 2);
+sjekk('det som står i konfig, vises som det', $r['konfig'] === true && $r['paa'] === true && $r['satt'] === null, $r);
+$r = kall('PUT', 'konto/leverandorer/facebook', ['klientId' => 'ny', 'hemmelighet' => 'ny-hemmelighet'], $drift);
+sjekk('nye nøkler over konfig beholder innloggingen på', $av($r, 2)['paa'] === true && $av($r, 2)['satt'] !== null, $r);
+$r = kall('DELETE', 'konto/leverandorer/facebook', [], $drift);
+sjekk('… og når de fjernes, gjelder konfig igjen, med beskjed', $av($r, 2)['paa'] === true && $av($r, 2)['satt'] === null && str_contains(file_get_contents("$L/epost.logg"), 'Nøklene i konfigfilen'), $r);
+$fil = json_decode(file_get_contents("$L/innlogging.json"), true);
+file_put_contents("$L/innlogging.json", json_encode(['google' => ['hemmelighet' => base64_encode(random_bytes(40)), 'paa' => false] + $fil['google']]));
+$r = kall('PUT', $G, ['paa' => true], $drift);
+$h = kall('GET', 'konto/leverandorer', null, $drift);
+sjekk('en hemmelighet som ikke kan leses, vises som ikke satt opp og kan ikke slås på', $r['s'] === 400 && $h['s'] === 200 && $av($h)['satt'] === null, [$r, $h]);
+file_put_contents("$L/innlogging.json", json_encode($fil));
+$r = kall('DELETE', $G, [], $drift);
+sjekk('fjernes', $r['s'] === 200 && $av($r)['satt'] === null && $av($r)['paa'] === false && ekstern('google', $google('p1', 'pia@gmail.com'))['s'] === 404, $r);
 sjekk('passord virker fortsatt', $inn($P)['s'] === 200 || $inn($P)['s'] === 429);
 
 echo "\n$ok ok, $feil feil\n";

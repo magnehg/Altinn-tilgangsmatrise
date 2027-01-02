@@ -546,6 +546,10 @@ a.r-tnavn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .r-ms .endr-dag li { display: block; padding: 12px 0; }
 .r-ms .endr-dag summary { padding-left: 0; }
 .r-passord-skjema { display: grid; gap: 14px; }
+.r-pl-retur { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.r-pl-tittel + .r-tekst { margin-bottom: 16px; }
+.r-pl-retur .felt { flex: 1 1 240px; min-width: 0; }
+.r-pl-tittel { display: flex; align-items: center; gap: 10px; }
 .r-lev { display: grid; gap: 10px; }
 #r-logginn .r-knapp { justify-content: center; min-height: 44px; }
 .r-lev-logo { display: inline-flex; flex: none; width: 24px; justify-content: center; }

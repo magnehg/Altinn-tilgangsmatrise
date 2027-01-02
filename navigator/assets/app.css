@@ -1232,7 +1232,7 @@ body { --rad-ink: var(--accentInk); --rad-flate: var(--l1); } /* filterradens fa
 .tips h2 { margin: 0; font-weight: 600; font-size: 20px; line-height: 1.3; }
 .tips p { margin: 10px 0 0; }
 .om-innhold h3 { margin: 32px 0 0; font-size: 18px; font-weight: 600; }
-.om-innhold h3 + p { margin-top: 6px; }
+.om-innhold h3 + :is(p, ol) { margin-top: 6px; }
 .om-nokler li { margin-top: 8px; overflow-wrap: anywhere; }
 .om-innhold.ingress > p { margin: 0; }
 .om-innhold.ingress > p + p { margin-top: 12px; }

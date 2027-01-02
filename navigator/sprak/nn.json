@@ -3118,5 +3118,11 @@
  "Kan brukes med riktig tilgang": "Kan brukast med rett tilgang",
  "De har alltid nivå 3": "Dei har alltid nivå 3",
  "Tjenesteeieren har gjort unntak": "Tenesteeigaren har gjort unntak",
- "Tjenesteeierens egne systemer: nivå {0}": "Dei eigne systema til tenesteeigaren: nivå {0}"
+ "Tjenesteeierens egne systemer: nivå {0}": "Dei eigne systema til tenesteeigaren: nivå {0}",
+ "Slik sletter du dataene dine": "Slik slettar du dataa dine",
+ "Logg inn på <a href=\"#/roller/min-side\">Min side</a>.": "Logg inn på <a href=\"#/roller/min-side\">Mi side</a>.",
+ "Er du eier av et arbeidsområde, må du først slette det eller overføre det til en annen redaktør. Det gjør du under «Innstillinger» i arbeidsområdet.": "Er du eigar av eit arbeidsområde, må du først slette det eller overføre det til ein annan redaktør. Det gjer du under «Innstillingar» i arbeidsområdet.",
+ "Velg «Slett konto» under «Kontoen din», og bekreft.": "Vel «Slett konto» under «Kontoen din», og stadfest.",
+ "Da slettes e-postadressen, passordet, favorittene og varslene dine med en gang. Det kan ikke angres. Det du har endret i andres arbeidsområder, blir stående i loggen med skjult e-postadresse.": "Då blir e-postadressa, passordet, favorittane og varsla dine sletta med ein gong. Det kan ikkje angrast. Det du har endra i arbeidsområda til andre, blir ståande i loggen med skjult e-postadresse.",
+ "Vil du beholde kontoen, kan du fjerne favoritter og varsler én og én under «Favoritter».": "Vil du behalde kontoen, kan du fjerne favorittar og varsel éin og éin under «Favorittar»."
 }

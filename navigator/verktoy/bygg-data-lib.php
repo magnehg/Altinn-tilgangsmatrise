@@ -2610,7 +2610,8 @@ function endringslogg(array $ny, array $gammel, array $felt = []): array
         }
     }
     $forrige = is_array($gammel['endringer'] ?? null) ? $gammel['endringer'] : [];
-    $logg = $forrige['logg'] ?? [];
+    // Engangsrettelse: linjen sto i loggen bare fordi overflødige mellomrom i Altinns policyfil ble borte. Kan slettes når den er ute av loggen.
+    $logg = array_values(array_filter($forrige['logg'] ?? [], static fn(array $x): bool => [$x['id'] ?? null, $x['tid'] ?? null] !== ['app_din_innsending', '2027-01-02T00:01:02+00:00']));
     $filer = ['tjenester', 'pakker', 'roller', 'eiere', 'omrader', 'tilganger'];
     foreach ($filer as $f) {
         if (!is_array($gammel[$f] ?? null)) {
